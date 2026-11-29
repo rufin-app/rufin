@@ -236,8 +236,8 @@ internal fun BrowseMenuSheet(
     onNavigate: (Route, String, String?) -> Unit,
     onPlayNow: ((Boolean) -> Unit)? = null,
     top: (@Composable () -> Unit)? = null,
-    /** Where the cover of the row it was opened from stands: it lands in the menu's header. */
-    from: androidx.compose.ui.geometry.Rect? = null,
+    /** The cover of the row it was opened from: it lands in the menu's header. */
+    from: app.rufin.rufin.ui.CoverOrigin? = null,
 ) {
     // The menu offers and labels what the row shows now, with the changes committed since.
     val item = favoriteItem(model, listed)
@@ -467,7 +467,7 @@ private fun menuSubtitle(item: BrowseItem) =
 @Composable
 internal fun BrowseMenuHeader(item: BrowseItem, player: PlayerConnection,
     /** Whether the header's places show, or null when it has none to show. */
-    expanded: Boolean? = null, onToggle: () -> Unit = {}, from: androidx.compose.ui.geometry.Rect? = null,
+    expanded: Boolean? = null, onToggle: () -> Unit = {}, from: app.rufin.rufin.ui.CoverOrigin? = null,
     places: @Composable () -> Unit = {}) {
     val subtitle = menuSubtitle(item)
     CompactMediaMenuHeader(item.row.artworkIdentity, subtitle, player, expanded, onToggle, places, from) {
@@ -481,7 +481,7 @@ internal fun BrowseMenuHeader(item: BrowseItem, player: PlayerConnection,
 internal fun CompactMediaMenuHeader(identity: ByteArray?, subtitle: String, player: PlayerConnection,
     /** Whether `places` show under the header, which a tap on it toggles; null when it has none. */
     expanded: Boolean? = null, onToggle: () -> Unit = {}, places: @Composable () -> Unit = {},
-    from: androidx.compose.ui.geometry.Rect? = null,
+    from: app.rufin.rufin.ui.CoverOrigin? = null,
     title: @Composable () -> Unit) {
     val artwork = rememberArtwork(identity, player, with(LocalDensity.current) { 64.dp.roundToPx() })
     val shade = if (MaterialTheme.colorScheme.surface.luminance() < .5f) Color.Black else Color.White

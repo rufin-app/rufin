@@ -663,7 +663,8 @@ internal fun LibraryScreen(model: RufinConnection, preferences: PreferencesConne
                         val travel = remember(this@SharedTransitionLayout, this, browse.openedFrom) {
                             app.rufin.rufin.ui.CoverTravel(this@SharedTransitionLayout, this, browse.openedFrom)
                         }
-                        CompositionLocalProvider(app.rufin.rufin.ui.LocalCoverTravel provides travel) {
+                        CompositionLocalProvider(app.rufin.rufin.ui.LocalCoverTravel provides travel,
+                            app.rufin.rufin.ui.LocalCoverArrival provides browse.arrival) {
                         Box(Modifier.fillMaxSize().then(if (swiped && transition.targetState == androidx.compose.animation.EnterExitState.PostExit)
                             Modifier.clip(RoundedCornerShape(28.dp)) else Modifier)) {
                         val location = visible.location
@@ -774,6 +775,8 @@ internal fun LibraryScreen(model: RufinConnection, preferences: PreferencesConne
     }
     }
     }
+    // A cover on its way from a search result to the page it opened, over the shell.
+    browse.arrival?.let { arrival -> key(arrival) { app.rufin.rufin.ui.ArrivingCover(arrival, player) } }
     // The mini player's surface grows into the player with the finger and settles with a spring; the page
     // under it is shaded as far as the player is up.
     if (fullPlayer || playerUp) {

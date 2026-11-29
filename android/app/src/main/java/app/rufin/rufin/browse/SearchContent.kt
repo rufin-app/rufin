@@ -1,5 +1,6 @@
 package app.rufin.rufin.browse
 
+import app.rufin.rufin.ui.coverPlace
 import app.rufin.rufin.shared.library.QueuePlacement
 import app.rufin.rufin.shared.rufin_core.Route
 import app.rufin.rufin.shared.library.SearchMode
@@ -221,7 +222,7 @@ private fun SearchResults(
                     if (item != null) app.rufin.rufin.ui.DownloadedLine(item) { Text(line, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                     else Text(line, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 },
-                leadingContent = { Artwork(artwork, Modifier.size(50.dp)) },
+                leadingContent = { Artwork(artwork, Modifier.size(50.dp).coverPlace(recent)) },
                 trailingContent = if (item != null) null else {
                     { PlayerIconButton("rufin-user-trash-symbolic", "Remove", { browse.removeRecentSearch(result) }) }
                 },
@@ -235,7 +236,8 @@ private fun SearchResults(
         BrowseMenuSheet(player.model, browse, item, player, { selected = null },
             { selected = null; onPlaylist(item) }, { metadata = item; selected = null },
             { browse.removeRecentSearch(recent.result); selected = null },
-            onNavigate = { route, title, _ -> selected = null; browse.openRoute(route, title) })
+            onNavigate = { route, title, _ -> selected = null; browse.openRoute(route, title) },
+            from = remember(recent) { app.rufin.rufin.ui.CoverPlaces.of(recent) })
     } }
     metadata?.row?.metadataItem?.let { item -> app.rufin.rufin.metadata.MetadataEditorScreen(player.model, item) { metadata = null } }
 }

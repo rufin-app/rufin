@@ -291,9 +291,16 @@ internal class BrowseConnection(private val connection: RufinConnection, private
     /** The tile the open page was opened from: its cover travels to the page's header and back. */
     var openedFrom by mutableStateOf<Any?>(null)
         private set
+    /** The cover on its way to the header of a page opened from outside the library's pages, as from search:
+     *  no page change carries it there. */
+    var arrival by mutableStateOf<app.rufin.rufin.ui.CoverArrival?>(null)
+        private set
     fun open(item: BrowseItem) {
         openedFrom = item.tile()
-        openRoute(item.row.route ?: return play(item), item.row.title, from = item.row)
+        val route = item.row.route ?: return play(item)
+        arrival = app.rufin.rufin.ui.CoverPlaces.of(item.tile())?.takeIf { section != AppSection.Browse }
+            ?.let { app.rufin.rufin.ui.CoverArrival(route, it.place, item.row.artworkIdentity) }
+        openRoute(route, item.row.title, from = item.row)
         rememberSearchResult(item)
     }
 
@@ -301,7 +308,9 @@ internal class BrowseConnection(private val connection: RufinConnection, private
     fun openRecent(recent: RecentSearch) {
         val route = recent.item?.row?.route ?: recent.route
         if (route == null) { recent.item?.let { play(it) }; return }
-        openRoute(route, recent.result.title)
+        arrival = app.rufin.rufin.ui.CoverPlaces.of(recent)
+            ?.let { app.rufin.rufin.ui.CoverArrival(route, it.place, recent.result.artworkBinding) }
+        openRoute(route, recent.result.title, from = recent.item?.row)
         remember(recent.result)
     }
 

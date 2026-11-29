@@ -3,6 +3,7 @@ package app.rufin.rufin.browse
 import app.rufin.rufin.ui.PageLoading
 import app.rufin.rufin.ui.travellingCover
 import app.rufin.rufin.ui.coverPlace
+import app.rufin.rufin.ui.arrivingCover
 import app.rufin.rufin.ui.hugging
 
 import app.rufin.rufin.ui.ChoiceChip
@@ -422,7 +423,7 @@ private fun DetailHeader(
         // A single cover's frame takes its shape, its shadow with it; a mosaic keeps the square.
         val shown = if (summary.artworkBindings.size <= 1) detailArtwork(summary.artworkBindings.firstOrNull() ?: summary.row.artworkIdentity, player, cover) else Cover.Pending
         val coverBox: @Composable () -> Unit = {
-            Box(Modifier.size(cover).hugging(shown).travellingCover(route).shadow(14.dp, CoverShape, ambientColor = Color.Black.copy(alpha = .4f),
+            Box(Modifier.size(cover).arrivingCover(route).hugging(shown).travellingCover(route).shadow(14.dp, CoverShape, ambientColor = Color.Black.copy(alpha = .4f),
                 spotColor = Color.Black.copy(alpha = .4f))
                 .pointerInput(item.row.key) { detectTapGestures(onTap = { viewing = true }, onLongPress = { onMenu(item.copy(quickMix = quickMix)) }) }) {
                 DetailHeaderCover(summary, player, cover)
@@ -615,7 +616,7 @@ internal fun DetailPlaceholder(location: BrowseLocation, row: AndroidBrowseRow, 
         val artwork = detailArtwork(row.artworkIdentity, player, cover)
         val stops = artwork.image?.band
         val coverBox: @Composable () -> Unit = {
-            Box(Modifier.size(cover).hugging(artwork).travellingCover(location.route).shadow(14.dp, CoverShape, ambientColor = Color.Black.copy(alpha = .4f),
+            Box(Modifier.size(cover).arrivingCover(location.route).hugging(artwork).travellingCover(location.route).shadow(14.dp, CoverShape, ambientColor = Color.Black.copy(alpha = .4f),
                 spotColor = Color.Black.copy(alpha = .4f))) { DetailCover(artwork, Modifier.fillMaxSize()) }
         }
         val name: @Composable () -> Unit = {
