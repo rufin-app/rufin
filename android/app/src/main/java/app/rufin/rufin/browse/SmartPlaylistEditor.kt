@@ -33,6 +33,7 @@ import app.rufin.rufin.core.smartPeriodTitle
 import app.rufin.rufin.core.smartPlaylistTemplates
 import app.rufin.rufin.core.smartReadsPlays
 import app.rufin.rufin.core.smartRuleFieldTitle
+import app.rufin.rufin.core.smartRuleSuggests
 import app.rufin.rufin.core.smartSortTitle
 import app.rufin.rufin.core.smartValueKind
 import app.rufin.rufin.core.smartValuePlaceholder
@@ -46,6 +47,8 @@ import app.rufin.rufin.settings.settingsTextFieldColors
 import app.rufin.rufin.shared.library.*
 import app.rufin.rufin.ui.ChoiceChip
 import app.rufin.rufin.ui.RufinIcon
+import app.rufin.rufin.ui.SuggestedValues
+import app.rufin.rufin.ui.ValueMenu
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 
@@ -58,10 +61,6 @@ private fun SmartPart.condition(): SmartPlaylistCondition = when (this) {
     is SmartRulePart -> SmartPlaylistCondition.Rule(rule)
     is SmartGroupPart -> SmartPlaylistCondition.Group(matching, rules.map { it.rule })
 }
-
-/** The text fields whose values the library suggests while typing. */
-private val suggestedFields = setOf(SmartPlaylistRuleField.ARTIST, SmartPlaylistRuleField.ALBUM,
-    SmartPlaylistRuleField.GENRE, SmartPlaylistRuleField.MOOD)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -289,7 +288,7 @@ private fun SmartRuleValue(
     when (val value = rule.value) {
         is SmartPlaylistRuleValue.Text -> {
             val label = smartValuePlaceholder(rule.field)
-            if (rule.field in suggestedFields) SmartSuggestedText(label, value.v1, rule.field, library, source) { change(rule.copy(value = value.copy(v1 = it))) }
+            if (smartRuleSuggests(rule.field)) SmartSuggestedText(label, value.v1, rule.field, library, source) { change(rule.copy(value = value.copy(v1 = it))) }
             else OutlinedTextField(value.v1, { change(rule.copy(value = value.copy(v1 = it))) },
                 label = { Text(label) }, singleLine = true, modifier = Modifier.fillMaxWidth())
         }
@@ -351,46 +350,14 @@ private fun SmartMenuField(label: String, value: String, modifier: Modifier, con
     }
 }
 
-/** The library's values under an exposed field, in a lazy list: the core sends at most 200. */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun ExposedDropdownMenuBoxScope.SmartValueMenu(
-    expanded: Boolean, dismiss: () -> Unit, width: Int, choices: List<SmartPlaylistValueChoice>, pick: (SmartPlaylistValueChoice) -> Unit,
-) {
-    ExposedDropdownMenu(expanded && choices.isNotEmpty(), dismiss) {
-        // The menu measures its content's intrinsic width, which a lazy list cannot give; a fixed width answers it.
-        LazyColumn(Modifier.width(with(LocalDensity.current) { width.toDp() }).heightIn(max = 280.dp)) {
-            items(choices, key = { it.value }) { choice ->
-                DropdownMenuItem(text = { Text(choice.name, maxLines = 1) },
-                    trailingIcon = { Text(choice.tracks.toString(), style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant) },
-                    onClick = { pick(choice) })
-            }
-        }
-    }
-}
-
 /** Free text with the library's matching values suggested while typing. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SmartSuggestedText(
     label: String, text: String, field: SmartPlaylistRuleField, library: AndroidLibrary, source: String?, change: (String) -> Unit,
 ) {
-    var expanded by remember { mutableStateOf(false) }
-    var width by remember { mutableIntStateOf(0) }
-    var choices by remember { mutableStateOf(emptyList<SmartPlaylistValueChoice>()) }
-    LaunchedEffect(expanded, text, source) {
-        if (!expanded) return@LaunchedEffect
-        choices = try { library.smartPlaylistValues(field, text, source) }
-            catch (cancelled: CancellationException) { throw cancelled }
-            catch (_: Exception) { emptyList() }
-    }
-    ExposedDropdownMenuBox(expanded, { expanded = it }) {
-        OutlinedTextField(text, { change(it); expanded = true },
-            Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryEditable).fillMaxWidth()
-                .onSizeChanged { width = it.width }.onFocusChanged { if (!it.isFocused) expanded = false },
-            label = { Text(label) }, singleLine = true)
-        SmartValueMenu(expanded, { expanded = false }, width, choices) { change(it.value); expanded = false }
+    val read: suspend (String) -> List<SmartPlaylistValueChoice> = remember(field, source) { { library.smartPlaylistValues(field, it, source) } }
+    SuggestedValues(text, read, { change(it.value) }) { modifier, typed ->
+        OutlinedTextField(text, { change(it); typed() }, modifier.fillMaxWidth(), label = { Text(label) }, singleLine = true)
     }
 }
 
@@ -411,6 +378,6 @@ private fun SmartPlaylistPicker(id: String, library: AndroidLibrary, source: Str
             Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable).fillMaxWidth().onSizeChanged { width = it.width },
             readOnly = true, singleLine = true, label = { Text(translate("Playlist")) },
             trailingIcon = { RufinIcon("rufin-pan-down-symbolic", null, Modifier.size(16.dp)) })
-        SmartValueMenu(expanded, { expanded = false }, width, choices) { change(it.value); expanded = false }
+        ValueMenu(expanded, { expanded = false }, width, choices) { change(it.value); expanded = false }
     }
 }

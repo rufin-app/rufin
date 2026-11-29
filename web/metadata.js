@@ -1,6 +1,7 @@
 import { api } from "./connection.js";
 import { bindRatingChip, showRating, starValue } from "./library.js";
 import { $, button, el, icon, notice, run, tr } from "./ui.js";
+import { bindSuggestions } from "./suggestions.js";
 
 // The editor core keeps open for this dialog, as GTK's metadata dialog holds it.
 let editor = null;
@@ -8,6 +9,10 @@ let lyrics = null;
 let artworkUrl = null;
 
 const query = () => `?id=${editor.id}`;
+
+// The library's values field `key` suggests for the text typed.
+const suggested = (key) => async (q, signal) =>
+  (await api(`/metadata/values${query()}&${new URLSearchParams({ key, q })}`, "GET", undefined, signal)).values;
 
 // Opens "Edit metadata" for {kind, uri}, a page's selected rows {page, ranges} or {uris}.
 function openMetadata(item) {
@@ -89,12 +94,18 @@ function values(field, value, set) {
   const add = el("input");
   add.setAttribute("aria-label", field.label);
   add.dataset.key = field.key;
+  // A picked value is added in place of the text typed, which a change would add after it.
+  if (field.suggests)
+    bindSuggestions(add, suggested(field.key), (choice) => {
+      add.value = "";
+      set([...chips, choice.value].join("; "));
+    });
   add.addEventListener("change", () => {
     if (add.value.trim()) set([...chips, add.value].join("; "));
   });
   // Enter adds the value; it does not save the dialog.
   add.addEventListener("keydown", (event) => {
-    if (event.key !== "Enter") return;
+    if (event.key !== "Enter" || event.defaultPrevented) return;
     event.preventDefault();
     add.dispatchEvent(new Event("change"));
   });
@@ -186,6 +197,11 @@ function show(value) {
       // The number a text starts with: tags hold `8; 8` and `120.5` too.
       input.value = field.kind === "Number" ? parseInt(shown) || "" : shown;
       input.addEventListener("change", () => set(input.value));
+      if (field.suggests)
+        bindSuggestions(input, suggested(field.key), (choice) => {
+          input.value = choice.value;
+          set(choice.value);
+        });
     }
     if (!list && !rating) input.dataset.key = field.key;
     input.disabled = !field.writable;

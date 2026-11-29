@@ -34,6 +34,8 @@ import app.rufin.rufin.core.*
 import app.rufin.rufin.shared.rufin_core.MetadataEditorSnapshot
 import app.rufin.rufin.shared.sources.ArtworkStorage
 import app.rufin.rufin.shared.sources.MetadataFieldKind
+import app.rufin.rufin.shared.library.SmartPlaylistValueChoice
+import app.rufin.rufin.ui.SuggestedValues
 import app.rufin.rufin.shared.sources.SourceMetadataException
 import app.rufin.rufin.sources.hasDocumentPicker
 import app.rufin.rufin.ui.Artwork
@@ -145,10 +147,11 @@ private fun MetadataFields(connection: MetadataConnection, state: MetadataEditor
             if (field.kind == MetadataFieldKind.RATING) MetadataRatingField(connection, presented, editable)
             else if (field.options.isNotEmpty()) MetadataChoiceField(connection, presented, editable)
             else if (field.kind == MetadataFieldKind.LIST) MetadataListField(connection, presented, editable)
+            else MetadataSuggested(connection, presented, if (field.mixed) "" else field.value, { connection.setField(field.key, it.value) }) { modifier, typed ->
             // The number a text starts with: tags hold `8; 8` and `120.5` too.
-            else OutlinedTextField(value = if (field.mixed) "" else if (number) field.value.takeWhile { it in '0'..'9' } else field.value,
-                onValueChange = { connection.setField(field.key, if (number) it.filter { digit -> digit in '0'..'9' } else it) },
-                modifier = Modifier.fillMaxWidth(), label = { Text(if (field.mixed) presented.mixedLabel else field.label) }, enabled = editable,
+            OutlinedTextField(value = if (field.mixed) "" else if (number) field.value.takeWhile { it in '0'..'9' } else field.value,
+                onValueChange = { connection.setField(field.key, if (number) it.filter { digit -> digit in '0'..'9' } else it); typed() },
+                modifier = modifier.fillMaxWidth(), label = { Text(if (field.mixed) presented.mixedLabel else field.label) }, enabled = editable,
                 readOnly = !field.writable,
                 supportingText = if (!field.writable) ({ Text(translate("This source cannot edit this field")) }) else null,
                 // A date is typed, in whole or in part, or picked from the calendar.
@@ -160,7 +163,7 @@ private fun MetadataFields(connection: MetadataConnection, state: MetadataEditor
                 keyboardOptions = KeyboardOptions(keyboardType = if (number) KeyboardType.Number else KeyboardType.Text),
                 colors = if (presented.identified) OutlinedTextFieldDefaults.colors(unfocusedBorderColor = MaterialTheme.colorScheme.primary)
                     else OutlinedTextFieldDefaults.colors(),
-            )
+            ) }
             if (picking) MetadataDatePicker(field.value, { picking = false }) { connection.setField(field.key, it) }
         }
         if (state.lockWritable) item {
@@ -171,6 +174,17 @@ private fun MetadataFields(connection: MetadataConnection, state: MetadataEditor
             }
         }
     }
+}
+
+/** The text [field] draws, with the library's values suggested under it where the field takes them. */
+@Composable
+private fun MetadataSuggested(
+    connection: MetadataConnection, presented: app.rufin.rufin.shared.rufin_core.MetadataFieldPresentation, text: String,
+    pick: (SmartPlaylistValueChoice) -> Unit, field: @Composable (modifier: Modifier, typed: () -> Unit) -> Unit,
+) {
+    val key = presented.field.key
+    val read: suspend (String) -> List<SmartPlaylistValueChoice> = remember(connection, key) { { connection.values(key, it) } }
+    if (presented.suggests) SuggestedValues(text, read, pick, field) else field(Modifier) {}
 }
 
 @Composable
@@ -185,14 +199,16 @@ private fun MetadataRatingField(connection: MetadataConnection, presented: app.r
     val field = presented.field
     val rating = if (field.mixed) null else field.value.toUByteOrNull()
     Column {
-        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(if (field.mixed) presented.mixedLabel else field.label, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall,
-                color = if (presented.identified) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+        // The label, the stars and the reset share one row.
+        Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(if (field.mixed) presented.mixedLabel else field.label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge,
+                color = if (presented.identified) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            // Half stars where the field takes odd ratings: its source rates in them.
+            app.rufin.rufin.browse.MenuRating(rating, "1" in field.options, editable && field.writable, Modifier.width(200.dp)) { chosen ->
+                connection.setField(field.key, chosen?.takeIf { it != rating }?.toString().orEmpty())
+            }
             MetadataReset(connection, presented, editable)
-        }
-        // Half stars where the field takes odd ratings: its source rates in them.
-        app.rufin.rufin.browse.MenuRating(rating, "1" in field.options, editable && field.writable) { chosen ->
-            connection.setField(field.key, chosen?.takeIf { it != rating }?.toString().orEmpty())
         }
         if (!field.writable) Text(translate("This source cannot edit this field"), Modifier.padding(horizontal = 16.dp),
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -210,17 +226,21 @@ private fun MetadataListField(connection: MetadataConnection, presented: app.ruf
     var typed by remember { mutableStateOf("") }
     val chips = if (typed.isNotBlank() && all.lastOrNull() == typed.trim()) all.dropLast(1) else all
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        // A picked value is added.
+        MetadataSuggested(connection, presented, typed, { choice ->
+            connection.setField(field.key, (chips + choice.value).joinToString("; ")); typed = "" }) { modifier, onTyped ->
         OutlinedTextField(typed, { text ->
                 connection.setField(field.key, (chips + values(text)).joinToString("; "))
                 typed = text.substringAfterLast(';').trimStart()
-            }, Modifier.fillMaxWidth(), label = { Text(if (field.mixed) presented.mixedLabel else field.label) }, enabled = editable,
+                onTyped()
+            }, modifier.fillMaxWidth(), label = { Text(if (field.mixed) presented.mixedLabel else field.label) }, enabled = editable,
             readOnly = !field.writable,
             supportingText = if (!field.writable) ({ Text(translate("This source cannot edit this field")) }) else null,
             trailingIcon = if (presented.identified) ({ MetadataReset(connection, presented, editable) }) else null,
             singleLine = true,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { typed = "" }),
             colors = if (presented.identified) OutlinedTextFieldDefaults.colors(unfocusedBorderColor = MaterialTheme.colorScheme.primary)
-                else OutlinedTextFieldDefaults.colors())
+                else OutlinedTextFieldDefaults.colors()) }
         if (chips.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             chips.forEachIndexed { index, chip ->
                 InputChip(false, { connection.setField(field.key, (chips.filterIndexed { other, _ -> other != index } + values(typed)).joinToString("; ")) },

@@ -1,5 +1,6 @@
 import { api, state } from "./connection.js";
 import { $, button, el, icon, run, setIcon, tr } from "./ui.js";
+import { bindSuggestions, hideSuggestions, showSuggestions, suggestingFrom } from "./suggestions.js";
 
 // The editor's choices from core, and the playlist it edits: its key, or none for a new one.
 let choices = null;
@@ -10,8 +11,6 @@ let countTimer = null;
 let countRequest = null;
 // The Playlist values the In playlist picker lists, read once per editor.
 let playlists = null;
-// The entry or picker the suggestion list shows under: {anchor}.
-let suggesting = null;
 
 // The library the page shows, which values and counts read in.
 const scope = () => ({
@@ -248,7 +247,11 @@ function valueControls(rule, field, operator) {
   switch (operator.kind) {
     case "Text": {
       const input = text(rule.value.Text, field.placeholder, field.title, (entered) => set({ Text: entered }));
-      if (field.suggests) bindSuggestions(input, field.field, (choice) => {
+      const read = async (q, signal) => {
+        const params = new URLSearchParams({ field: field.field, q, ...scope(), ...(draft.source_id ? { from: draft.source_id } : {}) });
+        return (await api(`/smart-playlists/values?${params}`, "GET", undefined, signal)).values;
+      };
+      if (field.suggests) bindSuggestions(input, read, (choice) => {
         input.value = choice.value;
         set({ Text: choice.value });
       });
@@ -306,7 +309,7 @@ function playlistPicker(rule, field, set) {
   const show = (values) => (name.textContent = values.find((choice) => choice.value === rule.value.Playlist)?.name ?? rule.value.Playlist);
   run(async () => show(await playlists));
   picker.addEventListener("click", () => run(async () => {
-    if (suggesting?.anchor === picker) return hideSuggestions();
+    if (suggestingFrom(picker)) return hideSuggestions();
     const values = await playlists;
     showSuggestions(picker, values, rule.value.Playlist, (choice) => {
       set({ Playlist: choice.value });
@@ -314,80 +317,6 @@ function playlistPicker(rule, field, set) {
     });
   }));
   return picker;
-}
-
-// Values of `field` under an entry as its text changes; typed text stays the value.
-function bindSuggestions(input, field, pick) {
-  let timer = null;
-  let request = null;
-  const read = () => {
-    clearTimeout(timer);
-    timer = setTimeout(() => run(async () => {
-      request?.abort();
-      request = new AbortController();
-      const params = new URLSearchParams({ field, q: input.value, ...scope(), ...(draft.source_id ? { from: draft.source_id } : {}) });
-      const { values } = await api(`/smart-playlists/values?${params}`, "GET", undefined, request.signal);
-      if (document.activeElement === input) showSuggestions(input, values, null, pick);
-    }), 150);
-  };
-  input.setAttribute("autocomplete", "off");
-  input.setAttribute("aria-autocomplete", "list");
-  input.addEventListener("input", read);
-  input.addEventListener("focus", read);
-  input.addEventListener("blur", () => {
-    clearTimeout(timer);
-    request?.abort();
-    if (suggesting?.anchor === input) hideSuggestions();
-  });
-  input.addEventListener("keydown", (event) => {
-    if (suggesting?.anchor !== input) return;
-    const items = [...$("smart-suggestions").children];
-    const at = items.findIndex((item) => item.classList.contains("active"));
-    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-      event.preventDefault();
-      const next = event.key === "ArrowDown" ? (at + 1) % items.length : at <= 0 ? items.length - 1 : at - 1;
-      items.forEach((item, index) => item.classList.toggle("active", index === next));
-      items[next]?.scrollIntoView({ block: "nearest" });
-    } else if (event.key === "Enter" && at >= 0) {
-      event.preventDefault();
-      items[at].click();
-    } else if (event.key === "Escape") {
-      event.preventDefault();
-      hideSuggestions();
-    }
-  });
-}
-
-function showSuggestions(anchor, values, current, pick) {
-  const list = $("smart-suggestions");
-  if (!values.length) return hideSuggestions();
-  suggesting = { anchor };
-  list.replaceChildren(...values.map((choice) => {
-    const item = el("button", "menu-item");
-    item.type = "button";
-    item.setAttribute("role", "option");
-    item.setAttribute("aria-selected", String(choice.value === current));
-    item.classList.toggle("active", choice.value === current);
-    if (anchor.classList.contains("smart-picker")) item.append(icon("rufin-playlists-symbolic"));
-    item.append(el("span", "smart-suggestion-name", choice.name), el("small", "", String(choice.tracks)));
-    // The entry keeps focus while a value is picked.
-    item.addEventListener("pointerdown", (event) => event.preventDefault());
-    item.addEventListener("click", () => {
-      hideSuggestions();
-      pick(choice);
-    });
-    return item;
-  }));
-  if (!list.matches(":popover-open")) list.showPopover();
-  const rect = anchor.getBoundingClientRect();
-  list.style.minWidth = `${rect.width}px`;
-  list.style.left = `${Math.max(8, Math.min(rect.left, innerWidth - list.offsetWidth - 8))}px`;
-  list.style.top = `${rect.bottom + list.offsetHeight + 12 <= innerHeight ? rect.bottom + 4 : Math.max(8, rect.top - list.offsetHeight - 4)}px`;
-}
-
-function hideSuggestions() {
-  suggesting = null;
-  if ($("smart-suggestions").matches(":popover-open")) $("smart-suggestions").hidePopover();
 }
 
 function init() {
@@ -427,19 +356,6 @@ function init() {
   $("smart-dialog").addEventListener("close", () => {
     clearTimeout(countTimer);
     countRequest?.abort();
-    hideSuggestions();
-  });
-  $("smart-dialog").addEventListener("scroll", (event) => {
-    if (event.target !== $("smart-suggestions")) hideSuggestions();
-  }, true);
-  document.addEventListener("pointerdown", (event) => {
-    if (suggesting && !event.target.closest("#smart-suggestions") && !suggesting.anchor.contains(event.target)) hideSuggestions();
-  });
-  $("smart-dialog").addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && suggesting) {
-      event.preventDefault();
-      hideSuggestions();
-    }
   });
   $("smart-form").addEventListener("submit", (event) => {
     event.preventDefault();

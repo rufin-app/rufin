@@ -7,6 +7,7 @@ pub(super) fn routes() -> Router<ProductHandles> {
     Router::new()
         .route("/api/metadata", post(open).patch(edit).delete(close))
         .route("/api/metadata/save", post(save))
+        .route("/api/metadata/values", get(values))
         .route("/api/metadata/artwork", get(artwork).post(edit_artwork))
         .route("/api/metadata/lyrics", get(lyrics).post(edit_lyrics))
         .route(
@@ -97,6 +98,7 @@ fn snapshot(id: u64, session: &Session) -> Value {
             "changed": field.identified,
             "original": field.original_value,
             "mixed_label": field.mixed_label,
+            "suggests": field.suggests,
         })).collect::<Vec<_>>(),
         "locked": snapshot.locked,
         "lock_writable": snapshot.lock_writable,
@@ -220,6 +222,24 @@ async fn edit(
     }
     .map_err(metadata_error)?;
     Ok(json_response(StatusCode::OK, snapshot(id, &session)))
+}
+
+/// The library's values field `key` suggests for the text `q`.
+async fn values(
+    Query(parameters): Query<HashMap<String, String>>,
+) -> Result<Response<Body>, Error> {
+    let id = number(&parameters, "id", 0)? as u64;
+    let key = parameters.get("key").cloned().unwrap_or_default();
+    let text = parameters.get("q").cloned().unwrap_or_default();
+    let editor = session(id)?.lock().await.editor.clone();
+    let values = editor
+        .values(key, text)
+        .await
+        .map_err(metadata_error)?
+        .iter()
+        .map(|choice| json!({"value":choice.value,"name":choice.name,"tracks":choice.tracks}))
+        .collect::<Vec<_>>();
+    Ok(json_response(StatusCode::OK, json!({"values": values})))
 }
 
 async fn close(Query(parameters): Query<HashMap<String, String>>) -> Result<Response<Body>, Error> {

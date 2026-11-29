@@ -568,7 +568,10 @@ internal fun MediaMenuBackdrop(identity: ByteArray?, player: PlayerConnection, c
 }
 
 @Composable
-internal fun MenuRating(value: UByte?, halfStars: Boolean, enabled: Boolean = true, onCommit: (UByte?) -> Unit) {
+internal fun MenuRating(
+    value: UByte?, halfStars: Boolean, enabled: Boolean = true,
+    modifier: Modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), onCommit: (UByte?) -> Unit,
+) {
     // The gestures outlive a composition, so they call the commit of the latest one.
     val commit by rememberUpdatedState(onCommit)
     val step = if (halfStars) 1 else 2
@@ -578,7 +581,7 @@ internal fun MenuRating(value: UByte?, halfStars: Boolean, enabled: Boolean = tr
     // The star, or the half of one, under the finger; left of the first star is none.
     fun ratingAt(x: Float): Int = (ceil(x / width * 10 / step).toInt() * step).coerceIn(0, 10)
     val displayed = preview ?: stored
-    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         Row(Modifier.weight(1f).height(48.dp).onSizeChanged { width = it.width }
             .semantics {
                 contentDescription = translate("Rating")

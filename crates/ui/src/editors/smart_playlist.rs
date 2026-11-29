@@ -529,7 +529,6 @@ impl Editor {
     }
 
     fn value_editor(&self, host: &gtk::Box, path: RulePath, rule: &SmartPlaylistRule) {
-        use SmartPlaylistRuleField as F;
         use SmartPlaylistRuleValue as V;
         use SmartPlaylistRuleValueKind as K;
         let editor = self.me.clone();
@@ -553,23 +552,27 @@ impl Editor {
                     entry.set_text(value);
                 }
                 entry.connect_changed(move |entry| set(V::Text(entry.text().into())));
-                if matches!(rule.field, F::Artist | F::Album | F::Genre | F::Mood) {
+                if rule.field.suggests() {
                     let (editor, field) = (self.me.clone(), rule.field);
-                    attach_suggestions(&entry, move |text, show| {
-                        if let Some(editor) = editor.upgrade() {
-                            editor.values(field, text, move |choices| {
-                                show(
-                                    choices
-                                        .into_iter()
-                                        .map(|choice| Suggestion {
-                                            text: choice.value,
-                                            detail: Some(choice.tracks.to_string()),
-                                        })
-                                        .collect(),
-                                );
-                            });
-                        }
-                    });
+                    attach_suggestions(
+                        &entry,
+                        move |text, show| {
+                            if let Some(editor) = editor.upgrade() {
+                                editor.values(field, text, move |choices| {
+                                    show(
+                                        choices
+                                            .into_iter()
+                                            .map(|choice| Suggestion {
+                                                text: choice.value,
+                                                detail: Some(choice.tracks.to_string()),
+                                            })
+                                            .collect(),
+                                    );
+                                });
+                            }
+                        },
+                        || {},
+                    );
                 }
                 host.append(&entry);
             }

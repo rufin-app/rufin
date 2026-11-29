@@ -7,6 +7,8 @@ use adw::prelude::*;
 use localization::tr;
 use sources::MetadataFieldKind;
 
+use crate::widgets::forms::{Suggestion, attach_suggestions};
+
 pub(super) enum Control {
     /// Text, dates and fields chosen from a vocabulary.
     Entry(adw::EntryRow),
@@ -95,6 +97,25 @@ impl Control {
             Self::Rating(_, rating, half_stars) => {
                 rating.set_rating(text.parse().ok(), *half_stars);
             }
+        }
+    }
+
+    /// Suggests what `suggest` gives for the text being typed. A list takes a pick as a value.
+    pub(super) fn attach_suggestions(
+        &self,
+        suggest: impl Fn(&str, Box<dyn FnOnce(Vec<Suggestion>)>) + 'static,
+    ) {
+        match self {
+            Self::Entry(row) => attach_suggestions(row, suggest, || {}),
+            Self::List(values) => {
+                let weak = Rc::downgrade(values);
+                attach_suggestions(&values.add, suggest, move || {
+                    if let Some(values) = weak.upgrade() {
+                        values.finish();
+                    }
+                });
+            }
+            Self::Number(..) | Self::Rating(..) => {}
         }
     }
 

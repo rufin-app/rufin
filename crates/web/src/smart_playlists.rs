@@ -54,7 +54,6 @@ async fn editor(
         .reads_plays()
     };
     let fields = SmartPlaylistRuleField::ALL.map(|field| {
-        use SmartPlaylistRuleField as F;
         let operators = field
             .operators()
             .iter()
@@ -77,7 +76,7 @@ async fn editor(
             "section": tr(titles::smart_field_section_title(field.section())),
             "placeholder": tr(titles::smart_value_placeholder(field)),
             "scale": titles::smart_number_scale(field),
-            "suggests": matches!(field, F::Artist | F::Album | F::Genre | F::Mood),
+            "suggests": field.suggests(),
             "reads_plays": reads_plays(
                 vec![SmartPlaylistCondition::Rule(field.default_rule())],
                 SmartPlaylistSort::Title,

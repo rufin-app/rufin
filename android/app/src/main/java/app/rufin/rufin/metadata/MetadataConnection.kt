@@ -142,6 +142,9 @@ internal class MetadataConnection(
     }
 
     fun setField(id: String, value: String) = change { it.setField(id, value) }
+
+    /** The library's values field [key] suggests for [text]. */
+    suspend fun values(key: String, text: String) = bridge?.values(key, text).orEmpty()
     fun setLocked(value: Boolean) = change { it.setLocked(value) }
     // A reset is quick work on the editor's own state: it shows no progress.
     fun undo(id: String) = action(progress = false) { it.resetField(id) }

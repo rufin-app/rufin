@@ -179,6 +179,7 @@ fn build_editor_view(
         lyrics,
     });
     connect_editor_changes(&editor);
+    connect_suggestions(&editor);
     refresh_editor_fields(&editor);
     refresh_save_state(&editor);
     let close = outer.unwrap_or(&editor_dialog).downgrade();
@@ -229,6 +230,37 @@ fn build_editor_view(
     refresh_pages(&editor);
     connect_save(outer.unwrap_or(&editor_dialog), &editor);
     (editor_dialog, MetadataView { content, editor })
+}
+
+/// A field holding the library's artists, albums, genres or moods suggests them as it is typed.
+fn connect_suggestions(editor: &Rc<Editor>) {
+    let fields = editor.model().snapshot().fields;
+    for entry in &editor.entries {
+        if !fields
+            .iter()
+            .any(|presented| presented.suggests && presented.field.key == entry.field)
+        {
+            continue;
+        }
+        let (weak, key) = (Rc::downgrade(editor), entry.field.clone());
+        entry.control.attach_suggestions(move |text, show| {
+            let Some(editor) = weak.upgrade() else { return };
+            let (model, key, text) = (editor.model(), key.clone(), text.to_owned());
+            gtk::glib::spawn_future_local(async move {
+                if let Ok(choices) = model.values(key, text).await {
+                    show(
+                        choices
+                            .into_iter()
+                            .map(|choice| crate::widgets::forms::Suggestion {
+                                text: choice.value,
+                                detail: Some(choice.tracks.to_string()),
+                            })
+                            .collect(),
+                    );
+                }
+            });
+        });
+    }
 }
 
 fn append_draft_fields(

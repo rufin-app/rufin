@@ -13,8 +13,8 @@ use std::{
     sync::Arc,
     time::{SystemTime, UNIX_EPOCH},
 };
-/// How many values the smart playlist editor lists at once; typing narrows them.
-const SMART_PLAYLIST_VALUES: usize = 200;
+/// How many values an editor suggests at once; typing narrows them.
+pub(crate) const SUGGESTED_VALUES: usize = 200;
 
 /// The values of `field` the smart playlist editor offers for `text`: from the playlist's
 /// source, every source without one, in the music folder smart playlists read in.
@@ -28,7 +28,7 @@ pub async fn smart_playlist_values(
     let folder =
         crate::view::Scope::of(&crate::route::Route::SmartPlaylists).folder(Some(selected));
     catalog
-        .smart_playlist_values(field, text, source, folder, SMART_PLAYLIST_VALUES)
+        .smart_playlist_values(field, text, source, folder, SUGGESTED_VALUES)
         .await
 }
 

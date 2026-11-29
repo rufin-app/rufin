@@ -168,6 +168,11 @@ impl SmartPlaylistRuleField {
         }
     }
 
+    /// Whether the editor suggests the library's values of this field while its text is typed.
+    pub fn suggests(self) -> bool {
+        matches!(self, Self::Artist | Self::Album | Self::Genre | Self::Mood)
+    }
+
     pub fn operators(self) -> &'static [SmartPlaylistRuleOperator] {
         match self {
             Self::Title | Self::Artist | Self::Album | Self::Comment | Self::Genre | Self::Mood => {

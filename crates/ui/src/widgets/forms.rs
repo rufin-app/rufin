@@ -118,14 +118,18 @@ pub fn connect_entry_reset(entry: &gtk::Entry, reset: impl Fn(&gtk::Entry) + 'st
 /// Under a server address row, core's `https://` and `http://` completions while the row has
 /// focus and the address no scheme; a click fills it in.
 pub fn attach_address_suggestions(row: &adw::EntryRow) {
-    attach_suggestions(row, |text, show| {
-        show(
-            rufin_core::source::authorization::address_suggestions(text)
-                .into_iter()
-                .map(|text| Suggestion { text, detail: None })
-                .collect(),
-        );
-    });
+    attach_suggestions(
+        row,
+        |text, show| {
+            show(
+                rufin_core::source::authorization::address_suggestions(text)
+                    .into_iter()
+                    .map(|text| Suggestion { text, detail: None })
+                    .collect(),
+            );
+        },
+        || {},
+    );
 }
 
 /// A suggestion under an entry: the text a pick fills in and, dimmed beside it, a detail.
@@ -135,11 +139,12 @@ pub struct Suggestion {
 }
 
 /// Under `entry`, the suggestions `suggest` gives for its text while it has focus; a click fills
-/// one in. `suggest` hands them over at once or later; those for text that has changed since, or
-/// after focus left, are dropped.
+/// one in, then calls `picked`. `suggest` hands them over at once or later; those for text that
+/// has changed since, or after focus left, are dropped.
 pub fn attach_suggestions<E>(
     entry: &E,
     suggest: impl Fn(&str, Box<dyn FnOnce(Vec<Suggestion>)>) + 'static,
+    picked: impl Fn() + 'static,
 ) where
     E: IsA<gtk::Widget> + IsA<gtk::Editable>,
 {
@@ -193,9 +198,21 @@ pub fn attach_suggestions<E>(
             editable.set_position(-1);
             filling.set(false);
             popover.popdown();
+            picked();
         }
     });
     let focus = gtk::EventControllerFocus::new();
+    // GTK emits leave while the controller still contains the focus, so leaving closes the list
+    // and drops answers still on their way instead of asking show.
+    focus.connect_leave({
+        let (request, popover) = (Rc::clone(&request), popover.downgrade());
+        move |_| {
+            request.set(request.get() + 1);
+            if let Some(popover) = popover.upgrade() {
+                popover.popdown();
+            }
+        }
+    });
     let show = {
         let focus = focus.downgrade();
         let show: Rc<dyn Fn(&gtk::Editable)> = Rc::new(move |editable: &gtk::Editable| {
@@ -254,15 +271,11 @@ pub fn attach_suggestions<E>(
         let show = Rc::clone(&show);
         move |editable| show(editable)
     });
-    let on_focus = |show: Rc<dyn Fn(&gtk::Editable)>| {
-        let editable = entry.upcast_ref::<gtk::Editable>().downgrade();
-        move |_: &gtk::EventControllerFocus| {
-            if let Some(editable) = editable.upgrade() {
-                show(&editable);
-            }
+    let editable = entry.upcast_ref::<gtk::Editable>().downgrade();
+    focus.connect_enter(move |_| {
+        if let Some(editable) = editable.upgrade() {
+            show(&editable);
         }
-    };
-    focus.connect_enter(on_focus(show.clone()));
-    focus.connect_leave(on_focus(show));
+    });
     entry.add_controller(focus);
 }

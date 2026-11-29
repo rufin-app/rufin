@@ -366,6 +366,11 @@ impl AndroidLibrary {
 }
 
 #[uniffi::export]
+pub fn smart_rule_suggests(field: library::SmartPlaylistRuleField) -> bool {
+    field.suggests()
+}
+
+#[uniffi::export]
 pub fn smart_rule_field_title(field: library::SmartPlaylistRuleField) -> String {
     localization::tr(presentation::smart_rule_field_title(field))
 }

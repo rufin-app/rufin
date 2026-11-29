@@ -23,6 +23,8 @@ pub struct MetadataFieldPresentation {
     pub original_value: String,
     pub original_mixed: bool,
     pub mixed_label: String,
+    /// Typing in it suggests the library's values: [`MetadataEditor::values`].
+    pub suggests: bool,
 }
 
 #[cfg_attr(feature = "bindings", derive(uniffi::Record))]
@@ -240,6 +242,27 @@ impl MetadataEditor {
                 }
             }
             Ok(())
+        })
+        .await
+    }
+
+    /// The library's values of field `key` holding `text`, from every source and music folder:
+    /// one value, for a list the one being typed. None for a field that does not suggest.
+    pub async fn values(
+        &self,
+        key: String,
+        text: String,
+    ) -> Result<Vec<library::SmartPlaylistValueChoice>, SourceMetadataError> {
+        let Some(field) = suggested_values(&key) else {
+            return Ok(Vec::new());
+        };
+        let catalog = self.source.shared.catalog.clone();
+        let runtime = self.source.shared.runtime.clone();
+        super::on_runtime(runtime, async move {
+            catalog
+                .smart_playlist_values(field, &text, None, None, crate::playlists::SUGGESTED_VALUES)
+                .await
+                .map_err(|error| SourceMetadataError::Write(error.to_string()))
         })
         .await
     }
@@ -518,6 +541,9 @@ impl Editing {
                 field.mixed = self.mixed.contains(&field.key);
                 field.label = tr(&field.label);
                 MetadataFieldPresentation {
+                    suggests: field.writable
+                        && field.options.is_empty()
+                        && suggested_values(&field.key).is_some(),
                     identified: field.writable
                         && ((field.mixed && self.is_identified(&field.key))
                             || field.mixed != original_mixed
@@ -751,6 +777,19 @@ impl Editing {
                 release_group_id: value("musicbrainz_release_group_id"),
             }
         }
+    }
+}
+
+/// The library values a field takes: the catalog's artists, albums, genres or moods. Plex
+/// keys a track's moods as its tag parameter.
+fn suggested_values(key: &str) -> Option<library::SmartPlaylistRuleField> {
+    use library::SmartPlaylistRuleField as F;
+    match key {
+        "artist" | "album_artist" => Some(F::Artist),
+        "album" => Some(F::Album),
+        "genre" => Some(F::Genre),
+        "mood" | "mood[0].tag" => Some(F::Mood),
+        _ => None,
     }
 }
 
