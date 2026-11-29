@@ -185,7 +185,7 @@ pub struct AndroidHomeSection {
     pub cards: bool,
     /// Home's Size and Spacing.
     pub size: rufin_core::settings::layout::DisplaySize,
-    pub spacing: rufin_core::settings::layout::DisplaySize,
+    pub spacing: rufin_core::settings::layout::DisplaySpacing,
 }
 
 /// A Quick mix entry as Home's tile shows it: its glyph and name.

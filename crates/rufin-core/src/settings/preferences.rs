@@ -11,6 +11,8 @@ pub struct CommittedPreferences {
     /// The sidebar routes the tabs show, and the pins the Pins page shows.
     pub route_items: Vec<super::SidebarRouteItemSettings>,
     pub pins: Vec<super::SidebarPin>,
+    /// The Size Home and every list share; none when a page has its own.
+    pub page_size: Option<super::layout::DisplaySize>,
 }
 
 /// Committed preferences for one observer. The first call returns the current value.
@@ -36,6 +38,7 @@ impl PreferenceSubscription {
             pins: (settings.ui.sidebar.pins_visible)
                 .then(|| settings.ui.sidebar.pins.clone())
                 .unwrap_or_default(),
+            page_size: settings.ui.page_size(),
         })
     }
 }

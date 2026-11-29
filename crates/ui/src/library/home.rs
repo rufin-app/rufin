@@ -11,7 +11,7 @@ use crate::library::CatalogUi;
 use crate::widgets::interactions::ContextMenuOpen;
 use crate::widgets::layout::{AllocationOwner, allocation_owner, configure_fill_width_clip};
 use crate::widgets::mounted_route::MountedRoute;
-use rufin_core::settings::layout::DisplaySize;
+use rufin_core::settings::layout::DisplaySpacing;
 use rufin_core::settings::presentation::format_duration_units;
 use rufin_core::settings::{HomeBlockKind, HomeSettings};
 use rufin_core::view::{HomeColumns, HomeItem, HomeSection, View};
@@ -227,21 +227,19 @@ struct HomeMetrics {
 
 impl HomeMetrics {
     fn new(home: &HomeSettings) -> Self {
-        let (card_width, row_width, row_cover) = match home.size {
-            DisplaySize::Compact => (128, 260, 40),
-            DisplaySize::Default => (160, 300, 52),
-            DisplaySize::Large => (200, 340, 64),
+        let scaled = |length: f32| {
+            (length * rufin_core::settings::layout::display_scale(home.size)).round() as i32
         };
         let gap = match home.spacing {
-            DisplaySize::Compact => 4,
-            DisplaySize::Default => 10,
-            DisplaySize::Large => 18,
+            DisplaySpacing::Small => 4,
+            DisplaySpacing::Default => 10,
+            DisplaySpacing::Wide => 18,
         };
         Self {
-            card_width,
+            card_width: scaled(160.),
             gap,
-            row_width,
-            row_cover,
+            row_width: scaled(300.),
+            row_cover: scaled(52.),
         }
     }
 

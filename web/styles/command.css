@@ -43,11 +43,8 @@
   from { clip-path: inset(0 24% calc(100% - 40px) 24% round 16px); }
   to { clip-path: inset(0 0 0 0 round 16px); }
 }
-@media (prefers-reduced-motion: reduce) {
-  #command-center,
-  #command-scrim {
-    animation: none !important;
-  }
+.reduce-motion :is(#command-center, #command-scrim) {
+  animation: none !important;
 }
 .command-input {
   display: flex;

@@ -1052,6 +1052,20 @@ fn queue_text_column(
 }
 
 impl crate::player::PlayerUi {
+    /// Builds the queue panel's columns again from the queue's list settings.
+    pub(crate) fn refresh_queue_columns(self: &Rc<Self>) {
+        let Some(table) = queue_panel_scroller(&self.right_panel.queue_panel)
+            .and_then(|scroller| scroller.child())
+            .and_downcast::<gtk::ColumnView>()
+        else {
+            return;
+        };
+        let columns = configure_queue_columns(self, &table, LibraryListKey::Queue);
+        if let Some(fit) = self.right_panel.queue_width_fit.borrow().as_ref() {
+            fit.replace(columns);
+        }
+    }
+
     fn present_queue_settings(self: &Rc<Self>) {
         let Some(shell) = self.shell() else {
             return;
@@ -1073,18 +1087,8 @@ impl crate::player::PlayerUi {
         let rows = Rc::new(RefCell::new(Vec::new()));
         let weak = Rc::downgrade(self);
         let changed: Rc<dyn Fn()> = Rc::new(move || {
-            let Some(shell) = weak.upgrade() else {
-                return;
-            };
-            let Some(table) = queue_panel_scroller(&shell.right_panel.queue_panel)
-                .and_then(|scroller| scroller.child())
-                .and_downcast::<gtk::ColumnView>()
-            else {
-                return;
-            };
-            let columns = configure_queue_columns(&shell, &table, LibraryListKey::Queue);
-            if let Some(fit) = shell.right_panel.queue_width_fit.borrow().as_ref() {
-                fit.replace(columns);
+            if let Some(player) = weak.upgrade() {
+                player.refresh_queue_columns();
             }
         });
         crate::widgets::library_field_editor::populate_library_field_rows(

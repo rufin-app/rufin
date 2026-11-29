@@ -114,7 +114,7 @@
   gap: 8px;
   border-radius: 7px;
   padding: 6px;
-  min-height: 51px;
+  min-height: calc(51px * var(--display-scale, 1));
 }
 
 .queue-row:hover {
@@ -143,7 +143,7 @@
   display: block;
   overflow: hidden;
   text-overflow: ellipsis;
-  font-size: 12px;
+  font-size: calc(12px * var(--display-text, 1));
   white-space: nowrap;
 }
 
@@ -161,7 +161,7 @@
 }
 .queue-artist {
   color: var(--muted);
-  font-size: 11px;
+  font-size: calc(11px * var(--display-text, 1));
   margin-top: 5px;
 }
 .queue-select:hover,

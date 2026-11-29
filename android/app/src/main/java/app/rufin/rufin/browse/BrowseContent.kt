@@ -17,6 +17,8 @@ import app.rufin.rufin.shared.library.LibraryField
 import app.rufin.rufin.shared.library.LyricsSnippet
 import app.rufin.rufin.shared.rufin_core.LibraryLayout
 import app.rufin.rufin.shared.rufin_core.DisplaySize
+import app.rufin.rufin.shared.rufin_core.DisplaySpacing
+import app.rufin.rufin.shared.rufin_core.displayScale
 
 import app.rufin.rufin.shared.rufin_core.Route
 import app.rufin.rufin.ui.PlayerArtwork
@@ -127,7 +129,7 @@ internal fun BrowseContent(
     home: Boolean, detail: Boolean, covers: Boolean, onActivate: (BrowseItem) -> Unit, onMenu: (BrowseItem) -> Unit,
     onFavorite: (BrowseItem) -> Unit, onAddToPlaylist: (BrowseItem) -> Unit,
     onScrolled: (Boolean) -> Unit, scrollSections: List<AndroidScrollSection> = emptyList(),
-    displaySize: DisplaySize = DisplaySize.DEFAULT, gridSpacing: DisplaySize = DisplaySize.DEFAULT, onPlayItem: (BrowseItem, Boolean) -> Unit = { item, _ -> onActivate(item) },
+    displaySize: DisplaySize = DisplaySize.DEFAULT, gridSpacing: DisplaySpacing = DisplaySpacing.DEFAULT, onPlayItem: (BrowseItem, Boolean) -> Unit = { item, _ -> onActivate(item) },
     fields: List<AndroidSortField> = emptyList(),
     letterIndex: Boolean = false,
     onLetterPosition: suspend (String) -> ULong? = { null },
@@ -138,8 +140,8 @@ internal fun BrowseContent(
     emptyIcon: String? = null,
     onStepShowcase: suspend (Boolean) -> List<AndroidBrowseRow> = { emptyList() },
 ) {
-    val coverWidth = when (displaySize) { DisplaySize.COMPACT -> 104.dp; DisplaySize.LARGE -> 176.dp; else -> 128.dp }
-    val spacing = when (gridSpacing) { DisplaySize.COMPACT -> 4.dp; DisplaySize.LARGE -> 16.dp; else -> 12.dp }
+    val coverWidth = 128.dp * displayScale(displaySize)
+    val spacing = gridGap(gridSpacing)
     val tiny = app.rufin.rufin.app.LocalTinyScreen.current
     if (home) {
         HomeContent(homeSections, player, onActivate, onMenu, onPlayItem, onFavorite, onScrolled, onRadio, onStepShowcase)
@@ -386,15 +388,16 @@ private fun HomeContent(
                     // Core says how a block's columns show: the rows each stacks, or one card. A genre row
                     // opens the genre, any other its menu, as Home's cards do. Home's Size and Spacing set
                     // the widths and gaps.
-                    val tileGap = when (section.spacing) { DisplaySize.COMPACT -> 4.dp; DisplaySize.LARGE -> 12.dp; else -> 8.dp }
+                    val tileGap = when (section.spacing) { DisplaySpacing.SMALL -> 4.dp; DisplaySpacing.WIDE -> 12.dp; DisplaySpacing.DEFAULT -> 8.dp }
+                    val scale = displayScale(section.size)
                     if (!section.cards) LazyRow(
                         modifier = Modifier.nestedScroll(sectionScroll),
                         contentPadding = PaddingValues(horizontal = 16.dp),
                         horizontalArrangement = Arrangement.spacedBy(tileGap)) {
                         val genres = section.kind == AndroidHomeSectionKind.GENRES
-                        val cover = when (section.size) { DisplaySize.COMPACT -> 44.dp; DisplaySize.LARGE -> 64.dp; else -> 56.dp }
+                        val cover = 56.dp * scale
                         items(section.items.chunked(section.columnRows), key = { column -> browseItemKey(column.first()) }) { column ->
-                            Column(Modifier.width(when (section.size) { DisplaySize.COMPACT -> 260.dp; DisplaySize.LARGE -> 340.dp; else -> 300.dp }),
+                            Column(Modifier.width(300.dp * scale),
                                 verticalArrangement = Arrangement.spacedBy(tileGap)) {
                                 column.forEach { item ->
                                     if (genres) HomeRow(item, player, { onActivate(item) }, onMenu,
@@ -405,8 +408,8 @@ private fun HomeContent(
                         }
                     } else LazyRow(modifier = Modifier.nestedScroll(sectionScroll),
                         contentPadding = PaddingValues(horizontal = 16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(when (section.spacing) { DisplaySize.COMPACT -> 4.dp; DisplaySize.LARGE -> 16.dp; else -> 12.dp })) {
-                        val width = when (section.size) { DisplaySize.COMPACT -> 120.dp; DisplaySize.LARGE -> 180.dp; else -> 150.dp }
+                        horizontalArrangement = Arrangement.spacedBy(gridGap(section.spacing))) {
+                        val width = 150.dp * scale
                         items(section.items, key = ::browseItemKey) { item ->
                             CoverCard(item, player, Modifier.width(width), onMenu, onMenu, oneLine = true)
                         }
@@ -1005,11 +1008,12 @@ private fun BrowseTrackRow(item: BrowseItem, player: PlayerConnection,
     onActivate: (BrowseItem) -> Unit, onMenu: (BrowseItem) -> Unit,
     onFavorite: (BrowseItem) -> Unit, onAddToPlaylist: (BrowseItem) -> Unit, displaySize: DisplaySize,
 ) {
-    val imageSize = when (displaySize) { DisplaySize.COMPACT -> 36.dp; DisplaySize.LARGE -> 64.dp; else -> 50.dp }
-    val rowPadding = if (displaySize == DisplaySize.COMPACT) 0.dp else 6.dp
+    val scale = displayScale(displaySize)
+    val imageSize = 50.dp * scale
+    val rowPadding = 6.dp * scale
     val artwork = rememberBrowseArtwork(item, player, imageSize)
     BrowseSwipeActions(item, true) {
-    Row(Modifier.fillMaxWidth().heightIn(min = if (displaySize == DisplaySize.COMPACT) 48.dp else 64.dp)
+    Row(Modifier.fillMaxWidth().heightIn(min = (64.dp * scale).coerceAtLeast(48.dp))
         .pickedRow(item)
         .combinedClickable(onClick = { onActivate(item) }, onLongClick = { onMenu(item) }).padding(start = 16.dp, end = 8.dp, top = rowPadding, bottom = rowPadding),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -1059,3 +1063,6 @@ internal fun Modifier.categorySwipe(choices: List<AndroidCollectionCategory>, pi
     onPick: (CollectionCategory) -> Unit): Modifier = composed {
     if (LocalRowSwipes.current) this else tabSwipe(choices.map { it.category }, picked, onPick)
 }
+
+/** The gap between a grid's cards at `spacing`. */
+internal fun gridGap(spacing: DisplaySpacing?) = when (spacing) { DisplaySpacing.SMALL -> 4.dp; DisplaySpacing.WIDE -> 16.dp; else -> 12.dp }

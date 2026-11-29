@@ -3,7 +3,7 @@ use std::{cell::RefCell, rc::Rc};
 
 use adw::prelude::*;
 use localization::tr;
-use rufin_core::settings::layout::{DisplaySize, LayoutSettings};
+use rufin_core::settings::layout::{DisplaySize, DisplaySpacing, LayoutSettings};
 use rufin_core::settings::{
     ContextMenuItem, HomeBlockKind, LeftSidebarMode, MAX_HOME_BLOCK_ITEMS, MAX_HOME_BLOCK_ROWS,
     MAX_NARROW_LAYOUT_THRESHOLD, MIN_NARROW_LAYOUT_THRESHOLD, RightSidebarMode, Settings,
@@ -239,30 +239,41 @@ pub(super) fn page(shell: &Rc<Shell>) -> gtk::Widget {
 
     // Home
     let home = &settings.application.home;
-    for (toggles, size, spacing) in [
-        (&home_size, home.size, false),
-        (&home_spacing, home.spacing, true),
-    ] {
-        toggles.set_active(match size {
-            DisplaySize::Compact => 0,
-            DisplaySize::Default => 1,
-            DisplaySize::Large => 2,
+    home_size.set_active(crate::widgets::display::size_index(home.size));
+    // Size in General changes Home's too.
+    let shown = home_size.downgrade();
+    shell
+        .settings
+        .refresh_while_mapped(&home_size, move |settings| {
+            if let Some(toggles) = shown.upgrade() {
+                toggles.set_active(crate::widgets::display::size_index(
+                    settings.application.home.size,
+                ));
+            }
         });
-        let shell = Rc::clone(shell);
-        toggles.connect_active_notify(move |toggles| {
-            let size = match toggles.active() {
-                0 => DisplaySize::Compact,
-                2 => DisplaySize::Large,
-                _ => DisplaySize::Default,
-            };
-            let persistence = &shell.settings.persistence;
-            shell.commit_home_blocks(if spacing {
-                persistence.set_home_spacing(size)
-            } else {
-                persistence.set_home_size(size)
-            });
-        });
-    }
+    let size_shell = Rc::clone(shell);
+    home_size.connect_active_notify(move |toggles| {
+        let size = DisplaySize::ALL
+            .get(toggles.active() as usize)
+            .copied()
+            .unwrap_or_default();
+        size_shell.commit_home_blocks(size_shell.settings.persistence.set_home_size(size));
+    });
+    home_spacing.set_active(
+        DisplaySpacing::ALL
+            .iter()
+            .position(|spacing| *spacing == home.spacing)
+            .unwrap_or(1) as u32,
+    );
+    let spacing_shell = Rc::clone(shell);
+    home_spacing.connect_active_notify(move |toggles| {
+        let spacing = DisplaySpacing::ALL
+            .get(toggles.active() as usize)
+            .copied()
+            .unwrap_or_default();
+        spacing_shell
+            .commit_home_blocks(spacing_shell.settings.persistence.set_home_spacing(spacing));
+    });
     let weak = Rc::downgrade(shell);
     shell.settings.bind_section_reset(
         &home_blocks_group,

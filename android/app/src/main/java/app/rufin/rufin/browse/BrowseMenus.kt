@@ -5,6 +5,9 @@ import app.rufin.rufin.shared.library.QueuePlacement
 import app.rufin.rufin.shared.library.LibraryField
 import app.rufin.rufin.shared.rufin_core.LibraryLayout
 import app.rufin.rufin.shared.rufin_core.DisplaySize
+import app.rufin.rufin.shared.rufin_core.DisplaySpacing
+import app.rufin.rufin.settings.displaySizeTitle
+import app.rufin.rufin.settings.displaySpacingTitle
 
 import app.rufin.rufin.shared.rufin_core.Route
 import app.rufin.rufin.shared.rufin_core.Menu
@@ -112,6 +115,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.paging.*
 import androidx.paging.compose.collectAsLazyPagingItems
 import androidx.paging.compose.itemKey
@@ -198,14 +202,10 @@ internal fun BrowseSortSheet(browse: BrowseConnection, onDismiss: () -> Unit, pa
                         }) }) { layout ->
                             page?.chooseDisplay(layout, display.size, display.gridSpacing, layoutPicked = true)
                         }
-                        if (!beside) DisplayChoices("Size", DisplaySize.entries, display.size, { translate(when (it) {
-                            DisplaySize.COMPACT -> "Compact"; DisplaySize.DEFAULT -> "Default"; DisplaySize.LARGE -> "Large"
-                        }) }) { size ->
+                        if (!beside) DisplayChoices("Size", DisplaySize.entries, display.size, ::displaySizeTitle) { size ->
                             page?.chooseDisplay(display.layout, size, display.gridSpacing)
                         }
-                        if (display.layout == LibraryLayout.GRID && !beside) DisplayChoices("Grid spacing", DisplaySize.entries, display.gridSpacing, { translate(when (it) {
-                            DisplaySize.COMPACT -> "Small"; DisplaySize.DEFAULT -> "Default"; DisplaySize.LARGE -> "Wide"
-                        }) }) { spacing ->
+                        if (display.layout == LibraryLayout.GRID && !beside) DisplayChoices("Grid spacing", DisplaySpacing.entries, display.gridSpacing, ::displaySpacingTitle) { spacing ->
                             page?.chooseDisplay(display.layout, display.size, spacing)
                         }
                         // The fields as Home's blocks: a handle drags the shown ones into order, a switch shows or hides one.
@@ -228,8 +228,11 @@ private fun <T> DisplayChoices(label: String, choices: List<T>, selected: T, tit
         SegmentedPill(choices, selected, choose) { option, _ -> Text(title(option), style = MaterialTheme.typography.titleSmall, maxLines = 1) }
     })
     else SettingsGroup(translate(label)) {
+        // Equal segments: a name wider than its share, as Comfortable on a phone, shrinks to fit.
         SegmentedPill(choices, selected, choose, Modifier.fillMaxWidth(), equal = true) { option, _ ->
-            Text(title(option), style = MaterialTheme.typography.titleSmall, maxLines = 1)
+            val style = MaterialTheme.typography.titleSmall
+            Text(title(option), style = style, maxLines = 1,
+                autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(10.sp, style.fontSize, .5.sp))
         }
     }
 }

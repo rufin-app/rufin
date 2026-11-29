@@ -25,6 +25,7 @@ import app.rufin.rufin.core.translate
 import app.rufin.rufin.player.PlayerConnection
 import app.rufin.rufin.shared.rufin_core.ContextMenuItem
 import app.rufin.rufin.shared.rufin_core.DisplaySize
+import app.rufin.rufin.shared.rufin_core.DisplaySpacing
 import app.rufin.rufin.shared.rufin_core.HomeBlockRow
 import app.rufin.rufin.shared.rufin_core.QuickMixChoice
 import app.rufin.rufin.shared.rufin_core.QuickMixChoiceKind
@@ -98,6 +99,14 @@ private fun LayoutTab(preferences: PreferencesConnection, browse: BrowseConnecti
     }
 }
 
+internal fun displaySizeTitle(size: DisplaySize) = translate(when (size) {
+    DisplaySize.COMPACT -> "Compact"; DisplaySize.DEFAULT -> "Default"; DisplaySize.COMFORTABLE -> "Comfortable"; DisplaySize.LARGE -> "Large"
+})
+
+internal fun displaySpacingTitle(spacing: DisplaySpacing) = translate(when (spacing) {
+    DisplaySpacing.SMALL -> "Small"; DisplaySpacing.DEFAULT -> "Default"; DisplaySpacing.WIDE -> "Wide"
+})
+
 /** Home's Size and Spacing, its blocks: their order, which show, and each one's item count and rows, and Quick mix. */
 @Composable
 private fun HomeTab(preferences: PreferencesConnection, browse: BrowseConnection) {
@@ -106,12 +115,10 @@ private fun HomeTab(preferences: PreferencesConnection, browse: BrowseConnection
     val rows = remember(application.homeBlocks, home) { preferences.nativeSettings().homeBlockRows() }
     val block = { id: String -> rows.first { it.block.name == id }.block }
     SettingsGroup(translate("Display")) {
-        PreferenceChoice(translate("Size"), home.size, listOf(DisplaySize.COMPACT to translate("Compact"),
-            DisplaySize.DEFAULT to translate("Default"), DisplaySize.LARGE to translate("Large"))) { size ->
+        PreferenceChoice(translate("Size"), home.size, DisplaySize.entries.map { it to displaySizeTitle(it) }) { size ->
             preferences.changePreference { setHomeSize(size) }
         }
-        PreferenceChoice(translate("Spacing"), home.spacing, listOf(DisplaySize.COMPACT to translate("Small"),
-            DisplaySize.DEFAULT to translate("Default"), DisplaySize.LARGE to translate("Wide"))) { spacing ->
+        PreferenceChoice(translate("Spacing"), home.spacing, DisplaySpacing.entries.map { it to displaySpacingTitle(it) }) { spacing ->
             preferences.changePreference { setHomeSpacing(spacing) }
         }
     }
@@ -420,12 +427,12 @@ internal fun <T> PreferenceChoice(title: String, selected: T, options: List<Pair
         return
     }
     var open by remember { mutableStateOf(false) }
-    val value = options.find { it.first == selected }?.second ?: selected.toString()
-    SettingsRow(title, summary = summary ?: value,
+    val value = options.find { it.first == selected }?.second
+    SettingsRow(title, summary = summary ?: value ?: selected.toString(),
         leading = preview?.takeIf { rowPreview }?.let { { it(selected) } },
         trailing = {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (summary != null) Text(value, style = MaterialTheme.typography.bodyMedium)
+                if (summary != null && value != null) Text(value, style = MaterialTheme.typography.bodyMedium)
                 RufinIcon("rufin-go-next-symbolic", null, Modifier.size(20.dp))
             }
         },

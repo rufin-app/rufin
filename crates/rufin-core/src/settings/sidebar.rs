@@ -537,7 +537,7 @@ fn default_home_block_items() -> u8 {
 #[cfg_attr(feature = "bindings", derive(uniffi::Record))]
 pub struct HomeSettings {
     pub size: super::layout::DisplaySize,
-    pub spacing: super::layout::DisplaySize,
+    pub spacing: super::layout::DisplaySpacing,
     /// The blocks whose choices differ from the defaults.
     pub blocks: Vec<HomeBlockOptions>,
 }

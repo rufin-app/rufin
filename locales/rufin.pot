@@ -561,6 +561,9 @@ msgstr ""
 msgid "Application name"
 msgstr ""
 
+msgid "Applies to every page"
+msgstr ""
+
 msgid "Applies to sidebar and fullscreen separately"
 msgstr ""
 
@@ -1047,6 +1050,9 @@ msgid "Columns"
 msgstr ""
 
 msgid "Combine lyrics and visualizer"
+msgstr ""
+
+msgid "Comfortable"
 msgstr ""
 
 msgid "Commands"
@@ -2156,6 +2162,12 @@ msgid "Hidden"
 msgstr ""
 
 msgid "Hide sidebar"
+msgstr ""
+
+msgid "High Contrast Dark"
+msgstr ""
+
+msgid "High Contrast Light"
 msgstr ""
 
 msgid "High shelf"

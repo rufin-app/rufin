@@ -53,6 +53,7 @@ internal class PreferencesConnection(private val connection: RufinConnection, co
     val gridFavoriteBadges by derivedStateOf { applicationSettings?.gridFavoriteBadges != false }
     val gridStarRatings by derivedStateOf { applicationSettings?.gridStarRatings == true }
     val fitCovers by derivedStateOf { applicationSettings?.fitCovers == true }
+    val pageSize by derivedStateOf { connection.preferences?.pageSize }
 
     fun showThemeErrors(errors: List<String>) { themeErrors = errors }
     fun changeSidebarCompact(compact: Boolean) {

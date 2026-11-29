@@ -2,6 +2,7 @@ import { openMetadata } from "./metadata.js";
 import { openSmartPlaylist } from "./smart-playlists.js";
 import { tr } from "./ui.js";
 import {
+  calm,
   closeFullscreen,
   releaseCovers,
   $,
@@ -447,7 +448,7 @@ async function loadView(initial = false, extra = {}, at = null) {
     if (!signal.aborted) {
       $("content").setAttribute("aria-busy", "false");
       $("content").inert = false;
-      if (waited && !matchMedia("(prefers-reduced-motion: reduce)").matches)
+      if (waited && !calm())
         $("content").animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180, easing: "ease-out" });
     }
   }
@@ -513,7 +514,7 @@ function celebrateFavorite(button, favorite) {
   void button.offsetWidth;
   button.classList.add(favorite ? "favorite-pop" : "favorite-drop");
   setTimeout(() => button.classList.remove("favorite-pop", "favorite-drop"), 700);
-  if (!favorite || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  if (!favorite || calm()) return;
   const box = button.getBoundingClientRect();
   const heart = button.querySelector(".icon").getBoundingClientRect();
   for (let k = 0; k < 7; k++) {
