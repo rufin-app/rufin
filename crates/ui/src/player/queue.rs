@@ -1486,7 +1486,7 @@ fn render_panel(
             }),
     );
     if let Some(empty) = queue_overlay_empty_label(&scroller, shell) {
-        empty.set_visible(!has_rows);
+        empty.set_visible(!has_rows && !shell.controls.restoring.get());
         empty.set_text(&tr(if reorderable {
             "Nothing queued"
         } else {

@@ -136,6 +136,8 @@ pub struct PlayerControls {
     pub root: AllocationOwner,
     pub width: Cell<i32>,
     bar: gtk::Box,
+    /// The fullscreen player's background behind the bar.
+    pub backdrop: crate::player::fullscreen_background::FullscreenBackground,
     edge: gtk::Overlay,
     pub layout: Cell<BottomPlayerLayout>,
     pub cover: ArtworkTile,
@@ -153,6 +155,10 @@ pub struct PlayerControls {
     /// A radio station plays.
     live_stream: Cell<bool>,
     pub now_playing_wall: gtk::Box,
+    /// What is playing: the cover and its text.
+    now_playing: gtk::Box,
+    /// Holds the fullscreen player's view toggles, in the place of what is playing.
+    view_seat: gtk::Box,
     pub left_slot: gtk::Overlay,
     pub right_slot: gtk::Overlay,
     pub transport: gtk::Box,
@@ -514,8 +520,10 @@ pub fn build_bottom_player() -> PlayerControls {
     crate::objects!(builder, resource, {
         root: gtk::Box,
         now_playing_wall: gtk::Box,
+        view_seat: gtk::Box,
         transport_slot: gtk::Box,
     });
+    view_seat.set_margin_start(BOTTOM_PLAYER_HORIZONTAL_PADDING);
     root.set_height_request(BOTTOM_PLAYER_HEIGHT);
     transport_slot.set_width_request(BOTTOM_PLAYER_TRANSPORT_WIDTH);
 
@@ -553,6 +561,7 @@ pub fn build_bottom_player() -> PlayerControls {
     } = build_transport_controls(&builder, resource);
 
     now_playing_wall.append(&now_playing);
+    now_playing_wall.append(&view_seat);
 
     let PlayerActionControls {
         root: actions,
@@ -597,13 +606,20 @@ pub fn build_bottom_player() -> PlayerControls {
     let edge = gtk::Overlay::new();
     edge.set_hexpand(true);
     edge.set_valign(gtk::Align::End);
-    edge.set_child(Some(&root));
+    let backdrop = crate::player::fullscreen_background::FullscreenBackground::new();
+    backdrop.set_visible(false);
+    let layers = gtk::Overlay::new();
+    layers.set_child(Some(&backdrop));
+    layers.add_overlay(&root);
+    layers.set_measure_overlay(&root, true);
+    edge.set_child(Some(&layers));
     let allocation_root = allocation_owner(&edge, |_, _| {});
 
     PlayerControls {
         root: allocation_root,
         width: Cell::new(0),
         bar: root.clone(),
+        backdrop,
         edge,
         layout: Cell::new(BottomPlayerLayout::Desktop),
         cover,
@@ -619,6 +635,8 @@ pub fn build_bottom_player() -> PlayerControls {
         station_icon,
         live_stream: Cell::new(false),
         now_playing_wall,
+        now_playing,
+        view_seat,
         left_slot,
         right_slot,
         transport,
@@ -683,14 +701,14 @@ pub fn build_now_playing_controls(builder: &gtk::Builder, resource: &str) -> Now
     now_playing.set_margin_start(BOTTOM_PLAYER_HORIZONTAL_PADDING);
 
     let cover = ArtworkTile::new(BOTTOM_PLAYER_COVER_SIZE);
-    cover.area.set_valign(gtk::Align::Center);
+    cover.widget().set_valign(gtk::Align::Center);
     cover.area.set_cursor_from_name(Some("pointer"));
     let cover_label = tr("Open fullscreen player");
     cover.area.set_tooltip_text(Some(&cover_label));
     cover
         .area
         .update_property(&[gtk::accessible::Property::Label(&cover_label)]);
-    now_playing.append(&cover.area);
+    now_playing.append(&cover.widget());
 
     bind_widget_accessible_label(&menu_button, "More actions");
     menu_button.set_size_request(
@@ -1225,7 +1243,11 @@ use std::sync::{
 impl crate::player::PlayerUi {
     pub fn update_bottom_player(self: &Rc<Self>) {
         let player = self.selected_playback().as_deref().cloned();
-        let presentation = NowPlayingPresentation::new(player.as_ref());
+        let mut presentation = NowPlayingPresentation::new(player.as_ref());
+        if player.is_none() && self.controls.restoring.get() {
+            presentation.title.clear();
+            presentation.artist.clear();
+        }
         self.update_bottom_player_view(player.as_ref(), Some(&presentation));
     }
 
@@ -2128,6 +2150,20 @@ impl crate::player::PlayerUi {
         // Only the desktop row and the compact layout show what is playing; the fullscreen player
         // and the mini players show it themselves.
         player.left_slot.set_visible(desktop || compact);
+        // An open fullscreen player shows what is playing itself; its view toggles take that
+        // seat in the desktop row, and a row of their own above the narrow bars.
+        let fullscreen = &self.views.fullscreen_player;
+        let player_open =
+            self.fullscreen_player_visible() && self.mini.get() == super::MiniPlayer::Off;
+        let seat = desktop && player_open;
+        player.now_playing.set_visible(!seat);
+        player.view_seat.set_visible(seat);
+        if seat {
+            fullscreen.host_view_switcher(&player.view_seat, false);
+        } else {
+            fullscreen.host_view_switcher(&fullscreen.tabs_host, true);
+        }
+        fullscreen.tabs_host.set_visible(player_open && !desktop);
         // The controls layout and the strip keep volume and favorite next to their controls, and
         // the compact layout leaves them to the fullscreen player, so only the desktop row keeps
         // the action surface.

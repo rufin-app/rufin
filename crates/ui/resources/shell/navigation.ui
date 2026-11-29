@@ -17,7 +17,7 @@
         <style>
           <class name="sidebar-scroller" />
         </style>
-        <property name="hscrollbar-policy">never</property>
+        <property name="hscrollbar-policy">external</property>
         <property name="vscrollbar-policy">automatic</property>
         <property name="width-request">1</property>
         <property name="min-content-width">1</property>
@@ -76,6 +76,7 @@
         <property name="propagate-natural-width">false</property>
         <property name="propagate-natural-height">false</property>
         <property name="hexpand">false</property>
+        <property name="halign">start</property>
         <property name="vexpand">true</property>
         <style>
           <class name="sidebar-scroller" />
@@ -99,9 +100,7 @@
       </object>
     </child>
   </object>
-  <object class="GtkStack" id="sidebar_modes">
-    <property name="hhomogeneous">false</property>
-    <property name="vhomogeneous">true</property>
+  <object class="GtkOverlay" id="sidebar_modes">
     <property name="overflow">hidden</property>
   </object>
 </interface>

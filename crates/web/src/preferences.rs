@@ -105,6 +105,8 @@ const SETTINGS: &[&str] = &[
     "/auto_dj_skip_low_rated",
     "/clear_queue_includes_current",
     "/fullscreen_lyrics_visible",
+    "/fullscreen_lyrics_under_cover",
+    "/fullscreen_pane",
     "/fullscreen_visualizer_visible",
     "/fullscreen_dynamic_background",
     "/fullscreen_background_image",

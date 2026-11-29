@@ -11,20 +11,6 @@
       <object class="GtkBox" id="column">
         <property name="orientation">vertical</property>
         <child>
-      <object class="GtkBox" id="sync_header">
-        <property name="orientation">horizontal</property>
-        <property name="visible">false</property>
-        <property name="halign">fill</property>
-        <property name="hexpand">true</property>
-        <property name="margin-start">8</property>
-        <property name="margin-end">8</property>
-        <style><class name="lyrics-sync-header"/></style>
-        <child><object class="GtkButton" id="sync_cancel_button"><property name="icon-name">rufin-window-close-symbolic</property><property name="tooltip-text" translatable="yes">Cancel</property><style><class name="icon-button"/><class name="flat"/><class name="circular"/></style></object></child>
-        <child><object class="GtkLabel"><property name="label" translatable="yes">Lyrics offset (ms)</property><property name="hexpand">true</property><property name="ellipsize">end</property><style><class name="heading"/></style></object></child>
-        <child><object class="GtkButton" id="sync_done_button"><property name="icon-name">rufin-object-select-symbolic</property><property name="tooltip-text" translatable="yes">Done</property><style><class name="icon-button"/><class name="flat"/><class name="circular"/></style></object></child>
-      </object>
-    </child>
-        <child>
       <object class="RufinLyricsEdgeFade" id="edge_fade">
         <property name="vexpand">true</property>
         <style><class name="lyrics-view"/></style>
@@ -62,12 +48,18 @@
             <style><class name="lyrics-sync-dock"/></style>
             <child>
               <object class="GtkCenterBox">
+                <child type="start"><object class="GtkButton" id="sync_cancel_button"><property name="icon-name">rufin-window-close-symbolic</property><property name="tooltip-text" translatable="yes">Cancel</property><property name="valign">center</property><style><class name="icon-button"/><class name="circular"/></style></object></child>
+                <child type="center"><object class="GtkEntry" id="offset_entry"><property name="text">0 ms</property><property name="xalign">0.5</property><property name="width-chars">8</property><property name="max-width-chars">10</property><property name="max-length">24</property><accessibility><property name="label" translatable="yes">Lyrics offset (ms)</property></accessibility><style><class name="flat"/><class name="lyrics-offset-value"/></style></object></child>
+                <child type="end"><object class="GtkButton" id="sync_done_button"><property name="icon-name">rufin-object-select-symbolic</property><property name="tooltip-text" translatable="yes">Done</property><property name="valign">center</property><style><class name="icon-button"/><class name="circular"/></style></object></child>
+              </object>
+            </child>
+            <child>
+              <object class="GtkCenterBox">
                 <child type="start"><object class="GtkLabel"><property name="label" translatable="yes">Later</property><property name="valign">end</property><style><class name="caption"/><class name="dim-label"/></style></object></child>
-                <child type="center"><object class="GtkEntry" id="offset_entry"><property name="text">0 ms</property><property name="xalign">0.5</property><property name="width-chars">8</property><property name="max-width-chars">10</property><property name="max-length">24</property><style><class name="flat"/><class name="lyrics-offset-value"/></style></object></child>
+                <child type="center"><object class="GtkLabel" id="sync_hint"><property name="label" translatable="yes">Drag the ruler, or pick a line as it starts</property><property name="wrap">true</property><property name="justify">center</property><property name="margin-start">8</property><property name="margin-end">8</property><style><class name="caption"/><class name="dim-label"/></style></object></child>
                 <child type="end"><object class="GtkLabel"><property name="label" translatable="yes">Earlier</property><property name="valign">end</property><style><class name="caption"/><class name="dim-label"/></style></object></child>
               </object>
             </child>
-            <child><object class="GtkLabel" id="sync_hint"><property name="label" translatable="yes">Drag the ruler, or pick a line as it starts</property><property name="wrap">true</property><property name="justify">center</property><style><class name="caption"/><class name="dim-label"/></style></object></child>
             <child><object class="RufinOffsetRuler" id="offset_ruler"/></child>
             <child>
               <object class="GtkBox">

@@ -356,7 +356,7 @@ impl CatalogUi {
             detail_showcase_cover_size(i32::MAX),
             false,
         );
-        cover.widget().add_css_class("playlist-detail-cover");
+        cover.add_css_class("playlist-detail-cover");
         let showcase_view = DetailShowcaseView::new(owner.name());
         showcase_view.replace_summary(&owner.summary());
         showcase_view.replace_external_links(Some(owner.source(self)));

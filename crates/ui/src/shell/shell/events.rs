@@ -47,8 +47,9 @@ pub(crate) fn install_product_event_receivers(shell: &Rc<Shell>, receivers: Prod
     }
     let event_shell = Rc::clone(shell);
     glib::spawn_future_local(async move {
-        while let Some(changed) = changes.next().await {
-            apply_changed(&event_shell, &changed);
+        let source = event_shell.products.source.clone();
+        while let Some((changed, first_pass)) = changes.next_marked(&source).await {
+            apply_changed(&event_shell, &changed, first_pass);
         }
     });
 
@@ -100,7 +101,9 @@ pub(crate) fn install_product_event_receivers(shell: &Rc<Shell>, receivers: Prod
     glib::spawn_future_local(async move {
         while let Ok(publication) = playback.recv().await {
             if let Some(publication) = publication {
+                event_shell.player_ui.controls.restoring.set(false);
                 apply_playback_projection(&event_shell, publication);
+                event_shell.launch_restored(Some(super::startup::Restored::Session));
             } else {
                 event_shell.player_ui.clear_player();
                 event_shell.player_ui.refresh_queue_window();
@@ -258,7 +261,7 @@ fn install_selected(shell: &Rc<Shell>, selected: rufin_core::runtime::SelectedLi
     }
 }
 
-fn apply_changed(shell: &Rc<Shell>, changed: &Changed) {
+fn apply_changed(shell: &Rc<Shell>, changed: &Changed, first_pass: bool) {
     // The reads below run in the selection as it is now.
     if changed.all || changed.scope || !changed.sources.is_empty() {
         match shell.products.source.selected_library() {
@@ -285,7 +288,9 @@ fn apply_changed(shell: &Rc<Shell>, changed: &Changed) {
     {
         shell.refresh_playlist_picker();
     }
-    if rufin_core::view::pins_refresh(&shell.products.source, changed) {
+    if rufin_core::view::pins_refresh(&shell.products.source, changed)
+        && !super::navigation::pins_read_covers(shell, changed, first_pass)
+    {
         super::navigation::refresh_sidebar_pins(shell);
     }
     shell.apply_to_mounted_route(changed);

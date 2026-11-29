@@ -261,7 +261,7 @@ private fun OverviewRow(rank: Int, title: String, subtitle: String, plays: Long,
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(rank.toString(), Modifier.width(20.dp), textAlign = TextAlign.Center, style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-            Artwork(artwork, Modifier.size(48.dp).clip(CoverShape))
+            Artwork(artwork, Modifier.size(48.dp))
         }
     }, trailing = { PlayCount(plays) }, modifier = Modifier.clickable(onClick = open))
 }

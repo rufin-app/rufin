@@ -13,7 +13,11 @@ use crate::source::feed::Changed;
 /// after it went out would miss it, so a surface takes one before it reads and, once it shows
 /// the rows, handles what it [`missed`](Self::missed) as any other change: shows it in the rows
 /// and asks its page's [`crate::view::View::refresh`] what it means.
-pub struct Reading(pub(crate) tokio::sync::broadcast::Receiver<Arc<Changed>>);
+pub struct Reading {
+    pub(crate) changes: tokio::sync::broadcast::Receiver<Arc<Changed>>,
+    /// The feed's first pass, for a reading that does not count it.
+    pub(crate) loaded: Option<Arc<std::sync::OnceLock<Arc<Changed>>>>,
+}
 
 impl Reading {
     /// Everything committed since it started, everything when it fell behind; None when
@@ -22,8 +26,13 @@ impl Reading {
         use tokio::sync::broadcast::error::TryRecvError;
         let mut missed = Changed::default();
         loop {
-            match self.0.try_recv() {
-                Ok(changed) => missed.extend(&changed),
+            match self.changes.try_recv() {
+                Ok(changed) => {
+                    let loaded = self.loaded.as_ref().and_then(|loaded| loaded.get());
+                    if !loaded.is_some_and(|loaded| Arc::ptr_eq(loaded, &changed)) {
+                        missed.extend(&changed);
+                    }
+                }
                 Err(TryRecvError::Lagged(_)) => missed.all = true,
                 Err(TryRecvError::Empty | TryRecvError::Closed) => break,
             }

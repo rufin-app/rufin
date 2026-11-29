@@ -745,7 +745,7 @@ fn read_display(
             true,
         )?;
         let image = image.expect("display decode requested pixels");
-        cache_preview(shared, candidate, false, || image.blur_hash());
+        cache_preview(shared, candidate, false, || image.preview());
         Some(Arc::new(image))
     } else {
         None
@@ -830,7 +830,7 @@ fn store_image(
         }
     };
     if let Some(image) = &image {
-        cache_preview(shared, candidate, fetched, || image.blur_hash());
+        cache_preview(shared, candidate, fetched, || image.preview());
     }
     Ok(Resolution::Ready {
         path,
@@ -848,34 +848,54 @@ fn prepared_preview(
         .iter()
         .filter(|candidate| !candidate.is_external() || allow_external)
         .find_map(|candidate| cached_preview(shared, candidate, candidate.blur_hash()))
+        .map(|(_, preview)| preview)
 }
 
+/// Whether a preview says its picture's size: one made here does, a server's hash does not.
+fn sized(preview: &str) -> bool {
+    preview.contains(' ')
+}
+
+/// The preview of a candidate and what it was made from. One with the picture's size, once
+/// known, stands in for the bare hash a server supplies.
 fn cached_preview(
     shared: &Shared,
     candidate: &Candidate,
     supplied: Option<&str>,
-) -> Option<Arc<crate::ArtworkPreview>> {
+) -> Option<(String, Arc<crate::ArtworkPreview>)> {
     let family = FilesystemCache::candidate_family(candidate);
     let cached = {
         let mut previews = shared.previews.lock().unwrap_or_else(|p| p.into_inner());
-        previews
-            .iter()
-            .position(|(key, hash, _)| supplied.map_or(key == &family, |supplied| hash == supplied))
-            .map(|index| {
-                let entry = previews.remove(index).unwrap();
-                let cached = (entry.1.clone(), Arc::clone(&entry.2));
-                previews.push_back(entry);
-                cached
-            })
+        let of_family = |sized_only: bool| {
+            previews
+                .iter()
+                .position(|(key, preview, _)| key == &family && (!sized_only || sized(preview)))
+        };
+        let same = || {
+            previews
+                .iter()
+                .position(|(_, preview, _)| Some(preview.as_str()) == supplied)
+        };
+        match supplied {
+            None => of_family(false),
+            Some(supplied) if sized(supplied) => same(),
+            Some(_) => of_family(true).or_else(same),
+        }
+        .map(|index| {
+            let entry = previews.remove(index).unwrap();
+            let cached = (entry.1.clone(), Arc::clone(&entry.2));
+            previews.push_back(entry);
+            cached
+        })
     };
-    let (hash, preview) = match cached {
+    let (source, preview) = match cached {
         Some(cached) => cached,
         None => {
-            let hash = supplied?;
-            let image = RgbaImage::from_blur_hash(hash).ok()?;
+            let source = supplied?;
+            let image = RgbaImage::from_preview(source).ok()?;
             let png = image.encode_png().ok()?;
             (
-                hash.to_owned(),
+                source.to_owned(),
                 Arc::new(crate::ArtworkPreview {
                     image,
                     png: Arc::new(png),
@@ -885,13 +905,15 @@ fn cached_preview(
     };
     let mut previews = shared.previews.lock().unwrap_or_else(|p| p.into_inner());
     previews.retain(|(key, _, _)| key != &family);
-    previews.push_back((family, hash, Arc::clone(&preview)));
+    previews.push_back((family, source.clone(), Arc::clone(&preview)));
     if previews.len() > 256 {
         previews.pop_front();
     }
-    Some(preview)
+    Some((source, preview))
 }
 
+/// Keeps the preview of a picture just decoded. One kept before previews said their picture's
+/// size is made again, and so is the one of a picture that can change under the same name.
 fn cache_preview(
     shared: &Shared,
     candidate: &Candidate,
@@ -910,23 +932,29 @@ fn cache_preview(
         _ => false,
     };
     let refresh = refresh && !versioned;
-    if !refresh && cached_preview(shared, candidate, candidate.blur_hash()).is_some() {
+    if !refresh
+        && cached_preview(shared, candidate, candidate.blur_hash())
+            .is_some_and(|(preview, _)| sized(&preview))
+    {
         return;
     }
     let catalog = shared.fetch.catalog();
     let result: Result<String, ArtworkError> = shared.runtime.block_on(async {
-        if !refresh && let Some(hash) = catalog.artwork_preview(&candidate.key).await? {
-            return Ok(hash);
+        if !refresh
+            && let Some(preview) = catalog.artwork_preview(&candidate.key).await?
+            && sized(&preview)
+        {
+            return Ok(preview);
         }
-        let hash = encode()?;
+        let preview = encode()?;
         catalog
-            .write_artwork_preview(&candidate.key, &hash, refresh)
+            .write_artwork_preview(&candidate.key, &preview)
             .await?;
-        Ok(hash)
+        Ok(preview)
     });
     match result {
-        Ok(hash) => {
-            cached_preview(shared, candidate, Some(&hash));
+        Ok(preview) => {
+            cached_preview(shared, candidate, Some(&preview));
         }
         Err(error) => tracing::warn!(%error, "Could not cache artwork preview"),
     }

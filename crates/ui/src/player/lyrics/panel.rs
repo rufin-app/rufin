@@ -124,6 +124,10 @@ impl PlayerUi {
         let Some(shell) = self.shell() else {
             return;
         };
+        // While the last session is restored nothing says there are no lyrics.
+        if self.controls.restoring.get() {
+            return;
+        }
         let settings = shell.settings.current.borrow();
         let current_media = current_playback_media_id(self.selected_playback().as_deref());
         let current_track_id = current_playback_track_id(self.selected_playback().as_deref());

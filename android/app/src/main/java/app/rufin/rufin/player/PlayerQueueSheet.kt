@@ -440,5 +440,5 @@ private fun QueueSheetCover(row: QueueRow, player: PlayerConnection) {
     val pixels = with(LocalDensity.current) { 44.dp.roundToPx() }
     val identity = remember(row) { row.track().artworkBinding }
     val artwork = rememberArtwork(identity, player, pixels)
-    Artwork(artwork, Modifier.size(44.dp).clip(CoverShape))
+    Artwork(artwork, Modifier.size(44.dp))
 }

@@ -1,6 +1,9 @@
 package app.rufin.rufin.browse
 
 import app.rufin.rufin.ui.PageLoading
+import app.rufin.rufin.ui.travellingCover
+import app.rufin.rufin.ui.coverPlace
+import app.rufin.rufin.ui.hugging
 
 import app.rufin.rufin.ui.ChoiceChip
 
@@ -60,6 +63,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.RoundedCornerShape
 import app.rufin.rufin.ui.focusRing
@@ -128,11 +132,13 @@ internal fun DetailContent(
             .distinctUntilChanged().collect(onScrolled)
     }
     if (summary == null) {
-        if (page.loading) PageLoading()
+        if (page.loading) PageLoading(shape = app.rufin.rufin.ui.PageShape.Rows)
         else Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(translate("This isn't available")) }
         return
     }
     val route = page.location.route
+    val reading = rows.itemCount == 0 && rows.loadState.refresh is LoadState.Loading
+    val arrival = app.rufin.rufin.ui.rememberArrival(reading)
     val headerItem = remember(summary, page.pageView, page.displaySettings) { BrowseItem(summary.row, 0UL, page.pageView, page.displaySettings) }
     val select = LocalSelectMode.current
     if (select.route == route) PlaylistSelectMode(player.model, player.model.browse, page, rows, player, headerItem) { select.route = null }
@@ -225,7 +231,7 @@ internal fun DetailContent(
                     if (display?.showHeader != false) item("detail-track-header") { FieldHeader(page.fields, display?.size) }
                     items(rows.itemCount, key = rows.itemKey { "${it.row.key}:${it.index}" }) { index ->
                         val item = rows[index]
-                        Column {
+                        Column(Modifier.graphicsLayer { alpha = arrival() }) {
                             page.discHeadings[index]?.let { DiscHeading(it) }
                             if (item == null) Spacer(Modifier.height(48.dp))
                             else FieldRow(item.copy(displaySettings = display), player,
@@ -233,7 +239,12 @@ internal fun DetailContent(
                         }
                     }
                 }
-                item { DetailLoadState(rows.loadState.refresh, rows::retry); DetailLoadState(rows.loadState.append, rows::retry) }
+                item {
+                    // The tracks' shapes hold their place until the first read returns.
+                    if (reading) PageLoading(Modifier.fillMaxWidth().height(392.dp), app.rufin.rufin.ui.PageShape.TrackRows)
+                    else DetailLoadState(rows.loadState.refresh, rows::retry)
+                    DetailLoadState(rows.loadState.append, rows::retry)
+                }
                 if (rows.itemCount == 0 && rows.loadState.refresh is LoadState.NotLoading) item {
                     BrowseEmptyState(page.hasActiveFilters, resetFilters = page::resetFilters)
                 }
@@ -408,8 +419,10 @@ private fun DetailHeader(
         // A tap shows the artwork whole, as a click on GTK's cover does; a long press opens the menu, a Quick mix
         // entry's its own.
         var viewing by remember { mutableStateOf(false) }
+        // A single cover's frame takes its shape, its shadow with it; a mosaic keeps the square.
+        val shown = if (summary.artworkBindings.size <= 1) detailArtwork(summary.artworkBindings.firstOrNull() ?: summary.row.artworkIdentity, player, cover) else Cover.Pending
         val coverBox: @Composable () -> Unit = {
-            Box(Modifier.size(cover).shadow(14.dp, CoverShape, ambientColor = Color.Black.copy(alpha = .4f),
+            Box(Modifier.size(cover).hugging(shown).travellingCover(route).shadow(14.dp, CoverShape, ambientColor = Color.Black.copy(alpha = .4f),
                 spotColor = Color.Black.copy(alpha = .4f))
                 .pointerInput(item.row.key) { detectTapGestures(onTap = { viewing = true }, onLongPress = { onMenu(item.copy(quickMix = quickMix)) }) }) {
                 DetailHeaderCover(summary, player, cover)
@@ -590,6 +603,41 @@ private fun FullArtwork(summary: AndroidDetailSummary, player: PlayerConnection,
 private fun DetailHeaderCover(summary: AndroidDetailSummary, player: PlayerConnection, size: Dp) =
     CoverMosaic(summary.artworkBindings.ifEmpty { listOf(summary.row.artworkIdentity) }, player, size, animated = true)
 
+/** A detail page before its read returns: the band, the cover and the name of the row it was opened from,
+ *  where its header will show them, over the shapes of what is still to come. */
+@Composable
+internal fun DetailPlaceholder(location: BrowseLocation, row: AndroidBrowseRow, player: PlayerConnection) {
+    val top = LocalOverlayBarHeight.current + 4.dp
+    val title = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.ExtraBold)
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val phone = maxWidth < 560.dp
+        val cover = if (phone) 122.dp else ((maxWidth - 32.dp) * .3f).coerceIn(164.dp, 224.dp)
+        val artwork = detailArtwork(row.artworkIdentity, player, cover)
+        val stops = artwork.image?.band
+        val coverBox: @Composable () -> Unit = {
+            Box(Modifier.size(cover).hugging(artwork).travellingCover(location.route).shadow(14.dp, CoverShape, ambientColor = Color.Black.copy(alpha = .4f),
+                spotColor = Color.Black.copy(alpha = .4f))) { DetailCover(artwork, Modifier.fillMaxSize()) }
+        }
+        val name: @Composable () -> Unit = {
+            Text(row.title, maxLines = if (phone) 3 else 1, overflow = TextOverflow.Ellipsis, color = OnBand,
+                style = if (phone && row.title.length > 40) title.copy(fontSize = 20.sp, lineHeight = 26.sp) else title)
+        }
+        Column(Modifier.fillMaxSize()) {
+            if (phone) Row(Modifier.fillMaxWidth().then(showcaseBand(stops)).padding(start = 16.dp, end = 16.dp, top = top, bottom = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                coverBox()
+                Column(Modifier.weight(1f).heightIn(min = cover), verticalArrangement = Arrangement.Center) { name() }
+            } else Box {
+                Column(Modifier.fillMaxWidth().then(showcaseBand(stops))
+                    .padding(start = 16.dp + cover + 24.dp, end = 16.dp, top = top, bottom = 12.dp).heightIn(min = 112.dp),
+                    verticalArrangement = Arrangement.Bottom) { name() }
+                Box(Modifier.padding(start = 16.dp, top = top)) { coverBox() }
+            }
+            PageLoading(Modifier.fillMaxWidth().weight(1f), app.rufin.rufin.ui.PageShape.Tracks)
+        }
+    }
+}
+
 /** Covers as one square, as GTK's cover group shows them: one whole, more as four quadrants that repeat them.
  *  Only a single cover may play. */
 @Composable
@@ -601,7 +649,7 @@ internal fun CoverMosaic(bindings: List<ByteArray?>, player: PlayerConnection, s
             repeat(2) { y ->
                 Row {
                     repeat(2) { x ->
-                        Artwork(detailArtwork(bindings[(y * 2 + x) % bindings.size], player, size / 2f), Modifier.size(size / 2f))
+                        Artwork(detailArtwork(bindings[(y * 2 + x) % bindings.size], player, size / 2f), Modifier.size(size / 2f), shape = null)
                     }
                 }
             }
@@ -632,9 +680,7 @@ private fun detailArtwork(identity: ByteArray?, player: PlayerConnection, size: 
 @Composable
 private fun DetailCover(artwork: Cover, modifier: Modifier,
 ) {
-    Box(modifier.clip(CoverShape)) {
-        Artwork(artwork, Modifier.fillMaxSize())
-    }
+    Artwork(artwork, modifier)
 }
 
 /** A list row showing the fields its list shows, as columns. */
@@ -658,6 +704,7 @@ internal fun FieldRow(
     favorite: (BrowseItem) -> Unit, playlist: (BrowseItem) -> Unit, allowSwipe: Boolean = true,
 ) {
     val projected = favoriteItem(player.model, item)
+    val travels = item.row.route.takeIf { app.rufin.rufin.ui.LocalCoverTravel.current?.opened == item.tile() }
     val size = item.displaySettings?.size
     val merged = fields.any { it.id == LibraryField.TITLE_MERGED }
     val imageSize = when (size) { DisplaySize.COMPACT -> 36.dp; DisplaySize.LARGE -> 64.dp; else -> 48.dp }
@@ -672,7 +719,7 @@ internal fun FieldRow(
         fields.forEach { field ->
             val value = projected.row.fields.firstOrNull { it.id == field.id }?.text.orEmpty()
             when (field.id) {
-                LibraryField.IMAGE -> if (showImage) DetailCover(detailArtwork(item.row.artworkIdentity, player, imageSize), Modifier.size(imageSize))
+                LibraryField.IMAGE -> if (showImage) DetailCover(detailArtwork(item.row.artworkIdentity, player, imageSize), Modifier.size(imageSize).coverPlace(item.tile()).travellingCover(travels))
                 // Compact actions, so the title keeps the width.
                 LibraryField.TOOLS -> PlayerIconButton("rufin-view-more-symbolic", "More", { menu(projected) }, detailColumn(field.id).height(36.dp), iconSize = 20.dp)
                 // Only a favorite shows its heart; a row is made one by its swipe or menu.
@@ -687,7 +734,7 @@ internal fun FieldRow(
                     overflow = TextOverflow.Visible, style = MaterialTheme.typography.bodySmall)
                 LibraryField.TITLE_MERGED -> Row(detailColumn(field.id), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (showImage) DetailCover(detailArtwork(item.row.artworkIdentity, player, imageSize), Modifier.size(imageSize))
+                    if (showImage) DetailCover(detailArtwork(item.row.artworkIdentity, player, imageSize), Modifier.size(imageSize).coverPlace(item.tile()).travellingCover(travels))
                     Column(Modifier.weight(1f)) {
                         BrowseTitle(projected, maxLines = 1, style = MaterialTheme.typography.bodyMedium, player = player, title = value)
                         app.rufin.rufin.ui.DownloadedLine(projected) {

@@ -92,9 +92,71 @@ fn remembers_position(route: &Route) -> bool {
         )
 }
 
+/// How long a page may take before the cover with the spinner shows: a page that is ready
+/// sooner replaces the one before it without anything in between.
+const ROUTE_LOADING_DELAY_MS: u64 = 120;
+/// How long the page before fades out over the new one.
+const ROUTE_FADE_MS: u32 = 180;
+
+/// How long after a press on a cover the page it opens may arrive and still take the cover.
+const COVER_OPENS_WITHIN: std::time::Duration = std::time::Duration::from_secs(2);
+
+/// Whether `route` is the page of one album, artist, genre or playlist, whose header shows
+/// its cover.
+fn is_detail(route: &Route) -> bool {
+    matches!(
+        route,
+        Route::AlbumDetail(_)
+            | Route::ArtistDetail(_)
+            | Route::AlbumArtistDetail(_)
+            | Route::GenreDetail(_)
+            | Route::MoodDetail(_)
+            | Route::PlaylistDetail(_)
+            | Route::SmartPlaylistDetail(_)
+    )
+}
+
+/// The first widget with `class` under `widget`, no deeper than `depth`.
+fn descendant_with_class(widget: &gtk::Widget, class: &str, depth: u32) -> Option<gtk::Widget> {
+    if widget.has_css_class(class) {
+        return Some(widget.clone());
+    }
+    let mut child = (depth > 0).then(|| widget.first_child()).flatten();
+    while let Some(widget) = child {
+        if let Some(found) = descendant_with_class(&widget, class, depth - 1) {
+            return Some(found);
+        }
+        child = widget.next_sibling();
+    }
+    None
+}
+
+/// The cover of the card or row `picked` is part of: itself, or the one beside it.
+fn cover_near(picked: &gtk::Widget) -> Option<gtk::Widget> {
+    let mut widget = Some(picked.clone());
+    for _ in 0..6 {
+        let current = widget?;
+        if let Some(cover) = descendant_with_class(&current, "cover-tile", 6) {
+            return Some(cover);
+        }
+        widget = current.parent();
+    }
+    None
+}
+
 pub(crate) struct RouteViewport {
     pub(super) route_host: gtk::Stack,
     route_loading: gtk::Box,
+    route_placeholder: crate::widgets::page_placeholder::PagePlaceholder,
+    /// Keeps the page laid out at one width while a sidebar moves.
+    pub(super) page_hold: crate::widgets::layout_hold::LayoutHold,
+    /// Shows the cover once a page has taken its time.
+    loading_delay: RefCell<Option<glib::SourceId>>,
+    /// The cover last pressed in a page: it travels to the header of the detail page it opens.
+    pressed_cover: Rc<RefCell<Option<(glib::WeakRef<gtk::Widget>, Instant)>>>,
+    /// A picture of what was shown before, which fades out over the new page.
+    fade: gtk::Picture,
+    fading: RefCell<Option<adw::TimedAnimation>>,
     mounted_route: RefCell<Option<MountedRouteEntry>>,
     position_memory: RefCell<RoutePositionMemory>,
     catalog: RefCell<Option<Rc<crate::library::CatalogUi>>>,
@@ -114,10 +176,54 @@ struct MountedRouteEntry {
 }
 
 impl RouteViewport {
-    pub(super) fn new(route_host: gtk::Stack, route_loading: gtk::Box) -> Self {
+    /// The launch shows the shapes of `route`'s page at once: there is no page before it to
+    /// keep.
+    pub(super) fn show_loading_now(&self, route: &Route) {
+        self.route_placeholder.set_cards(*route == Route::Home);
+        self.route_loading.set_visible(true);
+    }
+
+    pub(super) fn new(
+        route_host: gtk::Stack,
+        route_loading: gtk::Box,
+        route_placeholder: crate::widgets::page_placeholder::PagePlaceholder,
+        page_hold: crate::widgets::layout_hold::LayoutHold,
+    ) -> Self {
+        let fade = gtk::Picture::new();
+        fade.set_can_target(false);
+        fade.set_can_shrink(true);
+        fade.set_content_fit(gtk::ContentFit::Fill);
+        fade.set_visible(false);
+        fade.set_accessible_role(gtk::AccessibleRole::Presentation);
+        let well = route_host
+            .ancestor(gtk::Overlay::static_type())
+            .and_downcast::<gtk::Overlay>();
+        if let Some(well) = well {
+            well.add_overlay(&fade);
+            well.set_measure_overlay(&fade, false);
+        }
+        // A press on a card or a row names its cover, also where the press was on its text.
+        let pressed_cover = Rc::new(RefCell::new(None));
+        let press = gtk::GestureClick::new();
+        press.set_propagation_phase(gtk::PropagationPhase::Capture);
+        let (pressed, host) = (Rc::clone(&pressed_cover), route_host.downgrade());
+        press.connect_pressed(move |_, _, x, y| {
+            let cover = host
+                .upgrade()
+                .and_then(|host| host.pick(x, y, gtk::PickFlags::DEFAULT))
+                .and_then(|picked| cover_near(&picked));
+            pressed.replace(cover.map(|cover| (cover.downgrade(), Instant::now())));
+        });
+        route_host.add_controller(press);
         Self {
             route_host,
             route_loading,
+            route_placeholder,
+            page_hold,
+            pressed_cover,
+            loading_delay: RefCell::new(None),
+            fade,
+            fading: RefCell::new(None),
             mounted_route: RefCell::new(None),
             position_memory: RefCell::new(RoutePositionMemory::default()),
             catalog: RefCell::new(None),
@@ -212,7 +318,7 @@ impl Shell {
         let (generation, cancellation) = self.begin_root_order_read();
         let load_route = route.clone();
         let load_selected = selected.clone();
-        let reading = self.products.source.reading();
+        let reading = self.products.source.opening();
         let task = self.products.runtime.spawn(async move {
             source
                 .open(
@@ -456,8 +562,12 @@ impl Shell {
             return;
         }
 
-        self.cancel_route_loading();
-        self.show_route_loading();
+        // The launch shows its page's shapes from the start; any other page keeps what was
+        // shown until its read takes long.
+        if self.startup.route_revealed.get() {
+            self.cancel_route_loading();
+            self.show_route_loading();
+        }
         let render_started = tracing::enabled!(tracing::Level::WARN).then(Instant::now);
         let selected = self.selected_library().as_deref().cloned();
         if route.requires_selected_source(self.search_session.mode()) && selected.is_none() {
@@ -632,6 +742,28 @@ impl Shell {
 
         let removal_started = render_started.as_ref().map(|_| Instant::now());
         let widget = view.widget();
+        // The cover pressed to open a detail page, as it stands, before its page goes.
+        let opened_from = (self.route_viewport.pressed_cover.take())
+            .filter(|(_, pressed)| pressed.elapsed() < COVER_OPENS_WITHIN)
+            .and_then(|(cover, _)| cover.upgrade())
+            .filter(|cover| cover.is_mapped() && is_detail(&route))
+            .and_then(|cover| {
+                let place = cover.compute_bounds(&self.chrome.app_root_overlay)?;
+                let picture = gtk::WidgetPaintable::new(Some(&cover)).current_image();
+                Some((
+                    crate::widgets::artwork::bound_cover(&cover)?,
+                    picture,
+                    place,
+                ))
+            });
+        // Another page, or the cover over it, fades out over this one.
+        if previous
+            .as_ref()
+            .is_some_and(|previous| previous.route != route)
+            || self.route_viewport.route_loading.is_visible()
+        {
+            self.fade_from_shown_route();
+        }
         if let Some(previous) = previous {
             if gtk::prelude::RootExt::focus(&self.chrome.window).is_some_and(|focus| {
                 focus == *previous.surface.upcast_ref::<gtk::Widget>()
@@ -681,6 +813,22 @@ impl Shell {
         debug_assert!(displaced.is_none());
         self.route_viewport.route_host.set_visible_child(&surface);
         self.cancel_route_loading();
+        // The cover travels only to a header that shows it too: a link on a card opens a page
+        // with another picture.
+        if let Some((pressed, picture, from)) = opened_from
+            && let Some(header_cover) =
+                descendant_with_class(surface.upcast_ref(), "detail-showcase-cover", 24)
+            && crate::widgets::artwork::bound_cover(&header_cover)
+                .is_some_and(|header| header.same_picture(&pressed))
+        {
+            self.player_ui.views.fullscreen_player.flight.fly(
+                Some(picture),
+                Some(from),
+                &header_cover,
+                None,
+                None,
+            );
+        }
         self.finish_startup_route();
         if let (Some(render_started), Some(teardown_ms), Some(model_ms), Some(mount_started)) =
             (render_started, teardown_ms, model_ms, mount_started)
@@ -748,12 +896,71 @@ impl Shell {
         }
     }
 
-    fn show_route_loading(&self) {
-        self.route_viewport.route_loading.set_visible(true);
+    /// The page before stays while the next is read; the cover shows only once that takes long.
+    fn show_route_loading(self: &Rc<Self>) {
+        let weak = Rc::downgrade(self);
+        let delay = glib::timeout_add_local_once(
+            std::time::Duration::from_millis(ROUTE_LOADING_DELAY_MS),
+            move || {
+                let Some(shell) = weak.upgrade() else { return };
+                shell.route_viewport.loading_delay.take();
+                let home = *shell.navigation.routes.borrow().current() == Route::Home;
+                shell.route_viewport.route_placeholder.set_cards(home);
+                let cover = &shell.route_viewport.route_loading;
+                cover.set_visible(true);
+                crate::player::fullscreen::arrive(cover, "arriving");
+            },
+        );
+        if let Some(pending) = self.route_viewport.loading_delay.replace(Some(delay)) {
+            pending.remove();
+        }
     }
 
     fn cancel_route_loading(&self) {
+        if let Some(pending) = self.route_viewport.loading_delay.take() {
+            pending.remove();
+        }
         self.route_viewport.route_loading.set_visible(false);
+    }
+
+    /// Takes a picture of the main area as it is and fades it out over what comes next.
+    fn fade_from_shown_route(&self) {
+        let viewport = &self.route_viewport;
+        let Some(well) = viewport.fade.parent() else {
+            return;
+        };
+        if !well.is_mapped() || !well.settings().is_gtk_enable_animations() {
+            return;
+        }
+        if let Some(fading) = viewport.fading.take() {
+            fading.skip();
+        }
+        let shown = gtk::WidgetPaintable::new(Some(&well)).current_image();
+        viewport.fade.set_paintable(Some(&shown));
+        viewport.fade.set_opacity(1.0);
+        viewport.fade.set_visible(true);
+        let picture = viewport.fade.downgrade();
+        let fading = adw::TimedAnimation::new(
+            &viewport.fade,
+            1.0,
+            0.0,
+            ROUTE_FADE_MS,
+            adw::CallbackAnimationTarget::new(move |opacity| {
+                if let Some(picture) = picture.upgrade() {
+                    picture.set_opacity(opacity);
+                }
+            }),
+        );
+        fading.set_easing(adw::Easing::EaseOutCubic);
+        let picture = viewport.fade.downgrade();
+        fading.connect_done(move |_| {
+            if let Some(picture) = picture.upgrade() {
+                picture.set_visible(false);
+                picture.set_paintable(None::<&gtk::gdk::Paintable>);
+            }
+        });
+        fading.play();
+        viewport.fading.replace(Some(fading));
     }
 
     pub(crate) fn reconcile_mounted_route(&self) {

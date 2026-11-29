@@ -12,6 +12,8 @@ use rufin_core::settings::presentation::now_playing_labels;
 
 #[derive(Default)]
 pub struct PlaybackState {
+    /// The last session is still being restored, so nothing says the player or queue is empty.
+    pub restoring: Cell<bool>,
     pub updating_controls: Cell<bool>,
     pub seek_pointer_active: Cell<bool>,
     pub volume_persist_source: RefCell<Option<glib::SourceId>>,

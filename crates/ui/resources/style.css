@@ -612,13 +612,16 @@ headerbar.shared-topbar.narrow > windowhandle > box {
   padding-right: 6px;
 }
 
-headerbar.shared-topbar.narrow .topbar-search > entry.search {
+headerbar.shared-topbar.settling button {
+  transition: none;
+}
+
+headerbar.shared-topbar.narrow .topbar-search button.search-field {
   min-width: 0;
   padding-right: 12px;
 }
 
-headerbar.shared-topbar.narrow .topbar-search .search-shortcut,
-headerbar.shared-topbar.narrow .topbar-search .search-enter {
+headerbar.shared-topbar.narrow .topbar-search .search-shortcut {
   opacity: 0;
 }
 
@@ -694,35 +697,213 @@ entry.search:dir(rtl) > image:first-child {
   margin: 0 0 0 8px;
 }
 
-headerbar.shared-topbar .topbar-search > entry.search {
+headerbar.shared-topbar .topbar-search button.search-field {
   min-width: 100px;
 }
 
-.topbar-search > entry.search {
+/* The header's search field shows the query and opens the command center, which lies over
+   it while it is open from here. */
+.topbar-search button.search-field {
+  min-height: 32px;
+  padding: 0 36px 0 10px;
+  border-radius: 999px;
   background: color-mix(in srgb, currentColor 3%, transparent);
   box-shadow: none;
-  padding-right: 36px;
-  border-radius: 999px;
+  font-weight: 400;
 }
 
-.topbar-search:hover > entry.search {
+.topbar-search:not(.has-query) button.search-field label {
+  opacity: 0.55;
+}
+
+.topbar-search button.search-field:hover {
   background: color-mix(in srgb, currentColor 10%, transparent);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 28%, transparent);
 }
 
-.topbar-search:focus-within > entry.search {
-  background: color-mix(in srgb, currentColor 8%, transparent);
+.topbar-search button.search-field:focus-visible {
   box-shadow: inset 0 0 0 2px var(--accent-color);
+}
+
+.topbar-search.command-center-open {
+  opacity: 0;
+}
+
+/* A popover or menu grows a little into place while it fades in. The command center has its
+   own arrival. */
+@keyframes popover-arrive {
+  from {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+}
+
+popover:not(.command-center) > contents {
+  animation: popover-arrive 140ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+/* The command center: its entry row, the rows, then what the keys do. */
+.command-center > contents {
+  padding: 0;
+  border-radius: 16px;
+  /* The tint lies on the window's colour, so nothing behind the panel shows through. */
+  background-color: var(--window-bg-color);
+  background-image: linear-gradient(
+    color-mix(in srgb, var(--window-fg-color) 8%, transparent),
+    color-mix(in srgb, var(--window-fg-color) 8%, transparent)
+  );
+  transition: opacity 200ms ease-out, transform 200ms cubic-bezier(0.3, 0, 0.15, 1);
+}
+
+/* The start is set at once; only leaving it is animated. */
+.command-center.arriving > contents {
+  transition: none;
+  opacity: 0;
+  transform: translateY(8px) scale(0.985);
+}
+
+.command-input {
+  min-height: 40px;
+  padding: 0 6px 0 12px;
+}
+
+.command-input > image {
+  opacity: 0.6;
+}
+
+.command-input entry.search {
+  min-height: 32px;
+  padding: 0;
+  background: none;
+  box-shadow: none;
+  outline: none;
+}
+
+/* What the list is narrowed to. */
+.command-scope {
+  min-height: 22px;
+  padding: 0 8px;
+  border-radius: 11px;
+  background: color-mix(in srgb, currentColor 14%, transparent);
+  font-size: 9pt;
+  font-weight: 700;
+}
+
+/* By Title and By Lyrics: two segments of one filled control. */
+.command-center .search-modes {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: color-mix(in srgb, currentColor 8%, transparent);
+  color: inherit;
+}
+
+.command-center .search-modes > button {
+  min-height: 26px;
+  padding: 0 9px;
+  border-radius: 0;
+  font-size: 9pt;
+  font-weight: 600;
+}
+
+.command-center .search-modes > button:first-child { border-radius: 8px 0 0 8px; }
+
+.command-center .search-modes > button:last-child {
+  border-radius: 0 8px 8px 0;
+  border-left: 1px solid color-mix(in srgb, currentColor 12%, transparent);
+}
+
+.command-center .search-modes > button:hover {
+  background: color-mix(in srgb, currentColor 8%, transparent);
+}
+
+.command-center .search-modes > button:checked {
+  background: color-mix(in srgb, currentColor 16%, transparent);
+  color: inherit;
+}
+
+.command-center list.search-results {
+  padding: 4px 6px 8px;
+  border-top: 1px solid color-mix(in srgb, currentColor 10%, transparent);
+}
+
+.command-center list.search-results .heading {
+  font-size: 9pt;
+  font-weight: 700;
+  opacity: 0.65;
+}
+
+.command-center list.search-results > row.command-row {
+  min-height: 38px;
+  padding: 0 10px;
+  border-radius: 8px;
+}
+
+row.command-row image { opacity: 0.7; }
+row.command-row:hover { background: color-mix(in srgb, currentColor 6%, transparent); }
+row.command-row:selected { background: color-mix(in srgb, currentColor 12%, transparent); }
+
+/* What the keys do for the selected row. */
+.command-hints {
+  min-height: 34px;
+  padding: 0 14px;
+  border-top: 1px solid color-mix(in srgb, currentColor 10%, transparent);
+  font-size: 9pt;
+  color: color-mix(in srgb, currentColor 65%, transparent);
+}
+
+.command-hints > stack,
+.command-hints > box > label:not(.keycap),
+.command-hints > box > stack {
+  margin-right: 10px;
+}
+
+.command-hints .keycap,
+row.command-row .keycap {
+  min-width: 10px;
+  min-height: 20px;
+  padding: 0 5px;
+  border: 0;
+  border-radius: 5px;
+  background: color-mix(in srgb, currentColor 14%, transparent);
+  box-shadow: none;
+  font-size: 8.25pt;
+  font-weight: 600;
+}
+
+/* The app dims behind the open command center. */
+.command-scrim {
+  background: color-mix(in srgb, black 22%, transparent);
+  transition: opacity 200ms ease-out;
+}
+
+.command-scrim.arriving {
+  transition: none;
+  opacity: 0;
+}
+
+/* Closing, the panel and the shade leave together, quicker than they came. */
+.command-center.leaving > contents {
+  opacity: 0;
+  transform: translateY(4px) scale(0.99);
+  transition: opacity 120ms ease-in, transform 120ms ease-in;
+}
+
+.command-scrim.leaving {
+  opacity: 0;
+  transition: opacity 120ms ease-in;
+}
+
+headerbar.shared-topbar.command-dimmed {
+  filter: brightness(0.8);
 }
 
 .topbar-search .search-shortcut { opacity: 0.65; }
 
 /* Each first-run page is filled, so turning the page repaints all of it. */
 .onboarding-pages > preferencespage { background-color: var(--dialog-bg-color); }
-.topbar-search:focus-within .search-shortcut,
 .topbar-search.has-query .search-shortcut { opacity: 0; }
-.topbar-search .search-enter { opacity: 0; }
-.topbar-search.has-query .search-enter { opacity: 0.7; }
 
 /* A theme may give its cards the colour of its popovers. On a popover a group of rows is
    filled from the text colour instead, so it shows as one container in every theme. */
@@ -1048,19 +1229,30 @@ gridview.album-grid {
 
 .loading-page {
   border-spacing: 10px;
+  transition: opacity 160ms ease-out;
 }
 
-.loading-page .spinner {
-  min-width: 24px;
-  min-height: 24px;
+.loading-page.arriving {
+  transition: none;
+  opacity: 0;
 }
 
-.startup-loading-root {
-  background: var(--shell-panel-bg-color);
+/* The shapes of the page being read breathe while it reads. */
+page-placeholder {
+  animation: page-placeholder-breath 1.3s ease-in-out infinite alternate;
 }
 
+@keyframes page-placeholder-breath {
+  from { opacity: 0.55; }
+  to { opacity: 1; }
+}
+
+/* What a page waits for, on its shapes: a filled chip, so it reads apart from them. */
 .startup-loading-status {
-  margin-top: 2px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: var(--card-bg-color);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
 }
 
 .startup-loading-status-detail {
@@ -1755,7 +1947,7 @@ button.quick-mix-chip-button {
   background-size: 75% 75%;
 }
 
-.cover-mosaic > .cover-tile {
+.cover-mosaic .cover-tile {
   border-radius: 0;
   box-shadow: none;
 }
@@ -2993,7 +3185,7 @@ listview.queue-list row {
 }
 
 .lyrics-controls .icon-button,
-.lyrics-sync-header .icon-button,
+.lyrics-sync-dock .icon-button,
 .fullscreen-focus-button {
   min-width: 30px;
   min-height: 30px;
@@ -3121,14 +3313,10 @@ entry.lyrics-offset-value.flat:focus-within {
   color: var(--view-fg-color);
 }
 
-.fullscreen-player.artwork-background .wide-sidebar-slot {
-  background: color-mix(in srgb, var(--view-bg-color) 20%, transparent);
-}
-
-.fullscreen-artwork-bars headerbar.shared-topbar,
+/* The fullscreen player's background runs behind the header and the bar. */
+headerbar.shared-topbar.fullscreen-artwork-bars,
 .fullscreen-artwork-bars .bottom-player {
-  background: color-mix(in srgb, var(--window-bg-color) 88%, var(--fullscreen-artwork-color));
-  transition: background 600ms ease;
+  background: transparent;
 }
 
 .fullscreen-focus-button:checked:not(:hover):not(:active) {
@@ -3140,12 +3328,115 @@ entry.lyrics-offset-value.flat:focus-within {
   min-width: 0;
 }
 
+/* The view toggles: in the bar's seat, or spread in a row above the narrow bars. */
 .fullscreen-player-tabs {
-  padding-top: 12px;
+  padding: 4px 8px;
+}
+
+/* Close leads the open player's view toggles, one of them in size and shape. */
+button.player-close-seat,
+.fullscreen-player-view-switcher > button {
+  min-width: 38px;
+  min-height: 38px;
+  padding: 0;
+  border-radius: 10px;
+}
+
+.fullscreen-player-view-switcher > button:not(:checked) {
+  color: color-mix(in srgb, currentColor 72%, transparent);
+}
+
+.fullscreen-player-strip {
+  margin: 4px 12px;
+}
+
+/* The stage steps aside for a view and back; views leave towards their toggle's side and
+   arrive from the other. The start classes are set for one frame, without a transition. */
+.fullscreen-player-stage {
+  transition: transform 380ms cubic-bezier(0.3, 0, 0.15, 1), opacity 240ms ease-out;
+}
+
+.fullscreen-player-stage.shifted,
+.fullscreen-player-stage.arriving {
+  transition: none;
+}
+
+.fullscreen-player-stage.arriving {
+  opacity: 0;
+}
+
+.fullscreen-player-views {
+  transition: opacity 260ms cubic-bezier(0, 0, 0.2, 1), transform 260ms cubic-bezier(0, 0, 0.2, 1);
+}
+
+.fullscreen-player-views.leave-start,
+.fullscreen-player-views.leave-end {
+  opacity: 0;
+  transition: opacity 140ms cubic-bezier(0.4, 0, 1, 1), transform 140ms cubic-bezier(0.4, 0, 1, 1);
+}
+
+.fullscreen-player-views.enter-start,
+.fullscreen-player-views.enter-end {
+  opacity: 0;
+  transition: none;
+}
+
+.fullscreen-player-views.leave-start,
+.fullscreen-player-views.enter-start {
+  transform: translateX(-14px);
+}
+
+.fullscreen-player-views.leave-end,
+.fullscreen-player-views.enter-end {
+  transform: translateX(14px);
+}
+
+/* The track's text fades in when the track changes. */
+.fullscreen-player-details {
+  transition: opacity 240ms ease-out;
+}
+
+.fullscreen-player-details.arriving {
+  opacity: 0;
+  transition: none;
+}
+
+/* The equalizer's groups sit on the player's background, without cards of their own. */
+.fullscreen-player .equalizer-surface .boxed-list,
+.fullscreen-player .equalizer-surface .card {
+  background: transparent;
+  box-shadow: none;
+}
+
+/* A resting pointer fades the header and the bar and lets the cover grow a little. */
+headerbar.shared-topbar,
+.bottom-player,
+.fullscreen-player-tabs {
+  transition: opacity 200ms ease;
+}
+
+headerbar.shared-topbar.fullscreen-idle,
+.fullscreen-idle .bottom-player,
+.fullscreen-player-tabs.fullscreen-idle {
+  opacity: 0;
+  transition: opacity 500ms ease;
+}
+
+.fullscreen-player-strip-title {
+  font-weight: 700;
 }
 
 .fullscreen-player-cover {
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+}
+
+/* The cover on its way between the bar and the fullscreen player. */
+.cover-flight {
+  border-radius: 8px;
+}
+
+.cover-in-flight {
+  opacity: 0;
 }
 
 .fullscreen-player-details {
@@ -3176,11 +3467,15 @@ entry.lyrics-offset-value.flat:focus-within {
 }
 
 .fullscreen-player-meta-row {
-  padding: 2px 0 0;
+  margin-top: 6px;
+  font-size: 9pt;
 }
 
-.fullscreen-player-meta-pill {
-  font-size: 9pt;
+/* Each fact is a bubble of its own: the year, how the track is encoded, where it plays from. */
+.fullscreen-player-meta-bubble {
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--window-fg-color) 10%, transparent);
 }
 
 .fullscreen-player.display-compact .fullscreen-player-title { font-size: 14.25pt; }
@@ -3189,10 +3484,15 @@ entry.lyrics-offset-value.flat:focus-within {
 .fullscreen-player.display-large .fullscreen-player-title { font-size: 21pt; }
 .fullscreen-player.display-large .fullscreen-player-artist { font-size: 15pt; }
 .fullscreen-player.display-large .fullscreen-player-album { font-size: 13.5pt; }
-.fullscreen-player.display-large .fullscreen-player-meta-pill { font-size: 11.25pt; }
+.fullscreen-player.display-large .fullscreen-player-meta-row { font-size: 11.25pt; }
+
+/* A view keeps the same distance from the header as from the bar. */
+.fullscreen-player-views {
+  margin-top: 8px;
+}
 
 .fullscreen-player-pane {
-  margin: 0 0 12px 12px;
+  margin: 12px 0 12px 12px;
 }
 
 .fullscreen-player-visualizer {
@@ -3286,8 +3586,7 @@ scale.equalizer-surface-scale > trough > slider {
 }
 
 /* The sidebar's split leaves its separator above the pane's buttons; here they keep that distance from the pane's edge. */
-.fullscreen-player .lyrics-top-controls,
-.fullscreen-player .lyrics-sync-header {
+.fullscreen-player .lyrics-top-controls {
   margin-top: 10px;
 }
 
@@ -3351,6 +3650,41 @@ modelbutton.rufin-menu-destructive {
 .rating-star.rated {
   color: var(--accent-color);
 }
+/* A placeholder shows only once the wait is noticeable, then shimmers quietly; the text that
+   takes its place fades in. */
+@keyframes placeholder-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes placeholder-shimmer {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+@keyframes placeholder-filled {
+  from {
+    opacity: 0;
+  }
+}
+
+.track-skeleton:not(.album-detail-row):not(.row-favorite-button),
+.collection-grid-text-skeleton,
+.collection-grid-cover-skeleton,
+.search-preview-loading .search-result-title,
+.search-preview-loading .search-result-subtitle,
+.search-preview-loading .search-preview-cover {
+  animation:
+    placeholder-in 120ms ease-out 100ms backwards,
+    placeholder-shimmer 1600ms ease-in-out 220ms infinite;
+}
+
+.placeholder-filled {
+  animation: placeholder-filled 120ms ease-out;
+}
+
 .track-skeleton {
   background-color: transparent;
   background-image: linear-gradient(

@@ -86,6 +86,28 @@ impl Changes {
     }
 }
 
+impl Changes {
+    /// The next change, and whether it is `owner`'s feed's first pass, which says the Catalog
+    /// loaded: a read that waits for the Catalog to load has read what that says.
+    pub async fn next_marked(&self, owner: &SourceOwner) -> Option<(Changed, bool)> {
+        match self.0.lock().await.recv().await {
+            Ok(changed) => {
+                let first = (owner.shared.feed.loaded.get())
+                    .is_some_and(|first| Arc::ptr_eq(first, &changed));
+                Some((changed.as_ref().clone(), first))
+            }
+            Err(RecvError::Lagged(_)) => Some((
+                Changed {
+                    all: true,
+                    ..Changed::default()
+                },
+                false,
+            )),
+            Err(RecvError::Closed) => None,
+        }
+    }
+}
+
 /// Changes core announces that no Write states.
 #[derive(Debug)]
 pub(crate) enum Notice {
@@ -105,6 +127,8 @@ pub(crate) enum Notice {
 pub(crate) struct Feed {
     notices: mpsc::UnboundedSender<Notice>,
     changed: broadcast::Sender<Arc<Changed>>,
+    /// The first pass, which went out when the Catalog loaded.
+    loaded: Arc<std::sync::OnceLock<Arc<Changed>>>,
 }
 
 impl Feed {
@@ -113,6 +137,7 @@ impl Feed {
         let feed = Self {
             notices,
             changed: broadcast::channel(64).0,
+            loaded: Arc::default(),
         };
         (feed, receiver)
     }
@@ -125,7 +150,19 @@ impl SourceOwner {
 
     /// Starts noting what committed changes rows read from now may miss.
     pub fn reading(&self) -> crate::shown::Reading {
-        crate::shown::Reading(self.shared.feed.changed.subscribe())
+        crate::shown::Reading {
+            changes: self.shared.feed.changed.subscribe(),
+            loaded: None,
+        }
+    }
+
+    /// Starts noting what a route opened from now may miss. A route opens once the Catalog
+    /// loaded, so the feed's first pass, which says it loaded, is no change its rows missed.
+    pub fn opening(&self) -> crate::shown::Reading {
+        crate::shown::Reading {
+            changes: self.shared.feed.changed.subscribe(),
+            loaded: Some(Arc::clone(&self.shared.feed.loaded)),
+        }
     }
 }
 
@@ -350,6 +387,9 @@ impl SourceOwner {
         if configured {
             shared.configured();
         }
-        let _ = shared.feed.changed.send(Arc::new(changed));
+        let changed = Arc::new(changed);
+        // The feed's first pass is the first thing it sends.
+        let _ = shared.feed.loaded.set(Arc::clone(&changed));
+        let _ = shared.feed.changed.send(changed);
     }
 }

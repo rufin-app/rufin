@@ -214,7 +214,7 @@ internal fun PictureEditor(picture: PictureEdit, enabled: Boolean, onChoose: () 
     cover: @Composable (ByteArray?) -> Unit, buttons: @Composable () -> Unit) {
     val editing = picture.editing ?: return
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        if (picture.preview != null) Artwork(Cover(picture.preview), Modifier.size(220.dp).clip(CoverShape))
+        if (picture.preview != null) Artwork(Cover(picture.preview), Modifier.size(220.dp))
         else cover(if (picture.removed || editing.binding == null) editing.automaticBinding else editing.binding)
     }
     if (editing.writable) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -383,9 +383,9 @@ internal fun PlaylistEditor(
 @Composable
 private fun PlaylistCover(bindings: List<ByteArray>, player: PlayerConnection) {
     val size = 220.dp
-    if (bindings.size <= 1) Artwork(rememberArtwork(bindings.firstOrNull(), player, with(LocalDensity.current) { size.roundToPx() }), Modifier.size(size).clip(CoverShape))
+    if (bindings.size <= 1) Artwork(rememberArtwork(bindings.firstOrNull(), player, with(LocalDensity.current) { size.roundToPx() }), Modifier.size(size))
     else Column(Modifier.size(size).clip(CoverShape)) {
-        repeat(2) { y -> Row { repeat(2) { x -> Artwork(rememberArtwork(bindings[(y * 2 + x) % bindings.size], player, with(LocalDensity.current) { (size / 2).roundToPx() }), Modifier.size(size / 2)) } } }
+        repeat(2) { y -> Row { repeat(2) { x -> Artwork(rememberArtwork(bindings[(y * 2 + x) % bindings.size], player, with(LocalDensity.current) { (size / 2).roundToPx() }), Modifier.size(size / 2), shape = null) } } }
     }
 }
 

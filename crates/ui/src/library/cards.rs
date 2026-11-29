@@ -2,8 +2,7 @@ use crate::library::CatalogUi;
 use crate::menus::media_menus::present_row_menu;
 use crate::widgets::artwork::ArtworkTile;
 use crate::widgets::cover_controls::{
-    CoverFavorite, CoverHoverControls, CoverParts, CoverRating, constrain_cover_widget,
-    cover_overlay, set_cover_tier,
+    CoverFavorite, CoverHoverControls, CoverParts, CoverRating, cover_overlay, set_cover_tier,
 };
 use crate::widgets::interactions::ContextMenuOpen;
 use adw::prelude::*;
@@ -18,8 +17,8 @@ use rufin_core::route::Route;
 
 /// An album's cover beside its tracks, with the grid's controls on hover.
 pub struct AlbumCover {
-    pub widget: gtk::Overlay,
-    button: gtk::Button,
+    pub widget: gtk::Widget,
+    overlay: gtk::Overlay,
     tile: ArtworkTile,
     controls: CoverHoverControls,
     current: Rc<RefCell<Option<library::AlbumRow>>>,
@@ -32,8 +31,7 @@ impl AlbumCover {
         button.add_css_class("album-cover-button");
         button.add_css_class("flat");
         button.set_overflow(gtk::Overflow::Hidden);
-        let tile = ArtworkTile::new_sized(1, 1);
-        button.set_child(Some(&tile.widget()));
+        let tile = ArtworkTile::new(1);
         let open_shell = Rc::downgrade(shell);
         let row = Rc::clone(&current);
         button.connect_clicked(move |_| {
@@ -79,10 +77,21 @@ impl AlbumCover {
         install_cover_marks(shell, &current, &controls, |album| {
             FavoriteTarget::Album(album.media_uri.clone())
         });
-        let widget = cover_overlay(&button.clone().upcast(), &controls, Some(open_menu));
+        let overlay = cover_overlay(button.upcast_ref(), &controls, Some(open_menu));
+        tile.slot().wrap(|frame| {
+            button.set_child(Some(frame));
+            overlay.clone().upcast()
+        });
+        // The controls' sizes follow the frame, which changes shape with the cover.
+        let sized = overlay.downgrade();
+        tile.slot().connect_ratio_notify(move |slot| {
+            if let Some(overlay) = sized.upgrade() {
+                set_cover_tier(&overlay, slot.frame_side(slot.size()), slot.size());
+            }
+        });
         Self {
-            widget,
-            button,
+            widget: tile.widget(),
+            overlay,
             tile,
             controls,
             current,
@@ -116,10 +125,8 @@ impl AlbumCover {
     }
 
     pub fn resize(&self, size: i32) {
-        constrain_cover_widget(&self.button, size);
-        constrain_cover_widget(&self.widget, size);
-        set_cover_tier(&self.widget, size);
         self.tile.set_square_size(size);
+        set_cover_tier(&self.overlay, self.tile.slot().frame_side(size), size);
     }
 }
 
@@ -212,6 +219,9 @@ pub mod collection_grid_cover_view_imp {
     impl ObjectImpl for CollectionGridCoverView {
         fn dispose(&self) {
             self.dispose_template();
+            while let Some(child) = self.obj().first_child() {
+                child.unparent();
+            }
         }
     }
 
@@ -224,17 +234,30 @@ pub mod collection_grid_cover_view_imp {
             if orientation == gtk::Orientation::Vertical {
                 super::square_cover_vertical_measure(for_size)
             } else {
-                self.overlay.measure(orientation, for_size)
+                self.obj()
+                    .first_child()
+                    .map(|child| child.measure(orientation, for_size))
+                    .unwrap_or((0, 0, -1, -1))
             }
         }
 
         fn size_allocate(&self, width: i32, height: i32, baseline: i32) {
-            crate::widgets::cover_controls::set_cover_tier(&*self.overlay, width);
-            self.overlay.allocate(width, height, baseline, None);
+            let Some(child) = self.obj().first_child() else {
+                return;
+            };
+            // The controls fit the cover's frame, which a cover shown whole makes narrower or
+            // shorter than its square.
+            let side = child
+                .downcast_ref::<crate::widgets::artwork::CoverSlot>()
+                .map_or(width, |slot| slot.frame_side(width));
+            crate::widgets::cover_controls::set_cover_tier(&*self.overlay, side, width);
+            child.allocate(width, height, baseline, None);
         }
 
         fn snapshot(&self, snapshot: &gtk::Snapshot) {
-            self.obj().snapshot_child(&*self.overlay, snapshot);
+            if let Some(child) = self.obj().first_child() {
+                self.obj().snapshot_child(&child, snapshot);
+            }
         }
     }
 }
@@ -275,6 +298,26 @@ impl CollectionGridCoverView {
         view.set_valign(gtk::Align::Start);
         view.set_accessible_role(gtk::AccessibleRole::Generic);
         view
+    }
+
+    /// Holds `slot`, a cover's square, with the cover's frame under the controls, so the
+    /// controls sit on the cover whatever its shape.
+    pub fn set_cover(&self, slot: &crate::widgets::artwork::CoverSlot) {
+        let imp = self.imp();
+        let overlay = imp.overlay.get();
+        overlay.unparent();
+        slot.wrap(|frame| {
+            imp.cover_host.append(frame);
+            overlay.upcast()
+        });
+        slot.set_parent(self);
+        // The controls' sizes follow the frame, which changes shape with the cover.
+        let view = self.downgrade();
+        slot.connect_ratio_notify(move |_| {
+            if let Some(view) = view.upgrade() {
+                view.queue_allocate();
+            }
+        });
     }
 
     /// Calls `open` on one click of the cover outside its controls, as a page header's cover

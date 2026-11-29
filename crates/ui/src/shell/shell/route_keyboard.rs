@@ -29,7 +29,7 @@ impl Shell {
         if self.transient_route_input_active() {
             return;
         }
-        self.chrome.topbar.focus_search();
+        self.chrome.topbar.open_command_center(false);
     }
 
     fn route_keyboard_available(&self) -> bool {
@@ -86,6 +86,19 @@ impl Shell {
                     && !focus_blocks_playback_shortcut(current_focus.as_ref())
                 {
                     toggle_mute_shortcut(&shell);
+                    return glib::Propagation::Stop;
+                }
+                if key
+                    .to_unicode()
+                    .is_some_and(|character| character.eq_ignore_ascii_case(&'f'))
+                    && shell.playback_keyboard_available()
+                    && !focus_blocks_playback_shortcut(current_focus.as_ref())
+                {
+                    let _ = gtk::prelude::WidgetExt::activate_action(
+                        &shell.chrome.window,
+                        "win.toggle-fullscreen-player",
+                        None,
+                    );
                     return glib::Propagation::Stop;
                 }
                 if shell.route_keyboard_available()

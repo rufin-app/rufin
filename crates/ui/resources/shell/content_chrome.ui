@@ -17,6 +17,10 @@
             <property name="overflow">hidden</property><property name="width-request">1</property>
             <property name="hexpand">true</property><property name="vexpand">true</property>
             <property name="child">
+              <object class="RufinLayoutHold" id="page_hold">
+                <property name="hexpand">true</property><property name="vexpand">true</property>
+                <style><class name="main-area"/></style>
+                <child>
               <object class="AdwToolbarView" id="main_area">
                 <property name="width-request">1</property><property name="halign">fill</property><property name="valign">fill</property>
                 <property name="hexpand">true</property><property name="vexpand">true</property><property name="overflow">hidden</property>
@@ -31,6 +35,8 @@
                   </object>
                 </property>
               </object>
+                </child>
+              </object>
             </property>
             <child type="overlay">
               <object class="GtkBox" id="route_loading">
@@ -40,9 +46,21 @@
                 <property name="can-target">false</property>
                 <style><class name="main-area"/><class name="loading-page"/></style>
                 <child>
-                  <object class="AdwSpinner">
-                    <property name="halign">center</property><property name="valign">center</property>
+                  <object class="GtkOverlay">
                     <property name="hexpand">true</property><property name="vexpand">true</property>
+                    <property name="child">
+                      <object class="RufinPagePlaceholder" id="route_placeholder"/>
+                    </property>
+                    <child type="overlay">
+                      <object class="GtkLabel" id="route_loading_status">
+                        <property name="visible">false</property>
+                        <property name="halign">center</property><property name="valign">center</property>
+                        <property name="wrap">true</property>
+                        <style>
+                          <class name="startup-loading-status"/>
+                        </style>
+                      </object>
+                    </child>
                   </object>
                 </child>
               </object>

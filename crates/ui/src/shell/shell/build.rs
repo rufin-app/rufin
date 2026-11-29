@@ -48,6 +48,9 @@ use super::startup::StartupState;
 use super::window_state::initial_window_size;
 use crate::widgets::artwork::ArtworkState;
 
+/// How long the Store may take to open before the bare window shows.
+const SLOW_OPEN: std::time::Duration = std::time::Duration::from_secs(1);
+
 pub async fn build(
     app: &adw::Application,
     settings: rufin_core::settings::Settings,
@@ -90,7 +93,6 @@ pub async fn build(
         operation_feedback_subtitle: gtk::Label,
         operation_feedback_action: gtk::Button,
         startup_loading_host: gtk::Box,
-        startup_loading_status: gtk::Label,
     });
     left_resize_handle.set_cursor_from_name(Some("col-resize"));
     upper.set_margin_start(SHELL_GUTTER_WIDTH);
@@ -107,7 +109,6 @@ pub async fn build(
         window_width,
         window_height,
         &topbar.window_content,
-        topbar.titlebar.upcast_ref(),
         &topbar.header,
         window_bar_preview,
     );
@@ -118,14 +119,24 @@ pub async fn build(
         closing_app.quit();
         gtk::glib::Propagation::Proceed
     });
+    // The window shows once it has its sidebar, player bar and queue. A Store that takes long to
+    // open shows the bare window meanwhile, so the launch is never without one.
+    let opening = Rc::new(Cell::new(true));
     if cfg!(target_os = "macos")
         || force_initial_presentation
         || !settings.tray_enabled
         || !settings.start_minimized
     {
-        crate::shell::application::present_window(&window);
+        let (opening, window) = (Rc::clone(&opening), window.clone());
+        gtk::glib::timeout_add_local_once(SLOW_OPEN, move || {
+            if opening.get() {
+                crate::shell::application::present_window(&window);
+            }
+        });
     }
-    let inputs = match bootstrap.await {
+    let inputs = bootstrap.await;
+    opening.set(false);
+    let inputs = match inputs {
         Ok(inputs) => inputs,
         Err(error) => {
             window.disconnect(closing);
@@ -175,8 +186,11 @@ pub async fn build(
     let startup = StartupState {
         route_revealed: Cell::new(!defer_initial_route),
         initial_launch: Cell::new(defer_initial_route),
+        window_waits: Cell::new(None),
+        restored: Cell::new(0),
     };
     let playback_state = PlaybackState {
+        restoring: Cell::new(true),
         updating_controls: Cell::new(false),
         seek_pointer_active: Cell::new(false),
         volume_persist_source: RefCell::new(None),
@@ -212,7 +226,8 @@ pub async fn build(
     let navigation_builder = crate::ui_resource::builder(navigation_resource);
     crate::objects!(navigation_builder, navigation_resource, {
         normal_nav_panel: gtk::Box,
-        sidebar_modes: gtk::Stack,
+        sidebar_modes: gtk::Overlay,
+        normal_nav: gtk::Box,
         normal_nav_routes: adw::Sidebar,
         normal_nav_pins: gtk::Box,
         compact_nav_slot: gtk::Box,
@@ -227,6 +242,7 @@ pub async fn build(
     let content_chrome = build_content_chrome();
     let route_host = content_chrome.route_host;
     let route_loading = content_chrome.route_loading;
+    let startup_loading_status = content_chrome.route_loading_status;
     let player_right_panel = build_right_panel(
         &visualizer.sidebar_area,
         &settings,
@@ -234,7 +250,9 @@ pub async fn build(
         content_chrome.right_panel_slot,
         content_chrome.right_resize_handle,
     );
-    let fullscreen_player = build_fullscreen_player(&visualizer.fullscreen_area);
+    let fullscreen_player = build_fullscreen_player(&visualizer.fullscreen_area, &settings);
+    topbar.host_player_buttons(&fullscreen_player.topbar);
+    fullscreen_player.flight.attach(&app_root_overlay);
     let player_controls = build_bottom_player();
     topbar.casting_host.append(&player_controls.output_button);
 
@@ -242,9 +260,16 @@ pub async fn build(
 
     split_view.set_min_sidebar_width(NORMAL_SIDEBAR_WIDTH as f64);
     split_view.set_max_sidebar_width(NORMAL_SIDEBAR_WIDTH as f64);
-    sidebar_modes.add_named(&normal_nav_panel, Some("full"));
-    sidebar_modes.add_named(&compact_nav_slot, Some("compact"));
-    split_view.set_sidebar(Some(&sidebar_modes));
+    // The sidebar's two shapes lie over each other, both laid out, and the layout shows one.
+    sidebar_modes.set_child(Some(&normal_nav_panel));
+    sidebar_modes.add_overlay(&compact_nav_slot);
+    sidebar_modes.set_clip_overlay(&compact_nav_slot, true);
+    let sidebar_layers = gtk::Overlay::new();
+    sidebar_layers.set_child(Some(&sidebar_modes));
+    let morph = super::sidebar_morph::SidebarMorph::new();
+    sidebar_layers.add_overlay(&morph);
+    sidebar_layers.set_clip_overlay(&morph, true);
+    split_view.set_sidebar(Some(&sidebar_layers));
     app_content_overlay.add_overlay(&fullscreen_player.root);
     app_content_overlay.set_measure_overlay(&fullscreen_player.root, false);
     app_content_overlay.set_clip_overlay(&fullscreen_player.root, true);
@@ -297,11 +322,20 @@ pub async fn build(
         split_view,
         left_resize_handle,
         normal_nav_panel,
+        normal_nav,
         normal_nav_routes,
         normal_nav_pins,
+        compact_nav_slot,
         compact_nav,
+        rail_shown: Cell::new(false),
+        morph,
     };
-    let route_viewport = RouteViewport::new(route_host, route_loading);
+    let route_viewport = RouteViewport::new(
+        route_host,
+        route_loading,
+        content_chrome.route_placeholder,
+        content_chrome.page_hold,
+    );
     let player_view = PlayerDesktopWidgets {
         fullscreen_player,
         player_controls,
@@ -565,7 +599,11 @@ pub async fn build(
         }
     }
     if !shell.chrome.window.is_visible() {
-        present_initial_window(&shell, force_initial_presentation);
+        if defer_initial_route {
+            shell.present_restored(force_initial_presentation);
+        } else {
+            present_initial_window(&shell, force_initial_presentation);
+        }
     }
     if shell.chrome.window.is_mapped() {
         shell.open_startup_activity();

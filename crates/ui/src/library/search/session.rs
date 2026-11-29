@@ -556,6 +556,11 @@ impl SearchSession {
         search_result_matches(result.kind, &result.media_uri, current)
     }
 
+    /// The library row of a result, when it is read.
+    pub fn row(&self, category: CollectionCategory, index: usize) -> Option<library::Row> {
+        self.item(category, index).map(|item| item.row())
+    }
+
     pub fn present_context(
         self: &Rc<Self>,
         category: CollectionCategory,

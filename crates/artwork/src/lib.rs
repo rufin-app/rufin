@@ -141,6 +141,11 @@ impl ArtworkKey {
         format!("{}\0{}", self.binding, self.variant)
     }
 
+    /// Whether both name one picture, whatever its revision, source policy and size.
+    pub fn same_picture(&self, other: &Self) -> bool {
+        self.asset == other.asset
+    }
+
     /// Whether an existing image can stay visible while this request refreshes it.
     pub fn same_asset(&self, other: &Self) -> bool {
         self.asset == other.asset && self.variant == other.variant

@@ -18,6 +18,8 @@ use std::rc::Rc;
 
 /// The window class that keeps the favorite's corner on favorites at rest.
 pub const GRID_FAVORITE_BADGES_CLASS: &str = "grid-favorite-badges";
+/// The window class that takes the frame off covers that show whole and are not square.
+pub const FIT_COVERS_CLASS: &str = "fit-covers";
 /// The window class that shows the rating on a cover under the pointer.
 pub const GRID_STAR_RATINGS_CLASS: &str = "grid-star-ratings";
 
@@ -28,6 +30,11 @@ const COVER_TIERS: [(i32, &str); 4] = [
     (128, "cover-tier-small"),
     (0, "cover-tier-tiny"),
 ];
+
+/// The narrowest square whose Play has Play Next and Play Later at its sides.
+const PLAY_SIDES_FROM: i32 = 128;
+/// The class of a cover whose square is narrower than that.
+const PLAY_ALONE_CLASS: &str = "cover-play-alone";
 
 /// Which of the controls a cover has.
 #[derive(Clone, Copy)]
@@ -283,7 +290,7 @@ fn install_morph(morph: &gtk::Box, sides: [gtk::Revealer; 2]) {
 fn morph_tiny(morph: &gtk::Box) -> bool {
     morph
         .parent()
-        .is_some_and(|overlay| overlay.has_css_class("cover-tier-tiny"))
+        .is_some_and(|overlay| overlay.has_css_class(PLAY_ALONE_CLASS))
 }
 
 fn open_morph(morph: &gtk::Box, sides: &[gtk::Revealer; 2], open: bool) {
@@ -297,19 +304,26 @@ fn open_morph(morph: &gtk::Box, sides: &[gtk::Revealer; 2], open: bool) {
     }
 }
 
-/// Sizes `overlay`'s controls for a cover `width` wide.
-pub fn set_cover_tier(overlay: &impl IsA<gtk::Widget>, width: i32) {
+/// Sizes `overlay`'s controls for a frame `frame` wide on its shorter side, in a square
+/// `square` wide. Play Next and Play Later come out of Play where the square has the room for
+/// them, also over a frame its picture's shape makes narrower.
+pub fn set_cover_tier(overlay: &impl IsA<gtk::Widget>, frame: i32, square: i32) {
+    let overlay = overlay.as_ref();
     let tier = COVER_TIERS
         .iter()
-        .find(|(from, _)| width >= *from)
+        .find(|(from, _)| frame >= *from)
         .map_or("cover-tier-tiny", |(_, class)| class);
-    if overlay.has_css_class(tier) {
-        return;
+    if !overlay.has_css_class(tier) {
+        for (_, class) in COVER_TIERS {
+            overlay.remove_css_class(class);
+        }
+        overlay.add_css_class(tier);
     }
-    for (_, class) in COVER_TIERS {
-        overlay.remove_css_class(class);
+    if square < PLAY_SIDES_FROM {
+        overlay.add_css_class(PLAY_ALONE_CLASS);
+    } else {
+        overlay.remove_css_class(PLAY_ALONE_CLASS);
     }
-    overlay.add_css_class(tier);
 }
 
 /// The favorite in the cover's corner: a red tab on favorites at rest when the grid's
@@ -412,8 +426,6 @@ pub fn cover_overlay(
 ) -> gtk::Overlay {
     let overlay = gtk::Overlay::new();
     overlay.add_css_class("cover-frame");
-    overlay.set_halign(gtk::Align::Start);
-    overlay.set_valign(gtk::Align::Start);
     overlay.set_child(Some(cover));
     if let Some(open) = context_menu {
         install_context_menu_openers(&overlay, Rc::clone(&open));
@@ -432,12 +444,4 @@ pub fn cover_overlay(
 
 pub fn elastic_cover_context_point(widget: &impl IsA<gtk::Widget>) -> Option<(f64, f64)> {
     Some((20.0, f64::from(widget.height().saturating_sub(20))))
-}
-
-pub fn constrain_cover_widget(widget: &impl IsA<gtk::Widget>, size: i32) {
-    widget.set_width_request(size);
-    widget.set_height_request(size);
-    widget.set_size_request(size, size);
-    widget.set_hexpand(false);
-    widget.set_halign(gtk::Align::Start);
 }

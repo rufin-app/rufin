@@ -8,13 +8,14 @@
     <property name="halign">start</property>
     <property name="valign">start</property>
     <child>
-      <object class="GtkOverlay" id="area">
-        <property name="width-request">48</property>
-        <property name="height-request">48</property>
+      <object class="RufinCoverSlot" id="slot">
+        <property name="size">48</property>
         <property name="hexpand">false</property>
         <property name="vexpand">false</property>
         <property name="halign">start</property>
         <property name="valign">start</property>
+        <child>
+      <object class="GtkOverlay" id="area">
         <property name="overflow">hidden</property>
         <property name="opacity">0</property>
         <style>
@@ -38,6 +39,8 @@
             <property name="valign">fill</property>
             <property name="can-target">false</property>
           </object>
+        </child>
+      </object>
         </child>
       </object>
     </child>

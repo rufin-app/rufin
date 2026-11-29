@@ -4,6 +4,29 @@
     <property name="title" translatable="yes">Customize display</property>
     <property name="search-enabled">false</property>
     <child><object class="AdwPreferencesPage" id="page">
+          <child><object class="AdwPreferencesGroup"><property name="title" translatable="yes">Layout</property>
+            <child><object class="AdwActionRow">
+              <property name="title" translatable="yes">Lyrics and visualizer</property>
+              <child type="suffix"><object class="AdwToggleGroup" id="lyrics_placement">
+                <property name="valign">center</property>
+                <property name="can-shrink">true</property>
+                <child><object class="AdwToggle"><property name="label" translatable="yes">Beside the cover</property></object></child>
+                <child><object class="AdwToggle"><property name="label" translatable="yes">Under the cover</property></object></child>
+              </object></child>
+            </object></child>
+            <child><object class="AdwSwitchRow" id="show_lyrics">
+              <property name="title" translatable="yes">Show lyrics</property>
+            </object></child>
+            <child><object class="AdwSwitchRow" id="show_visualizer">
+              <property name="title" translatable="yes">Show visualizer</property>
+            </object></child>
+            <child><object class="AdwSwitchRow" id="dynamic_background">
+              <property name="title" translatable="yes">Dynamic background</property>
+            </object></child>
+            <child><object class="AdwSwitchRow" id="background_image">
+              <property name="title" translatable="yes">Enable background image</property>
+            </object></child>
+          </object></child>
           <child><object class="AdwPreferencesGroup" id="fields_group"><property name="title" translatable="yes">Columns</property></object></child>
     </object></child>
   </object>

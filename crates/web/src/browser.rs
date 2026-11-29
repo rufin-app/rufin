@@ -1791,7 +1791,13 @@ async fn index(
     };
     if page.connected {
         let settings = products.settings.load();
-        page.layout = serde_json::to_string(&settings.layout).map_err(internal)?;
+        // The layout the shell resolves, with how the fullscreen player was last arranged.
+        let mut layout = serde_json::to_value(&settings.layout).map_err(internal)?;
+        layout["fullscreen_lyrics"] = json!(settings.player_display.fullscreen_lyrics_visible);
+        layout["fullscreen_lyrics_under"] =
+            json!(settings.player_display.fullscreen_lyrics_under_cover);
+        layout["fullscreen_pane"] = json!(settings.fullscreen_pane);
+        page.layout = layout.to_string();
         page.private_mode = settings.application.private_mode;
         page.volume_step = settings.volume_step;
         page.routes = navigation_routes(&settings.sidebar);

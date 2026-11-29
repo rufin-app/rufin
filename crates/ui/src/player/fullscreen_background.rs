@@ -45,6 +45,20 @@ mod imp {
             }
             let bounds = graphene::Rect::new(0.0, 0.0, width, height);
             let dark = adw::StyleManager::default().is_dark();
+            // The picture spans the window, and this widget shows the part it covers, so the
+            // header, the player and the bar each draw their slice of one background.
+            let window = obj
+                .root()
+                .and_then(|root| {
+                    let origin = obj.compute_point(&root, &graphene::Point::zero())?;
+                    Some(graphene::Rect::new(
+                        -origin.x(),
+                        -origin.y(),
+                        root.width() as f32,
+                        root.height() as f32,
+                    ))
+                })
+                .unwrap_or(bounds);
 
             let t = if let Some(start) = self.start_time.get() {
                 let p = if obj.settings().is_gtk_enable_animations() {
@@ -85,12 +99,11 @@ mod imp {
                         prev,
                         &bounds,
                         base_opacity * (1.0 - t),
-                        width,
-                        height,
+                        &window,
                     );
                 }
                 if let Some(curr) = self.current_texture.borrow().as_ref() {
-                    draw_blurred_texture(snapshot, curr, &bounds, base_opacity * t, width, height);
+                    draw_blurred_texture(snapshot, curr, &bounds, base_opacity * t, &window);
                 }
             }
         }
@@ -101,12 +114,12 @@ mod imp {
         texture: &gdk::Texture,
         bounds: &graphene::Rect,
         opacity: f32,
-        width: f32,
-        height: f32,
+        window: &graphene::Rect,
     ) {
         if opacity <= 0.001 {
             return;
         }
+        let (width, height) = (window.width(), window.height());
         let scale = (width / texture.width() as f32).max(height / texture.height() as f32);
         let (w, h) = (
             texture.width() as f32 * scale,
@@ -117,7 +130,12 @@ mod imp {
         snapshot.push_blur(24.0);
         snapshot.append_texture(
             texture,
-            &graphene::Rect::new((width - w) / 2.0, (height - h) / 2.0, w, h),
+            &graphene::Rect::new(
+                window.x() + (width - w) / 2.0,
+                window.y() + (height - h) / 2.0,
+                w,
+                h,
+            ),
         );
         snapshot.pop();
         snapshot.pop();

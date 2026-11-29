@@ -179,6 +179,11 @@
     <style><class name="player-now-playing-wall"/></style>
   </object>
 
+  <object class="GtkBox" id="view_seat">
+    <property name="visible">false</property>
+    <property name="valign">center</property>
+  </object>
+
   <object class="GtkBox" id="transport_slot">
     <property name="orientation">horizontal</property>
     <property name="halign">center</property>

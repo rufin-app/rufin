@@ -181,6 +181,18 @@ function initAppearance() {
 
 const covers = new Map();
 
+// A cover's frame takes the shape of its picture when covers show whole: the styles read it as
+// --shape, on a card's cover and its controls together, on any other cover alone.
+function shapeCover(image) {
+  if (!image.naturalHeight || image.closest(".cover-quadrant")) return;
+  (image.closest(".cover-wrap") ?? image.closest(".cover, .pin-cover"))
+    ?.style.setProperty("--shape", image.naturalWidth / image.naturalHeight);
+}
+document.addEventListener("load", (event) => {
+  if (event.target instanceof HTMLImageElement) shapeCover(event.target);
+}, true);
+document.querySelectorAll(":is(.cover, .pin-cover) > img").forEach(shapeCover);
+
 async function cover(node, uri, signal, preview = null) {
   const query = typeof uri === "string" ? { uri } : uri;
   const identity = JSON.stringify(query);
@@ -252,6 +264,7 @@ async function cover(node, uri, signal, preview = null) {
       fullReady = true;
       node.dataset.coverFull = "true";
       node.replaceChildren(image);
+      shapeCover(image);
       return true;
     } catch (error) {
       if (requestSignal.aborted) throw error;
@@ -388,68 +401,160 @@ function placeBarButtons(bar, up) {
   }
 }
 
-// The fullscreen player's panes, as GTK's PaneLayout: both side by side or one of them, and one at
-// a time under 800px.
-let paneLayout = "both";
+// The fullscreen player, as GTK's: the cover with one view beside it, the cover alone, or the
+// view alone, which is all a window under 800px has room for. Its arrangement is the stored
+// one every client shares.
+const pane = { view: "queue", view_only: false, lyrics_under_shown: false, ...(appLayout.fullscreen_pane || {}) };
+let lastView = pane.view || "queue";
 const queueHeader = document.querySelector("#right-panel > .panel-header");
-function panes(collapsed) {
-  return { both: [true, !collapsed], first: [true, false], second: [false, true] }[paneLayout];
+const lyricsUnder = () => appLayout.fullscreen_lyrics_under === true;
+const hasLyrics = () => appLayout.fullscreen_lyrics !== false;
+
+function paneLayout(collapsed) {
+  return !pane.view ? "cover" : pane.view_only || collapsed ? "view" : "both";
 }
 
+function setView(view) {
+  if (view) lastView = view;
+  else pane.view_only = false;
+  pane.view = view;
+}
+
+function savePane() {
+  applyLayout();
+  void import("./connection.js").then(({ api }) =>
+    api("/preferences", "POST", { operation: "set", path: "/fullscreen_pane", value: pane }).catch(() => {}),
+  );
+}
+
+// A toggle shows its view, or hides the one it already shows.
+function toggleView(view) {
+  if (view === "lyrics" && lyricsUnder()) pane.lyrics_under_shown = !pane.lyrics_under_shown;
+  else setView(pane.view === view ? null : view);
+  savePane();
+}
+
+// Switch pane: both, the cover alone, the view alone.
 function switchPane() {
   const collapsed = $("app").clientWidth < 800;
-  paneLayout = { both: collapsed ? "second" : "first", first: "second", second: collapsed ? "first" : "both" }[paneLayout];
-  applyLayout();
+  const layout = paneLayout(collapsed);
+  if (layout === "both") setView(null);
+  else if (layout === "cover") {
+    setView(lastView);
+    pane.view_only = true;
+  } else if (collapsed) setView(null);
+  else pane.view_only = false;
+  savePane();
 }
 
-// GTK's apply_fullscreen_responsive_layout_for_size: the panes, whether the lyrics fit under the
-// details, and the cover's size.
+// GTK's apply_fullscreen_responsive_layout_for_size: which panes show, where the lyrics are,
+// and the cover's size.
 function applyFullscreen(width, height) {
   const section = $("fullscreen-player");
   const collapsed = width < 800;
   const single = height - 90 < 320;
-  const [first, second] = panes(collapsed);
-  const lyrics = appLayout.fullscreen_lyrics !== false && !single && first;
-  section.dataset.panes = first && second ? "both" : first ? "first" : "second";
-  section.toggleAttribute("data-lyrics", lyrics);
-  section.toggleAttribute("data-beside", lyrics || single);
+  const under = lyricsUnder();
+  // The lyrics are the first of the views, or sit under the cover.
+  if (!hasLyrics() || (under && single)) {
+    if (pane.view === "lyrics") setView(null);
+  } else if (under && pane.view === "lyrics") {
+    pane.lyrics_under_shown = true;
+    setView(null);
+  }
+  const layout = paneLayout(collapsed);
+  const lyricsBelow = under && hasLyrics() && pane.lyrics_under_shown && !single && layout !== "view";
+  const host = $(under ? "fullscreen-under" : "fullscreen-lyrics");
+  if ($("lyrics-panel").parentElement !== host) host.append($("lyrics-panel"));
+  section.dataset.layout = layout;
+  section.dataset.view = pane.view || "";
+  section.toggleAttribute("data-under", lyricsBelow);
+  section.toggleAttribute("data-beside", single);
+  for (const toggle of $("fullscreen-views").children) {
+    const view = toggle.dataset.view;
+    const shown = view === "lyrics" && under ? lyricsBelow : pane.view === view;
+    toggle.setAttribute("aria-pressed", String(shown));
+    if (view === "lyrics") toggle.hidden = !hasLyrics() || (under && single);
+  }
   setIcon(
     $("fullscreen-pane").firstElementChild,
-    paneLayout === "second" ? "rufin-pane-right-focus-symbolic" : paneLayout === "first" || collapsed ? "rufin-pane-left-focus-symbolic" : "rufin-view-dual-symbolic",
+    layout === "view" ? "rufin-pane-right-focus-symbolic" : layout === "cover" ? "rufin-pane-left-focus-symbolic" : "rufin-view-dual-symbolic",
   );
-  const paneWidth = first && second ? (width - 24) / 2 : width - 16;
-  const paneHeight = height - 90 - 48;
-  section.toggleAttribute("data-without-album", single && paneHeight < 112);
-  section.toggleAttribute("data-without-meta", single && paneHeight < 140);
+  // The cover's column is 42% of the window beside a view and all of it alone.
+  const stageWidth = layout === "both" ? (width - 24) * 0.42 : width - 16;
+  const stageHeight = height - 90 - 48;
+  section.toggleAttribute("data-without-album", single && stageHeight < 112);
+  section.toggleAttribute("data-without-meta", single && stageHeight < 140);
   const clamp = (value, low, high) => Math.max(low, Math.min(high, Math.floor(value)));
-  let size, hero = null;
-  if (single) size = clamp(Math.min((paneWidth - 48) * 0.4, paneHeight - 32), 48, 340);
-  else if (lyrics) {
-    hero = clamp((height - 90) * 0.42, 96, 544);
-    size = clamp(Math.min((paneWidth - 48) * 0.4, hero - 32), 48, 340);
-  } else size = clamp(Math.min(height - 90 - 228, paneWidth - 48, height * 0.5), 96, 480);
+  let size;
+  if (single) size = clamp(Math.min((stageWidth - 48) * 0.4, stageHeight - 32), 48, 340);
+  else if (lyricsBelow) size = clamp(Math.min(stageWidth - 48, (height - 90) * 0.42 - 150), 96, 340);
+  else size = clamp(Math.min(height - 90 - 228, stageWidth - 48, height * 0.5), 96, 480);
   section.style.setProperty("--cover-size", `${size}px`);
-  section.style.setProperty("--hero-height", hero ? `${hero}px` : "auto");
+  showEqualizer(pane.view === "equalizer" && layout !== "cover");
+  if (pane.view === "related" && layout !== "cover") void import("./related.js").then(({ showRelated }) => showRelated());
 }
 
-// The queue and the lyrics move into the fullscreen player while it shows, as GTK's do.
+// The equalizer reads its meters only while its view shows.
+let equalizerShown = false;
+function showEqualizer(show) {
+  if (equalizerShown === show) return;
+  equalizerShown = show;
+  void import("./equalizer.js").then(({ host, leave }) => (show ? host : leave)($("fullscreen-equalizer")));
+}
+
+// The queue, the lyrics and the equalizer move into the fullscreen player while it shows, as
+// GTK's do, and the bar shows the views' toggles where the track stood.
+// How long the cover travels between the bar and the player, and its easing, as on GTK.
+const COVER_FLIGHT = { duration: 380, easing: "cubic-bezier(0.3, 0, 0.15, 1)" };
+const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+// Moves `node` from where `from` stood to its own place, or the other way round.
+function fly(node, from, back = false) {
+  const to = node.getBoundingClientRect();
+  if (calm() || !from.width || !to.width) return null;
+  const moved = `translate(${from.left - to.left}px, ${from.top - to.top}px) scale(${from.width / to.width}, ${from.height / to.height})`;
+  const frames = [{ transform: moved, transformOrigin: "0 0" }, { transform: "none", transformOrigin: "0 0" }];
+  return node.animate(back ? frames.reverse() : frames, COVER_FLIGHT);
+}
+
 function openFullscreen() {
   const section = $("fullscreen-player");
   if (!section.hidden) return;
-  $("fullscreen-lyrics").append($("lyrics-panel"));
-  $("fullscreen-second").append(queueHeader, $("queue"));
+  // Only the cover moves: it leaves the bar and grows into the stage while the rest fades in.
+  const bar = $("mini-cover").getBoundingClientRect();
+  $("fullscreen-queue").append(queueHeader, $("queue"));
   $("right-panel").classList.remove("open");
   section.hidden = false;
+  $("fullscreen-views").hidden = false;
+  $("close-fullscreen").hidden = false;
+  $("app").toggleAttribute("data-fullscreen", true);
   applyLayout();
+  if (!calm()) section.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 240, easing: "ease-out" });
+  fly($("fullscreen-cover"), bar);
 }
 
 function closeFullscreen() {
   const section = $("fullscreen-player");
-  if (section.hidden) return;
-  section.hidden = true;
-  $("right-panel").prepend(queueHeader, $("queue"));
-  $("right-panel").append($("lyrics-panel"));
-  applyLayout();
+  if (section.hidden || section.dataset.closing) return;
+  const done = () => {
+    delete section.dataset.closing;
+    section.hidden = true;
+    $("mini-cover").style.visibility = "";
+    $("right-panel").prepend(queueHeader, $("queue"));
+    $("right-panel").append($("lyrics-panel"));
+    showEqualizer(false);
+    applyLayout();
+  };
+  // The bar takes its track back at once; the cover travels to it while the player fades.
+  $("fullscreen-views").hidden = true;
+  $("close-fullscreen").hidden = true;
+  $("app").removeAttribute("data-fullscreen");
+  const flight = section.dataset.layout === "view" ? null : fly($("fullscreen-cover"), $("mini-cover").getBoundingClientRect(), true);
+  if (!flight) return done();
+  section.dataset.closing = "true";
+  $("mini-cover").style.visibility = "hidden";
+  section.animate([{ opacity: 1 }, { opacity: 0 }], { duration: COVER_FLIGHT.duration, easing: "ease-out" });
+  flight.finished.then(done, done);
 }
 
 function applyLayout() {
@@ -501,6 +606,7 @@ function applyLayout() {
 // The layout settings Preferences just saved.
 function setLayoutSettings(layout) {
   Object.assign(appLayout, layout);
+  if (layout.fullscreen_pane && $("fullscreen-player").hidden) Object.assign(pane, layout.fullscreen_pane);
   applyLayout();
 }
 
@@ -771,6 +877,7 @@ export {
   openFullscreen,
   closeFullscreen,
   switchPane,
+  toggleView,
   slideText,
   bindGenres,
   button,

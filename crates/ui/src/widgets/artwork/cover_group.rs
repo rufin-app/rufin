@@ -8,9 +8,10 @@ use super::ArtworkTile;
 
 #[derive(Clone)]
 pub struct CoverGroupProjection {
-    root: gtk::Stack,
+    /// The group's square; its single cover gives what it holds that cover's shape.
+    slot: super::CoverSlot,
+    stack: gtk::Stack,
     single: ArtworkTile,
-    grid: gtk::Grid,
     quadrants: Rc<Vec<ArtworkTile>>,
     size: Rc<Cell<i32>>,
     render_size: i32,
@@ -26,7 +27,20 @@ impl CoverGroupProjection {
     }
 
     pub fn widget(&self) -> gtk::Widget {
-        self.root.clone().upcast()
+        self.slot.clone().upcast()
+    }
+
+    /// Styles the group's frame: its single cover's and its mosaic's.
+    pub fn add_css_class(&self, class: &str) {
+        self.single.area.add_css_class(class);
+        if let Some(grid) = self.stack.child_by_name("grid") {
+            grid.add_css_class(class);
+        }
+    }
+
+    /// The group's square, to wrap the group in a page's own widgets.
+    pub fn slot(&self) -> super::CoverSlot {
+        self.slot.clone()
     }
 
     /// Lets the group's single cover play when it is animated. Mosaic quadrants stay still.
@@ -44,7 +58,7 @@ impl CoverGroupProjection {
                 artwork.first().cloned().unwrap_or_else(ArtworkBinding::new),
                 self.render_size,
             );
-            self.root.set_visible_child_name("single");
+            self.stack.set_visible_child_name("single");
             return;
         }
 
@@ -53,7 +67,7 @@ impl CoverGroupProjection {
         for (index, tile) in self.quadrants.iter().enumerate() {
             shell.bind_artwork_tile(tile, artwork[index % artwork.len()].clone(), cell_size);
         }
-        self.root.set_visible_child_name("grid");
+        self.stack.set_visible_child_name("grid");
     }
 
     pub fn clear(&self, shell: &Rc<ArtworkState>) {
@@ -68,8 +82,10 @@ impl CoverGroupProjection {
         if self.size.replace(size) == size {
             return;
         }
-        self.root.set_size_request(size, size);
-        self.grid.set_size_request(size, size);
+        // A group that fills what its page gives it takes no size of its own.
+        if self.slot.size() > 0 {
+            self.slot.set_size(size);
+        }
         self.single.set_square_size(size);
         let cell_size = (size / 2).max(1);
         for tile in self.quadrants.iter() {
@@ -106,22 +122,13 @@ impl ArtworkState {
         render_size: i32,
         mosaic: bool,
     ) -> CoverGroupProjection {
-        let root = gtk::Stack::new();
-        if let Some(size) = size {
-            root.set_size_request(size, size);
-            root.set_hexpand(false);
-            root.set_vexpand(false);
-            root.set_halign(gtk::Align::Start);
-            root.set_valign(gtk::Align::Start);
-        } else {
-            root.set_hexpand(true);
-            root.set_vexpand(true);
-            root.set_halign(gtk::Align::Fill);
-            root.set_valign(gtk::Align::Fill);
-        }
+        let slot = super::CoverSlot::new(size);
+        let stack = gtk::Stack::new();
+        slot.set_child(&stack);
 
-        let single = size.map_or_else(ArtworkTile::new_elastic_square, ArtworkTile::new);
-        root.add_named(&single.widget(), Some("single"));
+        let single = ArtworkTile::new_elastic_square();
+        single.share_shape(&slot);
+        stack.add_named(&single.widget(), Some("single"));
 
         let grid = gtk::Grid::new();
         grid.add_css_class("cover-tile");
@@ -130,35 +137,30 @@ impl ArtworkState {
         grid.set_overflow(gtk::Overflow::Hidden);
         grid.set_row_homogeneous(true);
         grid.set_column_homogeneous(true);
-        if let Some(size) = size {
-            grid.set_size_request(size, size);
-        } else {
-            grid.set_hexpand(true);
-            grid.set_vexpand(true);
-        }
-        let cell_size = size.map(|size| (size / 2).max(1));
+        grid.set_hexpand(true);
+        grid.set_vexpand(true);
         let quadrants = Rc::new(
             (0..if mosaic { 4 } else { 0 })
                 .map(|index| {
-                    let tile = cell_size
-                        .map(ArtworkTile::new)
-                        .unwrap_or_else(ArtworkTile::new_elastic_square);
-                    let widget = tile.widget();
-                    widget.set_hexpand(true);
-                    widget.set_vexpand(true);
-                    widget.set_halign(gtk::Align::Fill);
-                    widget.set_valign(gtk::Align::Fill);
-                    grid.attach(&widget, (index % 2) as i32, (index / 2) as i32, 1, 1);
+                    let tile = ArtworkTile::new_elastic_square();
+                    tile.keep_square();
+                    grid.attach(&tile.widget(), (index % 2) as i32, (index / 2) as i32, 1, 1);
                     tile
                 })
                 .collect::<Vec<_>>(),
         );
-        root.add_named(&grid, Some("grid"));
+        stack.add_named(&grid, Some("grid"));
+        if let Some(size) = size {
+            single.set_square_size(size);
+            for tile in quadrants.iter() {
+                tile.set_square_size((size / 2).max(1));
+            }
+        }
 
         let projection = CoverGroupProjection {
-            root,
+            slot,
+            stack,
             single,
-            grid,
             quadrants,
             size: Rc::new(Cell::new(size.unwrap_or(1))),
             render_size,

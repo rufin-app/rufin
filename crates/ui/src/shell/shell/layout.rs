@@ -1,4 +1,7 @@
-use std::{cell::Cell, rc::Rc};
+use std::{
+    cell::{Cell, RefCell},
+    rc::Rc,
+};
 
 use adw::prelude::*;
 use gtk::glib;
@@ -185,10 +188,45 @@ struct LeftSidebarDragPreview {
     hide_right: bool,
 }
 
+/// How long a toggled sidebar takes to reach its width.
+const SIDEBAR_TRANSITION_MS: u32 = 220;
+/// The most one frame advances a sidebar's move by: a frame of a 60 Hz screen.
+const SIDEBAR_FRAME_MS: f64 = 17.0;
+/// Where between the rail, 0, and the full list, 1, the rail's captions are gone and the list's
+/// names start to show.
+const SIDEBAR_NAMES_FROM: f64 = 0.4;
+
+/// The sidebars as last laid out: which they are, how wide, and in how wide a window.
+#[derive(Clone, Copy)]
+struct ShownSidebars {
+    left: ResolvedLeftSidebarMode,
+    right: bool,
+    left_width: i32,
+    main_width: i32,
+    window_width: i32,
+}
+
+/// A toggled sidebar on its way from the widths it had.
+struct SidebarTransition {
+    from_left: i32,
+    from_main: i32,
+    /// The right sidebar was shown: it stays until the main area has taken its place.
+    from_right: bool,
+    progress: Rc<Cell<f64>>,
+    /// The frames that advance it; none once it took them to stop them.
+    frames: Option<gtk::TickCallbackId>,
+}
+
 pub(super) struct ShellLayoutState {
     pub(super) owner: ShellAllocationOwner,
     left_drag_preview: Cell<Option<LeftSidebarDragPreview>>,
     right_drag_width: Cell<Option<i32>>,
+    shown: Cell<Option<ShownSidebars>>,
+    transition: RefCell<Option<SidebarTransition>>,
+    /// How much narrower than the sidebar its entries are laid out.
+    full_inset: Cell<i32>,
+    /// How much narrower than the main area the page is laid out.
+    page_inset: Cell<i32>,
 }
 
 impl ShellLayoutState {
@@ -203,6 +241,11 @@ impl ShellLayoutState {
             owner,
             left_drag_preview: Cell::new(None),
             right_drag_width: Cell::new(None),
+            shown: Cell::new(None),
+            transition: RefCell::new(None),
+            // The full sidebar's margin, until its entries were laid out once.
+            full_inset: Cell::new(8),
+            page_inset: Cell::new(0),
         }
     }
 }
@@ -382,7 +425,7 @@ fn resolve_layout_for_profile(
 }
 
 /// The mini player has no pages for dialogs and no room for them. Dialogs that ask before closing
-/// still ask; on macOS and Windows they are their own windows and stay.
+/// still ask.
 fn close_dialogs(window: &gtk::ApplicationWindow) {
     let Some(window) = window.downcast_ref::<adw::ApplicationWindow>() else {
         return;
@@ -488,13 +531,7 @@ impl Shell {
     pub(crate) fn left_sidebar_mode(&self) -> ResolvedLeftSidebarMode {
         if self.navigation_view.split_view.is_collapsed() {
             ResolvedLeftSidebarMode::Hidden
-        } else if self
-            .navigation_view
-            .sidebar_modes
-            .visible_child_name()
-            .as_deref()
-            == Some("compact")
-        {
+        } else if self.navigation_view.rail_shown.get() {
             ResolvedLeftSidebarMode::Compact
         } else {
             ResolvedLeftSidebarMode::Full
@@ -523,7 +560,7 @@ impl Shell {
             left_drag_preview,
             right_drag_width,
         );
-        self.apply_resolved_layout_for_allocation(resolved);
+        self.apply_resolved_layout_for_allocation(resolved, width);
         self.apply_window_size(width, height);
         if self.fullscreen_player_visible() {
             self.player_ui
@@ -531,14 +568,118 @@ impl Shell {
         }
     }
 
-    fn apply_resolved_layout_for_allocation(self: &Rc<Self>, resolved: ResolvedLayout) {
+    /// The widths to lay the sidebars out with now. A sidebar that was toggled moves to its
+    /// width; a resize of the window or a drag of a sidebar's edge is followed as it is.
+    fn sidebar_widths(
+        self: &Rc<Self>,
+        resolved: &ResolvedLayout,
+        window_width: i32,
+    ) -> (i32, i32, bool) {
+        let state = &self.layout_state;
+        let right = resolved.right_sidebar.is_visible();
+        let steady = |mode: ResolvedLeftSidebarMode| mode != ResolvedLeftSidebarMode::Hidden;
+        let toggled = state.shown.get().filter(|shown| {
+            (shown.left != resolved.left_sidebar || shown.right != right)
+                && shown.window_width == window_width
+                && steady(shown.left)
+                && steady(resolved.left_sidebar)
+                && state.left_drag_preview.get().is_none()
+                && state.right_drag_width.get().is_none()
+                && self.startup.route_revealed.get()
+                && state.owner.settings().is_gtk_enable_animations()
+        });
+        if let Some(shown) = toggled {
+            let progress = Rc::new(Cell::new(0.0));
+            // The move advances with the frames that show it, and by no more than
+            // `SIDEBAR_FRAME_MS` for one of them: a frame that takes long, as the one that lays
+            // the page out for the move does, then delays the move and cuts nothing out of it.
+            let (moved, weak) = (Rc::clone(&progress), Rc::downgrade(self));
+            let (elapsed, last_frame) = (Cell::new(0.0), Cell::new(None::<i64>));
+            let frames = state.owner.add_tick_callback(move |_, clock| {
+                let Some(shell) = weak.upgrade() else {
+                    return glib::ControlFlow::Break;
+                };
+                let now = clock.frame_time();
+                let step = last_frame.replace(Some(now)).map_or(0.0, |last| {
+                    ((now - last) as f64 / 1000.0).min(SIDEBAR_FRAME_MS)
+                });
+                elapsed.set(elapsed.get() + step);
+                let at = (elapsed.get() / f64::from(SIDEBAR_TRANSITION_MS)).min(1.0);
+                // Ease out, cubic.
+                moved.set(1.0 - (1.0 - at).powi(3));
+                if at >= 1.0 {
+                    shell.layout_state.transition.take();
+                }
+                shell.update_layout();
+                if at >= 1.0 {
+                    glib::ControlFlow::Break
+                } else {
+                    glib::ControlFlow::Continue
+                }
+            });
+            let previous = state.transition.replace(Some(SidebarTransition {
+                from_left: shown.left_width,
+                from_main: shown.main_width,
+                from_right: shown.right,
+                progress,
+                frames: Some(frames),
+            }));
+            if let Some(frames) = previous.and_then(|mut previous| previous.frames.take()) {
+                frames.remove();
+            }
+        } else if state
+            .shown
+            .get()
+            .is_some_and(|shown| shown.window_width != window_width)
+        {
+            // The window is being resized: the sidebars follow it at once.
+            if let Some(frames) =
+                (state.transition.take()).and_then(|mut transition| transition.frames.take())
+            {
+                frames.remove();
+            }
+        }
+        let transition = state.transition.borrow();
+        let (left_width, main_width, right_shown) = match transition.as_ref() {
+            Some(transition) => {
+                let at = transition.progress.get();
+                let between =
+                    |from: i32, to: i32| (f64::from(from) + f64::from(to - from) * at) as i32;
+                let left = between(transition.from_left, resolved.left_sidebar_width);
+                // The left sidebar moving alone gives the main area what it leaves, so the two
+                // add up to the same width at every step and nothing shifts when they arrive.
+                let main = if transition.from_right == right {
+                    resolved.main_width + resolved.left_sidebar_width - left
+                } else {
+                    between(transition.from_main, resolved.main_width)
+                };
+                (left, main, right || transition.from_right)
+            }
+            None => (resolved.left_sidebar_width, resolved.main_width, right),
+        };
+        state.shown.set(Some(ShownSidebars {
+            left: resolved.left_sidebar,
+            right,
+            left_width,
+            main_width,
+            window_width,
+        }));
+        (left_width, main_width, right_shown)
+    }
+
+    fn apply_resolved_layout_for_allocation(
+        self: &Rc<Self>,
+        resolved: ResolvedLayout,
+        window_width: i32,
+    ) {
+        let (left_width, main_width, right_shown) = self.sidebar_widths(&resolved, window_width);
         let startup_loading = !self.startup.route_revealed.get();
         let previous_left = self.left_sidebar_mode();
         let previous_right_visible = self.right_sidebar_visible();
 
         let app_active = true;
         let hidden_sidebar = resolved.left_sidebar == ResolvedLeftSidebarMode::Hidden;
-        let right_visible = app_active && resolved.right_sidebar.is_visible();
+        let right_visible = app_active && right_shown;
         let overlay_sidebar_width = if hidden_sidebar {
             self.settings
                 .current
@@ -546,7 +687,7 @@ impl Shell {
                 .layout
                 .preferred_left_sidebar_width
         } else {
-            resolved.left_sidebar_width
+            left_width
         };
         self.preview_left_sidebar_width(overlay_sidebar_width);
         set_widget_visible(&self.chrome.startup_loading_host, startup_loading);
@@ -561,13 +702,94 @@ impl Shell {
         }
         self.apply_fullscreen_topology(app_active);
 
-        self.navigation_view.sidebar_modes.set_visible_child_name(
-            if resolved.left_sidebar == ResolvedLeftSidebarMode::Compact {
-                "compact"
-            } else {
-                "full"
-            },
-        );
+        // The page takes the layout it will have the moment a sidebar starts to move, and only
+        // the sidebar moves: laid out at every width on the way, the page's parts change shape
+        // at different widths and jump past each other. The edge away from the sidebar that
+        // moves stays in place, so the sidebar slides off the page or into the room beside it.
+        let page = &self.route_viewport.page_hold;
+        let held = self
+            .layout_state
+            .transition
+            .borrow()
+            .as_ref()
+            .map(|transition| {
+                let left_moves = transition.from_left != resolved.left_sidebar_width
+                    && transition.from_right == resolved.right_sidebar.is_visible();
+                (
+                    resolved.main_width - self.layout_state.page_inset.get(),
+                    left_moves,
+                )
+            });
+        let shown = page.child_width();
+        if held.is_none() && !page.is_held() && shown > 1 {
+            self.layout_state.page_inset.set(main_width - shown);
+        }
+        page.hold(held);
+
+        // The sidebar's two shapes lie over each other. Its icons and saved covers travel
+        // between their places in the two; the rail's captions go before the list's names come,
+        // and the other way round, so the two are never read over each other. The list's
+        // entries keep the width they have in the full sidebar, so its edge uncovers or covers
+        // them and nothing in them is laid out again.
+        let compact = resolved.left_sidebar == ResolvedLeftSidebarMode::Compact;
+        let view = &self.navigation_view;
+        let moving = self
+            .layout_state
+            .transition
+            .borrow()
+            .as_ref()
+            .filter(|transition| {
+                transition.from_left != resolved.left_sidebar_width && !hidden_sidebar
+            })
+            .map(|transition| {
+                (
+                    transition.progress.get(),
+                    transition.from_left.max(resolved.left_sidebar_width),
+                )
+            });
+        // Where the sidebar is between the rail, 0, and the full list, 1.
+        let at = match moving {
+            Some((progress, _)) if compact => 1.0 - progress,
+            Some((progress, _)) => progress,
+            None if compact => 0.0,
+            None => 1.0,
+        };
+        match moving {
+            Some((_, full_width)) => {
+                view.normal_nav
+                    .set_width_request((full_width - self.layout_state.full_inset.get()).max(1));
+                if !view.morph.carrying() {
+                    view.morph
+                        .carry(super::navigation::sidebar_travellers(self, !compact));
+                }
+                view.morph.set_at(at);
+            }
+            None => {
+                if !compact && !hidden_sidebar && view.normal_nav.width() > 1 {
+                    self.layout_state
+                        .full_inset
+                        .set(left_width - view.normal_nav.width());
+                }
+                view.normal_nav.set_width_request(1);
+                if view.morph.carrying() {
+                    view.morph.land();
+                }
+            }
+        }
+        let rail = at < SIDEBAR_NAMES_FROM;
+        for (shape, shown) in [
+            (&view.compact_nav_slot, rail),
+            (&view.normal_nav_panel, !rail),
+        ] {
+            shape.set_opacity(if shown { 1.0 } else { 0.0 });
+            shape.set_can_target(shown);
+            shape.set_can_focus(shown);
+        }
+        view.compact_nav
+            .set_opacity((1.0 - at / SIDEBAR_NAMES_FROM).clamp(0.0, 1.0));
+        view.normal_nav
+            .set_opacity(((at - SIDEBAR_NAMES_FROM) / (1.0 - SIDEBAR_NAMES_FROM)).clamp(0.0, 1.0));
+        view.rail_shown.set(compact);
         let collapsed = !app_active || hidden_sidebar;
         let show_sidebar = app_active && !hidden_sidebar;
         if show_sidebar {
@@ -601,11 +823,11 @@ impl Shell {
             &self.player_ui.right_panel.right_resize_handle,
             right_visible,
         );
-        if self.player_ui.right_panel.right_split.position() != resolved.main_width {
+        if self.player_ui.right_panel.right_split.position() != main_width {
             self.player_ui
                 .right_panel
                 .right_split
-                .set_position(resolved.main_width);
+                .set_position(main_width);
         }
         set_widget_visible(&self.player_ui.views.player_controls.root, app_active);
 

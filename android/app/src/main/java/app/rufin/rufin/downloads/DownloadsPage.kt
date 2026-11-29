@@ -53,7 +53,7 @@ internal fun DownloadsPage(model: RufinConnection, player: PlayerConnection, onS
                     val art = rememberArtwork(row.preview?.artworkBinding, player, with(LocalDensity.current) { 56.dp.roundToPx() })
                     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Artwork(art, Modifier.size(56.dp).clip(CoverShape))
+                            Artwork(art, Modifier.size(56.dp))
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                 Text(downloadSubjectTitle(job.subject), maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
                                 val subtitle = row.preview?.let { "${it.metadata.album} · ${it.metadata.artist}" }.orEmpty()

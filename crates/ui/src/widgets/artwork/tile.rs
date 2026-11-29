@@ -1,14 +1,34 @@
 use std::cell::{Cell, RefCell};
+use std::collections::HashMap;
 use std::rc::{Rc, Weak};
 
 use adw::prelude::*;
 use gtk::glib;
+
+use super::CoverSlot;
 
 const ARTWORK_RESIZE_STEP: i32 = 128;
 
 thread_local! {
     // Every cover's picture follows this one's fit, so a change shows on every cover at once.
     static COVER_FIT: gtk::Picture = cover_picture(gtk::ContentFit::Cover);
+    // The cover each frame is bound to, by the frame.
+    static BOUND: RefCell<HashMap<usize, Weak<RefCell<Option<BoundRequest>>>>> =
+        RefCell::default();
+}
+
+fn frame_id(frame: &impl IsA<gtk::Widget>) -> usize {
+    frame.as_ref().as_ptr() as usize
+}
+
+/// The cover the frame `frame` is bound to. A cover travels only to a frame bound to the same
+/// picture.
+pub fn bound_cover(frame: &gtk::Widget) -> Option<rufin_core::artwork::ArtworkKey> {
+    BOUND.with(|bound| {
+        let bound = bound.borrow().get(&frame_id(frame))?.upgrade()?;
+        let key = bound.borrow().as_ref()?.key.clone();
+        Some(key)
+    })
 }
 
 /// Covers show whole inside their frames, or fill them.
@@ -21,6 +41,18 @@ pub fn set_fit_covers(fit: bool) {
         })
     });
 }
+
+/// How covers sit in their frames.
+pub fn cover_fit() -> gtk::ContentFit {
+    COVER_FIT.with(|source| source.content_fit())
+}
+
+/// How long a cover takes to fade in over its preview.
+const COVER_FADE_MS: u32 = 160;
+/// How long the playing track's cover takes to give way to the next track's.
+const TRACK_FADE_MS: u32 = 240;
+/// The widest and the tallest a cover's frame gets; a cover past it shows whole inside that frame.
+const SHAPE_LIMIT: f32 = 2.0;
 
 struct CoverReveal {
     animation: adw::TimedAnimation,
@@ -44,7 +76,12 @@ impl BoundRequest {
 
 #[derive(Clone)]
 pub struct ArtworkTile {
+    /// The cover's frame. Covers shown whole give it the picture's own shape.
     pub area: gtk::Overlay,
+    /// The square the cover has in its page, with the frame in its middle.
+    slot: CoverSlot,
+    /// Whether the frame follows the picture's shape; a mosaic's quarters stay square.
+    hugs: Rc<Cell<bool>>,
     image: gtk::Picture,
     size: Rc<Cell<i32>>,
     request_complete: Rc<Cell<bool>>,
@@ -63,6 +100,8 @@ pub struct ArtworkTile {
 #[derive(Clone)]
 pub struct ArtworkTileWeak {
     area: glib::WeakRef<gtk::Overlay>,
+    slot: glib::WeakRef<CoverSlot>,
+    hugs: Rc<Cell<bool>>,
     image: glib::WeakRef<gtk::Picture>,
     size: Rc<Cell<i32>>,
     request_complete: Rc<Cell<bool>>,
@@ -80,30 +119,22 @@ pub struct ArtworkTileWeak {
 
 impl ArtworkTile {
     pub fn new(size: i32) -> Self {
-        Self::new_sized(size, size)
+        Self::in_slot(CoverSlot::new(Some(size)), size)
     }
 
     pub fn new_elastic_square() -> Self {
-        let tile = Self::new_sized(1, 1);
-        tile.area.set_hexpand(true);
-        tile.area.set_vexpand(true);
-        tile.area.set_halign(gtk::Align::Fill);
-        tile.area.set_valign(gtk::Align::Fill);
-        tile
+        Self::in_slot(CoverSlot::new(None), 1)
     }
 
-    pub fn new_sized(width: i32, height: i32) -> Self {
+    fn in_slot(slot: CoverSlot, size: i32) -> Self {
         let area = gtk::Overlay::new();
         area.add_css_class("cover-tile");
         area.add_css_class("card");
-        area.set_width_request(width);
-        area.set_height_request(height);
-        area.set_size_request(width, height);
-        area.set_hexpand(false);
-        area.set_vexpand(false);
-        area.set_halign(gtk::Align::Start);
-        area.set_valign(gtk::Align::Start);
+        // The frame fills its place in the square, also inside what a page wraps it in.
+        area.set_hexpand(true);
+        area.set_vexpand(true);
         area.set_overflow(gtk::Overflow::Hidden);
+        slot.set_child(&area);
 
         let sizing = gtk::Box::new(gtk::Orientation::Horizontal, 0);
         sizing.set_can_target(false);
@@ -117,10 +148,15 @@ impl ArtworkTile {
         area.set_clip_overlay(&image, true);
         area.set_opacity(0.0);
 
-        Self::from_widgets(area, image, width.max(height))
+        Self::from_widgets(slot, area, image, size)
     }
 
-    pub fn from_widgets(area: gtk::Overlay, image: gtk::Picture, size: i32) -> Self {
+    pub fn from_widgets(
+        slot: CoverSlot,
+        area: gtk::Overlay,
+        image: gtk::Picture,
+        size: i32,
+    ) -> Self {
         COVER_FIT.with(|source| {
             source
                 .bind_property("content-fit", &image, "content-fit")
@@ -137,6 +173,8 @@ impl ArtworkTile {
 
         let tile = Self {
             area,
+            slot,
+            hugs: Rc::new(Cell::new(true)),
             image,
             size,
             request_complete,
@@ -154,17 +192,61 @@ impl ArtworkTile {
         tile
     }
 
+    /// The cover in its square: what a page places.
     pub fn widget(&self) -> gtk::Widget {
-        self.area.clone().upcast()
+        self.slot.clone().upcast()
+    }
+
+    /// The cover's square, to wrap the cover in a page's own widgets.
+    pub fn slot(&self) -> CoverSlot {
+        self.slot.clone()
+    }
+
+    /// Keeps the frame square whatever the picture's shape, as a mosaic's quarters are.
+    pub fn keep_square(&self) {
+        self.hugs.set(false);
+        self.sync_shape();
+    }
+
+    /// Gives `frame`, the square of a group this cover is the single one of, the cover's shape.
+    pub(super) fn share_shape(&self, frame: &CoverSlot) {
+        self.slot
+            .bind_property("ratio", frame, "ratio")
+            .sync_create()
+            .build();
+    }
+
+    /// Shown whole, a cover's frame takes the picture's shape inside its square, up to
+    /// `SHAPE_LIMIT`; a cover that fills its frame and a missing one keep the square.
+    fn sync_shape(&self) {
+        let ratio = self
+            .image
+            .paintable()
+            .filter(|_| self.hugs.get() && self.image.content_fit() == gtk::ContentFit::Contain)
+            .map(|picture| picture.intrinsic_aspect_ratio() as f32)
+            .filter(|ratio| *ratio > 0.0)
+            .map_or(1.0, |ratio| ratio.clamp(1.0 / SHAPE_LIMIT, SHAPE_LIMIT));
+        if self.slot.ratio() != ratio {
+            self.slot.set_ratio(ratio);
+        }
     }
 
     pub fn drag_paintable_source(&self) -> gtk::Picture {
         self.image.clone()
     }
 
+    /// The cover's picture once it has loaded in full, not its preview.
+    pub fn loaded_paintable(&self) -> Option<gtk::gdk::Paintable> {
+        (self.request_complete.get() && !self.image_is_preview.get())
+            .then(|| self.image.paintable())
+            .flatten()
+    }
+
     pub fn downgrade(&self) -> ArtworkTileWeak {
         ArtworkTileWeak {
             area: self.area.downgrade(),
+            slot: self.slot.downgrade(),
+            hugs: Rc::clone(&self.hugs),
             image: self.image.downgrade(),
             size: Rc::clone(&self.size),
             request_complete: Rc::clone(&self.request_complete),
@@ -181,6 +263,19 @@ impl ArtworkTile {
     }
 
     fn install_lifecycle(&self) {
+        BOUND.with(|bound| {
+            bound
+                .borrow_mut()
+                .insert(frame_id(&self.area), Rc::downgrade(&self.bound_request))
+        });
+        let tile = self.downgrade();
+        let reshape = move |_: &gtk::Picture| {
+            if let Some(tile) = tile.upgrade() {
+                tile.sync_shape();
+            }
+        };
+        self.image.connect_paintable_notify(reshape.clone());
+        self.image.connect_content_fit_notify(reshape);
         let scale_watch = Rc::new(RefCell::new(
             None::<(glib::WeakRef<gtk::gdk::Surface>, glib::SignalHandlerId)>,
         ));
@@ -220,6 +315,7 @@ impl ArtworkTile {
         let transition = Rc::clone(&self.transition);
         let bound_request = Rc::clone(&self.bound_request);
         self.area.connect_destroy(move |area| {
+            BOUND.with(|bound| bound.borrow_mut().remove(&frame_id(area)));
             if let Some((surface, handler)) = scale_watch.borrow_mut().take()
                 && let Some(surface) = surface.upgrade()
             {
@@ -427,10 +523,10 @@ impl ArtworkTile {
         if self.size.replace(size) == size {
             return;
         }
-        self.area.set_width_request(size);
-        self.area.set_height_request(size);
-        self.area.set_size_request(size, size);
-        self.area.queue_resize();
+        // A cover that fills what its page gives it takes no size of its own.
+        if self.slot.size() > 0 {
+            self.slot.set_size(size);
+        }
         // GTK scales the bound texture down, so only outgrowing it needs a new one. That one is a
         // step larger, so resizing the window decodes the artwork a few times, not every frame.
         let bound_size = self
@@ -530,6 +626,10 @@ impl ArtworkTile {
             return false;
         }
         let reveal = self.transition_pending.replace(false);
+        // The cover fades in over what it replaces: its own preview, or the track's before it.
+        let before = (reveal || complete && self.image_is_preview.get())
+            .then(|| self.image.paintable())
+            .flatten();
         self.image.set_paintable(Some(&texture));
         self.image_is_preview.set(!complete);
         self.request_complete.set(complete);
@@ -537,10 +637,51 @@ impl ArtworkTile {
         if complete {
             self.complete_reveal();
         }
-        if reveal {
-            self.reveal(&texture);
+        match before {
+            Some(before) if reveal => self.fade_from(&before, TRACK_FADE_MS),
+            Some(preview) => self.fade_from(&preview, COVER_FADE_MS),
+            None if reveal => self.reveal(&texture),
+            None => {}
         }
         true
+    }
+
+    /// Lays `preview` over the cover and fades it out.
+    fn fade_from(&self, preview: &gtk::gdk::Paintable, duration: u32) {
+        self.finish_transition();
+        if !self.area.is_mapped() || !self.area.settings().is_gtk_enable_animations() {
+            return;
+        }
+        let over = cover_picture(self.image.content_fit());
+        over.set_paintable(Some(preview));
+        self.area.add_overlay(&over);
+        self.area.set_measure_overlay(&over, false);
+        self.area.set_clip_overlay(&over, true);
+        let picture = over.downgrade();
+        let fade = adw::TimedAnimation::new(
+            &self.area,
+            1.0,
+            0.0,
+            duration,
+            adw::CallbackAnimationTarget::new(move |opacity| {
+                if let Some(picture) = picture.upgrade() {
+                    picture.set_opacity(opacity);
+                }
+            }),
+        );
+        fade.set_easing(adw::Easing::EaseOutCubic);
+        let picture = over.downgrade();
+        fade.connect_done(move |_| {
+            if let Some(picture) = picture.upgrade() {
+                picture.set_visible(false);
+                picture.set_paintable(None::<&gtk::gdk::Paintable>);
+            }
+        });
+        self.transition.replace(Some(CoverReveal {
+            animation: fade.clone(),
+            softened: over,
+        }));
+        fade.play();
     }
 
     pub(super) fn set_preview_if_current(
@@ -691,6 +832,8 @@ impl ArtworkTileWeak {
     pub fn upgrade(&self) -> Option<ArtworkTile> {
         Some(ArtworkTile {
             area: self.area.upgrade()?,
+            slot: self.slot.upgrade()?,
+            hugs: Rc::clone(&self.hugs),
             image: self.image.upgrade()?,
             size: Rc::clone(&self.size),
             request_complete: Rc::clone(&self.request_complete),

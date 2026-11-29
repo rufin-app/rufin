@@ -236,6 +236,8 @@ internal fun BrowseMenuSheet(
     onNavigate: (Route, String, String?) -> Unit,
     onPlayNow: ((Boolean) -> Unit)? = null,
     top: (@Composable () -> Unit)? = null,
+    /** Where the cover of the row it was opened from stands: it lands in the menu's header. */
+    from: androidx.compose.ui.geometry.Rect? = null,
 ) {
     // The menu offers and labels what the row shows now, with the changes committed since.
     val item = favoriteItem(model, listed)
@@ -288,7 +290,7 @@ internal fun BrowseMenuSheet(
             val links = if (offered?.goTo == true) rememberMediaLinks(player.metadataLinks?.takeIf { it.mediaUri == item.row.mediaUri },
                 player, item.row.mediaUri, item.row.route)?.getOrNull()?.takeIf { it.artistLinks.isNotEmpty() || it.albumLinks.isNotEmpty() || it.sourceLink != null }
                 else null
-            BrowseMenuHeader(item, player, navigation.takeIf { links != null }, { navigation = !navigation }) {
+            BrowseMenuHeader(item, player, navigation.takeIf { links != null }, { navigation = !navigation }, from) {
                 if (links != null) MediaNavigationPills(links, player, item.row.route, { route, title, source ->
                     onDismiss(); onNavigate(route, title, source)
                 }, onDismiss, Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp))
@@ -465,9 +467,10 @@ private fun menuSubtitle(item: BrowseItem) =
 @Composable
 internal fun BrowseMenuHeader(item: BrowseItem, player: PlayerConnection,
     /** Whether the header's places show, or null when it has none to show. */
-    expanded: Boolean? = null, onToggle: () -> Unit = {}, places: @Composable () -> Unit = {}) {
+    expanded: Boolean? = null, onToggle: () -> Unit = {}, from: androidx.compose.ui.geometry.Rect? = null,
+    places: @Composable () -> Unit = {}) {
     val subtitle = menuSubtitle(item)
-    CompactMediaMenuHeader(item.row.artworkIdentity, subtitle, player, expanded, onToggle, places) {
+    CompactMediaMenuHeader(item.row.artworkIdentity, subtitle, player, expanded, onToggle, places, from) {
         Text(item.row.title, Modifier.fillMaxWidth().rufinMarquee(), maxLines = 1,
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurface)
@@ -478,6 +481,7 @@ internal fun BrowseMenuHeader(item: BrowseItem, player: PlayerConnection,
 internal fun CompactMediaMenuHeader(identity: ByteArray?, subtitle: String, player: PlayerConnection,
     /** Whether `places` show under the header, which a tap on it toggles; null when it has none. */
     expanded: Boolean? = null, onToggle: () -> Unit = {}, places: @Composable () -> Unit = {},
+    from: androidx.compose.ui.geometry.Rect? = null,
     title: @Composable () -> Unit) {
     val artwork = rememberArtwork(identity, player, with(LocalDensity.current) { 64.dp.roundToPx() })
     val shade = if (MaterialTheme.colorScheme.surface.luminance() < .5f) Color.Black else Color.White
@@ -488,7 +492,7 @@ internal fun CompactMediaMenuHeader(identity: ByteArray?, subtitle: String, play
         contentColor = MaterialTheme.colorScheme.onSurface) {
     Row(Modifier.fillMaxWidth().padding(12.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Artwork(artwork, Modifier.size(64.dp).clip(CoverShape))
+        app.rufin.rufin.ui.LandingCover(artwork, from, 64.dp)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             title()
             if (subtitle.isNotBlank()) Text(subtitle, Modifier.fillMaxWidth().rufinMarquee(), maxLines = 1,
@@ -660,7 +664,7 @@ internal fun PlaylistPickerSheet(
                     val artwork = rememberArtwork(playlist.artworkIdentity, player, with(LocalDensity.current) { 50.dp.roundToPx() })
                     ListItem(headlineContent = { BrowseTitle(favoriteItem(model, choice), player = player) },
                         supportingContent = { app.rufin.rufin.ui.DownloadedLine(choice) { Text(playlist.subtitle, maxLines = 1) } },
-                        leadingContent = { Artwork(artwork, Modifier.size(50.dp).clip(CoverShape)) },
+                        leadingContent = { Artwork(artwork, Modifier.size(50.dp)) },
                         modifier = Modifier.clickable {
                         model.runAction {
                             if (folderMembers != null) {

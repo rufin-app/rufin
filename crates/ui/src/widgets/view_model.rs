@@ -240,13 +240,22 @@ pub fn connect_row_bind(
     });
 }
 
+/// Marks `widget` as holding the place of text still being read, or as filled: text that
+/// replaces a placeholder fades in.
+pub fn set_text_placeholder(widget: &impl IsA<gtk::Widget>, class: &str, placeholder: bool) {
+    let widget = widget.as_ref();
+    if placeholder {
+        widget.remove_css_class("placeholder-filled");
+        widget.add_css_class(class);
+    } else if widget.has_css_class(class) {
+        widget.remove_css_class(class);
+        widget.add_css_class("placeholder-filled");
+    }
+}
+
 fn set_child_ready(item: &gtk::ListItem, ready: bool) {
     let Some(child) = item.child() else { return };
-    if ready {
-        child.remove_css_class("track-skeleton");
-    } else {
-        child.add_css_class("track-skeleton");
-    }
+    set_text_placeholder(&child, "track-skeleton", !ready);
     child.set_sensitive(ready);
     child.set_can_target(ready);
 }

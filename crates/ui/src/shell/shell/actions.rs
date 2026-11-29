@@ -11,9 +11,7 @@ use crate::preferences::preferences::present_preferences_dialog;
 use crate::preferences::preferences::source::selector::install_source_menu_actions;
 use crate::shell::player::play_saved_mix;
 use crate::widgets::popup::present_light_dismiss_dialog;
-#[cfg(any(target_os = "macos", test))]
-use localization::tr_with;
-use localization::{TRANSLATOR_CREDITS, tr};
+use localization::{TRANSLATOR_CREDITS, tr, tr_with};
 
 use super::{Shell, layout, navigation};
 
@@ -380,22 +378,14 @@ pub(crate) fn install_window_actions(shell: &Rc<Shell>) {
         let shell = Rc::clone(shell);
         move || refresh_selected_library(&shell)
     });
-    #[cfg(target_os = "macos")]
-    let fullscreen_player_accels = &["<Shift><Control><Meta>f"][..];
-    #[cfg(not(target_os = "macos"))]
-    let fullscreen_player_accels = &["<Shift>F11"][..];
-    add_window_action(
-        shell,
-        "toggle-fullscreen-player",
-        fullscreen_player_accels,
-        {
-            let shell = Rc::clone(shell);
-            move || {
-                shell.close_activity();
-                shell.player_ui.toggle_fullscreen_player();
-            }
-        },
-    );
+    // F, a plain key like M for mute: the window's key handler runs it where no text is typed.
+    add_window_action(shell, "toggle-fullscreen-player", &[], {
+        let shell = Rc::clone(shell);
+        move || {
+            shell.close_activity();
+            shell.player_ui.toggle_fullscreen_player();
+        }
+    });
     #[cfg(target_os = "macos")]
     let primary_menu_accels = &["<Control><Meta>m"][..];
     #[cfg(not(target_os = "macos"))]
@@ -502,11 +492,66 @@ fn install_platform_menu(shell: &Shell) {
     shell
         .chrome
         .application
-        .set_menubar(Some(&macos_menu_model()));
+        .set_menubar(Some(&menu_bar_model()));
 }
 
-#[cfg(any(target_os = "macos", test))]
-fn macos_menu_model() -> gio::Menu {
+/// A command the menus name.
+pub(super) struct Command {
+    pub label: String,
+    pub icon: Option<String>,
+    pub action: String,
+    pub target: Option<glib::Variant>,
+}
+
+/// The commands of the primary menu, then the menu bar's, each once. Search and the sidebar's
+/// places are the command center's own rows.
+pub(super) fn commands(shell: &Rc<Shell>) -> Vec<Command> {
+    fn collect(model: &gio::MenuModel, commands: &mut Vec<Command>) {
+        for index in 0..model.n_items() {
+            for link in ["section", "submenu"] {
+                if let Some(linked) = model.item_link(index, link) {
+                    collect(&linked, commands);
+                }
+            }
+            let text = |attribute: &str| {
+                model
+                    .item_attribute_value(index, attribute, Some(glib::VariantTy::STRING))
+                    .and_then(|value| value.get::<String>())
+            };
+            let (Some(label), Some(action)) = (text("label"), text("action")) else {
+                continue;
+            };
+            if !(action.starts_with("win.") || action.starts_with("app."))
+                || matches!(
+                    action.as_str(),
+                    "win.navigate-search" | "win.navigate-sidebar" | "win.show-primary-menu"
+                )
+                || commands.iter().any(|command| command.action == action)
+            {
+                continue;
+            }
+            commands.push(Command {
+                label,
+                icon: model
+                    .item_attribute_value(index, "icon", None)
+                    .and_then(|icon| gio::Icon::deserialize(&icon))
+                    .and_then(|icon| icon.downcast::<gio::ThemedIcon>().ok())
+                    .and_then(|icon| icon.names().first().map(ToString::to_string)),
+                target: model.item_attribute_value(index, "target", None),
+                action,
+            });
+        }
+    }
+    let primary = gio::Menu::new();
+    navigation::replace_primary_menu_model(&primary, shell);
+    let mut commands = Vec::new();
+    collect(primary.upcast_ref(), &mut commands);
+    collect(menu_bar_model().upcast_ref(), &mut commands);
+    commands
+}
+
+/// The menu bar macOS shows; its entries are also the command center's commands.
+fn menu_bar_model() -> gio::Menu {
     let menu = gio::Menu::new();
 
     let edit = gio::Menu::new();
@@ -616,7 +661,6 @@ fn macos_menu_model() -> gio::Menu {
     menu
 }
 
-#[cfg(any(target_os = "macos", test))]
 fn append_macos_menu_section(menu: &gio::Menu, actions: &[(String, &str)]) {
     let section = gio::Menu::new();
     for (label, action) in actions {
@@ -878,11 +922,11 @@ mod tests {
     use adw::prelude::*;
     use gtk::{gio, glib};
 
-    use super::macos_menu_model;
+    use super::menu_bar_model;
 
     #[test]
     fn macos_menu_exposes_shortcut_commands() {
-        let menu = macos_menu_model();
+        let menu = menu_bar_model();
         let mut actions = BTreeSet::new();
         collect_actions(menu.upcast_ref(), &mut actions);
 
@@ -934,7 +978,7 @@ mod tests {
 
     #[test]
     fn macos_menu_leaves_application_and_window_ownership_to_gtk() {
-        let menu = macos_menu_model();
+        let menu = menu_bar_model();
         let mut actions = BTreeSet::new();
         collect_actions(menu.upcast_ref(), &mut actions);
 

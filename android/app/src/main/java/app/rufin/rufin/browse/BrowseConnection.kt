@@ -45,9 +45,14 @@ internal data class BrowseLocation(
     val route: Route, val title: String,
     val options: BrowseOptions = BrowseOptions(),
     val playbackTitle: String = title,
+    /** The row it was opened from, which names the page and gives its cover before the page is read. */
+    val from: AndroidBrowseRow? = null,
 )
 /** A row and where it shows: its place in `view`, in its Home section, or among search results.
  *  `downloads` is how many download changes the page had when it read it. */
+/** A tile as the page change knows it: what it opens and where it stands. */
+internal fun BrowseItem.tile(): Any = Triple(row.key, index, contextTitle)
+
 internal data class BrowseItem(val row: AndroidBrowseRow, val index: ULong, val view: AndroidView?,
     val displaySettings: AndroidBrowseDisplay? = null,
     val searchResult: Boolean = false, val contextTitle: String? = null,
@@ -278,13 +283,17 @@ internal class BrowseConnection(private val connection: RufinConnection, private
         else if (routes.any { it.id == "Folders" && it.route == route }) chooseRoot("Folders")
         else details = details.dropLast(1) + BrowseLocation(route, title, currentOptions)
     }
-    fun openRoute(route: Route, title: String, playbackTitle: String = title) {
+    fun openRoute(route: Route, title: String, playbackTitle: String = title, from: AndroidBrowseRow? = null) {
         section = AppSection.Browse
         val options = BrowseOptions().also { it.category = if (route.showsReleases) CollectionCategory.ALBUMS else CollectionCategory.TRACKS }
-        details = details + BrowseLocation(route, title, options, playbackTitle)
+        details = details + BrowseLocation(route, title, options, playbackTitle, from)
     }
+    /** The tile the open page was opened from: its cover travels to the page's header and back. */
+    var openedFrom by mutableStateOf<Any?>(null)
+        private set
     fun open(item: BrowseItem) {
-        openRoute(item.row.route ?: return play(item), item.row.title)
+        openedFrom = item.tile()
+        openRoute(item.row.route ?: return play(item), item.row.title, from = item.row)
         rememberSearchResult(item)
     }
 

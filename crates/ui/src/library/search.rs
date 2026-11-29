@@ -282,9 +282,8 @@ impl SearchGridCell {
     fn new(shell: Rc<CatalogUi>, fields: &[LibraryField]) -> Self {
         let current = Rc::new(RefCell::new(None::<SearchItem>));
         let controls = cards::CollectionGridCoverView::new(msgid("Play"));
-        let cover_host = controls.imp().cover_host.get();
         let cover = ArtworkTile::new_elastic_square();
-        cover_host.append(&cover.widget());
+        controls.set_cover(&cover.slot());
         cards::install_cover_marks(
             &shell,
             &current,
@@ -744,7 +743,22 @@ impl CatalogUi {
             projection.root.clone(),
             Rc::new(move || resume_projection.resume()),
         )
-        .with_search(projection.search.clone())
+        .with_search_provider({
+            let search = projection.search.clone();
+            let shell = Rc::downgrade(&self.shell());
+            // Typing on the page goes to the command center's entry, which opens at the field.
+            let open: crate::widgets::mounted_route::MountedRouteCommand = Rc::new(move || {
+                if let Some(shell) = shell.upgrade() {
+                    shell.chrome.topbar.open_command_center(true);
+                }
+            });
+            Rc::new(move || {
+                Some(crate::widgets::mounted_route::MountedRouteSearchTarget {
+                    search: search.clone(),
+                    focus: Some(Rc::clone(&open)),
+                })
+            })
+        })
         .with_layout_cycle(layout_cycle)
         .with_tab_cycle(tab_cycle)
         .with_item_navigation(navigation)

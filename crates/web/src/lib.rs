@@ -16,6 +16,7 @@ mod pins;
 mod playlists;
 mod preferences;
 mod scrobbling;
+mod search;
 mod smart_playlists;
 mod source;
 mod stations;
@@ -184,6 +185,7 @@ fn routes() -> Router<ProductHandles> {
         .merge(source::routes())
         .merge(playlists::routes())
         .merge(pins::routes())
+        .merge(search::routes())
         .merge(catalog::routes())
         .merge(connect::routes())
         .merge(equalizer::routes())

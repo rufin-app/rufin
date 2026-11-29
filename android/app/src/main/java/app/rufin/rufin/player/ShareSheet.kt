@@ -252,7 +252,7 @@ private fun LinkPage(subject: ShareSubject, artwork: Cover, link: LinkChoices, m
     Surface(modifier.fillMaxWidth(), RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Artwork(artwork, Modifier.size(56.dp).clip(CoverShape))
+                Artwork(artwork, Modifier.size(56.dp))
                 Column(Modifier.weight(1f)) {
                     Text(subject.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 2)
                     Text(subject.subtitle, style = MaterialTheme.typography.bodyMedium, maxLines = 1,
@@ -330,7 +330,7 @@ private fun ShareCard(layer: GraphicsLayer, artwork: Cover, fill: Color, content
 
 @Composable
 private fun ColumnScope.SongCardContent(subject: ShareSubject, artwork: Cover, content: Color) {
-    Artwork(artwork, Modifier.fillMaxWidth().aspectRatio(1f).clip(CoverShape))
+    Artwork(artwork, Modifier.fillMaxWidth().aspectRatio(1f))
     Spacer(Modifier.height(16.dp))
     Text(subject.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 2)
     Text(subject.subtitle, style = MaterialTheme.typography.bodyLarge, maxLines = 1, color = content.copy(alpha = .8f))
@@ -341,7 +341,7 @@ private fun ColumnScope.SongCardContent(subject: ShareSubject, artwork: Cover, c
 @Composable
 private fun ColumnScope.LyricsCardContent(subject: ShareSubject, artwork: Cover, lines: List<String>, content: Color) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Artwork(artwork, Modifier.size(44.dp).clip(CoverShape))
+        Artwork(artwork, Modifier.size(44.dp))
         Column {
             Text(subject.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1)
             Text(subject.subtitle, style = MaterialTheme.typography.bodySmall, maxLines = 1, color = content.copy(alpha = .8f))

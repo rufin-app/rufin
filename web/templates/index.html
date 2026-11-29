@@ -68,9 +68,11 @@
           </button>
         </div>
         <div id="topbar-search" role="search">
-          {% call m::icon("rufin-search-symbolic") %}{% endcall %}
-          <input type="search" id="search" name="q" form="library-toolbar" value="{{ page.query() }}" placeholder="{{ localization::tr("Search") }}" aria-label="{{ localization::tr("Search") }}" aria-keyshortcuts="Control+K" autocomplete="off" />
-          <span id="search-shortcut" aria-hidden="true"><kbd>Ctrl</kbd>+<kbd>K</kbd></span>
+          <button type="button" id="command-open" aria-haspopup="dialog" aria-keyshortcuts="Control+K" aria-label="{{ localization::tr("Search") }}">
+            {% call m::icon("rufin-search-symbolic") %}{% endcall %}
+            <span id="command-query">{{ localization::tr("Search") }}</span>
+            <span id="search-shortcut" aria-hidden="true"><kbd>Ctrl</kbd>+<kbd>K</kbd></span>
+          </button>
         </div>
         <strong id="mini-title" hidden></strong>
         <div class="topbar-end">
@@ -96,6 +98,28 @@
           </button>
         </div>
       </header>
+      <div id="command-scrim" hidden></div>
+      <div id="command-center" role="dialog" aria-label="{{ localization::tr("Search and commands") }}" hidden>
+        <div class="command-input">
+          {% call m::icon("rufin-search-symbolic") %}{% endcall %}
+          <span id="command-scope" hidden></span>
+          <input type="text" id="command-entry" placeholder="{{ localization::tr("Search") }}" aria-label="{{ localization::tr("Search") }}" aria-controls="command-list" autocomplete="off" spellcheck="false" />
+          <div id="command-modes" role="group">
+            <button type="button" id="command-by-title" aria-pressed="true">{{ localization::tr("By Title") }}</button>
+            <button type="button" id="command-by-lyrics" aria-pressed="false">{{ localization::tr("By Lyrics") }}</button>
+          </div>
+        </div>
+        <div id="command-list" role="listbox"></div>
+        <div class="command-hints" aria-hidden="true">
+          <span><kbd>⏎</kbd><span id="command-enter-hint"></span></span>
+          <span id="command-shift-hint" hidden><kbd>Shift</kbd><kbd>⏎</kbd>{{ localization::tr("Open") }}</span>
+          <span id="command-actions-hint" hidden><kbd>Tab</kbd>{{ localization::tr("Actions") }}</span>
+          <span id="command-back-hint" hidden><kbd>Backspace</kbd>{{ localization::tr("Back") }}</span>
+          <span id="command-mode-hint"><kbd>Ctrl</kbd><kbd>Tab</kbd><span id="command-mode-label"></span></span>
+          <span id="command-commands-hint"><kbd>&gt;</kbd>{{ localization::tr("Commands") }}</span>
+          <span class="command-hints-end"><kbd>Esc</kbd>{{ localization::tr("Close") }}</span>
+        </div>
+      </div>
       <div id="rooms-popover" popover="auto" aria-label="{{ localization::tr("Rooms") }}">
         <div id="rooms-start">
           <header class="rooms-header">{% call m::icon("rufin-people-symbolic") %}{% endcall %}<h2>{{ localization::tr("Rooms") }}</h2></header>
@@ -189,6 +213,10 @@
         <h1 id="title" class="visually-hidden">{{ page.title }}</h1>
         <form class="toolbar" id="library-toolbar" data-enhanced-form method="get" action="/" {% if page.unlisted() %}hidden{% endif %}>
           <input type="hidden" name="page" value="{{ page.page_json() }}" />
+          <label class="toolbar-filter">
+            {% call m::icon("rufin-search-symbolic") %}{% endcall %}
+            <input type="search" id="search" name="q" value="{{ page.query() }}" placeholder="{{ localization::tr("Search") }}" aria-label="{{ localization::tr("Search") }}" autocomplete="off" />
+          </label>
           <!-- The form's first submit button, so Enter searches rather than reversing the order. -->
           <button class="without-js" type="submit">{{ localization::tr("Search") }}</button>
           <select id="sort" name="sort" aria-label="{{ localization::tr("Sort by") }}">
@@ -215,6 +243,7 @@
         <div id="source-progress" role="status" hidden>
           <span id="source-progress-label"></span>
         </div>
+        <div id="page-loading" data-cards="{{ page::CARD_ROUTES.join(" ") }}" aria-hidden="true" hidden></div>
         <div id="content" data-rendered="{{ page.connected && page.error.is_empty() }}" data-source="{{ page.source }}" data-folder="{{ page.folder }}" tabindex="-1" aria-busy="false" hx-sync="this:replace">
           {% if !page.error.is_empty() %}<p class="empty-note" role="alert">{{ page.error }}</p>{% endif %}
           {% if page.connected && page.needs_source() %}
@@ -274,11 +303,6 @@
         </ol>
         <div id="queue-lyrics-divider" role="separator" tabindex="0" aria-orientation="horizontal" aria-label="{{ localization::tr("Queue") }}" aria-valuemin="10" aria-valuemax="90" aria-valuenow="50"></div>
         <section id="lyrics-panel">
-          <header id="lyrics-sync-header" hidden>
-            <button type="button" id="lyrics-sync-cancel" class="icon-button" title="{{ localization::tr("Cancel") }}" aria-label="{{ localization::tr("Cancel") }}">{% call m::icon("rufin-window-close-symbolic") %}{% endcall %}</button>
-            <strong>{{ localization::tr("Lyrics offset (ms)") }}</strong>
-            <button type="button" id="lyrics-sync-done" class="icon-button" title="{{ localization::tr("Done") }}" aria-label="{{ localization::tr("Done") }}">{% call m::icon("rufin-object-select-symbolic") %}{% endcall %}</button>
-          </header>
           <div id="lyrics" aria-label="{{ localization::tr("Lyrics") }}">
             <p class="empty-note">{{ localization::tr("Lyrics will appear here.") }}</p>
           </div>
@@ -287,12 +311,16 @@
           </div>
           <div id="lyrics-sync-dock" hidden>
             <div class="lyrics-sync-readout">
-              <span>{{ localization::tr("Later") }}</span>
+              <button type="button" id="lyrics-sync-cancel" class="icon-button" title="{{ localization::tr("Cancel") }}" aria-label="{{ localization::tr("Cancel") }}">{% call m::icon("rufin-window-close-symbolic") %}{% endcall %}</button>
               <input id="lyrics-offset-entry" value="0 ms" maxlength="24" autocomplete="off" aria-label="{{ localization::tr("Lyrics offset (ms)") }}" />
+              <button type="button" id="lyrics-sync-done" class="icon-button" title="{{ localization::tr("Done") }}" aria-label="{{ localization::tr("Done") }}">{% call m::icon("rufin-object-select-symbolic") %}{% endcall %}</button>
+            </div>
+            <div class="lyrics-sync-ends">
+              <span>{{ localization::tr("Later") }}</span>
+              <p class="lyrics-sync-hint" id="lyrics-sync-hint">{{ localization::tr("Drag the ruler, or pick a line as it starts") }}</p>
+              <p class="lyrics-sync-hint" id="lyrics-sync-picked" hidden>{{ localization::tr("Set from the line you picked") }}</p>
               <span>{{ localization::tr("Earlier") }}</span>
             </div>
-            <p class="lyrics-sync-hint" id="lyrics-sync-hint">{{ localization::tr("Drag the ruler, or pick a line as it starts") }}</p>
-            <p class="lyrics-sync-hint" id="lyrics-sync-picked" hidden>{{ localization::tr("Set from the line you picked") }}</p>
             <div id="lyrics-offset-ruler" role="slider" tabindex="0" aria-label="{{ localization::tr("Lyrics offset (ms)") }}"><div class="ruler-tape"></div><div class="ruler-needle"></div></div>
             <div class="lyrics-sync-actions">
               <button type="button" id="lyrics-offset-reset">{% call m::icon("rufin-view-refresh-symbolic") %}{% endcall %}{{ localization::tr("Reset") }}</button>
@@ -302,15 +330,15 @@
         </section>
       </aside>
 
-      <section id="fullscreen-player" aria-label="{{ localization::tr("Now Playing") }}" data-panes="both" data-background="image" hidden>
+      <section id="fullscreen-player" aria-label="{{ localization::tr("Now Playing") }}" data-layout="both" data-background="image" hidden>
         <div id="fullscreen-backdrop" aria-hidden="true"></div>
         <header class="fullscreen-topbar">
-          <button type="button" id="close-fullscreen" class="icon-button" title="{{ localization::tr("Close fullscreen player") }}" aria-label="{{ localization::tr("Close fullscreen player") }}">{% call m::icon("rufin-go-down-symbolic") %}{% endcall %}</button>
+          <button type="button" id="fullscreen-search" class="icon-button" title="{{ localization::tr("Search") }}" aria-label="{{ localization::tr("Search") }}">{% call m::icon("rufin-search-symbolic") %}{% endcall %}</button>
           <button type="button" id="fullscreen-pane" class="icon-button" title="{{ localization::tr("Switch pane") }}" aria-label="{{ localization::tr("Switch pane") }}">{% call m::icon("rufin-view-dual-symbolic") %}{% endcall %}</button>
         </header>
         <div class="fullscreen-panes">
-          <div id="fullscreen-first" class="fullscreen-pane">
-            <div id="fullscreen-hero" class="fullscreen-card">
+          <div id="fullscreen-stage">
+            <div id="fullscreen-hero">
               <div class="cover" id="fullscreen-cover"></div>
               <div class="fullscreen-details">
                 <strong id="fullscreen-title"></strong>
@@ -319,9 +347,14 @@
                 <div id="fullscreen-meta"></div>
               </div>
             </div>
-            <div id="fullscreen-lyrics" class="fullscreen-card"></div>
+            <div id="fullscreen-under" class="fullscreen-card"></div>
           </div>
-          <div id="fullscreen-second" class="fullscreen-pane fullscreen-card"></div>
+          <div id="fullscreen-view" class="fullscreen-card">
+            <div id="fullscreen-lyrics" data-view="lyrics"></div>
+            <div id="fullscreen-queue" data-view="queue"></div>
+            <div id="fullscreen-related" data-view="related"></div>
+            <div id="fullscreen-equalizer" data-view="equalizer"></div>
+          </div>
         </div>
       </section>
 
@@ -338,6 +371,13 @@
       </form>
       <footer class="player" aria-label="{{ localization::tr("Playback controls") }}">
         <div class="player-track">
+          <button type="button" id="close-fullscreen" class="icon-button" title="{{ localization::tr("Close fullscreen player") }}" aria-label="{{ localization::tr("Close fullscreen player") }}" hidden>{% call m::icon("rufin-go-down-symbolic") %}{% endcall %}</button>
+          <div id="fullscreen-views" role="group" aria-label="{{ localization::tr("Now Playing") }}" hidden>
+            <button type="button" class="icon-button" data-view="lyrics" aria-pressed="false" title="{{ localization::tr("Lyrics") }}" aria-label="{{ localization::tr("Lyrics") }}">{% call m::icon("rufin-text-center-symbolic") %}{% endcall %}</button>
+            <button type="button" class="icon-button" data-view="queue" aria-pressed="false" title="{{ localization::tr("Queue") }}" aria-label="{{ localization::tr("Queue") }}">{% call m::icon("rufin-queue-symbolic") %}{% endcall %}</button>
+            <button type="button" class="icon-button" data-view="related" aria-pressed="false" title="{{ localization::tr("Related") }}" aria-label="{{ localization::tr("Related") }}">{% call m::icon("rufin-compass-symbolic") %}{% endcall %}</button>
+            <button type="button" class="icon-button" data-view="equalizer" aria-pressed="false" title="{{ localization::tr("Equalizer") }}" aria-label="{{ localization::tr("Equalizer") }}">{% call m::icon("rufin-sliders-vertical-symbolic") %}{% endcall %}</button>
+          </div>
           <button type="button" class="cover mini" id="mini-cover" title="{{ localization::tr("Open fullscreen player") }}" aria-label="{{ localization::tr("Open fullscreen player") }}">
             {% if page.preview.is_empty() %}{% call m::icon("rufin-symbolic") %}{% endcall %}{% else %}<img src="{{ page.preview }}" alt="" />{% endif %}
           </button>

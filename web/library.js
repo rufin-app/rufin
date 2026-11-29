@@ -399,11 +399,19 @@ async function loadView(initial = false, extra = {}, at = null) {
   viewRequest?.abort();
   viewRequest = new AbortController();
   const signal = AbortSignal.any([session.signal, viewRequest.signal]);
+  // The shapes of what the page lists stand in for it once the read is slow enough to notice; the page
+  // then fades in over them.
+  let waited = false;
+  let waiting = null;
   if (!initial && at === null) {
     $("content").setAttribute("aria-busy", "true");
     $("content").inert = true;
-    $("content").replaceChildren(el("p", "empty-note", tr("Loading...")));
     releaseCovers();
+    waiting = setTimeout(() => {
+      waited = true;
+      const route = typeof opened.route === "string" ? opened.route : Object.keys(opened.route)[0];
+      showPlaceholders(route === "Home" || $("page-loading").dataset.cards.split(" ").includes(route));
+    }, 120);
   }
   try {
     if (!initial && at === null) {
@@ -430,11 +438,33 @@ async function loadView(initial = false, extra = {}, at = null) {
     }
     throw error;
   } finally {
+    clearTimeout(waiting);
+    if (waited) $("page-loading").hidden = true;
     if (!signal.aborted) {
       $("content").setAttribute("aria-busy", "false");
       $("content").inert = false;
+      if (waited && !matchMedia("(prefers-reduced-motion: reduce)").matches)
+        $("content").animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180, easing: "ease-out" });
     }
   }
+}
+
+// A page's place while it reads: cards where it lists collections, rows with a cover for the rest.
+function showPlaceholders(cards) {
+  const shape = (...bars) => {
+    const node = el("div", cards ? "placeholder-card" : "placeholder-row");
+    node.append(el("i", "placeholder placeholder-cover"), ...bars.map((width) => {
+      const bar = el("i", "placeholder placeholder-bar");
+      bar.style.width = `${width}%`;
+      return bar;
+    }));
+    return node;
+  };
+  const widths = [62, 46, 70, 40, 56, 50];
+  $("page-loading").dataset.shape = cards ? "cards" : "rows";
+  $("page-loading").replaceChildren(...Array.from({ length: cards ? 16 : 12 }, (_, index) =>
+    cards ? shape(80, 50) : shape(widths[index % widths.length], widths[(index + 2) % widths.length] * 0.7)));
+  $("page-loading").hidden = false;
 }
 
 // Shows what a committed change means for the page: the favorites that changed on the rows
@@ -786,15 +816,6 @@ function init() {
   // shows; the order goes with the first window, and the page names it from then on.
   const order = () => {
     clearTimeout(searchTimer);
-    // Home and Radio have no list to search; their search lists the tracks, as the Tracks
-    // page does.
-    if (opened.route === "Home" || opened.route === "Radio") {
-      const filter = $("search").value;
-      if (!filter) return;
-      navigate({ route: "Tracks", source: state.source || undefined, folder: state.selectedLibrary || undefined, options: { filter } });
-      $("search").value = filter;
-      return;
-    }
     opened.options = { ...opened.options, filter: $("search").value };
     const sort = $("sort").value, descending = $("descending").getAttribute("aria-pressed");
     run(() => loadView(false, sort ? { sort, descending } : {}));
@@ -802,13 +823,6 @@ function init() {
   $("search").addEventListener("input", () => {
     clearTimeout(searchTimer);
     searchTimer = setTimeout(order, 200);
-  });
-  // Ctrl+K goes to the search, as in GTK; under a dialog the search takes no keys.
-  document.addEventListener("keydown", (event) => {
-    if (!event.ctrlKey || event.altKey || event.shiftKey || event.key.toLowerCase() !== "k" || document.querySelector("dialog[open]")) return;
-    event.preventDefault();
-    $("search").focus();
-    $("search").select();
   });
   $("sort").addEventListener("change", order);
   $("descending").addEventListener("click", () => {
@@ -1163,6 +1177,7 @@ export {
   navigate,
   opened,
   playUris,
+  rowMenu,
   reopen,
   showChanged,
   setFavorite,

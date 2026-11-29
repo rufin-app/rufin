@@ -44,16 +44,31 @@ impl RgbaImage {
         Ok(bytes)
     }
 
-    pub(crate) fn from_blur_hash(hash: &str) -> Result<Self, ArtworkError> {
+    /// The small picture a preview draws as. A preview is the picture's blur hash, then its
+    /// size, as `hash 200x100`; a server's hash comes without a size and draws as a square.
+    pub(crate) fn from_preview(preview: &str) -> Result<Self, ArtworkError> {
+        let (hash, size) = preview.split_once(' ').unzip();
+        let (width, height) = size
+            .and_then(|size: &str| {
+                let (width, height) = size.split_once('x')?;
+                Some(preview_dimensions(
+                    width.parse().ok()?,
+                    height.parse().ok()?,
+                ))
+            })
+            .unwrap_or((32, 32));
         Ok(Self {
-            width: 32,
-            height: 32,
-            row_stride: 128,
-            rgba: Arc::new(blurhash::decode(hash, 32, 32, 1.0).map_err(decode_error)?),
+            width,
+            height,
+            row_stride: width * 4,
+            rgba: Arc::new(
+                blurhash::decode(hash.unwrap_or(preview), width, height, 1.0)
+                    .map_err(decode_error)?,
+            ),
         })
     }
 
-    pub(crate) fn blur_hash(&self) -> Result<String, ArtworkError> {
+    pub(crate) fn preview(&self) -> Result<String, ArtworkError> {
         let resized;
         let image = if self.width.max(self.height) > 32 {
             let (width, height) = preview_dimensions(self.width, self.height);
@@ -62,7 +77,9 @@ impl RgbaImage {
         } else {
             self
         };
-        blurhash::encode(4, 3, image.width, image.height, image.rgba()).map_err(decode_error)
+        let hash = blurhash::encode(4, 3, image.width, image.height, image.rgba())
+            .map_err(decode_error)?;
+        Ok(format!("{hash} {}x{}", self.width, self.height))
     }
 
     pub const fn width(&self) -> u32 {
@@ -136,8 +153,8 @@ impl DecodedImage {
         &self.pixels
     }
 
-    pub(crate) fn blur_hash(&self) -> Result<String, ArtworkError> {
-        self.pixels.blur_hash()
+    pub(crate) fn preview(&self) -> Result<String, ArtworkError> {
+        self.pixels.preview()
     }
 
     pub fn animation_bytes(&self) -> Option<&Arc<[u8]>> {
@@ -368,14 +385,16 @@ mod tests {
         let decoded = decode_rgba(&wide_png(), 100).expect("decode image");
         assert_eq!((decoded.width(), decoded.height()), (200, 100));
         assert_eq!(decoded.row_stride(), 800);
-        let preview = RgbaImage::from_blur_hash(&decoded.blur_hash().unwrap()).unwrap();
+        let preview = RgbaImage::from_preview(&decoded.preview().unwrap()).unwrap();
         assert_eq!(
             (preview.width(), preview.height(), preview.row_stride()),
-            (32, 32, 128)
+            (32, 16, 128)
         );
+        let square = RgbaImage::from_preview("LEHV6nWB2yk8pyo0adR*.7kCMdnj").unwrap();
+        assert_eq!((square.width(), square.height()), (32, 32));
         let encoded = preview.encode_png().unwrap();
         assert_eq!(decode_rgba(&encoded, 32).unwrap().rgba(), preview.rgba());
-        assert!(RgbaImage::from_blur_hash("invalid").is_err());
+        assert!(RgbaImage::from_preview("invalid").is_err());
     }
 
     #[test]

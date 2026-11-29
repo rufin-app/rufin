@@ -418,13 +418,12 @@ pub struct LyricsPane {
     scrollbar_dragging: Rc<Cell<bool>>,
 }
 
-/// The pane's offset editor: its header and dock stand in for the hover controls while it is open.
+/// The pane's offset editor: its dock stands in for the hover controls while it is open.
 #[derive(Clone)]
 struct SyncMode {
     root: glib::WeakRef<gtk::Overlay>,
     top_controls: glib::WeakRef<gtk::Box>,
     controls: glib::WeakRef<gtk::Box>,
-    header: glib::WeakRef<gtk::Box>,
     dock: glib::WeakRef<gtk::Box>,
     hint: glib::WeakRef<gtk::Label>,
     /// The offset the mode opened with, which Cancel restores.
@@ -438,7 +437,6 @@ impl SyncMode {
             return;
         }
         for (widget, visible) in [
-            (&self.header, open),
             (&self.dock, open),
             (&self.top_controls, !open),
             (&self.controls, !open),
@@ -579,7 +577,6 @@ impl LyricsPane {
             offset_entry: gtk::Entry,
             offset_ruler: OffsetRuler,
             offset_reset_button: gtk::Button,
-            sync_header: gtk::Box,
             sync_dock: gtk::Box,
             sync_hint: gtk::Label,
             sync_save_button: gtk::Button,
@@ -592,12 +589,11 @@ impl LyricsPane {
         root.set_measure_overlay(&controls, false);
         column.remove(&edge_fade);
         let layout = crate::widgets::layout::allocation_owner(&edge_fade, |_, _| {});
-        column.insert_child_after(&layout, Some(&sync_header));
+        column.prepend(&layout);
         let sync = SyncMode {
             root: root.downgrade(),
             top_controls: top_controls.downgrade(),
             controls: controls.downgrade(),
-            header: sync_header.downgrade(),
             dock: sync_dock.downgrade(),
             hint: sync_hint.downgrade(),
             start: Rc::new(Cell::new(None)),

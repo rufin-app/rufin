@@ -157,6 +157,56 @@ fn new_playlist(shell: &Weak<Shell>, name: String, selection: library::MemberSel
     }
 }
 
+/// Reads the playlists `source` can go to and gives them with what adds it to one, for a
+/// surface that lists them itself.
+pub(crate) fn destinations(
+    shell: &Rc<Shell>,
+    source: MediaDragSource,
+    ready: impl FnOnce(Vec<(PlaylistKey, String)>, Rc<dyn Fn(PlaylistKey, String)>) + 'static,
+) {
+    let (_, task) = read_destinations(shell, source);
+    let owner = shell.products.source.clone();
+    let shell = Rc::downgrade(shell);
+    glib::spawn_future_local(async move {
+        let Some((playlists, selection, title, preview_uris)) =
+            task.await.ok().and_then(Result::ok)
+        else {
+            return;
+        };
+        let add: Rc<dyn Fn(PlaylistKey, String)> = Rc::new(move |key, destination| {
+            let (shell, title, preview_uris) = (shell.clone(), title.clone(), preview_uris.clone());
+            add_media_to_playlist(
+                &owner,
+                key,
+                selection.clone(),
+                true,
+                Rc::new(move |accepted| {
+                    if accepted > 0 {
+                        show_feedback(
+                            &shell,
+                            &OperationFeedback {
+                                title: title.clone(),
+                                artwork: OperationArtwork::MediaUris(preview_uris.clone()),
+                                item_count: accepted,
+                                kind: OperationFeedbackKind::PlaylistAdded {
+                                    destination: destination.clone(),
+                                },
+                            },
+                        );
+                    }
+                }),
+            );
+        });
+        ready(
+            playlists
+                .into_iter()
+                .map(|row| (row.playlist_key, row.name))
+                .collect(),
+            add,
+        );
+    });
+}
+
 fn context_picker(
     shell: &Rc<Shell>,
     source: MediaDragSource,
@@ -583,11 +633,9 @@ fn replace_picker_rows(
         let row = PlaylistPickerRowView::new();
         let check = row.imp().check.get();
         let bindings = playlist_artwork(&playlist);
-        let cover = artwork
-            .cover_group_projection_for_artwork(&bindings, 48, 48, false)
-            .widget();
+        let cover = artwork.cover_group_projection_for_artwork(&bindings, 48, 48, false);
         cover.add_css_class("context-playlist-cover");
-        row.imp().cover_host.append(&cover);
+        row.imp().cover_host.append(&cover.widget());
         row.imp().title.set_label(&playlist.name);
         row.imp()
             .track_count

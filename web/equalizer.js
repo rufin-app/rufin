@@ -28,8 +28,17 @@ async function flush() { while (sending) await sending; }
 async function commit() { await flush(); await request("commit"); }
 async function operation(name, extra) { const output = view.output; await flush(); const result = await request(name, { output, ...extra }); await refreshPresets(); render(await api("/equalizer")); return result; }
 function action(fn) { return () => Promise.resolve().then(fn).catch(report); }
-// The one equalizer body sits in its dialog (Preferences) or on the playback settings popover's page.
-function shown() { const body = $("body"); return body.closest("dialog")?.open || (body.closest("[popover]")?.matches(":popover-open") && !body.parentElement.hidden); }
+// The one equalizer body sits in its dialog (Preferences), on the playback settings popover's page,
+// or in the fullscreen player as one of its views.
+function shown() {
+  const body = $("body"), player = document.getElementById("fullscreen-player");
+  return body.closest("dialog")?.open || (body.closest("[popover]")?.matches(":popover-open") && !body.parentElement.hidden) ||
+    (!!body.closest("#fullscreen-equalizer") && !player.hidden && player.dataset.view === "equalizer");
+}
+let enter = () => {}, exit = () => {};
+// Shows the equalizer in `node`, the fullscreen player's view, and lets go of it again.
+export function host(node) { if ($("body").parentElement !== node) node.append($("body")); enter(); }
+export function leave(node) { if ($("body").parentElement === node) exit(); }
 function watch() {
   stream?.close();
   if (!shown()) return;
@@ -182,6 +191,8 @@ export function init() {
   const start = action(async () => { signature = ""; await refreshPresets(); render(await api("/equalizer")); watch(); });
   const stop = () => { clearTimeout(clipTimer); $("clip").classList.remove("clipped"); stream?.close(); stream = null; void flush().then(() => view && request("commit")).catch(report); };
   // The popover keeps the page it was closed on, and shows the equalizer again when it opens there.
+  enter = () => void start();
+  exit = stop;
   const place = () => openPopup(popup, document.getElementById("playback-settings-button"), "center");
   const turn = (equalizer) => { main.hidden = equalizer; page.hidden = !equalizer; };
   const mount = () => { page.append($("body")); place(); void start().then(() => { if (popup.matches(":popover-open")) place(); }); };

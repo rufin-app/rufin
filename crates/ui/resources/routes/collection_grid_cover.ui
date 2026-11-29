@@ -25,9 +25,6 @@
             <property name="valign">fill</property>
             <property name="can-target">false</property>
             <property name="overflow">hidden</property>
-            <style>
-              <class name="cover-tile"/>
-            </style>
           </object>
         </child>
       </object>

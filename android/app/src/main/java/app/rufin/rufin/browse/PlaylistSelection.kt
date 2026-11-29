@@ -614,7 +614,7 @@ private fun PlaylistPickRow(item: BrowseItem, player: PlayerConnection, picked: 
         Row(Modifier.weight(1f).fillMaxHeight().carries(carrying, hold = true), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             SelectionMark(picked)
-            Artwork(artwork, Modifier.size(44.dp).clip(CoverShape))
+            Artwork(artwork, Modifier.size(44.dp))
             Column(Modifier.weight(1f)) {
                 BrowseTitle(item, player = player, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold))
                 app.rufin.rufin.ui.DownloadedLine(item) {
@@ -663,7 +663,7 @@ private fun SelectRow(item: BrowseItem, player: PlayerConnection, picked: Boolea
         Row(Modifier.weight(1f).fillMaxHeight().carries(carried, hold = true), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             SelectionMark(picked)
-            Artwork(artwork, Modifier.size(44.dp).clip(CoverShape))
+            Artwork(artwork, Modifier.size(44.dp))
             Column(Modifier.weight(1f)) {
                 Text(item.row.title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyLarge,
                     fontWeight = FontWeight.SemiBold)

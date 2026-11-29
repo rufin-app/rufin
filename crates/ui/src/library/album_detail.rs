@@ -1221,11 +1221,7 @@ impl AlbumSidePanel {
         let ready = album.is_some();
         self.binding.replace(row);
         for label in [&self.title, &self.release, &self.facts, &self.genres] {
-            if ready {
-                label.remove_css_class("track-skeleton");
-            } else {
-                label.add_css_class("track-skeleton");
-            }
+            crate::widgets::view_model::set_text_placeholder(label, "track-skeleton", !ready);
         }
     }
 }
@@ -1377,11 +1373,11 @@ impl AlbumTrackSlot {
         }
         let current = self.current.borrow().clone();
         for (widget, cell) in &self.cells {
-            if pending && !matches!(cell, AlbumTrackField::Favorite(_)) {
-                widget.add_css_class("track-skeleton");
-            } else {
-                widget.remove_css_class("track-skeleton");
-            }
+            crate::widgets::view_model::set_text_placeholder(
+                widget,
+                "track-skeleton",
+                pending && !matches!(cell, AlbumTrackField::Favorite(_)),
+            );
             match cell {
                 AlbumTrackField::Tools => widget.set_sensitive(current.is_some()),
                 AlbumTrackField::Text(field, label) => {

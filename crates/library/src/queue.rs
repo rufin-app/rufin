@@ -11,6 +11,8 @@ use crate::catalog::write::Scope;
 use crate::{Catalog, LibraryError, LibraryResult, ReadCancellation, TrackReference};
 
 pub const QUEUE_CONTEXT_LIMIT: usize = 100;
+/// How many entries before the current one the queue's shown window starts.
+pub const QUEUE_CONTEXT_LEAD: usize = 10;
 
 #[derive(Clone, Debug, Eq, PartialEq, Hash, serde::Serialize, serde::Deserialize)]
 pub struct QueueContextTitle {
@@ -473,29 +475,40 @@ impl Catalog {
             .bind(serde_json::to_string(entries)?).fetch_all(&mut *reader).await?)
     }
 
-    /// The saved queue; with `current`, its repeat, shuffle and progress with the current
-    /// entry as the only one.
+    /// The saved queue with the rows of the window it shows around the current entry; with
+    /// `current`, its repeat, shuffle and progress with the current entry as the only one.
     pub async fn restore_queue(&self, current: bool) -> LibraryResult<QueueRestore> {
         let mut reader = self.acquire_reader().await?;
         let mut transaction = reader.begin().await?;
         let mut state = restore_queue_on(&mut transaction, current).await?;
         transaction.commit().await?;
         drop(reader);
-        // Now playing reads its one track; playback reads the rest of the shown window.
-        let current = state.current_index.and_then(|position| {
-            Some((
-                position,
-                *state.order.get(if current { 0 } else { position })? as usize,
-            ))
-        });
-        let entries = current
-            .map(|(position, index)| (position, state.entries[index].clone()))
-            .into_iter()
+        // Now playing has its one track, the only entry `order` then holds; playback has the
+        // window the queue shows, so the queue comes with its track.
+        let shown = if current {
+            state
+                .current_index
+                .map_or(0..0, |position| position..position + 1)
+        } else {
+            let start = state
+                .current_index
+                .unwrap_or(0)
+                .saturating_sub(QUEUE_CONTEXT_LEAD);
+            start..(start + QUEUE_CONTEXT_LIMIT).min(state.order.len())
+        };
+        let place = |position: usize| if current { 0 } else { position };
+        let entries = shown
+            .filter_map(|position| {
+                let index = *state.order.get(place(position))? as usize;
+                Some((position, state.entries[index].clone()))
+            })
             .collect::<Vec<_>>();
         state.rows = self
             .queue_rows_for_entries(&entries, &ReadCancellation::new())
             .await?;
-        if let (Some(row), Some((_, index))) = (state.rows.first_mut(), current) {
+        state.rows.sort_by_key(|row| row.position);
+        for row in &mut state.rows {
+            let index = state.order[place(row.position)] as usize;
             Arc::make_mut(row).occurrence_id = Some(state.ids[index]);
         }
         Ok(state)

@@ -33,7 +33,10 @@ pub(crate) struct WindowChrome {
 pub(super) struct ContentChromeParts {
     pub(super) root: gtk::Overlay,
     pub(super) route_host: gtk::Stack,
+    pub(super) page_hold: crate::widgets::layout_hold::LayoutHold,
     pub(super) route_loading: gtk::Box,
+    pub(super) route_placeholder: crate::widgets::page_placeholder::PagePlaceholder,
+    pub(super) route_loading_status: gtk::Label,
     pub(super) right_split: gtk::Paned,
     pub(super) right_panel_slot: gtk::ScrolledWindow,
     pub(super) right_resize_handle: gtk::Box,
@@ -41,12 +44,17 @@ pub(super) struct ContentChromeParts {
 
 pub(super) fn build_content_chrome() -> ContentChromeParts {
     let resource = "shell/content_chrome.ui";
+    crate::widgets::page_placeholder::PagePlaceholder::ensure_type();
+    crate::widgets::layout_hold::LayoutHold::ensure_type();
     let builder = crate::ui_resource::builder(resource);
     crate::objects!(builder, resource, {
         root: gtk::Overlay,
         main_well: gtk::Overlay,
         route_host: gtk::Stack,
+        page_hold: crate::widgets::layout_hold::LayoutHold,
         route_loading: gtk::Box,
+        route_placeholder: crate::widgets::page_placeholder::PagePlaceholder,
+        route_loading_status: gtk::Label,
         right_split: gtk::Paned,
         right_panel_slot: gtk::ScrolledWindow,
         right_resize_handle: gtk::Box,
@@ -64,7 +72,10 @@ pub(super) fn build_content_chrome() -> ContentChromeParts {
     ContentChromeParts {
         root,
         route_host,
+        page_hold,
         route_loading,
+        route_placeholder,
+        route_loading_status,
         right_split,
         right_panel_slot,
         right_resize_handle,

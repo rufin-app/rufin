@@ -472,13 +472,12 @@ impl<T: NamedCollectionRow> NamedCollectionGridCell<T> {
     fn new(shell: Rc<CatalogUi>, fields: &[LibraryField]) -> Self {
         let current = Rc::new(std::cell::RefCell::new(None::<T>));
         let controls = super::cards::CollectionGridCoverView::without_marks(msgid("Play"));
-        let cover_host = controls.imp().cover_host.get();
         let cover = shell.artwork.elastic_cover_group_projection_for_artwork(
             &[],
             crate::widgets::library_fields::COLLECTION_GRID_MAX_CARD_WIDTH,
             T::MOSAIC,
         );
-        cover_host.append(&cover.widget());
+        controls.set_cover(&cover.slot());
         let menu = controls.menu();
         let overlay = controls.imp().overlay.get();
         let play_buttons = [

@@ -16,44 +16,40 @@
         <property name="orientation">vertical</property>
         <property name="vexpand">true</property>
         <child>
-          <object class="GtkBox" id="topbar">
-            <property name="spacing">2</property>
-            <property name="margin-start">8</property>
-            <property name="margin-end">8</property>
-            <property name="margin-top">2</property>
-            <property name="margin-bottom">2</property>
+          <object class="GtkBox" id="strip">
+            <property name="visible">false</property>
+            <property name="spacing">12</property>
+            <style>
+              <class name="fullscreen-player-strip" />
+            </style>
             <child>
-              <object class="GtkButton" id="close_button">
-                <property name="icon-name">rufin-go-down-symbolic</property>
-                <property name="tooltip-text" translatable="yes">Close fullscreen player</property>
-                <style>
-                  <class name="flat" />
-                </style>
-              </object>
-            </child>
-
-            <child>
-              <object class="GtkButton" id="pane_button">
-                <property name="icon-name">rufin-view-dual-symbolic</property>
-                <property name="tooltip-text" translatable="yes">Switch pane</property>
-                <style>
-                  <class name="flat" />
-                </style>
+              <object class="GtkBox" id="strip_cover_host">
+                <property name="valign">center</property>
               </object>
             </child>
             <child>
-              <object class="GtkButton" id="customize_button">
-                <property name="icon-name">rufin-sliders-2-symbolic</property>
-                <property name="tooltip-text" translatable="yes">Customize display</property>
-                <style>
-                  <class name="flat" />
-                </style>
-              </object>
-            </child>
-            <child>
-              <object class="GtkBox" id="playback_targets_host">
+              <object class="GtkBox">
+                <property name="orientation">vertical</property>
+                <property name="valign">center</property>
                 <property name="hexpand">true</property>
-                <property name="halign">end</property>
+                <child>
+                  <object class="GtkLabel" id="strip_title">
+                    <property name="xalign">0</property>
+                    <property name="ellipsize">end</property>
+                    <style>
+                      <class name="fullscreen-player-strip-title" />
+                    </style>
+                  </object>
+                </child>
+                <child>
+                  <object class="GtkLabel" id="strip_subtitle">
+                    <property name="xalign">0</property>
+                    <property name="ellipsize">end</property>
+                    <style>
+                      <class name="dim-label" />
+                    </style>
+                  </object>
+                </child>
               </object>
             </child>
           </object>
@@ -61,7 +57,7 @@
         <child>
           <object class="GtkBox" id="panes">
             <property name="homogeneous">true</property>
-            <property name="spacing">8</property>
+            <property name="spacing">20</property>
             <property name="margin-start">8</property>
             <property name="margin-end">8</property>
             <property name="margin-bottom">8</property>
@@ -72,6 +68,9 @@
                 <property name="spacing">8</property>
                 <property name="hexpand">true</property>
                 <property name="vexpand">true</property>
+                <style>
+                  <class name="fullscreen-player-stage" />
+                </style>
                 <child>
                   <object class="GtkBox" id="hero">
                     <property name="orientation">vertical</property>
@@ -79,115 +78,164 @@
                     <property name="hexpand">true</property>
                     <style>
                       <class name="fullscreen-player-hero" />
-                      <class name="wide-sidebar-slot" />
                     </style>
                   </object>
                 </child>
                 <child>
-                  <object class="GtkOverlay" id="experience">
+                  <object class="AdwBin" id="under_cover">
+                    <property name="visible">false</property>
                     <property name="hexpand">true</property>
                     <property name="vexpand">true</property>
-                    <style>
-                      <class name="wide-sidebar-slot" />
-                      <class name="fullscreen-player-experience" />
-                    </style>
                   </object>
                 </child>
               </object>
             </child>
             <child>
-              <object class="GtkBox" id="right_pane">
-                <property name="orientation">vertical</property>
-                <property name="spacing">12</property>
+              <object class="AdwClamp" id="right_pane">
+                <property name="maximum-size">680</property>
+                <property name="tightening-threshold">680</property>
+                <property name="hexpand">true</property>
                 <property name="vexpand">true</property>
-                <style>
-                  <class name="wide-sidebar-slot" />
-                  <class name="fullscreen-player-tabs" />
-                </style>
-                <child>
-                  <object class="GtkBox">
-                    <property name="halign">center</property>
-                    <style>
-                      <class name="linked" />
-                    </style>
-                    <child>
-                      <object class="GtkToggleButton" id="queue_tab">
-                        <property name="tooltip-text" translatable="yes">Queue</property>
-                        <property name="active">true</property>
-                        <property name="child">
-                          <object class="GtkBox">
-                            <property name="spacing">6</property>
-                            <child>
-                              <object class="GtkImage">
-                                <property name="icon-name">rufin-queue-symbolic</property>
-                              </object>
-                            </child>
-                            <child>
-                              <object class="GtkLabel">
-                                <property name="label" translatable="yes">Queue</property>
-                              </object>
-                            </child>
-                          </object>
-                        </property>
-                      </object>
-                    </child>
-                    <child>
-                      <object class="GtkToggleButton" id="related_tab">
-                        <property name="tooltip-text" translatable="yes">Related</property>
-                        <property name="child">
-                          <object class="GtkBox">
-                            <property name="spacing">6</property>
-                            <child>
-                              <object class="GtkImage">
-                                <property name="icon-name">rufin-compass-symbolic</property>
-                              </object>
-                            </child>
-                            <child>
-                              <object class="GtkLabel">
-                                <property name="label" translatable="yes">Related</property>
-                              </object>
-                            </child>
-                          </object>
-                        </property>
-                      </object>
-                    </child>
-                    <child>
-                      <object class="GtkToggleButton" id="equalizer_tab">
-                        <property name="tooltip-text" translatable="yes">Equalizer</property>
-                        <property name="child">
-                          <object class="GtkBox">
-                            <property name="spacing">6</property>
-                            <child>
-                              <object class="GtkImage">
-                                <property name="icon-name">rufin-sliders-vertical-symbolic</property>
-                              </object>
-                            </child>
-                            <child>
-                              <object class="GtkLabel">
-                                <property name="label" translatable="yes">Equalizer</property>
-                              </object>
-                            </child>
-                          </object>
-                        </property>
-                      </object>
-                    </child>
-                  </object>
-                </child>
-                <child>
+                <property name="child">
                   <object class="AdwViewStack" id="stack">
                     <property name="hhomogeneous">false</property>
                     <property name="vhomogeneous">false</property>
                     <property name="hexpand">true</property>
                     <property name="vexpand">true</property>
+                    <style>
+                      <class name="fullscreen-player-views" />
+                    </style>
                   </object>
-                </child>
-                <property name="hexpand">true</property>
+                </property>
               </object>
             </child>
           </object>
         </child>
+        <child>
+          <object class="GtkBox" id="tabs_host">
+            <property name="visible">false</property>
+            <property name="homogeneous">true</property>
+            <style>
+              <class name="fullscreen-player-tabs" />
+            </style>
+          </object>
+        </child>
       </object>
     </property>
+  </object>
+  <object class="GtkButton" id="close_button">
+    <property name="icon-name">rufin-go-down-symbolic</property>
+    <property name="tooltip-text" translatable="yes">Close fullscreen player</property>
+    <property name="valign">center</property>
+    <property name="margin-end">6</property>
+    <style>
+      <class name="flat" />
+      <class name="player-close-seat" />
+    </style>
+  </object>
+  <object class="GtkBox" id="topbar">
+    <property name="visible">false</property>
+    <property name="spacing">2</property>
+    <child>
+      <object class="GtkButton" id="search_button">
+        <property name="icon-name">rufin-search-symbolic</property>
+        <property name="tooltip-text" translatable="yes">Search</property>
+        <style>
+          <class name="flat" />
+          <class name="topbar-button" />
+        </style>
+      </object>
+    </child>
+    <child>
+      <object class="GtkButton" id="pane_button">
+        <property name="icon-name">rufin-view-dual-symbolic</property>
+        <property name="tooltip-text" translatable="yes">Switch pane</property>
+        <style>
+          <class name="flat" />
+          <class name="topbar-button" />
+        </style>
+      </object>
+    </child>
+    <child>
+      <object class="GtkButton" id="customize_button">
+        <property name="icon-name">rufin-sliders-2-symbolic</property>
+        <property name="tooltip-text" translatable="yes">Customize display</property>
+        <style>
+          <class name="flat" />
+          <class name="topbar-button" />
+        </style>
+      </object>
+    </child>
+    <child>
+      <object class="GtkBox" id="playback_targets_host" />
+    </child>
+  </object>
+  <object class="GtkBox" id="view_switcher">
+    <property name="spacing">2</property>
+    <property name="valign">center</property>
+    <style>
+      <class name="fullscreen-player-view-switcher" />
+    </style>
+    <child>
+      <object class="GtkToggleButton" id="lyrics_tab">
+        <property name="icon-name">rufin-text-center-symbolic</property>
+        <property name="tooltip-text" translatable="yes">Lyrics</property>
+        <property name="focus-on-click">false</property>
+        <accessibility>
+          <property name="label" translatable="yes">Lyrics</property>
+        </accessibility>
+        <style>
+          <class name="flat" />
+        </style>
+      </object>
+    </child>
+    <child>
+      <object class="GtkToggleButton" id="queue_tab">
+        <property name="icon-name">rufin-queue-symbolic</property>
+        <property name="tooltip-text" translatable="yes">Queue</property>
+        <property name="focus-on-click">false</property>
+        <property name="active">true</property>
+        <accessibility>
+          <property name="label" translatable="yes">Queue</property>
+        </accessibility>
+        <style>
+          <class name="flat" />
+        </style>
+      </object>
+    </child>
+    <child>
+      <object class="GtkToggleButton" id="related_tab">
+        <property name="icon-name">rufin-compass-symbolic</property>
+        <property name="tooltip-text" translatable="yes">Related</property>
+        <property name="focus-on-click">false</property>
+        <accessibility>
+          <property name="label" translatable="yes">Related</property>
+        </accessibility>
+        <style>
+          <class name="flat" />
+        </style>
+      </object>
+    </child>
+    <child>
+      <object class="GtkToggleButton" id="equalizer_tab">
+        <property name="icon-name">rufin-sliders-vertical-symbolic</property>
+        <property name="tooltip-text" translatable="yes">Equalizer</property>
+        <property name="focus-on-click">false</property>
+        <accessibility>
+          <property name="label" translatable="yes">Equalizer</property>
+        </accessibility>
+        <style>
+          <class name="flat" />
+        </style>
+      </object>
+    </child>
+  </object>
+  <object class="GtkOverlay" id="experience">
+    <property name="hexpand">true</property>
+    <property name="vexpand">true</property>
+    <style>
+      <class name="fullscreen-player-experience" />
+    </style>
   </object>
   <object class="GtkOverlay" id="related_panel">
     <style>
@@ -382,10 +430,8 @@
                                   </object>
                                 </child>
                                 <child>
-                                  <object class="GtkFlowBox" id="meta">
-                                    <property name="column-spacing">4</property>
-                                    <property name="row-spacing">4</property>
-                                    <property name="selection-mode">none</property>
+                                  <object class="GtkBox" id="meta">
+                                    <property name="spacing">6</property>
                                     <property name="halign">start</property>
                                     <property name="valign">center</property>
                                     <style>

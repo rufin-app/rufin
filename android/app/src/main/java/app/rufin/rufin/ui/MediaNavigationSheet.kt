@@ -74,7 +74,7 @@ internal fun MediaNavigationSheet(metadata: AndroidPlayerMetadata?, player: Play
                 val artwork = rememberArtwork(link.artworkIdentity, player, pixels)
                 ListItem(headlineContent = { Text(link.title, maxLines = 2, overflow = TextOverflow.Ellipsis) },
                     supportingContent = { Text(translate(kind), style = MaterialTheme.typography.bodySmall) },
-                    leadingContent = { Artwork(artwork, Modifier.size(40.dp).clip(CoverShape)) },
+                    leadingContent = { Artwork(artwork, Modifier.size(40.dp)) },
                     modifier = Modifier.clickable { onDismiss(); onNavigate(link.route, link.title, resolved?.sourceId) })
             }
             resolved?.let { metadata -> metadata.sourceLink?.let { link -> item {
@@ -107,7 +107,7 @@ internal fun MediaNavigationPills(metadata: AndroidPlayerMetadata, player: Playe
 @Composable
 private fun MediaLinkPill(link: AndroidArtistLink, shape: Shape, player: PlayerConnection, onClick: () -> Unit) {
     val artwork = rememberArtwork(link.artworkIdentity, player, with(LocalDensity.current) { 28.dp.roundToPx() })
-    MediaPill(link.title, onClick) { Artwork(artwork, Modifier.size(28.dp).clip(shape)) }
+    MediaPill(link.title, onClick) { Artwork(artwork, Modifier.size(28.dp), shape = shape) }
 }
 
 @Composable

@@ -246,9 +246,38 @@
   inset: 0;
 }
 
-/* Show whole covers: wide and tall ones keep their shape inside the square. */
+/* Show whole covers: a cover's frame takes its picture's shape (--shape, which ui.js sets when
+   the picture loads) in the middle of the cover's square, up to twice as wide as tall or as tall
+   as wide; a picture past that shows whole inside that frame. */
 html.fit-covers :is(.cover img, .cover-quadrant img, .pin-cover img) {
   object-fit: contain;
+}
+
+/* A card's cover takes its controls with it. */
+html.fit-covers .cover-wrap:has(.cover > img) {
+  --hug: clamp(0.5, var(--shape, 1), 2);
+  width: calc(100% * min(1, var(--hug)));
+  margin: calc(50% * (1 - min(1, 1 / var(--hug)))) auto;
+}
+html.fit-covers .cover-wrap:has(.cover > img) .cover {
+  aspect-ratio: var(--hug);
+}
+
+/* Any other cover keeps its square, and its picture is the frame. */
+html.fit-covers :is(.cover, .pin-cover, #fullscreen-cover):not(.cover-wrap .cover, .cover-mosaic):has(> img) {
+  --hug: clamp(0.5, var(--shape, 1), 2);
+  overflow: visible;
+  background: none;
+  box-shadow: none;
+}
+html.fit-covers :is(.cover, .pin-cover, #fullscreen-cover):not(.cover-wrap .cover, .cover-mosaic) > img {
+  position: static;
+  width: calc(100% * min(1, var(--hug)));
+  height: auto;
+  aspect-ratio: var(--hug);
+  border-radius: inherit;
+  background: var(--surface);
+  box-shadow: var(--cover-shadow, none);
 }
 
 .album-card .cover {
@@ -1010,8 +1039,9 @@ html.grid-favorite-badges .cover-corner[aria-pressed="true"] {
 }
 
 .detail-cover .cover {
+  --cover-shadow: 0 18px 38px rgba(0, 0, 0, 0.28);
   width: 100%;
-  box-shadow: 0 18px 38px rgba(0, 0, 0, 0.28);
+  box-shadow: var(--cover-shadow);
 }
 
 /* The external sites, or a playlist's source, share one dark group in the band's corner. */

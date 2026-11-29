@@ -88,6 +88,10 @@ pub(super) const CHOICES: &[(&str, &str)] = &[
         "/fullscreen_current_lyrics_line_visible",
     ),
     ("fullscreen.visualizer", "/fullscreen_visualizer_visible"),
+    (
+        "fullscreen.lyrics_under_cover",
+        "/fullscreen_lyrics_under_cover",
+    ),
     ("library.use_sort_tags", "/use_sort_tags"),
     ("library.folder_albums", "/folder_albums"),
     ("library.fit_covers", "/fit_covers"),
@@ -318,6 +322,7 @@ const STATE: &[&str] = &[
     "/cached_lyrics_sources",
     "/downloads",
     "/equalizer",
+    "/fullscreen_pane",
     "/home_blocks_known",
     "/jellyfin_device_id",
     "/layout/preferred_left_sidebar_width",

@@ -177,19 +177,9 @@ internal fun LyricsSheets(player: PlayerConnection, tools: LyricsTools) {
     if (tools.offsetEntry) LyricsOffsetDialog(player) { tools.offsetEntry = false }
 }
 
-/** The sync mode's bar: Cancel, which puts the offset back, the mode's title, and Done. */
-@Composable
-internal fun LyricsSyncBar(player: PlayerConnection, tools: LyricsTools, modifier: Modifier = Modifier) {
-    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        PlayerIconButton("rufin-window-close-symbolic", "Cancel", { tools.cancel(player) })
-        Text(translate("Lyrics offset (ms)"), Modifier.weight(1f), textAlign = TextAlign.Center, maxLines = 1,
-            style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-        PlayerIconButton("rufin-object-select-symbolic", "Done", tools::done)
-    }
-}
-
-/** The sync mode's controls under the lines: the offset on a ruler, Reset and Save Lyrics. A positive offset
- *  shows the lines earlier, so Earlier is the ruler's rising end. */
+/** The sync mode's controls under the lines: Cancel, which puts the offset back, and Done beside the offset, the
+ *  offset on a ruler, Reset and Save Lyrics. A positive offset shows the lines earlier, so Earlier is the ruler's
+ *  rising end. */
 @Composable
 internal fun LyricsSyncDock(player: PlayerConnection, tools: LyricsTools, needle: Color, modifier: Modifier = Modifier) {
     val offset = player.lyricsOffset
@@ -199,13 +189,18 @@ internal fun LyricsSyncDock(player: PlayerConnection, tools: LyricsTools, needle
     Surface(modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(translate("Later"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                PlayerIconButton("rufin-window-close-symbolic", "Cancel", { tools.cancel(player) })
+                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                     Text(offsetText(offset), Modifier.clip(MaterialTheme.shapes.small).clickable(onClickLabel = translate("Lyrics offset (ms)")) { tools.offsetEntry = true }
                         .padding(horizontal = 10.dp), style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"), fontWeight = FontWeight.Bold)
-                    Text(translate(if (tools.picked) "Set from the line you picked" else "Drag the ruler, or pick a line as it starts"),
-                        style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
                 }
+                PlayerIconButton("rufin-object-select-symbolic", "Done", tools::done)
+            }
+            Row(verticalAlignment = Alignment.Bottom) {
+                Text(translate("Later"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(translate(if (tools.picked) "Set from the line you picked" else "Drag the ruler, or pick a line as it starts"),
+                    Modifier.weight(1f).padding(horizontal = 8.dp), style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
                 Text(translate("Earlier"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             OffsetRuler(offset, needle) { tools.picked = false; player.lyricsOffset = it }

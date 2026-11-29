@@ -503,7 +503,7 @@ impl RadioRoute {
         cover.area.add_css_class("station-cover");
         cover.area.add_css_class("detail-showcase-cover");
         cover.set_animated(true);
-        on_air_cover.append(&cover.area);
+        on_air_cover.append(&cover.widget());
         let stops = Rc::new(Cell::new(OnAirHeader::no_colours()));
         let painted = Rc::clone(&stops);
         band.set_draw_func(move |_, cairo, width, height| {
@@ -951,7 +951,7 @@ impl RadioRoute {
         let view = StationCardView::new();
         let imp = view.imp();
         imp.cover.append(
-            &station_cover(shell, station.artwork_binding.as_deref(), CARD_COVER_SIZE).area,
+            &station_cover(shell, station.artwork_binding.as_deref(), CARD_COVER_SIZE).widget(),
         );
         imp.name.set_text(&station.name);
         let genres = station.genres.join(", ");
@@ -1225,8 +1225,8 @@ impl AddStation {
                 station.artwork_binding.as_deref(),
                 RESULT_COVER_SIZE,
             );
-            cover.area.set_valign(gtk::Align::Center);
-            row.add_prefix(&cover.area);
+            cover.widget().set_valign(gtk::Align::Center);
+            row.add_prefix(&cover.widget());
             if station.added {
                 row.add_suffix(&added_mark());
             } else {
@@ -1344,8 +1344,8 @@ fn present_add_dialog(shell: &Rc<Shell>, saved_on: Option<String>) {
     )));
     crate::widgets::controls::configure_search_entry(&entry);
     let cover = station_cover(shell, None, RESULT_COVER_SIZE);
-    cover.area.set_valign(gtk::Align::Center);
-    stream.add_prefix(&cover.area);
+    cover.widget().set_valign(gtk::Align::Center);
+    stream.add_prefix(&cover.widget());
     if let Some(server) = &saved_on {
         saved.set_text(&tr_with(
             "Stations are saved on {saved_on}.",

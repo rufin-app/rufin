@@ -699,17 +699,11 @@ impl Catalog {
         )
     }
 
-    pub async fn write_artwork_preview(
-        &self,
-        family: &str,
-        hash: &str,
-        refresh: bool,
-    ) -> LibraryResult<()> {
+    pub async fn write_artwork_preview(&self, family: &str, hash: &str) -> LibraryResult<()> {
         let mut write = self.write().await?;
-        sqlx::query("INSERT INTO artwork_previews(family,hash) VALUES(?1,?2) ON CONFLICT(family) DO UPDATE SET hash=excluded.hash WHERE ?3 AND hash IS NOT excluded.hash")
+        sqlx::query("INSERT INTO artwork_previews(family,hash) VALUES(?1,?2) ON CONFLICT(family) DO UPDATE SET hash=excluded.hash WHERE hash IS NOT excluded.hash")
             .bind(family)
             .bind(hash)
-            .bind(refresh)
             .execute(write.connection().await?)
             .await?;
         write.commit().await?;

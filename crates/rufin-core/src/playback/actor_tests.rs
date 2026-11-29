@@ -306,8 +306,8 @@ async fn runtime_queue_edits_publish_restorable_bounded_snapshots() {
     replace_queue(&owner, "first", 150);
     let restored = published_queue_snapshot(&mut updates, &owner).await;
     assert_eq!(restored.entries.len(), 150);
-    // A restore reads now playing; the shown window is read when playback shows it.
-    assert_eq!(restored.rows.len(), 1);
+    // A restore reads the window the queue shows.
+    assert_eq!(restored.rows.len(), library::QUEUE_CONTEXT_LIMIT);
 
     replace_queue(&owner, "replacement", 3);
     let restored = published_queue_snapshot(&mut updates, &owner).await;

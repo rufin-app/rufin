@@ -17,7 +17,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.Constraints
+import kotlin.math.roundToInt
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
@@ -199,13 +204,40 @@ internal fun playerArtwork(image: AndroidArtwork): PlayerArtwork {
 
 internal val CoverShape = RoundedCornerShape(8.dp)
 
+/** The widest and the tallest a cover's frame gets; a cover past it shows whole inside that frame. */
+private const val SHAPE_LIMIT = 2f
+
+/** Shown whole, a cover's frame takes its picture's shape in the middle of the square the cover has: what
+ *  follows this (the frame's shadow, its clip, what is drawn over it) takes that shape with it. */
 @Composable
-internal fun Artwork(cover: Cover, modifier: Modifier = Modifier, description: String? = null) {
+internal fun Modifier.hugging(cover: Cover): Modifier {
+    val bitmap = cover.image?.bitmap
+    if (!LocalFitCovers.current || bitmap == null || bitmap.width == bitmap.height) return this
+    val shape = (bitmap.width.toFloat() / bitmap.height).coerceIn(1f / SHAPE_LIMIT, SHAPE_LIMIT)
+    return layout { measurable, constraints ->
+        if (!constraints.hasBoundedWidth || !constraints.hasBoundedHeight) {
+            val placeable = measurable.measure(constraints)
+            return@layout layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+        }
+        val (width, height) = constraints.maxWidth to constraints.maxHeight
+        val wide = width > height * shape
+        val frameWidth = if (wide) (height * shape).roundToInt() else width
+        val frameHeight = if (wide) height else (width / shape).roundToInt()
+        val placeable = measurable.measure(Constraints.fixed(frameWidth.coerceAtLeast(1), frameHeight.coerceAtLeast(1)))
+        layout(width, height) { placeable.place((width - placeable.width) / 2, (height - placeable.height) / 2) }
+    }
+}
+
+/** A cover in its frame, [shape]; a mosaic's quarter has none and fills its square. */
+@Composable
+internal fun Artwork(cover: Cover, modifier: Modifier = Modifier, description: String? = null, shape: Shape? = CoverShape) {
     val artwork = cover.image
     val frame = rememberCoverFrame(cover.plays)
     val opacity = animateFloatAsState(if (artwork == null) 0f else 1f,
         tween(if (LocalReduceMotion.current) 0 else 160), label = "artworkOpacity").value
-    Box(modifier.background(artwork?.color ?: MaterialTheme.colorScheme.surfaceContainerHighest), contentAlignment = Alignment.Center) {
+    val backdrop = artwork?.color ?: MaterialTheme.colorScheme.surfaceContainerHighest
+    val framed = if (shape == null) modifier else modifier.hugging(cover).clip(shape)
+    Box(framed.background(backdrop), contentAlignment = Alignment.Center) {
         if (artwork == null && cover.missing) FallbackCover(Modifier.fillMaxSize())
         if (artwork != null) {
             Image(frame ?: artwork.bitmap.asImageBitmap(), description, Modifier.fillMaxSize().graphicsLayer { alpha = opacity },

@@ -247,15 +247,35 @@ fn connect_startup_configuration(app: &adw::Application, options: Rc<RefCell<App
                 None => None,
             },
         );
-        let Some(layout) = layout else {
-            return;
-        };
         let Some(settings) = gtk::Settings::default() else {
-            error!("could not apply the requested GTK window control layout");
+            error!("could not apply the GTK settings");
             return;
         };
-        settings.set_gtk_decoration_layout(Some(layout));
+        if cfg!(target_os = "macos") {
+            use_desktop_text_resolution(&settings);
+        }
+        if let Some(layout) = layout {
+            settings.set_gtk_decoration_layout(Some(layout));
+        }
     });
+}
+
+/// GTK on macOS counts a point as one pixel (72 DPI). The stylesheet's point sizes and
+/// libadwaita's text-scaled lengths are made for 96 DPI, so there they came out a quarter smaller
+/// than on Linux and Windows. The system font keeps its size in pixels.
+fn use_desktop_text_resolution(settings: &gtk::Settings) {
+    const DESKTOP_DPI: i32 = 96 * 1024;
+    let dpi = settings.gtk_xft_dpi();
+    if dpi <= 0 || dpi == DESKTOP_DPI {
+        return;
+    }
+    if let Some(name) = settings.gtk_font_name() {
+        let mut font = gtk::pango::FontDescription::from_string(&name);
+        let size = i64::from(font.size()) * i64::from(dpi) / i64::from(DESKTOP_DPI);
+        font.set_size(size as i32);
+        settings.set_gtk_font_name(Some(&font.to_string()));
+    }
+    settings.set_gtk_xft_dpi(DESKTOP_DPI);
 }
 
 pub(crate) fn present_window(window: &impl IsA<gtk::Window>) {
@@ -267,23 +287,17 @@ pub(crate) fn present_window(window: &impl IsA<gtk::Window>) {
     }
 }
 
+/// The window on every desktop. On macOS the header shows the system's own window buttons.
 pub(crate) fn application_window(
     app: &adw::Application,
     title: &str,
     default_width: i32,
     default_height: i32,
     content: &gtk::Box,
-    titlebar: &gtk::Widget,
     header: &gtk::HeaderBar,
     preview: Option<WindowBarPreview>,
 ) -> gtk::ApplicationWindow {
-    if let Some(platform) = platform_window_bar(preview) {
-        content.remove(titlebar);
-        let window = gtk_application_window(app, title, default_width, default_height, content);
-        header.set_use_native_controls(platform == WindowBarPreview::Macos && preview.is_none());
-        window.set_titlebar(Some(titlebar));
-        return window;
-    }
+    header.set_use_native_controls(cfg!(target_os = "macos") && preview.is_none());
     adw::ApplicationWindow::builder()
         .application(app)
         .title(title)
@@ -298,40 +312,6 @@ pub(crate) fn application_window(
         .upcast()
 }
 
-pub(crate) fn platform_window_bar(preview: Option<WindowBarPreview>) -> Option<WindowBarPreview> {
-    preview.or({
-        #[cfg(target_os = "macos")]
-        {
-            Some(WindowBarPreview::Macos)
-        }
-        #[cfg(target_os = "windows")]
-        {
-            Some(WindowBarPreview::Windows)
-        }
-        #[cfg(not(any(target_os = "macos", target_os = "windows")))]
-        {
-            None
-        }
-    })
-}
-
-fn gtk_application_window(
-    app: &adw::Application,
-    title: &str,
-    default_width: i32,
-    default_height: i32,
-    content: &impl IsA<gtk::Widget>,
-) -> gtk::ApplicationWindow {
-    let window = gtk::ApplicationWindow::builder()
-        .application(app)
-        .title(title)
-        .default_width(default_width)
-        .default_height(default_height)
-        .build();
-    window.set_child(Some(content));
-    window
-}
-
 fn present_startup_error(app: &adw::Application, error: &str, preview: Option<WindowBarPreview>) {
     let resource = "application/startup_error.ui";
     let builder = crate::ui_resource::builder(resource);
@@ -343,16 +323,7 @@ fn present_startup_error(app: &adw::Application, error: &str, preview: Option<Wi
     status.set_icon_name(Some(STABLE_APP_ID));
     status.set_title(DISPLAY_NAME);
     status.set_description(Some(error));
-    let window = application_window(
-        app,
-        DISPLAY_NAME,
-        480,
-        320,
-        &content,
-        header.upcast_ref(),
-        &header,
-        preview,
-    );
+    let window = application_window(app, DISPLAY_NAME, 480, 320, &content, &header, preview);
     present_window(&window);
 }
 

@@ -651,7 +651,10 @@ impl Sequence {
         self.persist_membership();
     }
     fn window_range(&self) -> Range<usize> {
-        let start = self.selected_index.unwrap_or(0).saturating_sub(10);
+        let start = self
+            .selected_index
+            .unwrap_or(0)
+            .saturating_sub(library::QUEUE_CONTEXT_LEAD);
         start..(start + library::QUEUE_CONTEXT_LIMIT).min(self.total())
     }
     fn trim_rows(&mut self) {

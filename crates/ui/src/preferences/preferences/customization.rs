@@ -109,6 +109,7 @@ pub(super) fn page(shell: &Rc<Shell>) -> gtk::Widget {
         combine_panels_row: adw::SwitchRow,
         fullscreen_lyrics: adw::SwitchRow,
         fullscreen_visualizer: adw::SwitchRow,
+        fullscreen_lyrics_under: adw::SwitchRow,
         dynamic_background: adw::SwitchRow,
         background_image: adw::SwitchRow,
         menu_preview: gtk::Box,
@@ -287,12 +288,15 @@ pub(super) fn page(shell: &Rc<Shell>) -> gtk::Widget {
             image_row.set_sensitive(row.is_active());
         }
     });
-    let fullscreen_fields: [(adw::SwitchRow, fn(&mut Settings) -> &mut bool); 4] = [
+    let fullscreen_fields: [(adw::SwitchRow, fn(&mut Settings) -> &mut bool); 5] = [
         (fullscreen_lyrics, |settings| {
             &mut settings.player_display.fullscreen_lyrics_visible
         }),
         (fullscreen_visualizer, |settings| {
             &mut settings.player_display.fullscreen_visualizer_visible
+        }),
+        (fullscreen_lyrics_under, |settings| {
+            &mut settings.player_display.fullscreen_lyrics_under_cover
         }),
         (dynamic_background, |settings| {
             &mut settings.player_display.fullscreen_dynamic_background

@@ -7,7 +7,8 @@ use std::rc::Rc;
 impl Shell {
     pub(crate) fn present_full_artwork(self: &Rc<Self>, candidates: ArtworkBinding) {
         let size = full_artwork_size(self.chrome.window.width(), self.chrome.window.height());
-        let tile = ArtworkTile::new_sized(size, size);
+        let tile = ArtworkTile::new(size);
+        tile.area.add_css_class("full-artwork-cover");
         let cover = tile.widget();
         self.artwork
             .bind_playback_artwork_tile(&tile, candidates, size);
@@ -29,6 +30,7 @@ impl Shell {
         let group = self
             .artwork
             .cover_group_projection_for_artwork(&bindings, size, size, true);
+        group.add_css_class("full-artwork-cover");
         let cover = group.widget();
         let artwork = Rc::downgrade(&self.artwork);
         self.present_artwork_overlay(&cover, move || {
@@ -39,7 +41,6 @@ impl Shell {
     }
 
     fn present_artwork_overlay(&self, cover: &gtk::Widget, clear: impl Fn() + 'static) {
-        cover.add_css_class("full-artwork-cover");
         cover.set_halign(gtk::Align::Center);
         cover.set_valign(gtk::Align::Center);
 

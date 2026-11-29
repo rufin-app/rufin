@@ -54,6 +54,8 @@ pub(crate) struct NavigationState {
     /// The committed changes the pins' rows show.
     pin_changes: rufin_core::shown::ShownChanges,
     pub(super) pin_cancellation: RefCell<Option<library::ReadCancellation>>,
+    /// The music folder the pins read under way counts in.
+    pin_folder: RefCell<Option<library::FolderKey>>,
 }
 
 impl NavigationState {
@@ -66,18 +68,149 @@ impl NavigationState {
             pin_items: RefCell::new(Vec::new()),
             pin_changes: Default::default(),
             pin_cancellation: RefCell::new(None),
+            pin_folder: RefCell::new(None),
         }
     }
 }
 
 pub(crate) struct NavigationWidgets {
-    pub(super) sidebar_modes: gtk::Stack,
+    pub(super) sidebar_modes: gtk::Overlay,
     pub(super) split_view: adw::OverlaySplitView,
     pub(super) left_resize_handle: gtk::Box,
     pub(super) normal_nav_panel: gtk::Box,
+    /// The full sidebar's entries, which keep their width while the sidebar moves.
+    pub(super) normal_nav: gtk::Box,
     pub(super) normal_nav_routes: adw::Sidebar,
     pub(super) normal_nav_pins: gtk::Box,
+    pub(super) compact_nav_slot: gtk::Box,
     pub(super) compact_nav: gtk::Box,
+    /// Whether the sidebar is the rail rather than the full list.
+    pub(super) rail_shown: Cell<bool>,
+    /// Carries the icons and saved covers between the rail and the full list.
+    pub(super) morph: super::sidebar_morph::SidebarMorph,
+}
+
+/// The first widget of type `T` in `root`, itself included.
+fn first_of<T: IsA<gtk::Widget>>(root: &gtk::Widget) -> Option<T> {
+    if let Some(found) = root.downcast_ref::<T>() {
+        return Some(found.clone());
+    }
+    let mut child = root.first_child();
+    while let Some(widget) = child {
+        if let Some(found) = first_of::<T>(&widget) {
+            return Some(found);
+        }
+        child = widget.next_sibling();
+    }
+    None
+}
+
+/// Every widget in `root` that `keep` takes, in order; what it takes is not looked into.
+fn all_of(root: &gtk::Widget, keep: &dyn Fn(&gtk::Widget) -> bool, found: &mut Vec<gtk::Widget>) {
+    if keep(root) {
+        found.push(root.clone());
+        return;
+    }
+    let mut child = root.first_child();
+    while let Some(widget) = child {
+        all_of(&widget, keep, found);
+        child = widget.next_sibling();
+    }
+}
+
+/// Whether `widget` is the page its stacks show, up to `root`.
+fn shown_in(widget: &gtk::Widget, root: &gtk::Widget) -> bool {
+    let mut at = Some(widget.clone());
+    while let Some(widget) = at.filter(|widget| widget != root) {
+        if !widget.is_child_visible() || !widget.is_visible() {
+            return false;
+        }
+        at = widget.parent();
+    }
+    true
+}
+
+/// What travels when the sidebar moves between the rail and the full list: each entry's icon
+/// and each saved cover, as the shape it leaves shows it (`to_list` when that is the rail).
+/// None where the two do not hold the same entries.
+pub(super) fn sidebar_travellers(
+    shell: &Shell,
+    to_list: bool,
+) -> Vec<super::sidebar_morph::Traveller> {
+    use super::sidebar_morph::{Carried, Traveller};
+    let view = &shell.navigation_view;
+    let mut rail = Vec::new();
+    let mut child = view.compact_nav.first_child();
+    while let Some(widget) = child {
+        child = widget.next_sibling();
+        rail.push(widget);
+    }
+    let mut icons = Vec::new();
+    all_of(
+        view.normal_nav_routes.upcast_ref(),
+        &|widget| widget.is::<gtk::Image>(),
+        &mut icons,
+    );
+    if icons.len() > rail.len() {
+        return Vec::new();
+    }
+    let theme = gtk::IconTheme::for_display(&view.morph.display());
+    let mut travellers = icons
+        .iter()
+        .zip(&rail)
+        .filter_map(|(list, button)| {
+            let name = list.downcast_ref::<gtk::Image>()?.icon_name()?;
+            let icon = theme.lookup_icon(
+                &name,
+                &[],
+                COMPACT_NAV_ICON_SIZE,
+                view.morph.scale_factor(),
+                view.morph.direction(),
+                gtk::IconLookupFlags::FORCE_SYMBOLIC,
+            );
+            Some(Traveller {
+                carried: Carried::Icon(icon),
+                rail: first_of::<gtk::Image>(button)?.upcast(),
+                list: list.clone(),
+            })
+        })
+        .collect::<Vec<_>>();
+    // A saved cover travels as it is drawn, a mosaic as its four pictures.
+    let (rail_root, list_root) = (
+        view.compact_nav.clone().upcast::<gtk::Widget>(),
+        view.normal_nav_pins.clone().upcast::<gtk::Widget>(),
+    );
+    let (mut rail_covers, mut list_covers) = (Vec::new(), Vec::new());
+    for widget in rail.iter().skip(icons.len()) {
+        all_of(
+            widget,
+            &|widget| widget.has_css_class("cover-tile") && shown_in(widget, &rail_root),
+            &mut rail_covers,
+        );
+    }
+    all_of(
+        &list_root,
+        &|widget| widget.has_css_class("cover-tile") && shown_in(widget, &list_root),
+        &mut list_covers,
+    );
+    if rail_covers.len() == list_covers.len() {
+        travellers.extend(
+            rail_covers
+                .into_iter()
+                .zip(list_covers)
+                .map(|(rail, list)| {
+                    let leaves = if to_list { &rail } else { &list };
+                    Traveller {
+                        carried: Carried::Picture(
+                            gtk::WidgetPaintable::new(Some(leaves)).current_image(),
+                        ),
+                        rail,
+                        list,
+                    }
+                }),
+        );
+    }
+    travellers
 }
 
 pub(super) fn build_normal_navigation(shell: &Rc<Shell>) {
@@ -451,7 +584,7 @@ fn style_primary_menu(popover: &gtk::PopoverMenu) {
     replace_native_menu_checkmarks(popover);
 }
 
-fn replace_primary_menu_model(menu: &gio::Menu, shell: &Rc<Shell>) {
+pub(super) fn replace_primary_menu_model(menu: &gio::Menu, shell: &Rc<Shell>) {
     menu.remove_all();
 
     let preferences = gio::Menu::new();
@@ -673,8 +806,9 @@ impl SidebarPinItem {
                 let tile =
                     crate::library::station_cover(shell, station.artwork_binding.as_deref(), size);
                 tile.set_animated(true);
-                tile.area.set_valign(gtk::Align::Center);
-                tile.area.upcast()
+                let cover = tile.widget();
+                cover.set_valign(gtk::Align::Center);
+                cover
             }
         }
     }
@@ -770,6 +904,7 @@ pub(crate) fn request_sidebar_pins(shell: &Rc<Shell>) {
     if pins.is_empty() {
         shell.navigation.pin_items.borrow_mut().clear();
         reconcile_sidebar_pin_widgets(shell, &[]);
+        shell.launch_restored(Some(super::startup::Restored::Pins));
         return;
     }
 
@@ -778,6 +913,7 @@ pub(crate) fn request_sidebar_pins(shell: &Rc<Shell>) {
         .navigation
         .pin_cancellation
         .replace(Some(cancellation.clone()));
+    shell.navigation.pin_folder.replace(pin_folder(shell));
     let source = shell.products.source.clone();
     let task = shell
         .products
@@ -797,6 +933,7 @@ pub(crate) fn request_sidebar_pins(shell: &Rc<Shell>) {
         let Some(rows) = result else {
             current.navigation.pin_identity.borrow_mut().take();
             warn!("failed to load sidebar Pins");
+            current.launch_restored(Some(super::startup::Restored::Pins));
             return;
         };
         let mut indexed = rows
@@ -816,6 +953,7 @@ pub(crate) fn request_sidebar_pins(shell: &Rc<Shell>) {
             reconcile_sidebar_pin_widgets(&current, &items);
             current.navigation.pin_items.replace(items);
         }
+        current.launch_restored(Some(super::startup::Restored::Pins));
     });
 }
 
@@ -840,9 +978,33 @@ pub(crate) fn show_pin_changes(shell: &Shell, changed: &rufin_core::source::feed
     }
 }
 
+/// The music folder a pins read started now counts in.
+fn pin_folder(shell: &Shell) -> Option<library::FolderKey> {
+    (shell.products.source.selected_library()).and_then(|selected| selected.music_folder_key)
+}
+
 pub(crate) fn refresh_sidebar_pins(shell: &Rc<Shell>) {
     shell.navigation.pin_identity.borrow_mut().take();
     request_sidebar_pins(shell);
+}
+
+/// Whether the pins read under way already reads what `changed` says. At a launch the feed
+/// says the Catalog loaded and the saved library was selected just after the pins were asked
+/// for: that read waits for the Catalog and counts in the same music folder, so nothing is
+/// read again for either.
+pub(crate) fn pins_read_covers(
+    shell: &Shell,
+    changed: &rufin_core::source::feed::Changed,
+    first_pass: bool,
+) -> bool {
+    use rufin_core::source::feed::Changed;
+    let scope_alone = Changed {
+        scope: true,
+        ..Changed::default()
+    };
+    shell.navigation.pin_cancellation.borrow().is_some()
+        && *shell.navigation.pin_folder.borrow() == pin_folder(shell)
+        && (first_pass || *changed == scope_alone)
 }
 
 fn sidebar_pin_items(shell: &Shell) -> Vec<SidebarPinItem> {

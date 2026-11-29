@@ -155,6 +155,10 @@ impl ApplicationAppearance {
                     crate::widgets::cover_controls::GRID_STAR_RATINGS_CLASS,
                     settings.application.grid_star_ratings,
                 ),
+                (
+                    crate::widgets::cover_controls::FIT_COVERS_CLASS,
+                    settings.application.fit_covers,
+                ),
             ] {
                 if on {
                     gtk::prelude::WidgetExt::add_css_class(&window, class);

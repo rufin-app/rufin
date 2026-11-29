@@ -313,6 +313,11 @@
                       </object>
                     </child>
                     <child>
+                      <object class="AdwSwitchRow" id="fullscreen_lyrics_under">
+                        <property name="title" translatable="yes">Lyrics and visualizer under the cover</property>
+                      </object>
+                    </child>
+                    <child>
                       <object class="AdwSwitchRow" id="dynamic_background">
                         <property name="title" translatable="yes">Dynamic background</property>
                       </object>

@@ -256,6 +256,19 @@ fn row_menu(shell: &Shell, row: &Row) -> Menu {
 }
 
 #[allow(clippy::too_many_arguments)]
+/// What `row`'s menu offers, as rows for a surface that lists them itself.
+pub(crate) fn row_actions(
+    target: &gtk::Widget,
+    shell: &Rc<Shell>,
+    row: &Row,
+) -> Vec<(String, Option<String>, Rc<dyn Fn()>)> {
+    let menu = row_menu(shell, row);
+    let playback = PlayTarget::of_row(row);
+    row_surface(target, shell, row, playback, &menu, None, None, Place::List)
+        .map(ContextMenuSurface::into_rows)
+        .unwrap_or_default()
+}
+
 fn present_row_surface(
     target: &gtk::Widget,
     shell: &Rc<Shell>,
@@ -565,26 +578,37 @@ pub fn place_queue_selection(
 }
 
 /// The Go to submenu of what `row` links to, with the actions that open them.
-fn append_go_to(surface: &ContextMenuSurface, shell: &Rc<Shell>, row: &Row) {
-    let submenu = gtk::gio::Menu::new();
-    for target in rufin_core::menu::go_to(&shell.products.source, row) {
-        let item = match target {
+/// Where Go to on `row` leads, as a label, an icon and what opens it.
+pub(crate) fn go_to_entries(
+    shell: &Rc<Shell>,
+    row: &Row,
+) -> Vec<(String, &'static str, Rc<dyn Fn()>)> {
+    rufin_core::menu::go_to(&shell.products.source, row)
+        .into_iter()
+        .map(|target| match target {
             GoTo::Artist(name, route) => {
-                let label = localization::tr_with("Go to {artist}", &[("artist", &name)]);
                 let shell = Rc::clone(shell);
-                surface.item(&label, ARTIST_ICON, move || shell.open_route(route.clone()))
+                let open: Rc<dyn Fn()> = Rc::new(move || shell.open_route(route.clone()));
+                (
+                    localization::tr_with("Go to {artist}", &[("artist", &name)]),
+                    ARTIST_ICON,
+                    open,
+                )
             }
             GoTo::Album(route) => {
                 let shell = Rc::clone(shell);
-                surface.item(
-                    &localization::tr(msgid("Go to Album")),
-                    ALBUM_ICON,
-                    move || shell.open_route(route.clone()),
-                )
+                let open: Rc<dyn Fn()> = Rc::new(move || shell.open_route(route.clone()));
+                (localization::tr(msgid("Go to Album")), ALBUM_ICON, open)
             }
-            GoTo::Source(link) => source_item(surface, shell, row, link),
-        };
-        submenu.append_item(&item);
+            GoTo::Source(link) => source_entry(shell, row, link),
+        })
+        .collect()
+}
+
+fn append_go_to(surface: &ContextMenuSurface, shell: &Rc<Shell>, row: &Row) {
+    let submenu = gtk::gio::Menu::new();
+    for (label, icon, open) in go_to_entries(shell, row) {
+        submenu.append_item(&surface.item(&label, icon, move || open()));
     }
     surface.append_configurable_submenu(
         ContextMenuItem::GoTo,
@@ -680,30 +704,22 @@ fn copy_share_link(shell: &Rc<Shell>, target: ShareTarget, options: ShareOptions
 }
 
 /// The item that opens `row`'s page on its server, or its folder.
-fn source_item(
-    surface: &ContextMenuSurface,
+fn source_entry(
     shell: &Rc<Shell>,
     row: &Row,
     link: rufin_core::detail_links::DetailLink,
-) -> gtk::gio::MenuItem {
+) -> (String, &'static str, Rc<dyn Fn()>) {
     let (media_uri, album_artist) = match row {
         Row::Track(track) | Row::AlbumTrack { track, .. } => (&track.media_uri, false),
         Row::Album(album) | Row::AlbumHeading(album) => (&album.media_uri, false),
         Row::Artist(artist) => (&artist.media_uri, artist.album_artist),
         _ => unreachable!("Go to leads to a source only from tracks, albums and artists"),
     };
-    let window = surface
-        .popover()
-        .root()
-        .and_downcast::<gtk::ApplicationWindow>()
-        .map(|window| window.downgrade());
     let shell = Rc::clone(shell);
     let media_uri = media_uri.clone();
     let (title, icon_name) = (localization::tr(link.title), link.icon_name);
-    surface.item(&title, icon_name, move || {
-        let Some(window) = window.as_ref().and_then(glib::WeakRef::upgrade) else {
-            return;
-        };
+    let open: Rc<dyn Fn()> = Rc::new(move || {
+        let window = shell.chrome.window.clone();
         let source = shell.products.source.clone();
         let media_uri = media_uri.clone();
         let url = link.url.clone();
@@ -729,7 +745,8 @@ fn source_item(
                 feedback.show_feedback_toast(error);
             }
         });
-    })
+    });
+    (title, icon_name, open)
 }
 
 /// A playlist's Export, Edit, Add current, folder, Remove unavailable tracks and Delete

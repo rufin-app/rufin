@@ -1,5 +1,9 @@
 package app.rufin.rufin.browse
 
+import app.rufin.rufin.ui.travellingCover
+import app.rufin.rufin.ui.coverPlace
+import app.rufin.rufin.ui.hugging
+
 import androidx.compose.ui.unit.toSize
 
 import androidx.compose.ui.geometry.Size
@@ -166,7 +170,7 @@ internal fun BrowseContent(
                     BrowseLoadFooter(append, items::retry)
                 }
             }
-            BrowseLoadOverlay(refresh, items.itemCount, items::retry, filtered, onResetFilters, emptyIcon)
+            BrowseLoadOverlay(refresh, items.itemCount, items::retry, filtered, onResetFilters, emptyIcon, app.rufin.rufin.ui.PageShape.Grid)
             if (indexed) BrowseFastScroll(letters, labels, state.firstVisibleItemIndex,
                 Modifier.align(Alignment.CenterEnd)) { letter -> scope.launch {
                     val position = labels.firstOrNull { it.title == letter }?.index ?: onLetterPosition(letter)
@@ -203,7 +207,7 @@ internal fun BrowseContent(
                 if (append is LoadState.Loading || append is LoadState.Error) item { BrowseLoadFooter(append, items::retry) }
             }
             }
-            BrowseLoadOverlay(refresh, items.itemCount, items::retry, filtered, onResetFilters, emptyIcon)
+            BrowseLoadOverlay(refresh, items.itemCount, items::retry, filtered, onResetFilters, emptyIcon, app.rufin.rufin.ui.PageShape.Rows)
             if (indexed) BrowseFastScroll(letters, labels, state.firstVisibleItemIndex,
                 Modifier.align(Alignment.CenterEnd)) { letter -> scope.launch {
                     val position = labels.firstOrNull { it.title == letter }?.index ?: onLetterPosition(letter)
@@ -233,16 +237,14 @@ private fun BrowseLoadFooter(state: LoadState, retry: () -> Unit) {
 
 @Composable
 private fun BoxScope.BrowseLoadOverlay(refresh: LoadState, count: Int, retry: () -> Unit,
-    filtered: Boolean, resetFilters: () -> Unit, emptyIcon: String?,
+    filtered: Boolean, resetFilters: () -> Unit, emptyIcon: String?, shape: app.rufin.rufin.ui.PageShape,
 ) {
     if (refresh is LoadState.Error) {
         Surface(Modifier.align(if (count == 0) Alignment.Center else Alignment.TopCenter).fillMaxWidth(),
             color = MaterialTheme.colorScheme.surface) { BrowseLoadFooter(refresh, retry) }
     } else if (count == 0) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            if (refresh is LoadState.Loading) CircularProgressIndicator(Modifier.semantics { contentDescription = translate("Loading...") })
-            else BrowseEmptyState(filtered, emptyIcon, resetFilters)
-        }
+        if (refresh is LoadState.Loading) app.rufin.rufin.ui.PageLoading(shape = shape)
+        else Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { BrowseEmptyState(filtered, emptyIcon, resetFilters) }
     }
 }
 
@@ -482,7 +484,7 @@ private fun PaneRow(item: BrowseItem, player: PlayerConnection, onActivate: (Bro
     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp).height(52.dp).pickedRow(item)
         .combinedClickable(onClick = { onActivate(item) }, onLongClick = { onMenu(shown) }).padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        BrowseCover(item, artwork, Modifier.size(40.dp).clip(CoverShape))
+        BrowseCover(item, artwork, Modifier.size(40.dp))
         Column(Modifier.weight(1f)) {
             BrowseTitle(shown, maxLines = 1, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), player = player)
             app.rufin.rufin.ui.DownloadedLine(item) {
@@ -504,7 +506,7 @@ private fun HomeRow(item: BrowseItem, player: PlayerConnection, onClick: (Browse
     Row(Modifier.fillMaxWidth().height(cover + 16.dp).clip(RoundedCornerShape(8.dp)).focusRing(RoundedCornerShape(8.dp))
         .combinedClickable(onClick = { onClick(shown) }, onLongClick = { onMenu(shown) }),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        BrowseCover(item, artwork, Modifier.size(cover).clip(CoverShape))
+        BrowseCover(item, artwork, Modifier.size(cover))
         Column(Modifier.weight(1f)) {
             BrowseTitle(shown, maxLines = 1, style = MaterialTheme.typography.bodyLarge, player = player)
             if (line.isNotBlank()) Text(line, maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -597,9 +599,9 @@ private fun HomeBandPage(item: BrowseItem, player: PlayerConnection, onMenu: (Br
                 ShowcaseRound("rufin-heart-outline-symbolic", "Favorite", { onFavorite(projected) }, favorite = projected.row.favorite)
             }
         }
-        BrowseCover(item, artwork, Modifier.padding(start = 16.dp, top = bar + 24.dp, bottom = 16.dp).size(cover)
-            .shadow(14.dp, CoverShape, ambientColor = Color.Black.copy(alpha = .4f), spotColor = Color.Black.copy(alpha = .4f)).clip(CoverShape)
-            .combinedClickable(onClick = { onMenu(projected) }, onLongClick = { onMenu(projected) }))
+        BrowseCover(item, artwork, Modifier.padding(start = 16.dp, top = bar + 24.dp, bottom = 16.dp).size(cover),
+            Modifier.shadow(14.dp, CoverShape, ambientColor = Color.Black.copy(alpha = .4f), spotColor = Color.Black.copy(alpha = .4f))
+                .combinedClickable(onClick = { onMenu(projected) }, onLongClick = { onMenu(projected) }))
     }
 }
 
@@ -788,11 +790,16 @@ private fun rememberBrowseArtwork(item: BrowseItem, player: PlayerConnection, si
     return rememberArtwork(item.row.artworkIdentity, player, pixels, animated)
 }
 
+/** A row's cover in the square [modifier] gives it. [frame] is what the page puts on the cover itself (a shadow,
+ *  a press), which takes the cover's shape with it. */
 @Composable
-private fun BrowseCover(item: BrowseItem, artwork: Cover, modifier: Modifier) {
-    Box(modifier.clip(CoverShape).background(MaterialTheme.colorScheme.surfaceContainerHighest), contentAlignment = Alignment.Center) {
-        if (artwork.missing && artwork.image == null && item.row.isFolder) RufinIcon("rufin-folders-symbolic", null, Modifier.size(24.dp))
-        else Artwork(artwork, Modifier.fillMaxSize())
+private fun BrowseCover(item: BrowseItem, artwork: Cover, modifier: Modifier, frame: Modifier = Modifier) {
+    val travels = item.row.route.takeIf { app.rufin.rufin.ui.LocalCoverTravel.current?.opened == item.tile() }
+    Box(modifier.hugging(artwork).coverPlace(item.tile()).travellingCover(travels).then(frame), contentAlignment = Alignment.Center) {
+        if (artwork.missing && artwork.image == null && item.row.isFolder) Box(Modifier.fillMaxSize().clip(CoverShape)
+            .background(MaterialTheme.colorScheme.surfaceContainerHighest), contentAlignment = Alignment.Center) {
+            RufinIcon("rufin-folders-symbolic", null, Modifier.size(24.dp))
+        } else Artwork(artwork, Modifier.fillMaxSize())
     }
 }
 
@@ -811,7 +818,7 @@ internal fun CoverCard(item: BrowseItem, player: PlayerConnection, modifier: Mod
         Column(Modifier.fillMaxWidth().focusRing(CoverShape).combinedClickable(onClick = { onActivate(item) },
             onLongClick = { onMenu(item) }),
             verticalArrangement = Arrangement.spacedBy(0.dp)) {
-            Box(Modifier.fillMaxWidth().aspectRatio(1f)) {
+            Box(Modifier.fillMaxWidth().aspectRatio(1f).hugging(artwork)) {
                 BrowseCover(item, artwork, Modifier.fillMaxSize())
                 // Home's cards carry neither of the Grids settings' marks.
                 if (!oneLine) CoverMarks(shown, width)
@@ -915,8 +922,8 @@ private fun HomeShowcase(item: BrowseItem, player: PlayerConnection, onActivate:
             color = androidx.compose.ui.graphics.Color.Transparent, contentColor = MaterialTheme.colorScheme.onSurface) {
         Box(Modifier.padding(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                BrowseCover(item, artwork, Modifier.size(coverSize).shadow(6.dp, CoverShape,
-                    ambientColor = Color.Black.copy(alpha = .18f), spotColor = Color.Black.copy(alpha = .18f)).clip(CoverShape))
+                BrowseCover(item, artwork, Modifier.size(coverSize), Modifier.shadow(6.dp, CoverShape,
+                    ambientColor = Color.Black.copy(alpha = .18f), spotColor = Color.Black.copy(alpha = .18f)))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         if (section.isNotBlank()) Text(section.uppercase(), color = MaterialTheme.colorScheme.primary,

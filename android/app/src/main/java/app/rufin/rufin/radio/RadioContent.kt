@@ -62,6 +62,7 @@ import app.rufin.rufin.shared.rufin_core.RadioPage
 import app.rufin.rufin.shared.rufin_core.Refresh
 import app.rufin.rufin.shared.rufin_core.Station
 import app.rufin.rufin.ui.Artwork
+import app.rufin.rufin.ui.hugging
 import app.rufin.rufin.ui.CoverShape
 import app.rufin.rufin.ui.ErrorRow
 import app.rufin.rufin.ui.LocalPlayerBottomPadding
@@ -292,7 +293,7 @@ internal fun StationLogo(binding: ByteArray?, player: PlayerConnection, size: Dp
         .background(MaterialTheme.colorScheme.onSurface.copy(alpha = .11f)),
         contentAlignment = Alignment.Center) {
         RufinIcon("rufin-radio-station-symbolic", null, Modifier.size(size / 2), MaterialTheme.colorScheme.onSurfaceVariant)
-    } else Artwork(cover, Modifier.size(size).clip(CoverShape))
+    } else Artwork(cover, Modifier.size(size))
 }
 
 /** A station's genres under its name: the tag icon, then the genres on one line. */
@@ -432,7 +433,8 @@ private fun OnAirHeader(onAir: OnAir, player: PlayerConnection, modifier: Modifi
         val top: @Composable (Modifier) -> Unit = { place ->
             // The picture stays at the top; the text ends level with it, or grows the card past it.
             Row(place, horizontalArrangement = Arrangement.spacedBy(if (wide) 24.dp else 16.dp)) {
-                Box(Modifier.size(picture).shadow(14.dp, CoverShape, ambientColor = Color.Black.copy(alpha = .4f), spotColor = Color.Black.copy(alpha = .4f))
+                val logo = rememberArtwork(station.artworkBinding, player, with(LocalDensity.current) { picture.roundToPx() })
+                Box(Modifier.size(picture).hugging(logo).shadow(14.dp, CoverShape, ambientColor = Color.Black.copy(alpha = .4f), spotColor = Color.Black.copy(alpha = .4f))
                     .clip(CoverShape).background(MaterialTheme.colorScheme.surfaceContainerHigh)) {
                     StationLogo(station.artworkBinding, player, picture, animated = true)
                 }

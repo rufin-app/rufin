@@ -4,6 +4,7 @@ import {
   cover,
   openFullscreen,
   switchPane,
+  toggleView,
   $,
   button,
   el,
@@ -89,6 +90,9 @@ function showPlayback(value) {
   state.playback = value;
   receivedAt = performance.now();
   const track = value?.current?.track;
+  // The Related view follows the track while it shows.
+  if (!$("fullscreen-player").hidden && $("fullscreen-player").dataset.view === "related")
+    void import("./related.js").then(({ showRelated }) => showRelated());
   $("player-menu").disabled = !track;
   for (const [id, text] of [
     ["player-title", track?.title || tr("Nothing playing")],
@@ -347,7 +351,6 @@ function setSyncing(start) {
   syncStart = start;
   const open = start != null;
   $("lyrics-panel").toggleAttribute("data-syncing", open);
-  $("lyrics-sync-header").hidden = !open;
   $("lyrics-sync-dock").hidden = !open;
   $("lyrics-controls").hidden = open || !lyricsDocument;
   if (open) {
@@ -541,6 +544,7 @@ function init() {
   });
   $("close-fullscreen").addEventListener("click", closeFullscreen);
   $("fullscreen-pane").addEventListener("click", switchPane);
+  for (const toggle of $("fullscreen-views").children) toggle.addEventListener("click", () => toggleView(toggle.dataset.view));
   addEventListener("keydown", (event) => {
     if (event.key === "Escape" && !event.defaultPrevented && !document.querySelector("dialog[open], :popover-open"))
       closeFullscreen();

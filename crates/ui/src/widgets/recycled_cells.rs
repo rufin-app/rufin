@@ -79,6 +79,8 @@ pub mod artwork_imp {
     #[template(resource = "/app/rufin/rufin/ui/routes/recycled_artwork_cell.ui")]
     pub struct RecycledArtworkCell {
         #[template_child]
+        slot: TemplateChild<crate::widgets::artwork::CoverSlot>,
+        #[template_child]
         area: TemplateChild<gtk::Overlay>,
         #[template_child]
         image: TemplateChild<gtk::Picture>,
@@ -92,6 +94,7 @@ pub mod artwork_imp {
         type ParentType = gtk::Widget;
 
         fn class_init(class: &mut Self::Class) {
+            crate::widgets::artwork::CoverSlot::ensure_type();
             class.bind_template();
         }
 
@@ -104,7 +107,8 @@ pub mod artwork_imp {
         fn constructed(&self) {
             self.parent_constructed();
             self.artwork.replace(Some(
-                ArtworkTile::from_widgets(self.area.get(), self.image.get(), 48).downgrade(),
+                ArtworkTile::from_widgets(self.slot.get(), self.area.get(), self.image.get(), 48)
+                    .downgrade(),
             ));
         }
 
@@ -116,19 +120,19 @@ pub mod artwork_imp {
 
     impl WidgetImpl for RecycledArtworkCell {
         fn request_mode(&self) -> gtk::SizeRequestMode {
-            self.area.request_mode()
+            self.slot.request_mode()
         }
 
         fn measure(&self, orientation: gtk::Orientation, for_size: i32) -> (i32, i32, i32, i32) {
-            self.area.measure(orientation, for_size)
+            self.slot.measure(orientation, for_size)
         }
 
         fn size_allocate(&self, width: i32, height: i32, baseline: i32) {
-            self.area.allocate(width, height, baseline, None);
+            self.slot.allocate(width, height, baseline, None);
         }
 
         fn snapshot(&self, snapshot: &gtk::Snapshot) {
-            self.obj().snapshot_child(&*self.area, snapshot);
+            self.obj().snapshot_child(&*self.slot, snapshot);
         }
     }
 }

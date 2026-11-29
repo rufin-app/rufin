@@ -484,14 +484,13 @@ impl<T: crate::widgets::library_fields::TrackPresentation> TrackGridCell<T> {
         let current = Rc::new(RefCell::new(None::<T>));
         let position = Rc::new(Cell::new(0));
         let controls = cards::CollectionGridCoverView::new(msgid("Play track"));
-        let cover_host = controls.imp().cover_host.get();
         let menu = controls.menu();
         let play_now_button = controls.controls().play.clone();
         let play_next = controls.controls().play_next.clone();
         let play_last = controls.controls().play_last.clone();
         let body = CollectionGridCardCell::new(shell, fields, &controls);
         let cover = ArtworkTile::new_elastic_square();
-        cover_host.append(&cover.widget());
+        controls.set_cover(&cover.slot());
         let menu_position = Rc::clone(&position);
         let selectable = selection.is_some();
         install_grid_context(
@@ -651,14 +650,13 @@ impl AlbumGridCell {
     pub fn new(shell: &Rc<CatalogUi>, fields: &[LibraryField]) -> Self {
         let current = Rc::new(RefCell::new(None::<AlbumRow>));
         let controls = cards::CollectionGridCoverView::new(msgid("Play album"));
-        let cover_host = controls.imp().cover_host.get();
         let menu = controls.menu();
         let play = controls.controls().play.clone();
         let play_next = controls.controls().play_next.clone();
         let play_last = controls.controls().play_last.clone();
         let body = CollectionGridCardCell::new(shell, fields, &controls);
         let cover = ArtworkTile::new_elastic_square();
-        cover_host.append(&cover.widget());
+        controls.set_cover(&cover.slot());
         let drag_current = Rc::clone(&current);
         let drag_shell = Rc::downgrade(shell);
         let drag_artwork = cover.drag_paintable_source();
@@ -768,14 +766,13 @@ impl ArtistGridCell {
     pub fn new(shell: &Rc<CatalogUi>, fields: &[LibraryField]) -> Self {
         let current = Rc::new(RefCell::new(None::<ArtistRow>));
         let controls = cards::CollectionGridCoverView::new(msgid("Play artist"));
-        let cover_host = controls.imp().cover_host.get();
         let menu = controls.menu();
         let play = controls.controls().play.clone();
         let play_next = controls.controls().play_next.clone();
         let play_last = controls.controls().play_last.clone();
         let body = CollectionGridCardCell::new(shell, fields, &controls);
         let cover = ArtworkTile::new_elastic_square();
-        cover_host.append(&cover.widget());
+        controls.set_cover(&cover.slot());
         let drag_current = Rc::clone(&current);
         let drag_shell = Rc::downgrade(shell);
         let drag_artwork = cover.drag_paintable_source();
@@ -1115,11 +1112,11 @@ impl CollectionGridCardCell {
                 .iter()
                 .map(|field| field.widget.clone()),
         ) {
-            if ready {
-                widget.remove_css_class("collection-grid-text-skeleton");
-            } else {
-                widget.add_css_class("collection-grid-text-skeleton");
-            }
+            crate::widgets::view_model::set_text_placeholder(
+                &widget,
+                "collection-grid-text-skeleton",
+                !ready,
+            );
         }
     }
 

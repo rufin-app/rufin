@@ -773,26 +773,28 @@ impl DetailShowcaseView {
                 view.take_band_colours(texture);
             }
         }));
-        let button = match &cover {
-            ShowcaseCover::Single(cover) => cover.button(),
+        let (slot, button) = match &cover {
+            ShowcaseCover::Single(cover) => (cover.tile.slot(), cover.button()),
             ShowcaseCover::Group(cover, open) => {
-                let button = detail_cover_button(&cover.widget());
+                let button = detail_cover_button();
                 let open = Rc::clone(open);
                 button.connect_clicked(move |_| open());
-                button
+                (cover.slot(), button)
             }
         };
         let overlay = gtk::Overlay::new();
         overlay.add_css_class("cover-frame");
-        overlay.set_halign(gtk::Align::Start);
-        overlay.set_valign(gtk::Align::Start);
-        overlay.set_child(Some(&button));
+        slot.wrap(|frame| {
+            button.set_child(Some(frame));
+            overlay.set_child(Some(&button));
+            overlay.clone().upcast()
+        });
         install_context_menu_openers(&overlay, Rc::clone(&menu));
         // Home's showcase steps through albums; a row's own cover changes its picture.
         if shape != ShowcaseShape::Home && subject.row().is_some() {
             self.install_artwork_button(&overlay);
         }
-        self.imp().cover_host.append(&overlay);
+        self.imp().cover_host.append(&slot);
         self.bind_actions(shell, play, menu, download);
         self.show(subject);
         self.present(shape, initial_width, Some(cover))
@@ -1331,7 +1333,6 @@ impl MediaCoverProjection {
         if self.size.replace(size) == size {
             return;
         }
-        self.button.set_size_request(size, size);
         self.tile.set_square_size(size);
     }
 
@@ -1381,17 +1382,16 @@ fn media_cover_projection_with_open(
     open: impl Fn(&Rc<CatalogUi>, ArtworkBinding) + 'static,
 ) -> MediaCoverProjection {
     let render_size = detail_cover_render_size();
-    let tile = ArtworkTile::new_sized(size, size);
+    let tile = ArtworkTile::new(size);
     shell
         .artwork
         .bind_artwork_tile(&tile, candidates.clone(), render_size);
-    let cover = tile.widget();
-    cover.add_css_class("detail-showcase-cover");
+    tile.area.add_css_class("detail-showcase-cover");
     if !cover_class.is_empty() {
-        cover.add_css_class(cover_class);
+        tile.area.add_css_class(cover_class);
     }
 
-    let button = detail_cover_button(&cover);
+    let button = detail_cover_button();
 
     let candidates = Rc::new(RefCell::new(candidates));
     let open_candidates = Rc::clone(&candidates);
@@ -1422,15 +1422,13 @@ fn detail_cover_render_size() -> i32 {
     detail_showcase_cover_size(i32::MAX)
 }
 
-fn detail_cover_button(cover: &gtk::Widget) -> gtk::Button {
+/// The button a header's cover is; the header puts the cover's frame in it.
+fn detail_cover_button() -> gtk::Button {
     let button = gtk::Button::new();
     button.add_css_class("flat");
     button.add_css_class("detail-cover-button");
-    button.set_halign(gtk::Align::Start);
-    button.set_valign(gtk::Align::Start);
     button.set_cursor_from_name(Some("pointer"));
     button.update_property(&[gtk::accessible::Property::Label(&tr("Show artwork"))]);
-    button.set_child(Some(cover));
     button
 }
 

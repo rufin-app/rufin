@@ -301,7 +301,7 @@
         <child>
           <object class="AdwShortcutsItem" id="shortcut_fullscreen_player">
             <property name="title" translatable="yes">Open fullscreen player</property>
-            <property name="action-name">win.toggle-fullscreen-player</property>
+            <property name="accelerator">f</property>
           </object>
         </child>
       </object>

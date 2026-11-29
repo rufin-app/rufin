@@ -414,6 +414,91 @@ impl ContextMenuSurface {
             });
     }
 
+    /// The menu's actions as rows, for a surface that lists them itself: the label, the icon and
+    /// what runs it. A submenu gives its rows; the one its own body runs takes its name, and one
+    /// whose name does not say what it belongs to is told with it. A submenu drawn by a widget
+    /// gives what a click on its row does.
+    pub fn into_rows(self) -> Vec<(String, Option<String>, Rc<dyn Fn()>)> {
+        self.popover.unparent();
+        let text = |model: &gio::MenuModel, index: i32, attribute: &str| {
+            model
+                .item_attribute_value(index, attribute, Some(glib::VariantTy::STRING))
+                .and_then(|value| value.get::<String>())
+        };
+        let icon = |model: &gio::MenuModel, index: i32| {
+            model
+                .item_attribute_value(index, "icon", None)
+                .and_then(|icon| gio::Icon::deserialize(&icon))
+                .and_then(|icon| icon.downcast::<gio::ThemedIcon>().ok())
+                .and_then(|icon| icon.names().first().map(ToString::to_string))
+        };
+        let prefix = format!("{}.", self.group_name);
+        let run = |action: &str| -> Rc<dyn Fn()> {
+            let actions = self.actions.clone();
+            let name = action.strip_prefix(&prefix).unwrap_or(action).to_owned();
+            Rc::new(move || gio::prelude::ActionGroupExt::activate_action(&actions, &name, None))
+        };
+        let defaults = self.submenu_actions.borrow();
+        let custom = self.custom_children.borrow();
+        let mut rows = Vec::new();
+        // The entries, as one menu to read their attributes from.
+        let entries = gio::Menu::new();
+        for (_, item) in self.entries.borrow().iter() {
+            entries.append_item(item);
+        }
+        let entries = entries.upcast::<gio::MenuModel>();
+        for index in 0..entries.n_items() {
+            let Some(label) = text(&entries, index, "label") else {
+                continue;
+            };
+            let Some(submenu) = entries.item_link(index, "submenu") else {
+                if let Some(action) = text(&entries, index, "action") {
+                    rows.push((label, icon(&entries, index), run(&action)));
+                }
+                continue;
+            };
+            let default = defaults
+                .iter()
+                .find(|(title, _)| *title == label)
+                .map(|(_, action)| action.as_str());
+            let mut sections = vec![submenu];
+            while let Some(model) = sections.pop() {
+                for child in 0..model.n_items() {
+                    if let Some(section) = model.item_link(child, "section") {
+                        sections.insert(0, section);
+                        continue;
+                    }
+                    if let Some(id) = text(&model, child, "custom") {
+                        let click = custom
+                            .iter()
+                            .find(|widget| widget.id == id)
+                            .and_then(|widget| widget.primary_click.clone());
+                        if let Some(click) = click {
+                            rows.push((label.clone(), icon(&entries, index), click));
+                        }
+                        continue;
+                    }
+                    let (Some(name), Some(action)) =
+                        (text(&model, child, "label"), text(&model, child, "action"))
+                    else {
+                        continue;
+                    };
+                    let name = if default == Some(action.as_str()) || name.starts_with(&label) {
+                        if default == Some(action.as_str()) {
+                            label.clone()
+                        } else {
+                            name
+                        }
+                    } else {
+                        format!("{label} · {name}")
+                    };
+                    rows.push((name, icon(&model, child), run(&action)));
+                }
+            }
+        }
+        rows
+    }
+
     pub fn popup(self) {
         let mut previous = None;
         let mut section = gio::Menu::new();

@@ -202,7 +202,8 @@
   box-shadow: inset 0 1px var(--border-color, var(--line));
 }
 #lyrics {
-  padding: 0 8px;
+  /* Room for the active line, which is drawn 4% larger, at any width. */
+  padding: 0 max(8px, 2%);
   overflow: auto;
   flex: 1;
   min-height: 0;
@@ -640,25 +641,108 @@
   width: 16px;
   height: 16px;
 }
+/* The cover stands in its own column with one view beside it; alone, either takes the window. */
 .fullscreen-panes {
   position: relative;
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
-  gap: 8px;
-  margin: 0 8px 8px;
+  grid-template-columns: 42% minmax(0, 1fr);
+  gap: 12px;
+  margin: 8px 12px 12px;
 }
-#fullscreen-player[data-panes="first"] #fullscreen-second,
-#fullscreen-player[data-panes="second"] #fullscreen-first {
+#fullscreen-player[data-layout="cover"] .fullscreen-panes,
+#fullscreen-player[data-layout="view"] .fullscreen-panes {
+  grid-template-columns: minmax(0, 1fr);
+}
+#fullscreen-player[data-layout="cover"] #fullscreen-view,
+#fullscreen-player[data-layout="view"] #fullscreen-stage {
   display: none;
 }
-.fullscreen-pane {
+#fullscreen-stage {
   display: flex;
   flex-direction: column;
   gap: 8px;
+  min-width: 0;
   min-height: 0;
+}
+#fullscreen-view {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+#fullscreen-view > [data-view] {
+  display: none;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+#fullscreen-player[data-view="lyrics"] #fullscreen-lyrics,
+#fullscreen-player[data-view="queue"] #fullscreen-queue,
+#fullscreen-player[data-view="related"] #fullscreen-related,
+#fullscreen-player[data-view="equalizer"] #fullscreen-equalizer {
+  display: flex;
+}
+#fullscreen-related {
+  padding: 8px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.related-row {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  align-self: stretch;
+  gap: 12px;
+  flex: none;
+  padding: 5px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  text-align: left;
+}
+.related-row:hover {
+  background: color-mix(in srgb, currentColor 8%, transparent);
+}
+.related-row .cover {
+  flex: none;
+}
+.related-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.35;
+}
+.related-text > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.related-text > span {
+  font-size: 12.5px;
+  opacity: 0.65;
+}
+.related-status {
+  margin: auto;
+  opacity: 0.65;
+}
+#fullscreen-equalizer {
+  padding: 12px;
+  overflow: auto;
+}
+/* The dialog's Close has nothing to close here. */
+#fullscreen-equalizer [data-close="equalizer-dialog"] {
+  display: none;
+}
+/* The cover travels over the bar while the player closes. */
+#fullscreen-player[data-closing] {
+  overflow: visible;
+  pointer-events: none;
+}
+#fullscreen-cover {
+  position: relative;
+  z-index: 1;
 }
 .fullscreen-card {
   min-height: 0;
@@ -676,10 +760,20 @@
   align-items: center;
   justify-content: center;
   gap: 16px;
+  min-height: 0;
   padding: 16px;
 }
-#fullscreen-player[data-lyrics] #fullscreen-hero {
-  flex: 0 0 var(--hero-height);
+/* The lyrics under the cover take what the cover leaves. */
+#fullscreen-under {
+  display: none;
+  flex: 1 1 58%;
+  flex-direction: column;
+}
+#fullscreen-player[data-under] #fullscreen-under {
+  display: flex;
+}
+#fullscreen-player[data-under] #fullscreen-hero {
+  flex: 0 0 auto;
 }
 #fullscreen-player[data-beside] #fullscreen-hero {
   flex-direction: row;
@@ -687,9 +781,10 @@
 }
 #fullscreen-cover {
   flex: 0 0 auto;
+  --cover-shadow: 0 2px 8px #0000000f;
   width: var(--cover-size, 96px);
   height: var(--cover-size, 96px);
-  box-shadow: 0 2px 8px #0000000f;
+  box-shadow: var(--cover-shadow);
 }
 .fullscreen-details {
   display: flex;
@@ -728,27 +823,51 @@
   display: flex;
   flex-wrap: wrap;
   justify-content: inherit;
-  gap: 4px;
-  padding-top: 2px;
+  gap: 6px;
+  padding-top: 6px;
   font-size: 12px;
   white-space: normal;
+}
+/* Each fact is a bubble of its own: the year, how the track is encoded, where it plays from. */
+#fullscreen-meta span {
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: color-mix(in srgb, currentColor 10%, transparent);
 }
 #fullscreen-player[data-without-album] #fullscreen-album,
 #fullscreen-player[data-without-meta] #fullscreen-meta {
   display: none;
 }
-#fullscreen-lyrics {
+#fullscreen-lyrics #lyrics-panel,
+#fullscreen-under #lyrics-panel {
+  flex: 1;
+}
+#fullscreen-queue #close-right {
   display: none;
-  flex: 1;
 }
-#fullscreen-player[data-lyrics] #fullscreen-lyrics {
+/* While the player is open the bar shows the views' toggles where the track stood. */
+#fullscreen-views {
   display: flex;
-  flex-direction: column;
+  align-items: center;
+  gap: 4px;
 }
-#fullscreen-lyrics #lyrics-panel {
-  flex: 1;
+#fullscreen-views[hidden] {
+  display: none;
 }
-#fullscreen-second #close-right {
+#fullscreen-views > button[hidden] {
+  display: none;
+}
+#fullscreen-views > button[aria-pressed="true"] {
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}
+#app[data-fullscreen] .player-track > :not(#fullscreen-views, #close-fullscreen) {
+  display: none;
+}
+/* Close leads the views' toggles, where the bar's cover opened the player. */
+#close-fullscreen {
+  margin-inline-end: 6px;
+}
+#close-fullscreen[hidden] {
   display: none;
 }
 
@@ -811,7 +930,6 @@ button.lyric-line:hover {
   transition: opacity 160ms ease-out;
 }
 #lyrics-controls[hidden],
-#lyrics-sync-header[hidden],
 #lyrics-sync-dock[hidden] {
   display: none;
 }
@@ -842,18 +960,6 @@ button.lyric-line:hover {
 #lyrics-panel[data-syncing] #lyrics {
   min-height: 120px;
 }
-#lyrics-sync-header {
-  display: flex;
-  align-items: center;
-  padding: 0 8px;
-}
-#lyrics-sync-header strong {
-  flex: 1;
-  text-align: center;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 #lyrics-sync-dock {
   display: flex;
   flex-direction: column;
@@ -863,10 +969,17 @@ button.lyric-line:hover {
   border-radius: 12px;
   background: color-mix(in srgb, var(--text) 7%, transparent);
 }
+/* Cancel and Done sit beside the value they act on. */
 .lyrics-sync-readout {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.lyrics-sync-ends {
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
+  gap: 8px;
   font-size: 0.8em;
   color: var(--muted);
 }
@@ -875,16 +988,18 @@ button.lyric-line:hover {
   border: 0;
   background: transparent;
   text-align: center;
-  font-size: 1.75em;
+  font-size: 1.4em;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   color: var(--text);
 }
 .lyrics-sync-hint {
+  flex: 1;
   margin: 0;
   text-align: center;
-  font-size: 0.8em;
-  color: var(--muted);
+}
+.lyrics-sync-hint[hidden] {
+  display: none;
 }
 #lyrics-offset-ruler {
   position: relative;

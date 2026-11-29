@@ -572,7 +572,7 @@ impl AndroidLibrary {
             ..Default::default()
         };
         let runtime = self.runtime.clone();
-        let reading = AndroidReading::new(self.source.reading());
+        let reading = AndroidReading::new(self.source.opening());
         run_read(&runtime, move |cancel| async move {
             let seed = library::RouteSeedWindow::top();
             let selected = self.source.selected_library();

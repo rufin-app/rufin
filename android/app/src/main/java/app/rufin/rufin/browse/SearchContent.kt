@@ -221,7 +221,7 @@ private fun SearchResults(
                     if (item != null) app.rufin.rufin.ui.DownloadedLine(item) { Text(line, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                     else Text(line, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 },
-                leadingContent = { Artwork(artwork, Modifier.size(50.dp).clip(CoverShape)) },
+                leadingContent = { Artwork(artwork, Modifier.size(50.dp)) },
                 trailingContent = if (item != null) null else {
                     { PlayerIconButton("rufin-user-trash-symbolic", "Remove", { browse.removeRecentSearch(result) }) }
                 },

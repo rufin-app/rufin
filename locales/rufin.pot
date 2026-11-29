@@ -748,6 +748,9 @@ msgstr ""
 msgid "Behavior"
 msgstr ""
 
+msgid "Beside the cover"
+msgstr ""
+
 msgid "Bit depth"
 msgstr ""
 
@@ -1023,6 +1026,9 @@ msgid "Columns"
 msgstr ""
 
 msgid "Combine lyrics and visualizer"
+msgstr ""
+
+msgid "Commands"
 msgstr ""
 
 msgid "Comment text"
@@ -2537,6 +2543,12 @@ msgstr ""
 msgid "Low shelf"
 msgstr ""
 
+msgid "Lyrics and visualizer under the cover"
+msgstr ""
+
+msgid "Lyrics and visualizer"
+msgstr ""
+
 msgid "Lyrics background opacity"
 msgstr ""
 
@@ -3909,6 +3921,9 @@ msgstr ""
 msgid "Rule actions"
 msgstr ""
 
+msgid "Run"
+msgstr ""
+
 msgid "Running in the background"
 msgstr ""
 
@@ -4014,6 +4029,9 @@ msgstr ""
 msgid "Search MusicBrainz"
 msgstr ""
 
+msgid "Search and commands"
+msgstr ""
+
 msgid "Search artwork"
 msgstr ""
 
@@ -4021,6 +4039,10 @@ msgid "Search by AcoustID"
 msgstr ""
 
 msgid "Search current folder"
+msgstr ""
+
+#, rust-format
+msgid "Search for \"{query}\""
 msgstr ""
 
 msgid "Search genres"
@@ -4914,6 +4936,9 @@ msgid "Unavailable output"
 msgstr ""
 
 msgid "Unavailable"
+msgstr ""
+
+msgid "Under the cover"
 msgstr ""
 
 msgid "Undo"

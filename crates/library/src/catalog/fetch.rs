@@ -302,11 +302,12 @@ impl Got {
         Some(candidates)
     }
 
-    /// Fills the preview hashes the Store knows for candidates without one.
+    /// Fills the previews the Store knows. One made from the picture stands in for a server's
+    /// hash: it says the picture's size, so the preview is drawn in the picture's shape.
     fn fill(&self, candidates: &mut [ArtworkCandidate]) {
         for candidate in candidates {
-            if candidate.blur_hash.is_none() {
-                candidate.blur_hash = self.previews.get(&candidate.key).cloned();
+            if let Some(preview) = self.previews.get(&candidate.key) {
+                candidate.blur_hash = Some(preview.clone());
             }
         }
     }

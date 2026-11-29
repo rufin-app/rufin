@@ -106,6 +106,12 @@
       <object class="AdwPreferencesGroup">
         <property name="title" translatable="yes">Behavior</property>
         <child>
+          <object class="AdwSwitchRow" id="fit_covers_row">
+            <property name="title" translatable="yes">Show whole covers</property>
+            <property name="subtitle" translatable="yes">Fit wide and tall covers inside their frames instead of cropping them</property>
+          </object>
+        </child>
+        <child>
           <object class="AdwSwitchRow" id="prefer_distinct_track_covers_row">
             <property name="title" translatable="yes">Prefer distinct track covers</property>
             <property name="subtitle" translatable="yes">Use each track's own cover when available</property>
@@ -127,12 +133,6 @@
           <object class="AdwSwitchRow" id="split_featured_artists_row">
             <property name="title" translatable="yes">Split featured artists</property>
             <property name="subtitle" translatable="yes">Credit the artists a tag names after feat. or ft. as artists of their own</property>
-          </object>
-        </child>
-        <child>
-          <object class="AdwSwitchRow" id="fit_covers_row">
-            <property name="title" translatable="yes">Show whole covers</property>
-            <property name="subtitle" translatable="yes">Fit wide and tall covers inside their frames instead of cropping them</property>
           </object>
         </child>
         <child>

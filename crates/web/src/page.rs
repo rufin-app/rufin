@@ -253,7 +253,7 @@ pub(super) async fn open(
     limit: usize,
 ) -> Result<Opened, Error> {
     let selected = scope(products, token.source.as_ref(), token.folder.as_deref()).await?;
-    let reading = products.source.reading();
+    let reading = products.source.opening();
     let cancel = ReadCancellation::new();
     let opened = products
         .source
@@ -297,20 +297,32 @@ pub(super) fn read_error(error: library::LibraryError) -> Error {
     }
 }
 
-/// Whether a route lists collections, which show as cards with their pictures.
+/// The routes that list collections, which show as cards with their pictures, as a page token
+/// names them: the lists, and an artist's page and Discography. The page shapes its placeholders
+/// from the same names before a read answers.
+pub(super) const CARD_ROUTES: [&str; 12] = [
+    "Albums",
+    "Artists",
+    "AlbumArtists",
+    "Genres",
+    "Moods",
+    "Playlists",
+    "SmartPlaylists",
+    "PlaylistFolder",
+    "ArtistDetail",
+    "AlbumArtistDetail",
+    "ArtistDiscography",
+    "AlbumArtistDiscography",
+];
+
+/// Whether a route lists collections.
 pub(super) fn cards(route: &Route) -> bool {
-    releases(route)
-        || matches!(
-            route,
-            Route::Albums
-                | Route::Artists
-                | Route::AlbumArtists
-                | Route::Genres
-                | Route::Moods
-                | Route::Playlists
-                | Route::SmartPlaylists
-                | Route::PlaylistFolder { .. }
-        )
+    let token = serde_json::to_value(route).expect("route");
+    let name = match &token {
+        serde_json::Value::Object(route) => route.keys().next().map(String::as_str),
+        name => name.as_str(),
+    };
+    name.is_some_and(|name| CARD_ROUTES.contains(&name))
 }
 
 /// Whether a route lists an artist's albums by release group: the artist's page and its

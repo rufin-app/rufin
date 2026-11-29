@@ -54,14 +54,14 @@ async fn queue_restores_uri_owned_duplicates_state_and_unavailable_media() {
         .restore_queue(false)
         .await
         .expect("restore Queue");
-    // A restore reads now playing only.
+    // A restore reads the window the queue shows.
     assert_eq!(
         restored
             .rows
             .iter()
             .map(|row| row.position)
             .collect::<Vec<_>>(),
-        [0]
+        [0, 1, 2]
     );
     assert_eq!(restored.current_index, Some(0));
     assert_eq!(restored.progress_millis, 1_500);
@@ -241,7 +241,7 @@ async fn source_playlist_preserves_duplicate_members_with_shared_uri_metadata() 
 }
 
 #[tokio::test]
-async fn saved_queue_keeps_compact_choices_and_reads_only_now_playing() {
+async fn saved_queue_keeps_compact_choices_and_reads_the_shown_window() {
     let fixture = fixture().await;
     let mut state = super::support::resolve_queue(
         &fixture.catalog,
@@ -270,7 +270,7 @@ async fn saved_queue_keeps_compact_choices_and_reads_only_now_playing() {
             .iter()
             .map(|row| row.position)
             .collect::<Vec<_>>(),
-        state.current_index.into_iter().collect::<Vec<_>>()
+        (110..210).collect::<Vec<_>>()
     );
     assert_eq!(
         library::QueueRestore {

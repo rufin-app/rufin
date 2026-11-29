@@ -364,6 +364,74 @@ fn present_preferences_dialog_with_page(
     );
 }
 
+/// A setting as another surface lists it: its name, where it is in Preferences, its page's icon
+/// and what opens Preferences on it.
+pub(crate) struct SettingEntry {
+    pub title: String,
+    pub context: String,
+    pub icon: &'static str,
+    searchable_text: String,
+    pub open: Rc<dyn Fn()>,
+}
+
+impl SettingEntry {
+    pub fn matches(&self, query: &str) -> bool {
+        preferences_search_matches(&self.searchable_text, query)
+    }
+}
+
+/// Every setting Preferences can find, for a search outside it.
+pub(crate) fn setting_entries(shell: &Rc<Shell>) -> Vec<SettingEntry> {
+    search::items(shell)
+        .into_iter()
+        .map(|item| {
+            let weak = Rc::downgrade(shell);
+            SettingEntry {
+                title: item.title.clone(),
+                context: item.context.clone(),
+                icon: item.page.icon_name(),
+                searchable_text: item.searchable_text.clone(),
+                open: Rc::new(move || {
+                    if let Some(shell) = weak.upgrade() {
+                        present_preferences_on(&shell, &item);
+                    }
+                }),
+            }
+        })
+        .collect()
+}
+
+/// Opens Preferences on the page of `item` and puts the keyboard on it.
+fn present_preferences_on(shell: &Rc<Shell>, item: &PreferencesSearchItem) {
+    fn page_stack(widget: &gtk::Widget) -> Option<adw::ViewStack> {
+        if let Some(stack) = widget.downcast_ref::<adw::ViewStack>() {
+            return Some(stack.clone());
+        }
+        let mut child = widget.first_child();
+        while let Some(widget) = child {
+            if let Some(stack) = page_stack(&widget) {
+                return Some(stack);
+            }
+            child = widget.next_sibling();
+        }
+        None
+    }
+    present_preferences_dialog_with_page(shell, item.page, false, false);
+    let Some(dialog) = shell.preferences.active_dialog() else {
+        return;
+    };
+    let item = item.clone();
+    gtk::glib::idle_add_local_once(move || {
+        let page = dialog
+            .child()
+            .and_then(|content| page_stack(&content))
+            .and_then(|stack| stack.visible_child());
+        if let Some(page) = page {
+            focus_preferences_search_item(&page, &item);
+        }
+    });
+}
+
 fn build_preferences_dialog(
     shell: &Rc<Shell>,
     dialog: &adw::Dialog,
@@ -785,6 +853,21 @@ fn build_preferences_dialog(
 fn focus_preferences_search_item(root: &gtk::Widget, item: &PreferencesSearchItem) {
     if let Some(target) = preferences_search_target(root, item, "", "") {
         target.grab_focus();
+        // A tab opened on the way is laid out in the next frame; the row comes into view then.
+        let frames = std::cell::Cell::new(0);
+        target.add_tick_callback(move |target, _| {
+            frames.set(frames.get() + 1);
+            if frames.get() < 2 {
+                return gtk::glib::ControlFlow::Continue;
+            }
+            let viewport = target
+                .ancestor(gtk::Viewport::static_type())
+                .and_downcast::<gtk::Viewport>();
+            if let Some(viewport) = viewport {
+                viewport.scroll_to(target, None);
+            }
+            gtk::glib::ControlFlow::Break
+        });
     }
 }
 

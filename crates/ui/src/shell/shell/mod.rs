@@ -1,12 +1,12 @@
 mod activity;
 pub(crate) mod build;
 pub(crate) mod chrome;
+mod command_center;
 mod diagnostics;
 mod drop_import;
 pub(crate) mod layout;
 pub(crate) mod navigation;
 mod topbar;
-mod topbar_search;
 use std::cell::Cell;
 use std::rc::Rc;
 
@@ -28,6 +28,7 @@ mod events;
 pub(crate) mod route;
 mod route_position;
 pub(crate) mod selected_ui;
+mod sidebar_morph;
 mod startup;
 mod window_state;
 

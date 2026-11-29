@@ -265,6 +265,7 @@ impl PlayerUi {
 
 pub mod bottom;
 mod color_chooser;
+pub mod cover_flight;
 pub mod equalizer;
 pub mod fullscreen;
 pub mod fullscreen_background;
