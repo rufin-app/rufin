@@ -322,7 +322,7 @@ impl PlexPlayback {
         if self.cancelled.load(Ordering::Acquire) {
             return Ok(());
         }
-        // Plexamp builds its timeline while the current track is being replaced.
+        // The Plex player builds its timeline while the current track is being replaced.
         // An incomplete buffering snapshot is not a cleared queue.
         if timeline.state == "buffering" && timeline.play_queue_item_id.is_none() {
             return Ok(());
@@ -1227,7 +1227,7 @@ impl PlaybackOwner {
                 match result {
                     Ok(Some(timeline)) => {
                         failed_since = None;
-                        // A queue load briefly clears Plexamp's current item. Its
+                        // A queue load briefly clears the Plex player's current item. Its
                         // next periodic timeline will publish the completed command.
                         let Ok(_guard) = observed.commands.try_lock() else {
                             continue;

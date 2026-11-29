@@ -827,7 +827,10 @@ impl ActivityView {
                 .borrow()
                 .clone()
                 .map(|texture| texture.upcast());
-            self.background.update(texture, settings.background_image);
+            // About the 24px radius it was blurred by over a full window, before the
+            // fullscreen player's blur became a setting.
+            self.background
+                .update(texture, settings.background_image, 0.0075);
         }
     }
 

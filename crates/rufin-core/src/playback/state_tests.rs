@@ -1328,8 +1328,8 @@ async fn receiver_window_survives_local_hydration_ticks() {
     session
         .observe_external(
             PlaybackOutput::Remote(playback::RemoteOutput {
-                id: "plexamp:test".into(),
-                name: "Plexamp".into(),
+                id: "plex-player:test".into(),
+                name: "Plex Player".into(),
                 protocol: playback::RemoteOutputProtocol::PlexCompanion,
             }),
             ExternalPlayback {
@@ -1390,8 +1390,8 @@ async fn receiver_observation_keeps_global_queue_facts_without_commands_or_dupli
     queue.current_index = Some(1);
     let selected = queue.current_index.unwrap();
     let output = PlaybackOutput::Remote(playback::RemoteOutput {
-        id: "plexamp:test".into(),
-        name: "Plexamp".into(),
+        id: "plex-player:test".into(),
+        name: "Plex Player".into(),
         protocol: playback::RemoteOutputProtocol::PlexCompanion,
     });
     let observation = ExternalPlayback {

@@ -810,7 +810,7 @@ pub(crate) enum Owner {
 }
 
 /// An album is its MusicBrainz release, or else its owner with its title, version and the
-/// years it shows, wherever its files are, as in fooyin. A cue sheet's album is its sheet's.
+/// years it shows, wherever its files are. A cue sheet's album is its sheet's.
 pub(crate) fn album_id(
     metadata: &library::TrackMetadata,
     owner: Owner,

@@ -327,6 +327,39 @@
                         <property name="title" translatable="yes">Enable background image</property>
                       </object>
                     </child>
+                    <child>
+                      <object class="AdwActionRow" id="background_blur_row">
+                        <property name="title" translatable="yes">Background blur</property>
+                        <child type="suffix">
+                          <object class="GtkScale" id="background_blur">
+                            <property name="width-request">240</property>
+                            <property name="valign">center</property>
+                            <style>
+                              <class name="playback-setting-scale" />
+                            </style>
+                          </object>
+                        </child>
+                      </object>
+                    </child>
+                    <child>
+                      <object class="AdwSwitchRow" id="pane_boxes">
+                        <property name="title" translatable="yes">Boxes around views</property>
+                      </object>
+                    </child>
+                    <child>
+                      <object class="AdwActionRow" id="pane_box_opacity_row">
+                        <property name="title" translatable="yes">Box opacity</property>
+                        <child type="suffix">
+                          <object class="GtkScale" id="pane_box_opacity">
+                            <property name="width-request">240</property>
+                            <property name="valign">center</property>
+                            <style>
+                              <class name="playback-setting-scale" />
+                            </style>
+                          </object>
+                        </child>
+                      </object>
+                    </child>
                   </object>
                 </child>
               </object>

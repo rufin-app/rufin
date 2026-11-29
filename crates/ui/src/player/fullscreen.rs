@@ -111,6 +111,8 @@ pub struct FullscreenPlayerParts {
     pub flight: super::cover_flight::CoverFlight,
     /// Where the stage starts from when it steps aside for a view or back to the middle.
     stage_shift: gtk::CssProvider,
+    /// The views' box, as the settings shape it.
+    pane_boxes: gtk::CssProvider,
     /// A view is leaving for the next one.
     drifting: Cell<bool>,
     idle: RefCell<Option<glib::SourceId>>,
@@ -539,6 +541,7 @@ pub fn build_fullscreen_player(
         background,
         flight: super::cover_flight::CoverFlight::new(),
         stage_shift: gtk::CssProvider::new(),
+        pane_boxes: gtk::CssProvider::new(),
         drifting: Cell::new(false),
         idle: RefCell::new(None),
         pointer: Cell::new((0.0, 0.0)),
@@ -588,6 +591,97 @@ use crate::player::{
 };
 use gtk::glib;
 
+/// The fullscreen player's background rows, as Preferences and the player's own settings show
+/// them.
+pub(crate) struct BackgroundRows {
+    pub dynamic: adw::SwitchRow,
+    pub image: adw::SwitchRow,
+    pub blur: (adw::ActionRow, gtk::Scale),
+    pub boxes: adw::SwitchRow,
+    pub box_opacity: (adw::ActionRow, gtk::Scale),
+}
+
+/// Shows and saves the background rows. The cover's blur only applies while the background shows
+/// the cover, and the boxes' opacity while there are boxes.
+pub(crate) fn bind_background_rows(
+    settings: &Rc<crate::widgets::settings::SettingsState>,
+    player: &Rc<crate::player::PlayerUi>,
+    rows: BackgroundRows,
+) {
+    use crate::widgets::scale::{install_scale_scroll_forwarding, install_sliding_value_bubble};
+    let saved = {
+        let player = Rc::downgrade(player);
+        move |_: &rufin_core::settings::Settings| {
+            if let Some(player) = player.upgrade() {
+                player.apply_fullscreen_display_settings();
+            }
+        }
+    };
+    type Field = fn(&mut rufin_core::settings::Settings) -> &mut bool;
+    let switches: [(&adw::SwitchRow, Field); 3] = [
+        (&rows.dynamic, |settings| {
+            &mut settings.player_display.fullscreen_dynamic_background
+        }),
+        (&rows.image, |settings| {
+            &mut settings.player_display.fullscreen_background_image
+        }),
+        (&rows.boxes, |settings| {
+            &mut settings.player_display.fullscreen_pane_boxes
+        }),
+    ];
+    for (row, field) in switches {
+        settings.bind_switch(row, "fullscreen display", field, saved.clone());
+    }
+    type Number = fn(&mut rufin_core::settings::Settings) -> &mut f64;
+    let scales: [(&(adw::ActionRow, gtk::Scale), f64, &[f64], Number); 2] = [
+        (&rows.blur, 20.0, &[0.0, 10.0, 20.0], |settings| {
+            &mut settings.player_display.fullscreen_background_blur
+        }),
+        (&rows.box_opacity, 100.0, &[0.0, 50.0, 100.0], |settings| {
+            &mut settings.player_display.fullscreen_pane_box_opacity
+        }),
+    ];
+    for ((row, scale), upper, marks, field) in scales {
+        scale.set_range(0.0, upper);
+        scale.set_increments(1.0, 5.0);
+        for &mark in marks {
+            scale.add_mark(mark, gtk::PositionType::Bottom, None);
+        }
+        install_scale_scroll_forwarding(scale);
+        install_sliding_value_bubble(scale, |value| format!("{value:.0}%"));
+        settings.bind_scale(scale, "fullscreen display", 100.0, field, saved.clone());
+        row.set_activatable_widget(Some(scale));
+    }
+    let sync = {
+        let (dynamic, image, blur, boxes, box_opacity) = (
+            rows.dynamic.downgrade(),
+            rows.image.downgrade(),
+            rows.blur.0.downgrade(),
+            rows.boxes.downgrade(),
+            rows.box_opacity.0.downgrade(),
+        );
+        move || {
+            let (Some(dynamic), Some(image), Some(blur), Some(boxes), Some(box_opacity)) = (
+                dynamic.upgrade(),
+                image.upgrade(),
+                blur.upgrade(),
+                boxes.upgrade(),
+                box_opacity.upgrade(),
+            ) else {
+                return;
+            };
+            image.set_sensitive(dynamic.is_active());
+            blur.set_sensitive(dynamic.is_active() && image.is_active());
+            box_opacity.set_sensitive(boxes.is_active());
+        }
+    };
+    sync();
+    for row in [&rows.dynamic, &rows.image, &rows.boxes] {
+        let sync = sync.clone();
+        row.connect_active_notify(move |_| sync());
+    }
+}
+
 fn present_fullscreen_settings(shell: &Rc<crate::player::PlayerUi>) {
     let Some(app) = shell.shell() else {
         return;
@@ -605,34 +699,20 @@ fn present_fullscreen_settings(shell: &Rc<crate::player::PlayerUi>) {
         show_visualizer: adw::SwitchRow,
         dynamic_background: adw::SwitchRow,
         background_image: adw::SwitchRow,
+        background_blur_row: adw::ActionRow,
+        background_blur: gtk::Scale,
+        pane_boxes: adw::SwitchRow,
+        pane_box_opacity_row: adw::ActionRow,
+        pane_box_opacity: gtk::Scale,
     });
     // The player's switches of Preferences, where the player is.
-    background_image.set_sensitive(
-        app.settings
-            .current
-            .borrow()
-            .player_display
-            .fullscreen_dynamic_background,
-    );
-    let image_row = background_image.downgrade();
-    dynamic_background.connect_active_notify(move |row| {
-        if let Some(image_row) = image_row.upgrade() {
-            image_row.set_sensitive(row.is_active());
-        }
-    });
     type Field = fn(&mut rufin_core::settings::Settings) -> &mut bool;
-    let switches: [(adw::SwitchRow, Field); 4] = [
+    let switches: [(adw::SwitchRow, Field); 2] = [
         (show_lyrics, |settings| {
             &mut settings.player_display.fullscreen_lyrics_visible
         }),
         (show_visualizer, |settings| {
             &mut settings.player_display.fullscreen_visualizer_visible
-        }),
-        (dynamic_background, |settings| {
-            &mut settings.player_display.fullscreen_dynamic_background
-        }),
-        (background_image, |settings| {
-            &mut settings.player_display.fullscreen_background_image
         }),
     ];
     for (row, field) in switches {
@@ -644,6 +724,17 @@ fn present_fullscreen_settings(shell: &Rc<crate::player::PlayerUi>) {
                 }
             });
     }
+    bind_background_rows(
+        &app.settings,
+        shell,
+        BackgroundRows {
+            dynamic: dynamic_background,
+            image: background_image,
+            blur: (background_blur_row, background_blur),
+            boxes: pane_boxes,
+            box_opacity: (pane_box_opacity_row, pane_box_opacity),
+        },
+    );
     lyrics_placement.set_active(u32::from(
         app.settings
             .current
@@ -908,11 +999,22 @@ pub fn connect_fullscreen_player_controls(shell: &Rc<crate::player::PlayerUi>) {
     }
     {
         let window = app.chrome.window.clone();
-        gtk::style_context_add_provider_for_display(
-            &gtk::prelude::WidgetExt::display(&window),
+        for provider in [
             &shell.views.fullscreen_player.stage_shift,
-            gtk::STYLE_PROVIDER_PRIORITY_APPLICATION,
-        );
+            &shell.views.fullscreen_player.pane_boxes,
+        ] {
+            gtk::style_context_add_provider_for_display(
+                &gtk::prelude::WidgetExt::display(&window),
+                provider,
+                gtk::STYLE_PROVIDER_PRIORITY_APPLICATION,
+            );
+        }
+        let weak = Rc::downgrade(shell);
+        adw::StyleManager::default().connect_dark_notify(move |_| {
+            if let Some(shell) = weak.upgrade() {
+                shell.apply_pane_boxes();
+            }
+        });
         // Any pointer movement brings back the header and the bar an idle player faded out.
         let motion = gtk::EventControllerMotion::new();
         motion.set_propagation_phase(gtk::PropagationPhase::Capture);
@@ -1138,15 +1240,46 @@ impl crate::player::PlayerUi {
         }
     }
 
+    /// The views' box: a shade away from the text, darker under the dark style's light text and
+    /// lighter under the light style's dark text.
+    fn apply_pane_boxes(&self) {
+        let Some(shell) = self.shell() else {
+            return;
+        };
+        let display = &shell.settings.current.borrow().player_display;
+        let css = if display.fullscreen_pane_boxes {
+            let shade = if adw::StyleManager::default().is_dark() {
+                "black"
+            } else {
+                "white"
+            };
+            let opacity = display.fullscreen_pane_box_opacity;
+            format!(
+                ".fullscreen-player-views {{ background: alpha({shade}, {opacity}); border-radius: 12px; }}"
+            )
+        } else {
+            String::new()
+        };
+        self.views
+            .fullscreen_player
+            .pane_boxes
+            .load_from_string(&css);
+    }
+
     fn apply_fullscreen_background(&self) {
         let Some(shell) = self.shell() else {
             return;
         };
         let parts = &self.views.fullscreen_player;
         let settings = shell.settings.current.borrow();
-        let dynamic = settings.player_display.fullscreen_dynamic_background;
-        let image = settings.player_display.fullscreen_background_image;
+        let display = &settings.player_display;
+        let (dynamic, image, blur) = (
+            display.fullscreen_dynamic_background,
+            display.fullscreen_background_image,
+            display.fullscreen_background_blur,
+        );
         drop(settings);
+        self.apply_pane_boxes();
         if dynamic {
             parts.root.add_css_class("artwork-background");
         } else {
@@ -1168,7 +1301,7 @@ impl crate::player::PlayerUi {
         ] {
             slice.set_visible(dynamic);
             if dynamic {
-                slice.update(paintable.clone(), image);
+                slice.update(paintable.clone(), image, blur);
             }
         }
         self.set_fullscreen_bars(dynamic);

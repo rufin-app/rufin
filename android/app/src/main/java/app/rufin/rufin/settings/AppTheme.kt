@@ -99,7 +99,7 @@ internal fun resolveThemeScheme(resolver: ThemeColors, defaults: ColorScheme, sy
     val card = (resolver.named("card-bg-color") ?: defaults.surfaceContainer).compositeOver(surface)
     val accent = if (systemAccent) defaults.primary else resolver.named("accent-bg-color") ?: defaults.primary
     val accentContainer = accent.copy(alpha = .22f).compositeOver(surface)
-    // As Material You's tonal surfaces (Navic's): boxes, bars and menus take the accent's hue, more the
+    // As Material You's tonal surfaces: boxes, bars and menus take the accent's hue, more the
     // higher they sit, instead of the shared theme's neutral greys.
     fun tinted(color: Color, amount: Float) = accent.copy(alpha = amount).compositeOver(color)
     return defaults.copy(

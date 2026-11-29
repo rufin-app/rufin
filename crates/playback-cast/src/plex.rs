@@ -186,7 +186,7 @@ impl PlexClient {
                     ("includeMetadata", "1".into()),
                 ],
             )?
-            // Plexamp removes a client's deferred poll when that same client
+            // The Plex player removes a client's deferred poll when that same client
             // performs a non-waiting poll. Its native controller separates IDs.
             .headers(headers)
             .timeout(if wait {
@@ -239,7 +239,7 @@ impl PlexClient {
     pub fn command(&self, command: &str, params: &[(&str, String)]) -> Result<(), String> {
         let body =
             response(self.controlled_request(&format!("/player/playback/{command}"), params)?)?;
-        // Plexamp deliberately replies with plain OK (and some commands return no body).
+        // The Plex player deliberately replies with plain OK (and some commands return no body).
         if let Ok(document) = Document::parse(&body)
             && let Some(code) = document
                 .root_element()
@@ -427,7 +427,7 @@ pub fn parse_timeline(xml: &str) -> Result<Option<Timeline>, String> {
             };
             Timeline {
                 state: node.attribute("state").unwrap_or("stopped").into(),
-                // Fractional milliseconds come from Plexamp's drag preview.
+                // Fractional milliseconds come from the Plex player's drag preview.
                 // Ignore that position instead of moving lyrics or resetting to zero.
                 time: number("time"),
                 duration: number("duration").unwrap_or_default(),
@@ -696,11 +696,11 @@ mod tests {
 
     #[test]
     fn discovery_verifies_player_capabilities_and_preserves_sender_ipv6() {
-        let announcement = b"HTTP/1.0 200 OK\r\nContent-Type: plex/media-player\r\nResource-Identifier: player\r\nName: Living: Room\r\nProduct: Plexamp\r\nPort: 32500\r\n";
+        let announcement = b"HTTP/1.0 200 OK\r\nContent-Type: plex/media-player\r\nResource-Identifier: player\r\nName: Living: Room\r\nProduct: Music Player\r\nPort: 32500\r\n";
         let discovered = parse_gdm(announcement, "[2001:db8::2]:32412".parse().unwrap()).unwrap();
         assert_eq!(discovered.name, "Living: Room");
         assert_eq!(discovered.endpoint.as_str(), "http://[2001:db8::2]:32500/");
-        let xml = r#"<MediaContainer><Player machineIdentifier="player" title="Living Room" product="Plexamp" protocolCapabilities="timeline,playback,playqueues" /></MediaContainer>"#;
+        let xml = r#"<MediaContainer><Player machineIdentifier="player" title="Living Room" product="Music Player" protocolCapabilities="timeline,playback,playqueues" /></MediaContainer>"#;
         assert!(
             parse_resources(xml, discovered.endpoint.clone())
                 .unwrap()

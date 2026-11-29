@@ -112,6 +112,11 @@ pub(super) fn page(shell: &Rc<Shell>) -> gtk::Widget {
         fullscreen_lyrics_under: adw::SwitchRow,
         dynamic_background: adw::SwitchRow,
         background_image: adw::SwitchRow,
+        background_blur_row: adw::ActionRow,
+        background_blur: gtk::Scale,
+        pane_boxes: adw::SwitchRow,
+        pane_box_opacity_row: adw::ActionRow,
+        pane_box_opacity: gtk::Scale,
         menu_preview: gtk::Box,
     });
     let settings = shell.settings.current.borrow().clone();
@@ -281,14 +286,7 @@ pub(super) fn page(shell: &Rc<Shell>) -> gtk::Widget {
             player.set_right_panel_combined(row.is_active());
         }
     });
-    background_image.set_sensitive(settings.player_display.fullscreen_dynamic_background);
-    let image_row = background_image.downgrade();
-    dynamic_background.connect_active_notify(move |row| {
-        if let Some(image_row) = image_row.upgrade() {
-            image_row.set_sensitive(row.is_active());
-        }
-    });
-    let fullscreen_fields: [(adw::SwitchRow, fn(&mut Settings) -> &mut bool); 5] = [
+    let fullscreen_fields: [(adw::SwitchRow, fn(&mut Settings) -> &mut bool); 3] = [
         (fullscreen_lyrics, |settings| {
             &mut settings.player_display.fullscreen_lyrics_visible
         }),
@@ -297,12 +295,6 @@ pub(super) fn page(shell: &Rc<Shell>) -> gtk::Widget {
         }),
         (fullscreen_lyrics_under, |settings| {
             &mut settings.player_display.fullscreen_lyrics_under_cover
-        }),
-        (dynamic_background, |settings| {
-            &mut settings.player_display.fullscreen_dynamic_background
-        }),
-        (background_image, |settings| {
-            &mut settings.player_display.fullscreen_background_image
         }),
     ];
     for (row, field) in fullscreen_fields {
@@ -315,6 +307,17 @@ pub(super) fn page(shell: &Rc<Shell>) -> gtk::Widget {
                 }
             });
     }
+    crate::player::fullscreen::bind_background_rows(
+        &shell.settings,
+        &shell.player_ui,
+        crate::player::fullscreen::BackgroundRows {
+            dynamic: dynamic_background,
+            image: background_image,
+            blur: (background_blur_row, background_blur),
+            boxes: pane_boxes,
+            box_opacity: (pane_box_opacity_row, pane_box_opacity),
+        },
+    );
 
     // Menus
     populate_menu_preview(shell, &menu_preview);

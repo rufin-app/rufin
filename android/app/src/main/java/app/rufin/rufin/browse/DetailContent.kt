@@ -98,7 +98,7 @@ internal fun DetailContent(
 ) {
     val favorites = page.favoritePages.collectAsLazyPagingItems()
     val state = rememberLazyListState()
-    // A pull past the top opens the Find field's row above the cover, as Spotify's does; scrolling
+    // A pull past the top opens the Find field's row above the cover; scrolling
     // up closes it before the page moves, and a release settles it open or closed.
     val findRow = with(LocalDensity.current) { if (LocalOpenFind.current != null) FIND_ROW.toPx() else 0f }
     var findOpen by remember { mutableFloatStateOf(0f) }

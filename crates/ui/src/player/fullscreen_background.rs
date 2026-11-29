@@ -3,6 +3,8 @@ use std::cell::{Cell, RefCell};
 use std::time::{Duration, Instant};
 
 const TRANSITION: Duration = Duration::from_millis(700);
+/// The longer side the cover is blurred at before it is drawn over the window.
+const BLUR_SIZE: f32 = 512.0;
 
 mod imp {
     use super::*;
@@ -19,6 +21,7 @@ mod imp {
         pub start_time: Cell<Option<Instant>>,
         pub tick_id: RefCell<Option<gtk::TickCallbackId>>,
         pub image: Cell<bool>,
+        pub blur: Cell<f64>,
     }
 
     #[glib::object_subclass]
@@ -91,25 +94,87 @@ mod imp {
 
             if self.image.get() {
                 let base_opacity = if dark { 0.25 } else { 0.12 };
+                let blur = self.blur.get();
                 if t < 1.0
                     && let Some(prev) = self.previous_texture.borrow().as_ref()
                 {
-                    draw_blurred_texture(
+                    draw_cover(
                         snapshot,
-                        prev,
+                        &blurred(obj.upcast_ref(), prev, blur),
                         &bounds,
                         base_opacity * (1.0 - t),
                         &window,
                     );
                 }
                 if let Some(curr) = self.current_texture.borrow().as_ref() {
-                    draw_blurred_texture(snapshot, curr, &bounds, base_opacity * t, &window);
+                    draw_cover(
+                        snapshot,
+                        &blurred(obj.upcast_ref(), curr, blur),
+                        &bounds,
+                        base_opacity * t,
+                        &window,
+                    );
                 }
             }
         }
     }
 
-    fn draw_blurred_texture(
+    /// The cover blurred once at a small size and kept for the header's, the player's and the
+    /// bar's slices. Scaled over the window it stays smooth, where blurring the window-sized
+    /// cover would cost again each time a slice redraws.
+    fn blurred(widget: &gtk::Widget, texture: &gdk::Texture, blur: f64) -> gdk::Texture {
+        thread_local! {
+            static BLURRED: RefCell<Vec<(gdk::Texture, u64, gdk::Texture)>> =
+                const { RefCell::new(Vec::new()) };
+        }
+        if blur <= 0.0 {
+            return texture.clone();
+        }
+        let key = blur.to_bits();
+        let kept = BLURRED.with_borrow(|kept| {
+            kept.iter()
+                .find(|(source, blur, _)| source == texture && *blur == key)
+                .map(|(_, _, blurred)| blurred.clone())
+        });
+        if let Some(kept) = kept {
+            return kept;
+        }
+        let Some(renderer) = widget.native().and_then(|native| native.renderer()) else {
+            return texture.clone();
+        };
+        let (width, height) = (texture.width() as f32, texture.height() as f32);
+        let fit = BLUR_SIZE / width.max(height);
+        let (width, height) = ((width * fit).max(1.0), (height * fit).max(1.0));
+        let sigma = blur as f32 * width.max(height);
+        // Drawn past its edges, so the blur reaches more cover there and not the transparency
+        // around it.
+        let reach = 3.0 * sigma;
+        let bounds = graphene::Rect::new(0.0, 0.0, width, height);
+        let snapshot = gtk::Snapshot::new();
+        snapshot.push_clip(&bounds);
+        // GSK takes a blur's radius, twice its standard deviation.
+        snapshot.push_blur(f64::from(2.0 * sigma));
+        snapshot.append_texture(
+            texture,
+            &graphene::Rect::new(-reach, -reach, width + 2.0 * reach, height + 2.0 * reach),
+        );
+        snapshot.pop();
+        snapshot.pop();
+        let Some(node) = snapshot.to_node() else {
+            return texture.clone();
+        };
+        let blurred = renderer.render_texture(node, Some(&bounds));
+        // The cover and the one it crossfades from.
+        BLURRED.with_borrow_mut(|kept| {
+            if kept.len() >= 2 {
+                kept.remove(0);
+            }
+            kept.push((texture.clone(), key, blurred.clone()));
+        });
+        blurred
+    }
+
+    fn draw_cover(
         snapshot: &gtk::Snapshot,
         texture: &gdk::Texture,
         bounds: &graphene::Rect,
@@ -127,7 +192,6 @@ mod imp {
         );
         snapshot.push_clip(bounds);
         snapshot.push_opacity(f64::from(opacity));
-        snapshot.push_blur(24.0);
         snapshot.append_texture(
             texture,
             &graphene::Rect::new(
@@ -137,7 +201,6 @@ mod imp {
                 h,
             ),
         );
-        snapshot.pop();
         snapshot.pop();
         snapshot.pop();
     }
@@ -161,7 +224,8 @@ impl FullscreenBackground {
             .build()
     }
 
-    pub fn update(&self, paintable: Option<gdk::Paintable>, image: bool) {
+    /// Shows `paintable`'s cover, behind its colour when `image`, blurred by `blur` of its size.
+    pub fn update(&self, paintable: Option<gdk::Paintable>, image: bool, blur: f64) {
         let imp = self.imp();
         let paintable_same = match (&*imp.current_paintable.borrow(), &paintable) {
             (Some(a), Some(b)) => a == b,
@@ -169,7 +233,8 @@ impl FullscreenBackground {
             _ => false,
         };
         let image_changed = imp.image.replace(image) != image;
-        if paintable_same && !image_changed {
+        let blur_changed = imp.blur.replace(blur) != blur;
+        if paintable_same && !image_changed && !blur_changed {
             return;
         }
         *imp.current_paintable.borrow_mut() = paintable.clone();

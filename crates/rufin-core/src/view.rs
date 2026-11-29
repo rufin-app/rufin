@@ -188,7 +188,7 @@ enum Plan {
 type Planned = (Option<HeaderKey>, Plan, Option<Header>);
 
 /// What of the selected library a page reads, by the one music folder rule (decisions.md,
-/// 2026-11-06), as Feishin: clients pass the selection and core applies it by route.
+/// 2026-11-06): clients pass the selection and core applies it by route.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Scope {
     /// Neither the source nor its music folder: album and playlist pages, which name their
@@ -2752,7 +2752,7 @@ fn folder_tracks(
     )
 }
 
-/// A live folder played whole, as Feishin plays one: each child folder whole in the order its
+/// A live folder played whole: each child folder whole in the order its
 /// page lists them, then the folder's own tracks. A cached folder's tracks already hold its
 /// child folders'. Only the played page's filter applies; its child folders play whole.
 struct FolderWalk<'a> {

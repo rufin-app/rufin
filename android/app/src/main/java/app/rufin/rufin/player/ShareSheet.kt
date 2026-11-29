@@ -103,7 +103,7 @@ internal class ShareCardStyle {
 private val staticColours = listOf(Color(0xFF3F6FD8), Color(0xFF2E9E62), Color(0xFFE0A100),
     Color(0xFFD9483B), Color(0xFF7E57C2), Color(0xFFD65DB1))
 
-/** As Navic's: a card fits about this many characters before its text gets too small. */
+/** A card fits about this many characters before its text gets too small. */
 private const val SHARE_CHARACTERS = 150
 
 /** The selection after a tap on line `index`: lines stay one run, as on a card. A tap next to the run

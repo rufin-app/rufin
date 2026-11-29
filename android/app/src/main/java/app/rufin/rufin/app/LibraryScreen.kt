@@ -242,7 +242,7 @@ internal fun LibraryScreen(model: RufinConnection, preferences: PreferencesConne
     // Flip covers get one column.
     val tiny = configuration.screenWidthDp < 420 && configuration.screenHeightDp < 420
     val short = configuration.screenHeightDp < 600
-    // A phone on its side: a narrower sidebar that holds the player, as Spotify's does.
+    // A phone on its side: a narrower sidebar that holds the player.
     val sidePlayer = width == ShellWidth.Expanded && configuration.screenHeightDp < 480
     val phone = width == ShellWidth.Phone
     // The sidebar picks the route where one is docked; phones and TVs have the tabs, and the Library tab's page.
@@ -1266,10 +1266,10 @@ private fun PhoneDock(tab: ShellTab?, docked: Boolean, hasMedia: Boolean, player
             DockCircle(ShellTab.Search.icon, "Search", { onTab(ShellTab.Search) })
         } else Column(Modifier.fillMaxWidth()) {
             if (hasMedia) MiniPlayer(player, onPlayer, onOutput, onReveal = onReveal, onRevealEnd = onRevealEnd, opening = opening.takeIf { !docked })
-            // A slimmer bar than Material's 80 dp, as Spotify's.
+            // A slimmer bar than Material's 80 dp.
             val inset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
             NavigationBar(Modifier.fillMaxWidth().height(64.dp + inset)) {
-                // The picked tab takes the accent, its label a heavier weight, as Navic's bar does.
+                // The picked tab takes the accent, its label a heavier weight.
                 val colors = NavigationBarItemDefaults.colors(selectedIconColor = MaterialTheme.colorScheme.primary,
                     selectedTextColor = MaterialTheme.colorScheme.primary, indicatorColor = MaterialTheme.colorScheme.primaryContainer)
                 ShellTab.entries.forEach { entry ->

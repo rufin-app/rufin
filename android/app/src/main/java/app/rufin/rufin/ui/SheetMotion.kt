@@ -19,7 +19,7 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.dp
 import app.rufin.rufin.settings.LocalReduceMotion
 
-/** A sheet that comes up unhurried, as Navic's sheets do. Material 1.4 keeps a sheet's own motion to itself,
+/** A sheet that comes up unhurried. Material 1.4 keeps a sheet's own motion to itself,
  *  so the sheet starts where it rests ([state]) and this brings it up from the window's edge. */
 @OptIn(ExperimentalMaterial3Api::class)
 internal class SheetRise(val state: SheetState, private val risen: Animatable<Float, *>, private val window: Int) {

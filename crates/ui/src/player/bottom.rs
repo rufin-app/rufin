@@ -1119,7 +1119,7 @@ pub fn bottom_player_progress_width(player_width: i32) -> i32 {
     let extra_width = player_width
         .saturating_sub(BOTTOM_PLAYER_COMPACT_MIN_WIDTH)
         .max(0);
-    // Feishin gives the seekbar 95% of its one-third center column. Apply the same
+    // The seekbar takes 95% of a one-third center column. Apply that
     // share to width beyond Rufin's compact layout so the bar grows smoothly.
     BOTTOM_PLAYER_PROGRESS_MIN_WIDTH
         + extra_width * BOTTOM_PLAYER_PROGRESS_CENTER_PERCENT / (100 * BOTTOM_PLAYER_LAYOUT_COLUMNS)

@@ -82,6 +82,12 @@ pub(super) const CHOICES: &[(&str, &str)] = &[
         "fullscreen.background_image",
         "/fullscreen_background_image",
     ),
+    ("fullscreen.background_blur", "/fullscreen_background_blur"),
+    ("fullscreen.pane_boxes", "/fullscreen_pane_boxes"),
+    (
+        "fullscreen.pane_box_opacity",
+        "/fullscreen_pane_box_opacity",
+    ),
     ("fullscreen.lyrics", "/fullscreen_lyrics_visible"),
     (
         "fullscreen.current_lyrics_line",

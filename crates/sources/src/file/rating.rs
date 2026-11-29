@@ -1,5 +1,5 @@
 //! A track's rating in its file's tags, in half stars from 1 to 10. Written as FMPS_RATING,
-//! a fraction of one, which fooyin and Strawberry read in every tag format, and as POPM
+//! a fraction of one, which other players read in every tag format, and as POPM
 //! beside it in ID3v2. Read from those and from the tags other players write.
 
 use lofty::ape::{ApeItem, ApeTag};
@@ -14,7 +14,7 @@ const FMPS: &str = "FMPS_RATING";
 const ID3_FMPS: &str = "FMPS_Rating";
 const MP4_MEAN: &str = "com.apple.iTunes";
 
-/// POPM's byte for each half star, as MediaMonkey and fooyin write it.
+/// POPM's byte for each half star, as other players write it.
 const POPM: [u8; 10] = [13, 1, 54, 64, 118, 128, 186, 196, 242, 255];
 
 /// The rating a scan reads from a file's tags.
@@ -44,7 +44,7 @@ fn half_stars(fraction: f64) -> Option<u8> {
     (1.0..=10.0).contains(&rating).then_some(rating as u8)
 }
 
-/// A POPM byte as half stars, by the ranges MediaMonkey and fooyin read.
+/// A POPM byte as half stars, by the ranges other players read.
 fn popm(byte: u8) -> Option<u8> {
     Some(match byte {
         0 => return None,

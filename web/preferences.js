@@ -9,7 +9,7 @@ let shown = null;
 // The quality every source streams in, and the one the shown source streams in.
 let streamQuality = null;
 
-// Rows that only apply while another setting is on, as GTK makes them insensitive.
+// Rows that only apply while other settings are on, as GTK makes them insensitive.
 const dependencies = {
   "/playback/stream_cache_gigabytes": "/playback/stream_cache_enabled",
   "/playback/stream_cache_skips_local": "/playback/stream_cache_enabled",
@@ -17,11 +17,18 @@ const dependencies = {
   "/layout/narrow_profile/left_sidebar": "/layout/narrow_enabled",
   "/layout/narrow_profile/right_sidebar": "/layout/narrow_enabled",
   "/fullscreen_background_image": "/fullscreen_dynamic_background",
+  "/fullscreen_background_blur": ["/fullscreen_dynamic_background", "/fullscreen_background_image"],
+  "/fullscreen_pane_box_opacity": "/fullscreen_pane_boxes",
   "/prefer_server_lyrics": "/external_lyrics_enabled",
   "/external_site_links/lastfm": "/external_site_links/enabled",
   "/external_site_links/musicbrainz": "/external_site_links/enabled",
   "/external_site_links/server": "/external_site_links/enabled",
 };
+
+// A range shows what it stores times its factor, with its unit.
+function showRange(node) {
+  node.nextElementSibling.textContent = node.value + (node.dataset.unit || "");
+}
 
 function setSensitive(row, sensitive) {
   row.classList.toggle("insensitive", !sensitive);
@@ -39,8 +46,8 @@ function show(preferences) {
     if (node.type === "checkbox") node.checked = !!value;
     else if (node.type === "radio") node.checked = node.value === JSON.stringify(value);
     else if (node.tagName === "SELECT") node.value = JSON.stringify(value);
-    else node.value = value;
-    if (node.type === "range") node.nextElementSibling.textContent = node.value;
+    else node.value = node.dataset.factor ? value * node.dataset.factor : value;
+    if (node.type === "range") showRange(node);
   }
   if (streamQuality) streamQuality.set(preferences.stream_quality);
   else streamQuality = qualityControls($("pref-stream-quality"), preferences.stream_quality,
@@ -50,8 +57,9 @@ function show(preferences) {
     const [, path, not, expected] = node.dataset.when.match(/^(.*?)(!?)=(.*)$/);
     node.hidden = (values[path] === expected) === !!not;
   }
-  for (const [path, owner] of Object.entries(dependencies))
-    for (const node of document.querySelectorAll(`[data-setting="${path}"]`)) setSensitive(node.closest(".pref-row"), values[owner] !== false);
+  for (const [path, owners] of Object.entries(dependencies))
+    for (const node of document.querySelectorAll(`[data-setting="${path}"]`))
+      setSensitive(node.closest(".pref-row"), [owners].flat().every((owner) => values[owner] !== false));
   applyGrids(values["/grid_favorite_badges"] !== false, values["/grid_star_ratings"] === true, values["/fit_covers"] === true);
   showCustomization(preferences);
   showIntegrations(preferences);
@@ -75,7 +83,11 @@ function show(preferences) {
     fullscreen_lyrics_under: values["/fullscreen_lyrics_under_cover"],
     fullscreen_pane: values["/fullscreen_pane"],
   });
-  $("fullscreen-player").dataset.background = values["/fullscreen_dynamic_background"] === false ? "" : values["/fullscreen_background_image"] === false ? "color" : "image";
+  const player = $("fullscreen-player");
+  player.dataset.background = values["/fullscreen_dynamic_background"] === false ? "" : values["/fullscreen_background_image"] === false ? "color" : "image";
+  player.style.setProperty("--background-blur", values["/fullscreen_background_blur"]);
+  player.toggleAttribute("data-pane-boxes", values["/fullscreen_pane_boxes"] === true);
+  player.style.setProperty("--pane-box-opacity", values["/fullscreen_pane_box_opacity"]);
   $("right-panel").classList.toggle("without-queue", values["/right_panel/queue_visible"] === false);
   $("right-panel").classList.toggle("without-lyrics", values["/lyrics_panel_visible"] === false);
 }
@@ -407,7 +419,8 @@ function set(path, value) {
 
 function controlValue(node) {
   if (node.type === "checkbox") return node.checked;
-  if (node.type === "number" || node.type === "range") return Number(node.value);
+  if (node.type === "range") return Number(node.value) / (node.dataset.factor || 1);
+  if (node.type === "number") return Number(node.value);
   if (node.type === "password") return node.value.trim();
   return JSON.parse(node.value);
 }
@@ -612,7 +625,7 @@ function init() {
     set("/context_menu/rating_visible", event.currentTarget.getAttribute("aria-pressed") !== "true"));
   initIntegrations();
   document.addEventListener("input", (event) => {
-    if (event.target.matches(".pref-range input")) event.target.nextElementSibling.textContent = event.target.value;
+    if (event.target.matches(".pref-range input")) showRange(event.target);
   });
   $("open-preferences").addEventListener("click", () => {
     $("main-menu").hidePopover();

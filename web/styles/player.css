@@ -594,6 +594,7 @@
   display: none;
   overflow: hidden;
   pointer-events: none;
+  container-type: size;
 }
 #fullscreen-player:is([data-background="color"], [data-background="image"]) #fullscreen-backdrop {
   display: block;
@@ -610,9 +611,10 @@
   filter: blur(120px) saturate(1.3);
   opacity: 0.22;
 }
+/* The setting's blur is a share of the cover's drawn size, which spans the player's longer side. */
 #fullscreen-backdrop img + img {
   display: none;
-  filter: blur(40px);
+  filter: blur(calc(var(--background-blur) * max(100cqw, 100cqh)));
   opacity: 0.25;
 }
 #fullscreen-player[data-background="image"] #fullscreen-backdrop img + img {
@@ -748,10 +750,13 @@
   min-height: 0;
   overflow: hidden;
   border-radius: var(--radius);
-  background: var(--sidebar);
 }
-#fullscreen-player:is([data-background="color"], [data-background="image"]) .fullscreen-card {
-  background: color-mix(in srgb, var(--bg) 20%, transparent);
+/* A shade away from the text: darker under light text, lighter under dark text. */
+#fullscreen-player[data-pane-boxes] .fullscreen-card {
+  background: rgb(0 0 0 / var(--pane-box-opacity));
+}
+:root[data-theme="light"] #fullscreen-player[data-pane-boxes] .fullscreen-card {
+  background: rgb(255 255 255 / var(--pane-box-opacity));
 }
 #fullscreen-hero {
   flex: 1 1 auto;

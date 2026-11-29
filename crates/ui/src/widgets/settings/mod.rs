@@ -3,6 +3,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use gtk::glib;
+use gtk::prelude::*;
 
 use tokio::sync::watch;
 use tracing::warn;
@@ -82,6 +83,25 @@ impl SettingsState {
         let state = Rc::clone(self);
         row.connect_active_notify(move |row| {
             if let Some(settings) = state.set_app_setting(warning_action, row.is_active(), &field) {
+                saved(&settings);
+            }
+        });
+    }
+
+    /// Shows a saved number on `scale`, `factor` times it, and saves each move.
+    pub fn bind_scale(
+        self: &Rc<Self>,
+        scale: &gtk::Scale,
+        warning_action: &'static str,
+        factor: f64,
+        field: impl Fn(&mut Settings) -> &mut f64 + 'static,
+        saved: impl Fn(&Settings) + 'static,
+    ) {
+        scale.set_value(*field(&mut self.current.borrow_mut()) * factor);
+        let state = Rc::clone(self);
+        scale.connect_value_changed(move |scale| {
+            let value = scale.value().round() / factor;
+            if let Some(settings) = state.set_app_setting(warning_action, value, &field) {
                 saved(&settings);
             }
         });

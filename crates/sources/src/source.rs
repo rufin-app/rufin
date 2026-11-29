@@ -915,7 +915,7 @@ impl Source {
         match &self.implementation {
             Implementation::Plex(source) => Ok(source),
             _ => Err(SourceError::InvalidRequest(
-                "Native Plexamp playback requires one configured Plex server and profile",
+                "Native Plex player playback requires one configured Plex server and profile",
             )),
         }
     }

@@ -347,6 +347,16 @@ preference_group!(#[cfg_attr(feature = "bindings", derive(uniffi::Record))] Play
     fullscreen_dynamic_background: bool = true => set_fullscreen_dynamic_background;
     #[serde(default = "default_lyrics_panel_visible")]
     fullscreen_background_image: bool = true => set_fullscreen_background_image;
+    /// How far the cover behind the fullscreen player is blurred: the blur's standard deviation
+    /// as a share of the cover's drawn size, so it looks the same on every window and screen.
+    #[serde(default = "default_fullscreen_background_blur")]
+    fullscreen_background_blur: f64 = default_fullscreen_background_blur() => set_fullscreen_background_blur;
+    /// The fullscreen player's views sit in boxes over its background.
+    #[serde(default)]
+    fullscreen_pane_boxes: bool = false => set_fullscreen_pane_boxes;
+    /// The boxes' opacity: a shade away from the text's colour, darker under light text.
+    #[serde(default = "default_fullscreen_pane_box_opacity")]
+    fullscreen_pane_box_opacity: f64 = default_fullscreen_pane_box_opacity() => set_fullscreen_pane_box_opacity;
     #[serde(default = "default_lyrics_panel_visible")]
     fullscreen_lyrics_visible: bool = true => set_fullscreen_lyrics_visible;
     #[serde(default = "default_lyrics_panel_visible")]
@@ -808,6 +818,14 @@ fn default_volume_step() -> u8 {
 
 fn default_true() -> bool {
     true
+}
+
+fn default_fullscreen_background_blur() -> f64 {
+    0.08
+}
+
+fn default_fullscreen_pane_box_opacity() -> f64 {
+    0.24
 }
 
 fn default_lyrics_panel_visible() -> bool {

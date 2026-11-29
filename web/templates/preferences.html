@@ -96,6 +96,9 @@
             {% call m::switch("/fullscreen_visualizer_visible", localization::tr("Show visualizer"), "") %}{% endcall %}
             {% call m::switch("/fullscreen_dynamic_background", localization::tr("Dynamic background"), "") %}{% endcall %}
             {% call m::switch("/fullscreen_background_image", localization::tr("Enable background image"), "") %}{% endcall %}
+            <label class="pref-row"><span class="pref-label"><span>{{ localization::tr("Background blur") }}</span></span><span class="pref-range"><input type="range" min="0" max="20" step="1" data-factor="100" data-unit="%" data-setting="/fullscreen_background_blur" /><output></output></span></label>
+            {% call m::switch("/fullscreen_pane_boxes", localization::tr("Boxes around views"), "") %}{% endcall %}
+            <label class="pref-row"><span class="pref-label"><span>{{ localization::tr("Box opacity") }}</span></span><span class="pref-range"><input type="range" min="0" max="100" step="1" data-factor="100" data-unit="%" data-setting="/fullscreen_pane_box_opacity" /><output></output></span></label>
           </div>
         </div>
         <div data-tabs="customization-tab" data-tab="menus" hidden>

@@ -297,6 +297,13 @@ internal fun PlayerDisplaySettings(player: PlayerConnection) {
         SettingsSwitch(translate("Enable background image"), display.fullscreenBackgroundImage, enabled = display.fullscreenDynamicBackground) {
             change { setFullscreenBackgroundImage(it) }
         }
+        SettingsSliderNumber(translate("Background blur"), display.fullscreenBackgroundBlur * 100, 0.0..20.0, 1.0, unit = "%",
+            marks = listOf(0.0, 10.0, 20.0), enabled = display.fullscreenDynamicBackground && display.fullscreenBackgroundImage) {
+            change { setFullscreenBackgroundBlur(it / 100.0) }
+        }
+        SettingsSwitch(translate("Boxes around views"), display.fullscreenPaneBoxes) { change { setFullscreenPaneBoxes(it) } }
+        SettingsSliderNumber(translate("Box opacity"), display.fullscreenPaneBoxOpacity * 100, 0.0..100.0, 1.0, unit = "%",
+            marks = listOf(0.0, 50.0, 100.0), enabled = display.fullscreenPaneBoxes) { change { setFullscreenPaneBoxOpacity(it / 100.0) } }
     }
 }
 

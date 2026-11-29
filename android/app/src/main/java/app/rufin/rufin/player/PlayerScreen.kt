@@ -38,7 +38,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.Brush
@@ -90,6 +89,9 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.updateTransition
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.BlurEffect
+import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.drawscope.clipPath
@@ -317,8 +319,16 @@ internal fun PlayerScreen(player: PlayerConnection, preferences: PreferencesConn
         }) {
             // The cover over the dynamic background's dark colours, at GTK's strength for a dark one.
             val backgroundImage = application?.display?.let { it.fullscreenDynamicBackground && it.fullscreenBackgroundImage } == true
+            val blur = application?.display?.fullscreenBackgroundBlur?.toFloat() ?: 0f
             if (tiny || backgroundImage) artwork.image?.let { artwork ->
-                Image(artwork.bitmap.asImageBitmap(), null, Modifier.matchParentSize().blur(48.dp).alpha(if (tiny) .35f else .25f), contentScale = ContentScale.Crop)
+                Image(artwork.bitmap.asImageBitmap(), null, Modifier.matchParentSize().graphicsLayer {
+                    // The setting is the blur's deviation as a share of the cover's drawn size, which spans the longer
+                    // side. Android takes a radius, which Skia turns into a deviation of radius × 0.57735 + 0.5.
+                    val radius = ((blur * maxOf(size.width, size.height) - .5f) / .57735f).coerceAtLeast(0f)
+                    renderEffect = if (radius > 0f) BlurEffect(radius, radius, TileMode.Clamp) else null
+                    clip = true
+                    alpha = if (tiny) .35f else .25f
+                }, contentScale = ContentScale.Crop)
             }
             AnimatedContent(surface, Modifier.fillMaxSize(), transitionSpec = {
                 val towardsVisualizer = targetState == PlayerSurface.VISUALIZER
@@ -393,8 +403,13 @@ internal fun PlayerScreen(player: PlayerConnection, preferences: PreferencesConn
                                     }, null)
                                 }
                                 Spacer(Modifier.width(16.dp))
+                                // The pane's box, a shade away from the text: darker under light text, lighter under dark text.
+                                val paneBox = application?.display?.takeIf { it.fullscreenPaneBoxes }?.let {
+                                    (if (MaterialTheme.colorScheme.onSurface.luminance() > .5f) Color.Black else Color.White)
+                                        .copy(alpha = it.fullscreenPaneBoxOpacity.toFloat())
+                                } ?: Color.Transparent
                                 Surface(Modifier.weight(1.15f).fillMaxHeight().padding(top = 8.dp, bottom = 16.dp), shape = RoundedCornerShape(24.dp),
-                                    color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+                                    color = paneBox) {
                                     Column {
                                         val syncing = pane == PlayerPane.LYRICS && lyricsTools.syncing
                                         Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 10.dp, top = 6.dp).heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -710,7 +725,7 @@ private val PlayerShade = Color.Black.copy(alpha = .24f)
 internal class PlayerPalette(val top: Color, val bottom: Color, val scheme: ColorScheme)
 
 /** With the dynamic background on, the player takes its cover's colours (the band's dark stops),
- *  white content and boxes a shade darker than the background (as Navic's); off, the theme's, its boxes in
+ *  white content and boxes a shade darker than the background; off, the theme's, its boxes in
  *  the secondary container. Its accent stays the app's: a tint of the cover reads fainter than the white
  *  content, so what is on would look switched off. */
 @Composable

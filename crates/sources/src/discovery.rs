@@ -568,7 +568,7 @@ mod plex_tests {
 
     #[test]
     fn player_announcements_do_not_populate_source_setup() {
-        let response = b"HTTP/1.0 200 OK\r\nContent-Type: plex/media-player\r\nResource-Identifier: player-one\r\nName: Plexamp\r\nPort: 32500\r\n";
+        let response = b"HTTP/1.0 200 OK\r\nContent-Type: plex/media-player\r\nResource-Identifier: player-one\r\nName: Plex Player\r\nPort: 32500\r\n";
         assert!(parse_plex_server(response, "192.0.2.20:32412".parse().unwrap()).is_none());
     }
 }

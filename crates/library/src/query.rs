@@ -136,7 +136,7 @@ pub enum CatalogKind {
 
 impl CatalogKind {
     /// Whether the selected music folder narrows a collection of this kind: the one music
-    /// folder rule by kind (decisions.md, 2026-11-06), as Feishin. Albums and playlists name
+    /// folder rule by kind (decisions.md, 2026-11-06). Albums and playlists name
     /// their members and stay whole, their pages and their rows' counts and badges alike; the
     /// other kinds are queried and narrow. A folder narrows only its own source's tracks. Core's
     /// page scope and every collection row's totals take it.
