@@ -2083,17 +2083,8 @@ impl Actor {
         let jobs = self.jobs.entry(group).or_default();
         let existing_index = jobs.iter().position(|job| job.subject == subject);
         let existing_id = existing_index.map(|index| jobs[index].id.clone());
-        let old_remaining = jobs
-            .iter()
-            .filter(|job| job.subject == subject)
-            .flat_map(|job| job.remaining.iter().cloned())
-            .collect::<HashSet<_>>();
         jobs.retain(|job| job.subject != subject);
 
-        let scheduled_tracks = remaining
-            .iter()
-            .filter(|media_uri| !old_remaining.contains(*media_uri))
-            .count();
         if !remaining.is_empty() {
             let id = existing_id.unwrap_or_else(|| {
                 self.next_job = self.next_job.wrapping_add(1);
@@ -2117,21 +2108,6 @@ impl Actor {
         self.reconcile_staging(&Some(source_id.clone())).await;
 
         self.persist_and_publish(Some(&source_id)).await;
-        if scheduled_tracks > 0 {
-            let _ = self
-                .events
-                .send(DownloadEvent::Feedback(DownloadFeedback {
-                    subject,
-                    preview_uris: media_uris.iter().take(4).cloned().collect(),
-                    item_count: scheduled_tracks,
-                    kind: if self.paused || self.holds_rules() {
-                        DownloadFeedbackKind::Queued
-                    } else {
-                        DownloadFeedbackKind::Started
-                    },
-                }))
-                .await;
-        }
     }
 
     /// Whether rule downloads wait for an unmetered network.
