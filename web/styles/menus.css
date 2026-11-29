@@ -194,3 +194,52 @@ input[role="switch"]:disabled {
 #right-panel.open #close-right {
   display: inline-flex;
 }
+
+/* A track, album or artist menu starts with its cover, title and subtitle, as GTK's. */
+#track-menu {
+  max-height: calc(100dvh - 16px);
+  overflow: auto;
+}
+.menu-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px;
+  max-width: 300px;
+}
+.menu-header .cover.mini {
+  width: 48px;
+  height: 48px;
+}
+.menu-header-text {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.menu-header-text > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.menu-header-text > span {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* The rating stars a menu ends with. */
+.menu-rating {
+  display: flex;
+  gap: 2px;
+  padding: 2px 10px;
+}
+.menu-rating button {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  background: transparent;
+}
+.menu-rating .rated {
+  color: var(--accent, var(--blue));
+}

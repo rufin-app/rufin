@@ -325,3 +325,104 @@
     max-height: 30dvh;
   }
 }
+
+/* Details: what a track, album or artist is, its audio, then its tags and files by section. */
+#details-dialog {
+  width: min(680px, calc(100% - 32px));
+  padding: 0;
+}
+#details-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+#details-dialog > header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 12px 12px 12px 24px;
+}
+#details-dialog > header h2 {
+  flex: 1;
+  margin: 0;
+  font-size: 15px;
+}
+.details-body {
+  overflow: auto;
+  padding: 6px 24px 24px;
+}
+.details-identity {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin-bottom: 18px;
+}
+#details-cover {
+  width: 86px;
+  height: 86px;
+  flex: 0 0 86px;
+}
+.details-identity > div {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+#details-name {
+  font-size: 20px;
+}
+#details-subtitle {
+  color: var(--muted);
+}
+#details-summary {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 8px;
+  margin-bottom: 24px;
+}
+#details-summary[hidden] {
+  display: none;
+}
+.details-metric {
+  display: grid;
+  gap: 2px;
+  padding: 10px;
+  border-radius: 12px;
+  background: var(--card-bg-color, var(--surface));
+  text-align: center;
+}
+.details-metric small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.details-section h3 {
+  font-size: 14px;
+  margin: 0 0 8px;
+}
+.details-section + .details-section {
+  margin-top: 24px;
+}
+.details-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+}
+.details-field + .details-field {
+  border-top: 1px solid var(--line);
+}
+.details-text {
+  display: grid;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.details-text small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.details-field .icon-button img {
+  width: 18px;
+  height: 18px;
+}

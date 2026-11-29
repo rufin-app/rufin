@@ -152,6 +152,26 @@
           <button id="rooms-leave" class="text-button" type="button">{% call m::icon("rufin-application-exit-symbolic") %}{% endcall %}<span></span></button>
         </div>
       </div>
+      <div
+        id="source-menu"
+        popover="auto"
+        role="menu"
+        aria-label="{{ localization::tr("Select Source") }}"
+      >
+        <form method="post" action="/api/sources/select">
+          <input type="hidden" name="csrf" value="{{ page.csrf }}" />
+          {% for (id, name) in page.sources %}<button class="menu-item" name="id" value="{{ id }}">{{ name }}</button>{% endfor %}
+        </form>
+        {% if !page.folders.is_empty() %}
+        <form method="post" action="/api/sources/library">
+          <input type="hidden" name="csrf" value="{{ page.csrf }}" />
+          <input type="hidden" name="source" value="{{ page.source }}" />
+          <p class="menu-heading">{{ localization::tr("Server Library") }}</p>
+          <button class="menu-item" name="library" value="">{{ localization::tr("All Music") }}</button>
+          {% for (id, name) in page.folders %}<button class="menu-item" name="library" value="{{ id }}" aria-pressed="{{ id.as_str() == page.folder }}">{{ name }}</button>{% endfor %}
+        </form>
+        {% endif %}
+      </div>
       <div id="main-menu" popover="auto" role="menu" aria-label="{{ localization::tr("Menu") }}">
         <button class="menu-item" role="menuitem" type="button" id="open-preferences">{% call m::icon("rufin-preferences-system-symbolic") %}{% endcall %}{{ localization::tr("Preferences") }}</button>
         <button class="menu-item" role="menuitem" id="refresh" form="transport-form" formaction="/api/sources/refresh">{% call m::icon("rufin-view-refresh-symbolic") %}{% endcall %}{{ localization::tr("Resync Library") }}</button>
@@ -173,26 +193,6 @@
         </form>
       </dialog>
       <aside id="navigation" aria-label="{{ localization::tr("Navigation") }}">
-        <div
-          id="source-menu"
-          popover="auto"
-          role="menu"
-          aria-label="{{ localization::tr("Select Source") }}"
-        >
-          <form method="post" action="/api/sources/select">
-            <input type="hidden" name="csrf" value="{{ page.csrf }}" />
-            {% for (id, name) in page.sources %}<button class="menu-item" name="id" value="{{ id }}">{{ name }}</button>{% endfor %}
-          </form>
-          {% if !page.folders.is_empty() %}
-          <form method="post" action="/api/sources/library">
-            <input type="hidden" name="csrf" value="{{ page.csrf }}" />
-            <input type="hidden" name="source" value="{{ page.source }}" />
-            <p class="menu-heading">{{ localization::tr("Server Library") }}</p>
-            <button class="menu-item" name="library" value="">{{ localization::tr("All Music") }}</button>
-            {% for (id, name) in page.folders %}<button class="menu-item" name="library" value="{{ id }}" aria-pressed="{{ id.as_str() == page.folder }}">{{ name }}</button>{% endfor %}
-          </form>
-          {% endif %}
-        </div>
         <nav aria-label="{{ localization::tr("Library") }}">
           {% for (route, title, icon, href, current, visible) in page.navigation() %}
           <a data-route="{{ route }}" href="{{ href }}" title="{{ title }}" {% if current %}aria-current="page"{% endif %}{% if !visible %} hidden{% endif %}>
@@ -356,6 +356,7 @@
             <div id="fullscreen-equalizer" data-view="equalizer"></div>
           </div>
         </div>
+        <div id="fullscreen-tabs" hidden></div>
       </section>
 
       <form id="transport-form" data-enhanced-form method="post" action="/api/queue/activate">
@@ -780,6 +781,17 @@
         <label id="share-downloadable-row"><input type="checkbox" role="switch" id="share-downloadable" />{{ localization::tr("Allow downloading") }}</label>
         <div class="dialog-actions"><button type="button" data-close="share-dialog">{{ localization::tr("Cancel") }}</button><button type="submit" class="primary">{{ localization::tr("Share") }}</button></div>
       </form>
+    </dialog>
+    <dialog id="details-dialog" aria-labelledby="details-title">
+      <header><h2 id="details-title">{{ localization::tr("Details") }}</h2><button type="button" id="details-edit" class="icon-button" title="{{ localization::tr("Edit metadata") }}" aria-label="{{ localization::tr("Edit metadata") }}" hidden>{% call m::icon("rufin-document-edit-symbolic") %}{% endcall %}</button><button type="button" class="icon-button" data-close="details-dialog" aria-label="{{ localization::tr("Close") }}">{% call m::icon("rufin-window-close-symbolic") %}{% endcall %}</button></header>
+      <div class="details-body">
+        <div class="details-identity">
+          <span id="details-cover" class="cover"></span>
+          <div><strong id="details-name"></strong><span id="details-subtitle"></span></div>
+        </div>
+        <div id="details-summary"></div>
+        <div id="details-sections"></div>
+      </div>
     </dialog>
     <dialog id="name-dialog" aria-labelledby="name-title">
       <form id="name-form">

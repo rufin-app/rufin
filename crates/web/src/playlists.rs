@@ -30,8 +30,17 @@ pub(super) fn routes() -> Router<ProductHandles> {
         )
         .route("/api/playlists/public", get(public))
         .route("/api/playlists/destinations", get(destinations))
-        .route("/api/playlist-folders", post(create_folder))
-        .route("/api/playlist-folders/members", post(add_to_folder))
+        .route(
+            "/api/playlist-folders",
+            post(create_folder)
+                .patch(rename_folder)
+                .delete(delete_folder),
+        )
+        .route(
+            "/api/playlist-folders/members",
+            post(add_to_folder).delete(remove_from_folder),
+        )
+        .route("/api/playlist-folders/choices", post(folder_choices))
         .route(
             "/api/playlists/file",
             get(file_settings).post(file_action).patch(file_update),
@@ -74,6 +83,73 @@ async fn add_to_folder(
         .await
         .map_err(bad_request)?;
     Ok(json_response(StatusCode::OK, json!({})))
+}
+
+/// Takes `members` out of the playlist folder `folder`, or out of every folder that holds them.
+async fn remove_from_folder(
+    State(products): State<ProductHandles>,
+    request: Request<Body>,
+) -> Result<Response<Body>, Error> {
+    #[derive(Deserialize)]
+    struct Input {
+        folder: Option<library::PlaylistFolderKey>,
+        members: Vec<library::PlaylistFolderMember>,
+    }
+    let input: Input = body(request).await?;
+    rufin_core::playlists::remove_from_playlist_folder(
+        &products.source,
+        input.members,
+        input.folder,
+    )
+    .await
+    .map_err(bad_request)?;
+    Ok(json_response(StatusCode::OK, json!({})))
+}
+
+async fn rename_folder(
+    State(products): State<ProductHandles>,
+    request: Request<Body>,
+) -> Result<Response<Body>, Error> {
+    #[derive(Deserialize)]
+    struct Input {
+        key: library::PlaylistFolderKey,
+        name: String,
+    }
+    let input: Input = body(request).await?;
+    rufin_core::playlists::rename_playlist_folder(&products.source, input.key, input.name)
+        .await
+        .map_err(bad_request)?;
+    Ok(json_response(StatusCode::OK, json!({})))
+}
+
+async fn delete_folder(
+    State(products): State<ProductHandles>,
+    Query(parameters): Query<HashMap<String, String>>,
+) -> Result<Response<Body>, Error> {
+    rufin_core::playlists::delete_playlist_folder(&products.source, key(&parameters, "key")?)
+        .await
+        .map_err(bad_request)?;
+    Ok(json_response(StatusCode::OK, json!({})))
+}
+
+/// The folders `members` can go into whose names hold `q`, as Add to folder lists them.
+async fn folder_choices(
+    State(products): State<ProductHandles>,
+    request: Request<Body>,
+) -> Result<Response<Body>, Error> {
+    #[derive(Deserialize)]
+    struct Input {
+        q: String,
+        members: Vec<library::PlaylistFolderMember>,
+    }
+    let input: Input = body(request).await?;
+    let folders = products
+        .library
+        .playlist_folder_choices(&input.q, &input.members)
+        .into_iter()
+        .map(|(key, name)| json!({"key":key,"name":name}))
+        .collect::<Vec<_>>();
+    Ok(json_response(StatusCode::OK, json!({"folders":folders})))
 }
 
 /// The playlists tracks can be added to whose names hold `q`, as the playlist list orders
@@ -307,7 +383,9 @@ async fn export_file(
 ) -> Result<Response<Body>, Error> {
     #[derive(Deserialize)]
     struct Input {
-        id: PlaylistKey,
+        /// The playlist, or with `smart` the smart playlist.
+        id: Option<PlaylistKey>,
+        smart: Option<library::SmartPlaylistKey>,
         path: String,
         source: Option<sources::SourceId>,
         #[serde(default)]
@@ -316,7 +394,12 @@ async fn export_file(
         linked: bool,
     }
     let input: Input = body(request).await?;
-    let target = rufin_core::runtime::source::PlaylistExport::Playlist(input.id);
+    use rufin_core::runtime::source::PlaylistExport;
+    let target = match (input.id, input.smart) {
+        (Some(id), _) => PlaylistExport::Playlist(id),
+        (None, Some(key)) => PlaylistExport::Smart(key),
+        (None, None) => return Err(bad_request("id or smart is required")),
+    };
     let receiver = rufin_core::playlists::export_playlist(
         &products.source,
         input.source,

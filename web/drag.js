@@ -67,12 +67,13 @@ function playlistMember(media) {
   return null;
 }
 
-// Plays or queues a collection's page whole or the selected rows of a page, or tracks by URI.
-function queueMedia(media, mode = "append", position = {}) {
+// Plays or queues a collection's page whole or the selected rows of a page, or tracks by URI;
+// `options` names a drop's place or a shuffled play.
+function queueMedia(media, mode = "append", options = {}) {
   return api("/queue", "POST", {
     ...(media.uris ? { uris: media.uris } : { page: media.page, ranges: media.ranges }),
     mode,
-    ...position,
+    ...options,
   });
 }
 

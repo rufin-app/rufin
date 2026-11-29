@@ -107,8 +107,10 @@ function leave() {
 function flatten(actions) {
   const list = [];
   for (const action of actions) {
-    if (!action) continue;
-    const [label, execute, name, children] = action;
+    // Separators, the header and the rating are no rows here, as on GTK.
+    if (!Array.isArray(action)) continue;
+    const [label, execute, name, children, , disabled] = action;
+    if (disabled) continue;
     if (children?.playlistTarget) {
       list.push({ title: label, icon: name, more: () => listPlaylists(children.playlistTarget) });
     } else if (Array.isArray(children)) {
@@ -245,7 +247,8 @@ function mediaRow(kind, item, text) {
     opens: kind !== "track",
     actions: item.row && (() => {
       const media = kind === "track" ? { uris: [item.uri] } : mediaSelection(kind, item.row);
-      const play = (mode) => (kind === "track" && mode === "replace" ? playUris([item.uri]) : queueMedia(media, mode));
+      const play = (mode, shuffled = false) =>
+        kind === "track" && mode === "replace" && !shuffled ? playUris([item.uri]) : queueMedia(media, mode, { shuffled });
       narrow(item.title, flatten(rowMenu(item.row, kind, media, play)));
     }),
     go: (play) => {

@@ -401,6 +401,14 @@ function placeBarButtons(bar, up) {
   }
 }
 
+// An open fullscreen player's close and view toggles take the track's seat in the desktop row,
+// and a row of their own above the narrow bars, as GTK's host_view_switcher moves them.
+function hostViewSwitcher(open, desktop) {
+  const host = desktop ? document.querySelector(".player-track") : $("fullscreen-tabs");
+  if ($("close-fullscreen").parentElement !== host) host.prepend($("close-fullscreen"), $("fullscreen-views"));
+  $("fullscreen-tabs").hidden = !open || desktop;
+}
+
 // The fullscreen player, as GTK's: the cover with one view beside it, the cover alone, or the
 // view alone, which is all a window under 800px has room for. Its arrangement is the stored
 // one every client shares.
@@ -570,6 +578,7 @@ function applyLayout() {
   const transport = Math.max(app.clientWidth - 16, 220);
   const row = controlsRow(transport);
   placeBarButtons(kind, row.up);
+  hostViewSwitcher(fullscreen, kind === "desktop");
   if (mini) app.dataset.mini = mini;
   else delete app.dataset.mini;
   $("mini-title").hidden = !mini;

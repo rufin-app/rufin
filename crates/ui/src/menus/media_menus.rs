@@ -18,7 +18,7 @@ use crate::widgets::interactions::{
     ALBUM_ICON, ARTIST_ICON, ContextMenuSurface, DOWNLOAD_ICON, GO_TO_ICON, SHARE_ICON,
 };
 use localization::msgid;
-use rufin_core::metadata::{MediaDetailsItem, MetadataItemId};
+use rufin_core::metadata::MetadataItemId;
 use rufin_core::playlists::SmartPlaylistChange;
 use rufin_core::settings::ContextMenuItem;
 use rufin_core::settings::SidebarPin;
@@ -117,14 +117,6 @@ pub(crate) fn download(shell: &Shell, payload: &MediaDragSource, remove: bool) {
             tracing::warn!(%error, "could not change the downloads");
         }
     });
-}
-
-fn track_menu_subtitle(artist: &str, album: &str) -> String {
-    [artist, album]
-        .into_iter()
-        .filter(|value| !value.is_empty())
-        .collect::<Vec<_>>()
-        .join(" · ")
 }
 
 /// What a row menu adds for where the row is shown.
@@ -310,15 +302,15 @@ fn row_surface(
     };
     let surface = ContextMenuSurface::new(target, group, position);
     let rated = rated(row);
-    let header = header(row);
-    if let Some((_, title, subtitle, artwork)) = &header {
+    let header = rufin_core::menu::header(row);
+    if let Some(header) = &header {
         crate::menus::media_details::append_header(
             &surface,
             shell,
             crate::menus::media_details::MenuHeader {
-                title,
-                subtitle,
-                artwork: *artwork,
+                title: &header.title,
+                subtitle: &header.subtitle,
+                artwork: header_artwork(row),
             },
         );
     }
@@ -410,8 +402,8 @@ fn row_surface(
         append_download_actions(&surface, shell, menu, &payload, single);
     }
     // Details and the pin close the menu, just above the rating.
-    if let Some((item, ..)) = header {
-        crate::menus::media_details::append_details_action(&surface, target, shell, item);
+    if let Some(header) = header {
+        crate::menus::media_details::append_details_action(&surface, target, shell, header.details);
     }
     if let Some(pin) = &menu.pin {
         append_pin_action(&surface, shell, pin.clone(), menu.pinned);
@@ -435,33 +427,14 @@ fn row_surface(
     Some(surface)
 }
 
-/// The header a track, album or artist menu starts with: what Details opens, its title,
-/// subtitle and artwork.
-fn header(row: &Row) -> Option<(MediaDetailsItem, &str, String, Option<&[u8]>)> {
-    Some(match row {
-        Row::Track(track) | Row::AlbumTrack { track, .. } => (
-            MediaDetailsItem::Track(track.media_uri.clone()),
-            &track.title,
-            track_menu_subtitle(&track.artist, &track.album),
-            track.artwork_binding.as_deref(),
-        ),
-        Row::Album(album) | Row::AlbumHeading(album) => (
-            MediaDetailsItem::Album(album.media_uri.clone()),
-            &album.title,
-            album.artist.clone(),
-            album.artwork_binding.as_deref(),
-        ),
-        Row::Artist(artist) => (
-            MediaDetailsItem::Artist {
-                media_uri: artist.media_uri.clone(),
-                album_artist: artist.album_artist,
-            },
-            &artist.name,
-            String::new(),
-            artist.artwork_binding.as_deref(),
-        ),
-        _ => return None,
-    })
+/// The artwork of the header a track, album or artist menu starts with.
+fn header_artwork(row: &Row) -> Option<&[u8]> {
+    match row {
+        Row::Track(track) | Row::AlbumTrack { track, .. } => track.artwork_binding.as_deref(),
+        Row::Album(album) | Row::AlbumHeading(album) => album.artwork_binding.as_deref(),
+        Row::Artist(artist) => artist.artwork_binding.as_deref(),
+        _ => None,
+    }
 }
 
 /// What a track, album or artist row's favorite and rating mark.

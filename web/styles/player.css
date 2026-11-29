@@ -870,6 +870,21 @@
 #close-fullscreen[hidden] {
   display: none;
 }
+/* Above the narrow bars the toggles spread across a row of their own. */
+#fullscreen-tabs {
+  display: flex;
+  align-items: center;
+  padding: 4px 8px;
+}
+#fullscreen-tabs[hidden] {
+  display: none;
+}
+#fullscreen-tabs #fullscreen-views {
+  flex: 1;
+}
+#fullscreen-tabs #fullscreen-views > button {
+  flex: 1;
+}
 
 #playback-settings,
 #sleep-timer {
