@@ -180,8 +180,8 @@ internal fun SourceWizard(model: RufinConnection, welcome: SourceWelcome, close:
                     }
                     1 -> SettingsPage {
                         SettingsGroup(translate("Playback")) {
-                            // A station plays alone, and a room's Auto DJ is its host's, as on the player.
-                            SettingsSwitch(translate("Auto DJ"), autoDj, enabled = !player.live && model.room.room?.hosting != false) { player.autoDj() }
+                            // A room's Auto DJ is its host's, as on the player.
+                            SettingsSwitch(translate("Auto DJ"), autoDj, enabled = model.room.room?.hosting != false) { player.autoDj() }
                             SimilarArtistsSwitch(preferences)
                             TransitionMode(player)
                             LoudnessNormalizationChoice(player)

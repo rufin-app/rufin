@@ -70,11 +70,11 @@ internal fun PlayerMenuActions(player: PlayerConnection, onMix: () -> Unit, onSl
     val (timer, text) = rememberSleepTimer(player)
     Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
         Row(Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
-            // A station plays alone: Mix and Auto DJ have no queue to fill. A room's Auto DJ is its host's.
+            // A room's Auto DJ is its host's.
             PlayerMenuTile("rufin-auto-dj-symbolic", translate("Auto DJ"), Modifier.weight(1f), active = autoDj,
-                enabled = !player.live && player.model.room.room?.hosting != false,
+                enabled = player.model.room.room?.hosting != false,
                 onClick = player::autoDj, onLongClick = onAutoDjSettings, longClickLabel = translate("Settings"))
-            PlayerMenuTile("rufin-mix-symbolic", translate("Mix"), Modifier.weight(1f), enabled = !player.live, onClick = onMix)
+            PlayerMenuTile("rufin-mix-symbolic", translate("Mix"), Modifier.weight(1f), onClick = onMix)
             PlayerMenuTile("rufin-sleep-timer-symbolic", text?.short?.ifEmpty { null } ?: translate("Sleep timer"),
                 Modifier.weight(1f), active = timer != null, onClick = onSleepTimer)
         }
