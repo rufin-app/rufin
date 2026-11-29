@@ -257,10 +257,6 @@ msgid ""
 "You will need to reconnect through the clients you use with the new API key."
 msgstr ""
 
-msgid ""
-"{room} shares songs: members who have a song play it for listeners who don't"
-msgstr ""
-
 #, fuzzy
 #| msgid "All tracks"
 msgid "+1 track"
@@ -574,6 +570,11 @@ msgstr ""
 msgid "Allow remote connections"
 msgstr ""
 
+#, fuzzy
+#| msgid "Add to Playlist"
+msgid "Already in your library"
+msgstr "加入播放清單"
+
 msgid "Also album types and tag suggestions"
 msgstr ""
 
@@ -779,6 +780,9 @@ msgstr ""
 msgid "Back"
 msgstr "返回"
 
+msgid "Background blur"
+msgstr ""
+
 msgid "Background"
 msgstr ""
 
@@ -878,6 +882,12 @@ msgid "Blue"
 msgstr "藍色"
 
 msgid "Bottom bar"
+msgstr ""
+
+msgid "Box opacity"
+msgstr ""
+
+msgid "Boxes around views"
 msgstr ""
 
 msgid "Brightness (%)"
@@ -1525,14 +1535,14 @@ msgid "Create a playlist"
 msgstr "智慧播放清單"
 
 #, fuzzy
+#| msgid "Create"
+msgid "Create a room"
+msgstr "建立"
+
+#, fuzzy
 #| msgid "Smart playlists"
 msgid "Create playlist"
 msgstr "智慧播放清單"
-
-#, fuzzy
-#| msgid "Create"
-msgid "Create room"
-msgstr "建立"
 
 msgid "Create"
 msgstr "建立"
@@ -3116,9 +3126,6 @@ msgstr "最大年份"
 msgid "May {year}"
 msgstr "最大年份"
 
-msgid "Members who have a song play it for listeners who don't"
-msgstr ""
-
 msgid "Menu"
 msgstr "選單"
 
@@ -3282,11 +3289,6 @@ msgstr ""
 #| msgid "This device"
 msgid "Music on this device"
 msgstr "此裝置"
-
-#, fuzzy
-#| msgid "All Music"
-msgid "Music"
-msgstr "所有音樂"
 
 #, fuzzy
 #| msgid "MusicBrainz artist ID"
@@ -3588,9 +3590,6 @@ msgstr "暫無曲目"
 
 msgid "No"
 msgstr "不"
-
-msgid "Nobody in the room can send this song"
-msgstr ""
 
 msgid "None"
 msgstr "無"
@@ -5080,9 +5079,6 @@ msgstr ""
 msgid "Share invite"
 msgstr ""
 
-msgid "Share songs"
-msgstr ""
-
 msgid "Share"
 msgstr ""
 
@@ -5639,9 +5635,6 @@ msgstr ""
 msgid "The room is full"
 msgstr ""
 
-msgid "The room is not playing this song"
-msgstr ""
-
 msgid "The room is unreachable"
 msgstr ""
 
@@ -5694,25 +5687,11 @@ msgstr ""
 msgid "This playlist only accepts {source} tracks"
 msgstr ""
 
-msgid "This room does not share songs"
-msgstr ""
-
-msgid "This room no longer shares songs"
-msgstr ""
-
-msgid "This room shares songs with listeners who don't have them"
-msgstr ""
-
 msgid "This room uses another version of Rufin. Please update Rufin."
 msgstr ""
 
 msgid "This room uses no relay"
 msgstr ""
-
-#, fuzzy
-#| msgid "Playing on this device"
-msgid "This song is not on this device"
-msgstr "在此裝置上播放"
 
 msgid "This source cannot edit this field"
 msgstr ""
@@ -6506,6 +6485,16 @@ msgstr ""
 msgctxt "Windows installer"
 msgid "Welcome to Rufin Setup"
 msgstr ""
+
+#, fuzzy
+#~| msgid "Playing on this device"
+#~ msgid "This song is not on this device"
+#~ msgstr "在此裝置上播放"
+
+#, fuzzy
+#~| msgid "All Music"
+#~ msgid "Music"
+#~ msgstr "所有音樂"
 
 #~ msgid "Favorite tracks, plus tracks from favorite albums and artists"
 #~ msgstr "最愛的曲目，包含最愛專輯與藝人的曲目"

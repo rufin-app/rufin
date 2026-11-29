@@ -309,10 +309,6 @@ msgstr ""
 "Jums būs jāatjauno savienojums, izmantojot jaunās API atslēgas, klientu "
 "lietojumprogrammās, kuras izmantojat."
 
-msgid ""
-"{room} shares songs: members who have a song play it for listeners who don't"
-msgstr ""
-
 #, fuzzy
 #| msgid "All tracks"
 msgid "+1 track"
@@ -616,6 +612,11 @@ msgstr ""
 msgid "Allow remote connections"
 msgstr "Atļaut attālinātās savienojumus"
 
+#, fuzzy
+#| msgid "Add music library"
+msgid "Already in your library"
+msgstr "Pievienot mūzikas bibliotēku"
+
 msgid "Also album types and tag suggestions"
 msgstr ""
 
@@ -819,6 +820,11 @@ msgstr "Atpakaļ"
 
 #, fuzzy
 #| msgid "Dynamic background"
+msgid "Background blur"
+msgstr "Dinamisks fons"
+
+#, fuzzy
+#| msgid "Dynamic background"
 msgid "Background"
 msgstr "Dinamisks fons"
 
@@ -907,6 +913,14 @@ msgstr "Zils"
 
 msgid "Bottom bar"
 msgstr ""
+
+msgid "Box opacity"
+msgstr ""
+
+#, fuzzy
+#| msgid "Enable background image"
+msgid "Boxes around views"
+msgstr "Ieslēgt fona attēlu"
 
 msgid "Brightness (%)"
 msgstr ""
@@ -1527,14 +1541,14 @@ msgid "Create a playlist"
 msgstr "Eksportēt atskaņošanas sarakstu"
 
 #, fuzzy
+#| msgid "Create"
+msgid "Create a room"
+msgstr "Izveidot"
+
+#, fuzzy
 #| msgid "Export playlist"
 msgid "Create playlist"
 msgstr "Eksportēt atskaņošanas sarakstu"
-
-#, fuzzy
-#| msgid "Create"
-msgid "Create room"
-msgstr "Izveidot"
 
 msgid "Create"
 msgstr "Izveidot"
@@ -3125,9 +3139,6 @@ msgstr "Maksimālais gads"
 msgid "May {year}"
 msgstr "Maksimālais gads"
 
-msgid "Members who have a song play it for listeners who don't"
-msgstr ""
-
 msgid "Menu"
 msgstr "Izvēlne"
 
@@ -3289,11 +3300,6 @@ msgstr "Mūzikas mapes Rufin ierīcē"
 #| msgid "On this device"
 msgid "Music on this device"
 msgstr "Šajā ierīcē"
-
-#, fuzzy
-#| msgid "My music"
-msgid "Music"
-msgstr "Mana mūzika"
 
 #, fuzzy
 #| msgid "MusicBrainz artist ID"
@@ -3580,9 +3586,6 @@ msgstr "Šeit vēl nav nevienas dziesmas"
 
 msgid "No"
 msgstr "Nē"
-
-msgid "Nobody in the room can send this song"
-msgstr ""
 
 msgid "None"
 msgstr "Nav"
@@ -5026,11 +5029,6 @@ msgstr ""
 msgid "Share invite"
 msgstr "Slepenā atslēga"
 
-#, fuzzy
-#| msgid "Share"
-msgid "Share songs"
-msgstr "Dalīties"
-
 msgid "Share"
 msgstr "Dalīties"
 
@@ -5589,9 +5587,6 @@ msgstr ""
 msgid "The room is full"
 msgstr ""
 
-msgid "The room is not playing this song"
-msgstr ""
-
 #, fuzzy
 #| msgid "Server is unreachable"
 msgid "The room is unreachable"
@@ -5655,25 +5650,11 @@ msgstr ""
 msgid "This playlist only accepts {source} tracks"
 msgstr "Šajā atskaņošanas sarakstā var ievietot tikai {source} dziesmas"
 
-msgid "This room does not share songs"
-msgstr ""
-
-msgid "This room no longer shares songs"
-msgstr ""
-
-msgid "This room shares songs with listeners who don't have them"
-msgstr ""
-
 msgid "This room uses another version of Rufin. Please update Rufin."
 msgstr ""
 
 msgid "This room uses no relay"
 msgstr ""
-
-#, fuzzy
-#| msgid "Playing on this device"
-msgid "This song is not on this device"
-msgstr "Atskaņo šajā ierīcē"
 
 msgid "This source cannot edit this field"
 msgstr "Šo lauku nevar rediģēt no šī avota"
@@ -6540,6 +6521,21 @@ msgstr "Lietotnes {app_name} automātiskās atjaunināšanas opcija ir nederīga
 msgctxt "Windows installer"
 msgid "Welcome to Rufin Setup"
 msgstr "Laipni lūdzam Rufin instalācijas programmā"
+
+#, fuzzy
+#~| msgid "Share"
+#~ msgid "Share songs"
+#~ msgstr "Dalīties"
+
+#, fuzzy
+#~| msgid "Playing on this device"
+#~ msgid "This song is not on this device"
+#~ msgstr "Atskaņo šajā ierīcē"
+
+#, fuzzy
+#~| msgid "My music"
+#~ msgid "Music"
+#~ msgstr "Mana mūzika"
 
 #~ msgid "Troubleshooting"
 #~ msgstr "Problēmu novēršana"

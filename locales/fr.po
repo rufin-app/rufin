@@ -355,12 +355,6 @@ msgstr ""
 "Vous devrez vous reconnecter via les clients que vous utilisez avec la "
 "nouvelle clé d’API."
 
-msgid ""
-"{room} shares songs: members who have a song play it for listeners who don't"
-msgstr ""
-"{room} partage des morceaux : les membres qui possèdent un morceau le lisent "
-"pour les auditeurs qui ne l’ont pas"
-
 msgid "+1 track"
 msgstr "+1 morceau"
 
@@ -611,6 +605,11 @@ msgstr "Autoriser la suppression définitive des morceaux"
 msgid "Allow remote connections"
 msgstr "Autoriser les connexions à distance"
 
+#, fuzzy
+#| msgid "Not in your library"
+msgid "Already in your library"
+msgstr "Absent de votre bibliothèque"
+
 msgid "Also album types and tag suggestions"
 msgstr "Aussi les types d’album et les suggestions de balises"
 
@@ -784,6 +783,11 @@ msgstr "De retour dans le salon"
 msgid "Back"
 msgstr "Retour"
 
+#, fuzzy
+#| msgid "Background"
+msgid "Background blur"
+msgstr "Arrière-plan"
+
 msgid "Background"
 msgstr "Arrière-plan"
 
@@ -864,6 +868,14 @@ msgstr "Bleu"
 
 msgid "Bottom bar"
 msgstr "Barre du bas"
+
+msgid "Box opacity"
+msgstr ""
+
+#, fuzzy
+#| msgid "Ends around {time}"
+msgid "Boxes around views"
+msgstr "Se termine vers {time}"
 
 msgid "Brightness (%)"
 msgstr "Luminosité (%)"
@@ -1357,11 +1369,13 @@ msgstr "Créer une playlist à partir de la file d'attente"
 msgid "Create a playlist"
 msgstr "Créer une playlist"
 
+#, fuzzy
+#| msgid "Create room"
+msgid "Create a room"
+msgstr "Créer un salon"
+
 msgid "Create playlist"
 msgstr "Créer une playlist"
-
-msgid "Create room"
-msgstr "Créer un salon"
 
 msgid "Create"
 msgstr "Créer"
@@ -2718,11 +2732,6 @@ msgstr "Maximum"
 msgid "May {year}"
 msgstr "Mai {year}"
 
-msgid "Members who have a song play it for listeners who don't"
-msgstr ""
-"Les membres qui possèdent un morceau le lisent pour les auditeurs qui ne "
-"l’ont pas"
-
 msgid "Menu"
 msgstr "Menu"
 
@@ -2864,9 +2873,6 @@ msgstr "Dossiers de musique sur la machine Rufin"
 
 msgid "Music on this device"
 msgstr "Musique sur cet appareil"
-
-msgid "Music"
-msgstr "Musique"
 
 msgid "MusicBrainz album artist ID"
 msgstr "ID d’artiste de l’album MusicBrainz"
@@ -3109,9 +3115,6 @@ msgstr "Pas de morceau ici pour l'instant"
 
 msgid "No"
 msgstr "Non"
-
-msgid "Nobody in the room can send this song"
-msgstr "Personne dans le salon ne peut envoyer ce morceau"
 
 msgid "None"
 msgstr "Aucun"
@@ -4362,9 +4365,6 @@ msgstr "Ombre"
 msgid "Share invite"
 msgstr "Partager l’invitation"
 
-msgid "Share songs"
-msgstr "Partager les morceaux"
-
 msgid "Share"
 msgstr "Partager"
 
@@ -4826,9 +4826,6 @@ msgstr "Le salon est terminé"
 msgid "The room is full"
 msgstr "Le salon est complet"
 
-msgid "The room is not playing this song"
-msgstr "Le salon ne lit pas ce morceau"
-
 msgid "The room is unreachable"
 msgstr "Le salon est injoignable"
 
@@ -4879,24 +4876,12 @@ msgstr "Cet élément n’a pas de lien à partager"
 msgid "This playlist only accepts {source} tracks"
 msgstr "Cette playlist n’accepte que les morceaux de {source}"
 
-msgid "This room does not share songs"
-msgstr "Ce salon ne partage pas de morceaux"
-
-msgid "This room no longer shares songs"
-msgstr "Ce salon ne partage plus de morceaux"
-
-msgid "This room shares songs with listeners who don't have them"
-msgstr "Ce salon partage des morceaux avec les auditeurs qui ne les ont pas"
-
 msgid "This room uses another version of Rufin. Please update Rufin."
 msgstr ""
 "Ce salon utilise une autre version de Rufin. Veuillez mettre à jour Rufin."
 
 msgid "This room uses no relay"
 msgstr "Ce salon n’utilise aucun relais"
-
-msgid "This song is not on this device"
-msgstr "Ce morceau n’est pas sur cet appareil"
 
 msgid "This source cannot edit this field"
 msgstr "Cette source ne peut pas modifier ce champ"
@@ -5627,6 +5612,42 @@ msgstr "L'option de mise à jour automatique de {app_name} est invalide."
 msgctxt "Windows installer"
 msgid "Welcome to Rufin Setup"
 msgstr "Bienvenue dans l’installation de Rufin"
+
+#~ msgid ""
+#~ "{room} shares songs: members who have a song play it for listeners who "
+#~ "don't"
+#~ msgstr ""
+#~ "{room} partage des morceaux : les membres qui possèdent un morceau le "
+#~ "lisent pour les auditeurs qui ne l’ont pas"
+
+#~ msgid "Members who have a song play it for listeners who don't"
+#~ msgstr ""
+#~ "Les membres qui possèdent un morceau le lisent pour les auditeurs qui ne "
+#~ "l’ont pas"
+
+#~ msgid "Nobody in the room can send this song"
+#~ msgstr "Personne dans le salon ne peut envoyer ce morceau"
+
+#~ msgid "Share songs"
+#~ msgstr "Partager les morceaux"
+
+#~ msgid "The room is not playing this song"
+#~ msgstr "Le salon ne lit pas ce morceau"
+
+#~ msgid "This room does not share songs"
+#~ msgstr "Ce salon ne partage pas de morceaux"
+
+#~ msgid "This room no longer shares songs"
+#~ msgstr "Ce salon ne partage plus de morceaux"
+
+#~ msgid "This room shares songs with listeners who don't have them"
+#~ msgstr "Ce salon partage des morceaux avec les auditeurs qui ne les ont pas"
+
+#~ msgid "This song is not on this device"
+#~ msgstr "Ce morceau n’est pas sur cet appareil"
+
+#~ msgid "Music"
+#~ msgstr "Musique"
 
 #~ msgid "Less"
 #~ msgstr "Moins"

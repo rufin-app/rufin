@@ -339,10 +339,6 @@ msgstr ""
 "Anda perlu menghubungkan ulang lewat aplikasi yang Anda gunakan menggunakan "
 "kunci API baru."
 
-msgid ""
-"{room} shares songs: members who have a song play it for listeners who don't"
-msgstr ""
-
 msgid "+1 track"
 msgstr "+1 Lagu"
 
@@ -618,6 +614,11 @@ msgstr "Izinkan menghapus lagu secara permanen"
 msgid "Allow remote connections"
 msgstr "Izinkan koneksi jarak jauh"
 
+#, fuzzy
+#| msgid "While your library loads"
+msgid "Already in your library"
+msgstr "Memuat pustaka anda"
+
 msgid "Also album types and tag suggestions"
 msgstr "Termasuk jenis album dan saran tag"
 
@@ -801,6 +802,11 @@ msgstr "Kembali"
 
 #, fuzzy
 #| msgid "Dynamic background"
+msgid "Background blur"
+msgstr "Latar belakang dinamis"
+
+#, fuzzy
+#| msgid "Dynamic background"
 msgid "Background"
 msgstr "Latar belakang dinamis"
 
@@ -886,6 +892,14 @@ msgstr "Biru"
 
 msgid "Bottom bar"
 msgstr "Bar bawah"
+
+msgid "Box opacity"
+msgstr ""
+
+#, fuzzy
+#| msgid "Ends around {time}"
+msgid "Boxes around views"
+msgstr "Selesai sekitar {time}"
 
 msgid "Brightness (%)"
 msgstr "Kecerahan (%)"
@@ -1395,13 +1409,13 @@ msgstr "Buat playlist dari antrean"
 msgid "Create a playlist"
 msgstr "Buat playlist"
 
-msgid "Create playlist"
-msgstr "Buat playlist"
-
 #, fuzzy
 #| msgid "Create"
-msgid "Create room"
+msgid "Create a room"
 msgstr "Buat"
+
+msgid "Create playlist"
+msgstr "Buat playlist"
 
 msgid "Create"
 msgstr "Buat"
@@ -2861,9 +2875,6 @@ msgstr "Maksimum"
 msgid "May {year}"
 msgstr "Mei {year}"
 
-msgid "Members who have a song play it for listeners who don't"
-msgstr ""
-
 msgid "Menu"
 msgstr "Menu"
 
@@ -3011,9 +3022,6 @@ msgstr "Folder musik di perangkat Rufin"
 #| msgid "Music on this phone"
 msgid "Music on this device"
 msgstr "Musik di ponsel ini"
-
-msgid "Music"
-msgstr "Musik"
 
 msgid "MusicBrainz album artist ID"
 msgstr "ID artis album MusicBrainz"
@@ -3265,9 +3273,6 @@ msgstr "Belum ada lagu di sini"
 
 msgid "No"
 msgstr "Tidak"
-
-msgid "Nobody in the room can send this song"
-msgstr ""
 
 msgid "None"
 msgstr "Tidak ada"
@@ -4586,9 +4591,6 @@ msgstr ""
 msgid "Share invite"
 msgstr ""
 
-msgid "Share songs"
-msgstr ""
-
 msgid "Share"
 msgstr ""
 
@@ -5068,9 +5070,6 @@ msgstr ""
 msgid "The room is full"
 msgstr ""
 
-msgid "The room is not playing this song"
-msgstr ""
-
 #, fuzzy
 #| msgid "Server is unreachable"
 msgid "The room is unreachable"
@@ -5123,25 +5122,11 @@ msgstr ""
 msgid "This playlist only accepts {source} tracks"
 msgstr ""
 
-msgid "This room does not share songs"
-msgstr ""
-
-msgid "This room no longer shares songs"
-msgstr ""
-
-msgid "This room shares songs with listeners who don't have them"
-msgstr ""
-
 msgid "This room uses another version of Rufin. Please update Rufin."
 msgstr ""
 
 msgid "This room uses no relay"
 msgstr ""
-
-#, fuzzy
-#| msgid "Playing on this device"
-msgid "This song is not on this device"
-msgstr "Memutar di perangkat ini"
 
 msgid "This source cannot edit this field"
 msgstr ""
@@ -5890,6 +5875,14 @@ msgstr ""
 msgctxt "Windows installer"
 msgid "Welcome to Rufin Setup"
 msgstr ""
+
+#, fuzzy
+#~| msgid "Playing on this device"
+#~ msgid "This song is not on this device"
+#~ msgstr "Memutar di perangkat ini"
+
+#~ msgid "Music"
+#~ msgstr "Musik"
 
 #~ msgid "Less"
 #~ msgstr "Kurangi"

@@ -264,10 +264,6 @@ msgid ""
 "You will need to reconnect through the clients you use with the new API key."
 msgstr "需要使用新 API 密钥在各客户端重新连接。"
 
-msgid ""
-"{room} shares songs: members who have a song play it for listeners who don't"
-msgstr "{room} 正在共享曲目：拥有曲目者将为其他听众播放"
-
 msgid "+1 track"
 msgstr "添加 1 首曲目"
 
@@ -517,6 +513,11 @@ msgstr "允许永久删除曲目"
 msgid "Allow remote connections"
 msgstr "允许远程连接"
 
+#, fuzzy
+#| msgid "Not in your library"
+msgid "Already in your library"
+msgstr "不在你的媒体库中"
+
 msgid "Also album types and tag suggestions"
 msgstr "同时获取专辑类型和标签建议"
 
@@ -688,6 +689,11 @@ msgstr "已重新加入房间"
 msgid "Back"
 msgstr "返回"
 
+#, fuzzy
+#| msgid "Background"
+msgid "Background blur"
+msgstr "后台服务"
+
 msgid "Background"
 msgstr "后台服务"
 
@@ -768,6 +774,14 @@ msgstr "蓝色"
 
 msgid "Bottom bar"
 msgstr "底栏"
+
+msgid "Box opacity"
+msgstr ""
+
+#, fuzzy
+#| msgid "Ends around {time}"
+msgid "Boxes around views"
+msgstr "约在 {time} 结束"
 
 msgid "Brightness (%)"
 msgstr "亮度 (%)"
@@ -1255,11 +1269,13 @@ msgstr "从播放队列创建播放列表"
 msgid "Create a playlist"
 msgstr "创建播放列表"
 
+#, fuzzy
+#| msgid "Create room"
+msgid "Create a room"
+msgstr "创建房间"
+
 msgid "Create playlist"
 msgstr "创建播放列表"
-
-msgid "Create room"
-msgstr "创建房间"
 
 msgid "Create"
 msgstr "创建"
@@ -2587,9 +2603,6 @@ msgstr "最大值"
 msgid "May {year}"
 msgstr "{year} 年 5 月"
 
-msgid "Members who have a song play it for listeners who don't"
-msgstr "拥有曲目者将为其他听众播放"
-
 msgid "Menu"
 msgstr "菜单"
 
@@ -2729,9 +2742,6 @@ msgstr "Rufin 设备上的音乐文件夹"
 #| msgid "Music on this phone"
 msgid "Music on this device"
 msgstr "本机音乐"
-
-msgid "Music"
-msgstr "音乐"
 
 msgid "MusicBrainz album artist ID"
 msgstr "MusicBrainz 专辑艺人 ID"
@@ -2972,9 +2982,6 @@ msgstr "暂无曲目"
 
 msgid "No"
 msgstr "否"
-
-msgid "Nobody in the room can send this song"
-msgstr "房间内无人能发送此曲目"
 
 msgid "None"
 msgstr "无"
@@ -4215,9 +4222,6 @@ msgstr "阴影"
 msgid "Share invite"
 msgstr "分享邀请"
 
-msgid "Share songs"
-msgstr "分享曲目"
-
 msgid "Share"
 msgstr "分享"
 
@@ -4671,9 +4675,6 @@ msgstr "房间已结束"
 msgid "The room is full"
 msgstr "房间已满"
 
-msgid "The room is not playing this song"
-msgstr "此房间未播放此曲目"
-
 msgid "The room is unreachable"
 msgstr "无法连接房间"
 
@@ -4722,23 +4723,11 @@ msgstr "条目无分享链接"
 msgid "This playlist only accepts {source} tracks"
 msgstr "此播放列表仅接受来自 {source} 的曲目"
 
-msgid "This room does not share songs"
-msgstr "此房间不分享曲目"
-
-msgid "This room no longer shares songs"
-msgstr "此房间不再分享曲目"
-
-msgid "This room shares songs with listeners who don't have them"
-msgstr "此房间会将曲目分享给听众"
-
 msgid "This room uses another version of Rufin. Please update Rufin."
 msgstr "此房间的 Rufin 版本不同，请更新 Rufin。"
 
 msgid "This room uses no relay"
 msgstr "房间未使用中继"
-
-msgid "This song is not on this device"
-msgstr "曲目不在此设备上"
 
 msgid "This source cannot edit this field"
 msgstr "无法在数据源中编辑此字段"
@@ -5442,6 +5431,38 @@ msgstr "{app_name} 的自动更新选项不可用。"
 msgctxt "Windows installer"
 msgid "Welcome to Rufin Setup"
 msgstr "欢迎使用 Rufin 安装程序"
+
+#~ msgid ""
+#~ "{room} shares songs: members who have a song play it for listeners who "
+#~ "don't"
+#~ msgstr "{room} 正在共享曲目：拥有曲目者将为其他听众播放"
+
+#~ msgid "Members who have a song play it for listeners who don't"
+#~ msgstr "拥有曲目者将为其他听众播放"
+
+#~ msgid "Nobody in the room can send this song"
+#~ msgstr "房间内无人能发送此曲目"
+
+#~ msgid "Share songs"
+#~ msgstr "分享曲目"
+
+#~ msgid "The room is not playing this song"
+#~ msgstr "此房间未播放此曲目"
+
+#~ msgid "This room does not share songs"
+#~ msgstr "此房间不分享曲目"
+
+#~ msgid "This room no longer shares songs"
+#~ msgstr "此房间不再分享曲目"
+
+#~ msgid "This room shares songs with listeners who don't have them"
+#~ msgstr "此房间会将曲目分享给听众"
+
+#~ msgid "This song is not on this device"
+#~ msgstr "曲目不在此设备上"
+
+#~ msgid "Music"
+#~ msgstr "音乐"
 
 #~ msgid "Less"
 #~ msgstr "减少"

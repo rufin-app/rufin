@@ -329,10 +329,6 @@ msgid ""
 msgstr ""
 "Pead looma uue API-võtmega uuesti ühenduse klientide kaudu, mida kasutad."
 
-msgid ""
-"{room} shares songs: members who have a song play it for listeners who don't"
-msgstr ""
-
 msgid "+1 track"
 msgstr "+1 lugu"
 
@@ -584,6 +580,11 @@ msgstr "Luba lugude lõplik kustutamine"
 msgid "Allow remote connections"
 msgstr "Liba kasutada kaugühendusi"
 
+#, fuzzy
+#| msgid "Add to library"
+msgid "Already in your library"
+msgstr "Lisa meediumikogusse"
+
 msgid "Also album types and tag suggestions"
 msgstr "Samuti albumite tüübid ja siltide soovitused"
 
@@ -761,6 +762,11 @@ msgstr "Tagasi"
 
 #, fuzzy
 #| msgid "Dynamic background"
+msgid "Background blur"
+msgstr "Dünaamiline taust"
+
+#, fuzzy
+#| msgid "Dynamic background"
 msgid "Background"
 msgstr "Dünaamiline taust"
 
@@ -841,6 +847,14 @@ msgstr "Sinine"
 
 msgid "Bottom bar"
 msgstr ""
+
+msgid "Box opacity"
+msgstr ""
+
+#, fuzzy
+#| msgid "Ends around {time}"
+msgid "Boxes around views"
+msgstr "Lõppeb umbes {time}"
 
 msgid "Brightness (%)"
 msgstr "Eredus (%)"
@@ -1341,13 +1355,13 @@ msgstr "Koosta esitusloend esitusjärjekorrast"
 msgid "Create a playlist"
 msgstr "Koosta esitusloend"
 
-msgid "Create playlist"
-msgstr "Koosta esitusloend"
-
 #, fuzzy
 #| msgid "Create"
-msgid "Create room"
+msgid "Create a room"
 msgstr "Loo"
+
+msgid "Create playlist"
+msgstr "Koosta esitusloend"
 
 msgid "Create"
 msgstr "Loo"
@@ -2748,9 +2762,6 @@ msgstr "Maksimaalne"
 msgid "May {year}"
 msgstr "Mai {year}"
 
-msgid "Members who have a song play it for listeners who don't"
-msgstr ""
-
 msgid "Menu"
 msgstr "Menüü"
 
@@ -2903,9 +2914,6 @@ msgstr "Muusikakaustad arvutis, kus Rufin asub"
 #| msgid "Music on this device"
 msgid "Music on this device"
 msgstr "Muusika selles seadmes"
-
-msgid "Music"
-msgstr "Muusika"
 
 msgid "MusicBrainz album artist ID"
 msgstr "MusicBrainzi albumi esitaja tunnus"
@@ -3156,9 +3164,6 @@ msgstr "Siin pole veel ühtegi lugu"
 
 msgid "No"
 msgstr "Ei"
-
-msgid "Nobody in the room can send this song"
-msgstr ""
 
 msgid "None"
 msgstr "Määramata"
@@ -4497,11 +4502,6 @@ msgstr "Vari"
 msgid "Share invite"
 msgstr "Jagatud failisuurus"
 
-#, fuzzy
-#| msgid "Share"
-msgid "Share songs"
-msgstr "Jaga"
-
 msgid "Share"
 msgstr "Jaga"
 
@@ -5003,9 +5003,6 @@ msgstr ""
 msgid "The room is full"
 msgstr ""
 
-msgid "The room is not playing this song"
-msgstr ""
-
 #, fuzzy
 #| msgid "Server is unreachable"
 msgid "The room is unreachable"
@@ -5067,27 +5064,11 @@ msgstr ""
 msgid "This playlist only accepts {source} tracks"
 msgstr "Siia esitusloendisse saab lisada vaid lugusid allikast {source}"
 
-msgid "This room does not share songs"
-msgstr ""
-
-#, fuzzy
-#| msgid "The connection no longer exists"
-msgid "This room no longer shares songs"
-msgstr "Seda ühendust pole enam olemas"
-
-msgid "This room shares songs with listeners who don't have them"
-msgstr ""
-
 msgid "This room uses another version of Rufin. Please update Rufin."
 msgstr ""
 
 msgid "This room uses no relay"
 msgstr ""
-
-#, fuzzy
-#| msgid "Playing on this device"
-msgid "This song is not on this device"
-msgstr "Esitamisel selles seadmes"
 
 msgid "This source cannot edit this field"
 msgstr "Sellest allikast ei saa antud välja muuta"
@@ -5879,6 +5860,24 @@ msgstr "Rakenduse automaatse uuenduse seadistus on vigane: {app_name}."
 msgctxt "Windows installer"
 msgid "Welcome to Rufin Setup"
 msgstr "Tere tulemast, see on Rufini paigaldusprogramm"
+
+#, fuzzy
+#~| msgid "Share"
+#~ msgid "Share songs"
+#~ msgstr "Jaga"
+
+#, fuzzy
+#~| msgid "The connection no longer exists"
+#~ msgid "This room no longer shares songs"
+#~ msgstr "Seda ühendust pole enam olemas"
+
+#, fuzzy
+#~| msgid "Playing on this device"
+#~ msgid "This song is not on this device"
+#~ msgstr "Esitamisel selles seadmes"
+
+#~ msgid "Music"
+#~ msgstr "Muusika"
 
 #~ msgid "Troubleshooting"
 #~ msgstr "Veaotsing"

@@ -302,10 +302,6 @@ msgstr ""
 "Avrai bisogno di riconnetterti attraverso i client che usi con la nuova "
 "chiave API."
 
-msgid ""
-"{room} shares songs: members who have a song play it for listeners who don't"
-msgstr ""
-
 #, fuzzy
 #| msgid "All tracks"
 msgid "+1 track"
@@ -604,6 +600,11 @@ msgstr ""
 msgid "Allow remote connections"
 msgstr "Consenti connessioni remote"
 
+#, fuzzy
+#| msgid "Add to Playlist"
+msgid "Already in your library"
+msgstr "Aggiungi alla Playlist"
+
 msgid "Also album types and tag suggestions"
 msgstr ""
 
@@ -801,6 +802,11 @@ msgstr "Indietro"
 
 #, fuzzy
 #| msgid "Dynamic background"
+msgid "Background blur"
+msgstr "Sfondo dinamico"
+
+#, fuzzy
+#| msgid "Dynamic background"
 msgid "Background"
 msgstr "Sfondo dinamico"
 
@@ -882,6 +888,12 @@ msgid "Blue"
 msgstr "Blu"
 
 msgid "Bottom bar"
+msgstr ""
+
+msgid "Box opacity"
+msgstr ""
+
+msgid "Boxes around views"
 msgstr ""
 
 msgid "Brightness (%)"
@@ -1486,14 +1498,14 @@ msgid "Create a playlist"
 msgstr "Cancella Playlist"
 
 #, fuzzy
+#| msgid "Create"
+msgid "Create a room"
+msgstr "Crea"
+
+#, fuzzy
 #| msgid "Delete Playlist"
 msgid "Create playlist"
 msgstr "Cancella Playlist"
-
-#, fuzzy
-#| msgid "Create"
-msgid "Create room"
-msgstr "Crea"
 
 msgid "Create"
 msgstr "Crea"
@@ -2967,9 +2979,6 @@ msgstr ""
 msgid "May {year}"
 msgstr ""
 
-msgid "Members who have a song play it for listeners who don't"
-msgstr ""
-
 msgid "Menu"
 msgstr ""
 
@@ -3113,11 +3122,6 @@ msgstr ""
 #| msgid "Connecting to {device}..."
 msgid "Music on this device"
 msgstr "Connettendo a {device}..."
-
-#, fuzzy
-#| msgid "All Music"
-msgid "Music"
-msgstr "Tutta la Musica"
 
 msgid "MusicBrainz album artist ID"
 msgstr ""
@@ -3373,9 +3377,6 @@ msgid "No tracks here yet"
 msgstr ""
 
 msgid "No"
-msgstr ""
-
-msgid "Nobody in the room can send this song"
 msgstr ""
 
 msgid "None"
@@ -4683,9 +4684,6 @@ msgstr ""
 msgid "Share invite"
 msgstr ""
 
-msgid "Share songs"
-msgstr ""
-
 msgid "Share"
 msgstr ""
 
@@ -5187,9 +5185,6 @@ msgstr ""
 msgid "The room is full"
 msgstr ""
 
-msgid "The room is not playing this song"
-msgstr ""
-
 msgid "The room is unreachable"
 msgstr ""
 
@@ -5240,25 +5235,11 @@ msgstr ""
 msgid "This playlist only accepts {source} tracks"
 msgstr ""
 
-msgid "This room does not share songs"
-msgstr ""
-
-msgid "This room no longer shares songs"
-msgstr ""
-
-msgid "This room shares songs with listeners who don't have them"
-msgstr ""
-
 msgid "This room uses another version of Rufin. Please update Rufin."
 msgstr ""
 
 msgid "This room uses no relay"
 msgstr ""
-
-#, fuzzy
-#| msgid "Connecting to {device}..."
-msgid "This song is not on this device"
-msgstr "Connettendo a {device}..."
 
 msgid "This source cannot edit this field"
 msgstr ""
@@ -6018,6 +5999,16 @@ msgstr ""
 msgctxt "Windows installer"
 msgid "Welcome to Rufin Setup"
 msgstr ""
+
+#, fuzzy
+#~| msgid "Connecting to {device}..."
+#~ msgid "This song is not on this device"
+#~ msgstr "Connettendo a {device}..."
+
+#, fuzzy
+#~| msgid "All Music"
+#~ msgid "Music"
+#~ msgstr "Tutta la Musica"
 
 #, fuzzy
 #~| msgid "Drag to reorder"

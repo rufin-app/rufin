@@ -342,10 +342,6 @@ msgstr ""
 "Você precisará se reconectar através dos clientes que usa com a nova chave "
 "de API."
 
-msgid ""
-"{room} shares songs: members who have a song play it for listeners who don't"
-msgstr ""
-
 msgid "+1 track"
 msgstr "+1 faixa"
 
@@ -599,6 +595,11 @@ msgstr "Permitir excluir músicas permanentemente"
 msgid "Allow remote connections"
 msgstr "Permitir conexões remotas"
 
+#, fuzzy
+#| msgid "While your library loads"
+msgid "Already in your library"
+msgstr "Carregando biblioteca"
+
 msgid "Also album types and tag suggestions"
 msgstr "Também tipos de álbum e sugestões de tags"
 
@@ -774,6 +775,11 @@ msgstr "Voltar"
 
 #, fuzzy
 #| msgid "Dynamic background"
+msgid "Background blur"
+msgstr "Fundo dinâmico"
+
+#, fuzzy
+#| msgid "Dynamic background"
 msgid "Background"
 msgstr "Fundo dinâmico"
 
@@ -854,6 +860,14 @@ msgstr "Azul"
 
 msgid "Bottom bar"
 msgstr "Barra inferior"
+
+msgid "Box opacity"
+msgstr ""
+
+#, fuzzy
+#| msgid "Ends around {time}"
+msgid "Boxes around views"
+msgstr "Termina por volta de {time}"
 
 msgid "Brightness (%)"
 msgstr "Brilho (%)"
@@ -1350,13 +1364,13 @@ msgstr "Criar uma playlist a partir da fila"
 msgid "Create a playlist"
 msgstr "Criar uma playlist"
 
-msgid "Create playlist"
-msgstr "Criar playlist"
-
 #, fuzzy
 #| msgid "Create"
-msgid "Create room"
+msgid "Create a room"
 msgstr "Criar"
+
+msgid "Create playlist"
+msgstr "Criar playlist"
 
 msgid "Create"
 msgstr "Criar"
@@ -2734,9 +2748,6 @@ msgstr "Máximo"
 msgid "May {year}"
 msgstr "Maio de {year}"
 
-msgid "Members who have a song play it for listeners who don't"
-msgstr ""
-
 msgid "Menu"
 msgstr "Menu"
 
@@ -2878,9 +2889,6 @@ msgstr "Pastas de música na máquina do Rufin"
 #| msgid "Music on this phone"
 msgid "Music on this device"
 msgstr "Músicas neste telefone"
-
-msgid "Music"
-msgstr "Música"
 
 msgid "MusicBrainz album artist ID"
 msgstr "ID de artista do álbum no MusicBrainz"
@@ -3123,9 +3131,6 @@ msgstr "Nenhuma faixa aqui ainda"
 
 msgid "No"
 msgstr "Não"
-
-msgid "Nobody in the room can send this song"
-msgstr ""
 
 msgid "None"
 msgstr "Nenhum"
@@ -4386,11 +4391,6 @@ msgstr "Sombra"
 msgid "Share invite"
 msgstr "Tamanho de arquivo compartilhado"
 
-#, fuzzy
-#| msgid "Share"
-msgid "Share songs"
-msgstr "Compartilhar"
-
 msgid "Share"
 msgstr "Compartilhar"
 
@@ -4852,9 +4852,6 @@ msgstr ""
 msgid "The room is full"
 msgstr ""
 
-msgid "The room is not playing this song"
-msgstr ""
-
 #, fuzzy
 #| msgid "Server is unreachable"
 msgid "The room is unreachable"
@@ -4911,29 +4908,11 @@ msgstr "Este item não possui link para compartilhamento"
 msgid "This playlist only accepts {source} tracks"
 msgstr "Esta playlist aceita apenas faixas de {source}"
 
-#, fuzzy
-#| msgid "This item has no link to share"
-msgid "This room does not share songs"
-msgstr "Este item não possui link para compartilhamento"
-
-#, fuzzy
-#| msgid "The connection no longer exists"
-msgid "This room no longer shares songs"
-msgstr "A conexão não existe mais"
-
-msgid "This room shares songs with listeners who don't have them"
-msgstr ""
-
 msgid "This room uses another version of Rufin. Please update Rufin."
 msgstr ""
 
 msgid "This room uses no relay"
 msgstr ""
-
-#, fuzzy
-#| msgid "Playing on this device"
-msgid "This song is not on this device"
-msgstr "Reproduzindo neste dispositivo"
 
 msgid "This source cannot edit this field"
 msgstr "Esta fonte não pode editar este campo"
@@ -5681,6 +5660,29 @@ msgstr "A opção de atualização automática do {app_name} é inválida."
 msgctxt "Windows installer"
 msgid "Welcome to Rufin Setup"
 msgstr "Bem-vindo à configuração do Rufin"
+
+#, fuzzy
+#~| msgid "Share"
+#~ msgid "Share songs"
+#~ msgstr "Compartilhar"
+
+#, fuzzy
+#~| msgid "This item has no link to share"
+#~ msgid "This room does not share songs"
+#~ msgstr "Este item não possui link para compartilhamento"
+
+#, fuzzy
+#~| msgid "The connection no longer exists"
+#~ msgid "This room no longer shares songs"
+#~ msgstr "A conexão não existe mais"
+
+#, fuzzy
+#~| msgid "Playing on this device"
+#~ msgid "This song is not on this device"
+#~ msgstr "Reproduzindo neste dispositivo"
+
+#~ msgid "Music"
+#~ msgstr "Música"
 
 #~ msgid "Less"
 #~ msgstr "Menos"

@@ -252,10 +252,6 @@ msgid ""
 "You will need to reconnect through the clients you use with the new API key."
 msgstr ""
 
-msgid ""
-"{room} shares songs: members who have a song play it for listeners who don't"
-msgstr ""
-
 msgid "+1 track"
 msgstr ""
 
@@ -505,6 +501,9 @@ msgstr ""
 msgid "Allow remote connections"
 msgstr ""
 
+msgid "Already in your library"
+msgstr ""
+
 msgid "Also album types and tag suggestions"
 msgstr ""
 
@@ -676,6 +675,9 @@ msgstr ""
 msgid "Back"
 msgstr ""
 
+msgid "Background blur"
+msgstr ""
+
 msgid "Background"
 msgstr ""
 
@@ -755,6 +757,12 @@ msgid "Blue"
 msgstr ""
 
 msgid "Bottom bar"
+msgstr ""
+
+msgid "Box opacity"
+msgstr ""
+
+msgid "Boxes around views"
 msgstr ""
 
 msgid "Brightness (%)"
@@ -1242,10 +1250,10 @@ msgstr ""
 msgid "Create a playlist"
 msgstr ""
 
-msgid "Create playlist"
+msgid "Create a room"
 msgstr ""
 
-msgid "Create room"
+msgid "Create playlist"
 msgstr ""
 
 msgid "Create"
@@ -2572,9 +2580,6 @@ msgstr ""
 msgid "May {year}"
 msgstr ""
 
-msgid "Members who have a song play it for listeners who don't"
-msgstr ""
-
 msgid "Menu"
 msgstr ""
 
@@ -2711,9 +2716,6 @@ msgid "Music folders on the Rufin machine"
 msgstr ""
 
 msgid "Music on this device"
-msgstr ""
-
-msgid "Music"
 msgstr ""
 
 msgid "MusicBrainz album artist ID"
@@ -2954,9 +2956,6 @@ msgid "No tracks here yet"
 msgstr ""
 
 msgid "No"
-msgstr ""
-
-msgid "Nobody in the room can send this song"
 msgstr ""
 
 msgid "None"
@@ -4194,9 +4193,6 @@ msgstr ""
 msgid "Share invite"
 msgstr ""
 
-msgid "Share songs"
-msgstr ""
-
 msgid "Share"
 msgstr ""
 
@@ -4650,9 +4646,6 @@ msgstr ""
 msgid "The room is full"
 msgstr ""
 
-msgid "The room is not playing this song"
-msgstr ""
-
 msgid "The room is unreachable"
 msgstr ""
 
@@ -4701,22 +4694,10 @@ msgstr ""
 msgid "This playlist only accepts {source} tracks"
 msgstr ""
 
-msgid "This room does not share songs"
-msgstr ""
-
-msgid "This room no longer shares songs"
-msgstr ""
-
-msgid "This room shares songs with listeners who don't have them"
-msgstr ""
-
 msgid "This room uses another version of Rufin. Please update Rufin."
 msgstr ""
 
 msgid "This room uses no relay"
-msgstr ""
-
-msgid "This song is not on this device"
 msgstr ""
 
 msgid "This source cannot edit this field"
