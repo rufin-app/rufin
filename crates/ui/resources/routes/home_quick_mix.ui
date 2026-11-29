@@ -1,37 +1,14 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <interface domain="rufin">
   <requires lib="gtk" version="4.20"/>
-  <!-- Home's Quick mix: its heading on the page, as the other sections', then its mixes as tiles in
-       as many columns as fit, up to three. Each tile is filled as the other sections' cards are. -->
-  <object class="GtkBox" id="card">
-    <property name="orientation">vertical</property>
-    <property name="spacing">8</property>
-    <property name="hexpand">true</property>
-    <style><class name="home-section"/></style>
-    <child>
-      <object class="GtkLabel" id="heading">
-        <property name="xalign">0</property>
-        <property name="ellipsize">end</property>
-        <property name="margin-start">5</property>
-        <property name="margin-end">5</property>
-        <!-- As tall as the other sections' headings, which hold ‹ ›. -->
-        <property name="height-request">28</property>
-        <style><class name="section-heading"/></style>
-      </object>
-    </child>
-    <child>
-      <object class="GtkFlowBox" id="grid">
-        <property name="homogeneous">true</property>
-        <property name="min-children-per-line">1</property>
-        <property name="max-children-per-line">3</property>
-        <property name="column-spacing">8</property>
-        <property name="row-spacing">8</property>
-        <property name="selection-mode">none</property>
-        <property name="activate-on-single-click">true</property>
-        <property name="hexpand">true</property>
-        <property name="valign">start</property>
-        <style><class name="home-quick-mix"/></style>
-      </object>
-    </child>
+  <requires lib="libadwaita" version="1.9"/>
+  <!-- Home's Quick mix: its mixes as a line of chips with no heading, each as wide as its name,
+       wrapping onto more lines where the page is narrow. -->
+  <object class="AdwWrapBox" id="grid">
+    <property name="accessible-role">group</property>
+    <property name="child-spacing">6</property>
+    <property name="line-spacing">6</property>
+    <property name="valign">start</property>
+    <style><class name="home-quick-mix"/></style>
   </object>
 </interface>

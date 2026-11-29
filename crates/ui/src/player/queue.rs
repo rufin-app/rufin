@@ -440,7 +440,10 @@ fn queue_index_column(shell: &Rc<crate::player::PlayerUi>) -> gtk::ColumnViewCol
         };
         let cell = track_list_row_index_cell(item);
         item.connect_position_notify(|item| {
-            if let Some(cell) = item.child().and_downcast::<gtk::Overlay>() {
+            if let Some(cell) = item
+                .child()
+                .and_downcast::<crate::widgets::recycled_cells::TrackRowIndexCell>()
+            {
                 let text = item
                     .position()
                     .checked_add(1)
@@ -459,7 +462,10 @@ fn queue_index_column(shell: &Rc<crate::player::PlayerUi>) -> gtk::ColumnViewCol
         let Some(item) = item.downcast_ref::<gtk::ListItem>() else {
             return;
         };
-        let Some(cell) = item.child().and_downcast::<gtk::Overlay>() else {
+        let Some(cell) = item
+            .child()
+            .and_downcast::<crate::widgets::recycled_cells::TrackRowIndexCell>()
+        else {
             return;
         };
         set_track_row_index_text(&cell, &(item.position() + 1).to_string());
@@ -472,7 +478,9 @@ fn queue_index_column(shell: &Rc<crate::player::PlayerUi>) -> gtk::ColumnViewCol
     });
     factory.connect_unbind(move |_, item| {
         if let Some(item) = item.downcast_ref::<gtk::ListItem>()
-            && let Some(cell) = item.child().and_downcast::<gtk::Overlay>()
+            && let Some(cell) = item
+                .child()
+                .and_downcast::<crate::widgets::recycled_cells::TrackRowIndexCell>()
         {
             playing.unbind(cell.upcast_ref());
             set_track_row_index_text(&cell, "");

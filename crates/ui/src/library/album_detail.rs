@@ -1234,7 +1234,7 @@ struct AlbumTrackSlot {
 
 enum AlbumTrackField {
     Text(LibraryField, gtk::Label),
-    Index(gtk::Overlay),
+    Index(crate::widgets::recycled_cells::TrackRowIndexCell),
     Image(ArtworkTile),
     Favorite(gtk::Button),
     Tools,

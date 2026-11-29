@@ -1740,10 +1740,22 @@ dialog.alert.playlist-delete-dialog .message-area {
   font-weight: 600;
 }
 
+/* A Home row: a filled tile, its cover flush with the tile's start; under the pointer the Play
+   group shows at its end, in the tile's own fill. */
 .home-row {
-  margin: 0 -6px;
-  padding: 6px;
-  border-radius: var(--radius);
+  --row-surface: color-mix(in srgb, currentColor 6%, var(--shell-panel-bg-color));
+  border-radius: 10px;
+  background-color: var(--row-surface);
+}
+
+.home-row:hover,
+.home-row.context-menu-hover-held {
+  --row-surface: color-mix(in srgb, currentColor 10%, var(--shell-panel-bg-color));
+}
+
+.home-row .cover-tile {
+  border-radius: 0;
+  box-shadow: none;
 }
 
 .home-row-title {
@@ -1754,111 +1766,82 @@ dialog.alert.playlist-delete-dialog .message-area {
   font-size: 9.75pt;
 }
 
-.home-row:hover,
-.home-row.context-menu-hover-held {
-  background-color: color-mix(in srgb, currentColor 8%, transparent);
-}
-
-/* A Home section: its heading and ‹ › on the page, and under them a card holding what they name,
-   filled from the window as the rows are, whatever the theme's card color. A column of rows is
-   a list with lines between its rows; the row under the pointer drops its line for its rounded
-   fill. */
-.home-section-card {
-  --row-surface: color-mix(in srgb, currentColor 5%, var(--shell-panel-bg-color));
-  padding: 10px 0;
-  border-radius: 12px;
-  background-color: var(--row-surface);
+.home-row > .row-play-group {
+  border-radius: 10px;
+  background: var(--row-surface);
 }
 
 .home-section .section-heading {
   font-size: 14.25pt;
 }
 
-.home-section-pages > button {
-  min-width: 32px;
-  min-height: 28px;
+/* A Home shelf lies on the page. Where it holds more, the entries at that edge fade into the
+   page, and under the pointer a round arrow there moves the shelf a page. */
+.home-shelf-fade.end {
+  background: linear-gradient(to right, transparent, var(--shell-panel-bg-color));
+}
+
+.home-shelf-fade.start,
+.home-shelf-fade.end:dir(rtl) {
+  background: linear-gradient(to left, transparent, var(--shell-panel-bg-color));
+}
+
+.home-shelf-fade.start:dir(rtl) {
+  background: linear-gradient(to right, transparent, var(--shell-panel-bg-color));
+}
+
+button.home-shelf-arrow {
+  min-width: 36px;
+  min-height: 36px;
   padding: 0;
-  -gtk-icon-size: 14px;
-  background: color-mix(in srgb, currentColor 11%, transparent);
+  -gtk-icon-size: 16px;
+  background: color-mix(in srgb, var(--window-fg-color) 16%, var(--shell-panel-bg-color));
+  box-shadow: 0 3px 12px color-mix(in srgb, black 40%, transparent);
+}
+
+button.home-shelf-arrow:hover {
+  background: color-mix(in srgb, var(--window-fg-color) 24%, var(--shell-panel-bg-color));
+}
+
+/* Home's Quick mix: each mix a chip, its glyph in the accent, then its name; under the pointer
+   Play takes the glyph's place. */
+.home-quick-mix-tile {
+  padding-left: 5px;
+  border-radius: 999px;
+  background-color: color-mix(in srgb, currentColor 8%, var(--shell-panel-bg-color));
+}
+
+.home-quick-mix-tile:hover,
+.home-quick-mix-tile.context-menu-hover-held {
+  background-color: color-mix(in srgb, currentColor 12%, var(--shell-panel-bg-color));
+}
+
+button.home-quick-mix-open,
+button.home-quick-mix-open:hover,
+button.home-quick-mix-open:active {
+  min-height: 34px;
+  padding: 0 13px 0 5px;
+  border-radius: 0 999px 999px 0;
+  background: none;
   box-shadow: none;
 }
 
-.home-section-pages > button:hover {
-  background: color-mix(in srgb, currentColor 17%, transparent);
-}
-
-.home-section-pages > button:active {
-  background: color-mix(in srgb, currentColor 22%, transparent);
-}
-
-.home-section-pages > button:first-child {
-  border-radius: 999px 0 0 999px;
-}
-
-.home-section-pages > button:last-child {
-  border-radius: 0 999px 999px 0;
-  box-shadow: inset 1px 0 color-mix(in srgb, currentColor 8%, transparent);
-}
-
-.home-section-pages > button:disabled {
-  opacity: 1;
-}
-
-.home-section-pages > button:disabled image {
-  opacity: 0.32;
-}
-
-.home-column > .home-row {
-  padding: 8px 6px;
-}
-
-/* A row's Play block reaches out over the row's padding to its top, bottom and end. */
-.home-row > .row-play-group {
-  margin: -6px -6px -6px 0;
-  border-radius: var(--radius);
-}
-
-.home-column > .home-row > .row-play-group {
-  margin: -8px -6px -8px 0;
-}
-
-.home-column > .home-row:not(:hover):not(.context-menu-hover-held) {
-  border-radius: 0;
-}
-
-.home-column > .home-row + .home-row:not(:hover):not(.context-menu-hover-held) {
-  box-shadow: inset 0 1px color-mix(in srgb, currentColor 8%, transparent);
-}
-
-/* Home's Quick mix: each mix a tile filled as a section card is, its glyph in a block tinted
-   with the accent, then its name. */
-flowbox.home-quick-mix > flowboxchild {
-  --row-surface: color-mix(in srgb, currentColor 5%, var(--shell-panel-bg-color));
-  padding: 0;
-  border-radius: 12px;
-  background-color: var(--row-surface);
-}
-
-flowbox.home-quick-mix > flowboxchild:hover {
-  --row-surface: color-mix(in srgb, currentColor 9%, var(--shell-panel-bg-color));
-}
-
-.home-quick-mix-row {
-  padding: 8px;
-}
-
 image.home-quick-mix-glyph {
-  min-width: 20px;
-  min-height: 20px;
-  padding: 6px;
   color: var(--accent-color);
 }
 
-/* The Play group covers the name's end in the tile's own fill. */
-.home-quick-mix-row > .row-play-group {
-  margin: -8px -8px -8px 0;
-  border-radius: 12px;
-  background: var(--row-surface);
+button.home-quick-mix-play {
+  min-width: 26px;
+  min-height: 26px;
+  padding: 0;
+  -gtk-icon-size: 12px;
+  background: var(--accent-bg-color);
+  color: var(--accent-fg-color);
+}
+
+.home-quick-mix-title {
+  font-size: 9.75pt;
+  font-weight: 600;
 }
 
 

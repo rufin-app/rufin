@@ -808,139 +808,62 @@ html.grid-favorite-badges .cover-corner[aria-pressed="true"] {
   margin-bottom: 28px;
 }
 
-.home-section > h2 {
-  font-size: 18px;
-  padding: 8px;
-}
-
 .album-card.selected .cover {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 
 .home-heading {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 0 0 10px;
+  padding: 0 0 8px 2px;
 }
 
 .home-heading h2 {
-  font-size: 20px;
-}
-
-.home-heading .icon-button {
-  width: 28px;
-  height: 28px;
-  padding: 5px;
-}
-
-.home-paging {
-  display: flex;
-  margin-left: auto;
-}
-
-/* A Home section, as GTK's: its heading and ‹ › joined on the page, and under them a card holding
-   what they name, filled from the window as rows are. A column of rows is a list with lines
-   between its rows. */
-.home-panel .home-row,
-.home-card {
-  --row-surface: color-mix(in srgb, currentColor 5%, var(--pane));
-  border-radius: 12px;
-  background: var(--row-surface);
-}
-
-.home-card {
-  padding: 10px 0;
-}
-
-.home-panel .home-heading {
-  padding: 0 0 8px 5px;
-}
-
-.home-panel .home-heading h2 {
   font-size: 19px;
 }
 
-.home-panel .home-paging {
-  border-radius: 999px;
-  overflow: hidden;
-  background: color-mix(in srgb, currentColor 11%, transparent);
-}
-
-.home-panel .home-paging .icon-button {
-  width: 32px;
-  height: 28px;
-  padding: 7px 9px;
-  border-radius: 0;
-}
-
-.home-panel .home-paging .icon-button + .icon-button {
-  box-shadow: inset 1px 0 color-mix(in srgb, currentColor 8%, transparent);
-}
-
-.home-panel .home-paging .icon-button:disabled {
-  opacity: 1;
-}
-
-.home-panel .home-paging .icon-button:disabled .icon {
-  opacity: 0.32;
-}
-
-.home-panel .home-row {
-  margin: 0;
-  padding: 10px 14px;
-  scroll-padding-inline: 14px;
-}
-
-.row-columns[data-rows="2"] > :nth-child(2n),
-.row-columns[data-rows="3"] > :not(:nth-child(3n + 1)) {
-  box-shadow: inset 0 1px color-mix(in srgb, currentColor 8%, transparent);
-}
-
-/* Quick mix, as GTK's: tiles in columns of at least 180px, up to three, each filled as a
-   section card is, its glyph in a block tinted with the accent, then its name. A tile opens its
-   page; under the pointer the rows' Play group shows at its end, in the tile's own fill. */
+/* Quick mix, as GTK's: a line of chips with no heading, each its glyph in the accent and its
+   name, wrapping where the page is wide and scrolling sideways on a phone. A chip opens its
+   page; under the pointer its glyph is Play. */
 .quick-mix {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(max(180px, calc((100% - 16px) / 3)), 1fr));
-  gap: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 
 .quick-mix-tile {
-  --row-surface: color-mix(in srgb, currentColor 5%, var(--pane));
   position: relative;
-  min-width: 0;
-  border-radius: 12px;
-  background: var(--row-surface);
+  flex: none;
+  max-width: 100%;
+  border-radius: 999px;
+  background: color-mix(in srgb, currentColor 8%, var(--pane));
 }
 
 .quick-mix-tile:is(:hover, :focus-within) {
-  --row-surface: color-mix(in srgb, currentColor 9%, var(--pane));
+  background: color-mix(in srgb, currentColor 12%, var(--pane));
 }
 
 .quick-mix-open {
   justify-content: flex-start;
-  gap: 12px;
+  gap: 7px;
   width: 100%;
-  padding: 8px;
+  height: 34px;
+  padding: 0 13px 0 10px;
   border-radius: inherit;
   background: none;
-  text-align: left;
 }
 
 .quick-mix-glyph {
   flex: none;
   display: grid;
   place-items: center;
-  width: 32px;
-  height: 32px;
+  width: 18px;
+  height: 18px;
   color: var(--accent);
 }
 
 .quick-mix-glyph > .icon {
-  width: 20px;
-  height: 20px;
+  width: 17px;
+  height: 17px;
 }
 
 .quick-mix-title {
@@ -948,14 +871,47 @@ html.grid-favorite-badges .cover-corner[aria-pressed="true"] {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  font-size: 13px;
+  font-weight: 600;
 }
 
-.quick-mix-tile .pin-controls {
-  background: var(--row-surface);
+.quick-mix-play {
+  position: absolute;
+  top: 4px;
+  left: 6px;
+  width: 26px;
+  height: 26px;
+  padding: 6px;
+  border-radius: 999px;
+  background: var(--blue);
+  color: #fff;
+  visibility: hidden;
 }
 
-.quick-mix-tile:is(:hover, :focus-within) .pin-controls {
-  visibility: visible;
+@media (hover: hover) {
+  .quick-mix-tile:is(:hover, :focus-within) .quick-mix-play {
+    visibility: visible;
+  }
+}
+
+@media (max-width: 580px) {
+  .quick-mix {
+    flex-wrap: nowrap;
+    gap: 8px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .quick-mix::-webkit-scrollbar {
+    display: none;
+  }
+  .quick-mix-open {
+    height: 40px;
+    padding: 0 15px 0 12px;
+    gap: 8px;
+  }
+  .quick-mix-title {
+    font-size: 14px;
+  }
 }
 
 /* The showcase of Home and the detail pages: a gradient band that holds the names, the facts,
@@ -1353,71 +1309,113 @@ button.detail-genre-chip:hover {
   visibility: collapse;
 }
 
-/* A Home section's entries scroll sideways in one row, the next ones peeking in at the edge.
-   The padding leaves room for the rows' hover, which reaches past their covers and text. */
-.home-row {
+/* A Home section, as GTK's: its heading and, under it, a shelf lying on the page that scrolls
+   sideways. Where it holds more, the next entries peek in and fade at that edge, and under the
+   pointer a round arrow there moves it by the whole entries that fit. */
+.home-body {
   --home-card: 160px;
   --home-card-gap: 10px;
   --home-column: 300px;
-  --home-column-gap: 20px;
   --home-cover: 52px;
+  --home-peek: 46px;
+  position: relative;
+}
+.home-body[data-size="compact"] {
+  --home-card: 128px;
+  --home-column: 260px;
+  --home-cover: 40px;
+}
+.home-body[data-size="large"] {
+  --home-card: 200px;
+  --home-column: 340px;
+  --home-cover: 64px;
+}
+.home-body[data-spacing="compact"] {
+  --home-card-gap: 4px;
+}
+.home-body[data-spacing="large"] {
+  --home-card-gap: 18px;
+}
+.home-row {
   overflow-x: auto;
-  scroll-snap-type: x proximity;
-  scroll-padding-inline: 6px;
   scrollbar-width: none;
-  margin: 0 -6px;
-  padding: 0 6px 8px;
+  padding-bottom: 8px;
 }
 .home-row::-webkit-scrollbar {
   display: none;
+}
+.home-row[data-more="end"] {
+  mask-image: linear-gradient(to right, #000 calc(100% - var(--home-peek)), transparent);
+}
+.home-row[data-more="start"] {
+  mask-image: linear-gradient(to left, #000 calc(100% - var(--home-peek)), transparent);
+}
+.home-row[data-more="start end"] {
+  mask-image: linear-gradient(to right, transparent, #000 var(--home-peek), #000 calc(100% - var(--home-peek)), transparent);
 }
 .home-row .album-grid,
 .home-row .row-columns {
   display: grid;
   grid-auto-flow: column;
   grid-template-columns: none;
+  gap: var(--home-card-gap);
   padding: 0;
-}
-.home-row[data-size="compact"] {
-  --home-card: 128px;
-  --home-column: 260px;
-  --home-cover: 40px;
-}
-.home-row[data-size="large"] {
-  --home-card: 200px;
-  --home-column: 340px;
-  --home-cover: 64px;
-}
-.home-row[data-spacing="compact"] {
-  --home-card-gap: 4px;
-  --home-column-gap: 12px;
-}
-.home-row[data-spacing="large"] {
-  --home-card-gap: 18px;
-  --home-column-gap: 28px;
 }
 .home-row .album-grid {
   grid-auto-columns: var(--home-card);
-  gap: var(--home-card-gap);
 }
+/* Rows show in whole columns, as many of Home's Size as fit (the page counts them), and then
+   the next column's covers. */
 .home-row .row-columns {
-  grid-auto-columns: var(--home-column);
-  column-gap: var(--home-column-gap);
+  width: 100%;
+  grid-auto-columns: calc((100% - var(--home-peek) - var(--home-fit, 3) * var(--home-card-gap)) / var(--home-fit, 3));
 }
-.home-row .album-grid > *,
-.home-row .row-columns > * {
-  scroll-snap-align: start;
+.home-edge {
+  position: absolute;
+  top: calc(50% - 22px);
+  width: 36px;
+  height: 36px;
+  padding: 10px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text) 16%, var(--pane));
+  box-shadow: 0 3px 12px rgb(0 0 0 / 0.4);
+  visibility: hidden;
 }
+.home-edge:hover {
+  background: color-mix(in srgb, var(--text) 24%, var(--pane));
+}
+.home-body:has(.album-grid) > .home-edge {
+  top: calc(var(--home-card) / 2 - 18px);
+}
+.home-edge-previous {
+  left: 10px;
+}
+.home-edge-next {
+  right: 10px;
+}
+@media (hover: hover) {
+  .home-section:hover .home-edge:not(:disabled),
+  .home-edge:focus-visible:not(:disabled) {
+    visibility: visible;
+  }
+}
+/* A row is a filled tile, its cover flush with the tile's start; under the pointer the Play
+   group shows at its end, in the tile's own fill. */
 .column-row form {
+  --row-surface: color-mix(in srgb, currentColor 6%, var(--pane));
   position: relative;
   display: flex;
   align-items: center;
-  margin: 0 -6px;
-  border-radius: var(--radius);
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--row-surface);
 }
 .column-row form:hover,
 .column-row.menu-open form {
-  background: color-mix(in srgb, currentColor 8%, transparent);
+  --row-surface: color-mix(in srgb, currentColor 10%, var(--pane));
+}
+.column-row .pin-controls {
+  background: var(--row-surface);
 }
 .column-row .cover-open {
   flex: 1;
@@ -1426,14 +1424,16 @@ button.detail-genre-chip:hover {
   align-items: center;
   justify-content: flex-start;
   gap: 12px;
-  height: calc(var(--home-cover, 52px) + 12px);
-  padding: 6px;
+  height: var(--home-cover);
+  padding: 0 12px 0 0;
+  border-radius: 0;
   background: none;
   text-align: left;
 }
 .column-row .cover {
-  width: var(--home-cover, 52px);
+  width: var(--home-cover);
   flex: none;
+  border-radius: 0;
 }
 .column-row .cover-open > span {
   min-width: 0;
@@ -1446,8 +1446,7 @@ button.detail-genre-chip:hover {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.column-row b,
-.quick-mix-title {
+.column-row b {
   font-size: 14px;
   font-weight: 600;
 }

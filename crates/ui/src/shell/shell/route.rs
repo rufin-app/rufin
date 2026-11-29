@@ -116,12 +116,20 @@ fn is_detail(route: &Route) -> bool {
     )
 }
 
-/// The first widget with `class` under `widget`, no deeper than `depth`.
+/// The first widget with `class` under `widget`, no deeper than `depth`. Of a stack's children
+/// only the one it shows counts, so a cover group gives its single cover or its mosaic, whichever
+/// is up.
 fn descendant_with_class(widget: &gtk::Widget, class: &str, depth: u32) -> Option<gtk::Widget> {
     if widget.has_css_class(class) {
         return Some(widget.clone());
     }
-    let mut child = (depth > 0).then(|| widget.first_child()).flatten();
+    if depth == 0 {
+        return None;
+    }
+    if let Some(stack) = widget.downcast_ref::<gtk::Stack>() {
+        return descendant_with_class(&stack.visible_child()?, class, depth - 1);
+    }
+    let mut child = widget.first_child();
     while let Some(widget) = child {
         if let Some(found) = descendant_with_class(&widget, class, depth - 1) {
             return Some(found);
@@ -129,6 +137,23 @@ fn descendant_with_class(widget: &gtk::Widget, class: &str, depth: u32) -> Optio
         child = widget.next_sibling();
     }
     None
+}
+
+/// The pictures `cover` shows: its own, or a mosaic's in their order.
+fn cover_pictures(cover: &gtk::Widget) -> Vec<rufin_core::artwork::ArtworkKey> {
+    if let Some(picture) = crate::widgets::artwork::bound_cover(cover) {
+        return vec![picture];
+    }
+    let mut pictures = Vec::new();
+    let mut quadrant = cover.first_child();
+    while let Some(widget) = quadrant {
+        pictures.extend(
+            descendant_with_class(&widget, "cover-tile", 4)
+                .and_then(|tile| crate::widgets::artwork::bound_cover(&tile)),
+        );
+        quadrant = widget.next_sibling();
+    }
+    pictures
 }
 
 /// The cover of the card or row `picked` is part of: itself, or the one beside it.
@@ -750,11 +775,8 @@ impl Shell {
             .and_then(|cover| {
                 let place = cover.compute_bounds(&self.chrome.app_root_overlay)?;
                 let picture = gtk::WidgetPaintable::new(Some(&cover)).current_image();
-                Some((
-                    crate::widgets::artwork::bound_cover(&cover)?,
-                    picture,
-                    place,
-                ))
+                let pictures = cover_pictures(&cover);
+                (!pictures.is_empty()).then_some((pictures, picture, place))
             });
         // Another page, or the cover over it, fades out over this one.
         if previous
@@ -813,13 +835,16 @@ impl Shell {
         debug_assert!(displaced.is_none());
         self.route_viewport.route_host.set_visible_child(&surface);
         self.cancel_route_loading();
-        // The cover travels only to a header that shows it too: a link on a card opens a page
-        // with another picture.
+        // The cover travels only to a header that shows it too, a mosaic to the same mosaic: a
+        // link on a card opens a page with another picture.
         if let Some((pressed, picture, from)) = opened_from
             && let Some(header_cover) =
                 descendant_with_class(surface.upcast_ref(), "detail-showcase-cover", 24)
-            && crate::widgets::artwork::bound_cover(&header_cover)
-                .is_some_and(|header| header.same_picture(&pressed))
+            && {
+                let header = cover_pictures(&header_cover);
+                header.len() == pressed.len()
+                    && header.iter().zip(&pressed).all(|(a, b)| a.same_picture(b))
+            }
         {
             self.player_ui.views.fullscreen_player.flight.fly(
                 Some(picture),
@@ -959,7 +984,20 @@ impl Shell {
                 picture.set_paintable(None::<&gtk::gdk::Paintable>);
             }
         });
-        fading.play();
+        // It starts once the new page has drawn its first frame, as a cover's flight to its
+        // header does: a page that takes long to mount and to lay out would otherwise have
+        // faded before it could be seen.
+        let start = fading.clone();
+        let drawn = Cell::new(false);
+        well.add_tick_callback(move |_, _| {
+            if !drawn.replace(true) {
+                return glib::ControlFlow::Continue;
+            }
+            if start.state() == adw::AnimationState::Idle {
+                start.play();
+            }
+            glib::ControlFlow::Break
+        });
         viewport.fading.replace(Some(fading));
     }
 

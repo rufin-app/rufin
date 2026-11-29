@@ -1153,11 +1153,10 @@ function bindHome(signal, offsets) {
       const play = (mode) => run(async () => {
         if (!(await api("/home/quick-mix", "POST", { ...payload, mode })).played) notice(tr("Nothing to play here"));
       });
-      for (const button of tile.querySelectorAll(".pin-controls button"))
-        button.onclick = (event) => {
-          event.preventDefault();
-          play(button.value);
-        };
+      tile.querySelector(".quick-mix-play").onclick = (event) => {
+        event.preventDefault();
+        play("replace");
+      };
       // Its menu is core's Quick mix menu; it plays the entry and acts on the page it opens.
       const row = mediaRow(tile);
       tile.addEventListener("contextmenu", (event) => {
@@ -1170,21 +1169,46 @@ function bindHome(signal, offsets) {
       loadCardCovers(section, signal);
       continue;
     }
-    // ‹ › scroll the row by about its width and rest at its ends; a reread keeps its place.
+    // Rows show in as many whole columns of Home's Size as fit before the peek. The arrows on
+    // the shelf's edges move it by the whole entries that fit and rest at its ends, where the
+    // shelf stops fading; a reread keeps its place.
     const previous = section.querySelector('[data-action="previous-home"]');
     const next = section.querySelector('[data-action="next-home"]');
+    const strip = body.firstElementChild;
+    const gap = () => parseFloat(getComputedStyle(strip).columnGap) || 0;
+    const fit = () => {
+      if (!strip.classList.contains("row-columns")) return;
+      const style = getComputedStyle(body);
+      const column = parseFloat(style.getPropertyValue("--home-column"));
+      const peek = parseFloat(style.getPropertyValue("--home-peek"));
+      body.style.setProperty("--home-fit", Math.max(1, Math.round((body.clientWidth - peek) / (column + gap()))));
+    };
     const ends = () => {
-      previous.disabled = body.scrollLeft <= 0;
-      next.disabled = body.scrollLeft + body.clientWidth >= body.scrollWidth - 1;
+      const start = body.scrollLeft > 0;
+      const end = body.scrollLeft + body.clientWidth < body.scrollWidth - 1;
+      previous.disabled = !start;
+      next.disabled = !end;
+      body.dataset.more = [start && "start", end && "end"].filter(Boolean).join(" ");
       section.dataset.offset = body.scrollLeft;
     };
+    fit();
     body.scrollLeft = offsets.get(section.dataset.block) || 0;
     body.addEventListener("scroll", ends, { passive: true, signal });
     for (const [button, sign] of [[previous, -1], [next, 1]])
-      button.onclick = () => body.scrollBy({ left: sign * body.clientWidth * 0.9, behavior: "smooth" });
+      button.onclick = () => {
+        // A page starts a peek after a whole entry, so the one before it shows at that edge.
+        const stride = strip.firstElementChild.getBoundingClientRect().width + gap();
+        const peek = parseFloat(getComputedStyle(body).getPropertyValue("--home-peek"));
+        const count = Math.max(1, Math.floor((body.clientWidth - peek) / stride));
+        const first = Math.round((body.scrollLeft + peek) / stride);
+        body.scrollTo({ left: Math.max(0, (first + sign * count) * stride - peek), behavior: "smooth" });
+      };
     loadCardCovers(section, signal);
     ends();
-    layouts.push(ends);
+    layouts.push(() => {
+      fit();
+      ends();
+    });
   }
   homeObserver = new ResizeObserver(() =>
     layouts.forEach((layout) => layout()),

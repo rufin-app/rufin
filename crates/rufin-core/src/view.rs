@@ -1331,7 +1331,8 @@ impl View {
     }
 
     /// The page `row` of this page opens: a child folder the folder it names under this one,
-    /// any other row what [`Route::of_row`] gives.
+    /// a Home entry what [`Route::of_home_row`] gives, any other row what [`Route::of_row`]
+    /// gives.
     pub fn row_route(&self, row: &Row) -> Option<Route> {
         match (row, &self.route) {
             (Row::Folder(folder), Route::Folders { path }) => {
@@ -1342,6 +1343,7 @@ impl View {
                 });
                 Some(Route::Folders { path })
             }
+            (row, Route::Home) => Route::of_home_row(row),
             _ => Route::of_row(row),
         }
     }

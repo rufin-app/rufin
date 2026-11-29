@@ -482,10 +482,20 @@ impl RecycledFolderCell {
     }
 }
 
-pub fn track_row_index_cell(text: &str, activate: impl Fn(&gtk::Button) + 'static) -> gtk::Overlay {
-    let resource = "routes/track_row_index.ui";
-    let builder = crate::ui_resource::builder(resource);
-    crate::objects!(builder, resource, { cell: gtk::Overlay, number: gtk::Label, play: gtk::Button });
+crate::composite_box!(
+    pub TrackRowIndexCell,
+    track_row_index_imp,
+    "RufinTrackRowIndexCell",
+    "/app/rufin/rufin/ui/routes/track_row_index.ui",
+    { overlay: gtk::Overlay, number: gtk::Label, play: gtk::Button }
+);
+
+pub fn track_row_index_cell(
+    text: &str,
+    activate: impl Fn(&gtk::Button) + 'static,
+) -> TrackRowIndexCell {
+    let cell = TrackRowIndexCell::new();
+    let (number, play) = (cell.imp().number.get(), cell.imp().play.get());
     let focus_cell = cell.downgrade();
     play.connect_state_flags_changed(move |play, _| {
         if let Some(cell) = focus_cell.upgrade() {
@@ -539,7 +549,7 @@ pub fn track_row_index_cell(text: &str, activate: impl Fn(&gtk::Button) + 'stati
     cell
 }
 
-pub fn track_list_row_index_cell(item: &gtk::ListItem) -> gtk::Overlay {
+pub fn track_list_row_index_cell(item: &gtk::ListItem) -> TrackRowIndexCell {
     let item = item.downgrade();
     track_row_index_cell("", move |button| {
         if let Some(item) = item.upgrade()
@@ -681,28 +691,23 @@ pub fn install_playing_indicator(title: &gtk::Label, title_row: &impl IsA<gtk::B
     });
 }
 
-pub fn install_index_playing_indicator(cell: &gtk::Overlay) {
+fn install_index_playing_indicator(cell: &TrackRowIndexCell) {
     let indicator = RefCell::new(None::<crate::widgets::playing_indicator::PlayingIndicator>);
     cell.connect_css_classes_notify(move |cell| {
         let playing =
             cell.has_css_class("track-row-playing") && !cell.has_css_class("track-row-paused");
+        let overlay = &cell.imp().overlay;
         if playing && indicator.borrow().is_none() {
             let widget = crate::widgets::playing_indicator::PlayingIndicator::new();
             widget.set_halign(gtk::Align::Center);
-            cell.add_overlay(&widget);
+            overlay.add_overlay(&widget);
             indicator.replace(Some(widget));
         } else if !playing && let Some(widget) = indicator.take() {
-            cell.remove_overlay(&widget);
+            overlay.remove_overlay(&widget);
         }
     });
 }
 
-pub fn set_track_row_index_text(cell: &gtk::Overlay, text: &str) {
-    let Some(label) = cell
-        .child()
-        .and_then(|child| child.downcast::<gtk::Label>().ok())
-    else {
-        return;
-    };
-    label.set_text(text);
+pub fn set_track_row_index_text(cell: &TrackRowIndexCell, text: &str) {
+    cell.imp().number.set_text(text);
 }

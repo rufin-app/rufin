@@ -220,10 +220,11 @@ fn folder_index_column(
         let Some(item) = item.downcast_ref::<gtk::ListItem>() else {
             return;
         };
-        let Some(cell) = item
-            .child()
-            .and_then(|child| child.downcast::<gtk::Overlay>().ok())
-        else {
+        let Some(cell) = item.child().and_then(|child| {
+            child
+                .downcast::<crate::widgets::recycled_cells::TrackRowIndexCell>()
+                .ok()
+        }) else {
             return;
         };
         let text = match crate::widgets::view_model::item_at_from_item::<Row>(item) {
@@ -247,7 +248,11 @@ fn folder_index_column(
         if let Some(cell) = item
             .downcast_ref::<gtk::ListItem>()
             .and_then(gtk::ListItem::child)
-            .and_then(|child| child.downcast::<gtk::Overlay>().ok())
+            .and_then(|child| {
+                child
+                    .downcast::<crate::widgets::recycled_cells::TrackRowIndexCell>()
+                    .ok()
+            })
         {
             crate::widgets::recycled_cells::set_track_row_index_text(&cell, "");
             playing.unbind(cell.upcast_ref());

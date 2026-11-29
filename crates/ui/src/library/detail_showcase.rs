@@ -776,6 +776,8 @@ impl DetailShowcaseView {
         let (slot, button) = match &cover {
             ShowcaseCover::Single(cover) => (cover.tile.slot(), cover.button()),
             ShowcaseCover::Group(cover, open) => {
+                // The cover a pressed tile's travels to, as a single cover's frame is.
+                cover.add_css_class("detail-showcase-cover");
                 let button = detail_cover_button();
                 let open = Rc::clone(open);
                 button.connect_clicked(move |_| open());
