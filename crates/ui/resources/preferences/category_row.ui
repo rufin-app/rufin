@@ -13,7 +13,6 @@
         </style>
         <child>
           <object class="GtkImage" id="row_icon">
-            <property name="pixel-size">20</property>
             <property name="valign">center</property>
           </object>
         </child>

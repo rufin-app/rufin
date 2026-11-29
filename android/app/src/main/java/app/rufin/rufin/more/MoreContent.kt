@@ -94,7 +94,7 @@ internal enum class MoreDestination(val title: String) {
         General -> "rufin-preferences-system-symbolic"
         Customization -> "rufin-sliders-2-symbolic"
         Theme -> "rufin-preferences-desktop-appearance-symbolic"
-        Integrations -> "rufin-network-workgroup-symbolic"
+        Integrations -> "rufin-application-x-addon-symbolic"
         Playback -> "rufin-music-queue-symbolic"
         Equalizer -> "rufin-sliders-vertical-symbolic"
         Library -> "rufin-library-symbolic"
