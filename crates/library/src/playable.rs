@@ -34,6 +34,7 @@ pub struct Playable {
     pub audio_hash: Option<[u8; 32]>,
     pub channels: Option<u32>,
     pub bitrate_kbps: Option<u32>,
+    pub duration_millis: u64,
     /// The sample size of lossless audio; lossy audio has none.
     pub bit_depth: Option<u32>,
     pub gains: Gains,
@@ -224,7 +225,7 @@ impl Catalog {
                 measured.integrated_lufs,measured.true_peak,album.integrated_lufs,album.true_peak,details.audio_revision,track.track_key,
                 json_extract(details.metadata,'$.audio_properties.size_bytes'),
                 CASE WHEN track.title='' THEN track.media_uri ELSE track.title END,track.display_artist,track.display_album,track.disc_number,track.track_number,
-                track.bitrate_kbps,track.bit_depth
+                track.bitrate_kbps,track.bit_depth,track.duration_millis
              FROM tracks track LEFT JOIN track_details details USING(track_key)
              LEFT JOIN files file ON file.source_key=track.source_key AND file.path=details.source_path
              LEFT JOIN loudness measured ON measured.audio_hash=details.audio_hash
@@ -275,6 +276,7 @@ impl Catalog {
         };
         let bitrate_kbps: Option<i64> = row.try_get(30)?;
         let bit_depth: Option<i64> = row.try_get(31)?;
+        let duration_millis: i64 = row.try_get(32)?;
         let source = source.map(SourceKey::from_raw);
         let (source_id, source_kind) = source
             .and_then(|source| {
@@ -378,6 +380,7 @@ impl Catalog {
             channels: channels.and_then(|channels| u32::try_from(channels).ok()),
             bitrate_kbps: bitrate_kbps.and_then(|rate| u32::try_from(rate).ok()),
             bit_depth: bit_depth.and_then(|depth| u32::try_from(depth).ok()),
+            duration_millis: duration_millis.max(0) as u64,
             gains: Gains {
                 track: parse(track_gain)?,
                 album: parse(album_gain)?,

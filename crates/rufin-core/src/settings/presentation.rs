@@ -130,6 +130,13 @@ pub fn now_playing_labels(
                 .filter(|rate| *rate > 0)
                 .map(|rate| format!("{} kHz", f64::from(rate) / 1000.0)),
         );
+    } else {
+        audio.extend(
+            (media.stream.as_ref())
+                .and_then(|stream| stream.bitrate_kbps)
+                .filter(|rate| *rate > 0)
+                .map(|rate| format!("{rate} kbps")),
+        );
     }
     let mut place = Vec::from_iter(output_name.map(str::to_owned));
     if let Some(stream) = &media.stream {

@@ -3476,6 +3476,7 @@ impl Player {
                                     playback::StreamDelivery::Streaming
                                 },
                                 format: stream.content_type.clone(),
+                                bitrate_kbps: stream.bitrate_kbps,
                                 transcoded: stream.transcoded(),
                                 bitstream: run.bitstream,
                             })

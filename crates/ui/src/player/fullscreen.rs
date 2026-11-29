@@ -1936,19 +1936,20 @@ mod playback_refresh_tests {
         current.stream = Some(playback::CurrentStream {
             delivery: playback::StreamDelivery::Streaming,
             format: Some("audio/mpeg".into()),
+            bitrate_kbps: Some(128),
             transcoded: true,
             bitstream: false,
         });
         assert_eq!(
             NowPlayingPresentation::new(Some(&streaming)).meta,
-            ["2026", "MP3", "Streaming"]
+            ["2026", "MP3 · 128 kbps", "Streaming"]
         );
         assert_eq!(
             rufin_core::settings::presentation::now_playing_labels(
                 streaming.transport.current.as_ref(),
                 Some("Living room")
             ),
-            ["2026", "MP3", "Living room · Streaming"]
+            ["2026", "MP3 · 128 kbps", "Living room · Streaming"]
         );
         assert_eq!(
             fullscreen_playback_refresh(Some(&current_change), &streaming),
@@ -1958,6 +1959,7 @@ mod playback_refresh_tests {
         current.stream = Some(playback::CurrentStream {
             delivery: playback::StreamDelivery::Local,
             format: Some("audio/ogg; codecs=opus".into()),
+            bitrate_kbps: None,
             transcoded: false,
             bitstream: false,
         });
@@ -1991,6 +1993,7 @@ mod playback_refresh_tests {
             stream: Some(playback::CurrentStream {
                 delivery: playback::StreamDelivery::Local,
                 format: Some("audio/flac".into()),
+                bitrate_kbps: None,
                 transcoded: false,
                 bitstream: false,
             }),

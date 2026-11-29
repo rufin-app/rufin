@@ -1629,25 +1629,37 @@ where
             .with_window(start, end));
     }
     if let Some(uri) = chosen.or_else(|| library::normalize_direct_media_uri(file_uri)) {
+        // A copy's rate is what its size comes to over the track.
+        let bitrate = download
+            .as_ref()
+            .filter(|_| from_download && playable.duration_millis > 0)
+            .and_then(|copy| copy.size)
+            .and_then(|size| u32::try_from(size * 8 / playable.duration_millis).ok());
         return Ok(direct_stream(uri)
             .await
             .map_err(failure)?
             .with_content_type(content_type)
-            .with_cached(cached));
+            .with_cached(cached)
+            .with_bitrate(bitrate));
     }
     let source_id = playable
         .source_id
         .clone()
         .ok_or_else(|| failure(crate::source::source_access_unavailable()))?;
     let source = source(source_id).await.map_err(failure)?;
-    source
+    let encoding = playable.stream_encoding(request.quality);
+    let stream = source
         .stream(playable, request)
         .await
         .map_err(|error| match error {
             sources::SourceError::NotFound => unavailable(),
             sources::SourceError::Network(_) => unreachable(),
             error => failure(error.to_string()),
-        })
+        })?;
+    let bitrate = encoding
+        .filter(|_| stream.transcoded())
+        .and_then(|encoding| encoding.bitrate_kbps);
+    Ok(stream.with_bitrate(bitrate))
 }
 
 /// A playable's local copies in the order playback tries them.
