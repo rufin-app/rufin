@@ -65,7 +65,6 @@ function show() {
   }
   $("rooms-invite").value = "";
   $("rooms-room-reach").textContent = room.reach;
-  $("rooms-use-relay").hidden = !room.relay_offered;
   $("rooms-count").textContent = room.members.length;
   $("rooms-failure").hidden = true;
   $("rooms-room-name").textContent = room.name;
@@ -141,7 +140,6 @@ function init() {
     $("rooms-popover").hidePopover();
     openIntegrationPage("iroh_relay");
   });
-  $("rooms-use-relay").addEventListener("click", () => asked({ action: "use_relay" }));
   $("rooms-copy").addEventListener("click", () =>
     run(async () => {
       await navigator.clipboard.writeText(status.room?.invite || "");

@@ -273,7 +273,7 @@ mod tests {
                 .any(|route| format!("{route:?}").contains("friends"))
         );
         let (guest, to_host) = Room::join(address, choice.token()).await.unwrap();
-        assert!(guest.relay().same(&choice));
+        assert_eq!(guest.relay().token(), choice.token());
         to_host
             .send
             .send(serde_json::json!({"hello": 1}))

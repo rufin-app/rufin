@@ -106,16 +106,6 @@ impl IrohRelay {
         relay.host_str().map(str::to_owned)
     }
 
-    /// Whether both choices connect through the same relay with the same token.
-    pub fn same(&self, other: &Self) -> bool {
-        match (self, other) {
-            (Self::Custom { url }, Self::Custom { url: other }) => {
-                matches!((locked(url), locked(other)), (Ok(one), Ok(other)) if one == other)
-            }
-            _ => self == other,
-        }
-    }
-
     pub(crate) fn custom_media_relay(&self) -> Result<Option<iroh::RelayUrl>> {
         let Some(url) = self.custom_url() else {
             return Ok(None);

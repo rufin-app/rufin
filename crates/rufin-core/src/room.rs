@@ -46,8 +46,6 @@ pub(crate) struct Session {
 enum Local {
     Ask(Ask),
     Remove(String),
-    /// What the room shows of this device's settings changed.
-    Shown,
     /// The time to take back this listener's play, by its count, is over.
     Lapsed(u64),
 }
@@ -98,8 +96,6 @@ pub struct RoomView {
     pub added_by: Vec<String>,
     /// Where the room is reached, in words.
     pub reach: String,
-    /// The room is reached through a relay this device does not use for its own rooms yet.
-    pub relay_offered: bool,
     /// The listener just played something here, which Undo still takes back.
     pub undo: bool,
 }
@@ -154,8 +150,6 @@ pub enum RoomAction {
         member: String,
     },
     Undo,
-    /// This device's own rooms go through the relay of the room it listens in.
-    UseRelay,
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -370,8 +364,6 @@ fn told(name: &str, before: &Shared, shared: &Shared, changes: &[Change]) -> Opt
 struct Running {
     stop: CancellationToken,
     session: Arc<Session>,
-    /// The relay the room is reached through.
-    relay: IrohRelay,
     task: tokio::task::JoinHandle<()>,
 }
 
@@ -450,8 +442,6 @@ impl Part {
                 .map(|entry| self.name_of(&entry.by))
                 .collect(),
             reach: reach(&self.relay),
-            relay_offered: self.relay != IrohRelay::Off
-                && !self.relay.same(&self.owner.settings.iroh_relay()),
             undo: self.undo.is_some(),
         };
         self.owner.status.send_if_modified(|status| {
@@ -571,9 +561,6 @@ impl RoomOwner {
                 if previous.iroh_relay != current.iroh_relay {
                     let reach = reach(&owner.settings.iroh_relay());
                     owner.status.send_modify(|status| status.reach = reach);
-                    if let Some(session) = owner.listening() {
-                        let _ = session.local.send(Local::Shown);
-                    }
                 }
                 std::future::ready(())
             },
@@ -636,7 +623,6 @@ impl RoomOwner {
     fn run(
         self: &Arc<Self>,
         session: Arc<Session>,
-        relay: IrohRelay,
         stop: CancellationToken,
         room: impl Future<Output = ()> + Send + 'static,
     ) {
@@ -654,7 +640,6 @@ impl RoomOwner {
         *self.running.lock().unwrap_or_else(|p| p.into_inner()) = Some(Running {
             stop,
             session,
-            relay,
             task,
         });
     }
@@ -720,7 +705,6 @@ impl RoomOwner {
         let stop = CancellationToken::new();
         self.run(
             session,
-            part.relay.clone(),
             stop.clone(),
             host_room(part, state, room, joined, asked, key, stop),
         );
@@ -766,7 +750,6 @@ impl RoomOwner {
         let stop = CancellationToken::new();
         self.run(
             session,
-            part.relay.clone(),
             stop.clone(),
             guest_room(part, room, link, asked, stop, read, name),
         );
@@ -824,21 +807,6 @@ impl RoomOwner {
                     session.ask(Ask::Undo);
                 }
             }),
-            RoomAction::UseRelay => {
-                let relay = (self
-                    .running
-                    .lock()
-                    .unwrap_or_else(|p| p.into_inner())
-                    .as_ref())
-                .map(|running| running.relay.clone())
-                .filter(|relay| *relay != IrohRelay::Off)
-                .ok_or_else(|| localization::tr("This room uses no relay"))?;
-                let settings = self.settings.clone();
-                tokio::task::spawn_blocking(move || settings.set_iroh_relay(relay))
-                    .await
-                    .map_err(string_error)?
-                    .map_err(string_error)
-            }
         }
     }
 }
@@ -1140,7 +1108,6 @@ async fn host_room(
                     state.left(&member);
                     (None, Vec::new())
                 }
-                Local::Shown => (None, Vec::new()),
                 Local::Lapsed(play) => {
                     part.lapsed(play);
                     continue;
@@ -1299,7 +1266,6 @@ async fn guest_room(
                 Local::Ask(ask) => {
                     tell(&link.send, &ToHost::Ask { ask });
                 }
-                Local::Shown => part.show(),
                 Local::Lapsed(play) => part.lapsed(play),
                 // Only the host removes a member.
                 Local::Remove(_) => {}

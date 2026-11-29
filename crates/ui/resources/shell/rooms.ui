@@ -112,10 +112,6 @@
           <child><object class="AdwPreferencesGroup">
             <child><object class="AdwActionRow" id="room_reach">
               <property name="use-markup">false</property>
-              <child type="suffix"><object class="GtkButton" id="use_relay">
-                <property name="label" translatable="yes">Use for my rooms</property>
-                <property name="valign">center</property>
-              </object></child>
             </object></child>
           </object></child>
         </object></property>

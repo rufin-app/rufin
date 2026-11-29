@@ -181,7 +181,6 @@ private fun RoomMembers(rooms: RoomConnection, room: RoomView, close: () -> Unit
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
         Text(room.reach, Modifier.weight(1f, fill = false), maxLines = 1, overflow = TextOverflow.Ellipsis,
             style = MaterialTheme.typography.bodySmall, color = caption)
-        if (room.relayOffered) TextButton({ rooms.action(RoomAction.UseRelay) }) { Text(translate("Use for my rooms")) }
     }
     TextButton({ if (room.hosting) ending = true else { close(); rooms.action(RoomAction.Leave) } }, Modifier.fillMaxWidth(),
         colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) {

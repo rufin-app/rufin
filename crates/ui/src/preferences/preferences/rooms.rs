@@ -23,7 +23,6 @@ struct Shown {
     room: adw::ActionRow,
     member_rows: RefCell<Vec<adw::ActionRow>>,
     room_reach: adw::ActionRow,
-    use_relay: gtk::Button,
     leave: gtk::Button,
 }
 
@@ -180,7 +179,6 @@ fn show(shell: &Rc<Shell>, shown: &Shown, status: &Status) {
     shown.leave.set_tooltip_text(Some(&leave));
     (shown.leave).update_property(&[gtk::accessible::Property::Label(&leave)]);
     shown.room_reach.set_title(&room.reach);
-    shown.use_relay.set_visible(room.relay_offered);
     let rows = (room.members.iter())
         .map(|member| {
             let line = if member.sitting_out {
@@ -238,7 +236,6 @@ fn popover(shell: &Rc<Shell>, shared: &Rc<RefCell<String>>) -> (gtk::Popover, Sh
         copy_invite: gtk::Button,
         copy_invite_icon: gtk::Image,
         room_reach: adw::ActionRow,
-        use_relay: gtk::Button,
         leave: gtk::Button,
     });
     popover.connect_show(crate::widgets::interactions::align_topbar_popup);
@@ -302,12 +299,6 @@ fn popover(shell: &Rc<Shell>, shared: &Rc<RefCell<String>>) -> (gtk::Popover, Sh
             );
         }
     });
-    let weak = Rc::downgrade(shell);
-    use_relay.connect_clicked(move |_| {
-        if let Some(shell) = weak.upgrade() {
-            run(&shell, Action::UseRelay, None);
-        }
-    });
     let copy = crate::widgets::clipboard::copy_action(copy_invite.upcast_ref(), &copy_invite_icon);
     let shared = shared.clone();
     copy_invite.connect_clicked(move |_| copy(&shared.borrow()));
@@ -336,7 +327,6 @@ fn popover(shell: &Rc<Shell>, shared: &Rc<RefCell<String>>) -> (gtk::Popover, Sh
         room,
         member_rows: RefCell::default(),
         room_reach,
-        use_relay,
         leave,
     };
     (popover, shown)

@@ -4775,9 +4775,6 @@ msgstr ""
 msgid "This room uses another version of Rufin. Please update Rufin."
 msgstr ""
 
-msgid "This room uses no relay"
-msgstr ""
-
 msgid "This source cannot edit this field"
 msgstr ""
 
@@ -5016,9 +5013,6 @@ msgid "Use each track's own cover when available"
 msgstr ""
 
 msgid "Use existing"
-msgstr ""
-
-msgid "Use for my rooms"
 msgstr ""
 
 msgid "Use for this output"
