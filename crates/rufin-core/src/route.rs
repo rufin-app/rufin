@@ -88,6 +88,17 @@ impl Route {
         })
     }
 
+    /// The page a Home entry opens: a track its album, any other row what [`Route::of_row`]
+    /// gives.
+    pub fn of_home_row(row: &library::Row) -> Option<Self> {
+        match row {
+            library::Row::Track(track) => {
+                track.links.album_media_uri.clone().map(Self::AlbumDetail)
+            }
+            row => Self::of_row(row),
+        }
+    }
+
     /// The item of the collection this page shows, when a pin keeps it: an album, an artist in
     /// the page's role, a genre, a playlist, a smart playlist or a playlist folder.
     pub fn pinned_item(&self, catalog: &library::Catalog) -> Option<library::Item> {

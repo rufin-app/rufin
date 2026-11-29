@@ -39,8 +39,9 @@ use rufin_core::route::Route;
 use rufin_core::route::detail_links::album_row_artist_links;
 
 /// How far a Home section's heading sits in from the route, and its columns inside its card.
-const HOME_HEADING_INSET: i32 = 5;
-const HOME_CARD_INSET: i32 = 14;
+const HOME_HEADING_INSET: i32 = 2;
+/// How much of the next entries a shelf shows at its edge, faded, where it holds more.
+const HOME_PEEK: i32 = 46;
 
 type HomeRowBinding = Rc<dyn Fn(library::Row)>;
 
@@ -56,6 +57,8 @@ struct MountedHomeSection {
     adjustment: glib::WeakRef<gtk::Adjustment>,
     /// Each built entry's binding, in the order of `data`.
     cells: Rc<RefCell<Vec<HomeRowBinding>>>,
+    /// How wide a column is now: a card's width, or a column of rows fitted to the shelf.
+    width: Rc<Cell<i32>>,
     columns: HomeColumns,
     metrics: HomeMetrics,
 }
@@ -108,23 +111,47 @@ impl MountedHomeSection {
         else {
             return;
         };
-        let (width, gap) = self.metrics.column(self.columns);
+        let (target, gap) = self.metrics.column(self.columns);
         let rows = self.columns.rows;
         let data = self.data.borrow();
         let columns = data.len().div_ceil(rows);
         // Before its first allocation the scroller shows no more than the route's width.
-        let end = match adjustment.page_size() {
-            page if page > 0.0 => scrolled(&adjustment, &self.row) + page,
+        let page = match adjustment.page_size() {
+            page if page > 0.0 => page,
             _ => f64::from(shell.route_width()),
         };
+        // Rows show in whole columns, as many of Home's Size as fit, and then the peek.
+        let width = if self.columns.cards {
+            target
+        } else {
+            let room = page - f64::from(HOME_PEEK);
+            let fit = (room / f64::from(target + gap)).round().max(1.0);
+            ((room / fit).floor() as i32 - gap).max(1)
+        };
+        if self.width.replace(width) != width {
+            let mut built = self.row.first_child();
+            while let Some(child) = built {
+                if let Some(clamp) = child.downcast_ref::<adw::Clamp>() {
+                    clamp.set_maximum_size(width);
+                    clamp.set_tightening_threshold(width);
+                    if let Some(column) = clamp.child() {
+                        column.set_width_request(width);
+                    }
+                }
+                built = child.next_sibling();
+            }
+        }
+        let end = scrolled(&adjustment, &self.row) + page;
         let shown = (end / f64::from(width + gap)).ceil() as usize;
         let mut cells = self.cells.borrow_mut();
         let built = cells.len().div_ceil(rows);
         // One column past the ones shown, so keyboard focus moving on scrolls the row to it.
         let wanted = (shown + 1).min(columns).max(built);
         for items in data.chunks(rows).take(wanted).skip(built) {
-            let column = gtk::Box::new(gtk::Orientation::Vertical, 0);
-            column.add_css_class("home-column");
+            let column = gtk::Box::new(
+                gtk::Orientation::Vertical,
+                if self.columns.cards { 0 } else { gap },
+            );
             column.set_width_request(width);
             for item in items.iter().cloned() {
                 let (cell, bind) = match item {
@@ -192,9 +219,9 @@ impl MountedHomeSection {
 #[derive(Clone, Copy, PartialEq)]
 struct HomeMetrics {
     card_width: i32,
-    card_gap: i32,
+    /// The gap between cards, between columns of rows and between a column's rows.
+    gap: i32,
     row_width: i32,
-    row_gap: i32,
     row_cover: i32,
 }
 
@@ -205,26 +232,25 @@ impl HomeMetrics {
             DisplaySize::Default => (160, 300, 52),
             DisplaySize::Large => (200, 340, 64),
         };
-        let (card_gap, row_gap) = match home.spacing {
-            DisplaySize::Compact => (4, 12),
-            DisplaySize::Default => (10, 20),
-            DisplaySize::Large => (18, 28),
+        let gap = match home.spacing {
+            DisplaySize::Compact => 4,
+            DisplaySize::Default => 10,
+            DisplaySize::Large => 18,
         };
         Self {
             card_width,
-            card_gap,
+            gap,
             row_width,
-            row_gap,
             row_cover,
         }
     }
 
-    /// The width of a column of `columns` and the gap to the next one.
+    /// The width Home's Size gives a column of `columns` and the gap to the next one.
     fn column(&self, columns: HomeColumns) -> (i32, i32) {
         if columns.cards {
-            (self.card_width, self.card_gap)
+            (self.card_width, self.gap)
         } else {
-            (self.row_width, self.row_gap)
+            (self.row_width, self.gap)
         }
     }
 }
@@ -240,14 +266,16 @@ fn scrolled(adjustment: &gtk::Adjustment, row: &impl IsA<gtk::Widget>) -> f64 {
 }
 
 /// Scrolls `scroller` forward or back by the whole columns, `stride` apart, that fit its width, as
-/// Home's ‹ › do.
+/// a Home shelf's arrows do. A page starts a peek after a whole column, so the one before it
+/// shows at that edge.
 fn scroll_page(scroller: &gtk::ScrolledWindow, stride: f64, forward: bool) {
     let adjustment = scroller.hadjustment();
-    let columns = (adjustment.page_size() / stride).floor().max(1.0);
-    let first = (scrolled(&adjustment, scroller) / stride).round();
+    let peek = f64::from(HOME_PEEK);
+    let columns = ((adjustment.page_size() - peek) / stride).floor().max(1.0);
+    let first = ((scrolled(&adjustment, scroller) + peek) / stride).round();
     let length = adjustment.upper() - adjustment.lower() - adjustment.page_size();
-    let from_start =
-        ((first + if forward { columns } else { -columns }) * stride).clamp(0.0, length.max(0.0));
+    let from_start = ((first + if forward { columns } else { -columns }) * stride - peek)
+        .clamp(0.0, length.max(0.0));
     let to = if scroller.direction() == gtk::TextDirection::Rtl {
         adjustment.upper() - adjustment.page_size() - from_start
     } else {
@@ -299,27 +327,24 @@ impl ShownHomeSection {
         match self {
             Self::Rows(view) => &view.root,
             Self::Showcase(view) => &view.0.root,
-            Self::QuickMix(view) => view.0.card.upcast_ref(),
+            Self::QuickMix(view) => view.0.grid.upcast_ref(),
         }
     }
 }
 
-/// Home's Quick mix: a tile for each of the first entries that match something, which opens its
+/// Home's Quick mix: a chip for each of the first entries that match something, which opens its
 /// page; its Play plays it.
 #[derive(Clone)]
 struct QuickMixView(Rc<QuickMixState>);
 
 struct QuickMixState {
     shell: std::rc::Weak<CatalogUi>,
-    /// The section card it shows in.
-    card: gtk::Box,
-    grid: gtk::FlowBox,
+    grid: adw::WrapBox,
     /// The tiles in the grid's order.
     tiles: RefCell<Vec<QuickMixTileView>>,
 }
 
 struct QuickMixTileView {
-    tile: gtk::FlowBoxChild,
     glyph: gtk::Image,
     title: gtk::Label,
     /// The entry it shows.
@@ -330,29 +355,14 @@ impl QuickMixView {
     fn new(shell: &Rc<CatalogUi>, title: &str, tiles: Vec<rufin_core::view::QuickMixTile>) -> Self {
         let resource = "routes/home_quick_mix.ui";
         let builder = crate::ui_resource::builder(resource);
-        crate::objects!(builder, resource, { card: gtk::Box, heading: gtk::Label, grid: gtk::FlowBox });
-        heading.set_label(title);
+        crate::objects!(builder, resource, { grid: adw::WrapBox });
+        // It shows no heading, so the chips' group carries the block's name.
+        grid.update_property(&[gtk::accessible::Property::Label(title)]);
         let view = Self(Rc::new(QuickMixState {
             shell: Rc::downgrade(shell),
-            card,
             grid,
             tiles: RefCell::new(Vec::new()),
         }));
-        let state = Rc::downgrade(&view.0);
-        view.0.grid.connect_child_activated(move |_, tile| {
-            let Some(state) = state.upgrade() else {
-                return;
-            };
-            let entry = state
-                .tiles
-                .borrow()
-                .iter()
-                .find(|shown| shown.tile == *tile)
-                .and_then(|shown| Some(shown.shown.borrow().as_ref()?.entry));
-            if let (Some(entry), Some(shell)) = (entry, state.shell.upgrade()) {
-                shell.open_route(Route::QuickMix(entry));
-            }
-        });
         view.show(tiles);
         view
     }
@@ -364,34 +374,61 @@ impl QuickMixView {
             return;
         };
         if state.tiles.borrow().len() != tiles.len() {
-            state.grid.remove_all();
+            while let Some(tile) = state.grid.first_child() {
+                state.grid.remove(&tile);
+            }
             let built = tiles
                 .iter()
                 .map(|_| {
                     let resource = "routes/home_quick_mix_tile.ui";
                     let builder = crate::ui_resource::builder(resource);
                     crate::objects!(builder, resource, {
-                        tile: gtk::FlowBoxChild,
-                        row: gtk::Overlay,
+                        tile: gtk::Box,
+                        lead: gtk::Stack,
                         glyph: gtk::Image,
+                        play: gtk::Button,
+                        open: gtk::Button,
                         title: gtk::Label,
                     });
                     let shown = Rc::new(RefCell::new(None::<rufin_core::view::QuickMixTile>));
+                    let (open_shell, open_shown) = (Rc::downgrade(&shell), Rc::clone(&shown));
+                    open.connect_clicked(move |_| {
+                        let entry = open_shown.borrow().as_ref().map(|tile| tile.entry);
+                        if let (Some(shell), Some(entry)) = (open_shell.upgrade(), entry) {
+                            shell.open_route(Route::QuickMix(entry));
+                        }
+                    });
                     let (play_shell, play_shown) = (Rc::downgrade(&shell), Rc::clone(&shown));
-                    install_row_transport_controls(&row, move |placement| {
+                    play.connect_clicked(move |_| {
                         let entry = play_shown.borrow().as_ref().map(|tile| tile.entry);
                         if let (Some(shell), Some(entry)) = (play_shell.upgrade(), entry) {
                             crate::shell::player::mix::play_quick_mix(
                                 shell.shell(),
                                 entry,
-                                placement,
+                                QueuePlacement::Now,
                             );
                         }
                     });
+                    // Under the pointer Play takes the glyph's place.
+                    let motion = gtk::EventControllerMotion::new();
+                    let (lead_in, play_in) = (lead.downgrade(), play.downgrade());
+                    motion.connect_enter(move |_, _, _| {
+                        if let (Some(lead), Some(play)) = (lead_in.upgrade(), play_in.upgrade()) {
+                            lead.set_visible_child(&play);
+                        }
+                    });
+                    let (lead_out, glyph_out) = (lead.downgrade(), glyph.downgrade());
+                    motion.connect_leave(move |_| {
+                        if let (Some(lead), Some(glyph)) = (lead_out.upgrade(), glyph_out.upgrade())
+                        {
+                            lead.set_visible_child(&glyph);
+                        }
+                    });
+                    tile.add_controller(motion);
                     let (menu_shell, menu_shown) = (Rc::downgrade(&shell), Rc::clone(&shown));
-                    row.add_css_class(CONTEXT_MENU_HOVER_OWNER_CLASS);
+                    tile.add_css_class(CONTEXT_MENU_HOVER_OWNER_CLASS);
                     install_context_menu_openers(
-                        &row,
+                        &tile,
                         Rc::new(move |target, position| {
                             if let (Some(shell), Some(tile)) =
                                 (menu_shell.upgrade(), menu_shown.borrow().clone())
@@ -402,7 +439,6 @@ impl QuickMixView {
                     );
                     state.grid.append(&tile);
                     QuickMixTileView {
-                        tile,
                         glyph,
                         title,
                         shown,
@@ -947,7 +983,8 @@ impl CatalogUi {
         columns: HomeColumns,
         metrics: HomeMetrics,
     ) -> HomeSectionView {
-        // The heading and pages on the page; the columns in a filled card under them.
+        // The heading, and under it the shelf lying on the page: where it holds more, the next
+        // entries fade at that edge, and under the pointer a round arrow there moves it a page.
         let section = gtk::Box::new(gtk::Orientation::Vertical, 8);
         section.set_hexpand(true);
         section.add_css_class("home-section");
@@ -955,18 +992,55 @@ impl CatalogUi {
         header.set_margin_start(HOME_HEADING_INSET);
         section.append(&header);
 
-        let (width, gap) = metrics.column(columns);
+        let (target, gap) = metrics.column(columns);
         let row = gtk::Box::new(gtk::Orientation::Horizontal, gap);
-        row.set_margin_start(HOME_CARD_INSET);
-        row.set_margin_end(HOME_CARD_INSET);
         let scroller = gtk::ScrolledWindow::new();
-        // Scrolls by wheel, touchpad, touch and ‹ ›, with no scrollbar over the cards' last line.
+        // Scrolls by wheel, touchpad, touch and the arrows, with no scrollbar over the last line.
         scroller.set_policy(gtk::PolicyType::External, gtk::PolicyType::Never);
         scroller.set_propagate_natural_height(true);
         scroller.set_hexpand(true);
         scroller.set_child(Some(&row));
-        scroller.add_css_class("home-section-card");
-        section.append(&scroller);
+        let shelf = gtk::Overlay::new();
+        shelf.set_child(Some(&scroller));
+        let edges = [
+            (false, "rufin-go-previous-symbolic", msgid("Previous page")),
+            (true, "rufin-go-next-symbolic", msgid("Next page")),
+        ]
+        .map(|(end, icon, label)| {
+            let align = if end {
+                gtk::Align::End
+            } else {
+                gtk::Align::Start
+            };
+            let fade = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+            fade.add_css_class("home-shelf-fade");
+            fade.add_css_class(if end { "end" } else { "start" });
+            fade.set_width_request(HOME_PEEK);
+            fade.set_halign(align);
+            fade.set_can_target(false);
+            fade.set_visible(false);
+            shelf.add_overlay(&fade);
+            let label = localization::tr(label);
+            let arrow = gtk::Button::from_icon_name(icon);
+            arrow.add_css_class("circular");
+            arrow.add_css_class("home-shelf-arrow");
+            arrow.set_tooltip_text(Some(&label));
+            arrow.update_property(&[gtk::accessible::Property::Label(&label)]);
+            arrow.set_halign(align);
+            // On a shelf of cards it sits beside the covers, not the names under them.
+            if columns.cards {
+                arrow.set_valign(gtk::Align::Start);
+                arrow.set_margin_top((target / 2 - 18).max(0));
+            } else {
+                arrow.set_valign(gtk::Align::Center);
+            }
+            arrow.set_margin_start(10);
+            arrow.set_margin_end(10);
+            arrow.set_visible(false);
+            shelf.add_overlay(&arrow);
+            (fade, arrow)
+        });
+        section.append(&shelf);
         let adjustment = scroller.hadjustment();
         let mounted = MountedHomeSection {
             shell: Rc::downgrade(self),
@@ -975,30 +1049,55 @@ impl CatalogUi {
             rest: gtk::Box::new(gtk::Orientation::Horizontal, 0),
             adjustment: adjustment.downgrade(),
             cells: Rc::new(RefCell::new(Vec::new())),
+            width: Rc::new(Cell::new(target)),
             columns,
             metrics,
         };
         mounted.render();
-        // The row builds as far as it shows; ‹ › scroll it and rest at its ends.
+        // The row builds as far as it shows. An edge fades while the shelf holds more past it,
+        // and shows its arrow while the pointer is on the section as well.
+        let hovered = Rc::new(Cell::new(false));
         let ends = {
-            let previous = header.previous();
-            let next = header.next();
+            let edges = edges.clone();
             let mounted = mounted.clone();
+            let hovered = Rc::clone(&hovered);
             move |adjustment: &gtk::Adjustment| {
                 mounted.fill();
                 let from_start = scrolled(adjustment, &mounted.row);
                 let length = adjustment.upper() - adjustment.lower() - adjustment.page_size();
-                previous.set_sensitive(from_start > 0.0);
-                next.set_sensitive(from_start < length - 1.0);
+                let more = [from_start > 0.0, from_start < length - 1.0];
+                for ((fade, arrow), more) in edges.iter().zip(more) {
+                    fade.set_visible(more);
+                    arrow.set_visible(more && hovered.get());
+                }
             }
         };
         ends(&adjustment);
         adjustment.connect_changed(ends.clone());
-        adjustment.connect_value_changed(ends);
-        for (button, forward) in [(header.previous(), false), (header.next(), true)] {
+        adjustment.connect_value_changed(ends.clone());
+        let motion = gtk::EventControllerMotion::new();
+        for entered in [true, false] {
+            let hovered = Rc::clone(&hovered);
+            let ends = ends.clone();
+            let adjustment = adjustment.downgrade();
+            let pointer = move || {
+                hovered.set(entered);
+                if let Some(adjustment) = adjustment.upgrade() {
+                    ends(&adjustment);
+                }
+            };
+            if entered {
+                motion.connect_enter(move |_, _, _| pointer());
+            } else {
+                motion.connect_leave(move |_| pointer());
+            }
+        }
+        section.add_controller(motion);
+        for ((_, arrow), forward) in edges.iter().zip([false, true]) {
             let scroller = scroller.clone();
-            button.connect_clicked(move |_| {
-                scroll_page(&scroller, f64::from(width + gap), forward);
+            let width = Rc::clone(&mounted.width);
+            arrow.connect_clicked(move |_| {
+                scroll_page(&scroller, f64::from(width.get() + gap), forward);
             });
         }
         HomeSectionView {
@@ -1128,8 +1227,8 @@ fn home_artist_card(
 }
 
 /// A row of a Home column: the cover, the title and, under it, Home's fields of the row or a
-/// genre's album count. A click opens its page and a double click plays it, as on the sidebar's
-/// Saved rows, whose play controls it shows on hover.
+/// genre's album count. A click opens its page, a track's its album, and a double click plays
+/// it, as on the sidebar's Saved rows, whose play controls it shows on hover.
 fn home_row_widget(
     shell: &Rc<CatalogUi>,
     row: library::Row,
@@ -1150,6 +1249,7 @@ fn home_row_widget(
     let labels = gtk::Box::new(gtk::Orientation::Vertical, 2);
     labels.set_valign(gtk::Align::Center);
     labels.set_hexpand(true);
+    labels.set_margin_end(12);
     let [title, subtitle] = [
         ["track-title", "home-row-title"],
         ["muted", "home-row-subtitle"],
@@ -1191,7 +1291,7 @@ fn home_row_widget(
         }
     });
     click.connect_released(move |_, presses, _, _| {
-        let route = click_row.borrow().as_ref().and_then(Route::of_row);
+        let route = click_row.borrow().as_ref().and_then(Route::of_home_row);
         if let (1, Some(route), Some(shell)) = (presses, route, click_shell.upgrade()) {
             shell.open_route(route);
         }

@@ -7,8 +7,6 @@ crate::composite_box!(
     "/app/rufin/rufin/ui/routes/home_section_header.ui",
     {
         heading: gtk::Label,
-        previous: gtk::Button,
-        next: gtk::Button,
     }
 );
 
@@ -21,12 +19,5 @@ pub fn home_section_header(title: &str) -> HomeSectionHeaderView {
 impl HomeSectionHeaderView {
     pub fn set_title(&self, title: &str) {
         self.imp().heading.set_label(title);
-    }
-    pub fn previous(&self) -> gtk::Button {
-        self.imp().previous.get()
-    }
-
-    pub fn next(&self) -> gtk::Button {
-        self.imp().next.get()
     }
 }

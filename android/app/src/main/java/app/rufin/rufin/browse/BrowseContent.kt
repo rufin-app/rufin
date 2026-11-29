@@ -379,27 +379,24 @@ private fun HomeContent(
             if (section.kind == AndroidHomeSectionKind.SHOWCASE) {
                 HomeBand(section, player, onMenu, onFavorite, onPlay, onRadio, onStep)
             } else if (section.kind == AndroidHomeSectionKind.QUICK_MIX) {
-                Column(Modifier.fillMaxWidth()) {
-                    HomeHeading(section.title)
-                    QuickMixTiles(section.quickMix, player, onMenu)
-                }
+                QuickMixChips(section.title, section.quickMix, player, sectionScroll, onMenu)
             } else {
-                // A swipe pages a section; a column of rows is a list with lines between its rows.
-                HomeCard(section.title) {
+                // A swipe pages a section; its covers and its rows, each a filled tile, lie on the page.
+                HomeShelf(section.title) {
                     // Core says how a block's columns show: the rows each stacks, or one card. A genre row
                     // opens the genre, any other its menu, as Home's cards do. Home's Size and Spacing set
                     // the widths and gaps.
+                    val tileGap = when (section.spacing) { DisplaySize.COMPACT -> 4.dp; DisplaySize.LARGE -> 12.dp; else -> 8.dp }
                     if (!section.cards) LazyRow(
                         modifier = Modifier.nestedScroll(sectionScroll),
                         contentPadding = PaddingValues(horizontal = 16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(when (section.spacing) { DisplaySize.COMPACT -> 8.dp; DisplaySize.LARGE -> 24.dp; else -> 16.dp })) {
+                        horizontalArrangement = Arrangement.spacedBy(tileGap)) {
                         val genres = section.kind == AndroidHomeSectionKind.GENRES
                         val cover = when (section.size) { DisplaySize.COMPACT -> 44.dp; DisplaySize.LARGE -> 64.dp; else -> 56.dp }
                         items(section.items.chunked(section.columnRows), key = { column -> browseItemKey(column.first()) }) { column ->
-                            Column(Modifier.width(when (section.size) { DisplaySize.COMPACT -> 260.dp; DisplaySize.LARGE -> 340.dp; else -> 300.dp })) {
-                                column.forEachIndexed { line, item ->
-                                    if (line > 0) androidx.compose.material3.HorizontalDivider(
-                                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = .08f))
+                            Column(Modifier.width(when (section.size) { DisplaySize.COMPACT -> 260.dp; DisplaySize.LARGE -> 340.dp; else -> 300.dp }),
+                                verticalArrangement = Arrangement.spacedBy(tileGap)) {
+                                column.forEach { item ->
                                     if (genres) HomeRow(item, player, { onActivate(item) }, onMenu,
                                         item.row.fields.map { it.text }.filter(String::isNotBlank).joinToString(" · "), cover)
                                     else HomeRow(item, player, { onMenu(it) }, onMenu, item.row.subtitle, cover)
@@ -420,14 +417,12 @@ private fun HomeContent(
     }
 }
 
-/** A Home section, as GTK's: its title on the page, and under it a card holding what it names, filled from the
- *  window as rows are, whatever the theme's card color. */
+/** A Home section, as GTK's: its title and, under it, what it names lying on the page. */
 @Composable
-private fun HomeCard(title: String, content: @Composable ColumnScope.() -> Unit) {
-    Column(Modifier.fillMaxWidth()) {
+private fun HomeShelf(title: String, content: @Composable ColumnScope.() -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
         HomeHeading(title)
-        Column(Modifier.padding(horizontal = 12.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp))
-            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = .05f)).padding(vertical = 12.dp), content = content)
+        content()
     }
 }
 
@@ -440,22 +435,20 @@ private fun HomeHeading(title: String) {
     }
 }
 
-/** Home's Quick mix: two columns of tiles, each filled as a section card is, its glyph in the accent, then its name. A tap opens the tracks it plays; a hold opens its menu, core's Quick mix menu, which plays them. */
+/** Home's Quick mix: a line of chips with no heading, which a swipe moves; each its glyph in the accent, then its
+ *  name. A tap opens the tracks it plays; a hold opens its menu, core's Quick mix menu, which plays them. */
 @Composable
-private fun QuickMixTiles(tiles: List<AndroidQuickMixTile>, player: PlayerConnection, onMenu: (BrowseItem) -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        tiles.chunked(2).forEach { pair ->
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                pair.forEach { tile -> QuickMixTile(tile, player, Modifier.weight(1f), onMenu) }
-                if (pair.size == 1) Spacer(Modifier.weight(1f))
-            }
-        }
+private fun QuickMixChips(title: String, tiles: List<AndroidQuickMixTile>, player: PlayerConnection,
+    scroll: NestedScrollConnection, onMenu: (BrowseItem) -> Unit) {
+    LazyRow(Modifier.fillMaxWidth().padding(top = 8.dp).nestedScroll(scroll).semantics { contentDescription = title },
+        contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        items(tiles, key = { it.entry.toString() }) { tile -> QuickMixChip(tile, player, onMenu) }
     }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun QuickMixTile(tile: AndroidQuickMixTile, player: PlayerConnection, modifier: Modifier, onMenu: (BrowseItem) -> Unit) {
+private fun QuickMixChip(tile: AndroidQuickMixTile, player: PlayerConnection, onMenu: (BrowseItem) -> Unit) {
     val browse = player.model.browse
     // Its menu plays the entry as Play does, it being shuffled already, and takes the tracks its page lists.
     val menu = {
@@ -465,11 +458,16 @@ private fun QuickMixTile(tile: AndroidQuickMixTile, player: PlayerConnection, mo
             }))
         }
     }
-    GlyphTile(tile.icon, tile.title, modifier, { browse.openRoute(Route.QuickMix(tile.entry), tile.title) }) { menu() }
+    val scheme = MaterialTheme.colorScheme
+    Row(Modifier.height(40.dp).focusRing(CircleShape).clip(CircleShape).background(scheme.onSurface.copy(alpha = .08f))
+        .combinedClickable(onClick = { browse.openRoute(Route.QuickMix(tile.entry), tile.title) }, onLongClick = { menu() })
+        .padding(start = 12.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        RufinIcon(tile.icon, null, Modifier.size(20.dp), scheme.primary)
+        Text(tile.title, maxLines = 1, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+    }
 }
 
-/** A tile of Home's Quick mix and of the Library page: filled as a section card is, its glyph in the accent,
- *  then its name. */
+/** A tile of the Library page: its glyph in the accent, then its name. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun GlyphTile(icon: String, title: String, modifier: Modifier, onClick: () -> Unit, onLongClick: (() -> Unit)? = null) {
@@ -509,19 +507,21 @@ private fun PaneRow(item: BrowseItem, player: PlayerConnection, onActivate: (Bro
     }
 }
 
-/** A Home row: a tap does what its section's rows do (a genre opens, the others show their menu) and a hold shows
- *  its menu, so it carries no ⋯ of its own. */
+/** A Home row, a filled tile with its cover flush at its start: a tap does what its section's rows do (a genre
+ *  opens, the others show their menu) and a hold shows its menu, so it carries no ⋯ of its own. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun HomeRow(item: BrowseItem, player: PlayerConnection, onClick: (BrowseItem) -> Unit, onMenu: (BrowseItem) -> Unit,
     line: String, cover: Dp) {
     val shown = favoriteItem(player.model, item)
     val artwork = rememberBrowseArtwork(item, player, cover)
-    Row(Modifier.fillMaxWidth().height(cover + 16.dp).clip(RoundedCornerShape(8.dp)).focusRing(RoundedCornerShape(8.dp))
+    val shape = RoundedCornerShape(10.dp)
+    Row(Modifier.fillMaxWidth().height(cover + 8.dp).focusRing(shape).clip(shape)
+        .background(MaterialTheme.colorScheme.onSurface.copy(alpha = .06f))
         .combinedClickable(onClick = { onClick(shown) }, onLongClick = { onMenu(shown) }),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        BrowseCover(item, artwork, Modifier.size(cover))
-        Column(Modifier.weight(1f)) {
+        BrowseCover(item, artwork, Modifier.size(cover + 8.dp), shape = null)
+        Column(Modifier.weight(1f).padding(end = 12.dp)) {
             BrowseTitle(shown, maxLines = 1, style = MaterialTheme.typography.bodyLarge, player = player)
             if (line.isNotBlank()) Text(line, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -807,13 +807,15 @@ private fun rememberBrowseArtwork(item: BrowseItem, player: PlayerConnection, si
 /** A row's cover in the square [modifier] gives it. [frame] is what the page puts on the cover itself (a shadow,
  *  a press), which takes the cover's shape with it. */
 @Composable
-private fun BrowseCover(item: BrowseItem, artwork: Cover, modifier: Modifier, frame: Modifier = Modifier) {
+private fun BrowseCover(item: BrowseItem, artwork: Cover, modifier: Modifier, frame: Modifier = Modifier,
+    /** Its corners; none where what holds it cuts them. */
+    shape: androidx.compose.ui.graphics.Shape? = CoverShape) {
     val travels = item.row.route.takeIf { app.rufin.rufin.ui.LocalCoverTravel.current?.opened == item.tile() }
     Box(modifier.hugging(artwork).coverPlace(item.tile()).travellingCover(travels).then(frame), contentAlignment = Alignment.Center) {
         if (artwork.missing && artwork.image == null && item.row.isFolder) Box(Modifier.fillMaxSize().clip(CoverShape)
             .background(MaterialTheme.colorScheme.surfaceContainerHighest), contentAlignment = Alignment.Center) {
             RufinIcon("rufin-folders-symbolic", null, Modifier.size(24.dp))
-        } else Artwork(artwork, Modifier.fillMaxSize())
+        } else Artwork(artwork, Modifier.fillMaxSize(), shape = shape)
     }
 }
 

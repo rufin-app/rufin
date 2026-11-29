@@ -1,25 +1,34 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <interface domain="rufin">
-  <object class="GtkOverlay" id="cell">
+  <requires lib="gtk" version="4.20"/>
+
+  <!-- A track row's number, which Play covers under the pointer and the playing indicator while
+       the row plays. The row's playing and focus classes go on the cell. -->
+  <template class="RufinTrackRowIndexCell" parent="GtkBox">
     <property name="hexpand">true</property>
     <style><class name="track-row-index-cell"/></style>
-    <property name="child">
-      <object class="GtkLabel" id="number">
-        <property name="xalign">0.5</property>
+    <child>
+      <object class="GtkOverlay" id="overlay">
         <property name="hexpand">true</property>
-        <property name="single-line-mode">true</property>
-        <style><class name="muted"/><class name="track-row-index-number"/></style>
-      </object>
-    </property>
-    <child type="overlay">
-      <object class="GtkButton" id="play">
-        <property name="focus-on-click">false</property>
-        <property name="halign">center</property>
-        <property name="valign">center</property>
-        <property name="icon-name">rufin-media-playback-start-symbolic</property>
-        <property name="tooltip-text" translatable="yes">Play track</property>
-        <style><class name="flat"/><class name="track-row-play"/></style>
+        <property name="child">
+          <object class="GtkLabel" id="number">
+            <property name="xalign">0.5</property>
+            <property name="hexpand">true</property>
+            <property name="single-line-mode">true</property>
+            <style><class name="muted"/><class name="track-row-index-number"/></style>
+          </object>
+        </property>
+        <child type="overlay">
+          <object class="GtkButton" id="play">
+            <property name="focus-on-click">false</property>
+            <property name="halign">center</property>
+            <property name="valign">center</property>
+            <property name="icon-name">rufin-media-playback-start-symbolic</property>
+            <property name="tooltip-text" translatable="yes">Play track</property>
+            <style><class name="flat"/><class name="track-row-play"/></style>
+          </object>
+        </child>
       </object>
     </child>
-  </object>
+  </template>
 </interface>

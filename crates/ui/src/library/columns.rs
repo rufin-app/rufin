@@ -68,7 +68,7 @@ mod collection_index_cell_imp {
 
     #[derive(Default)]
     pub struct CollectionIndexCell {
-        pub(super) overlay: std::cell::OnceCell<gtk::Overlay>,
+        pub(super) overlay: std::cell::OnceCell<TrackRowIndexCell>,
         pub(super) playing: std::cell::OnceCell<Rc<super::super::grid_cells::MediaPlayingBinding>>,
         pub(super) target: RefCell<Option<PlayTarget>>,
         pub(super) shell: RefCell<std::rc::Weak<CatalogUi>>,
@@ -776,7 +776,7 @@ where
         };
         let Some(cell) = item
             .child()
-            .and_then(|child| child.downcast::<gtk::Overlay>().ok())
+            .and_then(|child| child.downcast::<TrackRowIndexCell>().ok())
         else {
             return;
         };
@@ -803,7 +803,7 @@ where
         };
         let Some(cell) = item
             .child()
-            .and_then(|child| child.downcast::<gtk::Overlay>().ok())
+            .and_then(|child| child.downcast::<TrackRowIndexCell>().ok())
         else {
             return;
         };
@@ -816,7 +816,7 @@ where
 }
 
 use crate::widgets::recycled_cells::{
-    TrackRowPlayingIndicator, set_track_row_index_text, track_row_index_cell,
+    TrackRowIndexCell, TrackRowPlayingIndicator, set_track_row_index_text, track_row_index_cell,
 };
 
 fn install_artist_list_item_context_menu(

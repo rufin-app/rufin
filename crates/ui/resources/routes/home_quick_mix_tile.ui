@@ -1,35 +1,39 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <interface domain="rufin">
   <requires lib="gtk" version="4.20"/>
-  <!-- A Quick mix entry on Home, a filled tile: its glyph in a tinted block, then its name; under
-       the pointer the rows' Play group at its end. The tile opens its page. The grid flows at its
-       natural width, which the label leaves at its 180 px request. -->
-  <object class="GtkFlowBoxChild" id="tile">
-    <property name="width-request">180</property>
+  <!-- A Quick mix entry on Home, a chip: its glyph in the accent, then its name, which opens its
+       page. Under the pointer Play takes the glyph's place. -->
+  <object class="GtkBox" id="tile">
+    <style><class name="home-quick-mix-tile"/></style>
     <child>
-      <object class="GtkOverlay" id="row">
-        <style><class name="home-quick-mix-row"/></style>
+      <object class="GtkStack" id="lead">
+        <property name="valign">center</property>
         <child>
-          <object class="GtkBox">
-            <property name="spacing">12</property>
-            <child>
-              <object class="GtkImage" id="glyph">
-                <property name="pixel-size">20</property>
-                <property name="valign">center</property>
-                <style><class name="home-quick-mix-glyph"/></style>
-              </object>
-            </child>
-            <child>
-              <object class="GtkLabel" id="title">
-                <property name="xalign">0</property>
-                <property name="hexpand">true</property>
-                <property name="width-chars">1</property>
-                <property name="max-width-chars">1</property>
-                <property name="ellipsize">end</property>
-                <property name="single-line-mode">true</property>
-                <style><class name="track-title"/><class name="home-row-title"/></style>
-              </object>
-            </child>
+          <object class="GtkImage" id="glyph">
+            <property name="pixel-size">17</property>
+            <style><class name="home-quick-mix-glyph"/></style>
+          </object>
+        </child>
+        <child>
+          <object class="GtkButton" id="play">
+            <property name="icon-name">rufin-media-playback-start-symbolic</property>
+            <property name="valign">center</property>
+            <property name="halign">center</property>
+            <property name="tooltip-text" translatable="yes">Play</property>
+            <accessibility><property name="label" translatable="yes">Play</property></accessibility>
+            <style><class name="circular"/><class name="home-quick-mix-play"/></style>
+          </object>
+        </child>
+      </object>
+    </child>
+    <child>
+      <object class="GtkButton" id="open">
+        <property name="has-frame">false</property>
+        <style><class name="home-quick-mix-open"/></style>
+        <child>
+          <object class="GtkLabel" id="title">
+            <property name="single-line-mode">true</property>
+            <style><class name="home-quick-mix-title"/></style>
           </object>
         </child>
       </object>

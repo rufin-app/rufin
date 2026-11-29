@@ -41,31 +41,28 @@ pub fn install_favorite_heart(button: &gtk::Button) {
     heart.set_halign(gtk::Align::Center);
     heart.set_valign(gtk::Align::Center);
     face.set_child(Some(&heart));
-    let burst = (0..FAVORITE_BURST_COUNT)
-        .map(|index| {
-            let spark = gtk::Image::from_icon_name(FAVORITE_REMOVE_ICON);
-            spark.add_css_class("favorite-burst");
-            spark.add_css_class(&format!("favorite-burst-{index}"));
-            spark.set_halign(gtk::Align::Center);
-            spark.set_valign(gtk::Align::Center);
-            spark.set_can_target(false);
-            spark.set_visible(false);
-            face.add_overlay(&spark);
-            spark
-        })
-        .collect::<Vec<_>>();
     button.set_child(Some(&face));
     button.add_css_class("favorite-heart");
+    // The small hearts are made the first time a click makes a favorite: a list of tracks holds a
+    // heart in each of its rows, and most are never clicked.
+    let burst = Rc::new(std::cell::RefCell::new(Vec::<gtk::Image>::new()));
     let running = Rc::new(std::cell::RefCell::new(None::<gtk::glib::SourceId>));
     button.connect_clicked(move |button| {
         // Clicked handlers run before the favorite changes, so the heart shows its next state.
-        celebrate(button, &burst, &running, !favorite_button_is_active(button));
+        celebrate(
+            button,
+            &face,
+            &burst,
+            &running,
+            !favorite_button_is_active(button),
+        );
     });
 }
 
 fn celebrate(
     button: &gtk::Button,
-    burst: &[gtk::Image],
+    face: &gtk::Overlay,
+    burst: &Rc<std::cell::RefCell<Vec<gtk::Image>>>,
     running: &Rc<std::cell::RefCell<Option<gtk::glib::SourceId>>>,
     favorite: bool,
 ) {
@@ -74,18 +71,36 @@ fn celebrate(
     }
     button.remove_css_class("pop");
     button.remove_css_class("drop");
-    for spark in burst {
+    for spark in burst.borrow().iter() {
         spark.set_visible(false);
     }
     if !gtk::Settings::default().is_some_and(|settings| settings.is_gtk_enable_animations()) {
         return;
     }
     button.add_css_class(if favorite { "pop" } else { "drop" });
-    for spark in burst.iter().filter(|_| favorite) {
-        spark.set_visible(true);
+    if favorite {
+        let mut sparks = burst.borrow_mut();
+        if sparks.is_empty() {
+            *sparks = (0..FAVORITE_BURST_COUNT)
+                .map(|index| {
+                    let spark = gtk::Image::from_icon_name(FAVORITE_REMOVE_ICON);
+                    spark.add_css_class("favorite-burst");
+                    spark.add_css_class(&format!("favorite-burst-{index}"));
+                    spark.set_halign(gtk::Align::Center);
+                    spark.set_valign(gtk::Align::Center);
+                    spark.set_can_target(false);
+                    face.add_overlay(&spark);
+                    spark
+                })
+                .collect();
+        }
+        for spark in sparks.iter() {
+            spark.set_visible(true);
+        }
     }
     let button = button.downgrade();
     let burst = burst
+        .borrow()
         .iter()
         .map(|spark| spark.downgrade())
         .collect::<Vec<_>>();

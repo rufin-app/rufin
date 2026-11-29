@@ -281,7 +281,10 @@ fn playlist_entry_number_column(
         let Some(entry) = entry else {
             return;
         };
-        let Some(cell) = item.child().and_downcast::<gtk::Overlay>() else {
+        let Some(cell) = item
+            .child()
+            .and_downcast::<crate::widgets::recycled_cells::TrackRowIndexCell>()
+        else {
             return;
         };
         set_track_row_index_text(&cell, &playlist_entry_number(item.position(), true));
@@ -291,7 +294,10 @@ fn playlist_entry_number_column(
         let Some(item) = item.downcast_ref::<gtk::ListItem>() else {
             return;
         };
-        if let Some(cell) = item.child().and_downcast::<gtk::Overlay>() {
+        if let Some(cell) = item
+            .child()
+            .and_downcast::<crate::widgets::recycled_cells::TrackRowIndexCell>()
+        {
             playing.unbind(cell.upcast_ref());
             set_track_row_index_text(&cell, "");
         }
