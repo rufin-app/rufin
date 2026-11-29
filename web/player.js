@@ -68,12 +68,12 @@ function showRefill(refilling) {
   }
 }
 
-// A radio station has nowhere to skip to, nothing to order and no library track to favorite; a
-// room's Auto DJ is its host's to turn on and off.
+// A radio station has nowhere to skip to and no library track to favorite; a room's Auto DJ is its
+// host's to turn on and off.
 function showModes() {
   const live = !!state.playback?.current?.live;
-  for (const id of ["previous", "next", "mix", "shuffle", "repeat"]) $(id).disabled = live;
-  for (const id of ["auto-dj", "welcome-auto-dj"]) $(id).disabled = live || (!!state.room && !state.room.hosting);
+  for (const id of ["previous", "next"]) $(id).disabled = live;
+  for (const id of ["auto-dj", "welcome-auto-dj"]) $(id).disabled = !!state.room && !state.room.hosting;
 }
 
 function showPlayback(value) {

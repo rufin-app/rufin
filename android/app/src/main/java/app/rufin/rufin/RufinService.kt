@@ -102,19 +102,19 @@ class RufinService : MediaSessionService() {
     private val shuffleCommand = SessionCommand("app.rufin.rufin.SHUFFLE", Bundle.EMPTY)
     private val repeatCommand = SessionCommand("app.rufin.rufin.REPEAT", Bundle.EMPTY)
     private val autoDjCommand = SessionCommand("app.rufin.rufin.AUTO_DJ", Bundle.EMPTY)
-    // A radio station plays alone and is no track of the library: the four are disabled.
+    // A radio station is no track of the library: Favorite is disabled.
     private fun mediaButtons(state: AndroidPlaybackUpdate?) = (state?.transport?.current?.live == null).let { track -> listOf(
         CommandButton.Builder(if (state?.favorite == true) CommandButton.ICON_HEART_FILLED else CommandButton.ICON_HEART_UNFILLED)
             .setDisplayName(translate("Favorite")).setSessionCommand(favoriteCommand).setEnabled(track).build(),
         CommandButton.Builder(if (state?.controls?.shuffleEnabled == true) CommandButton.ICON_SHUFFLE_ON else CommandButton.ICON_SHUFFLE_OFF)
-            .setDisplayName(translate("Shuffle")).setSessionCommand(shuffleCommand).setEnabled(track).build(),
+            .setDisplayName(translate("Shuffle")).setSessionCommand(shuffleCommand).build(),
         CommandButton.Builder(when (state?.controls?.repeatMode) {
             QueueRepeatMode.ALL -> CommandButton.ICON_REPEAT_ALL
             QueueRepeatMode.ONE -> CommandButton.ICON_REPEAT_ONE
             else -> CommandButton.ICON_REPEAT_OFF
-        }).setDisplayName(translate("Repeat")).setSessionCommand(repeatCommand).setEnabled(track).build(),
+        }).setDisplayName(translate("Repeat")).setSessionCommand(repeatCommand).build(),
         CommandButton.Builder(CommandButton.ICON_UNDEFINED).setCustomIconResId(R.drawable.rufin_auto_dj_symbolic)
-            .setDisplayName(translate("Auto DJ")).setSessionCommand(autoDjCommand).setEnabled(track).build()) }
+            .setDisplayName(translate("Auto DJ")).setSessionCommand(autoDjCommand).build()) }
     private val sessionCallback = object : MediaSession.Callback {
         override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo): MediaSession.ConnectionResult =
             MediaSession.ConnectionResult.AcceptedResultBuilder(session).setAvailableSessionCommands(

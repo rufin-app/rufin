@@ -404,7 +404,6 @@
               aria-label="{{ localization::tr("Auto DJ") }}"
               aria-pressed="{{ page.enabled("auto_dj") }}"
               title="{{ localization::tr("Auto DJ") }}"
-              {% if page.live() %}disabled{% endif %}
             >
               {% call m::icon("rufin-auto-dj-symbolic") %}{% endcall %}
             </button>
@@ -414,7 +413,6 @@
               aria-label="{{ localization::tr("Shuffle") }}"
               aria-pressed="{{ page.enabled("shuffle") }}"
               title="{{ localization::tr("Shuffle") }}"
-              {% if page.live() %}disabled{% endif %}
             >
               {% call m::icon("rufin-shuffle-symbolic") %}{% endcall %}
             </button>
@@ -439,7 +437,6 @@
               aria-label="{{ page.repeat_title() }}"
               aria-pressed="false"
               title="{{ page.repeat_title() }}"
-              {% if page.live() %}disabled{% endif %}
             >
               {% call m::icon("rufin-repeat-symbolic") %}{% endcall %}
             </button>
@@ -450,7 +447,6 @@
                 aria-label="{{ localization::tr("Mix") }}"
                 title="{{ localization::tr("Mix") }}"
                 aria-haspopup="dialog"
-                {% if page.live() %}disabled{% endif %}
               >
                 {% call m::icon("rufin-mix-symbolic") %}{% endcall %}
               </button>

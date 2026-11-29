@@ -1330,22 +1330,18 @@ impl crate::player::PlayerUi {
         if let Some(presentation) = presentation {
             self.apply_bottom_now_playing(presentation);
         }
-        // A station is one row that plays as it comes: nothing to skip to, order or keep.
+        // A station plays alone and is no library track: nothing to skip to or keep.
         for button in [
-            &controls.dj_button,
-            &controls.shuffle_button,
             &controls.previous_button,
             &controls.next_button,
-            &controls.repeat_button,
-            &controls.mix_button,
             &controls.favorite_button,
         ] {
             button.set_sensitive(!live);
         }
         // A room's Auto DJ is its host's to turn on and off.
-        if (self.room.borrow().as_ref()).is_some_and(|room| !room.hosting) {
-            controls.dj_button.set_sensitive(false);
-        }
+        controls
+            .dj_button
+            .set_sensitive((self.room.borrow().as_ref()).is_none_or(|room| room.hosting));
 
         set_play_icon(
             &controls.play_icon,
