@@ -1946,7 +1946,17 @@ impl Player {
         self.edit_queue(|sequence| sequence.remove(selection));
         self.changed_queue(removing_current, false, sample);
     }
-    /// Removes the entries whose tracks the Catalog no longer holds with a source.
+    /// Removes the entries of tracks Delete permanently deleted. A queue another device or a
+    /// room holds stays theirs.
+    pub(super) fn tracks_deleted(&mut self, tracks: &[library::TrackKey], sample: &ClockSample) {
+        if self.external.is_some() || self.following.is_some() {
+            return;
+        }
+        let gone = self.sequence.holding(tracks);
+        if !gone.is_empty() {
+            self.remove_many(&QueueSelection::Occurrences(gone), sample);
+        }
+    }
     /// Compares the queue with the saved one once its edits are saved: a Write that deleted or
     /// moved saved entries, which a forgotten source or a missed change did, wrote the truth.
     fn reread_membership(&mut self) {

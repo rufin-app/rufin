@@ -786,6 +786,14 @@ impl Sequence {
         changed
     }
 
+    /// The entries that hold one of these tracks.
+    pub(super) fn holding(&self, tracks: &[library::TrackKey]) -> Vec<u64> {
+        (self.members.iter())
+            .filter(|(_, (entry, _))| tracks.contains(&entry.track_key))
+            .map(|(id, _)| id.0)
+            .collect()
+    }
+
     /// Whether the rows shown hold one of these tracks.
     pub(super) fn shows_any(&self, keys: &[library::TrackKey]) -> bool {
         self.rows

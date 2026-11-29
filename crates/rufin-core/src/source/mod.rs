@@ -142,6 +142,11 @@ pub(crate) struct Shared {
         async_channel::Sender<(SourceId, sources::ServerControl)>,
         async_channel::Receiver<(SourceId, sources::ServerControl)>,
     ),
+    /// The tracks Delete permanently deleted, which the queue drops.
+    deleted: (
+        async_channel::Sender<Vec<library::TrackKey>>,
+        async_channel::Receiver<Vec<library::TrackKey>>,
+    ),
     pub(crate) started: AtomicBool,
 }
 
@@ -512,6 +517,7 @@ impl SourceOwner {
                 playlist_edits: Mutex::new(HashMap::new()),
                 connect: Mutex::new(Weak::new()),
                 server_controls: async_channel::bounded(SERVER_CONTROL_LIMIT),
+                deleted: async_channel::unbounded(),
                 started: AtomicBool::new(false),
             });
             shared.runtime.spawn(feed::run(
@@ -2838,6 +2844,11 @@ impl SourceOwner {
         &self,
     ) -> async_channel::Receiver<(SourceId, sources::ServerControl)> {
         self.shared.server_controls.1.clone()
+    }
+
+    /// The tracks Delete permanently deleted, each time it deletes.
+    pub(crate) fn deleted_tracks(&self) -> async_channel::Receiver<Vec<library::TrackKey>> {
+        self.shared.deleted.1.clone()
     }
 
     pub(crate) fn connect(&self) -> Option<Arc<crate::connect::ConnectOwner>> {

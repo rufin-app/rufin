@@ -405,6 +405,15 @@ impl PlaybackOwner {
                 }
             }
         });
+        let (deleted, heard) = (owner.source.deleted_tracks(), weak.clone());
+        owner.runtime.spawn(async move {
+            while let (Ok(tracks), Some(owner)) = (deleted.recv().await, heard.upgrade()) {
+                if let Some(active) = owner.active() {
+                    (active.downgrade())
+                        .post(move |player, sample| player.tracks_deleted(&tracks, sample));
+                }
+            }
+        });
         owner.runtime.spawn(async move {
             while let Ok((source_id, report)) = report_receiver.recv().await {
                 let Some(owner) = weak.upgrade() else { break };
