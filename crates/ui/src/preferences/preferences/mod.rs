@@ -203,7 +203,7 @@ impl PreferencesPageKind {
             Self::Library => "rufin-library-symbolic",
             Self::Downloads => "rufin-download-symbolic",
             Self::Storage => "rufin-drive-harddisk-symbolic",
-            Self::Integrations => "rufin-network-workgroup-symbolic",
+            Self::Integrations => "rufin-application-x-addon-symbolic",
             Self::Controller => "rufin-phonelink-symbolic",
             Self::Connect => "rufin-network-hotspot-symbolic",
             Self::Privacy => "rufin-system-lock-screen-symbolic",
