@@ -23,6 +23,7 @@ import app.rufin.rufin.player.PlayerConnection
 import app.rufin.rufin.shared.lyrics.ExternalLyricsProvider
 import app.rufin.rufin.shared.metadata_lookup.ArtistImageProvider
 import app.rufin.rufin.shared.metadata_lookup.CoverProvider
+import app.rufin.rufin.shared.rufin_core.SettingsSection
 import app.rufin.rufin.shared.rufin_connect.IrohRelay
 import app.rufin.rufin.shared.rufin_core.FileIntegration
 import app.rufin.rufin.shared.rufin_core.ScrobblingAccount
@@ -523,13 +524,13 @@ private fun MetadataPage(preferences: PreferencesConnection, player: PlayerConne
     SettingsGroup {
         ExternalMetadataSwitch(preferences, player, translate("Also album types and tag suggestions"))
     }
-    SettingsGroup(translate("Album covers"), translate("Asked in this order.")) {
+    SettingsGroup(translate("Album covers"), translate("Asked in this order."), reset = SettingsSection.COVER_PROVIDERS) {
         ProviderRows(CoverProvider.entries, application.coverProviders, enabled, { provider -> when (provider) {
             CoverProvider.MUSIC_BRAINZ -> "MusicBrainz" to ""
             CoverProvider.LAST_FM -> "Last.fm" to ""
         } }) { lookup(preferences, player) { setCoverProviders(it) } }
     }
-    SettingsGroup(translate("Artist images"), translate("Asked in this order.")) {
+    SettingsGroup(translate("Artist images"), translate("Asked in this order."), reset = SettingsSection.ARTIST_IMAGE_PROVIDERS) {
         ProviderRows(ArtistImageProvider.entries, application.artistImageProviders, enabled, { provider -> when (provider) {
             ArtistImageProvider.FANART_TV -> "fanart.tv" to ""
             ArtistImageProvider.WIKIMEDIA_COMMONS -> "Wikimedia Commons" to ""
@@ -552,7 +553,8 @@ private fun LyricsPage(player: PlayerConnection) {
         ExternalLyricsSwitch(player)
         SettingsSwitch(translate("Prefer server lyrics"), lyrics.preferServerLyrics, enabled = enabled) { player.lyricsPreference { setPreferServerLyrics(it) } }
     }
-    SettingsGroup(translate("Providers"), translate("The closest match wins; on a tie, the higher one.")) {
+    SettingsGroup(translate("Providers"), translate("The closest match wins; on a tie, the higher one."),
+        reset = SettingsSection.LYRICS_PROVIDERS) {
         ProviderRows(ExternalLyricsProvider.entries, lyrics.externalLyricsProviders, enabled, { provider ->
             lyricsProviderTitle(provider) to translate(when (provider) {
                 ExternalLyricsProvider.LRCLIB, ExternalLyricsProvider.SIMP_MUSIC -> "Synced and plain lyrics"

@@ -607,6 +607,8 @@ pub struct HomeBlockRow {
     /// Whether it has an item count and rows to choose.
     pub has_options: bool,
     pub items: u8,
+    /// What its item count resets to.
+    pub default_items: u8,
     pub rows: Option<u8>,
 }
 
@@ -628,6 +630,7 @@ pub(crate) fn home_block_rows(
                 can_toggle: !shown || visible.len() > 1,
                 has_options: has_home_block_options(block),
                 items: options.items,
+                default_items: home_block_items(block),
                 rows: options.rows,
             }
         })

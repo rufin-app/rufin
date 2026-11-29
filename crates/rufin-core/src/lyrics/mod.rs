@@ -16,9 +16,9 @@ use tracing::{debug, warn};
 use crate::settings::{SettingsFile, StoredSettings};
 
 pub use ::lyrics::{
-    JapaneseDictionaryStatus, JapaneseReading, JapaneseReadingSegment, KaraokeTiming,
-    LYRICS_USER_SCROLL_PAUSE_MS, LyricsAgent, LyricsAgentRole, LyricsDocument, LyricsLine,
-    LyricsQuery, LyricsRole, LyricsSearchContent, LyricsSearchResult, PreparedCueLine,
+    DEFAULT_LYRICS_FONT_SIZE, JapaneseDictionaryStatus, JapaneseReading, JapaneseReadingSegment,
+    KaraokeTiming, LYRICS_USER_SCROLL_PAUSE_MS, LyricsAgent, LyricsAgentRole, LyricsDocument,
+    LyricsLine, LyricsQuery, LyricsRole, LyricsSearchContent, LyricsSearchResult, PreparedCueLine,
     PreparedLyrics, PreparedLyricsLine, Settings, UserPreferences, active_lyrics_line_index,
     intro_lyrics_line_index, japanese_reading_from_romanization, lyric_line_has_text,
     lyrics_offset_for_line_at, lyrics_to_lrc_text, playback_position_for_lyrics_position,

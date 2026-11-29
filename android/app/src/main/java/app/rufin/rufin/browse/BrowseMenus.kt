@@ -27,6 +27,7 @@ import app.rufin.rufin.R
 import app.rufin.rufin.ui.rufinMarquee
 import app.rufin.rufin.ui.SegmentedPill
 import app.rufin.rufin.settings.SettingsGroup
+import app.rufin.rufin.settings.SettingsResetButton
 import app.rufin.rufin.settings.SettingsRow
 import app.rufin.rufin.settings.SettingsSwitch
 import app.rufin.rufin.settings.SettingsReorderRows
@@ -186,6 +187,10 @@ internal fun BrowseSortSheet(browse: BrowseConnection, onDismiss: () -> Unit, pa
                                 .clickable { page?.chooseSort(field.id, if (isSelected) !descending else descending) })
                         }
                     } else (options?.displaySettings ?: page?.displaySettings)?.let { display ->
+                        // The Reset keeps its place while hidden, so the choices don't move as it comes and goes.
+                        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), horizontalArrangement = Arrangement.End) {
+                            if (!display.atDefaults) SettingsResetButton { page?.resetDisplay() }
+                        }
                         // A list with one layout has no choice to offer.
                         if (display.layouts.size > 1) DisplayChoices("Layout", if (beside) display.layouts - LibraryLayout.DETAIL else display.layouts,
                             if (beside) LibraryLayout.ROW else display.layout, { translate(when (it) {

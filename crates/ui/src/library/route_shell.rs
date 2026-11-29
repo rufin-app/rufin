@@ -497,6 +497,7 @@ impl CatalogUi {
             dialog: adw::Dialog,
             title: adw::WindowTitle,
             scroller: gtk::ScrolledWindow,
+            layout_group: adw::PreferencesGroup,
             reset: gtk::Button,
             layout_row: adw::ActionRow,
             layout_box: gtk::Box,
@@ -596,19 +597,24 @@ impl CatalogUi {
             let fields_group = fields_group.clone();
             let rows = Rc::clone(&rows);
             let layout_buttons = Rc::clone(&layout_buttons);
-            reset.connect_clicked(move |_| {
-                let default_settings = LibraryListSettings::for_key(key);
-                display.sync(&default_settings.display);
-                display.set_layout(Some(toolbar_layout(
-                    default_settings.layout,
-                    include_detail,
-                )));
-                if settings.update_library_list_settings(key, |settings| {
-                    *settings = default_settings.clone();
-                }) {
-                    changed();
+            let shown = reset.downgrade();
+            self.settings
+                .refresh_while_mapped(&layout_group, move |settings| {
+                    if let Some(reset) = shown.upgrade() {
+                        reset.set_visible(!settings.library_list(key).display_is_default(key));
+                    }
+                });
+            crate::widgets::settings::connect_confirmed_reset(&reset, None, move || {
+                if !settings
+                    .update_library_list_settings(key, |settings| settings.reset_display(key))
+                {
+                    return;
                 }
-                sync_layout_buttons(&layout_buttons, default_settings.layout);
+                changed();
+                let list = settings.current.borrow().library_list(key);
+                display.sync(&list.display);
+                display.set_layout(Some(toolbar_layout(list.layout, include_detail)));
+                sync_layout_buttons(&layout_buttons, list.layout);
                 populate_library_field_rows(
                     &settings,
                     Rc::clone(&changed),

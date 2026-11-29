@@ -15,7 +15,7 @@ use rufin_core::runtime::{
 };
 use rufin_core::settings::{
     ApplicationPreferences, ArtistImageProvider, CoverProvider, ExternalLyricsProvider, IrohRelay,
-    Settings,
+    Settings, SettingsSection,
 };
 
 use super::reorder_row::{ProviderList, ReorderRowPresentation, reorder_row};
@@ -316,10 +316,9 @@ pub(super) fn page(
     // Other preference updates should leave the relay form's draft alone.
     let shown_relay = RefCell::new(None);
     let refresh_state = Rc::clone(&state);
-    super::refresh_while_mapped(
-        shell,
-        &navigation,
-        Rc::new(move |settings: &Settings| {
+    shell
+        .settings
+        .refresh_while_mapped(&navigation, move |settings: &Settings| {
             refresh_state.refresh(settings);
             let relay = refresh_state.shell.products.settings.iroh_relay();
             if shown_relay.borrow().as_ref() != Some(&relay) {
@@ -333,8 +332,7 @@ pub(super) fn page(
                 refresh_state.item("iroh_relay").show(&label);
                 shown_relay.replace(Some(relay));
             }
-        }),
-    );
+        });
     navigation.upcast()
 }
 
@@ -1330,6 +1328,27 @@ struct ProviderGroup<T> {
 }
 
 impl<T: Copy + PartialEq + 'static> ProviderGroup<T> {
+    /// The group's Reset: the providers' defaults, then the rows again and `after`.
+    fn bind_reset(
+        self: &Rc<Self>,
+        shell: &Rc<Shell>,
+        reset: &gtk::Button,
+        section: SettingsSection,
+        after: impl Fn(&Rc<Shell>) + 'static,
+    ) {
+        let (weak_shell, providers) = (Rc::downgrade(shell), Rc::downgrade(self));
+        shell
+            .settings
+            .bind_section_reset(&self.group, reset, section, move || {
+                if let Some(providers) = providers.upgrade() {
+                    providers.populate();
+                }
+                if let Some(shell) = weak_shell.upgrade() {
+                    after(&shell);
+                }
+            });
+    }
+
     fn populate(self: &Rc<Self>) {
         for row in self.rows.borrow_mut().drain(..) {
             self.group.remove(&row);
@@ -1405,7 +1424,9 @@ fn bind_metadata(shell: &Rc<Shell>, builder: &gtk::Builder) {
     crate::objects!(builder, resource, {
         external_metadata_row: adw::SwitchRow,
         cover_providers: adw::PreferencesGroup,
+        cover_providers_reset: gtk::Button,
         artist_image_providers: adw::PreferencesGroup,
+        artist_image_providers_reset: gtk::Button,
         fanart_key: adw::PasswordEntryRow,
         fanart_link: adw::ActionRow,
     });
@@ -1431,6 +1452,20 @@ fn bind_metadata(shell: &Rc<Shell>, builder: &gtk::Builder) {
     );
     covers.populate();
     artists.populate();
+    // Like a change, a reset asks again for the artwork still missing.
+    let retry = |shell: &Rc<Shell>| shell.retry_external_artwork("artwork provider setting");
+    covers.bind_reset(
+        shell,
+        &cover_providers_reset,
+        SettingsSection::CoverProviders,
+        retry,
+    );
+    artists.bind_reset(
+        shell,
+        &artist_image_providers_reset,
+        SettingsSection::ArtistImageProviders,
+        retry,
+    );
 
     external_metadata_row.set_active(
         shell
@@ -1570,8 +1605,15 @@ fn bind_lyrics(state: &Rc<Integrations>, builder: &gtk::Builder) {
     crate::objects!(builder, resource, {
         external_lyrics_row: adw::SwitchRow,
         prefer_server_row: adw::SwitchRow,
+        lyrics_providers_reset: gtk::Button,
     });
     let shell = &state.shell;
+    state.lyrics.bind_reset(
+        shell,
+        &lyrics_providers_reset,
+        SettingsSection::LyricsProviders,
+        |_| {},
+    );
     let settings = shell.settings.current.borrow().lyrics.preferences.clone();
     external_lyrics_row.set_active(settings.external_lyrics_enabled);
     prefer_server_row.set_active(settings.prefer_server_lyrics);

@@ -128,6 +128,11 @@ label.pref-row {
   text-align: end;
   font-variant-numeric: tabular-nums;
 }
+.pref-range .icon-button {
+  width: 28px;
+  height: 28px;
+  padding: 6px;
+}
 .pref-list-row {
   min-height: 44px;
 }
@@ -295,6 +300,18 @@ label.pref-row {
 .pref-group-header .icon {
   width: 16px;
   height: 16px;
+}
+.pref-group-header button[hidden] {
+  display: none;
+}
+.pref-group-header button.destructive {
+  color: var(--destructive, #e01b24);
+}
+.pref-group-header p.pref-note {
+  margin: 0;
+}
+.pref-tabs ~ [data-tabs] > .pref-group-header:first-child {
+  margin-top: 12px;
 }
 button.pref-row {
   width: 100%;

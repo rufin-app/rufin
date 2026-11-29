@@ -210,6 +210,22 @@
         </child>
       </object>
     </child>
+    <child>
+      <object class="AdwPreferencesGroup" id="lyrics_reset_group">
+        <child>
+          <object class="AdwActionRow">
+            <property name="title" translatable="yes">Reset lyrics display</property>
+            <property name="subtitle" translatable="yes">Restore readings, karaoke and fonts; storage stays</property>
+            <child type="suffix">
+              <object class="GtkButton" id="lyrics_reset">
+                <property name="label" translatable="yes">Reset</property>
+                <property name="valign">center</property>
+              </object>
+            </child>
+          </object>
+        </child>
+      </object>
+    </child>
 
   </object>
     </child>

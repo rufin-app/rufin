@@ -78,6 +78,7 @@ fn browse_display(key: LibraryListKey, settings: &LibraryListSettings) -> Androi
                 can_toggle: settings.can_toggle_field(layout, *field),
             })
             .collect(),
+        at_defaults: settings.display_is_default(key),
         settings: settings.clone(),
         layouts: [
             LibraryLayout::Row,

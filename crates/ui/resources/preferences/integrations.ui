@@ -460,12 +460,28 @@
                         <child>
                           <object class="AdwPreferencesGroup" id="cover_providers">
                             <property name="title" translatable="yes">Album covers</property>
+                            <property name="header-suffix">
+                              <object class="GtkButton" id="cover_providers_reset">
+                                <property name="label" translatable="yes">Reset</property>
+                                <property name="tooltip-text" translatable="yes">Reset to defaults</property>
+                                <property name="valign">end</property>
+                                <style><class name="destructive-action"/></style>
+                              </object>
+                            </property>
                             <property name="description" translatable="yes">Asked in this order.</property>
                           </object>
                         </child>
                         <child>
                           <object class="AdwPreferencesGroup" id="artist_image_providers">
                             <property name="title" translatable="yes">Artist images</property>
+                            <property name="header-suffix">
+                              <object class="GtkButton" id="artist_image_providers_reset">
+                                <property name="label" translatable="yes">Reset</property>
+                                <property name="tooltip-text" translatable="yes">Reset to defaults</property>
+                                <property name="valign">end</property>
+                                <style><class name="destructive-action"/></style>
+                              </object>
+                            </property>
                             <property name="description" translatable="yes">Asked in this order.</property>
                           </object>
                         </child>
@@ -521,6 +537,14 @@
                         <child>
                           <object class="AdwPreferencesGroup" id="lyrics_providers">
                             <property name="title" translatable="yes">Providers</property>
+                            <property name="header-suffix">
+                              <object class="GtkButton" id="lyrics_providers_reset">
+                                <property name="label" translatable="yes">Reset</property>
+                                <property name="tooltip-text" translatable="yes">Reset to defaults</property>
+                                <property name="valign">end</property>
+                                <style><class name="destructive-action"/></style>
+                              </object>
+                            </property>
                             <property name="description" translatable="yes">The closest match wins; on a tie, the higher one.</property>
                           </object>
                         </child>

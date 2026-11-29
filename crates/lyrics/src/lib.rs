@@ -79,6 +79,9 @@ impl ExternalLyricsProvider {
     }
 }
 
+/// The lyrics font size, in pixels, while none is chosen.
+pub const DEFAULT_LYRICS_FONT_SIZE: u16 = 19;
+
 pub fn default_external_lyrics_providers() -> Vec<ExternalLyricsProvider> {
     vec![
         ExternalLyricsProvider::Lrclib,

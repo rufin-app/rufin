@@ -44,12 +44,11 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.zIndex
-import app.rufin.rufin.ui.RufinSlider
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
 import kotlin.math.roundToInt
 import app.rufin.rufin.shared.rufin_core.SettingsOwner
+import app.rufin.rufin.shared.rufin_core.SettingsSection
 import app.rufin.rufin.ui.RufinIcon
 import app.rufin.rufin.ui.SegmentedPill
 
@@ -83,7 +82,7 @@ private fun LayoutTab(preferences: PreferencesConnection, browse: BrowseConnecti
         SettingsSwitch(translate("Show a badge for favorited items"), preferences.gridFavoriteBadges) { preferences.changePreference { setGridFavoriteBadges(it) } }
         SettingsSwitch(translate("Show star ratings"), preferences.gridStarRatings) { preferences.changePreference { setGridStarRatings(it) } }
     }
-    SettingsGroup(translate("Library items")) {
+    SettingsGroup(translate("Library items"), reset = SettingsSection.SIDEBAR_ITEMS) {
         SettingsReorderRows(browse.routeSettings.map { SettingsReorderItem(it.descriptor.id, it.descriptor.title, it.visible) },
             onReorder = { _, id, target, after -> browse.reorderRoute(id, target, after) },
             onStep = browse::moveRoute,
@@ -116,7 +115,7 @@ private fun HomeTab(preferences: PreferencesConnection, browse: BrowseConnection
             preferences.changePreference { setHomeSpacing(spacing) }
         }
     }
-    SettingsGroup(translate("Blocks")) {
+    SettingsGroup(translate("Blocks"), reset = SettingsSection.HOME_BLOCKS) {
         SettingsReorderRows(rows.map { SettingsReorderItem(it.block.name, translate(it.title), it.visible, it.visible, it.canToggle, details = it.visible && it.hasOptions) },
             onReorder = { _, id, target, after -> preferences.changePreference { reorderHomeBlock(block(id), block(target), after) } },
             onToggle = { id, on -> preferences.changePreference { setHomeBlockVisible(block(id), on) } },
@@ -258,16 +257,10 @@ private fun QuickMixChip(choice: QuickMixChoice, browse: BrowseConnection, prefe
 private fun HomeBlockOptions(preferences: PreferencesConnection, row: HomeBlockRow) {
     Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         val muted = MaterialTheme.colorScheme.onSurfaceVariant
-        var items by remember(row.items) { mutableFloatStateOf(row.items.toFloat()) }
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(translate("Items"), Modifier.width(48.dp), style = MaterialTheme.typography.bodyMedium, color = muted)
-            RufinSlider(items, { items = it.roundToInt().toFloat() }, Modifier.weight(1f).semantics { contentDescription = translate("Items") },
-                valueRange = 1f..24f, steps = 22,
-                onValueChangeFinished = { preferences.changePreference { setHomeBlockItems(row.block, items.roundToInt().toUByte()) } })
-            Text(items.roundToInt().toString(), Modifier.width(24.dp), style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
-                textAlign = TextAlign.End)
+        SettingsSliderNumber(translate("Items"), row.items.toDouble(), 1.0..24.0, 1.0, default = row.defaultItems.toDouble()) {
+            preferences.changePreference { setHomeBlockItems(row.block, it.roundToInt().toUByte()) }
         }
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(Modifier.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(translate("Rows"), Modifier.width(48.dp), style = MaterialTheme.typography.bodyMedium, color = muted)
             SegmentedPill(listOf(0, 1, 2, 3), row.rows?.toInt() ?: 0, { rows ->
                 preferences.changePreference { setHomeBlockRows(row.block, rows.takeIf { it > 0 }?.toUByte()) }
@@ -284,11 +277,12 @@ private fun HomeBlockOptions(preferences: PreferencesConnection, row: HomeBlockR
 internal fun PlayerDisplaySettings(player: PlayerConnection) {
     val state = player.settings ?: return
     val display = state.display
+    val defaults = player.preferenceOptions?.defaultDisplay
     fun change(edit: SettingsOwner.() -> Unit) { player.editPreferences(edit) }
     SettingsGroup(translate("Seekbar")) {
         SettingsSwitch(translate("Waveform seekbar"), display.seekbarWaveformEnabled) { change { setSeekbarWaveformEnabled(it) } }
     }
-    SettingsGroup(translate("Fullscreen player")) {
+    SettingsGroup(translate("Fullscreen player"), reset = SettingsSection.FULLSCREEN_LAYOUT) {
         SettingsSwitch(translate("Show lyrics"), display.fullscreenLyricsVisible) { change { setFullscreenLyricsVisible(it) } }
         SettingsSwitch(translate("Show current lyrics line"), display.fullscreenCurrentLyricsLineVisible) { change { setFullscreenCurrentLyricsLineVisible(it) } }
         SettingsSwitch(translate("Show visualizer"), display.fullscreenVisualizerVisible) { change { setFullscreenVisualizerVisible(it) } }
@@ -298,11 +292,13 @@ internal fun PlayerDisplaySettings(player: PlayerConnection) {
             change { setFullscreenBackgroundImage(it) }
         }
         SettingsSliderNumber(translate("Background blur"), display.fullscreenBackgroundBlur * 100, 0.0..20.0, 1.0, unit = "%",
+            default = defaults?.fullscreenBackgroundBlur?.times(100),
             marks = listOf(0.0, 10.0, 20.0), enabled = display.fullscreenDynamicBackground && display.fullscreenBackgroundImage) {
             change { setFullscreenBackgroundBlur(it / 100.0) }
         }
         SettingsSwitch(translate("Boxes around views"), display.fullscreenPaneBoxes) { change { setFullscreenPaneBoxes(it) } }
         SettingsSliderNumber(translate("Box opacity"), display.fullscreenPaneBoxOpacity * 100, 0.0..100.0, 1.0, unit = "%",
+            default = defaults?.fullscreenPaneBoxOpacity?.times(100),
             marks = listOf(0.0, 50.0, 100.0), enabled = display.fullscreenPaneBoxes) { change { setFullscreenPaneBoxOpacity(it / 100.0) } }
     }
 }
@@ -332,7 +328,8 @@ private fun MenusTab(preferences: PreferencesConnection) {
         val current = applicationPreferences().contextMenu
         setContextMenu(current.copy(items = current.items.map { if (it.item == item) it.copy(visible = shown) else it }))
     }
-    SettingsGroup(translate("Item menus"), description = translate("The sheet a long press opens. Tap an entry to show or hide it.")) {
+    SettingsGroup(translate("Item menus"), description = translate("The sheet a long press opens. Tap an entry to show or hide it."),
+        reset = SettingsSection.ITEM_MENUS) {
         Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
             Column(Modifier.fillMaxWidth().padding(vertical = 10.dp)) {
                 BottomSheetDefaults.DragHandle(Modifier.align(Alignment.CenterHorizontally))

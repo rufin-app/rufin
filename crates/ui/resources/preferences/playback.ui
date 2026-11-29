@@ -84,6 +84,14 @@
                 <child>
                   <object class="AdwPreferencesGroup" id="auto_dj_group">
                     <property name="description" translatable="yes">What Auto DJ and radio pick</property>
+                    <property name="header-suffix">
+                      <object class="GtkButton" id="auto_dj_reset">
+                        <property name="label" translatable="yes">Reset</property>
+                        <property name="tooltip-text" translatable="yes">Reset to defaults</property>
+                        <property name="valign">end</property>
+                        <style><class name="destructive-action"/></style>
+                      </object>
+                    </property>
                   </object>
                 </child>
               </object>

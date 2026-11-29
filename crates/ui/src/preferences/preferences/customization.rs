@@ -7,7 +7,7 @@ use rufin_core::settings::layout::{DisplaySize, LayoutSettings};
 use rufin_core::settings::{
     ContextMenuItem, HomeBlockKind, LeftSidebarMode, MAX_HOME_BLOCK_ITEMS, MAX_HOME_BLOCK_ROWS,
     MAX_NARROW_LAYOUT_THRESHOLD, MIN_NARROW_LAYOUT_THRESHOLD, RightSidebarMode, Settings,
-    SidebarRouteItem,
+    SettingsSection, SidebarRouteItem,
 };
 
 use super::reorder_row::{ReorderRowPresentation, reorder_row};
@@ -92,11 +92,14 @@ pub(super) fn page(shell: &Rc<Shell>) -> gtk::Widget {
         narrow_left: adw::ToggleGroup,
         narrow_right: adw::ToggleGroup,
         sidebar_group: adw::PreferencesGroup,
+        sidebar_reset: gtk::Button,
         saved_row: adw::SwitchRow,
         grid_favorite_badges_row: adw::SwitchRow,
         grid_star_ratings_row: adw::SwitchRow,
         home_size: adw::ToggleGroup,
         home_spacing: adw::ToggleGroup,
+        home_blocks_group: adw::PreferencesGroup,
+        home_blocks_reset: gtk::Button,
         home_blocks: gtk::ListBox,
         quick_mix_group: adw::PreferencesGroup,
         quick_mix_choices: adw::WrapBox,
@@ -107,6 +110,8 @@ pub(super) fn page(shell: &Rc<Shell>) -> gtk::Widget {
         lyrics_panel_row: adw::SwitchRow,
         visualizer_panel_row: adw::SwitchRow,
         combine_panels_row: adw::SwitchRow,
+        fullscreen_group: adw::PreferencesGroup,
+        fullscreen_reset: gtk::Button,
         fullscreen_lyrics: adw::SwitchRow,
         fullscreen_visualizer: adw::SwitchRow,
         fullscreen_lyrics_under: adw::SwitchRow,
@@ -117,6 +122,8 @@ pub(super) fn page(shell: &Rc<Shell>) -> gtk::Widget {
         pane_boxes: adw::SwitchRow,
         pane_box_opacity_row: adw::ActionRow,
         pane_box_opacity: gtk::Scale,
+        menu_group: adw::PreferencesGroup,
+        menu_reset: gtk::Button,
         menu_preview: gtk::Box,
     });
     let settings = shell.settings.current.borrow().clone();
@@ -211,6 +218,17 @@ pub(super) fn page(shell: &Rc<Shell>) -> gtk::Widget {
             saved_shell.rebuild_sidebar_navigation();
         }
     });
+    let weak = Rc::downgrade(shell);
+    shell.settings.bind_section_reset(
+        &sidebar_group,
+        &sidebar_reset,
+        SettingsSection::SidebarItems,
+        move || {
+            if let Some(shell) = weak.upgrade() {
+                shell.rebuild_sidebar_navigation();
+            }
+        },
+    );
     let sidebar_items = Rc::new(SidebarItems {
         shell: Rc::clone(shell),
         group: sidebar_group,
@@ -245,6 +263,17 @@ pub(super) fn page(shell: &Rc<Shell>) -> gtk::Widget {
             });
         });
     }
+    let weak = Rc::downgrade(shell);
+    shell.settings.bind_section_reset(
+        &home_blocks_group,
+        &home_blocks_reset,
+        SettingsSection::HomeBlocks,
+        move || {
+            if let Some(shell) = weak.upgrade() {
+                shell.refresh_mounted_home();
+            }
+        },
+    );
     let home_blocks = HomeBlocks::new(shell, home_blocks);
     let quick_mix = QuickMixEditor::new(
         shell,
@@ -307,6 +336,17 @@ pub(super) fn page(shell: &Rc<Shell>) -> gtk::Widget {
                 }
             });
     }
+    let player = Rc::downgrade(&shell.player_ui);
+    shell.settings.bind_section_reset(
+        &fullscreen_group,
+        &fullscreen_reset,
+        SettingsSection::FullscreenLayout,
+        move || {
+            if let Some(player) = player.upgrade() {
+                player.apply_fullscreen_display_settings();
+            }
+        },
+    );
     crate::player::fullscreen::bind_background_rows(
         &shell.settings,
         &shell.player_ui,
@@ -320,19 +360,35 @@ pub(super) fn page(shell: &Rc<Shell>) -> gtk::Widget {
     );
 
     // Menus
-    populate_menu_preview(shell, &menu_preview);
+    let menu_entries = populate_menu_preview(shell, &menu_preview);
+    shell
+        .settings
+        .bind_section_reset(&menu_group, &menu_reset, SettingsSection::ItemMenus, || {});
 
-    super::refresh_while_mapped(
-        shell,
-        &appearance_page,
-        Rc::new(move |settings: &Settings| {
-            // The page holds the sidebar's and the blocks' rows, which follow every writer's
-            // edits.
+    let saved_row = saved_row.downgrade();
+    shell
+        .settings
+        .refresh_while_mapped(&appearance_page, move |settings: &Settings| {
+            // The page holds the sidebar's, the blocks' and the menu's rows, which follow every
+            // writer's edits.
+            if let Some(saved_row) = saved_row.upgrade() {
+                saved_row.set_active(settings.sidebar.pins_visible);
+            }
             sidebar_items.show(&settings.sidebar.route_items);
             home_blocks.sync();
             quick_mix.refresh();
-        }),
-    );
+            let menu = &settings.application.context_menu;
+            for (entry, visible) in menu_entries.iter().zip(
+                MENU_ENTRIES
+                    .iter()
+                    .map(|(item, ..)| menu.is_visible(*item))
+                    .chain([menu.rating_visible]),
+            ) {
+                if let Some(entry) = entry.upgrade() {
+                    show_menu_entry(&entry, visible);
+                }
+            }
+        });
     appearance_page.upcast()
 }
 
@@ -841,7 +897,12 @@ impl QuickMixEditor {
     }
 }
 
-fn populate_menu_preview(shell: &Rc<Shell>, preview: &gtk::Box) {
+/// Lists the item menu's entries, then Rating's, and returns them in that order.
+fn populate_menu_preview(
+    shell: &Rc<Shell>,
+    preview: &gtk::Box,
+) -> Vec<gtk::glib::WeakRef<gtk::Button>> {
+    let mut entries = Vec::new();
     let menu = shell
         .settings
         .current
@@ -879,6 +940,7 @@ fn populate_menu_preview(shell: &Rc<Shell>, preview: &gtk::Box) {
             show_menu_entry(entry, visible);
         });
         preview.append(&entry);
+        entries.push(entry.downgrade());
     }
     preview.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
     let rating = gtk::Box::new(gtk::Orientation::Horizontal, 4);
@@ -908,6 +970,8 @@ fn populate_menu_preview(shell: &Rc<Shell>, preview: &gtk::Box) {
         show_menu_entry(entry, visible);
     });
     preview.append(&entry);
+    entries.push(entry.downgrade());
+    entries
 }
 
 fn menu_entry(content: &gtk::Widget, submenu: bool, visible: bool) -> gtk::Button {

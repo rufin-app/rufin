@@ -7,7 +7,7 @@ use crate::widgets::layout::{
 use crate::widgets::popup::present_light_dismiss_dialog;
 use adw::prelude::*;
 use localization::{language_option_index, language_options, tr};
-use rufin_core::settings::SidebarRouteItem;
+use rufin_core::settings::{SettingsSection, SidebarRouteItem};
 use std::{cell::RefCell, rc::Rc};
 
 pub mod connect;
@@ -939,39 +939,6 @@ fn preferences_search_target(
     None
 }
 
-/// Runs `refresh` with the committed settings when `widget` shows and after each commit while it
-/// does.
-pub(super) fn refresh_while_mapped(
-    shell: &Rc<Shell>,
-    widget: &impl IsA<gtk::Widget>,
-    refresh: Rc<dyn Fn(&rufin_core::settings::Settings)>,
-) {
-    let task = Rc::new(RefCell::new(None::<gtk::glib::JoinHandle<()>>));
-    let running = Rc::clone(&task);
-    let persistence = shell.settings.persistence.clone();
-    widget.connect_map(move |_| {
-        let mut changes = persistence.changes();
-        let refresh = Rc::clone(&refresh);
-        let next = gtk::glib::spawn_future_local(async move {
-            loop {
-                let settings = changes.borrow_and_update().ui.clone();
-                refresh(&settings);
-                if changes.changed().await.is_err() {
-                    break;
-                }
-            }
-        });
-        if let Some(previous) = running.replace(Some(next)) {
-            previous.abort();
-        }
-    });
-    widget.connect_unmap(move |_| {
-        if let Some(task) = task.borrow_mut().take() {
-            task.abort();
-        }
-    });
-}
-
 fn preferences_search_matches(searchable_text: &str, query: &str) -> bool {
     query
         .split_whitespace()
@@ -1067,6 +1034,8 @@ fn general_page(
         automatic_updates_row: adw::SwitchRow,
         release_check_interval_row: adw::ComboRow,
         permanent_delete_row: adw::SwitchRow,
+        behavior_group: adw::PreferencesGroup,
+        behavior_reset: gtk::Button,
         control_notifications_row: adw::SwitchRow,
         notifications_row: adw::SwitchRow,
         release_notifications_row: adw::SwitchRow,
@@ -1123,6 +1092,27 @@ fn general_page(
         "permanent delete setting",
         |settings| &mut settings.application.allow_permanent_delete,
         |_| {},
+    );
+    // The switches show the reset values; what their toggles would also do runs here.
+    let reset_shell = Rc::downgrade(shell);
+    shell.settings.bind_section_reset(
+        &behavior_group,
+        &behavior_reset,
+        SettingsSection::Behavior,
+        move || {
+            let Some(shell) = reset_shell.upgrade() else {
+                return;
+            };
+            shell
+                .appearance
+                .apply(&shell.settings.current.borrow().clone());
+            let source = shell.products.source.clone();
+            if let Some(selected) = source.selected_library() {
+                gtk::glib::spawn_future_local(async move {
+                    let _ = source.refresh_source(selected.source_id, false).await;
+                });
+            }
+        },
     );
 
     let starting_pages = SidebarRouteItem::all();

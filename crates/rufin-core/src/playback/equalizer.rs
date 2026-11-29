@@ -106,24 +106,66 @@ pub enum EqPresetFormat {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[cfg_attr(feature = "bindings", derive(uniffi::Enum))]
 pub enum EqEdit {
-    Enabled { value: bool },
-    BandGain { index: u32, value: f64 },
-    BandFrequency { index: u32, value: f64 },
-    BandWidth { index: u32, value: FilterWidth },
-    BandWidthUnit { index: u32, q: bool },
-    BandKind { index: u32, value: FilterKind },
-    BandEnabled { index: u32, value: bool },
+    Enabled {
+        value: bool,
+    },
+    BandGain {
+        index: u32,
+        value: f64,
+    },
+    /// Every band's gain back to 0 dB, in either layout.
+    Flatten,
+    BandFrequency {
+        index: u32,
+        value: f64,
+    },
+    BandWidth {
+        index: u32,
+        value: FilterWidth,
+    },
+    BandWidthUnit {
+        index: u32,
+        q: bool,
+    },
+    BandKind {
+        index: u32,
+        value: FilterKind,
+    },
+    BandEnabled {
+        index: u32,
+        value: bool,
+    },
     AddBand,
-    RemoveBand { index: u32 },
-    Layout { value: BandLayout },
-    Preamp { value: f64 },
-    AutomaticPreamp { value: bool },
-    Bass { value: f64 },
-    Treble { value: f64 },
-    Crossfeed { value: bool },
-    Balance { value: f64 },
-    Mono { value: bool },
-    CastFormat { value: EqCastFormat },
+    RemoveBand {
+        index: u32,
+    },
+    Layout {
+        value: BandLayout,
+    },
+    Preamp {
+        value: f64,
+    },
+    AutomaticPreamp {
+        value: bool,
+    },
+    Bass {
+        value: f64,
+    },
+    Treble {
+        value: f64,
+    },
+    Crossfeed {
+        value: bool,
+    },
+    Balance {
+        value: f64,
+    },
+    Mono {
+        value: bool,
+    },
+    CastFormat {
+        value: EqCastFormat,
+    },
 }
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "bindings", derive(uniffi::Record))]
@@ -776,6 +818,11 @@ impl PlaybackOwner {
             EqEdit::Mono { value } => entry.mono = value,
             EqEdit::CastFormat { value } => entry.cast_format = value,
             EqEdit::BandGain { index, value } => band(profile, index)?.gain_db = value,
+            EqEdit::Flatten => {
+                for band in &mut profile.bands {
+                    band.gain_db = 0.;
+                }
+            }
             EqEdit::BandFrequency { index, value } => {
                 band(profile, index)?.frequency_hz = value;
             }

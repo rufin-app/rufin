@@ -146,10 +146,16 @@
                     <property name="orientation">vertical</property>
                     <property name="spacing">2</property>
                     <child>
-                      <object class="GtkLabel" id="min_frequency_label">
-                        <property name="label" translatable="yes">Minimum frequency (Hz)</property>
-                        <property name="xalign">0</property>
-                        <property name="wrap">true</property>
+                      <object class="GtkBox" id="min_frequency_header">
+                        <property name="spacing">6</property>
+                        <child>
+                          <object class="GtkLabel" id="min_frequency_label">
+                            <property name="label" translatable="yes">Minimum frequency (Hz)</property>
+                            <property name="xalign">0</property>
+                            <property name="wrap">true</property>
+                            <property name="hexpand">true</property>
+                          </object>
+                        </child>
                       </object>
                     </child>
                     <child>
@@ -188,10 +194,16 @@
                     <property name="orientation">vertical</property>
                     <property name="spacing">2</property>
                     <child>
-                      <object class="GtkLabel" id="max_frequency_label">
-                        <property name="label" translatable="yes">Maximum frequency (Hz)</property>
-                        <property name="xalign">0</property>
-                        <property name="wrap">true</property>
+                      <object class="GtkBox" id="max_frequency_header">
+                        <property name="spacing">6</property>
+                        <child>
+                          <object class="GtkLabel" id="max_frequency_label">
+                            <property name="label" translatable="yes">Maximum frequency (Hz)</property>
+                            <property name="xalign">0</property>
+                            <property name="wrap">true</property>
+                            <property name="hexpand">true</property>
+                          </object>
+                        </child>
                       </object>
                     </child>
                     <child>
@@ -245,10 +257,16 @@
                     <property name="orientation">vertical</property>
                     <property name="spacing">2</property>
                     <child>
-                      <object class="GtkLabel" id="min_decibels_label">
-                        <property name="label" translatable="yes">Minimum level (dB)</property>
-                        <property name="xalign">0</property>
-                        <property name="wrap">true</property>
+                      <object class="GtkBox" id="min_decibels_header">
+                        <property name="spacing">6</property>
+                        <child>
+                          <object class="GtkLabel" id="min_decibels_label">
+                            <property name="label" translatable="yes">Minimum level (dB)</property>
+                            <property name="xalign">0</property>
+                            <property name="wrap">true</property>
+                            <property name="hexpand">true</property>
+                          </object>
+                        </child>
                       </object>
                     </child>
                     <child>
@@ -287,10 +305,16 @@
                     <property name="orientation">vertical</property>
                     <property name="spacing">2</property>
                     <child>
-                      <object class="GtkLabel" id="max_decibels_label">
-                        <property name="label" translatable="yes">Maximum level (dB)</property>
-                        <property name="xalign">0</property>
-                        <property name="wrap">true</property>
+                      <object class="GtkBox" id="max_decibels_header">
+                        <property name="spacing">6</property>
+                        <child>
+                          <object class="GtkLabel" id="max_decibels_label">
+                            <property name="label" translatable="yes">Maximum level (dB)</property>
+                            <property name="xalign">0</property>
+                            <property name="wrap">true</property>
+                            <property name="hexpand">true</property>
+                          </object>
+                        </child>
                       </object>
                     </child>
                     <child>
@@ -637,10 +661,16 @@
                     <property name="orientation">vertical</property>
                     <property name="spacing">2</property>
                     <child>
-                      <object class="GtkLabel" id="spacing_label">
-                        <property name="label" translatable="yes">Bar spacing (px)</property>
-                        <property name="xalign">0</property>
-                        <property name="wrap">true</property>
+                      <object class="GtkBox" id="spacing_header">
+                        <property name="spacing">6</property>
+                        <child>
+                          <object class="GtkLabel" id="spacing_label">
+                            <property name="label" translatable="yes">Bar spacing (px)</property>
+                            <property name="xalign">0</property>
+                            <property name="wrap">true</property>
+                            <property name="hexpand">true</property>
+                          </object>
+                        </child>
                       </object>
                     </child>
                     <child>
@@ -678,10 +708,16 @@
                     <property name="orientation">vertical</property>
                     <property name="spacing">2</property>
                     <child>
-                      <object class="GtkLabel" id="opacity_label">
-                        <property name="label" translatable="yes">Opacity (%)</property>
-                        <property name="xalign">0</property>
-                        <property name="wrap">true</property>
+                      <object class="GtkBox" id="opacity_header">
+                        <property name="spacing">6</property>
+                        <child>
+                          <object class="GtkLabel" id="opacity_label">
+                            <property name="label" translatable="yes">Opacity (%)</property>
+                            <property name="xalign">0</property>
+                            <property name="wrap">true</property>
+                            <property name="hexpand">true</property>
+                          </object>
+                        </child>
                       </object>
                     </child>
                     <child>
@@ -719,10 +755,16 @@
                 <property name="orientation">vertical</property>
                 <property name="spacing">2</property>
                 <child>
-                  <object class="GtkLabel" id="fps_limit_label">
-                    <property name="label" translatable="yes">Frame rate limit</property>
-                    <property name="xalign">0</property>
-                    <property name="wrap">true</property>
+                  <object class="GtkBox" id="fps_limit_header">
+                    <property name="spacing">6</property>
+                    <child>
+                      <object class="GtkLabel" id="fps_limit_label">
+                        <property name="label" translatable="yes">Frame rate limit</property>
+                        <property name="xalign">0</property>
+                        <property name="wrap">true</property>
+                        <property name="hexpand">true</property>
+                      </object>
+                    </child>
                   </object>
                 </child>
                 <child>
@@ -778,10 +820,16 @@
                     <property name="orientation">vertical</property>
                     <property name="spacing">2</property>
                     <child>
-                      <object class="GtkLabel" id="sidebar_opacity_label">
-                        <property name="label" translatable="yes">Sidebar</property>
-                        <property name="xalign">0</property>
-                        <property name="wrap">true</property>
+                      <object class="GtkBox" id="sidebar_opacity_header">
+                        <property name="spacing">6</property>
+                        <child>
+                          <object class="GtkLabel" id="sidebar_opacity_label">
+                            <property name="label" translatable="yes">Sidebar</property>
+                            <property name="xalign">0</property>
+                            <property name="wrap">true</property>
+                            <property name="hexpand">true</property>
+                          </object>
+                        </child>
                       </object>
                     </child>
                     <child>
@@ -819,10 +867,16 @@
                     <property name="orientation">vertical</property>
                     <property name="spacing">2</property>
                     <child>
-                      <object class="GtkLabel" id="fullscreen_opacity_label">
-                        <property name="label" translatable="yes">Fullscreen</property>
-                        <property name="xalign">0</property>
-                        <property name="wrap">true</property>
+                      <object class="GtkBox" id="fullscreen_opacity_header">
+                        <property name="spacing">6</property>
+                        <child>
+                          <object class="GtkLabel" id="fullscreen_opacity_label">
+                            <property name="label" translatable="yes">Fullscreen</property>
+                            <property name="xalign">0</property>
+                            <property name="wrap">true</property>
+                            <property name="hexpand">true</property>
+                          </object>
+                        </child>
                       </object>
                     </child>
                     <child>
@@ -880,10 +934,16 @@
                     <property name="orientation">vertical</property>
                     <property name="spacing">2</property>
                     <child>
-                      <object class="GtkLabel" id="rise_label">
-                        <property name="label" translatable="yes">Rise speed (%)</property>
-                        <property name="xalign">0</property>
-                        <property name="wrap">true</property>
+                      <object class="GtkBox" id="rise_header">
+                        <property name="spacing">6</property>
+                        <child>
+                          <object class="GtkLabel" id="rise_label">
+                            <property name="label" translatable="yes">Rise speed (%)</property>
+                            <property name="xalign">0</property>
+                            <property name="wrap">true</property>
+                            <property name="hexpand">true</property>
+                          </object>
+                        </child>
                       </object>
                     </child>
                     <child>
@@ -921,10 +981,16 @@
                     <property name="orientation">vertical</property>
                     <property name="spacing">2</property>
                     <child>
-                      <object class="GtkLabel" id="fall_label">
-                        <property name="label" translatable="yes">Fall speed (%)</property>
-                        <property name="xalign">0</property>
-                        <property name="wrap">true</property>
+                      <object class="GtkBox" id="fall_header">
+                        <property name="spacing">6</property>
+                        <child>
+                          <object class="GtkLabel" id="fall_label">
+                            <property name="label" translatable="yes">Fall speed (%)</property>
+                            <property name="xalign">0</property>
+                            <property name="wrap">true</property>
+                            <property name="hexpand">true</property>
+                          </object>
+                        </child>
                       </object>
                     </child>
                     <child>
@@ -981,10 +1047,16 @@
                         <property name="orientation">vertical</property>
                         <property name="spacing">2</property>
                         <child>
-                          <object class="GtkLabel" id="peak_hold_label">
-                            <property name="label" translatable="yes">Peak hold (seconds)</property>
-                            <property name="xalign">0</property>
-                            <property name="wrap">true</property>
+                          <object class="GtkBox" id="peak_hold_header">
+                            <property name="spacing">6</property>
+                            <child>
+                              <object class="GtkLabel" id="peak_hold_label">
+                                <property name="label" translatable="yes">Peak hold (seconds)</property>
+                                <property name="xalign">0</property>
+                                <property name="wrap">true</property>
+                                <property name="hexpand">true</property>
+                              </object>
+                            </child>
                           </object>
                         </child>
                         <child>
@@ -1022,10 +1094,16 @@
                         <property name="orientation">vertical</property>
                         <property name="spacing">2</property>
                         <child>
-                          <object class="GtkLabel" id="peak_fall_label">
-                            <property name="label" translatable="yes">Peak fall speed (% per second)</property>
-                            <property name="xalign">0</property>
-                            <property name="wrap">true</property>
+                          <object class="GtkBox" id="peak_fall_header">
+                            <property name="spacing">6</property>
+                            <child>
+                              <object class="GtkLabel" id="peak_fall_label">
+                                <property name="label" translatable="yes">Peak fall speed (% per second)</property>
+                                <property name="xalign">0</property>
+                                <property name="wrap">true</property>
+                                <property name="hexpand">true</property>
+                              </object>
+                            </child>
                           </object>
                         </child>
                         <child>
@@ -1070,7 +1148,7 @@
       </object>
     </child>
     <child>
-      <object class="AdwPreferencesGroup">
+      <object class="AdwPreferencesGroup" id="reset_group">
         <child>
           <object class="AdwActionRow">
             <property name="title" translatable="yes">Reset appearance</property>

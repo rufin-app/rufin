@@ -10,7 +10,9 @@ use crate::player::playback_settings::{
     volume_scale_index,
 };
 use crate::widgets::forms::{controlled_selection_row, selection_row};
-use crate::widgets::scale::{install_scale_scroll_forwarding, install_sliding_value_bubble};
+use crate::widgets::scale::{
+    install_scale_scroll_forwarding, install_sliding_value_bubble, install_value_reset,
+};
 use rufin_core::settings::app::{MAX_VOLUME_STEP, MIN_VOLUME_STEP};
 use std::{cell::Cell, rc::Rc};
 
@@ -46,6 +48,7 @@ pub fn playback_page(shell: &Rc<Shell>) -> gtk::Box {
         audio_fade_row: adw::SwitchRow,
         skip_unplayable_row: adw::SwitchRow,
         auto_dj_group: adw::PreferencesGroup,
+        auto_dj_reset: gtk::Button,
         server_recommendations_row: adw::SwitchRow,
         similar_artists_row: adw::SwitchRow,
         refill_row: adw::ActionRow,
@@ -126,11 +129,17 @@ pub fn playback_page(shell: &Rc<Shell>) -> gtk::Box {
     );
     let server_shell = Rc::clone(shell);
     server_recommendations_row.connect_active_notify(move |row| {
-        server_shell.settings.set_app_setting(
-            "Auto DJ setting",
-            Some(row.is_active()),
-            |settings| &mut settings.application.override_server_recommendations,
-        );
+        // Unset stays unset while the switch shows what it reads as.
+        let active = row.is_active();
+        server_shell
+            .settings
+            .update_app_settings("Auto DJ setting", |settings| {
+                if settings.overrides_server_recommendations() == active {
+                    return false;
+                }
+                settings.application.override_server_recommendations = Some(active);
+                true
+            });
     });
     auto_dj_group.add(&server_recommendations_row);
     shell.settings.bind_switch(
@@ -158,27 +167,35 @@ pub fn playback_page(shell: &Rc<Shell>) -> gtk::Box {
     });
     refill_count_row.set_activatable_widget(Some(&refill_count));
     auto_dj_group.add(&refill_count_row);
-    let same_artist_shell = Rc::clone(shell);
     let same_artist = [
         library::SameArtist::Few,
         library::SameArtist::Some,
         library::SameArtist::Many,
     ];
-    auto_dj_group.add(&selection_row(
-        &tr(SAME_ARTIST_TITLE),
-        &[tr("Few"), tr("Some"), tr("Many")],
+    let same_artist_position = move |share| {
         same_artist
             .iter()
-            .position(|share| *share == app_settings.application.auto_dj_same_artist)
-            .unwrap_or(1) as u32,
-        move |selected| {
-            same_artist_shell.settings.set_app_setting(
-                "Auto DJ setting",
-                same_artist[selected as usize],
-                |settings| &mut settings.application.auto_dj_same_artist,
-            );
-        },
-    ));
+            .position(|choice| *choice == share)
+            .unwrap_or(1)
+    };
+    let (same_artist_row, same_artist_buttons) = controlled_selection_row(
+        &tr(SAME_ARTIST_TITLE),
+        &[tr("Few"), tr("Some"), tr("Many")],
+        same_artist_position(app_settings.application.auto_dj_same_artist) as u32,
+    );
+    for (button, share) in same_artist_buttons.iter().zip(same_artist) {
+        let same_artist_shell = Rc::clone(shell);
+        button.connect_toggled(move |button| {
+            if button.is_active() {
+                same_artist_shell
+                    .settings
+                    .set_app_setting("Auto DJ setting", share, |settings| {
+                        &mut settings.application.auto_dj_same_artist
+                    });
+            }
+        });
+    }
+    auto_dj_group.add(&same_artist_row);
     shell.settings.bind_switch(
         &skip_low_rated_row,
         "Auto DJ setting",
@@ -186,6 +203,41 @@ pub fn playback_page(shell: &Rc<Shell>) -> gtk::Box {
         |_| {},
     );
     auto_dj_group.add(&skip_low_rated_row);
+    let rows = (
+        server_recommendations_row.downgrade(),
+        refill.downgrade(),
+        refill_count.downgrade(),
+    );
+    let same_artist_buttons: Vec<_> = same_artist_buttons
+        .iter()
+        .map(gtk::prelude::ObjectExt::downgrade)
+        .collect();
+    shell
+        .settings
+        .refresh_while_mapped(&auto_dj_group, move |settings| {
+            let application = &settings.application;
+            if let Some(row) = rows.0.upgrade() {
+                row.set_active(settings.overrides_server_recommendations());
+            }
+            if let Some(spin) = rows.1.upgrade() {
+                spin.set_value(f64::from(application.auto_dj_refill_threshold));
+            }
+            if let Some(spin) = rows.2.upgrade() {
+                spin.set_value(f64::from(application.auto_dj_refill_count));
+            }
+            if let Some(button) = same_artist_buttons
+                .get(same_artist_position(application.auto_dj_same_artist))
+                .and_then(gtk::glib::WeakRef::upgrade)
+            {
+                button.set_active(true);
+            }
+        });
+    shell.settings.bind_section_reset(
+        &auto_dj_group,
+        &auto_dj_reset,
+        rufin_core::settings::SettingsSection::AutoDj,
+        || {},
+    );
 
     shell.settings.bind_switch(
         &clear_queue_row,
@@ -226,6 +278,11 @@ pub fn playback_page(shell: &Rc<Shell>) -> gtk::Box {
             settings.ebu_r128_target_lufs = scale.value().round();
         });
     });
+    install_value_reset(
+        &ebu_target,
+        &ebu_target.adjustment(),
+        playback::DEFAULT_EBU_R128_TARGET_LUFS,
+    );
     ebu_target_row.set_activatable_widget(Some(&ebu_target));
 
     write_ebu_tags_row.set_active(settings.write_ebu_r128_tags);

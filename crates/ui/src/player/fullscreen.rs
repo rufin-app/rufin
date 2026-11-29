@@ -608,7 +608,9 @@ pub(crate) fn bind_background_rows(
     player: &Rc<crate::player::PlayerUi>,
     rows: BackgroundRows,
 ) {
-    use crate::widgets::scale::{install_scale_scroll_forwarding, install_sliding_value_bubble};
+    use crate::widgets::scale::{
+        install_scale_scroll_forwarding, install_sliding_value_bubble, install_value_reset,
+    };
     let saved = {
         let player = Rc::downgrade(player);
         move |_: &rufin_core::settings::Settings| {
@@ -650,6 +652,11 @@ pub(crate) fn bind_background_rows(
         install_scale_scroll_forwarding(scale);
         install_sliding_value_bubble(scale, |value| format!("{value:.0}%"));
         settings.bind_scale(scale, "fullscreen display", 100.0, field, saved.clone());
+        install_value_reset(
+            scale,
+            &scale.adjustment(),
+            *field(&mut rufin_core::settings::Settings::default()) * 100.0,
+        );
         row.set_activatable_widget(Some(scale));
     }
     let sync = {
@@ -693,6 +700,9 @@ fn present_fullscreen_settings(shell: &Rc<crate::player::PlayerUi>) {
     crate::objects!(builder, resource, {
         dialog: adw::PreferencesDialog,
         page: adw::PreferencesPage,
+        layout_group: adw::PreferencesGroup,
+        layout_reset: gtk::Button,
+        display_reset: gtk::Button,
         fields_group: adw::PreferencesGroup,
         lyrics_placement: adw::ToggleGroup,
         show_lyrics: adw::SwitchRow,
@@ -742,6 +752,27 @@ fn present_fullscreen_settings(shell: &Rc<crate::player::PlayerUi>) {
             .player_display
             .fullscreen_lyrics_under_cover,
     ));
+    let placement = lyrics_placement.downgrade();
+    app.settings
+        .refresh_while_mapped(&layout_group, move |settings| {
+            if let Some(placement) = placement.upgrade() {
+                placement.set_active(u32::from(
+                    settings.player_display.fullscreen_lyrics_under_cover,
+                ));
+            }
+        });
+    let weak = Rc::downgrade(shell);
+    app.settings.bind_section_reset(
+        &layout_group,
+        &layout_reset,
+        rufin_core::settings::SettingsSection::FullscreenLayout,
+        move || {
+            if let Some(shell) = weak.upgrade() {
+                shell.apply_fullscreen_display_settings();
+                shell.save_fullscreen_pane();
+            }
+        },
+    );
     let weak = Rc::downgrade(shell);
     lyrics_placement.connect_active_notify(move |group| {
         if let Some(shell) = weak.upgrade()
@@ -771,7 +802,7 @@ fn present_fullscreen_settings(shell: &Rc<crate::player::PlayerUi>) {
     });
     crate::widgets::library_field_editor::populate_library_field_rows(
         &app.settings,
-        changed,
+        Rc::clone(&changed),
         key,
         &fields_group,
         &rows,
@@ -795,6 +826,40 @@ fn present_fullscreen_settings(shell: &Rc<crate::player::PlayerUi>) {
     page.remove(&fields_group);
     page.add(&display.group);
     page.add(&fields_group);
+    display.group.set_header_suffix(Some(&display_reset));
+    let shown = display_reset.downgrade();
+    app.settings.refresh_while_mapped(&page, move |settings| {
+        let list = settings.library_list(key);
+        display.sync(&list.display);
+        if let Some(reset) = shown.upgrade() {
+            reset.set_visible(!list.display_is_default(key));
+        }
+    });
+    let weak = Rc::downgrade(shell);
+    let fields_group = fields_group.downgrade();
+    crate::widgets::settings::connect_confirmed_reset(&display_reset, None, move || {
+        let (Some(shell), Some(fields_group)) = (weak.upgrade(), fields_group.upgrade()) else {
+            return;
+        };
+        let Some(app) = shell.shell() else {
+            return;
+        };
+        if !app
+            .settings
+            .update_library_list_settings(key, |settings| settings.reset_display(key))
+        {
+            return;
+        }
+        crate::widgets::library_field_editor::populate_library_field_rows(
+            &app.settings,
+            Rc::clone(&changed),
+            key,
+            &fields_group,
+            &rows,
+        );
+        shell.apply_fullscreen_display_settings();
+        changed();
+    });
     crate::widgets::popup::present_light_dismiss_dialog(&dialog, &window);
 }
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

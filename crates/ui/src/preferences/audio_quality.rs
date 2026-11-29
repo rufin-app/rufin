@@ -1,4 +1,6 @@
-use crate::widgets::scale::{install_scale_scroll_forwarding, install_sliding_value_bubble};
+use crate::widgets::scale::{
+    install_scale_scroll_forwarding, install_sliding_value_bubble, install_value_reset,
+};
 use adw::prelude::*;
 use library::{AudioChannels, AudioCodec};
 use rufin_core::downloads::{
@@ -40,6 +42,11 @@ pub(crate) fn rows(
     bitrate_scale.adjustment().set_step_increment(step);
     install_scale_scroll_forwarding(&bitrate_scale);
     install_sliding_value_bubble(&bitrate_scale, |rate| format!("{rate:.0} kbps"));
+    install_value_reset(
+        &bitrate_scale,
+        &bitrate_scale.adjustment(),
+        f64::from(DEFAULT_AUDIO_BITRATE),
+    );
     for rate in audio_bitrate_marks() {
         bitrate_scale.add_mark(
             f64::from(rate),

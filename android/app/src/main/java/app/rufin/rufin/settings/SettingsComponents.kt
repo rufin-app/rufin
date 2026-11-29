@@ -27,6 +27,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -53,6 +55,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import app.rufin.rufin.ui.LocalPlayerBottomPadding
 import app.rufin.rufin.core.translate
 import app.rufin.rufin.ui.RufinIcon
+import app.rufin.rufin.shared.rufin_core.SettingsSection
 
 @Composable
 internal fun SettingsPage(modifier: Modifier = Modifier, embedded: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
@@ -66,25 +69,66 @@ internal fun SettingsPage(modifier: Modifier = Modifier, embedded: Boolean = fal
         verticalArrangement = Arrangement.spacedBy(24.dp), content = content)
 }
 
+/** Who puts a settings section back to its defaults: the app's preferences. */
+internal val LocalSettingsSections = staticCompositionLocalOf<PreferencesConnection?> { null }
+
+/** Whether a Reset of [section] would change something; it follows the committed preferences. */
+@Composable
+internal fun sectionChanged(section: SettingsSection): Boolean {
+    val sections = LocalSettingsSections.current ?: return false
+    val changed by remember(sections, section) { derivedStateOf { !sections.sectionIsDefault(section) } }
+    return changed
+}
+
+/** The Reset that ends a section's heading. */
+@Composable
+internal fun SettingsResetButton(section: SettingsSection? = null, reset: () -> Unit) {
+    val description = translate("Reset to defaults")
+    TextButton(confirmedReset(section, reset), Modifier.semantics { contentDescription = description }) { Text(translate("Reset")) }
+}
+
+/** A section Reset that asks first: the returned function asks, and confirming runs [reset]. */
+@Composable
+internal fun confirmedReset(section: SettingsSection? = null, reset: () -> Unit): () -> Unit {
+    var asking by remember { mutableStateOf(false) }
+    if (asking) AlertDialog(onDismissRequest = { asking = false }, title = { Text(translate("Reset to defaults?")) },
+        text = { Text(if (section == SettingsSection.BEHAVIOR)
+            translate("Albums and artists are grouped again from your files' tags, which can take a while in a large library.")
+            else translate("The settings in this section go back to their defaults.")) },
+        confirmButton = { TextButton({ asking = false; reset() }) { Text(translate("Reset")) } },
+        dismissButton = { TextButton({ asking = false }) { Text(translate("Cancel")) } })
+    return { asking = true }
+}
+
 @Composable
 internal fun SettingsGroup(title: String? = null, description: String? = null,
     /** What ends the heading's line, such as the button that reads the group's rows again. */
-    action: (@Composable () -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
+    action: (@Composable () -> Unit)? = null,
+    /** The section a Reset at the heading's end puts back; it shows while the section is off its defaults. */
+    reset: SettingsSection? = null, content: @Composable ColumnScope.() -> Unit) {
     // A flat list on the page: a heading in the accent over plain rows, and a hairline between one group
     // and the next, drawn in the gap above every group but the page's first.
     val line = MaterialTheme.colorScheme.onSurface.copy(alpha = .12f)
     var first by remember { mutableStateOf(true) }
+    val sections = LocalSettingsSections.current
+    val trailing: (@Composable () -> Unit)? = action
+        ?: if (reset != null && sectionChanged(reset)) ({ SettingsResetButton(reset) { sections?.resetSection(reset) } }) else null
+    // A group without a title ends its description with the Reset.
+    val heading = title ?: description?.takeIf { reset != null }
     Column(Modifier.fillMaxWidth().onPlaced { first = it.positionInParent().y < 1f }.drawBehind {
         if (!first) drawLine(line, Offset(0f, -12.dp.toPx()), Offset(size.width, -12.dp.toPx()), 1.dp.toPx())
     }) {
-        title?.let {
-            Row(Modifier.padding(start = 8.dp, end = if (action == null) 8.dp else 0.dp, top = 4.dp, bottom = 4.dp),
+        heading?.let {
+            // A heading with a Reset keeps the button's height, so rows don't move as it comes and goes.
+            Row(Modifier.padding(start = 8.dp, end = if (trailing == null) 8.dp else 0.dp, top = 4.dp, bottom = 4.dp)
+                .then(if (reset != null) Modifier.heightIn(min = 48.dp) else Modifier),
                 verticalAlignment = Alignment.CenterVertically) {
-                Text(it, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
-                action?.invoke()
+                if (title != null) Text(it, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+                else Text(it, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                trailing?.invoke()
             }
         }
-        description?.let {
+        description?.takeIf { title != null || reset == null }?.let {
             Text(it, Modifier.padding(start = 8.dp, end = 8.dp, bottom = 4.dp), style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
         }

@@ -8,7 +8,46 @@ use gtk::prelude::*;
 use tokio::sync::watch;
 use tracing::warn;
 
+use adw::prelude::*;
+use localization::tr;
+use rufin_core::settings::SettingsSection;
 use rufin_core::settings::app::{Settings, SettingsHandle};
+
+/// Runs `reset` when `button` is clicked and the user confirms putting a section back to its
+/// defaults.
+pub fn connect_confirmed_reset(
+    button: &gtk::Button,
+    section: Option<SettingsSection>,
+    reset: impl Fn() + 'static,
+) {
+    let reset = Rc::new(reset);
+    button.connect_clicked(move |button| {
+        let body = if section == Some(SettingsSection::Behavior) {
+            tr("Albums and artists are grouped again from your files' tags, which can take a while in a large library.")
+        } else {
+            tr("The settings in this section go back to their defaults.")
+        };
+        let dialog = adw::AlertDialog::builder()
+            .heading(tr("Reset to defaults?"))
+            .body(body)
+            .build();
+        dialog.add_response("cancel", &tr("Cancel"));
+        dialog.add_response("reset", &tr("Reset"));
+        dialog.set_response_appearance("reset", adw::ResponseAppearance::Destructive);
+        dialog.set_default_response(Some("cancel"));
+        dialog.set_close_response("cancel");
+        let reset = Rc::clone(&reset);
+        dialog.choose(
+            Some(button),
+            None::<&gtk::gio::Cancellable>,
+            move |response| {
+                if response == "reset" {
+                    reset();
+                }
+            },
+        );
+    });
+}
 
 /// `current` holds the committed preferences as of the last `sync`.
 pub struct SettingsState {
@@ -71,7 +110,8 @@ impl SettingsState {
         })
     }
 
-    /// Shows a saved switch on `row` and saves each toggle; `saved` runs when a toggle changed it.
+    /// Shows a saved switch on `row`, as every writer commits it, and saves each toggle; `saved`
+    /// runs when a toggle changed it.
     pub fn bind_switch(
         self: &Rc<Self>,
         row: &adw::SwitchRow,
@@ -79,16 +119,26 @@ impl SettingsState {
         field: impl Fn(&mut Settings) -> &mut bool + 'static,
         saved: impl Fn(&Settings) + 'static,
     ) {
+        let field = Rc::new(field);
         row.set_active(*field(&mut self.current.borrow_mut()));
+        let shown = row.downgrade();
+        let read = Rc::clone(&field);
+        self.refresh_while_mapped(row, move |settings| {
+            if let Some(row) = shown.upgrade() {
+                row.set_active(*read(&mut settings.clone()));
+            }
+        });
         let state = Rc::clone(self);
         row.connect_active_notify(move |row| {
-            if let Some(settings) = state.set_app_setting(warning_action, row.is_active(), &field) {
+            if let Some(settings) = state.set_app_setting(warning_action, row.is_active(), &*field)
+            {
                 saved(&settings);
             }
         });
     }
 
-    /// Shows a saved number on `scale`, `factor` times it, and saves each move.
+    /// Shows a saved number on `scale`, `factor` times it, as every writer commits it, and saves
+    /// each move.
     pub fn bind_scale(
         self: &Rc<Self>,
         scale: &gtk::Scale,
@@ -97,12 +147,95 @@ impl SettingsState {
         field: impl Fn(&mut Settings) -> &mut f64 + 'static,
         saved: impl Fn(&Settings) + 'static,
     ) {
+        let field = Rc::new(field);
         scale.set_value(*field(&mut self.current.borrow_mut()) * factor);
+        let shown = scale.downgrade();
+        let read = Rc::clone(&field);
+        self.refresh_while_mapped(scale, move |settings| {
+            let value = *read(&mut settings.clone());
+            // A drag between two saved values stays where the pointer is.
+            if let Some(scale) = shown.upgrade()
+                && scale.value().round() / factor != value
+            {
+                scale.set_value(value * factor);
+            }
+        });
         let state = Rc::clone(self);
         scale.connect_value_changed(move |scale| {
             let value = scale.value().round() / factor;
-            if let Some(settings) = state.set_app_setting(warning_action, value, &field) {
+            if let Some(settings) = state.set_app_setting(warning_action, value, &*field) {
                 saved(&settings);
+            }
+        });
+    }
+
+    /// Runs `refresh` with the committed settings when `widget` maps and after each commit while
+    /// it stays mapped.
+    pub fn refresh_while_mapped(
+        &self,
+        widget: &impl IsA<gtk::Widget>,
+        refresh: impl Fn(&Settings) + 'static,
+    ) {
+        let refresh = Rc::new(refresh);
+        let task = Rc::new(RefCell::new(None::<glib::JoinHandle<()>>));
+        let running = Rc::clone(&task);
+        let persistence = self.persistence.clone();
+        widget.connect_map(move |_| {
+            let mut changes = persistence.changes();
+            // The rows show the settings before the first frame.
+            let committed = Arc::clone(&changes.borrow_and_update());
+            refresh(&committed.ui);
+            let refresh = Rc::clone(&refresh);
+            let next = glib::spawn_future_local(async move {
+                while changes.changed().await.is_ok() {
+                    let committed = Arc::clone(&changes.borrow_and_update());
+                    refresh(&committed.ui);
+                }
+            });
+            if let Some(previous) = running.replace(Some(next)) {
+                previous.abort();
+            }
+        });
+        widget.connect_unmap(move |_| {
+            if let Some(task) = task.borrow_mut().take() {
+                task.abort();
+            }
+        });
+    }
+
+    /// Puts `section` back to its defaults; whether that changed anything.
+    pub fn reset_section(&self, section: SettingsSection) -> bool {
+        self.update_app_settings("settings reset", |settings| {
+            let before = settings.clone();
+            settings.reset_section(section);
+            *settings != before
+        })
+        .is_some()
+    }
+
+    /// Shows `reset` while `section` is not at its defaults, following commits while `anchor`
+    /// is mapped, and puts it back on a click; `done` runs after a reset that changed it.
+    pub fn bind_section_reset(
+        self: &Rc<Self>,
+        anchor: &impl IsA<gtk::Widget>,
+        reset: &gtk::Button,
+        section: SettingsSection,
+        done: impl Fn() + 'static,
+    ) {
+        let shown = reset.downgrade();
+        let persistence = self.persistence.clone();
+        self.refresh_while_mapped(anchor, move |_| {
+            if let Some(reset) = shown.upgrade() {
+                reset.set_visible(!persistence.load().section_is_default(section));
+            }
+        });
+        let state = Rc::downgrade(self);
+        connect_confirmed_reset(reset, Some(section), move || {
+            if state
+                .upgrade()
+                .is_some_and(|state| state.reset_section(section))
+            {
+                done();
             }
         });
     }

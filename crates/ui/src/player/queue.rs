@@ -18,7 +18,7 @@ use library::QueueRow;
 use localization::{tr, tr_with};
 use rufin_core::artwork::ArtworkBinding;
 use rufin_core::playback::{QueueReorderTarget, QueueSelection};
-use rufin_core::settings::layout::{LibraryField, LibraryListKey, LibraryListSettings};
+use rufin_core::settings::layout::{LibraryField, LibraryListKey};
 use std::{
     cell::{Cell, RefCell},
     collections::HashMap,
@@ -1118,17 +1118,26 @@ impl crate::player::PlayerUi {
         page.remove(&fields_group);
         page.add(&display.group);
         page.add(&fields_group);
+        display.group.set_header_suffix(Some(&reset));
+        let shown = reset.downgrade();
+        shell.settings.refresh_while_mapped(&page, move |settings| {
+            let list = settings.library_list(LibraryListKey::Queue);
+            display.sync(&list.display);
+            if let Some(reset) = shown.upgrade() {
+                reset.set_visible(!list.display_is_default(LibraryListKey::Queue));
+            }
+        });
         let fields_group = fields_group.downgrade();
-        reset.connect_clicked(move |_| {
-            display.sync(&Default::default());
+        crate::widgets::settings::connect_confirmed_reset(&reset, None, move || {
             let Some(fields_group) = fields_group.upgrade() else {
                 return;
             };
-            if settings.update_library_list_settings(LibraryListKey::Queue, |settings| {
-                *settings = LibraryListSettings::for_key(LibraryListKey::Queue);
+            if !settings.update_library_list_settings(LibraryListKey::Queue, |settings| {
+                settings.reset_display(LibraryListKey::Queue);
             }) {
-                changed();
+                return;
             }
+            changed();
             crate::widgets::library_field_editor::populate_library_field_rows(
                 &settings,
                 Rc::clone(&changed),

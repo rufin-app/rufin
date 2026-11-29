@@ -1,5 +1,6 @@
 use crate::player::PlayerUi;
 use adw::prelude::*;
+use rufin_core::settings::SettingsSection;
 use rufin_core::settings::visualizer::{
     VisualizerAppearance, VisualizerFrequencyScale, VisualizerPreset, VisualizerStyle,
     VisualizerWeighting,
@@ -62,9 +63,23 @@ pub(super) fn build_visualizer_settings(shell: &Rc<PlayerUi>) -> (gtk::Box, adw:
         rename: gtk::Button,
         delete: gtk::Button,
         fft_size: adw::ComboRow,
+        reset_group: adw::PreferencesGroup,
         reset: gtk::Button,
         export: gtk::Button,
         import: gtk::Button,
+        min_frequency_header: gtk::Box,
+        max_frequency_header: gtk::Box,
+        min_decibels_header: gtk::Box,
+        max_decibels_header: gtk::Box,
+        spacing_header: gtk::Box,
+        opacity_header: gtk::Box,
+        fps_limit_header: gtk::Box,
+        sidebar_opacity_header: gtk::Box,
+        fullscreen_opacity_header: gtk::Box,
+        rise_header: gtk::Box,
+        fall_header: gtk::Box,
+        peak_hold_header: gtk::Box,
+        peak_fall_header: gtk::Box,
     });
 
     for scale in [
@@ -91,6 +106,68 @@ pub(super) fn build_visualizer_settings(shell: &Rc<PlayerUi>) -> (gtk::Box, adw:
             format!("{value:.digits$}")
         });
     }
+
+    // Each slider's Reset puts back its default, scaled as the slider shows it.
+    let defaults = VisualizerAppearance::default();
+    for (scale, header, default) in [
+        (
+            &min_frequency,
+            &min_frequency_header,
+            defaults.min_frequency,
+        ),
+        (
+            &max_frequency,
+            &max_frequency_header,
+            defaults.max_frequency,
+        ),
+        (&min_decibels, &min_decibels_header, defaults.min_decibels),
+        (&max_decibels, &max_decibels_header, defaults.max_decibels),
+        (&spacing, &spacing_header, defaults.spacing),
+        (&opacity, &opacity_header, defaults.opacity * 100.0),
+        (
+            &fps_limit,
+            &fps_limit_header,
+            f64::from(rufin_core::settings::visualizer::VisualizerSettings::default().fps_limit),
+        ),
+        (
+            &sidebar_opacity,
+            &sidebar_opacity_header,
+            defaults.sidebar_lyrics_opacity * 100.0,
+        ),
+        (
+            &fullscreen_opacity,
+            &fullscreen_opacity_header,
+            defaults.fullscreen_lyrics_opacity * 100.0,
+        ),
+        (&rise, &rise_header, defaults.rise * 100.0),
+        (&fall, &fall_header, defaults.fall * 100.0),
+        (&peak_hold, &peak_hold_header, defaults.peak_hold),
+        (&peak_fall, &peak_fall_header, defaults.peak_fall * 100.0),
+    ] {
+        header.append(&crate::widgets::scale::value_reset_button(
+            &scale.adjustment(),
+            default,
+        ));
+    }
+    for (scale, default) in [
+        (&bar_count, f64::from(defaults.bar_count)),
+        (&shadow_ratio, defaults.shadow_ratio * 100.0),
+        (&shadow_opacity, defaults.shadow_opacity * 100.0),
+        (&shadow_brightness, defaults.shadow_brightness * 100.0),
+    ] {
+        crate::widgets::scale::install_value_reset(scale, &scale.adjustment(), default);
+    }
+    let shown = reset_group.downgrade();
+    let persistence = app.settings.persistence.clone();
+    app.settings.refresh_while_mapped(&page, move |_| {
+        if let Some(group) = shown.upgrade() {
+            group.set_visible(
+                !persistence
+                    .load()
+                    .section_is_default(SettingsSection::VisualizerAppearance),
+            );
+        }
+    });
 
     ignore_volume.set_active(
         app.settings
@@ -508,9 +585,10 @@ pub(super) fn build_visualizer_settings(shell: &Rc<PlayerUi>) -> (gtk::Box, adw:
             crate::player::color_chooser::present_color_chooser(
                 &window,
                 &title,
-                rgba(colors[index]),
+                Some(rgba(colors[index])),
                 move || rgba(default_colors[index]),
                 move |color| {
+                    let color = color.unwrap_or_else(|| rgba(default_colors[index]));
                     let color = [color.red(), color.green(), color.blue()];
                     editor.appearance(move |appearance| {
                         appearance.colors.get_or_insert(default_colors)[index] = color;
@@ -659,9 +737,21 @@ pub(super) fn build_visualizer_settings(shell: &Rc<PlayerUi>) -> (gtk::Box, adw:
         });
     });
     let editor = Rc::clone(&edits);
-    reset.connect_clicked(move |_| {
-        editor.appearance(|appearance| *appearance = VisualizerAppearance::default())
-    });
+    crate::widgets::settings::connect_confirmed_reset(
+        &reset,
+        Some(SettingsSection::VisualizerAppearance),
+        move || {
+            if let Some(shell) = editor.shell.upgrade()
+                && shell.shell().is_some_and(|app| {
+                    app.settings
+                        .reset_section(SettingsSection::VisualizerAppearance)
+                })
+            {
+                shell.apply_visualizer_appearance();
+                (editor.refresh)();
+            }
+        },
+    );
     let editor = Rc::clone(&edits);
     export.connect_clicked(move |_| {
         let Some(shell) = editor.shell.upgrade() else {

@@ -132,6 +132,7 @@
   </form>
 </section>
 {% endmacro %}
+{% macro reset_section(section) %}<button type="button" class="destructive" data-reset-section="{{ section }}" title="{{ localization::tr("Reset to defaults") }}" hidden>{% call icon("rufin-view-refresh-symbolic") %}{% endcall %}{{ localization::tr("Reset") }}</button>{% endmacro %}
 {% macro switch(path, label, subtitle) %}<label class="pref-row"><span class="pref-label"><span>{{ label }}</span>{% if subtitle != "" %}<small>{{ subtitle }}</small>{% endif %}</span><input type="checkbox" role="switch" data-setting="{{ path }}" /></label>{% endmacro %}
 {% macro pref_page(id, label, icon_name) %}<button type="button" role="tab" class="pref-tab" data-page="{{ id }}" aria-controls="pref-{{ id }}">{% call icon(icon_name) %}{% endcall %}<span>{{ label }}</span></button>{% endmacro %}
 {% macro sidebar_mode(path, label, left) %}<div class="pref-row"><span class="pref-label"><span>{{ label }}</span></span><div class="segmented" role="radiogroup" aria-label="{{ label }}">{% if left %}{% for (value, title) in [("Full", "Full"), ("Compact", "Compact"), ("Hidden", "Hidden")] %}<label><input type="radio" name="{{ path }}" value='"{{ value }}"' data-setting="{{ path }}" />{{ localization::tr(title) }}</label>{% endfor %}{% else %}{% for (value, title) in [("Visible", "Visible"), ("Hidden", "Hidden")] %}<label><input type="radio" name="{{ path }}" value='"{{ value }}"' data-setting="{{ path }}" />{{ localization::tr(title) }}</label>{% endfor %}{% endif %}</div></div>{% endmacro %}

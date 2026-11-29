@@ -307,7 +307,7 @@ impl EqualizerSurface {
             balance: gtk::Entry, balance_scale: gtk::Scale,
             crossfeed: gtk::Switch, mono: gtk::Switch, cast: gtk::Box,
             cast_format: gtk::DropDown, apply: gtk::Button, add: gtk::Button,
-            reset: gtk::Button,
+            reset: gtk::Button, parametric_reset: gtk::Button,
             error: gtk::Label,
         });
         let output_selector = crate::player::outputs::audio_output_dropdown(shell, 1);
@@ -462,18 +462,14 @@ impl EqualizerSurface {
                 editor.refresh_presets();
             }
         });
-        let weak = Rc::downgrade(&editor);
-        reset.connect_clicked(move |_| {
-            let Some(editor) = weak.upgrade() else { return };
-            let count = editor.view.borrow().profile.bands.len();
-            for index in 0..count {
-                editor.preview(EqEdit::BandGain {
-                    index: index as u32,
-                    value: 0.0,
-                });
-            }
-            editor.commit();
-        });
+        for reset in [reset, parametric_reset] {
+            let weak = Rc::downgrade(&editor);
+            crate::widgets::settings::connect_confirmed_reset(&reset, None, move || {
+                if let Some(editor) = weak.upgrade() {
+                    editor.edit(EqEdit::Flatten);
+                }
+            });
+        }
         let weak = Rc::downgrade(&editor);
         root.connect_map(move |_| {
             if let Some(editor) = weak.upgrade() {
@@ -747,6 +743,8 @@ impl Editor {
             |view| Some(view.balance),
         );
         for (entry, reset) in [
+            (&self.preamp, EqEdit::Preamp { value: 0.0 }),
+            (&self.parametric_preamp, EqEdit::Preamp { value: 0.0 }),
             (&self.bass, EqEdit::Bass { value: 0.0 }),
             (&self.treble, EqEdit::Treble { value: 0.0 }),
             (&self.balance, EqEdit::Balance { value: 0.0 }),

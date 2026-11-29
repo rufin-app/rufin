@@ -1,5 +1,6 @@
 package app.rufin.rufin.player
 
+import app.rufin.rufin.settings.confirmedReset
 import app.rufin.rufin.settings.SettingsSliderNumber
 
 import app.rufin.rufin.ui.ChoiceChip
@@ -342,7 +343,7 @@ internal fun EqualizerEditor(view: EqView, parametric: Boolean, frequencies: Lis
                         }
                     }
                     if (parametric) PlayerIconButton("rufin-list-add-symbolic", "Add band", { selected = bands.size; change(EqEdit.AddBand) }, enabled = bands.size < 64)
-                    else PlayerIconButton("rufin-edit-undo-symbolic", "Reset", { bands.indices.forEach { preview(EqEdit.BandGain(it.toUInt(), 0.0)) }; commit() })
+                    PlayerIconButton("rufin-edit-undo-symbolic", "Reset", confirmedReset { change(EqEdit.Flatten) })
                 }
                 if (parametric) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.weight(1f)) {

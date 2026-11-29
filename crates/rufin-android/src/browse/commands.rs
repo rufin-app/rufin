@@ -202,6 +202,16 @@ impl AndroidLibrary {
             .map_err(error)?;
         Ok(browse_display(key, &self.settings.load().library_list(key)))
     }
+    /// Puts the page's layout, display and fields back; its sort stays.
+    pub fn reset_browse_display(
+        &self,
+        route: Route,
+        category: CollectionCategory,
+    ) -> Result<AndroidBrowseDisplay, AndroidError> {
+        let key = library_list_key(&route, category);
+        self.update_browse_fields(key, |settings| settings.reset_display(key))
+    }
+
     /// Shows or hides `field` in the page's layout.
     pub fn show_browse_field(
         &self,

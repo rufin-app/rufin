@@ -140,6 +140,46 @@ fn scale_scroll_target(
     (value + dy * multiplier).clamp(lower, (upper - page_size).max(lower))
 }
 
+/// A flat Reset that puts `adjustment` back on `default`, shown while its value is more than half
+/// a step away. The control's own value handler saves the default.
+pub fn value_reset_button(adjustment: &gtk::Adjustment, default: f64) -> gtk::Button {
+    let reset = gtk::Button::from_icon_name("rufin-view-refresh-symbolic");
+    reset.set_tooltip_text(Some(&localization::tr("Reset")));
+    reset.add_css_class("flat");
+    reset.add_css_class("value-reset");
+    reset.set_valign(gtk::Align::Center);
+    let show = {
+        let reset = reset.downgrade();
+        move |adjustment: &gtk::Adjustment| {
+            if let Some(reset) = reset.upgrade() {
+                reset.set_visible(
+                    (adjustment.value() - default).abs() > adjustment.step_increment() / 2.0,
+                );
+            }
+        }
+    };
+    show(adjustment);
+    adjustment.connect_value_changed(show);
+    let adjustment = adjustment.downgrade();
+    reset.connect_clicked(move |_| {
+        if let Some(adjustment) = adjustment.upgrade() {
+            adjustment.set_value(default);
+        }
+    });
+    reset
+}
+
+/// Puts a value Reset just before `control` in its row, so the control keeps its place when the
+/// Reset shows.
+pub fn install_value_reset(
+    control: &impl IsA<gtk::Widget>,
+    adjustment: &gtk::Adjustment,
+    default: f64,
+) {
+    let parent = control.parent().expect("a value control inside its row");
+    value_reset_button(adjustment, default).insert_before(&parent, Some(control));
+}
+
 pub fn install_sliding_value_bubble(
     scale: &gtk::Scale,
     format_value: impl Fn(f64) -> String + 'static,

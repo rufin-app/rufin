@@ -1,7 +1,9 @@
 pub const CROSSFADE_DURATION_TITLE: &str = localization::msgid("Crossfade duration");
 pub const PLAYBACK_SPEED_TITLE: &str = localization::msgid("Playback speed");
 pub const PRESERVE_PITCH_TITLE: &str = localization::msgid("Preserve pitch");
-use crate::widgets::scale::{install_scale_scroll_forwarding, install_sliding_value_bubble};
+use crate::widgets::scale::{
+    install_scale_scroll_forwarding, install_sliding_value_bubble, install_value_reset,
+};
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::time::Duration;
@@ -10,8 +12,9 @@ use adw::prelude::*;
 use gtk::glib;
 use localization::tr;
 use playback::{
-    CROSSFADE_MARKS, MAX_CROSSFADE_SECONDS, MAX_PLAYBACK_RATE, MIN_CROSSFADE_SECONDS,
-    MIN_PLAYBACK_RATE, PLAYBACK_RATE_MARKS, PlaybackTransitionMode,
+    CROSSFADE_MARKS, DEFAULT_CROSSFADE_SECONDS, DEFAULT_PLAYBACK_RATE, MAX_CROSSFADE_SECONDS,
+    MAX_PLAYBACK_RATE, MIN_CROSSFADE_SECONDS, MIN_PLAYBACK_RATE, PLAYBACK_RATE_MARKS,
+    PlaybackTransitionMode,
 };
 
 use crate::player::PlayerUi;
@@ -275,6 +278,11 @@ fn crossfade_duration_row(
         crossfade_shell.update_playback_settings(|settings| settings.crossfade_seconds = seconds);
     });
     row.add_suffix(&scale);
+    install_value_reset(
+        &scale,
+        &scale.adjustment(),
+        f64::from(DEFAULT_CROSSFADE_SECONDS),
+    );
     row.set_activatable_widget(Some(&scale));
     row
 }
@@ -302,6 +310,7 @@ pub fn playback_rate_row(
     scale.set_value(initial_rate);
     scale.update_property(&[gtk::accessible::Property::Label(&title_text)]);
     row.add_suffix(&scale);
+    install_value_reset(&scale, &scale.adjustment(), DEFAULT_PLAYBACK_RATE);
     row.set_activatable_widget(Some(&scale));
 
     let pending_rate = Rc::new(RefCell::new(None::<glib::SourceId>));

@@ -3,6 +3,10 @@ package app.rufin.rufin.player
 
 import app.rufin.rufin.ui.tabSwipe
 import app.rufin.rufin.shared.rufin_core.SettingsOwner
+import app.rufin.rufin.shared.rufin_core.SettingsSection
+import app.rufin.rufin.settings.LocalSettingsSections
+import app.rufin.rufin.settings.sectionChanged
+import app.rufin.rufin.settings.confirmedReset
 import app.rufin.rufin.shared.rufin_core.SourceSummary
 import app.rufin.rufin.shared.rufin_core.showsServerRecommendations
 import app.rufin.rufin.shared.library.SameArtist
@@ -255,7 +259,7 @@ internal fun PlaybackPreferences(player: PlayerConnection, preferences: Preferen
                 }
                 PlaybackTab.AutoDj -> {
                     preferences.applicationSettings?.let { application ->
-                        SettingsGroup(description = translate("What Auto DJ and radio pick")) {
+                        SettingsGroup(description = translate("What Auto DJ and radio pick"), reset = SettingsSection.AUTO_DJ) {
                             // The choice shows where a configured server recommends; unset reads as on.
                             if (showsServerRecommendations(sources)) SettingsSwitch(translate("Override server recommendations"), application.overrideServerRecommendations != false,
                                 summary = translate("Play Rufin's picks instead of the server's own")) { preferences.changePreference { setOverrideServerRecommendations(it) } }
@@ -335,6 +339,7 @@ internal fun KaraokeModeSwitch(player: PlayerConnection, summary: String? = null
 private fun LyricsSettings(player: PlayerConnection) {
     val settings = player.settings ?: return
     val lyrics = settings.lyrics
+    val fontSize = (player.preferenceOptions ?: return).defaultLyricsFontSize.toDouble()
     var highlightEdit by remember { mutableStateOf(false) }
     val accent = MaterialTheme.colorScheme.primary
     fun change(edit: SettingsOwner.() -> Unit) { player.lyricsPreference(edit) }
@@ -360,13 +365,13 @@ private fun LyricsSettings(player: PlayerConnection) {
     SettingsText(translate("Font family"), lyrics.fullscreenLyricsFontFamily.orEmpty(), lyrics.fullscreenLyricsFontFamily.orEmpty().ifBlank { translate("System default") }) {
         change { setFullscreenLyricsFontFamily(it.ifBlank { null }) }
     }
-    PreferenceSlider("Font size (px)", lyrics.fullscreenLyricsFontSize?.toDouble() ?: 19.0, 12.0..28.0, 1.0, 19.0, listOf(12.0, 16.0, 20.0, 24.0, 28.0)) {
+    PreferenceSlider("Font size (px)", lyrics.fullscreenLyricsFontSize?.toDouble() ?: fontSize, 12.0..28.0, 1.0, fontSize, listOf(12.0, 16.0, 20.0, 24.0, 28.0)) {
         change { setFullscreenLyricsFontSize(it.toInt().toUShort()) }
     }
     }
     SettingsGroup(translate("Sidebar")) {
     SettingsText(translate("Font family"), lyrics.lyricsFontFamily.orEmpty(), lyrics.lyricsFontFamily.orEmpty().ifBlank { translate("System default") }) { change { setLyricsFontFamily(it.ifBlank { null }) } }
-    PreferenceSlider("Font size (px)", lyrics.lyricsFontSize?.toDouble() ?: 19.0, 12.0..28.0, 1.0, 19.0, listOf(12.0, 16.0, 20.0, 24.0, 28.0)) { change { setLyricsFontSize(it.toInt().toUShort()) } }
+    PreferenceSlider("Font size (px)", lyrics.lyricsFontSize?.toDouble() ?: fontSize, 12.0..28.0, 1.0, fontSize, listOf(12.0, 16.0, 20.0, 24.0, 28.0)) { change { setLyricsFontSize(it.toInt().toUShort()) } }
     }
     SettingsGroup(translate("Lyrics storage")) {
     PreferenceSwitch("Save lyrics automatically", lyrics.saveLyricsAutomatically) { change { setSaveLyricsAutomatically(it) } }
@@ -374,9 +379,11 @@ private fun LyricsSettings(player: PlayerConnection) {
         listOf("sidecar" to translate("Save in folder"), "embedded" to translate("Embed in track")),
         select = { change { setSaveLyricsAsSidecar(it == "sidecar") } })
     }
+    SectionResetRow("Reset lyrics display", SettingsSection.LYRICS_DISPLAY)
     if (highlightEdit) PlayerColorDialog("Karaoke highlight color",
         lyrics.lyricsHighlightColor?.let(::playerLyricsColor) ?: accent,
-        { highlightEdit = false }) { color ->
+        { highlightEdit = false },
+        followAccent = lyrics.lyricsHighlightColor?.let { { change { setLyricsHighlightColor(null) }; highlightEdit = false } }) { color ->
         change { setLyricsHighlightColor(String.format(Locale.ROOT, "#%02x%02x%02x", (color.red * 255).toInt(), (color.green * 255).toInt(), (color.blue * 255).toInt())) }
         highlightEdit = false
     }
@@ -531,11 +538,7 @@ private fun VisualizerSettings(player: PlayerConnection) {
         PreferenceSlider("Fullscreen", appearance.fullscreenLyricsOpacity * 100, 0.0..100.0, 1.0, defaults.fullscreenLyricsOpacity * 100, listOf(0.0, 50.0, 100.0)) { change { setVisualizerFullscreenLyricsOpacity(it / 100.0) } }
         PreferenceSlider("Sidebar", appearance.sidebarLyricsOpacity * 100, 0.0..100.0, 1.0, defaults.sidebarLyricsOpacity * 100, listOf(0.0, 50.0, 100.0)) { change { setVisualizerSidebarLyricsOpacity(it / 100.0) } }
     }
-    SettingsGroup {
-        SettingsRow(translate("Reset appearance"),
-            leading = { RufinIcon("rufin-edit-undo-symbolic", null, Modifier.size(24.dp)) },
-            modifier = Modifier.clickable(onClick = player::resetVisualizer))
-    }
+    SectionResetRow("Reset appearance", SettingsSection.VISUALIZER_APPEARANCE)
     nameAction?.let { action ->
         PresetNameDialog(action, presetName, { presetName = it }, { nameAction = null }) {
             change {
@@ -567,6 +570,19 @@ private fun VisualizerSettings(player: PlayerConnection) {
     }
 }
 
+/** A row that puts [section] back to its defaults, shown while it is off them. */
+@Composable
+private fun SectionResetRow(label: String, section: SettingsSection) {
+    if (!sectionChanged(section)) return
+    val sections = LocalSettingsSections.current
+    val reset = confirmedReset { sections?.resetSection(section) }
+    SettingsGroup {
+        SettingsRow(translate(label),
+            leading = { RufinIcon("rufin-edit-undo-symbolic", null, Modifier.size(24.dp)) },
+            modifier = Modifier.clickable(onClick = reset))
+    }
+}
+
 @Composable
 private fun ColorSetting(label: String, color: Color, edit: () -> Unit) {
     SettingsRow(translate(label),
@@ -588,7 +604,9 @@ private fun PreferenceSlider(label: String, value: Double, range: ClosedFloating
 }
 
 @Composable
-private fun PlayerColorDialog(label: String, initial: Color, onDismiss: () -> Unit, save: (Color) -> Unit) {
+private fun PlayerColorDialog(label: String, initial: Color, onDismiss: () -> Unit,
+    /** Drops the colour, so the accent shows again; none where it already does. */
+    followAccent: (() -> Unit)? = null, save: (Color) -> Unit) {
     var red by remember { mutableFloatStateOf(initial.red) }
     var green by remember { mutableFloatStateOf(initial.green) }
     var blue by remember { mutableFloatStateOf(initial.blue) }
@@ -600,5 +618,10 @@ private fun PlayerColorDialog(label: String, initial: Color, onDismiss: () -> Un
             PreferenceSlider("Blue", blue * 255.0, 0.0..255.0, 1.0, null) { blue = it.toFloat() / 255 }
         }
     }, confirmButton = { TextButton({ save(Color(red, green, blue)) }) { Text(translate("Save")) } },
-        dismissButton = { TextButton(onDismiss) { Text(translate("Cancel")) } })
+        dismissButton = {
+            Row {
+                followAccent?.let { TextButton(it) { Text(translate("Use accent color")) } }
+                TextButton(onDismiss) { Text(translate("Cancel")) }
+            }
+        })
 }

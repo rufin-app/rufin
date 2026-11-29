@@ -21,6 +21,8 @@ pub mod right_panel;
 mod storage_reset;
 pub(crate) use storage_reset::device_secrets;
 pub use storage_reset::{StorageReset, StorageResetRequest};
+mod sections;
+pub use sections::SettingsSection;
 mod secret_storage;
 pub use secret_storage::{KeyringSecretStore, SecretStorageMode};
 pub mod sidebar;

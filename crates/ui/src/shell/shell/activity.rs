@@ -207,6 +207,7 @@ impl ActivityView {
             hours_change: gtk::Label, plays_change: gtk::Label, artists_change: gtk::Label, tracks_change: gtk::Label,
             tracks_section: gtk::Box, artists_section: gtk::Box, albums_section: gtk::Box, genres_section: gtk::Box,
             tracks_host: gtk::Box, artists_host: gtk::Box, albums_host: gtk::Box, genres_host: gtk::Box,
+            customize_group: adw::PreferencesGroup, customize_reset: gtk::Button,
             autoplay_first_track: adw::SwitchRow,
             dynamic_background: adw::SwitchRow, background_image: adw::SwitchRow,
             show_tracks: adw::SwitchRow, show_artists: adw::SwitchRow, show_albums: adw::SwitchRow,
@@ -368,6 +369,7 @@ impl ActivityView {
             settings.show_comparison,
             settings.show_rufin_in_headline,
         ];
+        let shown_rows = rows.each_ref().map(|row| row.downgrade());
         for (index, (row, active)) in rows.into_iter().zip(active).enumerate() {
             row.set_active(active);
             let weak = Rc::downgrade(&view);
@@ -425,6 +427,46 @@ impl ActivityView {
                 });
             view.apply_data();
         });
+        // The rows show what every writer commits, a Reset among them.
+        let shown_count = result_count.downgrade();
+        shell
+            .settings
+            .refresh_while_mapped(&customize_group, move |settings| {
+                let settings = &settings.application.activity_overview;
+                for (row, active) in shown_rows.iter().zip([
+                    settings.autoplay_first_track,
+                    settings.dynamic_background,
+                    settings.background_image,
+                    settings.tracks,
+                    settings.artists,
+                    settings.albums,
+                    settings.genres,
+                    settings.show_comparison,
+                    settings.show_rufin_in_headline,
+                ]) {
+                    if let Some(row) = row.upgrade() {
+                        row.set_active(active);
+                    }
+                }
+                if let Some(row) = shown_count.upgrade()
+                    && let Some(index) = counts
+                        .iter()
+                        .position(|count| *count == settings.result_count)
+                {
+                    row.set_selected(index as u32);
+                }
+            });
+        let weak = Rc::downgrade(&view);
+        shell.settings.bind_section_reset(
+            &customize_group,
+            &customize_reset,
+            rufin_core::settings::SettingsSection::ActivityOverviewDisplay,
+            move || {
+                if let Some(view) = weak.upgrade() {
+                    view.apply_display_settings();
+                }
+            },
+        );
         let weak = Rc::downgrade(&view);
         view.period_kind.connect_selected_notify(move |_| {
             if let Some(view) = weak.upgrade()

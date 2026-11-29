@@ -1,5 +1,6 @@
 use super::*;
 use rufin_core::runtime::CacheKind;
+use rufin_core::settings::{Settings, SettingsSection};
 
 pub(super) fn routes() -> Router<ProductHandles> {
     Router::new()
@@ -120,16 +121,41 @@ const SETTINGS: &[&str] = &[
     "/cast_proxy_enabled",
 ];
 
+/// The sections whose Reset the browser's Preferences show.
+const SECTIONS: &[SettingsSection] = &[
+    SettingsSection::FullscreenLayout,
+    SettingsSection::SidebarItems,
+    SettingsSection::HomeBlocks,
+    SettingsSection::ItemMenus,
+    SettingsSection::CoverProviders,
+    SettingsSection::ArtistImageProviders,
+    SettingsSection::LyricsProviders,
+    SettingsSection::AutoDj,
+    SettingsSection::Behavior,
+];
+
 async fn values(products: &ProductHandles) -> Result<Value, Error> {
     let quick_mix = completion(products.source.quick_mix_editor()).await?;
     let settings = products.settings.load();
     let stored = serde_json::to_value(&*settings).map_err(internal)?;
+    let stored_defaults = serde_json::to_value(Settings::default()).map_err(internal)?;
     let mut values = serde_json::Map::new();
+    let mut defaults = serde_json::Map::new();
     for path in SETTINGS {
         if let Some(value) = stored.pointer(path) {
             values.insert((*path).to_owned(), value.clone());
         }
+        if let Some(value) = stored_defaults.pointer(path) {
+            defaults.insert((*path).to_owned(), value.clone());
+        }
     }
+    let sections = SECTIONS
+        .iter()
+        .map(|section| {
+            let name = json!(section).as_str().unwrap_or_default().to_owned();
+            (name, json!(settings.section_is_default(*section)))
+        })
+        .collect::<serde_json::Map<_, _>>();
     let routes = settings
         .sidebar
         .route_items
@@ -170,7 +196,7 @@ async fn values(products: &ProductHandles) -> Result<Value, Error> {
         "playlists": quick_mix.playlists.into_iter().map(quick_mix_choice).collect::<Vec<_>>(),
     });
     Ok(
-        json!({"values": values, "iroh_relay": products.settings.iroh_relay(), "stream_quality": stream_quality, "routes": routes, "home_blocks": blocks, "quick_mix": quick_mix, "providers": providers, "themes": themes, "theme_preview": rufin_core::themes::preview(), "theme_errors": theme_errors, "server_recommendations_shown": server_recommendations_shown}),
+        json!({"values": values, "defaults": defaults, "sections": sections, "iroh_relay": products.settings.iroh_relay(), "stream_quality": stream_quality, "routes": routes, "home_blocks": blocks, "quick_mix": quick_mix, "providers": providers, "themes": themes, "theme_preview": rufin_core::themes::preview(), "theme_errors": theme_errors, "server_recommendations_shown": server_recommendations_shown}),
     )
 }
 
@@ -287,6 +313,8 @@ async fn read(State(products): State<ProductHandles>) -> Result<Response<Body>, 
 enum Edit {
     /// One of `SETTINGS`, replaced with `value`.
     Set { path: String, value: Value },
+    /// A section's settings put back to their defaults.
+    Reset { section: SettingsSection },
     /// A sidebar entry shown or hidden, moved by `delta`, or dropped before or after `target`.
     Route {
         item: rufin_core::settings::SidebarRouteItem,
@@ -369,6 +397,20 @@ async fn write(
                 .map_err(bad_request)?;
             if retry_artwork && let Err(error) = artwork.retry_external() {
                 tracing::warn!(%error, path, "failed to retry external artwork");
+            }
+            Ok(())
+        }
+        Edit::Reset { section } => {
+            settings
+                .reset_settings_section(section)
+                .map_err(bad_request)?;
+            // Covers and artist images still missing are asked for again, as after a Set.
+            if matches!(
+                section,
+                SettingsSection::CoverProviders | SettingsSection::ArtistImageProviders
+            ) && let Err(error) = artwork.retry_external()
+            {
+                tracing::warn!(%error, ?section, "failed to retry external artwork");
             }
             Ok(())
         }

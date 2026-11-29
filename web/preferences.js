@@ -5,6 +5,8 @@ import { openSource, sourceIcon, sources, updateSources } from "./sources.js";
 import { $, applyGrids, el, icon, notice, openPopup, run, tr, setLayoutSettings } from "./ui.js";
 
 let values = {};
+// Each setting's default, by its path.
+let defaults = {};
 let shown = null;
 // The quality every source streams in, and the one the shown source streams in.
 let streamQuality = null;
@@ -25,9 +27,22 @@ const dependencies = {
   "/external_site_links/server": "/external_site_links/enabled",
 };
 
-// A range shows what it stores times its factor, with its unit.
+// A range shows what it stores times its factor, with its unit, and its Reset while it is
+// away from its default, as GTK's.
 function showRange(node) {
   node.nextElementSibling.textContent = node.value + (node.dataset.unit || "");
+  const fallback = defaults[node.dataset.setting] * (node.dataset.factor || 1);
+  node.parentElement.querySelector(".pref-reset").style.visibility = Math.abs(node.value - fallback) > node.step / 2 ? "" : "hidden";
+}
+
+function rangeReset(node) {
+  const reset = el("button", "icon-button pref-reset");
+  reset.type = "button";
+  reset.title = tr("Reset");
+  reset.setAttribute("aria-label", tr("Reset"));
+  reset.append(icon("rufin-view-refresh-symbolic"));
+  reset.addEventListener("click", () => set(node.dataset.setting, defaults[node.dataset.setting]));
+  node.parentElement.append(reset);
 }
 
 function setSensitive(row, sensitive) {
@@ -40,6 +55,7 @@ function setSensitive(row, sensitive) {
 function show(preferences) {
   shown = preferences;
   values = preferences.values;
+  defaults = preferences.defaults;
   for (const node of document.querySelectorAll("[data-setting]")) {
     const value = values[node.dataset.setting];
     if (value === undefined) continue;
@@ -53,6 +69,8 @@ function show(preferences) {
   else streamQuality = qualityControls($("pref-stream-quality"), preferences.stream_quality,
     async (edit) => (await api("/stream/quality", "POST", { edit })).stream_quality);
   $("pref-server-recommendations").hidden = !preferences.server_recommendations_shown;
+  for (const button of document.querySelectorAll("[data-reset-section]"))
+    button.hidden = preferences.sections[button.dataset.resetSection] !== false;
   for (const node of document.querySelectorAll("[data-when]")) {
     const [, path, not, expected] = node.dataset.when.match(/^(.*?)(!?)=(.*)$/);
     node.hidden = (values[path] === expected) === !!not;
@@ -624,6 +642,15 @@ function init() {
   document.querySelector("[data-menu-rating]").addEventListener("click", (event) =>
     set("/context_menu/rating_visible", event.currentTarget.getAttribute("aria-pressed") !== "true"));
   initIntegrations();
+  for (const node of document.querySelectorAll(".pref-range input")) rangeReset(node);
+  for (const button of document.querySelectorAll("[data-reset-section]"))
+    button.addEventListener("click", () => {
+      const body = button.dataset.resetSection === "behavior"
+        ? tr("Albums and artists are grouped again from your files' tags, which can take a while in a large library.")
+        : tr("The settings in this section go back to their defaults.");
+      if (confirm(`${tr("Reset to defaults?")}\n${body}`))
+        save({ operation: "reset", section: button.dataset.resetSection });
+    });
   document.addEventListener("input", (event) => {
     if (event.target.matches(".pref-range input")) showRange(event.target);
   });

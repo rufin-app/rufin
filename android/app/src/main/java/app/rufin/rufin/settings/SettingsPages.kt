@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import app.rufin.rufin.R
 import app.rufin.rufin.app.RufinConnection
 import app.rufin.rufin.platform.AppIcon
+import app.rufin.rufin.shared.rufin_core.SettingsSection
 import app.rufin.rufin.shared.rufin_core.SecretStorageMode
 import app.rufin.rufin.shared.rufin_core.SidebarRouteItem
 import app.rufin.rufin.more.MoreDestination
@@ -169,7 +170,7 @@ internal fun AppSettingsPage(destination: MoreDestination, model: RufinConnectio
                     SettingsSwitch(translate("Control notifications"), state.controlNotificationsEnabled) { preferences.changePreference { setControlNotificationsEnabled(it) } }
                     SettingsSwitch(translate("Release notifications"), state.releaseNotificationsEnabled) { preferences.changePreference { setReleaseNotificationsEnabled(it) } }
                 }
-                SettingsGroup(translate("Behavior")) {
+                SettingsGroup(translate("Behavior"), reset = SettingsSection.BEHAVIOR) {
                     SettingsSwitch(translate("Show whole covers"), state.fitCovers, translate("Fit wide and tall covers inside their frames instead of cropping them")) { preferences.changePreference { setFitCovers(it) } }
                     SettingsSwitch(translate("Prefer distinct track covers"), state.preferDistinctTrackCovers) { preferences.changePreference { setPreferDistinctTrackCovers(it) } }
                     SettingsSwitch(translate("Use sort tags"), state.useSortTags) { preferences.changePreference { setUseSortTags(it) } }

@@ -52,7 +52,8 @@ internal fun AppTheme(preferences: PreferencesConnection, content: @Composable (
         LocalReduceMotion provides preferences.reduceMotion,
         LocalGridFavoriteBadges provides preferences.gridFavoriteBadges,
         LocalGridStarRatings provides preferences.gridStarRatings,
-        LocalFitCovers provides preferences.fitCovers) {
+        LocalFitCovers provides preferences.fitCovers,
+        LocalSettingsSections provides preferences) {
         // Menus and small surfaces take a mobile rounding, not the 4 dp default.
         MaterialTheme(colorScheme = scheme, shapes = Shapes(extraSmall = RoundedCornerShape(12.dp)), typography = RufinTypography) {
             CompositionLocalProvider(androidx.compose.material3.LocalRippleConfiguration provides KeyFocusRipple, content = content)

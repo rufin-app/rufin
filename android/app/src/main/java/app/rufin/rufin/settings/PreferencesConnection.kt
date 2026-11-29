@@ -2,6 +2,7 @@ package app.rufin.rufin.settings
 
 import app.rufin.rufin.shared.rufin_core.SecretStorageMode
 import app.rufin.rufin.shared.rufin_core.SettingsOwner
+import app.rufin.rufin.shared.rufin_core.SettingsSection
 import app.rufin.rufin.shared.rufin_core.ThemePreference
 import app.rufin.rufin.shared.rufin_core.AccentPreference
 import app.rufin.rufin.shared.rufin_core.ScrobblingOwner
@@ -128,12 +129,18 @@ internal class PreferencesConnection(private val connection: RufinConnection, co
     }
 
     fun selectTheme(theme: ThemePreference) = connection.runAction { withContext(Dispatchers.IO) { settings?.setTheme(theme) } }
-    private var settings: SettingsOwner? = null
+    private var settings by mutableStateOf<SettingsOwner?>(null)
     private var scrobbling: ScrobblingOwner? = null
     fun changePreference(edit: SettingsOwner.() -> Unit) = connection.runAction {
         withContext(Dispatchers.IO) { settings?.edit() }
     }
     fun nativeSettings(): SettingsOwner = checkNotNull(settings)
+    /** Whether a Reset of [section] would change nothing, read again with every committed change. */
+    fun sectionIsDefault(section: SettingsSection): Boolean {
+        connection.preferences ?: return true
+        return settings?.settingsSectionIsDefault(section) != false
+    }
+    fun resetSection(section: SettingsSection) = changePreference { resetSettingsSection(section) }
     fun nativeScrobbling(): ScrobblingOwner = checkNotNull(scrobbling)
     fun selectAccent(accent: AccentPreference) = connection.runAction { withContext(Dispatchers.IO) { settings?.setAccent(accent) } }
     fun changeSecretStorage(mode: SecretStorageMode) = connection.runAction {

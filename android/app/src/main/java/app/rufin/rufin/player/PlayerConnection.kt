@@ -263,7 +263,6 @@ internal class PlayerConnection(private val connection: RufinConnection) {
     fun visualizerAppearance(edit: SettingsOwner.() -> Unit) = action { changeSettings(edit) }
     fun visualizerFrameLimit(value: Int) = action { changeSettings { it.setVisualizerFrameLimit(value.toUInt()) } }
     fun visualizerPreset(slot: ULong, save: Boolean) = action { changeSettings { it.updateVisualizerPreset(slot, save) } }
-    fun resetVisualizer() = action { changeSettings { it.resetVisualizerAppearance() } }
     suspend fun importVisualizer(text: String) = changeSettings { it.importVisualizerPreset(text) }
     fun exportVisualizer(export: (String) -> Unit) = action {
         val current = settingsOwner ?: return@action

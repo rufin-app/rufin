@@ -27,7 +27,7 @@
         <div class="pref-group">
           {% call m::update_interval("") %}{% endcall %}
         </div>
-        <h4>{{ localization::tr("Behavior") }}</h4>
+        <div class="pref-group-header"><h4>{{ localization::tr("Behavior") }}</h4>{% call m::reset_section("behavior") %}{% endcall %}</div>
         <div class="pref-group">
           {% call m::switch("/fit_covers", localization::tr("Show whole covers"), localization::tr("Fit wide and tall covers inside their frames instead of cropping them")) %}{% endcall %}
           {% call m::switch("/prefer_distinct_track_covers", localization::tr("Prefer distinct track covers"), localization::tr("Use each track's own cover when available")) %}{% endcall %}
@@ -59,7 +59,7 @@
             {% call m::switch("/grid_favorite_badges", localization::tr("Show a badge for favorited items"), "") %}{% endcall %}
             {% call m::switch("/grid_star_ratings", localization::tr("Show star ratings"), "") %}{% endcall %}
           </div>
-          <h4>{{ localization::tr("Sidebar items") }}</h4>
+          <div class="pref-group-header"><h4>{{ localization::tr("Sidebar items") }}</h4>{% call m::reset_section("sidebar_items") %}{% endcall %}</div>
           <div class="pref-group">
             {% call m::switch("/sidebar/pins_visible", localization::tr("Saved"), localization::tr("Fixed position")) %}{% endcall %}
             <div class="pref-rows" id="pref-routes"></div>
@@ -71,7 +71,7 @@
             <div class="pref-row"><span class="pref-label"><span>{{ localization::tr("Size") }}</span></span><div class="segmented" role="radiogroup" aria-label="{{ localization::tr("Size") }}">{% for (value, title) in [("Compact", "Compact"), ("Default", "Default"), ("Large", "Large")] %}<label><input type="radio" name="/home/size" value='"{{ value }}"' data-setting="/home/size" />{{ localization::tr(title) }}</label>{% endfor %}</div></div>
             <div class="pref-row"><span class="pref-label"><span>{{ localization::tr("Spacing") }}</span></span><div class="segmented" role="radiogroup" aria-label="{{ localization::tr("Spacing") }}">{% for (value, title) in [("Compact", "Small"), ("Default", "Default"), ("Large", "Wide")] %}<label><input type="radio" name="/home/spacing" value='"{{ value }}"' data-setting="/home/spacing" />{{ localization::tr(title) }}</label>{% endfor %}</div></div>
           </div>
-          <h4>{{ localization::tr("Blocks") }}</h4>
+          <div class="pref-group-header"><h4>{{ localization::tr("Blocks") }}</h4>{% call m::reset_section("home_blocks") %}{% endcall %}</div>
           <div class="pref-group" id="pref-home-blocks-list"></div>
           <h4>{{ localization::tr("Mixes") }}</h4>
           <p class="pref-note">{{ localization::tr("Home shows the first six that have tracks") }}</p>
@@ -89,7 +89,7 @@
             {% call m::switch("/visualizer_panel_visible", localization::tr("Show visualizer"), "") %}{% endcall %}
             {% call m::switch("/right_panel/combined", localization::tr("Combine lyrics and visualizer"), "") %}{% endcall %}
           </div>
-          <h4>{{ localization::tr("Fullscreen player") }}</h4>
+          <div class="pref-group-header"><h4>{{ localization::tr("Fullscreen player") }}</h4>{% call m::reset_section("fullscreen_layout") %}{% endcall %}</div>
           <div class="pref-group">
             {% call m::switch("/fullscreen_lyrics_visible", localization::tr("Show lyrics"), "") %}{% endcall %}
             {% call m::switch("/fullscreen_lyrics_under_cover", localization::tr("Lyrics and visualizer under the cover"), "") %}{% endcall %}
@@ -102,7 +102,7 @@
           </div>
         </div>
         <div data-tabs="customization-tab" data-tab="menus" hidden>
-          <h4>{{ localization::tr("Item menus") }}</h4>
+          <div class="pref-group-header"><h4>{{ localization::tr("Item menus") }}</h4>{% call m::reset_section("item_menus") %}{% endcall %}</div>
           <p class="pref-note">{{ localization::tr("Select an entry to show or hide it.") }}</p>
           <div class="pref-group menu-preview">
             {% for (item, label, submenu, separator) in [("Play", "Play", false, false), ("PlayRadio", "Play radio", true, false), ("AddToPlaylist", "Add to Playlist", true, true), ("Favorites", "Favorites", false, false), ("EditMetadata", "Edit metadata", false, true), ("GoTo", "Go to", true, false), ("Share", "Share", false, false), ("Download", "Download", false, true), ("Pins", "Saved", false, true)] %}
@@ -212,10 +212,10 @@
             <div class="integration-page" data-integration-page="metadata" hidden>
               {% call m::integration_hero(localization::tr("Metadata"), localization::tr("Covers and artist images your library doesn't have"), "") %}{% endcall %}
               <div class="pref-group">{% call m::switch("/external_metadata_enabled", localization::tr("External metadata lookup"), localization::tr("Also album types and tag suggestions")) %}{% endcall %}</div>
-              <h4>{{ localization::tr("Album covers") }}</h4>
+              <div class="pref-group-header"><h4>{{ localization::tr("Album covers") }}</h4>{% call m::reset_section("cover_providers") %}{% endcall %}</div>
               <p class="pref-note">{{ localization::tr("Asked in this order.") }}</p>
               <div class="pref-group" data-providers="/cover_providers" data-enabled-by="/external_metadata_enabled"></div>
-              <h4>{{ localization::tr("Artist images") }}</h4>
+              <div class="pref-group-header"><h4>{{ localization::tr("Artist images") }}</h4>{% call m::reset_section("artist_image_providers") %}{% endcall %}</div>
               <p class="pref-note">{{ localization::tr("Asked in this order.") }}</p>
               <div class="pref-group" data-providers="/artist_image_providers" data-enabled-by="/external_metadata_enabled"></div>
               <h4>{{ localization::tr("fanart.tv key") }}</h4>
@@ -231,7 +231,7 @@
                 {% call m::switch("/external_lyrics_enabled", localization::tr("External lyrics lookup"), "") %}{% endcall %}
                 {% call m::switch("/prefer_server_lyrics", localization::tr("Prefer server lyrics"), "") %}{% endcall %}
               </div>
-              <h4>{{ localization::tr("Providers") }}</h4>
+              <div class="pref-group-header"><h4>{{ localization::tr("Providers") }}</h4>{% call m::reset_section("lyrics_providers") %}{% endcall %}</div>
               <p class="pref-note">{{ localization::tr("The closest match wins; on a tie, the higher one.") }}</p>
               <div class="pref-group" data-providers="/external_lyrics_providers" data-enabled-by="/external_lyrics_enabled"></div>
             </div>
@@ -319,7 +319,7 @@
           </div>
         </div>
         <div data-tabs="playback-tab" data-tab="auto-dj" hidden>
-        <p class="pref-note">{{ localization::tr("What Auto DJ and radio pick") }}</p>
+        <div class="pref-group-header"><p class="pref-note">{{ localization::tr("What Auto DJ and radio pick") }}</p>{% call m::reset_section("auto_dj") %}{% endcall %}</div>
         <div class="pref-group">
           <label class="pref-row" id="pref-server-recommendations"><span class="pref-label"><span>{{ localization::tr("Override server recommendations") }}</span><small>{{ localization::tr("Play Rufin's picks instead of the server's own") }}</small></span><input type="checkbox" role="switch" data-setting="/override_server_recommendations" /></label>
           {% call m::switch("/auto_dj_similar_artists", localization::tr("Similar artists from ListenBrainz"), localization::tr("Look up the artists that listeners play alongside the current one")) %}{% endcall %}

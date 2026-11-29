@@ -148,6 +148,12 @@ internal class BrowsePage(
         } ?: return@runAction
         showDisplay(display, previous != display.layout)
     }
+    fun resetDisplay() = connection.runAction {
+        val display = withContext(Dispatchers.IO) {
+            browse.library?.resetBrowseDisplay(location.route, options.category)
+        } ?: return@runAction
+        showDisplay(display, true)
+    }
     fun showField(field: LibraryField, shown: Boolean) = connection.runAction {
         val display = withContext(Dispatchers.IO) {
             browse.library?.showBrowseField(location.route, options.category, field, shown)

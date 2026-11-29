@@ -156,6 +156,7 @@ use localization::{
 };
 
 use crate::widgets::popup::present_light_dismiss_dialog;
+use rufin_core::settings::SettingsSection;
 
 fn build_lyrics_settings(
     shell: &Rc<crate::player::PlayerUi>,
@@ -220,6 +221,8 @@ fn build_lyrics_settings(
         font: adw::ComboRow,
         size: gtk::SpinButton,
         size_adjustment: gtk::Adjustment,
+        lyrics_reset_group: adw::PreferencesGroup,
+        lyrics_reset: gtk::Button,
     });
 
     automatic_toggle.set_active(settings.save_lyrics_automatically);
@@ -276,8 +279,6 @@ fn build_lyrics_settings(
         });
     });
 
-    translations.set_active(settings.prefer_translations);
-
     let translation_languages = Rc::new(
         language_options()
             .into_iter()
@@ -290,14 +291,16 @@ fn build_lyrics_settings(
         .collect::<Vec<_>>();
     let language_model = gtk::StringList::new(&language_titles);
     language_row.set_model(Some(&language_model));
-    language_row.set_selected(language_option_index(
-        translation_languages.as_ref(),
-        &settings.preferred_translation_language,
-    ));
-    language_row.set_sensitive(settings.prefer_translations);
+    // Set while the rows show the committed settings: a language, font or size they cannot show
+    // stays saved.
+    let syncing = Rc::new(std::cell::Cell::new(false));
     let language_shell = Rc::clone(shell);
     let translation_languages_for_row = Rc::clone(&translation_languages);
+    let language_syncing = Rc::clone(&syncing);
     language_row.connect_selected_notify(move |row| {
+        if language_syncing.get() {
+            return;
+        }
         let Some(language) = translation_languages_for_row.get(row.selected() as usize) else {
             return;
         };
@@ -315,7 +318,6 @@ fn build_lyrics_settings(
         }
     });
 
-    furigana.set_active(settings.show_furigana);
     let furigana_shell = Rc::clone(shell);
     furigana.connect_active_notify(move |row| {
         furigana_shell.set_lyrics_setting("lyrics furigana setting", true, |settings| {
@@ -323,14 +325,12 @@ fn build_lyrics_settings(
         });
     });
 
-    romanization.set_active(settings.show_romanization);
     let romanization_shell = Rc::clone(shell);
     romanization.connect_active_notify(move |row| {
         romanization_shell.set_lyrics_setting("lyrics Romaji setting", true, |settings| {
             settings.show_romanization = row.is_active()
         });
     });
-    karaoke.set_active(settings.karaoke_mode);
     let karaoke_shell = Rc::clone(shell);
     karaoke.connect_active_notify(move |row| {
         karaoke_shell.set_lyrics_setting("lyrics karaoke setting", true, |settings| {
@@ -343,7 +343,6 @@ fn build_lyrics_settings(
     let default_accent = theme_accent.clone();
     let color_title = highlight_color.title();
     color_button.connect_clicked(move |_| {
-        let default_color = default_accent.color();
         let Some(window_shell) = color_shell.shell() else {
             return;
         };
@@ -355,8 +354,7 @@ fn build_lyrics_settings(
             .preferences
             .lyrics_highlight_color
             .as_deref()
-            .and_then(|color| gtk::gdk::RGBA::parse(color).ok())
-            .unwrap_or(default_color);
+            .and_then(|color| gtk::gdk::RGBA::parse(color).ok());
         let Some(window) = color_window.upgrade() else {
             return;
         };
@@ -368,10 +366,11 @@ fn build_lyrics_settings(
             &color_title,
             initial,
             move || default_probe.color(),
+            // The default follows the accent.
             move |color| {
                 if let Some(shell) = shell.upgrade()
                     && shell.set_lyrics_setting("lyrics highlight color", true, |settings| {
-                        settings.lyrics_highlight_color = Some(rgba_hex(&color))
+                        settings.lyrics_highlight_color = color.as_ref().map(rgba_hex)
                     })
                 {
                     appearance_changed();
@@ -384,20 +383,14 @@ fn build_lyrics_settings(
     font_titles.extend(font_families.iter().cloned());
     let font_title_refs = font_titles.iter().map(String::as_str).collect::<Vec<_>>();
     font.set_model(Some(&gtk::StringList::new(&font_title_refs)));
-    font.set_selected(
-        (if fullscreen {
-            &settings.fullscreen_lyrics_font_family
-        } else {
-            &settings.lyrics_font_family
-        })
-        .as_ref()
-        .and_then(|selected| font_families.iter().position(|family| family == selected))
-        .map_or(0, |index| index as u32 + 1),
-    );
     let font_shell = Rc::clone(shell);
     let font_appearance = Rc::clone(&appearance_changed);
     let selected_families = Rc::clone(&font_families);
+    let font_syncing = Rc::clone(&syncing);
     font.connect_selected_notify(move |row| {
+        if font_syncing.get() {
+            return;
+        }
         let family = row
             .selected()
             .checked_sub(1)
@@ -414,18 +407,21 @@ fn build_lyrics_settings(
             font_appearance();
         }
     });
-    size_adjustment.set_value(f64::from(
-        (if fullscreen {
-            settings.fullscreen_lyrics_font_size
-        } else {
-            settings.lyrics_font_size
-        })
-        .unwrap_or(19),
-    ));
+    let default_size = window_shell
+        .settings
+        .persistence
+        .player_preference_options()
+        .default_lyrics_font_size;
+    crate::widgets::scale::install_value_reset(&size, &size_adjustment, f64::from(default_size));
     let size_shell = Rc::clone(shell);
+    let size_appearance = Rc::clone(&appearance_changed);
+    let size_syncing = Rc::clone(&syncing);
     size.connect_value_changed(move |spin| {
+        if size_syncing.get() {
+            return;
+        }
         let size = spin.value().round() as u16;
-        let value = (size != 19).then_some(size);
+        let value = (size != default_size).then_some(size);
         let edit = |settings: &mut rufin_core::lyrics::UserPreferences| {
             if fullscreen {
                 settings.fullscreen_lyrics_font_size = value;
@@ -434,9 +430,97 @@ fn build_lyrics_settings(
             }
         };
         if size_shell.set_lyrics_setting("lyrics font size", false, edit) {
-            appearance_changed();
+            size_appearance();
         }
     });
+
+    // The rows show what every writer commits, a Reset among them.
+    let rows = (
+        translations.downgrade(),
+        language_row.downgrade(),
+        furigana.downgrade(),
+        romanization.downgrade(),
+        karaoke.downgrade(),
+        font.downgrade(),
+        lyrics_reset_group.downgrade(),
+    );
+    let persistence = window_shell.settings.persistence.clone();
+    window_shell
+        .settings
+        .refresh_while_mapped(&page, move |settings| {
+            let (
+                Some(translations),
+                Some(language_row),
+                Some(furigana),
+                Some(romanization),
+                Some(karaoke),
+                Some(font),
+                Some(reset_group),
+            ) = (
+                rows.0.upgrade(),
+                rows.1.upgrade(),
+                rows.2.upgrade(),
+                rows.3.upgrade(),
+                rows.4.upgrade(),
+                rows.5.upgrade(),
+                rows.6.upgrade(),
+            )
+            else {
+                return;
+            };
+            let preferences = &settings.lyrics.preferences;
+            syncing.set(true);
+            translations.set_active(preferences.prefer_translations);
+            language_row.set_selected(language_option_index(
+                translation_languages.as_ref(),
+                &preferences.preferred_translation_language,
+            ));
+            language_row.set_sensitive(preferences.prefer_translations);
+            furigana.set_active(preferences.show_furigana);
+            romanization.set_active(preferences.show_romanization);
+            karaoke.set_active(preferences.karaoke_mode);
+            let (family, size) = if fullscreen {
+                (
+                    &preferences.fullscreen_lyrics_font_family,
+                    preferences.fullscreen_lyrics_font_size,
+                )
+            } else {
+                (
+                    &preferences.lyrics_font_family,
+                    preferences.lyrics_font_size,
+                )
+            };
+            font.set_selected(
+                family
+                    .as_ref()
+                    .and_then(|selected| font_families.iter().position(|family| family == selected))
+                    .map_or(0, |index| index as u32 + 1),
+            );
+            size_adjustment.set_value(f64::from(size.unwrap_or(default_size)));
+            syncing.set(false);
+            reset_group.set_visible(
+                !persistence
+                    .load()
+                    .section_is_default(SettingsSection::LyricsDisplay),
+            );
+        });
+    let reset_shell = Rc::downgrade(shell);
+    crate::widgets::settings::connect_confirmed_reset(
+        &lyrics_reset,
+        Some(SettingsSection::LyricsDisplay),
+        move || {
+            if let Some(shell) = reset_shell.upgrade()
+                && shell.shell().is_some_and(|window_shell| {
+                    window_shell
+                        .settings
+                        .reset_section(SettingsSection::LyricsDisplay)
+                })
+            {
+                shell.render_lyrics_presentation();
+                appearance_changed();
+            }
+        },
+    );
     (lyrics_page, page)
 }
 

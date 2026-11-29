@@ -67,6 +67,10 @@ pub struct PlayerPreferenceOptions {
     /// What each visualizer slider resets to.
     pub default_visualizer_appearance: visualizer::VisualizerAppearance,
     pub default_visualizer_fps_limit: u32,
+    /// What the fullscreen background blur and box opacity sliders reset to.
+    pub default_display: super::PlayerDisplayPreferences,
+    /// The lyrics font size an unset size shows, and what its slider resets to.
+    pub default_lyrics_font_size: u16,
     pub min_auto_dj_refill_threshold: u8,
     pub max_auto_dj_refill_threshold: u8,
     pub min_auto_dj_refill_count: u8,
@@ -101,6 +105,8 @@ impl SettingsOwner {
             ebu_r128_target_marks: playback::EBU_R128_TARGET_MARKS.to_vec(),
             default_visualizer_appearance: visualizer::VisualizerAppearance::default(),
             default_visualizer_fps_limit: visualizer::VisualizerSettings::default().fps_limit,
+            default_display: super::PlayerDisplayPreferences::default(),
+            default_lyrics_font_size: lyrics::DEFAULT_LYRICS_FONT_SIZE,
             min_auto_dj_refill_threshold: playback::MIN_AUTO_DJ_REFILL_THRESHOLD,
             max_auto_dj_refill_threshold: playback::MAX_AUTO_DJ_REFILL_THRESHOLD,
             min_auto_dj_refill_count: playback::MIN_AUTO_DJ_REFILL_COUNT,
@@ -200,10 +206,6 @@ impl SettingsOwner {
             Ok(())
         })
         .map_err(Into::into)
-    }
-
-    pub fn reset_visualizer_appearance(&self) -> Result<(), SettingsError> {
-        self.set_visualizer_appearance(Default::default())
     }
 }
 

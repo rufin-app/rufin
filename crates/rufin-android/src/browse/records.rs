@@ -54,6 +54,8 @@ pub struct AndroidBrowseDisplay {
     /// their order.
     pub fields_title: String,
     pub field_choices: Vec<AndroidFieldChoice>,
+    /// Whether a Reset would change nothing; its sort stays either way.
+    pub at_defaults: bool,
 }
 
 #[derive(uniffi::Record)]

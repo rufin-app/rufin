@@ -7,8 +7,14 @@
     <property name="title" translatable="yes">Customize display</property>
     <property name="search-enabled">false</property>
     <child><object class="AdwPreferencesPage"><child>
-      <object class="AdwPreferencesGroup">
+      <object class="AdwPreferencesGroup" id="customize_group">
         <property name="title" translatable="yes">Customize</property>
+        <property name="header-suffix"><object class="GtkButton" id="customize_reset">
+          <property name="label" translatable="yes">Reset</property>
+          <property name="tooltip-text" translatable="yes">Reset to defaults</property>
+          <property name="valign">end</property>
+          <style><class name="destructive-action"/></style>
+        </object></property>
         <child>
           <object class="AdwSwitchRow" id="autoplay_first_track">
             <property name="title" translatable="yes">Start playing automatically</property>

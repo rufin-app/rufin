@@ -27,6 +27,9 @@ async function drain() {
 async function flush() { while (sending) await sending; }
 async function commit() { await flush(); await request("commit"); }
 async function operation(name, extra) { const output = view.output; await flush(); const result = await request(name, { output, ...extra }); await refreshPresets(); render(await api("/equalizer")); return result; }
+// Preamp, bass, treble and balance each show their Reset while away from 0, as GTK's entries.
+const tones = [["preamp", "Preamp"], ["bass", "Bass"], ["treble", "Treble"], ["balance", "Balance"]];
+function showResets() { for (const [id] of tones) $(`${id}-reset`).style.visibility = Number($(id).value) === 0 ? "hidden" : ""; }
 function action(fn) { return () => Promise.resolve().then(fn).catch(report); }
 // The one equalizer body sits in its dialog (Preferences), on the playback settings popover's page,
 // or in the fullscreen player as one of its views.
@@ -58,7 +61,7 @@ function render(next) {
   checked("enabled", view.enabled); checked("auto", view.profile.automatic_preamp); checked("crossfeed", view.crossfeed); checked("mono", view.mono); checked("assigned", view.assigned);
   value("preset", view.preset_id || ""); value("layout", view.profile.layout); value("preamp", view.preamp_db); value("preamp-number", view.preamp_db);
   value("bass", view.profile.bass_db); value("treble", view.profile.treble_db); value("balance", view.balance); value("cast-format", view.cast_format);
-  $("bass-value").textContent = `${number.format(view.profile.bass_db)} dB`; $("treble-value").textContent = `${number.format(view.profile.treble_db)} dB`;
+  $("bass-value").textContent = `${number.format(view.profile.bass_db)} dB`; $("treble-value").textContent = `${number.format(view.profile.treble_db)} dB`; showResets();
   $("rename").disabled = view.preset_builtin || !(view.preset_id || view.save_target); $("delete").disabled = $("rename").disabled;
   $("apply").hidden = !view.cast || !view.pending; $("cast-format").hidden = !view.cast; $("spectrum").disabled = view.cast;
   for (const input of document.querySelectorAll("#eq-body input, #eq-body select")) input.disabled = !view.available;
@@ -207,8 +210,16 @@ export function init() {
   $("mode").addEventListener("change", () => { signature = ""; render(view); });
   $("layout").addEventListener("change", action(async () => { await flush(); queue("Layout", { value: $("layout").value }); await commit(); }));
   for (const [id, type] of [["enabled", "Enabled"], ["auto", "AutomaticPreamp"], ["crossfeed", "Crossfeed"], ["mono", "Mono"]]) $(id).addEventListener("change", action(async () => { queue(type, { value: $(id).checked }); await commit(); }));
-  for (const [id, type] of [["preamp", "Preamp"], ["bass", "Bass"], ["treble", "Treble"], ["balance", "Balance"]]) { $(id).addEventListener("input", () => { queue(type, { value: Number($(id).value) }); if (id === "preamp") { $("preamp-number").value = $(id).value; checked("auto", false); } }); $(id).addEventListener("change", action(commit)); }
-  bindNumber($("preamp-number"), "Preamp", value => ({ value }), value => { $("preamp").value = value; checked("auto", false); });
+  for (const [id, type] of tones) {
+    $(id).addEventListener("input", () => { queue(type, { value: Number($(id).value) }); if (id === "preamp") { $("preamp-number").value = $(id).value; checked("auto", false); } showResets(); }); $(id).addEventListener("change", action(commit));
+    $(`${id}-reset`).addEventListener("click", action(async () => { queue(type, { value: 0 }); await commit(); }));
+  }
+  bindNumber($("preamp-number"), "Preamp", value => ({ value }), value => { $("preamp").value = value; checked("auto", false); showResets(); });
+  $("reset").addEventListener("click", action(async () => {
+    if (!confirm(`${tr("Reset to defaults?")}\n${tr("The settings in this section go back to their defaults.")}`)) return;
+    queue("Flatten", null);
+    await commit();
+  }));
   $("assigned").addEventListener("change", action(() => operation("assign", { assigned: $("assigned").checked })));
   $("cast-format").addEventListener("change", action(async () => { queue("CastFormat", { value: $("cast-format").value }); await commit(); }));
   $("response").addEventListener("change", action(async () => { await loadResponse(); draw(); })); $("spectrum").addEventListener("change", watch);
