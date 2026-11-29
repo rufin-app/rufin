@@ -616,8 +616,8 @@ class AndroidDocuments(
     }
 
     /** Whether the folder tree [outer] holds the tree [inner], as its provider tells; a provider
-     *  that cannot tell, and the media collection, hold nothing. */
-    private fun holds(outer: Uri, inner: Uri): Boolean =
+     *  that cannot tell, the media collection, and Android before 10, which has no way to ask, hold nothing. */
+    private fun holds(outer: Uri, inner: Uri): Boolean = Build.VERSION.SDK_INT >= 29 &&
         outer.authority == inner.authority && DocumentsContract.isTreeUri(outer) && DocumentsContract.isTreeUri(inner) &&
             try { DocumentsContract.isChildDocument(resolver, documentUri(outer), documentUri(inner)) }
             catch (_: UnsupportedOperationException) { false }
