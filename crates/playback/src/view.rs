@@ -103,6 +103,8 @@ pub enum StreamDelivery {
 pub struct CurrentStream {
     pub delivery: StreamDelivery,
     pub format: Option<String>,
+    /// The rate of audio in another format than the track's own.
+    pub bitrate_kbps: Option<u32>,
     pub transcoded: bool,
     pub bitstream: bool,
 }

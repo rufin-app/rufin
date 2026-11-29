@@ -22,6 +22,8 @@ pub struct ResolvedStream {
     pub local_input: bool,
     transcoded: bool,
     pub content_type: Option<String>,
+    /// The rate of audio in another format than the track's own.
+    pub bitrate_kbps: Option<u32>,
     uri: String,
     redacted_uri: String,
     trust_invalid_certificate: bool,
@@ -48,6 +50,7 @@ impl PartialEq for ResolvedStream {
             && self.download_buffer == other.download_buffer
             && self.cached == other.cached
             && self.content_type == other.content_type
+            && self.bitrate_kbps == other.bitrate_kbps
     }
 }
 
@@ -69,6 +72,7 @@ impl ResolvedStream {
             cached: false,
             resource: None,
             content_type: None,
+            bitrate_kbps: None,
         }
     }
 
@@ -87,6 +91,7 @@ impl ResolvedStream {
             cached: false,
             resource: None,
             content_type: None,
+            bitrate_kbps: None,
         }
     }
 
@@ -106,6 +111,11 @@ impl ResolvedStream {
 
     pub fn with_content_type(mut self, content_type: Option<String>) -> Self {
         self.content_type = content_type;
+        self
+    }
+
+    pub fn with_bitrate(mut self, bitrate_kbps: Option<u32>) -> Self {
+        self.bitrate_kbps = bitrate_kbps;
         self
     }
 
