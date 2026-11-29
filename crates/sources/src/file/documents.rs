@@ -164,6 +164,16 @@ pub fn document_root(uri: &str) -> SourceResult<DocumentRoot> {
     request(serde_json::json!({"op":"root", "uri":uri}))
 }
 
+/// Whether the document tree `outer` holds the tree `inner`; false when the provider cannot tell.
+pub fn document_holds(outer: &str, inner: &str) -> SourceResult<bool> {
+    #[derive(Deserialize)]
+    struct Holds {
+        holds: bool,
+    }
+    request::<Holds>(serde_json::json!({"op":"holds", "uri":outer, "inner":inner}))
+        .map(|holds| holds.holds)
+}
+
 pub fn list_documents(uri: &str, offset: u64) -> SourceResult<DocumentPage> {
     request(serde_json::json!({"op":"list", "uri":uri, "offset":offset}))
 }

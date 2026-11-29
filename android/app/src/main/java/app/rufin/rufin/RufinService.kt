@@ -259,7 +259,7 @@ class RufinService : MediaSessionService() {
                         val document = (next.settings.folder as? app.rufin.rufin.shared.rufin_core.SyncFolder.Document)?.document
                         val dropped = folder?.takeIf { it != document }
                         folder = document
-                        if (dropped != null) try { releaseSyncFolder(started, dropped) }
+                        if (dropped != null) try { releaseGrant(started, dropped) }
                         catch (error: Exception) { Log.w("Rufin", "Could not release the old sync folder", error) }
                     }
                 } finally { status.destroy(); connect.destroy() }
@@ -386,7 +386,17 @@ class RufinService : MediaSessionService() {
      *  as it does for the system's media controls after a restart. */
     internal fun screenShown() = keepRunning(keepRunning)
 
-    private fun releaseSyncFolder(started: AndroidRuntime, document: String) {
+    /** Adds the document tree [uri] to the Local source. Its grant goes when it is not added (a folder
+     *  added before holds it), and the grants of the folders it replaced go with them. */
+    suspend fun addFolder(uri: String) {
+        val started = runtime.filterNotNull().first().getOrThrow()
+        val replaced = try { started.addDocumentRoot(uri) }
+            catch (error: Exception) { runCatching { releaseGrant(started, uri) }; throw error }
+        replaced.forEach { runCatching { releaseGrant(started, it) } }
+    }
+
+    /** Gives the grant of the document tree [document] back once no setting uses it. */
+    private fun releaseGrant(started: AndroidRuntime, document: String) {
         val uri = android.net.Uri.parse(document)
         val held = contentResolver.persistedUriPermissions.firstOrNull { it.uri == uri } ?: return
         if (started.usesDocument(document)) return

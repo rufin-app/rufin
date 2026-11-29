@@ -2458,11 +2458,18 @@ impl SourceOwner {
         let configuration = self
             .configuration(&source_id)
             .ok_or_else(source_access_unavailable)?;
-        let mut roots = local_roots(&configuration)?;
+        let previous = local_roots(&configuration)?;
+        let mut roots = previous.clone();
         for path in paths {
             if !roots.contains(&path) {
-                roots.push(path);
+                place_root(&mut roots, path, |outer, inner| {
+                    Ok(path_holds(outer, inner))
+                })
+                .map_err(string_error)?;
             }
+        }
+        if roots == previous {
+            return Err(localization::tr("Already in your library"));
         }
         self.edit_configured_source(SourceSettingsChange::Local {
             source_id: source_id.clone(),
@@ -2489,27 +2496,44 @@ impl SourceOwner {
         }
     }
 
+    /// Adds document folders to the Local source and answers the folders they replaced.
     pub fn add_document_roots(
         &self,
         added: Vec<sources::DocumentRoot>,
-    ) -> Receiver<Result<(), String>> {
+    ) -> Receiver<Result<Vec<sources::DocumentRoot>, String>> {
         let (sender, receiver) = async_channel::bounded(1);
         let owner = self.clone();
         self.shared.runtime.spawn(async move {
             let result = async {
                 let source = owner.ensure_local_source().await?;
                 let previous = owner.document_roots()?;
-                let mut roots = previous.clone();
-                for mut root in added {
-                    if let Some(current) = roots.iter_mut().find(|current| current.uri == root.uri)
-                    {
-                        root.id = current.id.clone();
-                        *current = root;
-                    } else {
-                        roots.push(root);
+                let (roots, replaced, unchanged) = tokio::task::spawn_blocking(move || {
+                    let mut roots = previous.clone();
+                    let (mut replaced, mut held) = (Vec::new(), false);
+                    for mut root in added {
+                        if let Some(current) =
+                            roots.iter_mut().find(|current| current.uri == root.uri)
+                        {
+                            root.id = current.id.clone();
+                            *current = root;
+                            continue;
+                        }
+                        match place_root(&mut roots, root, |outer, inner| {
+                            sources::document_holds(&outer.uri, &inner.uri)
+                        })? {
+                            Some(gone) => replaced.extend(gone),
+                            None => held = true,
+                        }
                     }
-                }
-                let unchanged = roots == previous;
+                    let unchanged = roots == previous;
+                    if held && unchanged {
+                        return Ok(Err(localization::tr("Already in your library")));
+                    }
+                    Ok::<_, sources::SourceError>(Ok((roots, replaced, unchanged)))
+                })
+                .await
+                .map_err(string_error)?
+                .map_err(string_error)??;
                 owner
                     .edit_configured_source(SourceSettingsChange::LocalDocuments {
                         source_id: source.source_id().clone(),
@@ -2529,7 +2553,7 @@ impl SourceOwner {
                         )
                         .await?;
                 }
-                Ok(())
+                Ok(replaced)
             }
             .await;
             let _ = sender.send(result).await;
@@ -3601,6 +3625,40 @@ fn editable_source(configured: &ConfiguredSource) -> Result<EditableSource, Stri
         sources::EditableSource::Local { .. } | sources::EditableSource::Peer { .. } => {}
     }
     Ok(editable)
+}
+
+/// Puts `added` among the Local folders `roots`, so no file is listed under two of them: a
+/// folder that holds it leaves it out (None), and the folders it holds give way to it.
+fn place_root<T>(
+    roots: &mut Vec<T>,
+    added: T,
+    holds: impl Fn(&T, &T) -> sources::SourceResult<bool>,
+) -> sources::SourceResult<Option<Vec<T>>> {
+    for root in roots.iter() {
+        if holds(root, &added)? {
+            return Ok(None);
+        }
+    }
+    let mut replaced = Vec::new();
+    for root in std::mem::take(roots) {
+        if holds(&added, &root)? {
+            replaced.push(root);
+        } else {
+            roots.push(root);
+        }
+    }
+    roots.push(added);
+    Ok(Some(replaced))
+}
+
+/// Whether the folder `outer` holds the folder or file `inner`, by where they are on the host:
+/// a sandbox's document-portal folders name the host folders they stand for.
+fn path_holds(outer: &std::path::Path, inner: &std::path::Path) -> bool {
+    let host = |path: &std::path::Path| {
+        library::playlist_host_path(&std::fs::canonicalize(path).unwrap_or_else(|_| path.into()))
+    };
+    let (outer, inner) = (host(outer), host(inner));
+    outer != inner && inner.starts_with(&outer)
 }
 
 fn local_roots(configuration: &SourceConfiguration) -> Result<Vec<PathBuf>, String> {

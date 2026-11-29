@@ -116,6 +116,7 @@ class AndroidDocuments(
                     val id = hash.digest(uri.toString().toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
                     JSONObject().put("id", id).put("uri", uri.toString()).put("name", entry.getString("name"))
                 }
+                "holds" -> JSONObject().put("holds", holds(uri, Uri.parse(request.getString("inner"))))
                 "list" -> list(uri, request.optLong("offset"))
                 "child" -> JSONObject().put("entry", child(uri, request.getString("name")) ?: JSONObject.NULL)
                 "media_version" -> JSONObject().put("version",
@@ -613,6 +614,13 @@ class AndroidDocuments(
         }
         throw SecurityException("Select the containing folder to access related documents")
     }
+
+    /** Whether the folder tree [outer] holds the tree [inner], as its provider tells; a provider
+     *  that cannot tell, and the media collection, hold nothing. */
+    private fun holds(outer: Uri, inner: Uri): Boolean =
+        outer.authority == inner.authority && DocumentsContract.isTreeUri(outer) && DocumentsContract.isTreeUri(inner) &&
+            try { DocumentsContract.isChildDocument(resolver, documentUri(outer), documentUri(inner)) }
+            catch (_: UnsupportedOperationException) { false }
 
     private fun sameDocument(first: Uri, second: Uri): Boolean =
         first.authority == second.authority && DocumentsContract.isDocumentUri(context, first) &&

@@ -77,15 +77,7 @@ internal fun SourceChoices(model: RufinConnection, setup: SourceSetupConnection,
             TextButton(skip, Modifier.align(Alignment.TopEnd)) { Text(translate("Skip")) }
         } }
         item { SettingsGroup(translate("Found")) {
-            // A folder grant lists every file, so lyrics and CUE sheets beside the music are read;
-            // the media library holds audio only. The picker opens on the shared Music folder; a device
-            // without one (a TV) adds the media library.
-            SettingsRow(translate("Music on this device"), summary = translate("Choose a local music folder").takeIf { picker },
-                leading = { RufinIcon("rufin-folder-music-symbolic", null) },
-                trailing = { FilledTonalButton({
-                    if (picker) chooseFolder(DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:Music"))
-                    else setup.music(added)
-                }, enabled = !setup.working) { Text(translate("Add")) } })
+            DeviceMusicRow(setup, chooseFolder, added)
             val found = setup.found
             if (found == null) SettingsRow(translate("Search this network"),
                 summary = translate(if (welcome != null) "Servers and other Rufin devices" else "Jellyfin, Emby and Plex servers"),
@@ -237,6 +229,21 @@ private fun LibraryProgress(model: RufinConnection) {
         RufinIcon("rufin-object-select-symbolic", null, Modifier.size(18.dp), MaterialTheme.colorScheme.primary)
         Text(translate("Your library is ready"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
+}
+
+/** The device's music row. A folder grant lists every file, so lyrics, CUE sheets and folder images beside
+ *  the music are read; the media library holds audio only. The picker opens on the shared Music folder; a
+ *  device without one (a TV) adds the media library. */
+@Composable
+internal fun DeviceMusicRow(setup: SourceSetupConnection, chooseFolder: (Uri?) -> Unit, added: () -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val picker = remember(context) { context.hasDocumentPicker() }
+    SettingsRow(translate("Music on this device"), summary = translate("Choose a local music folder").takeIf { picker },
+        leading = { RufinIcon("rufin-folder-music-symbolic", null) },
+        trailing = { FilledTonalButton({
+            if (picker) chooseFolder(DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:Music"))
+            else setup.music(added)
+        }, enabled = !setup.working) { Text(translate("Add")) } })
 }
 
 /** Whether the system can pick a folder or a document to open or save: a TV answers each of those requests

@@ -124,14 +124,7 @@ internal fun SourceSetupScreen(model: RufinConnection, onClose: () -> Unit, sour
             else if (form.kind == null) SourceChoices(model, setup, welcome, Modifier.weight(1f), chooseFolder::launch, added, close)
             else if (form.kind == "local") Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
                 if (ratingSettings) SourceRatingSettings(setup)
-                SettingsGroup {
-                    SettingsRow(translate("Music"), leading = { RufinIcon("rufin-folders-symbolic", null) },
-                        trailing = { RufinIcon("rufin-go-next-symbolic", null) },
-                        modifier = Modifier.clickable(enabled = !setup.working) { setup.music(added) })
-                    if (context.hasDocumentPicker()) SettingsRow(translate("Choose folder"), leading = { RufinIcon("rufin-folders-symbolic", null) },
-                        trailing = { RufinIcon("rufin-go-next-symbolic", null) },
-                        modifier = Modifier.clickable(enabled = !setup.working) { chooseFolder.launch(null) })
-                }
+                SettingsGroup { DeviceMusicRow(setup, chooseFolder::launch, added) }
                 if (sourceId != null) SourceActions(model, sourceId, form.name, close)
             } else LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)) {

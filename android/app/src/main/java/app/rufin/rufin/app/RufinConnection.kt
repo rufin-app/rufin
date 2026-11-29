@@ -296,18 +296,15 @@ class RufinConnection(application: Application) : AndroidViewModel(application) 
 
     fun addFolder(uri: Uri, flags: Int) = runAction {
         retainGrant(uri, flags)
-        connectedService().runtime.value!!.getOrThrow().addDocumentRoot(uri.toString())
+        connectedService().addFolder(uri.toString())
     }
-
-    fun addMediaLibrary() = runAction { connectedService().addMediaLibrary() }
 
     suspend fun addMediaLibraryForSetup(): Boolean = connectedService().addMediaLibrary()
 
     suspend fun addFolderForSetup(uri: Uri) {
         getApplication<Application>().contentResolver.takePersistableUriPermission(uri,
             Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
-        val service = connectedService()
-        service.runtime.value!!.getOrThrow().addDocumentRoot(uri.toString())
+        connectedService().addFolder(uri.toString())
     }
 
     private fun retainGrant(uri: Uri, flags: Int) {

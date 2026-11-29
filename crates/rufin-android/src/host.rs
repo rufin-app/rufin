@@ -312,7 +312,8 @@ impl AndroidRuntime {
         self.products.backup.clone()
     }
 
-    pub async fn add_document_root(&self, uri: String) -> Result<(), AndroidError> {
+    /// Adds the document tree `uri` to the Local source and answers the trees it replaced.
+    pub async fn add_document_root(&self, uri: String) -> Result<Vec<String>, AndroidError> {
         let root = self
             .products
             .runtime
@@ -326,6 +327,7 @@ impl AndroidRuntime {
             .recv()
             .await
             .map_err(error)?
+            .map(|replaced| replaced.into_iter().map(|root| root.uri).collect())
             .map_err(error)
     }
 

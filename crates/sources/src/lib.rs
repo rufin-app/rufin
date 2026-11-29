@@ -311,9 +311,9 @@ pub use file::discovery::{DiscoveryHost, DiscoverySession, install_discovery_hos
 pub use file::documents::{
     DocumentEntry, DocumentHost, DocumentPage, DocumentReader, DocumentRoot, copy_document,
     create_document, create_document_directories, create_document_directory, delete_document,
-    document_identity, document_root, find_document, find_document_child, install_document_host,
-    list_documents, open_document_input, rename_document, resolve_document_relative,
-    resolve_document_stream, save_document, stat_document,
+    document_holds, document_identity, document_root, find_document, find_document_child,
+    install_document_host, list_documents, open_document_input, rename_document,
+    resolve_document_relative, resolve_document_stream, save_document, stat_document,
 };
 pub use file::documents::{
     read_document_image, read_document_prefix, read_document_track_reference,
