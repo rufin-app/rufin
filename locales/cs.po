@@ -275,11 +275,6 @@ msgid ""
 msgstr ""
 
 #, fuzzy
-#| msgid "Play Next"
-msgid "(hold to shuffle)"
-msgstr "Přehrát další"
-
-#, fuzzy
 #| msgid "All tracks"
 msgid "+1 track"
 msgstr "Všechny skladby"
@@ -2614,6 +2609,11 @@ msgid "Hold and drag to resize"
 msgstr "Podržte a přetáhněte pro změnu velikosti"
 
 #, fuzzy
+#| msgid "Play Next"
+msgid "Hold any of these to shuffle"
+msgstr "Přehrát další"
+
+#, fuzzy
 #| msgid "Drag to reorder"
 msgid "Hold to reorder"
 msgstr "Přetažením změňte pořadí"
@@ -2916,9 +2916,6 @@ msgstr "Stará verze"
 #| msgid "Legacy"
 msgid "Legal"
 msgstr "Stará verze"
-
-msgid "Less"
-msgstr ""
 
 #, fuzzy
 #| msgid "Sidebar Items"
@@ -3360,7 +3357,7 @@ msgstr ""
 
 #, fuzzy
 #| msgid "This device"
-msgid "Music on this phone"
+msgid "Music on this device"
 msgstr "Toto zařízení"
 
 #, fuzzy
@@ -3938,6 +3935,9 @@ msgid "Outline bars"
 msgstr ""
 
 msgid "Output gain"
+msgstr ""
+
+msgid "Output"
 msgstr ""
 
 #, fuzzy

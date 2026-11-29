@@ -354,9 +354,6 @@ msgid ""
 "{room} shares songs: members who have a song play it for listeners who don't"
 msgstr ""
 
-msgid "(hold to shuffle)"
-msgstr "(halten für Zufallswiedergabe)"
-
 msgid "+1 track"
 msgstr "+1 Titel"
 
@@ -2249,6 +2246,11 @@ msgstr "Verlauf"
 msgid "Hold and drag to resize"
 msgstr "Gedrückt halten und ziehen, um die Größe zu ändern"
 
+#, fuzzy
+#| msgid "(hold to shuffle)"
+msgid "Hold any of these to shuffle"
+msgstr "(halten für Zufallswiedergabe)"
+
 msgid "Hold to reorder"
 msgstr "Zum Sortieren gedrückt halten"
 
@@ -2510,9 +2512,6 @@ msgstr "Legacy"
 #| msgid "Legacy"
 msgid "Legal"
 msgstr "Legacy"
-
-msgid "Less"
-msgstr "Weniger"
 
 msgid "Library items"
 msgstr "Bibliothekselemente"
@@ -2894,7 +2893,9 @@ msgstr "Musikordner"
 msgid "Music folders on the Rufin machine"
 msgstr "Musikordner auf dem Rufin-Rechner"
 
-msgid "Music on this phone"
+#, fuzzy
+#| msgid "Music on this phone"
+msgid "Music on this device"
 msgstr "Musik auf diesem Smartphone"
 
 msgid "Music"
@@ -3370,6 +3371,11 @@ msgid "Outline bars"
 msgstr "Umriss-Balken"
 
 msgid "Output gain"
+msgstr "Ausgangsverstärkung"
+
+#, fuzzy
+#| msgid "Output gain"
+msgid "Output"
 msgstr "Ausgangsverstärkung"
 
 msgid "Override server recommendations"
@@ -5704,6 +5710,9 @@ msgstr "Die Option für automatische Updates von {app_name} ist ungültig."
 msgctxt "Windows installer"
 msgid "Welcome to Rufin Setup"
 msgstr "Willkommen beim Rufin-Setup"
+
+#~ msgid "Less"
+#~ msgstr "Weniger"
 
 #~ msgid "While your library loads"
 #~ msgstr "Während deine Bibliothek geladen wird"

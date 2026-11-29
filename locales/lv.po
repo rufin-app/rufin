@@ -314,11 +314,6 @@ msgid ""
 msgstr ""
 
 #, fuzzy
-#| msgid "Play Next (shuffled)"
-msgid "(hold to shuffle)"
-msgstr "Atskaņot nākamo (jauktā secībā)"
-
-#, fuzzy
 #| msgid "All tracks"
 msgid "+1 track"
 msgstr "Visas dziesmas"
@@ -2556,6 +2551,11 @@ msgid "Hold and drag to resize"
 msgstr "Turiet un velciet, lai mainītu izmēru"
 
 #, fuzzy
+#| msgid "Play Next (shuffled)"
+msgid "Hold any of these to shuffle"
+msgstr "Atskaņot nākamo (jauktā secībā)"
+
+#, fuzzy
 #| msgid "Drag to reorder"
 msgid "Hold to reorder"
 msgstr "Pārvelciet, lai mainītu secību"
@@ -2857,9 +2857,6 @@ msgstr "Vecā versija"
 #| msgid "Legacy"
 msgid "Legal"
 msgstr "Vecā versija"
-
-msgid "Less"
-msgstr ""
 
 #, fuzzy
 #| msgid "Sidebar Items"
@@ -3290,7 +3287,7 @@ msgstr "Mūzikas mapes Rufin ierīcē"
 
 #, fuzzy
 #| msgid "On this device"
-msgid "Music on this phone"
+msgid "Music on this device"
 msgstr "Šajā ierīcē"
 
 #, fuzzy
@@ -3832,6 +3829,9 @@ msgid "Outline bars"
 msgstr "Kontūru joslas"
 
 msgid "Output gain"
+msgstr ""
+
+msgid "Output"
 msgstr ""
 
 #, fuzzy

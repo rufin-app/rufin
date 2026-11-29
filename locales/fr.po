@@ -7,7 +7,7 @@ msgstr ""
 "Project-Id-Version: Rufin\n"
 "Report-Msgid-Bugs-To: https://github.com/rufin-app/rufin/issues\n"
 "POT-Creation-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"PO-Revision-Date: 2026-11-28 15:55+0000\n"
+"PO-Revision-Date: 2026-11-29 15:25+0000\n"
 "Last-Translator: Arnaud Constantin <ahc@users.noreply.hosted.weblate.org>\n"
 "Language-Team: French <https://hosted.weblate.org/projects/rufin/app/fr/>\n"
 "Language: fr\n"
@@ -28,10 +28,13 @@ msgid ""
 "A relay helps your devices and rooms reach each other when they cannot "
 "connect directly."
 msgstr ""
+"Un relais aide vos appareils et vos salons à se joindre lorsqu’ils ne "
+"peuvent pas se connecter directement."
 
 msgid ""
 "A relay locked with a token takes it at the end of its address: ?token=..."
 msgstr ""
+"Un relais protégé par un jeton le reçoit à la fin de son adresse : ?token=..."
 
 msgid ""
 "Approving gives this device access to your profile and saved source logins."
@@ -126,6 +129,8 @@ msgstr ""
 msgid ""
 "Music never passes through a public relay. A relay of your own may carry it."
 msgstr ""
+"La musique ne transite jamais par un relais public. Un relais qui vous "
+"appartient peut la transporter."
 
 msgid "No results ¯\\_(°╭╮°)_/¯"
 msgstr "Pas de résultat ¯\\_(°╭╮°)_/¯"
@@ -255,6 +260,8 @@ msgstr ""
 msgid ""
 "Run by the Iroh project. They see who connects to whom, never what is sent."
 msgstr ""
+"Géré par le projet Iroh. Il voit qui se connecte à qui, jamais ce qui est "
+"envoyé."
 
 msgid ""
 "Some changes were saved. Close this editor and reopen it to review the "
@@ -325,6 +332,8 @@ msgid ""
 "Through public relays, which help devices find each other. They see who "
 "connects to whom, never what is sent."
 msgstr ""
+"Via des relais publics, qui aident les appareils à se trouver. Ils voient "
+"qui se connecte à qui, jamais ce qui est envoyé."
 
 msgid ""
 "Track evens out every song, while Album preserves the intended differences "
@@ -349,9 +358,8 @@ msgstr ""
 msgid ""
 "{room} shares songs: members who have a song play it for listeners who don't"
 msgstr ""
-
-msgid "(hold to shuffle)"
-msgstr "(maintenir pour mélanger)"
+"{room} partage des morceaux : les membres qui possèdent un morceau le lisent "
+"pour les auditeurs qui ne l’ont pas"
 
 msgid "+1 track"
 msgstr "+1 morceau"
@@ -397,6 +405,7 @@ msgstr "6 heures"
 
 msgid "A device on another network needs a relay and an invitation"
 msgstr ""
+"Un appareil sur un autre réseau a besoin d’un relais et d’une invitation"
 
 msgid "A new update is available, restart to apply"
 msgstr "Une nouvelle mise à jour est disponible, redémarrer pour l'appliquer"
@@ -416,10 +425,8 @@ msgstr "Clé API"
 msgid "About Rufin"
 msgstr "À propos de Rufin"
 
-#, fuzzy
-#| msgid "Use a public relay"
 msgid "About the public relays"
-msgstr "Utiliser un relais public"
+msgstr "À propos des relais publics"
 
 msgid "Absolute"
 msgstr "Absolu"
@@ -529,10 +536,8 @@ msgstr "Ajouter des morceaux lorsqu’il en reste moins que ce nombre"
 msgid "Add"
 msgstr "Ajouter"
 
-#, fuzzy
-#| msgid "Find in {name}"
 msgid "Added by {name}"
-msgstr "Rechercher dans {name}"
+msgstr "Ajouté par {name}"
 
 msgid "Added to"
 msgstr "Ajouté à"
@@ -624,13 +629,11 @@ msgstr "Anonyme"
 msgid "Any"
 msgstr "Tout"
 
-#, fuzzy
-#| msgid "here"
 msgid "Anywhere"
-msgstr "ici"
+msgstr "N’importe où"
 
 msgid "Anywhere, through your own relay"
-msgstr ""
+msgstr "N’importe où, via votre propre relais"
 
 msgid "App icon"
 msgstr "Icône d'application"
@@ -776,7 +779,7 @@ msgid "BPM"
 msgstr "BPM"
 
 msgid "Back in the room"
-msgstr ""
+msgstr "De retour dans le salon"
 
 msgid "Back"
 msgstr "Retour"
@@ -842,7 +845,7 @@ msgid "Behavior"
 msgstr "Comportement"
 
 msgid "Beside the cover"
-msgstr ""
+msgstr "À côté de la pochette"
 
 msgid "Bit depth"
 msgstr "Résolution en bits"
@@ -1125,10 +1128,8 @@ msgstr "Colonnes"
 msgid "Combine lyrics and visualizer"
 msgstr "Combiner les paroles et le visualiseur"
 
-#, fuzzy
-#| msgid "Custom bands"
 msgid "Commands"
-msgstr "Bandes personnalisées"
+msgstr "Commandes"
 
 msgid "Comment text"
 msgstr "Texte de commentaire"
@@ -1237,6 +1238,7 @@ msgstr "Continuer depuis {device}"
 
 msgid "Continue where another device left off, or control what it plays"
 msgstr ""
+"Reprenez là où un autre appareil s’est arrêté, ou contrôlez ce qu’il lit"
 
 msgid "Continue"
 msgstr "Continuer"
@@ -1251,7 +1253,7 @@ msgid "Controller"
 msgstr "Contrôleur"
 
 msgid "Copied"
-msgstr ""
+msgstr "Copié"
 
 msgid "Copy access token"
 msgstr "Copier le jeton d’accès"
@@ -1259,8 +1261,6 @@ msgstr "Copier le jeton d’accès"
 msgid "Copy invitation"
 msgstr "Copier l’invitation"
 
-#, fuzzy
-#| msgid "Copy invitation"
 msgid "Copy invite"
 msgstr "Copier l’invitation"
 
@@ -1360,10 +1360,8 @@ msgstr "Créer une playlist"
 msgid "Create playlist"
 msgstr "Créer une playlist"
 
-#, fuzzy
-#| msgid "Create"
 msgid "Create room"
-msgstr "Créer"
+msgstr "Créer un salon"
 
 msgid "Create"
 msgstr "Créer"
@@ -1796,12 +1794,10 @@ msgid "End of this track"
 msgstr "Fin de ce morceau"
 
 msgid "End room"
-msgstr ""
+msgstr "Terminer le salon"
 
-#, fuzzy
-#| msgid "Edit theme"
 msgid "End the room?"
-msgstr "Modifier le thème"
+msgstr "Terminer le salon ?"
 
 msgid "Ends around {time}"
 msgstr "Se termine vers {time}"
@@ -1851,7 +1847,7 @@ msgid "Every track of your favorite artists"
 msgstr "Tous les morceaux de vos artistes préférés"
 
 msgid "Everyone stops listening together"
-msgstr ""
+msgstr "Tout le monde cesse d’écouter en même temps"
 
 msgid "Everything, including new tracks"
 msgstr "Tout, y compris les nouveaux morceaux"
@@ -2238,6 +2234,9 @@ msgstr "Historique"
 msgid "Hold and drag to resize"
 msgstr "Maintenez et faites glisser pour redimensionner"
 
+msgid "Hold any of these to shuffle"
+msgstr "Maintenez l’un d’eux pour mélanger"
+
 msgid "Hold to reorder"
 msgstr "Maintenir pour réorganiser"
 
@@ -2254,7 +2253,7 @@ msgid "Homepage"
 msgstr "Page d’accueil"
 
 msgid "Host"
-msgstr ""
+msgstr "Hôte"
 
 msgid "Hour"
 msgstr "Heure"
@@ -2329,10 +2328,8 @@ msgstr "Instrumental"
 msgid "Integrations"
 msgstr "Intégrations"
 
-#, fuzzy
-#| msgid "Invite"
 msgid "Invite link"
-msgstr "Inviter"
+msgstr "Lien d’invitation"
 
 msgid "Invite"
 msgstr "Inviter"
@@ -2361,10 +2358,8 @@ msgstr "Dictionnaire japonais"
 msgid "Jellyfin"
 msgstr "Jellyfin"
 
-#, fuzzy
-#| msgid "Join profile"
 msgid "Join a room"
-msgstr "Rejoindre le profil"
+msgstr "Rejoindre un salon"
 
 msgid "Join profile"
 msgstr "Rejoindre le profil"
@@ -2373,7 +2368,7 @@ msgid "Join to copy its sources and sign-ins"
 msgstr "Rejoindre pour copier ses sources et ses connexions"
 
 msgid "Join {room}?"
-msgstr ""
+msgstr "Rejoindre {room} ?"
 
 msgid "Join"
 msgstr "Rejoindre"
@@ -2405,7 +2400,7 @@ msgid "Keep running in the background"
 msgstr "Continuer à fonctionner en arrière-plan"
 
 msgid "Keeps your devices in sync"
-msgstr ""
+msgstr "Garde vos appareils synchronisés"
 
 msgid "Keyboard Shortcuts"
 msgstr "Raccourcis clavier"
@@ -2465,14 +2460,14 @@ msgid "Leave out tracks rated two stars or lower"
 msgstr "Exclure les morceaux notés deux étoiles ou moins"
 
 msgid "Leave room"
-msgstr ""
+msgstr "Quitter le salon"
 
 msgid "Leave the password empty to keep the saved credential"
 msgstr ""
 "Laissez le mot de passe vide pour conserver les identifiants enregistrés"
 
 msgid "Leave this room first"
-msgstr ""
+msgstr "Quittez d’abord ce salon"
 
 msgid "Left sidebar"
 msgstr "Barre latérale gauche"
@@ -2491,9 +2486,6 @@ msgstr "Hérité"
 
 msgid "Legal"
 msgstr "Mentions légales"
-
-msgid "Less"
-msgstr "Moins"
 
 msgid "Library items"
 msgstr "Éléments de la bibliothèque"
@@ -2534,10 +2526,8 @@ msgstr "API ListenBrainz"
 msgid "ListenBrainz or Audioscrobbler API"
 msgstr "API ListenBrainz ou Audioscrobbler"
 
-#, fuzzy
-#| msgid "Listening"
 msgid "Listener"
-msgstr "Écoute"
+msgstr "Auditeur"
 
 msgid "Listening overview"
 msgstr "Aperçu de l'écoute"
@@ -2648,10 +2638,8 @@ msgstr "Recherche"
 msgid "Lookups"
 msgstr "Recherches"
 
-#, fuzzy
-#| msgid "Connection lost. Reconnecting..."
 msgid "Lost the room. Reconnecting..."
-msgstr "Connexion perdue. Reconnexion..."
+msgstr "Connexion au salon perdue. Reconnexion..."
 
 msgid "Loudness normalization"
 msgstr "Normalisation du volume sonore"
@@ -2659,15 +2647,11 @@ msgstr "Normalisation du volume sonore"
 msgid "Low shelf"
 msgstr "Filtre en plateau bas"
 
-#, fuzzy
-#| msgid "Expand lyrics and visualizer"
 msgid "Lyrics and visualizer under the cover"
-msgstr "Développer les paroles et le visualiseur"
+msgstr "Paroles et visualiseur sous la pochette"
 
-#, fuzzy
-#| msgid "Expand lyrics and visualizer"
 msgid "Lyrics and visualizer"
-msgstr "Développer les paroles et le visualiseur"
+msgstr "Paroles et visualiseur"
 
 msgid "Lyrics background opacity"
 msgstr "Opacité de l’arrière-plan des paroles"
@@ -2736,6 +2720,8 @@ msgstr "Mai {year}"
 
 msgid "Members who have a song play it for listeners who don't"
 msgstr ""
+"Les membres qui possèdent un morceau le lisent pour les auditeurs qui ne "
+"l’ont pas"
 
 msgid "Menu"
 msgstr "Menu"
@@ -2856,7 +2842,7 @@ msgid "Move up"
 msgstr "Déplacer vers le haut"
 
 msgid "Moves playback between them"
-msgstr ""
+msgstr "Transfère la lecture de l’un à l’autre"
 
 msgid "Multi-selection"
 msgstr "Multisélection"
@@ -2876,8 +2862,8 @@ msgstr "Dossier musique"
 msgid "Music folders on the Rufin machine"
 msgstr "Dossiers de musique sur la machine Rufin"
 
-msgid "Music on this phone"
-msgstr "Musique sur ce téléphone"
+msgid "Music on this device"
+msgstr "Musique sur cet appareil"
 
 msgid "Music"
 msgstr "Musique"
@@ -2975,7 +2961,7 @@ msgid "New Playlist"
 msgstr "Nouvelle playlist"
 
 msgid "New Rufin releases from GitHub"
-msgstr ""
+msgstr "Nouvelles versions de Rufin sur GitHub"
 
 msgid "New Smart Playlist"
 msgstr "Nouvelle playlist intelligente"
@@ -3125,7 +3111,7 @@ msgid "No"
 msgstr "Non"
 
 msgid "Nobody in the room can send this song"
-msgstr ""
+msgstr "Personne dans le salon ne peut envoyer ce morceau"
 
 msgid "None"
 msgstr "Aucun"
@@ -3134,18 +3120,16 @@ msgid "Normalization scope"
 msgstr "Portée de la normalisation"
 
 msgid "Not available while listening together"
-msgstr ""
+msgstr "Indisponible pendant l’écoute partagée"
 
 msgid "Not connected"
 msgstr "Non connecté"
 
-#, fuzzy
-#| msgid "While your library loads"
 msgid "Not in your library"
-msgstr "Pendant le chargement de votre bibliothèque"
+msgstr "Absent de votre bibliothèque"
 
 msgid "Not in your library. Sitting this one out."
-msgstr ""
+msgstr "Absent de votre bibliothèque. Vous passez votre tour."
 
 msgid "Not needed for most servers"
 msgstr "Pas nécessaire pour la plupart des serveurs"
@@ -3213,10 +3197,8 @@ msgstr "Hors ligne"
 msgid "On repeat"
 msgstr "En boucle"
 
-#, fuzzy
-#| msgid "Search this network"
 msgid "On this network only"
-msgstr "Recherche sur ce réseau"
+msgstr "Sur ce réseau uniquement"
 
 msgid "On"
 msgstr "On"
@@ -3245,7 +3227,7 @@ msgid "Only fill missing information"
 msgstr "Ne renseignez que les informations manquantes"
 
 msgid "Only the host turns Auto DJ on or off"
-msgstr ""
+msgstr "Seul l’hôte active ou désactive Auto DJ"
 
 msgid "Opacity (%)"
 msgstr "Opacité (%)"
@@ -3353,6 +3335,9 @@ msgstr "Barres de contour"
 
 msgid "Output gain"
 msgstr "Gain de sortie"
+
+msgid "Output"
+msgstr "Sortie"
 
 msgid "Override server recommendations"
 msgstr "Ignorer les recommandations du serveur"
@@ -3541,7 +3526,7 @@ msgid "Plays from"
 msgstr "Lecture depuis"
 
 msgid "Plays this device's music on the others"
-msgstr ""
+msgstr "Lit la musique de cet appareil sur les autres"
 
 msgid "Plays"
 msgstr "Lectures"
@@ -3623,10 +3608,8 @@ msgstr "Précédent"
 msgid "Privacy & Security"
 msgstr "Confidentialité et sécurité"
 
-#, fuzzy
-#| msgid "Privacy & Security"
 msgid "Privacy policy"
-msgstr "Confidentialité et sécurité"
+msgstr "Politique de confidentialité"
 
 msgid "Private mode is off"
 msgstr "Le mode privé est désactivé"
@@ -3655,10 +3638,8 @@ msgstr "Fournisseurs"
 msgid "Proxy casting through Rufin"
 msgstr "Relayer la diffusion via Rufin"
 
-#, fuzzy
-#| msgid "Use a public relay"
 msgid "Public relays"
-msgstr "Utiliser un relais public"
+msgstr "Relais publics"
 
 msgid "Public"
 msgstr "Public"
@@ -3879,10 +3860,8 @@ msgstr "Retirer des éléments enregistrés"
 msgid "Remove from folder"
 msgstr "Retirer du dossier"
 
-#, fuzzy
-#| msgid "Removed from"
 msgid "Remove from room"
-msgstr "Supprimé de"
+msgstr "Retirer du salon"
 
 msgid "Remove group"
 msgstr "Supprimer le groupe"
@@ -4018,10 +3997,10 @@ msgid "Romaji"
 msgstr "Romaji"
 
 msgid "Room"
-msgstr ""
+msgstr "Salon"
 
 msgid "Rooms"
-msgstr ""
+msgstr "Salons"
 
 msgid "Rounded bars"
 msgstr "Barres arrondies"
@@ -4060,7 +4039,7 @@ msgid "Rule actions"
 msgstr "Actions des règles"
 
 msgid "Run"
-msgstr ""
+msgstr "Exécuter"
 
 msgid "Running in the background"
 msgstr "Exécution en arrière-plan"
@@ -4168,10 +4147,8 @@ msgstr "Rechercher les paroles"
 msgid "Search MusicBrainz"
 msgstr "Rechercher sur MusicBrainz"
 
-#, fuzzy
-#| msgid "Search stations"
 msgid "Search and commands"
-msgstr "Rechercher des stations"
+msgstr "Recherche et commandes"
 
 msgid "Search artwork"
 msgstr "Rechercher l’illustration"
@@ -4182,10 +4159,8 @@ msgstr "Rechercher par AcoustID"
 msgid "Search current folder"
 msgstr "Rechercher dans le dossier actuel"
 
-#, fuzzy
-#| msgid "No results for \"{query}\""
 msgid "Search for \"{query}\""
-msgstr "Aucun résultat pour « {query} »"
+msgstr "Rechercher « {query} »"
 
 msgid "Search genres"
 msgstr "Rechercher des genres"
@@ -4384,15 +4359,11 @@ msgstr "Paramètres"
 msgid "Shadow"
 msgstr "Ombre"
 
-#, fuzzy
-#| msgid "Shared file size"
 msgid "Share invite"
-msgstr "Taille du fichier partagé"
+msgstr "Partager l’invitation"
 
-#, fuzzy
-#| msgid "Share"
 msgid "Share songs"
-msgstr "Partager"
+msgstr "Partager les morceaux"
 
 msgid "Share"
 msgstr "Partager"
@@ -4403,10 +4374,8 @@ msgstr "Taille du fichier partagé"
 msgid "Shared secret"
 msgstr "Secret partagé"
 
-#, fuzzy
-#| msgid "Search queue"
 msgid "Shares your queue"
-msgstr "Rechercher dans la file d’attente"
+msgstr "Partage votre file d’attente"
 
 msgid "Show Rufin in headline"
 msgstr "Afficher Rufin dans l’en-tête"
@@ -4549,10 +4518,8 @@ msgstr "Single"
 msgid "Singles"
 msgstr "Singles"
 
-#, fuzzy
-#| msgid "Settings and sources"
 msgid "Sitting this one out"
-msgstr "Paramètres et sources"
+msgstr "Vous passez votre tour"
 
 msgid "Size in gigabytes"
 msgstr "Taille en gigaoctets"
@@ -4659,7 +4626,7 @@ msgid "Sources"
 msgstr "Sources"
 
 msgid "Sources, sign-ins, playlists, favorites, history and preferences"
-msgstr ""
+msgstr "Sources, connexions, playlists, favoris, historique et préférences"
 
 msgid "Spacing"
 msgstr "Espacement"
@@ -4722,7 +4689,7 @@ msgid "Stereo"
 msgstr "Stéréo"
 
 msgid "Stop casting to listen together"
-msgstr ""
+msgstr "Arrêtez la diffusion pour écouter ensemble"
 
 msgid "Stop"
 msgstr "Arrêter"
@@ -4854,21 +4821,19 @@ msgstr ""
 "irréversible."
 
 msgid "The room ended"
-msgstr ""
+msgstr "Le salon est terminé"
 
 msgid "The room is full"
-msgstr ""
+msgstr "Le salon est complet"
 
 msgid "The room is not playing this song"
-msgstr ""
+msgstr "Le salon ne lit pas ce morceau"
 
-#, fuzzy
-#| msgid "Server is unreachable"
 msgid "The room is unreachable"
-msgstr "Le serveur est inaccessible"
+msgstr "Le salon est injoignable"
 
 msgid "The same Wi-Fi or wired network"
-msgstr ""
+msgstr "Le même réseau Wi-Fi ou filaire"
 
 msgid "The sheet a long press opens. Tap an entry to show or hide it."
 msgstr ""
@@ -4896,15 +4861,11 @@ msgstr "Cet appareil a été retiré du profil"
 msgid "This device"
 msgstr "Cet appareil"
 
-#, fuzzy
-#| msgid "Item is no longer available"
 msgid "This invite is no longer valid"
-msgstr "L’élément n’est plus disponible"
+msgstr "Cette invitation n’est plus valide"
 
-#, fuzzy
-#| msgid "This isn't available"
 msgid "This is not a room invite"
-msgstr "Ce n'est pas disponible"
+msgstr "Ce n’est pas une invitation à un salon"
 
 msgid "This is owned by {source} and synced to it."
 msgstr "Cet élément appartient à {source} et est synchronisé avec elle."
@@ -4918,29 +4879,24 @@ msgstr "Cet élément n’a pas de lien à partager"
 msgid "This playlist only accepts {source} tracks"
 msgstr "Cette playlist n’accepte que les morceaux de {source}"
 
-#, fuzzy
-#| msgid "This item has no link to share"
 msgid "This room does not share songs"
-msgstr "Cet élément n’a pas de lien à partager"
+msgstr "Ce salon ne partage pas de morceaux"
 
-#, fuzzy
-#| msgid "The connection no longer exists"
 msgid "This room no longer shares songs"
-msgstr "La connexion n'existe plus"
+msgstr "Ce salon ne partage plus de morceaux"
 
 msgid "This room shares songs with listeners who don't have them"
-msgstr ""
+msgstr "Ce salon partage des morceaux avec les auditeurs qui ne les ont pas"
 
 msgid "This room uses another version of Rufin. Please update Rufin."
 msgstr ""
+"Ce salon utilise une autre version de Rufin. Veuillez mettre à jour Rufin."
 
 msgid "This room uses no relay"
-msgstr ""
+msgstr "Ce salon n’utilise aucun relais"
 
-#, fuzzy
-#| msgid "Playing on this device"
 msgid "This song is not on this device"
-msgstr "Lecture sur cet appareil"
+msgstr "Ce morceau n’est pas sur cet appareil"
 
 msgid "This source cannot edit this field"
 msgstr "Cette source ne peut pas modifier ce champ"
@@ -4951,15 +4907,11 @@ msgstr "À la même époque l’an dernier"
 msgid "This will remove all configured state. Do you want to continue?"
 msgstr "Cela supprimera la configuration enregistrée. Voulez-vous continuer ?"
 
-#, fuzzy
-#| msgid "Use a public relay"
 msgid "Through public relays"
-msgstr "Utiliser un relais public"
+msgstr "Via des relais publics"
 
-#, fuzzy
-#| msgid "Iroh relay"
 msgid "Through {relay}"
-msgstr "Relais Iroh"
+msgstr "Via {relay}"
 
 msgid "Thursday"
 msgstr "Jeudi"
@@ -5105,7 +5057,7 @@ msgid "Unavailable"
 msgstr "Indisponible"
 
 msgid "Under the cover"
-msgstr ""
+msgstr "Sous la pochette"
 
 msgid "Undo"
 msgstr "Annuler"
@@ -5187,7 +5139,7 @@ msgid "Use existing"
 msgstr "Utiliser les éléments existants"
 
 msgid "Use for my rooms"
-msgstr ""
+msgstr "Utiliser pour mes salons"
 
 msgid "Use for this output"
 msgstr "Utiliser pour cette sortie"
@@ -5312,10 +5264,8 @@ msgstr "Bienvenue dans Rufin"
 msgid "What Auto DJ and radio pick"
 msgstr "Ce que choisissent Auto DJ et la radio"
 
-#, fuzzy
-#| msgid "Nearby devices"
 msgid "Where are your devices?"
-msgstr "Appareils à proximité"
+msgstr "Où sont vos appareils ?"
 
 msgid "Wide"
 msgstr "Étendu"
@@ -5360,13 +5310,13 @@ msgid "Yes"
 msgstr "Oui"
 
 msgid "You have {have} of {songs} songs"
-msgstr ""
+msgstr "Vous avez {have} morceaux sur {songs}"
 
 msgid "You need to configure a local address"
 msgstr "Vous devez configurer une adresse locale"
 
 msgid "You"
-msgstr ""
+msgstr "Vous"
 
 msgid "Your library is ready"
 msgstr "Votre bibliothèque est prête"
@@ -5374,23 +5324,17 @@ msgstr "Votre bibliothèque est prête"
 msgid "Your music belongs here"
 msgstr "Votre musique a sa place ici"
 
-#, fuzzy
-#| msgid "Your music belongs here"
 msgid "Your music keeps playing"
-msgstr "Votre musique a sa place ici"
+msgstr "Votre musique continue d’être lue"
 
-#, fuzzy
-#| msgid "Sort name"
 msgid "Your name"
-msgstr "Nom de tri"
+msgstr "Votre nom"
 
 msgid "Your own API key"
 msgstr "Votre propre clé API"
 
-#, fuzzy
-#| msgid "Your own API key"
 msgid "Your own relay"
-msgstr "Votre propre clé API"
+msgstr "Votre propre relais"
 
 msgid "Your queue is empty."
 msgstr "Votre file d’attente est vide."
@@ -5523,11 +5467,8 @@ msgid_plural "{count} listens were already in Rufin."
 msgstr[0] "{count} écoute était déjà dans Rufin."
 msgstr[1] "{count} écoutes étaient déjà dans Rufin."
 
-#, fuzzy
-#| msgid "Imported {count} listen."
-#| msgid_plural "Imported {count} listens."
 msgid "{count} listening"
-msgstr "Importé {count} écoute."
+msgstr "{count} à l’écoute"
 
 msgid "{count} month ago"
 msgid_plural "{count} months ago"
@@ -5535,7 +5476,7 @@ msgstr[0] "il y a {count} mois"
 msgstr[1] "il y a {count} mois"
 
 msgid "{count} of {members} can play this"
-msgstr ""
+msgstr "{count} sur {members} peuvent lire ce morceau"
 
 msgid "{count} play"
 msgid_plural "{count} plays"
@@ -5579,18 +5520,16 @@ msgid "{minutes} min"
 msgstr "{minutes} min"
 
 msgid "{name} added {count} songs"
-msgstr ""
+msgstr "{name} a ajouté {count} morceaux"
 
 msgid "{name} added {title}"
-msgstr ""
+msgstr "{name} a ajouté {title}"
 
-#, fuzzy
-#| msgid "Select {title}"
 msgid "{name} played {title}"
-msgstr "Sélectionnez {title}"
+msgstr "{name} a lu {title}"
 
 msgid "{name}'s room"
-msgstr ""
+msgstr "Salon de {name}"
 
 msgid "{stage} ({completed} of {total}, {cached} cached)"
 msgstr "{stage} ({completed} sur {total}, {cached} en cache)"
@@ -5688,6 +5627,9 @@ msgstr "L'option de mise à jour automatique de {app_name} est invalide."
 msgctxt "Windows installer"
 msgid "Welcome to Rufin Setup"
 msgstr "Bienvenue dans l’installation de Rufin"
+
+#~ msgid "Less"
+#~ msgstr "Moins"
 
 #~ msgid "While your library loads"
 #~ msgstr "Pendant le chargement de votre bibliothèque"

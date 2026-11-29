@@ -340,9 +340,6 @@ msgid ""
 "{room} shares songs: members who have a song play it for listeners who don't"
 msgstr ""
 
-msgid "(hold to shuffle)"
-msgstr "(удерживайте, чтобы перемешать)"
-
 msgid "+1 track"
 msgstr "+1 трек"
 
@@ -2304,6 +2301,11 @@ msgstr "История"
 msgid "Hold and drag to resize"
 msgstr "Удерживайте и перетаскивайте для изменения размера"
 
+#, fuzzy
+#| msgid "(hold to shuffle)"
+msgid "Hold any of these to shuffle"
+msgstr "(удерживайте, чтобы перемешать)"
+
 msgid "Hold to reorder"
 msgstr "Удерживайте, чтобы изменить порядок"
 
@@ -2583,9 +2585,6 @@ msgstr "Устаревшая версия"
 #| msgid "Legacy"
 msgid "Legal"
 msgstr "Устаревшая версия"
-
-msgid "Less"
-msgstr "Меньше"
 
 #, fuzzy
 #| msgid "Library Items"
@@ -2990,7 +2989,9 @@ msgstr "Папка с музыкой"
 msgid "Music folders on the Rufin machine"
 msgstr "Папки с музыкой на устройстве с Rufin"
 
-msgid "Music on this phone"
+#, fuzzy
+#| msgid "Music on this phone"
+msgid "Music on this device"
 msgstr "Музыка на этом телефоне"
 
 msgid "Music"
@@ -3482,6 +3483,11 @@ msgid "Outline bars"
 msgstr "Обводка полос"
 
 msgid "Output gain"
+msgstr "Выходное усиление"
+
+#, fuzzy
+#| msgid "Output gain"
+msgid "Output"
 msgstr "Выходное усиление"
 
 #, fuzzy
@@ -5971,6 +5977,9 @@ msgstr "Параметр автоматического обновления {ap
 msgctxt "Windows installer"
 msgid "Welcome to Rufin Setup"
 msgstr "Добро пожаловать в программу установки Rufin"
+
+#~ msgid "Less"
+#~ msgstr "Меньше"
 
 #~ msgid "While your library loads"
 #~ msgstr "Пока ваша библиотека загружается"

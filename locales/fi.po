@@ -269,11 +269,6 @@ msgid ""
 "{room} shares songs: members who have a song play it for listeners who don't"
 msgstr ""
 
-#, fuzzy
-#| msgid "Play Next"
-msgid "(hold to shuffle)"
-msgstr "Toista seuraava"
-
 msgid "+1 track"
 msgstr "+1 kappale"
 
@@ -2279,6 +2274,11 @@ msgid "Hold and drag to resize"
 msgstr ""
 
 #, fuzzy
+#| msgid "Play Next"
+msgid "Hold any of these to shuffle"
+msgstr "Toista seuraava"
+
+#, fuzzy
 #| msgid "Drag to reorder"
 msgid "Hold to reorder"
 msgstr "Vedä järjestääksesi uudelleen"
@@ -2565,9 +2565,6 @@ msgid "Legacy"
 msgstr ""
 
 msgid "Legal"
-msgstr ""
-
-msgid "Less"
 msgstr ""
 
 #, fuzzy
@@ -2977,7 +2974,9 @@ msgstr "Musiikkikansio"
 msgid "Music folders on the Rufin machine"
 msgstr "Musiikkikansiot Rufin-laitteella"
 
-msgid "Music on this phone"
+#, fuzzy
+#| msgid "Music on this phone"
+msgid "Music on this device"
 msgstr "Musiikki tällä puhelimella"
 
 msgid "Music"
@@ -3483,6 +3482,9 @@ msgid "Outline bars"
 msgstr ""
 
 msgid "Output gain"
+msgstr ""
+
+msgid "Output"
 msgstr ""
 
 #, fuzzy

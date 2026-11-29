@@ -7,8 +7,8 @@ msgstr ""
 "Project-Id-Version: Rufin\n"
 "Report-Msgid-Bugs-To: https://github.com/rufin-app/rufin/issues\n"
 "POT-Creation-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"PO-Revision-Date: 2026-11-16 14:05+0000\n"
-"Last-Translator: Kariga <karigaa@users.noreply.hosted.weblate.org>\n"
+"PO-Revision-Date: 2026-11-29 10:14+0000\n"
+"Last-Translator: Cyb3rR4bb1t <cyb3rr4bb1t@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Polish <https://hosted.weblate.org/projects/rufin/app/pl/>\n"
 "Language: pl\n"
 "MIME-Version: 1.0\n"
@@ -77,13 +77,15 @@ msgid ""
 "Downloads from this source will be removed, and automatic rules will be "
 "turned off"
 msgstr ""
-"Pobrane pliki z tego źródła zostaną usunięte, a reguły automatyczne "
-"wyłączone."
+"Pobrane pliki z tego źródła zostaną usunięte, a reguły automatyczne wyłączone"
 
+#, fuzzy
 msgid ""
 "Files without an album artist tag form one album per folder instead of one "
 "per artist"
 msgstr ""
+"Pliki bez tagu artysty albumu tworzą jeden album na folder zamiast jeden na "
+"artystę"
 
 msgid ""
 "GNU FM, Maloja and other Last.fm-style servers. On Maloja, the password is "
@@ -115,7 +117,7 @@ msgid ""
 msgstr ""
 
 msgid "No results ¯\\_(°╭╮°)_/¯"
-msgstr ""
+msgstr "Brak wyników ¯\\_(°╭╮°)_/¯"
 
 msgid ""
 "No secret service found. Rufin will use a file to store its credentials. "
@@ -272,29 +274,26 @@ msgid ""
 "{room} shares songs: members who have a song play it for listeners who don't"
 msgstr ""
 
-msgid "(hold to shuffle)"
-msgstr ""
-
 msgid "+1 track"
 msgstr ""
 
 msgid "+5 min"
-msgstr ""
+msgstr "+5 min"
 
 msgid "1 day"
-msgstr ""
+msgstr "1 dzień"
 
 msgid "1 hour"
-msgstr ""
+msgstr "1 godzina"
 
 msgid "1 month"
-msgstr ""
+msgstr "1 miesiąc"
 
 msgid "1 week"
-msgstr ""
+msgstr "1 tydzień"
 
 msgid "1 year"
-msgstr ""
+msgstr "1 rok"
 
 msgid "10 bands"
 msgstr ""
@@ -330,10 +329,10 @@ msgid "A"
 msgstr ""
 
 msgid "API key (Subsonic)"
-msgstr ""
+msgstr "Klucz API (Subsonic)"
 
 msgid "API key"
-msgstr ""
+msgstr "Klucz API"
 
 msgid "About Rufin"
 msgstr ""
@@ -348,19 +347,21 @@ msgid "Accent color"
 msgstr ""
 
 msgid "Access denied"
-msgstr ""
+msgstr "Odmowa dostępu"
 
+#, fuzzy
 msgid "Access token"
-msgstr ""
+msgstr "Token dostępu"
 
 msgid "Accessibility"
-msgstr ""
+msgstr "Dostępność"
 
+#, fuzzy
 msgid "Account"
-msgstr ""
+msgstr "Konto"
 
 msgid "Actions"
-msgstr ""
+msgstr "Akcje"
 
 msgid "Active"
 msgstr ""
@@ -2122,6 +2123,10 @@ msgstr ""
 msgid "Hold and drag to resize"
 msgstr ""
 
+#, fuzzy
+msgid "Hold any of these to shuffle"
+msgstr "(przytrzymaj aby wymieszać)"
+
 msgid "Hold to reorder"
 msgstr ""
 
@@ -2366,9 +2371,6 @@ msgid "Legacy"
 msgstr ""
 
 msgid "Legal"
-msgstr ""
-
-msgid "Less"
 msgstr ""
 
 msgid "Library items"
@@ -2730,7 +2732,7 @@ msgstr ""
 msgid "Music folders on the Rufin machine"
 msgstr ""
 
-msgid "Music on this phone"
+msgid "Music on this device"
 msgstr ""
 
 msgid "Music"
@@ -3196,6 +3198,9 @@ msgid "Outline bars"
 msgstr ""
 
 msgid "Output gain"
+msgstr ""
+
+msgid "Output"
 msgstr ""
 
 msgid "Override server recommendations"

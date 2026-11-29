@@ -343,9 +343,6 @@ msgid ""
 "{room} shares songs: members who have a song play it for listeners who don't"
 msgstr ""
 
-msgid "(hold to shuffle)"
-msgstr "(karıştırmak için basılı tutun)"
-
 msgid "+1 track"
 msgstr "+1 parça"
 
@@ -2223,6 +2220,11 @@ msgstr "Geçmiş"
 msgid "Hold and drag to resize"
 msgstr "Yeniden boyutlandırmak için basılı tutup sürükleyin"
 
+#, fuzzy
+#| msgid "(hold to shuffle)"
+msgid "Hold any of these to shuffle"
+msgstr "(karıştırmak için basılı tutun)"
+
 msgid "Hold to reorder"
 msgstr "Yeniden sıralamak için basılı tutun"
 
@@ -2477,9 +2479,6 @@ msgstr "Eski"
 
 msgid "Legal"
 msgstr "Yasal Bilgiler"
-
-msgid "Less"
-msgstr "Daha az"
 
 msgid "Library items"
 msgstr "Kitaplık öğeleri"
@@ -2854,7 +2853,9 @@ msgstr "Müzik klasörü"
 msgid "Music folders on the Rufin machine"
 msgstr "Rufin makinesindeki müzik klasörleri"
 
-msgid "Music on this phone"
+#, fuzzy
+#| msgid "Music on this phone"
+msgid "Music on this device"
 msgstr "Bu telefondaki müzik"
 
 msgid "Music"
@@ -3333,6 +3334,11 @@ msgid "Outline bars"
 msgstr "Ana hat çubukları"
 
 msgid "Output gain"
+msgstr "Çıkış kazancı"
+
+#, fuzzy
+#| msgid "Output gain"
+msgid "Output"
 msgstr "Çıkış kazancı"
 
 #, fuzzy
@@ -5700,6 +5706,9 @@ msgstr "{app_name} otomatik güncelleme seçeneği geçersiz."
 msgctxt "Windows installer"
 msgid "Welcome to Rufin Setup"
 msgstr "Rufin Kurulumuna Hoş Geldiniz"
+
+#~ msgid "Less"
+#~ msgstr "Daha az"
 
 #~ msgid "While your library loads"
 #~ msgstr "Kitaplığınız yüklenirken"

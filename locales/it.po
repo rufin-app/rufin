@@ -306,9 +306,6 @@ msgid ""
 "{room} shares songs: members who have a song play it for listeners who don't"
 msgstr ""
 
-msgid "(hold to shuffle)"
-msgstr ""
-
 #, fuzzy
 #| msgid "All tracks"
 msgid "+1 track"
@@ -2445,6 +2442,9 @@ msgstr ""
 msgid "Hold and drag to resize"
 msgstr ""
 
+msgid "Hold any of these to shuffle"
+msgstr ""
+
 #, fuzzy
 #| msgid "Drag to reorder"
 msgid "Hold to reorder"
@@ -2718,9 +2718,6 @@ msgid "Legacy"
 msgstr ""
 
 msgid "Legal"
-msgstr ""
-
-msgid "Less"
 msgstr ""
 
 msgid "Library items"
@@ -3112,8 +3109,10 @@ msgstr "Aggiungi una cartella con la musica"
 msgid "Music folders on the Rufin machine"
 msgstr ""
 
-msgid "Music on this phone"
-msgstr ""
+#, fuzzy
+#| msgid "Connecting to {device}..."
+msgid "Music on this device"
+msgstr "Connettendo a {device}..."
 
 #, fuzzy
 #| msgid "All Music"
@@ -3602,6 +3601,9 @@ msgid "Outline bars"
 msgstr ""
 
 msgid "Output gain"
+msgstr ""
+
+msgid "Output"
 msgstr ""
 
 msgid "Override server recommendations"

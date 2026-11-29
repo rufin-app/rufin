@@ -268,9 +268,6 @@ msgid ""
 "{room} shares songs: members who have a song play it for listeners who don't"
 msgstr "{room} 正在共享曲目：拥有曲目者将为其他听众播放"
 
-msgid "(hold to shuffle)"
-msgstr "(长按随机播放)"
-
 msgid "+1 track"
 msgstr "添加 1 首曲目"
 
@@ -2117,6 +2114,11 @@ msgstr "历史"
 msgid "Hold and drag to resize"
 msgstr "按住并拖动以调整大小"
 
+#, fuzzy
+#| msgid "(hold to shuffle)"
+msgid "Hold any of these to shuffle"
+msgstr "(长按随机播放)"
+
 msgid "Hold to reorder"
 msgstr "按住以重新排序"
 
@@ -2360,9 +2362,6 @@ msgstr "旧版"
 
 msgid "Legal"
 msgstr "法律信息"
-
-msgid "Less"
-msgstr "减少"
 
 msgid "Library items"
 msgstr "媒体库条目"
@@ -2726,7 +2725,9 @@ msgstr "音乐文件夹"
 msgid "Music folders on the Rufin machine"
 msgstr "Rufin 设备上的音乐文件夹"
 
-msgid "Music on this phone"
+#, fuzzy
+#| msgid "Music on this phone"
+msgid "Music on this device"
 msgstr "本机音乐"
 
 msgid "Music"
@@ -3192,6 +3193,11 @@ msgid "Outline bars"
 msgstr "空心柱形"
 
 msgid "Output gain"
+msgstr "输出增益"
+
+#, fuzzy
+#| msgid "Output gain"
+msgid "Output"
 msgstr "输出增益"
 
 msgid "Override server recommendations"
@@ -5436,6 +5442,9 @@ msgstr "{app_name} 的自动更新选项不可用。"
 msgctxt "Windows installer"
 msgid "Welcome to Rufin Setup"
 msgstr "欢迎使用 Rufin 安装程序"
+
+#~ msgid "Less"
+#~ msgstr "减少"
 
 #~ msgid "While your library loads"
 #~ msgstr "正在加载媒体库"

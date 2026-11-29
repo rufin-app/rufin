@@ -333,9 +333,6 @@ msgid ""
 "{room} shares songs: members who have a song play it for listeners who don't"
 msgstr ""
 
-msgid "(hold to shuffle)"
-msgstr "(segamiseks hoia all)"
-
 msgid "+1 track"
 msgstr "+1 lugu"
 
@@ -2233,6 +2230,11 @@ msgstr "Ajalugu"
 msgid "Hold and drag to resize"
 msgstr "Suuruse muutmiseks hoia all ja lohista"
 
+#, fuzzy
+#| msgid "(hold to shuffle)"
+msgid "Hold any of these to shuffle"
+msgstr "(segamiseks hoia all)"
+
 msgid "Hold to reorder"
 msgstr "Järjekorra muutmiseks hoia"
 
@@ -2500,9 +2502,6 @@ msgstr "Vanem versioon"
 #| msgid "Legacy"
 msgid "Legal"
 msgstr "Vanem versioon"
-
-msgid "Less"
-msgstr ""
 
 #, fuzzy
 #| msgid "Sidebar Items"
@@ -2902,7 +2901,7 @@ msgstr "Muusikakaustad arvutis, kus Rufin asub"
 
 #, fuzzy
 #| msgid "Music on this device"
-msgid "Music on this phone"
+msgid "Music on this device"
 msgstr "Muusika selles seadmes"
 
 msgid "Music"
@@ -3394,6 +3393,11 @@ msgid "Outline bars"
 msgstr "Kontuuriga ribad"
 
 msgid "Output gain"
+msgstr "Väljundi võimendustegur"
+
+#, fuzzy
+#| msgid "Output gain"
+msgid "Output"
 msgstr "Väljundi võimendustegur"
 
 #, fuzzy

@@ -262,11 +262,6 @@ msgid ""
 msgstr ""
 
 #, fuzzy
-#| msgid "Play Next"
-msgid "(hold to shuffle)"
-msgstr "接續播放"
-
-#, fuzzy
 #| msgid "All tracks"
 msgid "+1 track"
 msgstr "所有曲目"
@@ -2563,6 +2558,11 @@ msgid "Hold and drag to resize"
 msgstr "按住並拖曳以縮放"
 
 #, fuzzy
+#| msgid "Play Next"
+msgid "Hold any of these to shuffle"
+msgstr "接續播放"
+
+#, fuzzy
 #| msgid "Drag to reorder"
 msgid "Hold to reorder"
 msgstr "拖曳以重新排序"
@@ -2848,9 +2848,6 @@ msgid "Legacy"
 msgstr ""
 
 msgid "Legal"
-msgstr ""
-
-msgid "Less"
 msgstr ""
 
 #, fuzzy
@@ -3283,7 +3280,7 @@ msgstr ""
 
 #, fuzzy
 #| msgid "This device"
-msgid "Music on this phone"
+msgid "Music on this device"
 msgstr "此裝置"
 
 #, fuzzy
@@ -3852,6 +3849,9 @@ msgid "Outline bars"
 msgstr ""
 
 msgid "Output gain"
+msgstr ""
+
+msgid "Output"
 msgstr ""
 
 msgid "Override server recommendations"

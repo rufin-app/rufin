@@ -343,9 +343,6 @@ msgid ""
 "{room} shares songs: members who have a song play it for listeners who don't"
 msgstr ""
 
-msgid "(hold to shuffle)"
-msgstr "(tahan untuk mengacak)"
-
 msgid "+1 track"
 msgstr "+1 Lagu"
 
@@ -2334,6 +2331,11 @@ msgstr "Riwayat"
 msgid "Hold and drag to resize"
 msgstr "Tahan dan seret untuk mengubah ukuran"
 
+#, fuzzy
+#| msgid "(hold to shuffle)"
+msgid "Hold any of these to shuffle"
+msgstr "(tahan untuk mengacak)"
+
 msgid "Hold to reorder"
 msgstr "Tahan untuk mengubah urutan"
 
@@ -2614,9 +2616,6 @@ msgstr "Lawas"
 #| msgid "Legacy"
 msgid "Legal"
 msgstr "Lawas"
-
-msgid "Less"
-msgstr "Kurangi"
 
 #, fuzzy
 #| msgid "Library Items"
@@ -3008,7 +3007,9 @@ msgstr "Folder music"
 msgid "Music folders on the Rufin machine"
 msgstr "Folder musik di perangkat Rufin"
 
-msgid "Music on this phone"
+#, fuzzy
+#| msgid "Music on this phone"
+msgid "Music on this device"
 msgstr "Musik di ponsel ini"
 
 msgid "Music"
@@ -3496,6 +3497,11 @@ msgid "Outline bars"
 msgstr ""
 
 msgid "Output gain"
+msgstr "Gain output"
+
+#, fuzzy
+#| msgid "Output gain"
+msgid "Output"
 msgstr "Gain output"
 
 msgid "Override server recommendations"
@@ -5884,6 +5890,9 @@ msgstr ""
 msgctxt "Windows installer"
 msgid "Welcome to Rufin Setup"
 msgstr ""
+
+#~ msgid "Less"
+#~ msgstr "Kurangi"
 
 #~ msgid "While your library loads"
 #~ msgstr "Memuat pustaka anda"
