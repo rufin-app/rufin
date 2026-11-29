@@ -1,7 +1,7 @@
 pub use library::LibraryField;
 use serde::{Deserialize, Serialize};
 
-pub const LIBRARY_LIST_LAYOUT_VERSION: u8 = 18;
+pub const LIBRARY_LIST_LAYOUT_VERSION: u8 = 19;
 pub const DEFAULT_WINDOW_WIDTH: i32 = 1_500;
 pub const DEFAULT_WINDOW_HEIGHT: i32 = 900;
 /// A window as small as the mini player reopens at its size.
@@ -676,6 +676,16 @@ impl LibraryListSettings {
                 self.row_fields = defaults;
             }
         }
+        // An album's tracks keep their numbers: a list that step 18 took them from has them back.
+        if cfg!(target_os = "android")
+            && self.layout_version < 19
+            && key == LibraryListKey::AlbumDetailTracks
+        {
+            let defaults = default_row_fields(key);
+            if self.row_fields[..] == defaults[1..] {
+                self.row_fields = defaults;
+            }
+        }
     }
 }
 pub fn default_library_list_settings() -> Vec<LibraryListSettingsEntry> {
@@ -979,9 +989,14 @@ fn default_row_fields(key: LibraryListKey) -> Vec<LibraryField> {
         fields.insert(position, LibraryField::Favorite);
     }
     // Phones open a row's menu by holding or swiping it, and have room for three columns, so
-    // their rows leave the ⋯ and # columns out until they are shown.
+    // their rows leave the ⋯ and # columns out until they are shown. An album's tracks keep
+    // their numbers.
     if cfg!(target_os = "android") {
-        fields.retain(|field| !matches!(field, LibraryField::Tools | LibraryField::RowIndex));
+        fields.retain(|field| match field {
+            LibraryField::Tools => false,
+            LibraryField::RowIndex => key == LibraryListKey::AlbumDetailTracks,
+            _ => true,
+        });
     }
     fields
 }

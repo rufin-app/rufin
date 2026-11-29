@@ -42,6 +42,8 @@ internal enum class PageShape {
     Home,
     /** Under a detail page's header: its facts, its buttons and its tracks. */
     Tracks,
+    /** Under a header that holds its facts: its buttons and its tracks. */
+    ButtonsAndTracks,
     /** A detail page's tracks alone. */
     TrackRows,
 }
@@ -149,11 +151,14 @@ private fun DrawScope.placeholders(shape: PageShape, draw: (Float, Float, Float,
             }
             rows(top)
         }
-        PageShape.Tracks -> {
-            val pill = 13.dp.toPx()
-            draw(edge, 14.dp.toPx(), 52.dp.toPx(), 26.dp.toPx(), pill)
-            draw(edge + 58.dp.toPx(), 14.dp.toPx(), 78.dp.toPx(), 26.dp.toPx(), pill)
-            val buttons = 54.dp.toPx()
+        PageShape.Tracks, PageShape.ButtonsAndTracks -> {
+            val facts = shape == PageShape.Tracks
+            if (facts) {
+                val pill = 13.dp.toPx()
+                draw(edge, 14.dp.toPx(), 52.dp.toPx(), 26.dp.toPx(), pill)
+                draw(edge + 58.dp.toPx(), 14.dp.toPx(), 78.dp.toPx(), 26.dp.toPx(), pill)
+            }
+            val buttons = if (facts) 54.dp.toPx() else 12.dp.toPx()
             val tall = 44.dp.toPx()
             draw(edge, buttons, 116.dp.toPx(), tall, tall / 2f)
             draw(edge + 124.dp.toPx(), buttons, 100.dp.toPx(), tall, tall / 2f)

@@ -354,6 +354,11 @@ internal fun LibraryScreen(model: RufinConnection, preferences: PreferencesConne
         LaunchedEffect(page) { page.observe() }
         page
     } }
+    // A page that left the stack shows what it had while it goes.
+    val stacks = remember { arrayOf(detailPages, detailPages) }
+    if (stacks[0].keys != detailPages.keys) stacks[1] = stacks[0]
+    stacks[0] = detailPages
+    val leftPages = stacks[1]
     val pinsLifetime = rememberCoroutineScope()
     val pinsPage = remember(model, browse) {
         val options = BrowseOptions()
@@ -717,7 +722,9 @@ internal fun LibraryScreen(model: RufinConnection, preferences: PreferencesConne
                             progress.collect { event -> swiped = true; navigation.seekTo(event.progress * .3f, before) }
                             browse.back()
                         } catch (cancelled: kotlinx.coroutines.CancellationException) {
-                            scope.launch { navigation.animateTo(destination); swiped = false }
+                            // The system has walked the swipe back to its start by now: animating there would play
+                            // the page change out and in again.
+                            scope.launch { navigation.snapTo(destination); swiped = false }
                             throw cancelled
                         }
                     }
@@ -734,11 +741,12 @@ internal fun LibraryScreen(model: RufinConnection, preferences: PreferencesConne
                             else pageMotion(targetState.level > initialState.level, reduceMotion)
                         }, contentKey = { it.location ?: if (it.library) "Library" else it.root },
                     ) { visible ->
-                        // The tapped tile's cover is the opened page's: it travels between them.
+                        // The tapped tile's cover is the opened page's: it travels between them. A page swiped away
+                        // keeps its cover, as it leaves whole under the finger.
                         val travel = remember(this@SharedTransitionLayout, this, browse.openedFrom) {
                             app.rufin.rufin.ui.CoverTravel(this@SharedTransitionLayout, this, browse.openedFrom)
                         }
-                        CompositionLocalProvider(app.rufin.rufin.ui.LocalCoverTravel provides travel,
+                        CompositionLocalProvider(app.rufin.rufin.ui.LocalCoverTravel provides travel.takeIf { !swiped },
                             app.rufin.rufin.ui.LocalCoverArrival provides browse.arrival) {
                         Box(Modifier.fillMaxSize().then(if (swiped && transition.targetState == androidx.compose.animation.EnterExitState.PostExit)
                             Modifier.clip(RoundedCornerShape(28.dp)) else Modifier)) {
@@ -758,9 +766,9 @@ internal fun LibraryScreen(model: RufinConnection, preferences: PreferencesConne
                                     pinsPage, pinSelection, { pinSelection = it }, ::openSaved) { menu = it }
                             }
                         }
-                        else if (location != null) DetailPane(model, browse, player, location, visible.depth, detailPages[location], detailState, barHeight,
+                        else if (location != null) DetailPane(model, browse, player, location, visible.depth, detailPages[location] ?: leftPages[location], detailState, barHeight,
                             !fullPlayer && browse.details.lastOrNull() === location, { menu = it }, { playlist = it }, { sortPage = it; sort = true },
-                            trailing = queueToggle)
+                            settled = transition.currentState == transition.targetState, trailing = queueToggle)
                         else if (visible.root == "Home") Box(Modifier.fillMaxSize()) {
                             CompositionLocalProvider(LocalHomeBand provides homeBand) { rootContent(visible.root, shown) }
                             OverlayBar(homeBar, onBand = overBand, modifier = Modifier.drawBehind {
@@ -928,10 +936,8 @@ internal fun LibraryScreen(model: RufinConnection, preferences: PreferencesConne
     if (sleepTimer) SleepTimerSheet(player) { sleepTimer = false }
     (playerMenu ?: menu)?.let { item ->
         val close = { menu = null; playerMenu = null }
-        // A row's menu takes the row's cover; the player's opens over the player, which has no row.
-        val from = remember(item) { if (playerMenu == null) app.rufin.rufin.ui.CoverPlaces.of(item.tile()) else null }
-        BrowseMenuSheet(model, browse, item, player, close, { playlist = item; close() }, { metadata = item; close() }, from = from,
-            onNavigate = { route, title, _ -> close(); fullPlayer = false; browse.section = AppSection.Browse; browse.openRoute(route, title) },
+        BrowseMenuSheet(model, browse, item, player, close, { playlist = item; close() }, { metadata = item; close() },
+            onNavigate = { route, title, _ -> fullPlayer = false; browse.section = AppSection.Browse; browse.openRoute(route, title) },
             top = if (playerMenu == null) null else { {
                 PlayerMenuActions(player, onMix = { close(); mix = true }, onSleepTimer = { close(); sleepTimer = true },
                     onAutoDjSettings = { close(); fullPlayer = false; openMore(MoreDestination.Playback) })
@@ -1142,6 +1148,8 @@ private fun DetailPane(model: RufinConnection, browse: BrowseConnection, player:
     /** Beside its list: back only leaves a page opened from this one, and Find has a button, since a pull
      *  is a touch gesture. */
     beside: Boolean = false,
+    /** Whether the page change that shows it has ended; while it runs, the page holds back what it read. */
+    settled: Boolean = true,
     /** What ends the bar, after the page's own buttons. */
     trailing: @Composable () -> Unit = {},
 ) {
@@ -1167,7 +1175,8 @@ private fun DetailPane(model: RufinConnection, browse: BrowseConnection, player:
                 CompositionLocalProvider(LocalRowSwipes provides true, LocalOverlayBarHeight provides barHeight,
                     LocalDetailBand provides bandColor, LocalFinding provides state.finding,
                     LocalOpenFind provides { state.finding = true }) {
-                    BrowsePageContent(model, browse, player, location, location.options, active, onMenu, onPlaylist, {}, owner = page)
+                    BrowsePageContent(model, browse, player, location, location.options, active, onMenu, onPlaylist, {}, owner = page,
+                        settled = settled)
                 }
             }
         }
@@ -1294,6 +1303,8 @@ private fun BrowsePageContent(model: RufinConnection, browse: BrowseConnection, 
     /** The page the bar's tools act on; a list beside a detail is shown without being it. */
     visible: Boolean = active,
     onOpen: (BrowseItem) -> Unit = browse::open,
+    /** Whether the page change that shows it has ended. */
+    settled: Boolean = true,
 ) {
     val scope = rememberCoroutineScope()
     val page = owner ?: remember(location.route, options, pins) { BrowsePage(model, browse, location, options, scope, pins) }
@@ -1307,11 +1318,14 @@ private fun BrowsePageContent(model: RufinConnection, browse: BrowseConnection, 
     val rows = page.pages.collectAsLazyPagingItems()
     // A page that has its header shows it, and holds the shapes of its rows under it; one opened from a tile
     // shows that tile's cover and name where its header will; any other shows the shapes of what it lists.
-    val waiting = page.summary == null && page.homeSections.isEmpty() && rows.itemSnapshotList.items.isEmpty() &&
+    // A page on its way in keeps its placeholder until it is there: what it read is composed once, after the
+    // page change and the cover's flight, which then run over frames that draw nothing new.
+    val held = !settled && !page.arrived
+    val waiting = held || page.summary == null && page.homeSections.isEmpty() && rows.itemSnapshotList.items.isEmpty() &&
         (page.loading || rows.loadState.refresh is LoadState.Loading)
     val arrival = app.rufin.rufin.ui.rememberArrival(waiting)
     if (waiting) {
-        val from = location.from.takeIf { location.route !is Route.Folders && location.route !is Route.PlaylistFolder }
+        val from = location.opening.takeIf { location.route !is Route.Folders && location.route !is Route.PlaylistFolder }
         if (from != null) app.rufin.rufin.browse.DetailPlaceholder(location, from, player)
         else PageLoading(shape = when {
             location.route is Route.Home -> app.rufin.rufin.ui.PageShape.Home
@@ -1320,6 +1334,7 @@ private fun BrowsePageContent(model: RufinConnection, browse: BrowseConnection, 
         })
         return
     }
+    SideEffect { page.arrived = true }
     val summary = page.summary
     val choices = when {
         location.route is Route.Favorites -> browse.categories

@@ -99,6 +99,7 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.graphics.Color
@@ -238,11 +239,10 @@ internal class QuickMixMenu(val menu: Menu, val play: (QueuePlacement, Boolean) 
 internal fun BrowseMenuSheet(
     model: RufinConnection, browse: BrowseConnection, listed: BrowseItem, player: PlayerConnection,
     onDismiss: () -> Unit, onPlaylist: () -> Unit, onMetadata: () -> Unit, onRemove: (() -> Unit)? = null,
+    /** Opens a place the menu links to; the menu closes itself once it has faded over the page change. */
     onNavigate: (Route, String, String?) -> Unit,
     onPlayNow: ((Boolean) -> Unit)? = null,
     top: (@Composable () -> Unit)? = null,
-    /** The cover of the row it was opened from: it lands in the menu's header. */
-    from: app.rufin.rufin.ui.CoverOrigin? = null,
 ) {
     // The menu offers and labels what the row shows now, with the changes committed since.
     val item = favoriteItem(model, listed)
@@ -272,11 +272,20 @@ internal fun BrowseMenuSheet(
     }
     // The sheet stays below the status bar: Material pads a sheet under it by the sheet's own offset, and that
     // padding moves the sheet's expanded anchor, so a menu that nearly fills the screen chases its own top.
-    ModalBottomSheet(onDismissRequest = onDismiss, Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top)),
-        containerColor = Color.Transparent,
+    // Short screens (a phone on its side) open the menu at full height.
+    val rise = app.rufin.rufin.ui.rememberSheetRise(skipPartiallyExpanded = LocalConfiguration.current.screenHeightDp < 600)
+    ModalBottomSheet(onDismissRequest = onDismiss, Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top)).then(rise.place),
+        containerColor = Color.Transparent, scrimColor = rise.scrim(BottomSheetDefaults.ScrimColor),
         contentColor = MaterialTheme.colorScheme.onSurface, contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
-        // Short screens (a phone on its side) open the menu at full height.
-        dragHandle = null, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = LocalConfiguration.current.screenHeightDp < 600)) {
+        dragHandle = null, sheetState = rise.state,
+        // Back is the menu's own: Material's answer shrinks the sheet under the swipe, as if another took its place.
+        properties = ModalBottomSheetProperties(shouldDismissOnBackPress = false)) {
+        // From full height it comes down to where it opened, as one sheet; from there it leaves.
+        val back = rememberCoroutineScope()
+        androidx.activity.compose.BackHandler {
+            if (rise.state.currentValue == SheetValue.Expanded && rise.state.hasPartiallyExpandedState) back.launch { rise.state.partialExpand() }
+            else back.launch { rise.state.hide() }.invokeOnCompletion { if (!rise.state.isVisible) onDismiss() }
+        }
         MediaMenuBackdrop(item.row.artworkIdentity, player) {
         Column(Modifier.fillMaxWidth().onPlaced { menuLayout = it }.pointerInput(radio) {
             if (radio) awaitEachGesture {
@@ -295,9 +304,17 @@ internal fun BrowseMenuSheet(
             val links = if (offered?.goTo == true) rememberMediaLinks(player.metadataLinks?.takeIf { it.mediaUri == item.row.mediaUri },
                 player, item.row.mediaUri, item.row.route)?.getOrNull()?.takeIf { it.artistLinks.isNotEmpty() || it.albumLinks.isNotEmpty() || it.sourceLink != null }
                 else null
-            BrowseMenuHeader(item, player, navigation.takeIf { links != null }, { navigation = !navigation }, from) {
-                if (links != null) MediaNavigationPills(links, player, item.row.route, { route, title, source ->
-                    onDismiss(); onNavigate(route, title, source)
+            val headerCover = remember { arrayOfNulls<LayoutCoordinates>(1) }
+            val reduceMotion = LocalReduceMotion.current
+            BrowseMenuHeader(item, player, navigation.takeIf { links != null }, { navigation = !navigation }, { headerCover[0] = it }) {
+                if (links != null) MediaNavigationPills(links, player, item.row.route, { link, picture ->
+                    // The picture of where it goes stays as the menu fades around it, then flies to that page's
+                    // header: the menu's own cover when it is that picture, else the link's.
+                    val same = link.artworkIdentity?.let { it.contentEquals(item.row.artworkIdentity) } == true
+                    browse.arrive(link, headerCover[0]?.takeIf { same && it.isAttached }?.boundsInWindow() ?: picture)
+                    // The page changes under the menu from the tap on; the menu is gone once it has faded.
+                    onNavigate(link.route, link.title, links.sourceId)
+                    back.launch { rise.dissolve(reduceMotion) }.invokeOnCompletion { onDismiss() }
                 }, onDismiss, Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp))
             }
             if (offered != null) {
@@ -480,10 +497,12 @@ private fun menuSubtitle(item: BrowseItem) =
 @Composable
 internal fun BrowseMenuHeader(item: BrowseItem, player: PlayerConnection,
     /** Whether the header's places show, or null when it has none to show. */
-    expanded: Boolean? = null, onToggle: () -> Unit = {}, from: app.rufin.rufin.ui.CoverOrigin? = null,
+    expanded: Boolean? = null, onToggle: () -> Unit = {},
+    /** Told where the cover is placed. */
+    onCover: (LayoutCoordinates) -> Unit = {},
     places: @Composable () -> Unit = {}) {
     val subtitle = menuSubtitle(item)
-    CompactMediaMenuHeader(item.row.artworkIdentity, subtitle, player, expanded, onToggle, places, from) {
+    CompactMediaMenuHeader(item.row.artworkIdentity, subtitle, player, expanded, onToggle, places, onCover) {
         Text(item.row.title, Modifier.fillMaxWidth().rufinMarquee(), maxLines = 1,
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurface)
@@ -494,7 +513,7 @@ internal fun BrowseMenuHeader(item: BrowseItem, player: PlayerConnection,
 internal fun CompactMediaMenuHeader(identity: ByteArray?, subtitle: String, player: PlayerConnection,
     /** Whether `places` show under the header, which a tap on it toggles; null when it has none. */
     expanded: Boolean? = null, onToggle: () -> Unit = {}, places: @Composable () -> Unit = {},
-    from: app.rufin.rufin.ui.CoverOrigin? = null,
+    onCover: (LayoutCoordinates) -> Unit = {},
     title: @Composable () -> Unit) {
     val artwork = rememberArtwork(identity, player, with(LocalDensity.current) { 64.dp.roundToPx() })
     val shade = if (MaterialTheme.colorScheme.surface.luminance() < .5f) Color.Black else Color.White
@@ -505,7 +524,7 @@ internal fun CompactMediaMenuHeader(identity: ByteArray?, subtitle: String, play
         contentColor = MaterialTheme.colorScheme.onSurface) {
     Row(Modifier.fillMaxWidth().padding(12.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        app.rufin.rufin.ui.LandingCover(artwork, from, 64.dp)
+        Artwork(artwork, Modifier.size(64.dp).onPlaced(onCover))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             title()
             if (subtitle.isNotBlank()) Text(subtitle, Modifier.fillMaxWidth().rufinMarquee(), maxLines = 1,

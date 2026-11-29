@@ -41,12 +41,15 @@ internal class BrowseOptions {
     var displaySettings by mutableStateOf<AndroidBrowseDisplay?>(null)
 }
 
+/** What a page shows of itself before it is read: its name, its picture and whether it is an album. */
+internal class PageOpening(val title: String, val artwork: ByteArray?, val album: Boolean)
+
 internal data class BrowseLocation(
     val route: Route, val title: String,
     val options: BrowseOptions = BrowseOptions(),
     val playbackTitle: String = title,
-    /** The row it was opened from, which names the page and gives its cover before the page is read. */
-    val from: AndroidBrowseRow? = null,
+    /** What it was opened with, which names the page and gives its cover before the page is read. */
+    val opening: PageOpening? = null,
 )
 /** A row and where it shows: its place in `view`, in its Home section, or among search results.
  *  `downloads` is how many download changes the page had when it read it. */
@@ -286,7 +289,10 @@ internal class BrowseConnection(private val connection: RufinConnection, private
     fun openRoute(route: Route, title: String, playbackTitle: String = title, from: AndroidBrowseRow? = null) {
         section = AppSection.Browse
         val options = BrowseOptions().also { it.category = if (route.showsReleases) CollectionCategory.ALBUMS else CollectionCategory.TRACKS }
-        details = details + BrowseLocation(route, title, options, playbackTitle, from)
+        // A row names the page it opens; a menu's link does, with the picture on its way to the page's header.
+        val opening = from?.let { PageOpening(it.title, it.artworkIdentity, it.albumRow != null) }
+            ?: arrival?.takeIf { it.route == route }?.let { PageOpening(title, it.identity, route is Route.AlbumDetail) }
+        details = details + BrowseLocation(route, title, options, playbackTitle, opening)
     }
     /** The tile the open page was opened from: its cover travels to the page's header and back. */
     var openedFrom by mutableStateOf<Any?>(null)
@@ -295,11 +301,16 @@ internal class BrowseConnection(private val connection: RufinConnection, private
      *  no page change carries it there. */
     var arrival by mutableStateOf<app.rufin.rufin.ui.CoverArrival?>(null)
         private set
+    /** A menu's [link] is about to open its page: its picture, standing at [from], flies to that page's header. */
+    fun arrive(link: app.rufin.rufin.core.AndroidArtistLink, from: androidx.compose.ui.geometry.Rect?) {
+        openedFrom = null
+        arrival = from?.let { app.rufin.rufin.ui.CoverArrival(link.route, it, link.artworkIdentity) }
+    }
     fun open(item: BrowseItem) {
         openedFrom = item.tile()
         val route = item.row.route ?: return play(item)
         arrival = app.rufin.rufin.ui.CoverPlaces.of(item.tile())?.takeIf { section != AppSection.Browse }
-            ?.let { app.rufin.rufin.ui.CoverArrival(route, it.place, item.row.artworkIdentity) }
+            ?.let { app.rufin.rufin.ui.CoverArrival(route, it, item.row.artworkIdentity) }
         openRoute(route, item.row.title, from = item.row)
         rememberSearchResult(item)
     }
@@ -309,7 +320,7 @@ internal class BrowseConnection(private val connection: RufinConnection, private
         val route = recent.item?.row?.route ?: recent.route
         if (route == null) { recent.item?.let { play(it) }; return }
         arrival = app.rufin.rufin.ui.CoverPlaces.of(recent)
-            ?.let { app.rufin.rufin.ui.CoverArrival(route, it.place, recent.result.artworkBinding) }
+            ?.let { app.rufin.rufin.ui.CoverArrival(route, it, recent.result.artworkBinding) }
         openRoute(route, recent.result.title, from = recent.item?.row)
         remember(recent.result)
     }

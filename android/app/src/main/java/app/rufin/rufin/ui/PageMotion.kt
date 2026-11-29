@@ -13,9 +13,12 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.pager.PagerState
 import kotlin.math.abs
 
+/** How long a page change takes; the cover it carries flies as long. */
+internal const val PAGE_CHANGE_MILLIS = 300
+
 internal fun pageMotion(forward: Boolean, reduceMotion: Boolean): ContentTransform {
     val direction = if (forward) 1 else -1
-    val duration = if (reduceMotion) 0 else 300
+    val duration = if (reduceMotion) 0 else PAGE_CHANGE_MILLIS
     return (slideInHorizontally(tween(duration, easing = FastOutSlowInEasing)) { it * direction / 4 } +
         fadeIn(tween(duration * 3 / 4))) togetherWith
         (slideOutHorizontally(tween(duration, easing = FastOutSlowInEasing)) { -it * direction / 4 } +

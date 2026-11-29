@@ -406,7 +406,7 @@ internal fun PlayerQueue(player: PlayerConnection, modifier: Modifier = Modifier
         BrowseMenuSheet(player.model, player.model.browse, item, player, { menu = null },
             { playlist = item; menu = null }, { metadataEditor = item; menu = null },
             onRemove = { player.removeQueue(row.position()); menu = null },
-            onNavigate = { route, title, source -> menu = null; onNavigate(route, title, source) },
+            onNavigate = onNavigate,
             onPlayNow = { shuffled -> player.model.runAction {
                 if (shuffled) withContext(Dispatchers.IO) { player.service?.setShuffle(true) }
                 player.activateQueue(row.position())

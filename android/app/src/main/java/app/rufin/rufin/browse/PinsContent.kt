@@ -87,7 +87,7 @@ internal fun PinsContent(model: RufinConnection, browse: BrowseConnection, playe
     }
     action?.let { item -> BrowseMenuSheet(model, browse, item, player, { action = null },
         { playlist = item; action = null }, { metadata = item; action = null },
-        onNavigate = { route, title, _ -> action = null; browse.openRoute(route, title) }) }
+        onNavigate = { route, title, _ -> browse.openRoute(route, title) }) }
     playlist?.let { item -> PlaylistPickerSheet(model, browse, item, player) { playlist = null } }
     metadata?.row?.metadataItem?.let { item -> app.rufin.rufin.metadata.MetadataEditorScreen(model, item) { metadata = null } }
 }

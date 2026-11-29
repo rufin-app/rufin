@@ -1,5 +1,9 @@
 package app.rufin.rufin.ui
 
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onPlaced
 import app.rufin.rufin.shared.rufin_core.Route
 import app.rufin.rufin.browse.*
 import androidx.compose.foundation.clickable
@@ -90,12 +94,13 @@ internal fun MediaNavigationSheet(metadata: AndroidPlayerMetadata?, player: Play
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun MediaNavigationPills(metadata: AndroidPlayerMetadata, player: PlayerConnection, originRoute: Route?,
-    onNavigate: (Route, String, String?) -> Unit, onDismiss: () -> Unit, modifier: Modifier = Modifier) {
+    /** A link was picked: the link, and where its picture stands in the window. */
+    onNavigate: (AndroidArtistLink, Rect?) -> Unit, onDismiss: () -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     // Each pill's 48dp touch area already spaces the lines 8dp apart.
     FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        metadata.artistLinks.forEach { link -> MediaLinkPill(link, CircleShape, player) { onNavigate(link.route, link.title, metadata.sourceId) } }
-        metadata.albumLinks.forEach { link -> MediaLinkPill(link, CoverShape, player) { onNavigate(link.route, link.title, metadata.sourceId) } }
+        metadata.artistLinks.forEach { link -> MediaLinkPill(link, CircleShape, player) { onNavigate(link, it) } }
+        metadata.albumLinks.forEach { link -> MediaLinkPill(link, CoverShape, player) { onNavigate(link, it) } }
         metadata.sourceLink?.let { link ->
             MediaPill(translate(link.title), { openSourceLink(player, context, metadata, originRoute, onDismiss) }) {
                 DetailLinkIcon(link.iconId, Modifier.size(24.dp))
@@ -105,9 +110,12 @@ internal fun MediaNavigationPills(metadata: AndroidPlayerMetadata, player: Playe
 }
 
 @Composable
-private fun MediaLinkPill(link: AndroidArtistLink, shape: Shape, player: PlayerConnection, onClick: () -> Unit) {
+private fun MediaLinkPill(link: AndroidArtistLink, shape: Shape, player: PlayerConnection, onClick: (Rect?) -> Unit) {
     val artwork = rememberArtwork(link.artworkIdentity, player, with(LocalDensity.current) { 28.dp.roundToPx() })
-    MediaPill(link.title, onClick) { Artwork(artwork, Modifier.size(28.dp), shape = shape) }
+    val picture = remember { arrayOfNulls<LayoutCoordinates>(1) }
+    MediaPill(link.title, { onClick(picture[0]?.takeIf { it.isAttached }?.boundsInWindow()) }) {
+        Artwork(artwork, Modifier.size(28.dp).onPlaced { picture[0] = it }, shape = shape)
+    }
 }
 
 @Composable

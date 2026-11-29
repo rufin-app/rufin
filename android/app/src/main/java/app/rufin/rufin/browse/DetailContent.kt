@@ -301,8 +301,9 @@ private val Route.sectionTitle get() = when (this) {
  *  fold or tablet Rufin's band holds the cover over its lower edge and beside it the title, an album's
  *  artist and one line of the facts and genres, with only the buttons under the band, beside the cover.
  *  On a phone the band holds a small cover and beside it the title, whole, and the artist; an album's facts
- *  and genres, then the buttons, take the page's width under it, while an artist's counts and a playlist's
- *  facts stay on the band, under the name. An artist's sub-pages show a plain band. */
+ *  and genres, then the buttons, take the page's width under it, while a page whose band names nothing but
+ *  itself (an artist, a playlist, a genre, a mood) keeps its facts on the band, under the name. An artist's
+ *  sub-pages show a plain band. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun DetailHeader(
@@ -348,13 +349,15 @@ private fun DetailHeader(
                 onDismiss = { editing = false })
         }
     }
+    // An album's band names its artist under the title.
+    val credits = item.row.albumRow != null && summary.artistText.isNotBlank()
     val names: @Composable (Boolean) -> Unit = { phone ->
         CompositionLocalProvider(LocalContentColor provides OnBand) {
             // A phone's title is never cut: it wraps, a long one in a smaller size.
             if (phone) BrowseTitle(item, maxLines = Int.MAX_VALUE,
                 style = if (item.row.title.length > 40) title.copy(fontSize = 20.sp, lineHeight = 26.sp) else title)
             else BrowseTitle(item, maxLines = 1, style = title, marquee = true)
-            if (item.row.albumRow != null && summary.artistText.isNotBlank()) {
+            if (credits) {
                 val credited = buildAnnotatedString {
                     append(summary.artistText)
                     summary.artistLinks.forEach { artist ->
@@ -414,8 +417,8 @@ private fun DetailHeader(
     }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val phone = maxWidth < 560.dp
-        // An artist's counts and a playlist's facts stay on the band, under the name.
-        val metaOnBand = route is Route.ArtistDetail || route is Route.AlbumArtistDetail || playlist
+        // Where the band names nothing but the page, its facts stay on it, under the name.
+        val metaOnBand = !credits
         val cover = if (phone) 122.dp else ((maxWidth - 32.dp) * .3f).coerceIn(164.dp, 224.dp)
         // A tap shows the artwork whole, as a click on GTK's cover does; a long press opens the menu, a Quick mix
         // entry's its own.
@@ -604,24 +607,29 @@ private fun FullArtwork(summary: AndroidDetailSummary, player: PlayerConnection,
 private fun DetailHeaderCover(summary: AndroidDetailSummary, player: PlayerConnection, size: Dp) =
     CoverMosaic(summary.artworkBindings.ifEmpty { listOf(summary.row.artworkIdentity) }, player, size, animated = true)
 
-/** A detail page before its read returns: the band, the cover and the name of the row it was opened from,
- *  where its header will show them, over the shapes of what is still to come. */
+/** A detail page before its read returns: the band, the cover and the name it was opened with, where its
+ *  header will show them, over the shapes of what is still to come. */
 @Composable
-internal fun DetailPlaceholder(location: BrowseLocation, row: AndroidBrowseRow, player: PlayerConnection) {
+internal fun DetailPlaceholder(location: BrowseLocation, row: PageOpening, player: PlayerConnection) {
     val top = LocalOverlayBarHeight.current + 4.dp
     val title = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.ExtraBold)
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val phone = maxWidth < 560.dp
         val cover = if (phone) 122.dp else ((maxWidth - 32.dp) * .3f).coerceIn(164.dp, 224.dp)
-        val artwork = detailArtwork(row.artworkIdentity, player, cover)
+        val artwork = detailArtwork(row.artwork, player, cover)
         val stops = artwork.image?.band
         val coverBox: @Composable () -> Unit = {
             Box(Modifier.size(cover).arrivingCover(location.route).hugging(artwork).travellingCover(location.route).shadow(14.dp, CoverShape, ambientColor = Color.Black.copy(alpha = .4f),
                 spotColor = Color.Black.copy(alpha = .4f))) { DetailCover(artwork, Modifier.fillMaxSize()) }
         }
+        // The facts stand where the header will show them: on the band, but for a phone's album, whose band
+        // names its artist.
+        val factsOnBand = !phone || !row.album
         val name: @Composable () -> Unit = {
             Text(row.title, maxLines = if (phone) 3 else 1, overflow = TextOverflow.Ellipsis, color = OnBand,
                 style = if (phone && row.title.length > 40) title.copy(fontSize = 20.sp, lineHeight = 26.sp) else title)
+            if (factsOnBand) Box(Modifier.padding(top = if (phone) 8.dp else 6.dp).size(132.dp, 28.dp)
+                .background(Color.Black.copy(alpha = .28f), RoundedCornerShape(50)))
         }
         Column(Modifier.fillMaxSize()) {
             if (phone) Row(Modifier.fillMaxWidth().then(showcaseBand(stops)).padding(start = 16.dp, end = 16.dp, top = top, bottom = 16.dp),
@@ -634,7 +642,8 @@ internal fun DetailPlaceholder(location: BrowseLocation, row: AndroidBrowseRow, 
                     verticalArrangement = Arrangement.Bottom) { name() }
                 Box(Modifier.padding(start = 16.dp, top = top)) { coverBox() }
             }
-            PageLoading(Modifier.fillMaxWidth().weight(1f), app.rufin.rufin.ui.PageShape.Tracks)
+            PageLoading(Modifier.fillMaxWidth().weight(1f),
+                if (factsOnBand) app.rufin.rufin.ui.PageShape.ButtonsAndTracks else app.rufin.rufin.ui.PageShape.Tracks)
         }
     }
 }

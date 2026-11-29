@@ -69,6 +69,8 @@ internal class BrowsePage(
         private set
     var loading by mutableStateOf(true)
         private set
+    /** Whether the page has shown what it read: until then it may be held back while it is on its way in. */
+    var arrived = false
     private var revision by mutableIntStateOf(0)
     /** Committed library changes this page's view said it shows. */
     private var changes by mutableIntStateOf(0)
@@ -195,6 +197,10 @@ internal class BrowsePage(
             }, home.columnRows.toInt(), home.cards, home.size, home.spacing, home.quickMix)
         }
 
+    /** The page's state as a flow, read where it is written, on the main thread: snapshotFlow watches what its
+     *  block read only once the block has run, so a write from another thread meanwhile would never reach it. */
+    private fun <T> watched(block: () -> T): Flow<T> = snapshotFlow(block).flowOn(Dispatchers.Main)
+
     @OptIn(ExperimentalCoroutinesApi::class)
     suspend fun observe(): Unit = withContext(Dispatchers.IO) { coroutineScope {
         fun sameContext(previous: PageContext?, current: PageContext?): Boolean =
@@ -209,13 +215,13 @@ internal class BrowsePage(
         }
         launch {
             // Committed settings read the page again as its View says; the Pins page, when its pins changed.
-            snapshotFlow { connection.preferences?.let { if (pins) it.pins else it } }.filterNotNull()
+            watched { connection.preferences?.let { if (pins) it.pins else it } }.filterNotNull()
                 .distinctUntilChanged().drop(if (pins) 1 else 0).collect {
                     withContext(Dispatchers.Main) { if (pins || currentView?.settingsReread() == true) refresh() }
                 }
         }
         launch {
-            snapshotFlow { Triple(active, browse.labelsVersion, currentView) }
+            watched { Triple(active, browse.labelsVersion, currentView) }
                 .collectLatest { (active, labelsVersion, view) ->
                     if (!active || view == null || labelsVersion == capturedLabelsVersion) return@collectLatest
                     try {
@@ -243,10 +249,10 @@ internal class BrowsePage(
                     catch (error: Exception) { connection.runAction { throw error } }
                 }
         }
-        snapshotFlow {
-            // A page that lists a source opens once one is selected and core has installed it, as
-            // GTK waits; selecting another music folder reaches it through `changes`.
-            val needsSource = !pins && routeRequiresSelectedSource(location.route, SearchMode.TITLE)
+        // A page that lists a source opens once one is selected and core has installed it, as
+        // GTK waits; selecting another music folder reaches it through `changes`.
+        val needsSource = !pins && routeRequiresSelectedSource(location.route, SearchMode.TITLE)
+        watched {
             if (!active) null else PageContext(browse.library,
                 !needsSource || connection.sources?.selectedSourceId != null && !connection.sourceOperation.blocksLibrary(),
                 changes,
