@@ -354,8 +354,8 @@ internal fun PlayerQueue(player: PlayerConnection, modifier: Modifier = Modifier
                                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                     if (selecting) app.rufin.rufin.browse.SelectionMark(position in picked)
                                     QueueSheetCover(row, player)
-                                    // Nothing to hear of it, unless the room shares songs.
-                                    Column(Modifier.weight(1f).alpha(if (lacking && room?.sharing != true) .5f else 1f),
+                                    // Nothing to hear of it.
+                                    Column(Modifier.weight(1f).alpha(if (lacking) .5f else 1f),
                                         verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                             if (playing) PlayingIndicator()

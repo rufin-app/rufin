@@ -22,7 +22,6 @@ struct Shown {
     room_group: adw::PreferencesGroup,
     room: adw::ActionRow,
     member_rows: RefCell<Vec<adw::ActionRow>>,
-    share: adw::SwitchRow,
     room_reach: adw::ActionRow,
     use_relay: gtk::Button,
     leave: gtk::Button,
@@ -180,9 +179,6 @@ fn show(shell: &Rc<Shell>, shown: &Shown, status: &Status) {
     };
     shown.leave.set_tooltip_text(Some(&leave));
     (shown.leave).update_property(&[gtk::accessible::Property::Label(&leave)]);
-    // Everyone sees whether the room shares songs; the host decides it.
-    shown.share.set_sensitive(room.hosting);
-    shown.share.set_active(room.sharing);
     shown.room_reach.set_title(&room.reach);
     shown.use_relay.set_visible(room.relay_offered);
     let rows = (room.members.iter())
@@ -236,11 +232,9 @@ fn popover(shell: &Rc<Shell>, shared: &Rc<RefCell<String>>) -> (gtk::Popover, Sh
         reach_change: gtk::Button,
         invite: adw::EntryRow,
         join: gtk::Button,
-        invite_note: gtk::Label,
         failure: gtk::Label,
         room_group: adw::PreferencesGroup,
         room: adw::ActionRow,
-        share: adw::SwitchRow,
         copy_invite: gtk::Button,
         copy_invite_icon: gtk::Image,
         room_reach: adw::ActionRow,
@@ -256,18 +250,6 @@ fn popover(shell: &Rc<Shell>, shared: &Rc<RefCell<String>>) -> (gtk::Popover, Sh
             name.select_region(-1, -1);
         }
     });
-    let weak = Rc::downgrade(shell);
-    share.connect_active_notify(move |switch| {
-        let Some(shell) = weak.upgrade() else {
-            return;
-        };
-        // What the room already says is its own news, not the listener's.
-        let songs = switch.is_active();
-        let sharing = (shell.products.room.status().room).map(|room| room.sharing);
-        if sharing.is_some_and(|sharing| sharing != songs) {
-            run(&shell, Action::Share { songs }, None);
-        }
-    });
     let (weak, called, failed) = (Rc::downgrade(shell), name.downgrade(), failure.downgrade());
     create.connect_clicked(move |_| {
         if let (Some(shell), Some(name)) = (weak.upgrade(), called.upgrade()) {
@@ -275,22 +257,11 @@ fn popover(shell: &Rc<Shell>, shared: &Rc<RefCell<String>>) -> (gtk::Popover, Sh
             run(&shell, Action::Create { name }, failed.upgrade());
         }
     });
-    let (weak, button, note) = (
-        Rc::downgrade(shell),
-        join.downgrade(),
-        invite_note.downgrade(),
-    );
+    let (weak, button) = (Rc::downgrade(shell), join.downgrade());
     invite.connect_changed(move |invite| {
-        let link = invite.text();
-        // What the invite's room does with songs is read before joining.
-        if let (Some(shell), Some(note)) = (weak.upgrade(), note.upgrade()) {
-            if let Some(button) = button.upgrade() {
-                let joining = shell.products.room.status().joining;
-                button.set_sensitive(joining || !link.trim().is_empty());
-            }
-            let text = shell.products.room.invite_note(link.trim().into());
-            note.set_visible(!text.is_empty());
-            note.set_text(&text);
+        if let (Some(shell), Some(button)) = (weak.upgrade(), button.upgrade()) {
+            let joining = shell.products.room.status().joining;
+            button.set_sensitive(joining || !invite.text().trim().is_empty());
         }
     });
     let (weak, called, failed, link) = (
@@ -364,7 +335,6 @@ fn popover(shell: &Rc<Shell>, shared: &Rc<RefCell<String>>) -> (gtk::Popover, Sh
         room_group,
         room,
         member_rows: RefCell::default(),
-        share,
         room_reach,
         use_relay,
         leave,

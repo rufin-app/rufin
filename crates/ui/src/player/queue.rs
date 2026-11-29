@@ -548,11 +548,9 @@ fn queue_title_column(shell: &Rc<crate::player::PlayerUi>) -> gtk::ColumnViewCol
             &row.track.media_uri,
         );
         let subtitle = cell.subtitle();
-        // A room's song this library has no copy of: nothing to hear, unless the room
-        // shares songs.
+        // A room's song this library has no copy of: nothing to hear.
         let lacking = row.track.media_uri.starts_with("rufin-room:");
-        let shared = (shell.room.borrow().as_ref()).is_some_and(|room| room.sharing);
-        cell.set_opacity(if lacking && !shared { 0.5 } else { 1.0 });
+        cell.set_opacity(if lacking { 0.5 } else { 1.0 });
         if lacking {
             cell.clear_subtitle();
             subtitle.set_visible(true);
@@ -1601,12 +1599,9 @@ impl crate::player::PlayerUi {
                 cell.is_some()
             });
         }
-        // Entering or leaving a room, and a room starting or stopping to share songs,
-        // change what the queue's rows show.
-        let shows =
-            |room: &Option<rufin_core::room::RoomView>| room.as_ref().map(|room| room.sharing);
-        let shown = shows(&room);
-        if shows(&self.room.replace(room)) == shown {
+        // Entering or leaving a room changes what the queue's rows show.
+        let entered = room.is_some();
+        if self.room.replace(room).is_some() == entered {
             return;
         }
         self.update_bottom_player_transport();

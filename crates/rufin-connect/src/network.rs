@@ -869,9 +869,9 @@ impl Drop for ConnectNetwork {
 }
 
 /// Audio as its sender streams it, read while the connection it came over lasts.
-pub(crate) struct MediaReader {
-    pub(crate) _connection: Connection,
-    pub(crate) recv: iroh::endpoint::RecvStream,
+struct MediaReader {
+    _connection: Connection,
+    recv: iroh::endpoint::RecvStream,
 }
 
 impl tokio::io::AsyncRead for MediaReader {

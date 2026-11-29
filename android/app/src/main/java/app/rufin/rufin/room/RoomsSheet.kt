@@ -7,7 +7,6 @@ import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -18,7 +17,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -125,8 +123,6 @@ private fun RoomsStart(rooms: RoomConnection, status: RoomStatus?, onRelay: () -
         else FilledTonalButton({ rooms.action(RoomAction.Join(invite.trim(), name)) },
             enabled = invite.isNotBlank() && rooms.ready && !rooms.pending) { Text(translate("Join")) }
     }
-    val note = remember(invite, rooms.ready) { rooms.inviteNote(invite.trim()) }
-    if (note.isNotEmpty()) Text(note, style = MaterialTheme.typography.bodySmall, color = caption)
     if (rooms.pending) LinearProgressIndicator(Modifier.fillMaxWidth())
     rooms.failure?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
 }
@@ -180,17 +176,6 @@ private fun RoomMembers(rooms: RoomConnection, room: RoomView, close: () -> Unit
                     }
                 }
             }
-        }
-    }
-    // Everyone sees whether the room shares songs; the host decides it.
-    Surface(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)), color = MaterialTheme.colorScheme.surfaceContainer) {
-        Row(Modifier.toggleable(room.sharing, enabled = room.hosting, role = Role.Switch) { rooms.action(RoomAction.Share(it)) }
-            .heightIn(min = 56.dp).padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(translate("Share songs"), style = MaterialTheme.typography.bodyLarge)
-                Text(translate("Members who have a song play it for listeners who don't"), style = MaterialTheme.typography.bodySmall, color = caption)
-            }
-            Switch(room.sharing, null, enabled = room.hosting)
         }
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {

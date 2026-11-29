@@ -87,9 +87,6 @@ internal class RoomConnection(private val model: RufinConnection) {
 
     fun dismissFailure() { failure = null }
 
-    /** What a listener reads of an invite before joining: that its room shares songs. */
-    fun inviteNote(invite: String): String = bridge?.inviteNote(invite).orEmpty()
-
     fun offer(invite: String) {
         if (room != null) { model.showFeedback(translate("Leave this room first")); return }
         offered = invite

@@ -5,22 +5,18 @@ mod state;
 
 use std::{
     collections::{HashMap, HashSet},
-    sync::{
-        Arc, Mutex,
-        atomic::{AtomicBool, Ordering},
-    },
+    sync::{Arc, Mutex},
     time::{Duration, Instant},
 };
 
 use base64::Engine as _;
 use rufin_connect::{
     EndpointAddr, IrohRelay,
-    media::PeerByteResponse,
-    room::{Link, MediaAsk, Room},
+    room::{Link, Room},
 };
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use tokio::sync::{mpsc, oneshot, watch};
+use tokio::sync::{mpsc, watch};
 use tokio_util::sync::CancellationToken;
 use tracing::warn;
 
@@ -37,22 +33,12 @@ const ANSWER: Duration = Duration::from_secs(10);
 const TICK: Duration = Duration::from_secs(5);
 /// How long a member whose connection to the room ended looks for the way back.
 const BACK: Duration = Duration::from_secs(60);
-/// How many members a listener is told can send it a song.
-const SOURCES: usize = 3;
 
 /// What the player needs of the room it follows: the room as this device holds it, and a
 /// way to ask the room for something.
 pub(crate) struct Session {
     shared: Mutex<Shared>,
     local: mpsc::UnboundedSender<Local>,
-    /// The room's endpoint: members ask each other for audio over it.
-    room: Arc<Room>,
-    /// What lets a member into the room, which a member asking for audio shows.
-    key: String,
-    /// The room shares songs with listeners who don't have them.
-    sharing: AtomicBool,
-    /// The songs this device hears from another member, as the room was told.
-    heard: Mutex<HashSet<u64>>,
     /// This device hosts the room.
     pub(crate) hosting: bool,
 }
@@ -62,25 +48,8 @@ enum Local {
     Remove(String),
     /// What the room shows of this device's settings changed.
     Shown,
-    /// The host turns sharing songs on or off.
-    Share(bool),
-    /// Who can send this song's audio: answered with where they are.
-    Want(u64, oneshot::Sender<Vec<EndpointAddr>>),
-    /// This device hears this song from another member.
-    Hears(u64),
     /// The time to take back this listener's play, by its count, is over.
     Lapsed(u64),
-}
-
-/// What a member asks another for: a song of the room as a stream, encoded as the asker
-/// plays it, from a time on.
-#[derive(Serialize, Deserialize)]
-struct MediaWant {
-    key: String,
-    entry: u64,
-    encoding: library::AudioEncoding,
-    #[serde(default)]
-    window: Option<(u64, Option<u64>)>,
 }
 
 /// What stands in a player's queue for a room's song its library has no copy of.
@@ -99,65 +68,6 @@ impl Session {
 
     pub(crate) fn ask(&self, ask: Ask) {
         let _ = self.local.send(Local::Ask(ask));
-    }
-
-    pub(crate) fn sharing(&self) -> bool {
-        self.sharing.load(Ordering::Relaxed)
-    }
-
-    /// The room's song that stands in this player's queue as `uri`, where another member
-    /// can send it: the room shares songs and someone has it.
-    pub(crate) fn lacking(&self, uri: &str) -> Option<u64> {
-        if !self.sharing() {
-            return None;
-        }
-        self.read(|shared| {
-            (shared.entries.iter())
-                .find(|entry| lacking_uri(&entry.song) == uri)
-                .map(|entry| entry.id)
-        })
-    }
-
-    /// A song this library lacks, as a member who has it streams it from `window` on.
-    pub(crate) async fn audio(
-        &self,
-        entry: u64,
-        encoding: library::AudioEncoding,
-        window: Option<(u64, Option<u64>)>,
-    ) -> Result<PeerByteResponse, String> {
-        let nobody = || localization::tr("Nobody in the room can send this song");
-        if !self.sharing() {
-            return Err(nobody());
-        }
-        let (answer, holders) = oneshot::channel();
-        let _ = self.local.send(Local::Want(entry, answer));
-        let holders = tokio::time::timeout(ANSWER, holders)
-            .await
-            .ok()
-            .and_then(Result::ok)
-            .unwrap_or_default();
-        let ask = serde_json::to_value(MediaWant {
-            key: self.key.clone(),
-            entry,
-            encoding,
-            window,
-        })
-        .map_err(string_error)?;
-        let mut failed = nobody();
-        for holder in holders {
-            match self.room.fetch(holder, &ask).await {
-                Ok(audio) => {
-                    let first =
-                        (self.heard.lock().unwrap_or_else(|p| p.into_inner())).insert(entry);
-                    if first {
-                        let _ = self.local.send(Local::Hears(entry));
-                    }
-                    return Ok(audio);
-                }
-                Err(error) => failed = error.to_string(),
-            }
-        }
-        Err(failed)
     }
 }
 
@@ -190,8 +100,6 @@ pub struct RoomView {
     pub reach: String,
     /// The room is reached through a relay this device does not use for its own rooms yet.
     pub relay_offered: bool,
-    /// Members who have a song send it to listeners who don't, while it plays.
-    pub sharing: bool,
     /// The listener just played something here, which Undo still takes back.
     pub undo: bool,
 }
@@ -248,10 +156,6 @@ pub enum RoomAction {
     Undo,
     /// This device's own rooms go through the relay of the room it listens in.
     UseRelay,
-    /// The host lets members who have a song send it to listeners who don't, or stops it.
-    Share {
-        songs: bool,
-    },
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -263,9 +167,6 @@ struct Invite {
     /// What opens the room's relay, where it is locked.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     token: Option<String>,
-    /// The room shared songs when the invite was made: a listener reads it before joining.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    sharing: bool,
 }
 
 /// The page an invite link opens. The invite stands after the `#`, which a browser keeps to
@@ -306,9 +207,6 @@ enum ToHost {
         version: u32,
         key: String,
         name: String,
-        /// Where other members reach this one for audio.
-        #[serde(default)]
-        address: Option<EndpointAddr>,
     },
     Ping {
         sent: u64,
@@ -320,14 +218,6 @@ enum ToHost {
     Ask {
         ask: Ask,
     },
-    /// Who can send this song?
-    Want {
-        entry: u64,
-    },
-    /// This member hears this song from another.
-    Hears {
-        entry: u64,
-    },
 }
 
 #[derive(Serialize, Deserialize)]
@@ -337,8 +227,6 @@ enum ToGuest {
         you: String,
         room: String,
         now: u64,
-        #[serde(default)]
-        sharing: bool,
     },
     Refused {
         reason: String,
@@ -362,15 +250,6 @@ enum ToGuest {
     },
     Counts {
         counts: Vec<u32>,
-    },
-    /// The host turned sharing songs on or off.
-    Sharing {
-        on: bool,
-    },
-    /// Where the members are that can send a song.
-    Sources {
-        entry: u64,
-        holders: Vec<EndpointAddr>,
     },
     Closed,
 }
@@ -520,8 +399,6 @@ struct Part {
     /// The relay the room is reached through.
     relay: IrohRelay,
     hosting: bool,
-    /// Members who have a song send it to listeners who don't.
-    sharing: bool,
     you: String,
     members: Vec<RoomMember>,
     counts: Vec<u32>,
@@ -575,7 +452,6 @@ impl Part {
             reach: reach(&self.relay),
             relay_offered: self.relay != IrohRelay::Off
                 && !self.relay.same(&self.owner.settings.iroh_relay()),
-            sharing: self.sharing,
             undo: self.undo.is_some(),
         };
         self.owner.status.send_if_modified(|status| {
@@ -652,8 +528,7 @@ impl Part {
         // The room came to a song this library has no copy of.
         let current = self.mirror.timeline.current;
         let lacked = current.is_some_and(|id| !self.mine.contains(&id));
-        // In a room that shares songs a member who has it may send it.
-        if current != before.current && lacked && !self.sharing {
+        if current != before.current && lacked {
             let sits_out = localization::tr("Not in your library. Sitting this one out.");
             said = Some(match said {
                 Some(text) => format!("{text} · {sits_out}"),
@@ -737,7 +612,6 @@ impl RoomOwner {
             invite,
             relay,
             hosting,
-            sharing: session.sharing(),
             you,
             members: Vec::new(),
             counts: Vec::new(),
@@ -749,20 +623,11 @@ impl RoomOwner {
         }
     }
 
-    fn session(
-        room: Arc<Room>,
-        key: String,
-        sharing: bool,
-        hosting: bool,
-    ) -> (Arc<Session>, mpsc::UnboundedReceiver<Local>) {
+    fn session(hosting: bool) -> (Arc<Session>, mpsc::UnboundedReceiver<Local>) {
         let (local, asked) = mpsc::unbounded_channel();
         let session = Arc::new(Session {
             shared: Mutex::new(Shared::default()),
             local,
-            room,
-            key,
-            sharing: AtomicBool::new(sharing),
-            heard: Mutex::default(),
             hosting,
         });
         (session, asked)
@@ -806,18 +671,14 @@ impl RoomOwner {
             .take(32)
             .collect::<String>();
         let title = localization::tr_with("{name}'s room", &[("name", &name)]);
-        // A room starts sharing songs or not as the host last chose.
-        let sharing = self.settings.file().load().room_shares;
         let invite = Invite {
             v: VERSION,
             host,
             key: key.clone(),
             room: title.clone(),
             token: relay.token(),
-            sharing,
         };
-        let room = Arc::new(room);
-        let (session, asked) = Self::session(Arc::clone(&room), key.clone(), sharing, true);
+        let (session, asked) = Self::session(true);
         let (songs, current, millis, playing) =
             self.playback.host_room(Arc::clone(&session)).await?;
         let mut part = self.part(&session, title, invite.link(), relay, you.clone(), true);
@@ -857,33 +718,13 @@ impl RoomOwner {
         part.counts = state.counts();
         part.show();
         let stop = CancellationToken::new();
-        self.serve(&session, &room, &stop);
         self.run(
             session,
             part.relay.clone(),
             stop.clone(),
-            host_room(part, state, room, joined, asked, invite, stop),
+            host_room(part, state, room, joined, asked, key, stop),
         );
         Ok(())
-    }
-
-    /// Answers the members that ask this device for a song's audio, while the room lasts.
-    fn serve(self: &Arc<Self>, session: &Arc<Session>, room: &Room, stop: &CancellationToken) {
-        let Some(mut asks) = room.media_asks() else {
-            return;
-        };
-        let (session, stop) = (Arc::clone(session), stop.clone());
-        let playback = Arc::clone(&self.playback);
-        self.runtime.spawn(async move {
-            loop {
-                let ask = tokio::select! {
-                    _ = stop.cancelled() => break,
-                    ask = asks.recv() => ask,
-                };
-                let Some(ask) = ask else { break };
-                tokio::spawn(send_audio(Arc::clone(&session), Arc::clone(&playback), ask));
-            }
-        });
     }
 
     /// Joins the room of an invite, unless leaving gives the join up first: a room that
@@ -913,18 +754,16 @@ impl RoomOwner {
         let name = named(&name);
         let (room, mut link) =
             (Room::join(read.host.clone(), read.token.clone()).await).map_err(string_error)?;
-        let room = Arc::new(room);
-        let (you, now, sharing) = greet(&mut link, &read.key, &name, room.reach())
+        let (you, now) = greet(&mut link, &read.key, &name)
             .await
             .map_err(|refused| refused.unwrap_or_else(unreachable))?;
-        let (session, asked) = Self::session(Arc::clone(&room), read.key.clone(), sharing, false);
+        let (session, asked) = Self::session(false);
         self.playback.join_room(Arc::clone(&session));
         let relay = room.relay().clone();
         let mut part = self.part(&session, read.room.clone(), read.link(), relay, you, false);
         part.ahead = now as i64;
         part.show();
         let stop = CancellationToken::new();
-        self.serve(&session, &room, &stop);
         self.run(
             session,
             part.relay.clone(),
@@ -985,11 +824,6 @@ impl RoomOwner {
                     session.ask(Ask::Undo);
                 }
             }),
-            RoomAction::Share { songs } => Ok({
-                if let Some(session) = session {
-                    let _ = session.local.send(Local::Share(songs));
-                }
-            }),
             RoomAction::UseRelay => {
                 let relay = (self
                     .running
@@ -1013,18 +847,6 @@ impl RoomOwner {
 impl RoomOwner {
     pub fn status(&self) -> RoomStatus {
         self.status.borrow().clone()
-    }
-
-    /// What a listener reads of an invite before joining: that its room shares songs.
-    /// Nothing for a room that does not, and for text that is no invite.
-    pub fn invite_note(&self, invite: String) -> String {
-        match Invite::read(&invite) {
-            Ok(invite) if invite.sharing => localization::tr_with(
-                "{room} shares songs: members who have a song play it for listeners who don't",
-                &[("room", &invite.room)],
-            ),
-            _ => String::new(),
-        }
     }
 
     /// The name of the room an invite leads to, for the question an opened link asks.
@@ -1081,65 +903,18 @@ impl RoomSubscription {
     }
 }
 
-/// What the room says when it starts or stops sharing songs.
-fn shares(on: bool) -> String {
-    if on {
-        localization::tr("This room shares songs with listeners who don't have them")
-    } else {
-        localization::tr("This room no longer shares songs")
-    }
-}
-
-/// Answers a member that asks this device for a song's audio: only a member of this room,
-/// only while the room shares songs, and only the song the room plays or the one after it.
-async fn send_audio(session: Arc<Session>, playback: Arc<PlaybackOwner>, ask: MediaAsk) {
-    let wanted = serde_json::from_value::<MediaWant>(ask.ask.clone())
-        .ok()
-        .filter(|want| want.key == session.key && session.sharing());
-    let Some(want) = wanted else {
-        return ask
-            .refuse(&localization::tr("This room does not share songs"))
-            .await;
-    };
-    let song = session.read(|shared| {
-        let current = shared.timeline.current.and_then(|id| shared.index(id))?;
-        let index = shared.index(want.entry)?;
-        (index == current || index == current + 1).then(|| shared.entries[index].song.clone())
-    });
-    let Some(song) = song else {
-        return ask
-            .refuse(&localization::tr("The room is not playing this song"))
-            .await;
-    };
-    match playback.room_audio(&song, want.encoding, want.window).await {
-        // A member that seeks or moves on stops reading: that ends the sending, no more.
-        Ok(audio) => {
-            if let Err(error) = ask.answer(audio).await {
-                tracing::debug!(%error, "a song stopped being sent to a member of the room");
-            }
-        }
-        Err(error) => ask.refuse(&error).await,
-    }
-}
-
 fn unreachable() -> String {
     localization::tr("The room is unreachable")
 }
 
-/// Says hello to the room's host over a new connection. Answers who this member is there,
-/// the room's clock and whether it shares songs; the host's reason where it refuses, and
-/// nothing where it does not answer.
-async fn greet(
-    link: &mut Link,
-    key: &str,
-    name: &str,
-    address: EndpointAddr,
-) -> Result<(String, u64, bool), Option<String>> {
+/// Says hello to the room's host over a new connection. Answers who this member is there
+/// and the room's clock; the host's reason where it refuses, and nothing where it does not
+/// answer.
+async fn greet(link: &mut Link, key: &str, name: &str) -> Result<(String, u64), Option<String>> {
     let hello = ToHost::Hello {
         version: VERSION,
         key: key.to_owned(),
         name: name.to_owned(),
-        address: Some(address),
     };
     if !tell(&link.send, &hello) {
         return Err(None);
@@ -1150,9 +925,7 @@ async fn greet(
         .flatten()
         .and_then(|frame| serde_json::from_value(frame).ok());
     match answer {
-        Some(ToGuest::Welcome {
-            you, now, sharing, ..
-        }) => Ok((you, now, sharing)),
+        Some(ToGuest::Welcome { you, now, .. }) => Ok((you, now)),
         Some(ToGuest::Refused { reason }) => Err(Some(reason)),
         _ => Err(None),
     }
@@ -1160,13 +933,13 @@ async fn greet(
 
 /// Finds the way back into a room whose connection ended, as the member this device was
 /// there, for as long as `BACK` lasts. A host that refuses ends the search.
-async fn back(room: &Room, invite: &Invite, name: &str) -> Result<(Link, u64, bool), String> {
+async fn back(room: &Room, invite: &Invite, name: &str) -> Result<(Link, u64), String> {
     let until = tokio::time::Instant::now() + BACK;
     loop {
         let tried = async {
             let mut link = (room.reach_host(invite.host.clone()).await).map_err(|_| None)?;
-            let (_, now, sharing) = greet(&mut link, &invite.key, name, room.reach()).await?;
-            Ok((link, now, sharing))
+            let (_, now) = greet(&mut link, &invite.key, name).await?;
+            Ok((link, now))
         };
         match tokio::time::timeout_at(until, tried).await {
             Ok(Ok(back)) => return Ok(back),
@@ -1190,7 +963,6 @@ enum Heard {
         /// Which of the member's connections this is: a member that comes back has a newer.
         link: u64,
         name: String,
-        address: Option<EndpointAddr>,
         send: mpsc::Sender<Value>,
     },
     Said {
@@ -1211,13 +983,12 @@ async fn hear(mut link: Link, key: String, serial: u64, heard: mpsc::Sender<Hear
         .ok()
         .flatten()
         .and_then(|frame| serde_json::from_value(frame).ok());
-    let (name, address) = match hello {
+    let name = match hello {
         Some(ToHost::Hello {
             version,
             key: given,
             name,
-            address,
-        }) if version == VERSION && given == key => (named(&name), address),
+        }) if version == VERSION && given == key => named(&name),
         Some(ToHost::Hello { version, .. }) => {
             let reason = if version == VERSION {
                 localization::tr("This invite is no longer valid")
@@ -1232,13 +1003,10 @@ async fn hear(mut link: Link, key: String, serial: u64, heard: mpsc::Sender<Hear
         _ => return,
     };
     let id = link.peer.clone();
-    // A member is reached for audio at the address it gives for itself, never another's.
-    let address = address.filter(|address| address.id.to_string() == id);
     let joined = Heard::Joined {
         id: id.clone(),
         link: serial,
         name,
-        address,
         send: link.send.clone(),
     };
     if heard.send(joined).await.is_err() {
@@ -1259,14 +1027,14 @@ async fn hear(mut link: Link, key: String, serial: u64, heard: mpsc::Sender<Hear
 }
 
 /// The host's room: it decides what members ask, tells every member what changed and moves
-/// the room on when a song ends.
+/// the room on when a song ends. `key` lets a member in.
 async fn host_room(
     mut part: Part,
     mut state: Host,
-    room: Arc<Room>,
+    room: Room,
     mut joined: mpsc::Receiver<Link>,
     mut asked: mpsc::UnboundedReceiver<Local>,
-    mut invite: Invite,
+    key: String,
     stop: CancellationToken,
 ) {
     let (hearing, mut heard) = mpsc::channel(64);
@@ -1275,16 +1043,6 @@ async fn host_room(
     let mut heard_links = 0;
     let mut links = HashMap::<String, u64>::new();
     let mut tick = tokio::time::interval(TICK);
-    // Where each member is reached for audio.
-    let mut addresses = HashMap::from([(part.you.clone(), room.reach())]);
-    // Where the members are that have a song, for `member` to ask: none unless the room
-    // shares songs.
-    let sources = |state: &Host, addresses: &HashMap<String, EndpointAddr>, entry, member: &str| {
-        (state.holders(entry, member).iter())
-            .filter_map(|holder| addresses.get(holder).cloned())
-            .take(SOURCES)
-            .collect::<Vec<_>>()
-    };
     loop {
         let due = state
             .due()
@@ -1293,11 +1051,11 @@ async fn host_room(
             _ = stop.cancelled() => break,
             Some(link) = joined.recv() => {
                 heard_links += 1;
-                tokio::spawn(hear(link, invite.key.clone(), heard_links, hearing.clone()));
+                tokio::spawn(hear(link, key.clone(), heard_links, hearing.clone()));
                 continue;
             }
             Some(heard) = heard.recv() => match heard {
-                Heard::Joined { id, link, name, address, send } => {
+                Heard::Joined { id, link, name, send } => {
                     // A member whose connection ended comes back as who it was.
                     let known = guests.iter().position(|(guest, _)| *guest == id);
                     if known.is_none() && guests.len() + 1 >= MEMBERS {
@@ -1309,7 +1067,6 @@ async fn host_room(
                         you: id.clone(),
                         room: part.name.clone(),
                         now: part.now(),
-                        sharing: part.sharing,
                     };
                     let mut sent = tell(&send, &welcome);
                     let room = vec![
@@ -1324,7 +1081,6 @@ async fn host_room(
                     sent &= tell(&send, &ToGuest::Counts { counts: part.counts.clone() });
                     if sent {
                         links.insert(id.clone(), link);
-                        addresses.extend(address.map(|address| (id.clone(), address)));
                         match known {
                             Some(known) => guests[known].1 = send,
                             None => {
@@ -1352,21 +1108,6 @@ async fn host_room(
                         let by = (!matches!(ask, Ask::Undo)).then(|| id.clone());
                         (by, state.decide(&id, false, ask, part.now()))
                     }
-                    ToHost::Want { entry } => {
-                        let holders = if part.sharing {
-                            sources(&state, &addresses, entry, &id)
-                        } else {
-                            Vec::new()
-                        };
-                        if let Some((_, send)) = guests.iter().find(|(guest, _)| *guest == id) {
-                            tell(send, &ToGuest::Sources { entry, holders });
-                        }
-                        continue;
-                    }
-                    ToHost::Hears { entry } => {
-                        state.hears(&id, entry);
-                        (None, Vec::new())
-                    }
                     ToHost::Hello { .. } => continue,
                 },
                 Heard::Left { id, link } => {
@@ -1377,7 +1118,6 @@ async fn host_room(
                     links.remove(&id);
                     guests.retain(|(guest, _)| *guest != id);
                     part.members.retain(|member| member.id != id);
-                    addresses.remove(&id);
                     state.left(&id);
                     (None, Vec::new())
                 }
@@ -1397,37 +1137,10 @@ async fn host_room(
                     });
                     part.members.retain(|member_| member_.id != member || member_.host);
                     links.remove(&member);
-                    addresses.remove(&member);
                     state.left(&member);
                     (None, Vec::new())
                 }
                 Local::Shown => (None, Vec::new()),
-                Local::Share(on) => {
-                    if on != part.sharing {
-                        part.sharing = on;
-                        part.session.sharing.store(on, Ordering::Relaxed);
-                        let kept = part.owner.settings.file().update(|stored| {
-                            stored.room_shares = on;
-                            Ok(())
-                        });
-                        if let Err(error) = kept {
-                            warn!(%error, "could not keep whether rooms share songs");
-                        }
-                        // The invite says what a listener joins.
-                        invite.sharing = on;
-                        part.invite = invite.link();
-                        guests.retain(|(_, send)| tell(send, &ToGuest::Sharing { on }));
-                    }
-                    (None, Vec::new())
-                }
-                Local::Want(entry, answer) => {
-                    let _ = answer.send(sources(&state, &addresses, entry, &part.you));
-                    continue;
-                }
-                Local::Hears(entry) => {
-                    state.hears(&part.you, entry);
-                    (None, Vec::new())
-                }
                 Local::Lapsed(play) => {
                     part.lapsed(play);
                     continue;
@@ -1479,7 +1192,7 @@ async fn host_room(
 /// A guest's room: it follows what the host tells and passes on what the listener asks.
 async fn guest_room(
     mut part: Part,
-    room: Arc<Room>,
+    room: Room,
     mut link: Link,
     mut asked: mpsc::UnboundedReceiver<Local>,
     stop: CancellationToken,
@@ -1493,8 +1206,6 @@ async fn guest_room(
     let mut returned = false;
     // The changes of one change of the room that came so far.
     let mut batch = Vec::new();
-    // Who waits to hear from the host where a song's holders are.
-    let mut wanted = HashMap::<u64, Vec<oneshot::Sender<Vec<EndpointAddr>>>>::new();
     let ended = loop {
         tokio::select! {
             _ = stop.cancelled() => break None,
@@ -1507,12 +1218,10 @@ async fn guest_room(
                         found = back(&room, &invite, &name) => found,
                     };
                     match found {
-                        Ok((again, now, sharing)) => {
+                        Ok((again, now)) => {
                             link = again;
                             part.ahead = now as i64 - part.here() as i64;
                             nearest = u64::MAX;
-                            part.sharing = sharing;
-                            part.session.sharing.store(sharing, Ordering::Relaxed);
                             batch.clear();
                             returned = true;
                             part.notice(localization::tr("Back in the room"));
@@ -1556,14 +1265,10 @@ async fn guest_room(
                         if placed && !std::mem::replace(&mut greeted, true) {
                             let have = part.mine.len().to_string();
                             let songs = part.mirror.entries.len().to_string();
-                            let mut joined = localization::tr_with(
+                            part.notice(localization::tr_with(
                                 "You have {have} of {songs} songs",
                                 &[("have", &have), ("songs", &songs)],
-                            );
-                            if part.sharing {
-                                joined = format!("{joined} · {}", shares(true));
-                            }
-                            part.notice(joined);
+                            ));
                         }
                     }
                     Ok(ToGuest::Members { members }) => {
@@ -1586,17 +1291,6 @@ async fn guest_room(
                             part.ahead = least + (trip / 2) as i64;
                         }
                     }
-                    Ok(ToGuest::Sharing { on }) => {
-                        part.sharing = on;
-                        part.session.sharing.store(on, Ordering::Relaxed);
-                        part.notice(shares(on));
-                        part.show();
-                    }
-                    Ok(ToGuest::Sources { entry, holders }) => {
-                        for waiting in wanted.remove(&entry).unwrap_or_default() {
-                            let _ = waiting.send(holders.clone());
-                        }
-                    }
                     Ok(ToGuest::Closed) => break Some(localization::tr("The room ended")),
                     _ => {}
                 }
@@ -1606,16 +1300,9 @@ async fn guest_room(
                     tell(&link.send, &ToHost::Ask { ask });
                 }
                 Local::Shown => part.show(),
-                Local::Want(entry, answer) => {
-                    wanted.entry(entry).or_default().push(answer);
-                    tell(&link.send, &ToHost::Want { entry });
-                }
-                Local::Hears(entry) => {
-                    tell(&link.send, &ToHost::Hears { entry });
-                }
                 Local::Lapsed(play) => part.lapsed(play),
-                // Only the host removes a member or turns sharing on.
-                Local::Remove(_) | Local::Share(_) => {}
+                // Only the host removes a member.
+                Local::Remove(_) => {}
             },
             _ = tick.tick() => {
                 tell(&link.send, &ToHost::Ping { sent: part.here() });

@@ -209,8 +209,6 @@ pub(crate) struct Host {
     next_id: u64,
     /// The members that have each song.
     holders: HashMap<u64, HashSet<String>>,
-    /// The members that hear each song from a member who has it.
-    hearing: HashMap<u64, HashSet<String>>,
     undo: Option<Undo>,
     /// The order the queue has without shuffle, kept while the room shuffles.
     sorted: Vec<u64>,
@@ -276,7 +274,6 @@ impl Host {
     /// The room becomes `shared`, which members hold again from nothing.
     fn becomes(&mut self, shared: Shared) -> Vec<Change> {
         self.holders.clear();
-        self.hearing.clear();
         let mut changes = vec![Change::Cleared];
         if !shared.entries.is_empty() {
             changes.push(Change::Added {
@@ -417,7 +414,6 @@ impl Host {
                 if let Change::Removed { ids } = &removed {
                     for id in ids {
                         self.holders.remove(id);
-                        self.hearing.remove(id);
                     }
                     self.sorted.retain(|id| !ids.contains(id));
                 }
@@ -492,7 +488,6 @@ impl Host {
             }
             Ask::Clear if host => {
                 self.holders.clear();
-                self.hearing.clear();
                 self.sorted.clear();
                 self.shared = Shared {
                     modes: self.shared.modes,
@@ -603,37 +598,17 @@ impl Host {
         }
     }
 
-    /// `member` hears a song it lacks from a member who has it.
-    pub(crate) fn hears(&mut self, member: &str, id: u64) {
-        if self.shared.index(id).is_some() {
-            (self.hearing.entry(id).or_default()).insert(member.to_owned());
-        }
-    }
-
-    /// The members other than `member` that have a song.
-    pub(crate) fn holders(&self, id: u64, member: &str) -> Vec<String> {
-        let mut holders = (self.holders.get(&id).into_iter().flatten())
-            .filter(|holder| *holder != member)
-            .cloned()
-            .collect::<Vec<_>>();
-        holders.sort();
-        holders
-    }
-
-    /// Whether `member` neither has the room's current song nor hears it from another.
+    /// Whether `member` has no copy of the room's current song.
     pub(crate) fn sits_out(&self, member: &str) -> bool {
         self.shared.timeline.current.is_some_and(|id| {
-            let among = |members: &HashMap<u64, HashSet<String>>| {
-                members
-                    .get(&id)
-                    .is_some_and(|members| members.contains(member))
-            };
-            !(among(&self.holders) || among(&self.hearing))
+            self.holders
+                .get(&id)
+                .is_none_or(|holders| !holders.contains(member))
         })
     }
 
     pub(crate) fn left(&mut self, member: &str) {
-        for members in self.holders.values_mut().chain(self.hearing.values_mut()) {
+        for members in self.holders.values_mut() {
             members.remove(member);
         }
     }

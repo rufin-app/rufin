@@ -727,25 +727,7 @@ impl PlaybackOwner {
                 self.settings.load().ui.artwork_policy(),
             )
         });
-        let room = self.room();
         self.runtime.spawn(async move {
-            // A room's song this library has no copy of plays as a member who has it sends
-            // it.
-            if occurrence.track.media_uri.starts_with("rufin-room:") {
-                let uri = &occurrence.track.media_uri;
-                let kept = stream_buffer_directory();
-                let result = room::lacking_stream(room, uri, request.quality, kept)
-                    .await
-                    .map(|stream| {
-                        let loudness = playback::TrackLoudness::default();
-                        prepare_media_stream(stream, loudness, Arc::clone(&occurrence))
-                    });
-                playback.post(move |player, sample| match result {
-                    Ok(stream) => player.stream_resolved(run, stream),
-                    Err(error) => player.stream_failed(run, error, sample),
-                });
-                return;
-            }
             // A radio station plays the stream its address leads to, whatever its source.
             if let Some(address) = library::station_stream(&occurrence.track.media_uri) {
                 let result = crate::stations::resolve_stream(&address)
@@ -1789,8 +1771,7 @@ pub(crate) fn track_loudness(playable: &library::Playable) -> playback::TrackLou
     }
 }
 
-/// Where a playing stream is kept while it plays: a server's whole, by the player, which
-/// removes each file itself; a room member's sealed, in a file without a name.
+/// Where the playing stream is kept whole while it plays; the player removes each file itself.
 fn stream_buffer_directory() -> Option<std::path::PathBuf> {
     crate::paths::project_cache_dir().map(|cache| cache.join("stream-buffer"))
 }

@@ -7,20 +7,6 @@ pub(super) fn routes() -> Router<ProductHandles> {
         .route("/api/connect/continuation", get(continuation))
         .route("/api/room", get(room).post(room_action))
         .route("/api/room/events", get(room_events))
-        .route("/api/room/note", post(room_note))
-}
-
-#[derive(serde::Deserialize)]
-struct RoomInvite {
-    invite: String,
-}
-
-/// What a listener reads of an invite before joining.
-async fn room_note(
-    State(products): State<ProductHandles>,
-    axum::Json(RoomInvite { invite }): axum::Json<RoomInvite>,
-) -> axum::Json<serde_json::Value> {
-    axum::Json(serde_json::json!({ "note": products.room.invite_note(invite) }))
 }
 
 async fn room(State(products): State<ProductHandles>) -> axum::Json<rufin_core::room::RoomStatus> {

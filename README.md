@@ -54,9 +54,9 @@ Downloaded tracks, and tracks of a server matched to local folders, play from di
 
 - Listen together: create a room and invite people with a link
 - Everyone can controls songs, and contribute to the queue
-- Each listener plays their own copy of a song, from whichever source they have it in; with "Share songs" on, members who have a song play it for listeners who don't
+- Each listener plays their own copy of a song, from whichever source they have it in; a song someone doesn't have sits out for them
 - No account: every room has a new identity, its invite stops working when the room ends
-- Connections between devices are end-to-end encrypted ([Iroh](https://www.iroh.computer/)) and go directly where possible; a relay the host chooses helps devices find each other, and music never passes through a public relay
+- Connections between devices are end-to-end encrypted ([Iroh](https://www.iroh.computer/)) and go directly where possible; a relay the host chooses helps devices find each other, and a room carries only its queue and timing, never music
 
 ## ✨ Rufin Connect
 

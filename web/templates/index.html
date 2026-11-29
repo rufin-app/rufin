@@ -136,7 +136,6 @@
             <input id="rooms-invite" type="text" autocomplete="off" placeholder="{{ localization::tr("Invite link") }}" aria-label="{{ localization::tr("Invite link") }}" />
             <button id="rooms-join" type="button" disabled>{{ localization::tr("Join") }}</button>
           </div>
-          <p id="rooms-invite-note" class="rooms-caption" hidden></p>
           <p id="rooms-failure" hidden></p>
         </div>
         <div id="rooms-room" hidden>
@@ -144,10 +143,6 @@
           <span id="rooms-room-count" class="rooms-caption"></span>
           <button id="rooms-copy" type="button">{% call m::icon("rufin-edit-copy-symbolic") %}{% endcall %}{{ localization::tr("Copy invite") }}</button>
           <ul id="rooms-members"></ul>
-          <label class="rooms-switch">
-            <span><span>{{ localization::tr("Share songs") }}</span><small>{{ localization::tr("Members who have a song play it for listeners who don't") }}</small></span>
-            <input id="rooms-share" type="checkbox" role="switch" />
-          </label>
           <p class="rooms-caption"><span id="rooms-room-reach"></span> <button id="rooms-use-relay" class="text-button" type="button" hidden>{{ localization::tr("Use for my rooms") }}</button></p>
           <button id="rooms-leave" class="text-button" type="button">{% call m::icon("rufin-application-exit-symbolic") %}{% endcall %}<span></span></button>
         </div>

@@ -72,13 +72,6 @@
               </object></child>
             </object></child>
           </object></child>
-          <child><object class="GtkLabel" id="invite_note">
-            <property name="visible">false</property>
-            <property name="wrap">true</property>
-            <property name="xalign">0</property>
-            <property name="max-width-chars">10</property>
-            <style><class name="dim-label"/><class name="caption"/></style>
-          </object></child>
           <child><object class="GtkLabel" id="failure">
             <property name="visible">false</property>
             <property name="wrap">true</property>
@@ -117,10 +110,6 @@
             </object></child>
           </object></child>
           <child><object class="AdwPreferencesGroup">
-            <child><object class="AdwSwitchRow" id="share">
-              <property name="title" translatable="yes">Share songs</property>
-              <property name="subtitle" translatable="yes">Members who have a song play it for listeners who don't</property>
-            </object></child>
             <child><object class="AdwActionRow" id="room_reach">
               <property name="use-markup">false</property>
               <child type="suffix"><object class="GtkButton" id="use_relay">

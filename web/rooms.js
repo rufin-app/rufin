@@ -13,9 +13,9 @@ const act = (action) => api("/room", "POST", action);
 function decorate(row, track) {
   row.querySelector(".queue-room")?.remove();
   const room = status.room;
-  // A song this library has no copy of: nothing to hear, unless the room shares songs.
+  // A song this library has no copy of: nothing to hear.
   const lacking = track.uri.startsWith("rufin-room:");
-  row.classList.toggle("lacking", lacking && !room?.sharing);
+  row.classList.toggle("lacking", lacking);
   const artist = row.querySelector(".queue-artist");
   if (lacking && artist) artist.textContent = tr("Not in your library");
   if (!room) return;
@@ -64,9 +64,6 @@ function show() {
     return;
   }
   $("rooms-invite").value = "";
-  // Everyone sees whether the room shares songs; the host decides it.
-  $("rooms-share").disabled = !room.hosting;
-  $("rooms-share").checked = room.sharing;
   $("rooms-room-reach").textContent = room.reach;
   $("rooms-use-relay").hidden = !room.relay_offered;
   $("rooms-count").textContent = room.members.length;
@@ -136,15 +133,7 @@ function init() {
     if (link) asked({ action: "join", invite: link, name: $("rooms-name").value });
   };
   invite.addEventListener("input", () => {
-    const link = invite.value.trim();
-    $("rooms-join").disabled = !link && !status.joining;
-    // What the invite's room does with songs is read before joining.
-    run(async () => {
-      const { note } = link ? await api("/room/note", "POST", { invite: link }) : { note: "" };
-      if (invite.value.trim() !== link) return;
-      $("rooms-invite-note").textContent = note;
-      $("rooms-invite-note").hidden = !note;
-    });
+    $("rooms-join").disabled = !invite.value.trim() && !status.joining;
   });
   invite.addEventListener("keydown", (event) => { if (event.key === "Enter") join(); });
   $("rooms-join").addEventListener("click", join);
@@ -153,7 +142,6 @@ function init() {
     openIntegrationPage("iroh_relay");
   });
   $("rooms-use-relay").addEventListener("click", () => asked({ action: "use_relay" }));
-  $("rooms-share").addEventListener("change", (event) => asked({ action: "share", songs: event.target.checked }));
   $("rooms-copy").addEventListener("click", () =>
     run(async () => {
       await navigator.clipboard.writeText(status.room?.invite || "");
