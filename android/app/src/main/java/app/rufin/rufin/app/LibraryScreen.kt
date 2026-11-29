@@ -1357,7 +1357,7 @@ private fun BrowsePageContent(model: RufinConnection, browse: BrowseConnection, 
             if (covers) Box(Modifier.weight(1f)) {
                 BrowseContent(rows, emptyList(), player, false, location in browse.details, true,
                     onOpen, onMenu, browse::favorite, onPlaylist, { if (active) onScrolled(it) },
-                    displaySize = display?.size ?: DisplaySize.DEFAULT, gridSpacing = display?.gridSpacing ?: DisplaySize.DEFAULT,
+                    displaySize = display?.size ?: DisplaySize.DEFAULT, gridSpacing = display?.gridSpacing ?: DisplaySpacing.DEFAULT,
                     onPlayItem = { item, shuffled -> browse.play(item, shuffled = shuffled) }, loading = page.loading,
                     onRadio = { browse.radio(it, QueuePlacement.Replace(0UL)) })
             } else HistoryRows(rows, page, player, browse, onMenu, onPlaylist, onScrolled)
@@ -1387,7 +1387,7 @@ private fun BrowsePageContent(model: RufinConnection, browse: BrowseConnection, 
         Box(Modifier.weight(1f).then(if (pages) Modifier.categorySwipe(choices, options.category, pick) else Modifier)) {
             BrowseContent(rows, page.homeSections, player, location.route is Route.Home, location in browse.details, covers,
                 onOpen, onMenu, browse::favorite, onPlaylist, { if (active) onScrolled(it) }, page.scrollSections,
-                display?.size ?: DisplaySize.DEFAULT, display?.gridSpacing ?: DisplaySize.DEFAULT, { item, shuffled -> browse.play(item, shuffled = shuffled) }, page.fields,
+                display?.size ?: DisplaySize.DEFAULT, display?.gridSpacing ?: DisplaySpacing.DEFAULT, { item, shuffled -> browse.play(item, shuffled = shuffled) }, page.fields,
                 page.supportsLetterIndex, page::letterPosition, page.sortSelection?.descending ?: false,
                 page.hasActiveFilters, page::resetFilters, page.loading, onRadio = { browse.radio(it, QueuePlacement.Replace(0UL)) },
                 emptyIcon = if (location.route is Route.Folders) "rufin-folders-symbolic" else null,

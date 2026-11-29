@@ -799,8 +799,34 @@ impl SettingsOwner {
             .map_err(Into::into)
     }
 
+    /// Gives Home and every list `size`; a page changed afterwards keeps its own.
+    pub fn set_page_size(&self, size: layout::DisplaySize) -> Result<bool, SettingsError> {
+        self.file
+            .update(|stored| {
+                let ui = &mut stored.ui;
+                let mut changed = std::mem::replace(&mut ui.application.home.size, size) != size;
+                for key in LibraryListKey::all() {
+                    let mut list = ui.library_list(key);
+                    if list.display.size == size {
+                        continue;
+                    }
+                    list.display.size = size;
+                    changed = true;
+                    match ui.library_lists.iter_mut().find(|entry| entry.key == key) {
+                        Some(entry) => entry.settings = list,
+                        None => ui.library_lists.push(LibraryListSettingsEntry {
+                            key,
+                            settings: list,
+                        }),
+                    }
+                }
+                Ok(changed)
+            })
+            .map_err(Into::into)
+    }
+
     /// The space between Home's cards and columns.
-    pub fn set_home_spacing(&self, spacing: layout::DisplaySize) -> Result<bool, SettingsError> {
+    pub fn set_home_spacing(&self, spacing: layout::DisplaySpacing) -> Result<bool, SettingsError> {
         self.file
             .update(|stored| {
                 let home = &mut stored.ui.application.home;

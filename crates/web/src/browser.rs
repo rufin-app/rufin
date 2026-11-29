@@ -855,6 +855,8 @@ struct Library<'a> {
     album_tracks: bool,
     /// The page as the script reads it.
     page: String,
+    /// Its list's Size, as `size_style` gives it.
+    size: String,
     title: String,
     back: String,
     section: &'static str,
@@ -973,6 +975,7 @@ pub(super) fn library(
         cards,
         album_tracks: matches!(token.route, rufin_core::route::Route::AlbumDetail(_)),
         page: token.json(),
+        size: size_style(settings.library_list(list).display.size),
         title: page::title(products, token, header),
         back: page::parent(token).map_or_else(String::new, |parent| parent.json()),
         section: page::section(&token.route),
@@ -1052,13 +1055,22 @@ impl<'a> QuickMixTile<'a> {
 #[template(path = "home.html")]
 struct Home<'a> {
     sections: Vec<Section<'a>>,
-    /// Home's Size and Spacing, as the styles name them.
-    size: &'static str,
+    /// Home's Size, as `size_style` gives it, and its Spacing, as the styles name it.
+    size: String,
     spacing: &'static str,
     page: String,
     title: String,
     /// What committed while Home read, as JSON; empty when nothing did.
     missed: String,
+}
+
+/// The scales a page's styles size its covers, rows and text by at `size`.
+fn size_style(size: rufin_core::settings::layout::DisplaySize) -> String {
+    format!(
+        "--display-scale: {}; --display-text: {}",
+        rufin_core::settings::layout::display_scale(size),
+        rufin_core::settings::layout::display_text_scale(size)
+    )
 }
 
 /// What committed while `opened` read, as its page's `data-missed` carries it.
@@ -1080,14 +1092,13 @@ pub(super) fn home(
     let token = &opened.token;
     let settings = products.settings.load();
     let home = opened.view.home_settings();
-    let named = |size| match size {
-        rufin_core::settings::layout::DisplaySize::Compact => "compact",
-        rufin_core::settings::layout::DisplaySize::Default => "default",
-        rufin_core::settings::layout::DisplaySize::Large => "large",
-    };
     Home {
-        size: named(home.size),
-        spacing: named(home.spacing),
+        size: size_style(home.size),
+        spacing: match home.spacing {
+            rufin_core::settings::layout::DisplaySpacing::Small => "small",
+            rufin_core::settings::layout::DisplaySpacing::Default => "default",
+            rufin_core::settings::layout::DisplaySpacing::Wide => "wide",
+        },
         sections: sections
             .iter()
             .enumerate()
@@ -1601,6 +1612,8 @@ struct Page {
     pub here: String,
     /// The layout settings GTK resolves its sidebars from, as JSON.
     pub layout: String,
+    /// The queue's Size, as `size_style` gives it.
+    pub queue_size: String,
     pub private_mode: bool,
     /// The sidebar entries GTK lists, in its order, and whether they show.
     pub routes: Vec<(rufin_core::settings::SidebarRouteItem, bool)>,
@@ -1622,8 +1635,8 @@ impl Page {
             .unwrap_or_else(|| self.appearance["theme"].as_str().unwrap_or("System"))
             .to_lowercase()
     }
-    /// The classes that mark favorites' covers, show ratings and fit covers, for the first paint.
-    pub fn grid_classes(&self) -> String {
+    /// The classes that mark favorites' covers, show ratings, fit covers and calm motion, for the first paint.
+    pub fn root_classes(&self) -> String {
         let grids = &self.appearance["grids"];
         [
             (
@@ -1635,6 +1648,10 @@ impl Page {
                 "grid-star-ratings",
             ),
             (grids["fit_covers"].as_bool() == Some(true), "fit-covers"),
+            (
+                self.appearance["reduce_motion"].as_bool() == Some(true),
+                "reduce-motion",
+            ),
         ]
         .into_iter()
         .filter_map(|(on, class)| on.then_some(class))
@@ -1801,6 +1818,7 @@ async fn index(
         folders: vec![],
         here: link(&parameters),
         layout: String::new(),
+        queue_size: String::new(),
         private_mode: false,
         routes: Vec::new(),
     };
@@ -1814,6 +1832,12 @@ async fn index(
         layout["fullscreen_pane"] = json!(settings.fullscreen_pane);
         page.layout = layout.to_string();
         page.private_mode = settings.application.private_mode;
+        page.queue_size = size_style(
+            settings
+                .library_list(rufin_core::settings::LibraryListKey::Queue)
+                .display
+                .size,
+        );
         page.volume_step = settings.volume_step;
         page.routes = navigation_routes(&settings.sidebar);
         drop(settings);

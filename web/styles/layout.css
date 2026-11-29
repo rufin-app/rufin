@@ -745,12 +745,7 @@ dialog[open]::backdrop {
     scale: 0.95;
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .placeholder,
-  #page-loading,
-  [popover]:popover-open,
-  dialog[open],
-  dialog[open]::backdrop {
-    animation: none;
-  }
+.reduce-motion :is(.placeholder, #page-loading, [popover]:popover-open, dialog[open]),
+.reduce-motion dialog[open]::backdrop {
+  animation: none;
 }

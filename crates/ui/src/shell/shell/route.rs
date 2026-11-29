@@ -411,6 +411,15 @@ impl Shell {
         });
     }
 
+    /// Restyles what shows at its display settings, after Size changed them together, without
+    /// reading anything again; Home and other pages take theirs when they next open.
+    pub(crate) fn refresh_page_displays(self: &Rc<Self>) {
+        self.reconcile_mounted_route();
+        self.player_ui.refresh_queue_columns();
+        self.player_ui.apply_fullscreen_display_settings();
+        self.player_ui.refresh_fullscreen_columns();
+    }
+
     pub(crate) fn refresh_mounted_home(self: &Rc<Self>) {
         if self.navigation.routes.borrow().current() != &Route::Home {
             return;

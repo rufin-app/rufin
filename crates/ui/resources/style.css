@@ -487,14 +487,6 @@ scrolledwindow.sidebar-scroller overshoot,
   background: transparent;
 }
 
-.display-compact:not(.fullscreen-player) { font-size: 90%; }
-.display-large:not(.fullscreen-player) { font-size: 115%; }
-
-columnview.display-compact > listview > row > cell { padding-top: 2px; padding-bottom: 2px; }
-columnview.display-large > listview > row > cell { padding-top: 12px; padding-bottom: 12px; }
-.display-compact.artist-album-table-row > * { padding-top: 3px; padding-bottom: 3px; }
-.display-large.artist-album-table-row > * { padding-top: 12px; padding-bottom: 12px; }
-
 columnview.display-striped > listview > row:nth-child(even):not(:selected):not(:hover),
 .display-striped .album-detail-track-row.display-even:not(.album-detail-track-hover),
 listview.artist-release-list row:not(:selected) .display-striped.artist-album-table-row.display-even:not(:hover) {
@@ -3441,24 +3433,18 @@ headerbar.shared-topbar.fullscreen-idle,
   box-shadow: 0 24px 72px rgba(0, 0, 0, 0.45);
 }
 
+/* Their sizes follow the Size setting, from widgets/display.rs. */
 .fullscreen-player-title {
   color: var(--window-fg-color);
-  font-size: 16.5pt;
   font-weight: 800;
 }
 
 .fullscreen-player-artist {
-  font-size: 12pt;
   font-weight: 500;
-}
-
-.fullscreen-player-album {
-  font-size: 10.5pt;
 }
 
 .fullscreen-player-meta-row {
   margin-top: 6px;
-  font-size: 9pt;
 }
 
 /* Each fact is a bubble of its own: the year, how the track is encoded, where it plays from. */
@@ -3468,13 +3454,6 @@ headerbar.shared-topbar.fullscreen-idle,
   background: color-mix(in srgb, var(--window-fg-color) 10%, transparent);
 }
 
-.fullscreen-player.display-compact .fullscreen-player-title { font-size: 14.25pt; }
-.fullscreen-player.display-compact .fullscreen-player-artist { font-size: 10.5pt; }
-.fullscreen-player.display-compact .fullscreen-player-album { font-size: 9pt; }
-.fullscreen-player.display-large .fullscreen-player-title { font-size: 21pt; }
-.fullscreen-player.display-large .fullscreen-player-artist { font-size: 15pt; }
-.fullscreen-player.display-large .fullscreen-player-album { font-size: 13.5pt; }
-.fullscreen-player.display-large .fullscreen-player-meta-row { font-size: 11.25pt; }
 
 /* A view keeps the same distance from the header as from the bar. */
 .fullscreen-player-views {

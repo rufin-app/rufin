@@ -44,10 +44,11 @@
   width: 25%;
 }
 
+/* A row grows by the Size's scale; its padding takes what its text does not. */
 .track-list td {
-  padding: 9px;
+  padding: calc((37.5px * var(--display-scale, 1) - 19.5px * var(--display-text, 1)) / 2) 9px;
   border-bottom: 1px solid #ffffff05;
-  font-size: 13px;
+  font-size: calc(13px * var(--display-text, 1));
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -115,7 +116,7 @@
 
 .album-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(135px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(calc(135px * var(--display-scale, 1)), 1fr));
   gap: 24px 18px;
   padding: 8px;
 }
@@ -284,8 +285,9 @@ html.fit-covers :is(.cover, .pin-cover, #fullscreen-cover):not(.cover-wrap .cove
   box-shadow: 0 4px 15px #0002;
 }
 
+/* A list's Size scales its cards and rows, their text by half as much, as GTK's. */
 .album-card h3 {
-  font-size: 13px;
+  font-size: calc(13px * var(--display-text, 1));
   margin-top: 10px;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -293,7 +295,7 @@ html.fit-covers :is(.cover, .pin-cover, #fullscreen-cover):not(.cover-wrap .cove
 }
 
 .album-card p {
-  font-size: 12px;
+  font-size: calc(12px * var(--display-text, 1));
   color: var(--muted);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -746,12 +748,8 @@ html.grid-favorite-badges .cover-corner[aria-pressed="true"] {
   100% { transform: rotate(var(--angle)) translateY(calc(-1 * var(--distance))) scale(1); opacity: 0; }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .favorite-pop > .icon,
-  .favorite-drop > .icon,
-  .cover-bars i {
-    animation: none;
-  }
+.reduce-motion :is(.favorite-pop > .icon, .favorite-drop > .icon, .cover-bars i) {
+  animation: none;
 }
 
 #main {
@@ -1269,11 +1267,8 @@ button.detail-genre-chip:hover {
   from { opacity: 0; transform: translateX(-32px); }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .slide-next,
-  .slide-previous {
-    animation: none;
-  }
+.reduce-motion :is(.slide-next, .slide-previous) {
+  animation: none;
 }
 
 @container (min-width: 840px) {
@@ -1312,28 +1307,19 @@ button.detail-genre-chip:hover {
 /* A Home section, as GTK's: its heading and, under it, a shelf lying on the page that scrolls
    sideways. Where it holds more, the next entries peek in and fade at that edge, and under the
    pointer a round arrow there moves it by the whole entries that fit. */
+/* Home's Size scales its cards and columns, as GTK's. */
 .home-body {
-  --home-card: 160px;
+  --home-card: calc(160px * var(--display-scale, 1));
   --home-card-gap: 10px;
-  --home-column: 300px;
-  --home-cover: 52px;
+  --home-column: calc(300px * var(--display-scale, 1));
+  --home-cover: calc(52px * var(--display-scale, 1));
   --home-peek: 46px;
   position: relative;
 }
-.home-body[data-size="compact"] {
-  --home-card: 128px;
-  --home-column: 260px;
-  --home-cover: 40px;
-}
-.home-body[data-size="large"] {
-  --home-card: 200px;
-  --home-column: 340px;
-  --home-cover: 64px;
-}
-.home-body[data-spacing="compact"] {
+.home-body[data-spacing="small"] {
   --home-card-gap: 4px;
 }
-.home-body[data-spacing="large"] {
+.home-body[data-spacing="wide"] {
   --home-card-gap: 18px;
 }
 .home-row {

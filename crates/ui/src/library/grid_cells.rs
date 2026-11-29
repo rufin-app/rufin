@@ -187,21 +187,20 @@ fn collection_grid_column_limit(
 pub fn grid_dimensions(
     settings: &rufin_core::settings::layout::DisplaySettings,
 ) -> (i32, i32, i32) {
-    use rufin_core::settings::layout::DisplaySize;
-    let (minimum, maximum) = match settings.size {
-        DisplaySize::Compact => (96, 152),
-        DisplaySize::Default => (
-            COLLECTION_GRID_MIN_CARD_WIDTH,
-            COLLECTION_GRID_MAX_CARD_WIDTH,
-        ),
-        DisplaySize::Large => (168, 264),
+    use rufin_core::settings::layout::DisplaySpacing;
+    let scaled = |width: i32| {
+        (width as f32 * rufin_core::settings::layout::display_scale(settings.size)).round() as i32
     };
     let inset = match settings.grid_spacing {
-        DisplaySize::Compact => 2,
-        DisplaySize::Default => COLLECTION_GRID_CARD_MARGIN,
-        DisplaySize::Large => 12,
+        DisplaySpacing::Small => 2,
+        DisplaySpacing::Default => COLLECTION_GRID_CARD_MARGIN,
+        DisplaySpacing::Wide => 12,
     };
-    (minimum, maximum, inset)
+    (
+        scaled(COLLECTION_GRID_MIN_CARD_WIDTH),
+        scaled(COLLECTION_GRID_MAX_CARD_WIDTH),
+        inset,
+    )
 }
 
 pub fn grid_column_count(

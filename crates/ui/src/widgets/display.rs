@@ -1,5 +1,5 @@
 use adw::prelude::*;
-use rufin_core::settings::layout::{DisplaySettings, DisplaySize, LibraryLayout};
+use rufin_core::settings::layout::{DisplaySettings, DisplaySize, DisplaySpacing, LibraryLayout};
 use std::{
     cell::{Cell, RefCell},
     rc::Rc,
@@ -56,16 +56,13 @@ impl DisplayEditor {
                 if syncing.get() {
                     return;
                 }
-                let next = match toggle.active() {
-                    0 => DisplaySize::Compact,
-                    2 => DisplaySize::Large,
-                    _ => DisplaySize::Default,
-                };
+                let active = toggle.active() as usize;
                 let mut settings = value.borrow().clone();
                 if index == 0 {
-                    settings.size = next;
+                    settings.size = DisplaySize::ALL.get(active).copied().unwrap_or_default();
                 } else {
-                    settings.grid_spacing = next;
+                    settings.grid_spacing =
+                        DisplaySpacing::ALL.get(active).copied().unwrap_or_default();
                 }
                 value.replace(settings.clone());
                 changed(&settings);
@@ -108,13 +105,13 @@ impl DisplayEditor {
 
     pub fn sync(&self, settings: &DisplaySettings) {
         self.syncing.set(true);
-        let index = |size| match size {
-            DisplaySize::Compact => 0,
-            DisplaySize::Default => 1,
-            DisplaySize::Large => 2,
-        };
-        self.size.set_active(index(settings.size));
-        self.spacing.set_active(index(settings.grid_spacing));
+        self.size.set_active(size_index(settings.size));
+        self.spacing.set_active(
+            DisplaySpacing::ALL
+                .iter()
+                .position(|spacing| *spacing == settings.grid_spacing)
+                .unwrap_or(1) as u32,
+        );
         for (row, active) in self.switches.iter().zip([
             settings.show_header,
             settings.hover_highlight,
@@ -129,10 +126,75 @@ impl DisplayEditor {
     }
 }
 
+/// `size`'s place among a Size toggle group's toggles.
+pub fn size_index(size: DisplaySize) -> u32 {
+    DisplaySize::ALL
+        .iter()
+        .position(|each| *each == size)
+        .unwrap_or(1) as u32
+}
+
+/// The class a page takes at `size`; none at the default size.
+fn size_class(size: DisplaySize) -> Option<&'static str> {
+    match size {
+        DisplaySize::Compact => Some("display-compact"),
+        DisplaySize::Default => None,
+        DisplaySize::Comfortable => Some("display-comfortable"),
+        DisplaySize::Large => Some("display-large"),
+    }
+}
+
+/// How each Size draws text and rows: text by its text scale, rows by its scale.
+pub fn size_css() -> String {
+    // A row's line of text and the padding above and below it, in pixels at the default size.
+    const LINE: f32 = 18.;
+    const PADDING: f32 = 8.;
+    let mut css = String::new();
+    for size in DisplaySize::ALL {
+        let (scale, text) = (
+            rufin_core::settings::layout::display_scale(size),
+            rufin_core::settings::layout::display_text_scale(size),
+        );
+        let fullscreen = match size_class(size) {
+            Some(class) => {
+                // A row grows by the scale; its padding takes what its text does not.
+                let padding = ((PADDING * 2. + LINE) * scale - LINE * text) / 2.;
+                css.push_str(&format!(
+                    ".{class}:not(.fullscreen-player) {{ font-size: {:.1}%; }}\n\
+                     columnview.{class} > listview > row > cell, .{class}.artist-album-table-row > * \
+                     {{ padding-top: {padding:.1}px; padding-bottom: {padding:.1}px; }}\n",
+                    text * 100.
+                ));
+                format!(".fullscreen-player.{class} ")
+            }
+            None => String::new(),
+        };
+        for (part, points) in [
+            ("title", 16.5),
+            ("artist", 12.),
+            ("album", 10.5),
+            ("meta-row", 9.),
+        ] {
+            css.push_str(&format!(
+                "{fullscreen}.fullscreen-player-{part} {{ font-size: {:.2}pt; }}\n",
+                points * text
+            ));
+        }
+    }
+    css
+}
+
 pub fn apply(widget: &impl IsA<gtk::Widget>, settings: &DisplaySettings) {
+    for size in DisplaySize::ALL {
+        if let Some(class) = size_class(size) {
+            if settings.size == size {
+                widget.add_css_class(class);
+            } else {
+                widget.remove_css_class(class);
+            }
+        }
+    }
     for (class, active) in [
-        ("display-compact", settings.size == DisplaySize::Compact),
-        ("display-large", settings.size == DisplaySize::Large),
         ("display-no-hover", !settings.hover_highlight),
         ("display-striped", settings.alternate_rows),
         ("display-row-borders", settings.row_borders),

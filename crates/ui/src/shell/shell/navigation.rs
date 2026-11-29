@@ -298,6 +298,9 @@ impl Shell {
         if previous.volume_step != current.volume_step {
             self.player_ui.sync_volume_step();
         }
+        if previous.library_lists != current.library_lists {
+            self.refresh_page_displays();
+        }
         if previous.application.home_blocks != current.application.home_blocks
             || previous.application.home != current.application.home
             || previous.application.quick_mix != current.application.quick_mix

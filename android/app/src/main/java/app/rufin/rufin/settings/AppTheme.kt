@@ -29,6 +29,22 @@ internal val LocalGridStarRatings = staticCompositionLocalOf { false }
 /** Covers show whole inside their frames instead of filling them. */
 internal val LocalFitCovers = staticCompositionLocalOf { false }
 
+/** Android's Remove animations, which sets the animator duration scale to zero. */
+@Composable
+private fun systemRemovesAnimations(): Boolean {
+    val resolver = LocalContext.current.contentResolver
+    fun read() = android.provider.Settings.Global.getFloat(resolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
+    var removed by remember(resolver) { mutableStateOf(read()) }
+    DisposableEffect(resolver) {
+        val observer = object : android.database.ContentObserver(android.os.Handler(android.os.Looper.getMainLooper())) {
+            override fun onChange(selfChange: Boolean) { removed = read() }
+        }
+        resolver.registerContentObserver(android.provider.Settings.Global.getUriFor(android.provider.Settings.Global.ANIMATOR_DURATION_SCALE), false, observer)
+        onDispose { resolver.unregisterContentObserver(observer) }
+    }
+    return removed
+}
+
 @Composable
 internal fun AppTheme(preferences: PreferencesConnection, content: @Composable () -> Unit) {
     val configuration = LocalConfiguration.current
@@ -49,7 +65,7 @@ internal fun AppTheme(preferences: PreferencesConnection, content: @Composable (
     SideEffect { preferences.showThemeErrors(resolver.errors.toList()) }
     CompositionLocalProvider(LocalTranslationRevision provides preferences.translationRevision,
         LocalShowDownloadedBadges provides preferences.showDownloadedBadges,
-        LocalReduceMotion provides preferences.reduceMotion,
+        LocalReduceMotion provides (preferences.reduceMotion || systemRemovesAnimations()),
         LocalGridFavoriteBadges provides preferences.gridFavoriteBadges,
         LocalGridStarRatings provides preferences.gridStarRatings,
         LocalFitCovers provides preferences.fitCovers,
@@ -108,7 +124,7 @@ internal fun resolveThemeScheme(resolver: ThemeColors, defaults: ColorScheme, sy
         secondary = if (systemAccent) accent else resolver.named("accent-color") ?: accent,
         primaryContainer = accentContainer, onPrimaryContainer = foreground,
         secondaryContainer = accentContainer, onSecondaryContainer = foreground,
-        onSurfaceVariant = foreground.copy(alpha = .78f),
+        onSurfaceVariant = foreground.copy(alpha = resolver.share("dim-opacity")?.coerceAtLeast(.78f) ?: .78f),
         background = window, onBackground = resolver.named("window-fg-color") ?: foreground,
         surface = surface, onSurface = foreground,
         surfaceContainer = tinted(card, .08f), surfaceContainerLow = window,
@@ -117,7 +133,7 @@ internal fun resolveThemeScheme(resolver: ThemeColors, defaults: ColorScheme, sy
         error = resolver.named("error-color") ?: defaults.error,
         errorContainer = resolver.named("error-bg-color") ?: defaults.errorContainer,
         onErrorContainer = resolver.named("error-fg-color") ?: defaults.onErrorContainer,
-        outline = foreground.copy(alpha = .42f).compositeOver(surface),
+        outline = foreground.copy(alpha = resolver.share("border-opacity")?.coerceAtLeast(.42f) ?: .42f).compositeOver(surface),
         outlineVariant = (resolver.named("sidebar-border-color") ?: foreground.copy(alpha = .18f)).compositeOver(surface),
     )
 }
@@ -131,6 +147,9 @@ internal class ThemeColors(private val colors: Map<String, String>) {
             if (it == null) errors += "$name: $value"
         }
     }
+
+    /** A percentage the theme sets, as GTK's dim and border opacities, from 0 to 1. */
+    fun share(name: String): Float? = colors[name]?.trim()?.takeIf { it.endsWith('%') }?.removeSuffix("%")?.toFloatOrNull()?.div(100f)?.coerceIn(0f, 1f)
 
     private fun resolve(value: String, seen: Set<String>): Color? {
         val text = value.trim()

@@ -63,6 +63,13 @@ impl ApplicationAppearance {
             &base_provider,
             gtk::STYLE_PROVIDER_PRIORITY_APPLICATION,
         );
+        let size_provider = gtk::CssProvider::new();
+        size_provider.load_from_string(&crate::widgets::display::size_css());
+        gtk::style_context_add_provider_for_display(
+            &display,
+            &size_provider,
+            gtk::STYLE_PROVIDER_PRIORITY_APPLICATION + 1,
+        );
         gtk::style_context_add_provider_for_display(
             &display,
             override_provider,

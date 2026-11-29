@@ -24,6 +24,21 @@
             <property name="title" translatable="yes">Reduce motion</property>
           </object>
         </child>
+        <child>
+          <object class="AdwActionRow" id="page_size_row">
+            <property name="title" translatable="yes">Size</property>
+            <child type="suffix">
+              <object class="AdwToggleGroup" id="page_size">
+                <property name="valign">center</property>
+                <property name="can-shrink">true</property>
+                <child><object class="AdwToggle"><property name="label" translatable="yes">Compact</property></object></child>
+                <child><object class="AdwToggle"><property name="label" translatable="yes">Default</property></object></child>
+                <child><object class="AdwToggle"><property name="label" translatable="yes">Comfortable</property></object></child>
+                <child><object class="AdwToggle"><property name="label" translatable="yes">Large</property></object></child>
+              </object>
+            </child>
+          </object>
+        </child>
       </object>
     </child>
     <child>

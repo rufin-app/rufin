@@ -1,6 +1,6 @@
 {% import "macros.html" as m %}
 <!doctype html>
-<html lang="en" class="{{ page.grid_classes() }}" data-theme="{{ page.theme() }}" data-appearance="{{ page.appearance }}" style="{{ page.color_style() }}">
+<html lang="en" class="{{ page.root_classes() }}" data-theme="{{ page.theme() }}" data-appearance="{{ page.appearance }}" style="{{ page.color_style() }}">
   <head>
     <meta charset="utf-8" />
     <meta name="rufin-csrf" content="{{ page.csrf }}" />
@@ -282,7 +282,7 @@
             {% call m::icon("rufin-sidebar-collapse-right-symbolic") %}{% endcall %}
           </a>
         </div>
-        <ol id="queue" aria-label="{{ localization::tr("Queue") }}">
+        <ol id="queue" style="{{ page.queue_size }}" aria-label="{{ localization::tr("Queue") }}">
           {% for row in page.queue %}
           <li class="queue-row" data-position="{{ row.position }}">
             <span class="number">{{ loop.index }}</span>

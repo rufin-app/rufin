@@ -23,7 +23,7 @@ pub const CONTROLLER_COLORS: &[(&str, &str)] = &[
     ("--hover", "var(--shade-color)"),
     (
         "--muted",
-        "color-mix(in srgb, var(--view-fg-color) 60%, transparent)",
+        "color-mix(in srgb, var(--view-fg-color) var(--dim-opacity, 60%), transparent)",
     ),
 ];
 
@@ -267,12 +267,19 @@ pub fn preview() -> Vec<PreviewShape> {
 }
 
 pub fn builtins() -> Vec<Theme> {
+    use localization::{msgid, tr};
     macro_rules! themes {
         ($($id:literal),+ $(,)?) => {
             vec![$({
                 let mut theme: Theme = serde_json::from_str(include_str!(concat!("../../../resources/themes/", $id, ".json")))
                     .expect("bundled theme must be valid");
                 theme.id = concat!("builtin:", $id).into();
+                // Themes named in words, not proper names, read in the user's language.
+                match $id {
+                    "high-contrast-light" => theme.name = tr(msgid("High Contrast Light")),
+                    "high-contrast-dark" => theme.name = tr(msgid("High Contrast Dark")),
+                    _ => {}
+                }
                 theme
             }),+]
         };
@@ -280,6 +287,8 @@ pub fn builtins() -> Vec<Theme> {
     themes!(
         "light",
         "dark",
+        "high-contrast-light",
+        "high-contrast-dark",
         "catppuccin-latte",
         "catppuccin-frappe",
         "catppuccin-macchiato",

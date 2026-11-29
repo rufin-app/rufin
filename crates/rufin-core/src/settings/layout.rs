@@ -280,13 +280,55 @@ impl LibraryListKey {
         }
     }
 }
+/// How large a page draws its covers, rows and text.
 #[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
 #[cfg_attr(feature = "bindings", derive(uniffi::Enum))]
 pub enum DisplaySize {
     Compact,
     #[default]
     Default,
+    /// Saved as "Large" before Large grew past it.
+    #[serde(alias = "Large")]
+    Comfortable,
+    #[serde(rename = "ExtraLarge")]
     Large,
+}
+
+impl DisplaySize {
+    pub const ALL: [Self; 4] = [Self::Compact, Self::Default, Self::Comfortable, Self::Large];
+}
+
+/// Lengths at `size`, as a share of the default ones.
+#[cfg_attr(feature = "bindings", uniffi::export)]
+pub fn display_scale(size: DisplaySize) -> f32 {
+    match size {
+        DisplaySize::Compact => 0.8,
+        DisplaySize::Default => 1.,
+        DisplaySize::Comfortable => 1.25,
+        DisplaySize::Large => 1.5,
+    }
+}
+
+/// Text at `size`, as a share of the default text: half the change of lengths.
+#[cfg_attr(feature = "bindings", uniffi::export)]
+pub fn display_text_scale(size: DisplaySize) -> f32 {
+    1. + (display_scale(size) - 1.) / 2.
+}
+
+/// The space between a grid's cards.
+#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
+#[cfg_attr(feature = "bindings", derive(uniffi::Enum))]
+pub enum DisplaySpacing {
+    #[serde(rename = "Compact")]
+    Small,
+    #[default]
+    Default,
+    #[serde(rename = "Large")]
+    Wide,
+}
+
+impl DisplaySpacing {
+    pub const ALL: [Self; 3] = [Self::Small, Self::Default, Self::Wide];
 }
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
@@ -294,7 +336,7 @@ pub enum DisplaySize {
 #[cfg_attr(feature = "bindings", derive(uniffi::Record))]
 pub struct DisplaySettings {
     pub size: DisplaySize,
-    pub grid_spacing: DisplaySize,
+    pub grid_spacing: DisplaySpacing,
     pub show_header: bool,
     pub hover_highlight: bool,
     pub alternate_rows: bool,
@@ -306,7 +348,7 @@ impl Default for DisplaySettings {
     fn default() -> Self {
         Self {
             size: DisplaySize::Default,
-            grid_spacing: DisplaySize::Default,
+            grid_spacing: DisplaySpacing::Default,
             show_header: true,
             hover_highlight: true,
             alternate_rows: false,

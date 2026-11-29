@@ -671,6 +671,15 @@ impl Settings {
             .unwrap_or_else(|| LibraryListSettings::for_key(key))
     }
 
+    /// The size Home and every list share; none when a page has its own.
+    pub fn page_size(&self) -> Option<super::layout::DisplaySize> {
+        let size = self.application.home.size;
+        LibraryListKey::all()
+            .into_iter()
+            .all(|key| self.library_list(key).display.size == size)
+            .then_some(size)
+    }
+
     pub fn download_rules(&self, source_id: &SourceId) -> DownloadRules {
         self.download_settings(source_id).rules
     }

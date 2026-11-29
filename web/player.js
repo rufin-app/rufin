@@ -1,5 +1,6 @@
 import { tr } from "./ui.js";
 import {
+  calm,
   closeFullscreen,
   cover,
   openFullscreen,
@@ -484,9 +485,7 @@ function scrollLyrics() {
       scroller.getBoundingClientRect().top -
       scroller.clientHeight / 2 +
       line.offsetHeight / 2,
-    behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
-      ? "instant"
-      : "smooth",
+    behavior: calm() ? "instant" : "smooth",
   });
 }
 

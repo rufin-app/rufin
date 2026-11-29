@@ -12,6 +12,7 @@ import app.rufin.rufin.shared.library.QueuePlacement
 import app.rufin.rufin.shared.library.LibraryField
 import app.rufin.rufin.shared.rufin_core.LibraryLayout
 import app.rufin.rufin.shared.rufin_core.DisplaySize
+import app.rufin.rufin.shared.rufin_core.displayScale
 
 import app.rufin.rufin.shared.rufin_core.Route
 import app.rufin.rufin.ui.Artwork
@@ -163,7 +164,7 @@ internal fun DetailContent(
                     if (display?.showHeader != false) FieldHeader(page.favoriteFields, display?.size)
                     val visibleRows = if (favorites.loadState.refresh is LoadState.Loading)
                         minOf(page.favoriteCount, 4UL).toInt() else minOf(favorites.itemCount, 4)
-                    val baseHeight = when (display?.size) { DisplaySize.COMPACT -> 48.dp; DisplaySize.LARGE -> 80.dp; else -> 64.dp }
+                    val baseHeight = (64.dp * displayScale(display?.size ?: DisplaySize.DEFAULT)).coerceAtLeast(48.dp)
                     val rowHeight = baseHeight * LocalDensity.current.fontScale.coerceAtLeast(1f)
                     if (favorites.itemCount == 0 && favorites.loadState.refresh is LoadState.NotLoading) {
                         BrowseEmptyState(page.options.filter.isNotBlank(), resetFilters = page::resetFilters)
@@ -182,8 +183,8 @@ internal fun DetailContent(
                 releaseGroups.filter { it.total > 0UL }.forEach { group ->
                     val display = page.options.displaySettings ?: page.displaySettings
                     val grid = display?.layout == LibraryLayout.GRID
-                    val cardSize = when (display?.size) { DisplaySize.COMPACT -> 104.dp; DisplaySize.LARGE -> 176.dp; else -> 128.dp }
-                    val gap = when (display?.gridSpacing) { DisplaySize.COMPACT -> 4.dp; DisplaySize.LARGE -> 16.dp; else -> 12.dp }
+                    val cardSize = 128.dp * displayScale(display?.size ?: DisplaySize.DEFAULT)
+                    val gap = gridGap(display?.gridSpacing)
                     val columns = if (grid) ((width - 32.dp + gap) / (cardSize + gap)).toInt().coerceAtLeast(1) else 1
                     val count = group.total.toInt()
                     item("release-heading:${group.id}") { DetailSectionHeading(translate(group.title)) }
@@ -213,8 +214,8 @@ internal fun DetailContent(
             } else {
                 val display = page.options.displaySettings ?: page.displaySettings
                 if (display?.layout == LibraryLayout.GRID) {
-                    val cardSize = when (display.size) { DisplaySize.COMPACT -> 104.dp; DisplaySize.LARGE -> 176.dp; else -> 128.dp }
-                    val gap = when (display.gridSpacing) { DisplaySize.COMPACT -> 4.dp; DisplaySize.LARGE -> 16.dp; else -> 12.dp }
+                    val cardSize = 128.dp * displayScale(display.size)
+                    val gap = gridGap(display.gridSpacing)
                     val columns = ((width - 32.dp + gap) / (cardSize + gap)).toInt().coerceAtLeast(1)
                     items((rows.itemCount + columns - 1) / columns, key = { "detail-grid:$it" }) { rowIndex ->
                         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(gap)) {
@@ -715,11 +716,11 @@ internal fun FieldRow(
 ) {
     val projected = favoriteItem(player.model, item)
     val travels = item.row.route.takeIf { app.rufin.rufin.ui.LocalCoverTravel.current?.opened == item.tile() }
-    val size = item.displaySettings?.size
+    val scale = displayScale(item.displaySettings?.size ?: DisplaySize.DEFAULT)
     val merged = fields.any { it.id == LibraryField.TITLE_MERGED }
-    val imageSize = when (size) { DisplaySize.COMPACT -> 36.dp; DisplaySize.LARGE -> 64.dp; else -> 48.dp }
-    val rowPadding = if (size == DisplaySize.COMPACT) 0.dp else 4.dp
-    val baseHeight = when (size) { DisplaySize.COMPACT -> 48.dp; DisplaySize.LARGE -> 80.dp; else -> if (merged) 64.dp else 56.dp }
+    val imageSize = 48.dp * scale
+    val rowPadding = 4.dp * scale
+    val baseHeight = ((if (merged) 64.dp else 56.dp) * scale).coerceAtLeast(48.dp)
     val rowHeight = baseHeight * LocalDensity.current.fontScale.coerceAtLeast(1f)
     BrowseSwipeActions(item, allowSwipe) {
     Row(Modifier.fillMaxWidth().heightIn(min = rowHeight).pickedRow(item)
@@ -780,7 +781,7 @@ private fun RowScope.detailColumn(id: LibraryField, imageSize: Dp = 48.dp): Modi
 
 @Composable
 internal fun FieldHeader(fields: List<AndroidSortField>, displaySize: DisplaySize?) {
-    val imageSize = when (displaySize) { DisplaySize.COMPACT -> 36.dp; DisplaySize.LARGE -> 64.dp; else -> 48.dp }
+    val imageSize = 48.dp * displayScale(displaySize ?: DisplaySize.DEFAULT)
     // The same columns and padding as FieldRow, so each heading sits over its values.
     Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 4.dp, top = 6.dp, bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically) {

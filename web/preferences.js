@@ -2,7 +2,7 @@ import { api, browserHeaders, state } from "./connection.js";
 import { qualityControls } from "./audio-quality.js";
 import { closeIntegration, init as initIntegrations, integrationOpen, loadIntegrations, showIntegrations } from "./integrations.js";
 import { openSource, sourceIcon, sources, updateSources } from "./sources.js";
-import { $, applyGrids, el, icon, notice, openPopup, run, tr, setLayoutSettings } from "./ui.js";
+import { $, applyGrids, applyMotion, calm, el, icon, notice, openPopup, run, tr, setLayoutSettings } from "./ui.js";
 
 let values = {};
 // Each setting's default, by its path.
@@ -79,6 +79,13 @@ function show(preferences) {
     for (const node of document.querySelectorAll(`[data-setting="${path}"]`))
       setSensitive(node.closest(".pref-row"), [owners].flat().every((owner) => values[owner] !== false));
   applyGrids(values["/grid_favorite_badges"] !== false, values["/grid_star_ratings"] === true, values["/fit_covers"] === true);
+  applyMotion(values["/reduce_motion"] === true);
+  // Size checks the size every page shares; with none, a page has its own.
+  for (const radio of document.querySelectorAll('input[name="page-size"]'))
+    radio.checked = radio.value === JSON.stringify(preferences.page_size);
+  $("page-size-note").textContent = preferences.page_size ? tr("Applies to every page") : tr("Custom");
+  $("queue").style.setProperty("--display-scale", preferences.queue_size.scale);
+  $("queue").style.setProperty("--display-text", preferences.queue_size.text);
   showCustomization(preferences);
   showIntegrations(preferences);
   // The sidebar follows its entries' order and visibility, as GTK's does.
@@ -368,7 +375,6 @@ function listRows(host, entries, edit) {
 function dragToReorder(host, item, movable, drop) {
   item.classList.add("reorder-dragging");
   const start = [...host.children];
-  const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const drag = (event) => {
     // The movable item nearest the pointer, so the gaps between them and the space past the
     // ends keep it moving.
@@ -392,7 +398,7 @@ function dragToReorder(host, item, movable, drop) {
     if (after !== past) return;
     const boxes = new Map([...host.children].map((other) => [other, other.getBoundingClientRect()]));
     host.insertBefore(item, after ? over.nextSibling : over);
-    if (calm) return;
+    if (calm()) return;
     for (const [other, box] of boxes) {
       const now = other.getBoundingClientRect();
       const [x, y] = [box.left - now.left, box.top - now.top];
@@ -629,6 +635,7 @@ function init() {
       }
       set(path, value);
     }
+    if (event.target.name === "page-size") save({ operation: "page_size", size: JSON.parse(event.target.value) });
     // A page's tabs: the radios named for them show the part each names.
     for (const tab of document.querySelectorAll(`[data-tabs="${event.target.name}"]`)) tab.hidden = tab.dataset.tab !== event.target.value;
   });

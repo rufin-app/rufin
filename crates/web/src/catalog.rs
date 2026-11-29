@@ -66,6 +66,7 @@ pub(super) fn appearance_data(products: &ProductHandles) -> Value {
             "star_ratings": settings.application.grid_star_ratings,
             "fit_covers": settings.application.fit_covers,
         },
+        "reduce_motion": settings.application.reduce_motion,
     })
 }
 

@@ -6,6 +6,7 @@ import app.rufin.rufin.shared.rufin_core.Changed
 import app.rufin.rufin.shared.rufin_core.CollectionCategory
 import app.rufin.rufin.shared.rufin_core.LibraryLayout
 import app.rufin.rufin.shared.rufin_core.DisplaySize
+import app.rufin.rufin.shared.rufin_core.DisplaySpacing
 import app.rufin.rufin.shared.rufin_core.Refresh
 import app.rufin.rufin.shared.rufin_core.Route
 import app.rufin.rufin.shared.rufin_core.routeRequiresSelectedSource
@@ -21,7 +22,7 @@ import kotlinx.coroutines.flow.*
 
 /** A Home section: its title, rows, and the block its refresh reads again. */
 internal data class HomeSectionItems(val index: ULong, val title: String, val kind: AndroidHomeSectionKind,
-    val items: List<BrowseItem>, val columnRows: Int, val cards: Boolean, val size: DisplaySize, val spacing: DisplaySize,
+    val items: List<BrowseItem>, val columnRows: Int, val cards: Boolean, val size: DisplaySize, val spacing: DisplaySpacing,
     val quickMix: List<AndroidQuickMixTile>)
 
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
@@ -141,7 +142,7 @@ internal class BrowsePage(
         }
     }
     /** `layoutPicked`: the layout itself was picked, not carried along with a size or spacing. */
-    fun chooseDisplay(layout: LibraryLayout, size: DisplaySize, spacing: DisplaySize, layoutPicked: Boolean = false) = connection.runAction {
+    fun chooseDisplay(layout: LibraryLayout, size: DisplaySize, spacing: DisplaySpacing, layoutPicked: Boolean = false) = connection.runAction {
         val previous = (options.displaySettings ?: displaySettings)?.layout
         val display = withContext(Dispatchers.IO) {
             browse.library?.setBrowseDisplay(location.route, options.category, layout, layoutPicked, size, spacing)

@@ -1255,7 +1255,7 @@ impl crate::player::PlayerUi {
         });
     }
 
-    fn refresh_fullscreen_columns(self: &Rc<Self>) {
+    pub(crate) fn refresh_fullscreen_columns(self: &Rc<Self>) {
         self.apply_fullscreen_queue_display();
         if let Some(changed) = self
             .views

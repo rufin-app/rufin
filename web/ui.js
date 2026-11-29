@@ -137,6 +137,17 @@ function applyColors(colors) {
     document.documentElement.style.setProperty(name, value);
 }
 
+// Motion stays calm while Reduce motion is on or the system asks for it, as GTK's does.
+const systemCalm = matchMedia("(prefers-reduced-motion: reduce)");
+let reduceMotion = initialAppearance.reduce_motion === true;
+function applyMotion(reduce) {
+  reduceMotion = reduce;
+  document.documentElement.classList.toggle("reduce-motion", reduce || systemCalm.matches);
+}
+systemCalm.addEventListener("change", () => applyMotion(reduceMotion));
+applyMotion(reduceMotion);
+const calm = () => document.documentElement.classList.contains("reduce-motion");
+
 // Grids mark favorites' covers, show ratings under the pointer and fit covers as the settings say.
 function applyGrids(favoriteBadges, starRatings, fitCovers) {
   document.documentElement.classList.toggle("grid-favorite-badges", favoriteBadges);
@@ -147,6 +158,7 @@ function applyGrids(favoriteBadges, starRatings, fitCovers) {
 function applyAppearance(appearance) {
   savedAppearance = appearance;
   if (appearance.grids) applyGrids(appearance.grids.favorite_badges, appearance.grids.star_ratings, appearance.grids.fit_covers === true);
+  applyMotion(appearance.reduce_motion === true);
   document.documentElement.dataset.theme =
     appearance.theme === "System"
       ? matchMedia("(prefers-color-scheme: dark)").matches
@@ -514,8 +526,6 @@ function showEqualizer(show) {
 // GTK's do, and the bar shows the views' toggles where the track stood.
 // How long the cover travels between the bar and the player, and its easing, as on GTK.
 const COVER_FLIGHT = { duration: 380, easing: "cubic-bezier(0.3, 0, 0.15, 1)" };
-const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
-
 // Moves `node` from where `from` stood to its own place, or the other way round.
 function fly(node, from, back = false) {
   const to = node.getBoundingClientRect();
@@ -741,7 +751,7 @@ function startSlide(node, state) {
     node.scrollLeft = 0;
     slideFade(node);
     const overflow = node.scrollWidth - node.clientWidth;
-    if (overflow <= 1 || !node.isConnected || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (overflow <= 1 || !node.isConnected || calm()) return;
     const speed = (parseFloat(getComputedStyle(node).fontSize) * 1.2 * 1.1) / 1000;
     const travel = overflow / speed;
     const step = (now) => {
@@ -901,6 +911,8 @@ export {
   time,
   applyAppearance,
   applyGrids,
+  applyMotion,
+  calm,
   initialAppearance,
   applyColors,
   cover,

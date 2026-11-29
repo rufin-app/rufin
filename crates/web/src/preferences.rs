@@ -171,6 +171,15 @@ async fn values(products: &ProductHandles) -> Result<Value, Error> {
         })
         .collect::<Vec<_>>();
     let (themes, theme_errors) = themes(&settings);
+    let page_size = settings.page_size();
+    let queue_size = settings
+        .library_list(rufin_core::settings::LibraryListKey::Queue)
+        .display
+        .size;
+    let queue_size = json!({
+        "scale": rufin_core::settings::layout::display_scale(queue_size),
+        "text": rufin_core::settings::layout::display_text_scale(queue_size),
+    });
     let stream_quality = super::source::quality_view(settings.playback.stream_quality);
     drop(settings);
     let blocks = products
@@ -196,7 +205,7 @@ async fn values(products: &ProductHandles) -> Result<Value, Error> {
         "playlists": quick_mix.playlists.into_iter().map(quick_mix_choice).collect::<Vec<_>>(),
     });
     Ok(
-        json!({"values": values, "defaults": defaults, "sections": sections, "iroh_relay": products.settings.iroh_relay(), "stream_quality": stream_quality, "routes": routes, "home_blocks": blocks, "quick_mix": quick_mix, "providers": providers, "themes": themes, "theme_preview": rufin_core::themes::preview(), "theme_errors": theme_errors, "server_recommendations_shown": server_recommendations_shown}),
+        json!({"values": values, "defaults": defaults, "sections": sections, "iroh_relay": products.settings.iroh_relay(), "stream_quality": stream_quality, "routes": routes, "home_blocks": blocks, "quick_mix": quick_mix, "providers": providers, "themes": themes, "theme_preview": rufin_core::themes::preview(), "theme_errors": theme_errors, "server_recommendations_shown": server_recommendations_shown, "page_size": page_size, "queue_size": queue_size}),
     )
 }
 
@@ -315,6 +324,10 @@ enum Edit {
     Set { path: String, value: Value },
     /// A section's settings put back to their defaults.
     Reset { section: SettingsSection },
+    /// Home and every list given one Size.
+    PageSize {
+        size: rufin_core::settings::layout::DisplaySize,
+    },
     /// A sidebar entry shown or hidden, moved by `delta`, or dropped before or after `target`.
     Route {
         item: rufin_core::settings::SidebarRouteItem,
@@ -400,6 +413,10 @@ async fn write(
             }
             Ok(())
         }
+        Edit::PageSize { size } => settings
+            .set_page_size(size)
+            .map(|_| ())
+            .map_err(bad_request),
         Edit::Reset { section } => {
             settings
                 .reset_settings_section(section)

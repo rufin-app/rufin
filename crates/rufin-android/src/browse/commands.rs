@@ -188,7 +188,7 @@ impl AndroidLibrary {
         // The layout itself was picked, not carried along with a size or spacing change.
         layout_picked: bool,
         size: DisplaySize,
-        grid_spacing: DisplaySize,
+        grid_spacing: rufin_core::settings::layout::DisplaySpacing,
     ) -> Result<AndroidBrowseDisplay, AndroidError> {
         let key = library_list_key(&route, category);
         self.settings

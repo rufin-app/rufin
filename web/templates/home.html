@@ -22,7 +22,7 @@
 {% else %}
   <section class="home-section" data-block="{{ section.block }}">
     <div class="home-heading"><h2>{{ section.title }}</h2></div>
-    <div class="home-body" data-size="{{ size }}" data-spacing="{{ spacing }}">
+    <div class="home-body" style="{{ size }}" data-spacing="{{ spacing }}">
       <div class="home-row" hx-sync="this:replace">{% if !section.columns.cards %}<div class="row-columns" data-rows="{{ section.columns.rows }}" style="grid-template-rows: repeat({{ section.columns.rows }}, auto)">{% for row in section.rows %}{% call m::column_row(row) %}{% endcall %}{% endfor %}</div>{% else %}<div class="album-grid">{% for row in section.rows %}{% call m::card(row) %}{% endcall %}{% endfor %}</div>{% endif %}</div>
       {% call m::action(localization::tr("Previous"), "rufin-go-previous-symbolic", "previous-home", "home-edge home-edge-previous") %}{% endcall %}{% call m::action(localization::tr("Next"), "rufin-go-next-symbolic", "next-home", "home-edge home-edge-next") %}{% endcall %}
     </div>

@@ -11,7 +11,7 @@
   --surface: #303030;
   --hover: #3b3b3b;
   --line: #ffffff10;
-  --border-color: color-mix(in srgb, var(--text) 15%, transparent);
+  --border-color: color-mix(in srgb, var(--text) var(--border-opacity, 15%), transparent);
   --text: #f5f5f5;
   --muted: #aaa;
   --accent: #8dbbff;
@@ -547,11 +547,10 @@ dialog > #toast { position: fixed; }
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  * {
-    scroll-behavior: auto !important;
-    transition: none !important;
-  }
+.reduce-motion,
+.reduce-motion * {
+  scroll-behavior: auto !important;
+  transition: none !important;
 }
 
 .dialog-actions {
@@ -571,6 +570,22 @@ dialog > #toast { position: fixed; }
   --blue: #3584e4;
   --favorite: var(--accent);
   --player: #f8f8fa;
+}
+
+/* More contrast, as the system asks and as GTK's: muted text nearly as strong as the rest, and
+   lines drawn as borders. Above a theme's colors, which the page sets on the root. */
+@media (prefers-contrast: more) {
+  :root {
+    --muted: color-mix(in srgb, var(--text) 90%, transparent) !important;
+    --line: var(--border-color) !important;
+  }
+}
+
+/* Forced colors replace backgrounds, which draw the icons: they keep their text's color. */
+@media (forced-colors: active) {
+  .icon {
+    forced-color-adjust: none;
+  }
 }
 
 :root[data-theme="light"] #toast,
@@ -667,9 +682,7 @@ a { color: inherit; text-decoration: none; }
 .text-slide.detail-facts {
   flex-wrap: nowrap;
 }
-@media (prefers-reduced-motion: reduce) {
-  .text-slide {
-    text-overflow: ellipsis !important;
-    mask-image: none;
-  }
+.reduce-motion .text-slide {
+  text-overflow: ellipsis !important;
+  mask-image: none;
 }

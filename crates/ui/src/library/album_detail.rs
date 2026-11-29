@@ -28,12 +28,8 @@ use rufin_core::view::Opened;
 const ALBUM_TRACK_HEIGHT: i32 = 36;
 
 fn display_track_height(display: &rufin_core::settings::layout::DisplaySettings) -> i32 {
-    use rufin_core::settings::layout::DisplaySize;
-    match display.size {
-        DisplaySize::Compact => 32,
-        DisplaySize::Default => ALBUM_TRACK_HEIGHT,
-        DisplaySize::Large => 48,
-    }
+    (ALBUM_TRACK_HEIGHT as f32 * rufin_core::settings::layout::display_scale(display.size)).round()
+        as i32
 }
 
 fn detail_display(shell: &CatalogUi) -> rufin_core::settings::layout::DisplaySettings {
