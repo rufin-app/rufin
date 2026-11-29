@@ -37,6 +37,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -333,6 +334,8 @@ private fun ActionsContent(panel: AnimatedVisibilityScope, model: RufinConnectio
 
     var ending by remember { mutableStateOf(false) }
     if (ending) app.rufin.rufin.room.EndRoomDialog(rooms, { ending = false })
+    var quickConnect by remember { mutableStateOf(false) }
+    if (quickConnect) app.rufin.rufin.controller.QuickConnectDialog(controller) { quickConnect = false }
     val links = controller.links
     val link = links.firstOrNull()
     // Reachable at several addresses, Open and Copy link ask which, as the desktop's do.
@@ -446,7 +449,9 @@ private fun ActionsContent(panel: AnimatedVisibilityScope, model: RufinConnectio
                                         }
                                         CardSwitch(translate("Allow remote connections"), status?.settings?.remote == true, status != null, controller::remote)
                                     }
-                                    if (on) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    // One row that scrolls sideways, so the card keeps its height.
+                                    if (on) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        CardButton(translate("Quick Connect")) { quickConnect = true }
                                         CardButton(translate("Copy link"), enabled = link != null) { withLink("Copy link") { copy(it, "Copy link") } }
                                         CardButton(translate("Copy access token")) { controller.copyToken { copy(it, "Copy access token") } }
                                     }

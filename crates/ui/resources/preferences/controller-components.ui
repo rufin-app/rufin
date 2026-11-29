@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<interface domain="rufin">
+  <requires lib="gtk" version="4.20"/>
+  <requires lib="libadwaita" version="1.9"/>
+  <object class="AdwAlertDialog" id="controller_regenerate">
+    <property name="heading" translatable="yes">Regenerate access token?</property>
+    <property name="body" translatable="yes">You will need to reconnect through the clients you use with the new API key.</property>
+    <property name="default-response">cancel</property>
+    <property name="close-response">cancel</property>
+    <responses>
+      <response id="cancel" translatable="yes">Cancel</response>
+      <response id="regenerate" appearance="destructive" translatable="yes">Regenerate access token</response>
+    </responses>
+  </object>
+
+  <object class="AdwActionRow" id="session_row">
+    <property name="use-markup">false</property>
+    <child type="suffix">
+      <object class="GtkButton" id="remove">
+        <property name="icon-name">rufin-user-trash-symbolic</property>
+        <property name="tooltip-text" translatable="yes">Remove device</property>
+        <property name="valign">center</property>
+        <style><class name="flat"/></style>
+      </object>
+    </child>
+  </object>
+  <object class="AdwAlertDialog" id="quick_connect_dialog">
+    <property name="heading" translatable="yes">Quick Connect</property>
+    <property name="body" translatable="yes">Enter the code shown on the new device.</property>
+    <property name="default-response">continue</property>
+    <property name="close-response">cancel</property>
+    <property name="focus-widget">quick_connect_code</property>
+    <property name="extra-child"><object class="AdwPreferencesGroup">
+      <child><object class="AdwEntryRow" id="quick_connect_code">
+        <property name="title" translatable="yes">Quick Connect code</property>
+        <property name="input-purpose">digits</property>
+        <property name="activates-default">true</property>
+      </object></child>
+    </object></property>
+    <responses>
+      <response id="cancel" translatable="yes">Cancel</response>
+      <response id="continue" appearance="suggested" translatable="yes">Continue</response>
+    </responses>
+  </object>
+  <object class="AdwAlertDialog" id="approve_dialog">
+    <property name="heading" translatable="yes">Approve this device?</property>
+    <property name="default-response">approve</property>
+    <property name="close-response">cancel</property>
+    <responses>
+      <response id="cancel" translatable="yes">Cancel</response>
+      <response id="approve" appearance="suggested" translatable="yes">Approve</response>
+    </responses>
+  </object>
+  <object class="AdwAlertDialog" id="remove_dialog">
+    <property name="heading" translatable="yes">Remove device?</property>
+    <property name="default-response">cancel</property>
+    <property name="close-response">cancel</property>
+    <responses>
+      <response id="cancel" translatable="yes">Cancel</response>
+      <response id="remove" appearance="destructive" translatable="yes">Remove device</response>
+    </responses>
+  </object>
+</interface>

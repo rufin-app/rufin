@@ -107,6 +107,78 @@ impl SettingsOwner {
     }
 }
 
+/// How a browser session signed in.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ControllerSignIn {
+    AccessToken,
+    QuickConnect,
+}
+
+/// A browser signed in to the controller, kept beside the token it signed in with.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ControllerSessionRecord {
+    pub id: String,
+    /// The hash of the secret the browser's cookie holds.
+    pub secret: String,
+    pub name: String,
+    pub method: ControllerSignIn,
+    pub address: IpAddr,
+    /// Seconds since the Unix epoch.
+    pub signed_in: u64,
+    pub last_seen: u64,
+}
+
+#[derive(Default, Serialize, Deserialize)]
+struct StoredSessions {
+    /// What the token they signed in with derives; another token's sessions are not kept.
+    token: String,
+    sessions: Vec<ControllerSessionRecord>,
+}
+
+impl SettingsOwner {
+    /// The browser sessions that signed in with the token `token` names.
+    pub fn web_controller_sessions(
+        &self,
+        token: &str,
+    ) -> Result<Vec<ControllerSessionRecord>, String> {
+        let store = self.secrets.current().map_err(|error| error.to_string())?;
+        let stored = store
+            .load_secret(&sessions_key())
+            .map_err(|error| error.to_string())?
+            .and_then(|text| serde_json::from_str::<StoredSessions>(&text).ok())
+            .unwrap_or_default();
+        Ok(if stored.token == token {
+            stored.sessions
+        } else {
+            Vec::new()
+        })
+    }
+
+    pub fn save_web_controller_sessions(
+        &self,
+        token: &str,
+        sessions: &[ControllerSessionRecord],
+    ) -> Result<(), String> {
+        let store = self.secrets.current().map_err(|error| error.to_string())?;
+        let text = serde_json::to_string(&StoredSessions {
+            token: token.to_owned(),
+            sessions: sessions.to_vec(),
+        })
+        .map_err(|error| error.to_string())?;
+        store
+            .save_secret(&sessions_key(), &text)
+            .map_err(|error| error.to_string())
+    }
+}
+
 pub(super) fn secret_key() -> SecretKey {
     SecretKey::namespaced("web-controller", "token", "Rufin Web Controller token")
+}
+
+pub(super) fn sessions_key() -> SecretKey {
+    SecretKey::namespaced(
+        "web-controller",
+        "sessions",
+        "Rufin Web Controller sessions",
+    )
 }

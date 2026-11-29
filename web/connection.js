@@ -19,6 +19,8 @@ import { coverRequest, showLyrics, showPlayback } from "./player.js";
 import { openWelcome, showSourceProgress, updateSources } from "./sources.js";
 import { refreshPins, resetPins } from "./pins.js";
 import { refreshContinuation, watch as watchConnect } from "./connect.js";
+import { refreshSessions } from "./controller.js";
+import { watch as watchRooms } from "./rooms.js";
 
 let session = null;
 let initialPage = true;
@@ -108,6 +110,61 @@ async function fragment(path, target, signal = session?.signal, select) {
   }
 }
 
+// Quick Connect: the code a browser that is not signed in shows, until a signed-in device
+// approves it and the poll returns this browser's session. The poll and the clock end themselves
+// once the dialog is closed, so a dialog closed and opened again at once keeps them.
+let quickConnectPolling = false;
+let quickConnectClock = null;
+let quickConnectEnds = 0;
+
+function showQuickConnectTime() {
+  if (!$("login-dialog").open) {
+    clearInterval(quickConnectClock);
+    quickConnectClock = null;
+    return;
+  }
+  const left = Math.max(0, Math.ceil((quickConnectEnds - Date.now()) / 1000));
+  $("quick-connect-expiry").textContent = tr("New code in {time}", {
+    time: `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`,
+  });
+}
+
+async function pollQuickConnect() {
+  if (quickConnectPolling) return;
+  quickConnectPolling = true;
+  try {
+    while ($("login-dialog").open) {
+      try {
+        const response = await fetch("/session/quick-connect", { headers: { Accept: "application/json" } });
+        const result = response.ok ? await response.json() : {};
+        if (result.csrf) {
+          csrf = result.csrf;
+          connect().catch((error) => {
+            if (session?.signal.aborted) return;
+            $("login-error").textContent = error.message;
+            showLogin();
+          });
+          return;
+        }
+        if (result.code) {
+          $("quick-connect-code").textContent = `${result.code.slice(0, 3)} ${result.code.slice(3)}`;
+          quickConnectEnds = Date.now() + result.seconds * 1000;
+          showQuickConnectTime();
+        }
+      } catch {}
+      await new Promise((resolve) => setTimeout(resolve, 2000));
+    }
+  } finally {
+    quickConnectPolling = false;
+  }
+}
+
+function showLogin() {
+  if (!$("login-dialog").open) $("login-dialog").showModal();
+  quickConnectClock ??= setInterval(showQuickConnectTime, 1000);
+  pollQuickConnect();
+}
+
 function disconnect() {
   htmx.trigger($("source-form"), "htmx:abort");
   disposeHome();
@@ -126,7 +183,7 @@ function disconnect() {
   for (const id of ["content", "queue", "lyrics"]) $(id).replaceChildren();
   $("app").inert = true;
   document.querySelectorAll("dialog[open]").forEach((dialog) => dialog.close());
-  $("login-dialog").showModal();
+  showLogin();
 }
 
 async function connect() {
@@ -135,6 +192,7 @@ async function connect() {
   session = new AbortController();
   await login();
   watchConnect(session.signal);
+  watchRooms(session.signal);
   const [configured, appearance] = await Promise.all([
     api("/sources"),
     rendered ? initialAppearance : api("/appearance"),
@@ -167,6 +225,7 @@ async function connect() {
       if (value.lyrics) showLyrics(value.lyrics);
       if (value.appearance) applyColors(value.appearance);
       if (value.pins_changed) run(refreshPins);
+      if (value.controller_sessions_changed) run(refreshSessions);
       if (value.catalog_acquired || value.sources_changed)
         run(async () => updateSources(await api("/sources")));
       showChanged(value);
@@ -280,6 +339,11 @@ function init() {
   $("login-dialog").addEventListener("cancel", (event) =>
     event.preventDefault(),
   );
+  const expiry = $("quick-connect-expiry").dataset.seconds;
+  if (expiry) {
+    quickConnectEnds = Date.now() + Number(expiry) * 1000;
+    showQuickConnectTime();
+  }
   $("disconnect").addEventListener("click", () => {
     if (confirm(tr("Disconnect from Rufin?")))
       run(async () => {
@@ -300,11 +364,11 @@ function init() {
     connect().catch((error) => {
       if (!session?.signal.aborted) {
         $("login-error").textContent = error.message;
-        if (token || !csrf) $("login-dialog").showModal();
+        if (token || !csrf) showLogin();
         else notice(error.message);
       }
     });
-  else $("login-dialog").showModal();
+  else showLogin();
   document.documentElement.classList.add("enhanced");
   $("app").hidden = false;
 }

@@ -2,17 +2,6 @@
 <interface domain="rufin">
   <requires lib="gtk" version="4.20"/>
   <requires lib="libadwaita" version="1.9"/>
-  <object class="AdwAlertDialog" id="controller_regenerate">
-    <property name="heading" translatable="yes">Regenerate access token?</property>
-    <property name="body" translatable="yes">You will need to reconnect through the clients you use with the new API key.</property>
-    <property name="default-response">cancel</property>
-    <property name="close-response">cancel</property>
-    <responses>
-      <response id="cancel" translatable="yes">Cancel</response>
-      <response id="regenerate" appearance="destructive" translatable="yes">Regenerate access token</response>
-    </responses>
-  </object>
-
   <object class="AdwPreferencesPage" id="controller_page">
     <property name="title" translatable="yes">Controller</property>
     <child>
@@ -80,6 +69,22 @@
               <property name="tooltip-text" translatable="yes">Copy link</property>
               <property name="valign">center</property>
               <style><class name="flat"/></style>
+            </object></child>
+          </object>
+        </child>
+      </object>
+    </child>
+    <child>
+      <object class="AdwPreferencesGroup" id="web_devices">
+        <property name="title" translatable="yes">Signed-in devices</property>
+        <child>
+          <object class="AdwEntryRow" id="quick_connect_entry">
+            <property name="title" translatable="yes">Quick Connect code</property>
+            <property name="input-purpose">digits</property>
+            <child type="suffix"><object class="GtkButton" id="quick_connect_approve">
+              <property name="label" translatable="yes">Approve</property>
+              <property name="valign">center</property>
+              <style><class name="suggested-action"/></style>
             </object></child>
           </object>
         </child>

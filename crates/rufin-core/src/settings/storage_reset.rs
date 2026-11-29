@@ -98,11 +98,13 @@ impl StorageResetRequest {
 }
 
 /// The secrets "Clear all data" deletes besides the backup password and Connect's own: the
-/// key that seals logins, the web controller token, older logins and scrobbling sessions.
+/// key that seals logins, the web controller token and browser sessions, older logins and
+/// scrobbling sessions.
 pub(crate) fn device_secrets(stored: &StoredSettings) -> Vec<secrets::SecretKey> {
     let mut keys = vec![
         super::settings_encryption_key(),
         super::web_controller::secret_key(),
+        super::web_controller::sessions_key(),
     ];
     keys.extend(
         stored

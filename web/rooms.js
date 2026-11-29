@@ -152,9 +152,14 @@ function init() {
     $("rooms-popover").hidePopover();
     run(() => act({ action: "leave" }));
   });
-  run(async () => take(await api("/room")));
-  const events = new EventSource("/api/room/events");
-  events.addEventListener("room", (event) => take(JSON.parse(event.data)));
 }
 
-export { init, decorate };
+// The room as a signed-in session sees it, until that session ends.
+function watch(signal) {
+  const events = new EventSource("/api/room/events");
+  events.addEventListener("room", (event) => take(JSON.parse(event.data)));
+  signal.addEventListener("abort", () => events.close(), { once: true });
+  run(async () => take(await api("/room")));
+}
+
+export { init, decorate, watch };

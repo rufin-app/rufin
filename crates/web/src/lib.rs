@@ -3,6 +3,7 @@
 #[cfg(feature = "bindings")]
 uniffi::setup_scaffolding!();
 
+mod access;
 mod activity;
 mod browser;
 mod catalog;
@@ -20,7 +21,10 @@ mod search;
 mod smart_playlists;
 mod source;
 mod stations;
-pub use controller::{Controller, ControllerStatus, controller_addresses};
+use access::{Authorization, BrowserSession};
+pub use controller::{
+    Controller, ControllerSession, ControllerStatus, QuickConnectDevice, controller_addresses,
+};
 
 use axum::{
     Extension, Router,
@@ -37,9 +41,9 @@ use hyper::{Request, Response, StatusCode, body::Frame};
 use hyper_util::{rt::TokioIo, service::TowerToHyperService};
 use serde::Deserialize;
 use serde_json::{Value, json};
-use std::collections::{HashMap, VecDeque};
+use std::collections::HashMap;
 use std::convert::Infallible;
-use std::net::{IpAddr, SocketAddr};
+use std::net::SocketAddr;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -93,17 +97,31 @@ pub async fn serve(
             "An API token is required",
         ));
     }
-    let authorization = Arc::new(Authorization::new(&token));
+    let authorization = Authorization::load(&token, products.settings.clone())
+        .await
+        .map_err(std::io::Error::other)?;
+    serve_with(listener, products, authorization).await
+}
+
+async fn serve_with(
+    listener: TcpListener,
+    products: ProductHandles,
+    authorization: Arc<Authorization>,
+) -> std::io::Result<()> {
     let router = routes()
         .merge(media::routes())
+        .merge(access::routes())
         .route_layer(middleware::from_fn_with_state(
             authorization.clone(),
             authorize,
         ))
         .merge(browser::routes())
-        .layer(Extension(authorization))
+        .layer(Extension(authorization.clone()))
         .layer(Extension(Pages::default()))
+        .layer(middleware::map_response(unframed))
         .with_state(products);
+    let persist = authorization.persist();
+    tokio::pin!(persist);
     let mut connections = JoinSet::new();
     loop {
         tokio::select! {
@@ -116,8 +134,20 @@ pub async fn serve(
                 });
             }
             _ = connections.join_next(), if !connections.is_empty() => {}
+            () = &mut persist => {}
         }
     }
+}
+
+/// No other site may show the controller in a frame.
+async fn unframed(mut response: Response<Body>) -> Response<Body> {
+    let headers = response.headers_mut();
+    headers.insert("x-frame-options", "DENY".parse().unwrap());
+    headers.insert(
+        "content-security-policy",
+        "frame-ancestors 'none'".parse().unwrap(),
+    );
+    response
 }
 
 fn routes() -> Router<ProductHandles> {
@@ -913,135 +943,6 @@ fn json_response(status: StatusCode, value: Value) -> Response<Body> {
 fn error(status: StatusCode, message: impl std::fmt::Display) -> Error {
     (status, axum::Json(json!({"error":message.to_string()})))
 }
-struct Authorization {
-    /// The Authorization header's hash; `blake3::Hash` compares in constant time.
-    bearer: blake3::Hash,
-    failures: Mutex<VecDeque<(IpAddr, Instant, u8)>>,
-    browser_key: [u8; 32],
-}
-
-#[cfg(test)]
-mod authentication_tests {
-    use super::*;
-
-    #[test]
-    fn failed_attempts_expire_and_are_separate_for_each_address() {
-        let authorization = Authorization::new("valid");
-        let address = "127.0.0.1".parse().unwrap();
-        let now = Instant::now();
-        for _ in 0..10 {
-            assert_eq!(
-                authorization
-                    .check(address, None, now)
-                    .unwrap_err()
-                    .status(),
-                StatusCode::UNAUTHORIZED
-            );
-        }
-        let rejected = authorization
-            .check(address, Some("Bearer valid"), now)
-            .unwrap_err();
-        assert_eq!(rejected.status(), StatusCode::TOO_MANY_REQUESTS);
-        assert_eq!(rejected.headers()["retry-after"], "60");
-        assert!(
-            authorization
-                .check("::1".parse().unwrap(), Some("Bearer valid"), now)
-                .is_ok()
-        );
-        let rejected = authorization
-            .check(address, None, now + Duration::from_secs(59))
-            .unwrap_err();
-        assert_eq!(rejected.headers()["retry-after"], "1");
-        assert!(
-            authorization
-                .check(address, Some("Bearer valid"), now + Duration::from_secs(60))
-                .is_ok()
-        );
-    }
-
-    #[test]
-    fn successful_authentication_clears_previous_failures() {
-        let authorization = Authorization::new("valid");
-        let address = "127.0.0.1".parse().unwrap();
-        let now = Instant::now();
-        for _ in 0..2 {
-            for _ in 0..9 {
-                assert_eq!(
-                    authorization
-                        .check(address, None, now)
-                        .unwrap_err()
-                        .status(),
-                    StatusCode::UNAUTHORIZED
-                );
-            }
-            assert!(
-                authorization
-                    .check(address, Some("Bearer valid"), now)
-                    .is_ok()
-            );
-        }
-    }
-}
-
-impl Authorization {
-    fn new(token: &str) -> Self {
-        Self {
-            bearer: blake3::hash(format!("Bearer {token}").as_bytes()),
-            failures: Mutex::new(VecDeque::new()),
-            browser_key: blake3::derive_key("Rufin browser authentication v1", token.as_bytes()),
-        }
-    }
-
-    fn check(
-        &self,
-        address: IpAddr,
-        token: Option<&str>,
-        now: Instant,
-    ) -> Result<(), Box<Response<Body>>> {
-        let window = Duration::from_secs(60);
-        let mut failures = self.failures.lock().expect("authentication failures");
-        failures.retain(|(_, start, _)| now.duration_since(*start) < window);
-        let previous = failures.iter().position(|(ip, _, _)| *ip == address);
-        if let Some(index) = previous {
-            let (_, start, count) = failures[index];
-            if count >= 10 {
-                let seconds = (window - now.duration_since(start)).as_secs().max(1);
-                let mut response = error(
-                    StatusCode::TOO_MANY_REQUESTS,
-                    "Too many failed authentication attempts. Try again shortly.",
-                )
-                .into_response();
-                response
-                    .headers_mut()
-                    .insert(hyper::header::RETRY_AFTER, seconds.into());
-                return Err(Box::new(response));
-            }
-        }
-        if token.is_some_and(|token| blake3::hash(token.as_bytes()) == self.bearer) {
-            if let Some(index) = previous {
-                failures.remove(index);
-            }
-            return Ok(());
-        }
-        if let Some(index) = previous {
-            let (_, start, count) = &mut failures[index];
-            *count += 1;
-            if *count == 10 {
-                *start = now;
-            }
-        } else {
-            // Keep failed requests from growing the address history without bound.
-            if failures.len() == 1024 {
-                failures.pop_front();
-            }
-            failures.push_back((address, now, 1));
-        }
-        Err(Box::new(
-            error(StatusCode::UNAUTHORIZED, "A valid Bearer token is required").into_response(),
-        ))
-    }
-}
-
 #[derive(Clone)]
 struct SubmittedForm(HashMap<String, String>);
 
@@ -1073,11 +974,11 @@ async fn authorize(
         .headers()
         .get(hyper::header::AUTHORIZATION)
         .and_then(|h| h.to_str().ok());
-    if let Some(csrf) = token
+    let session = token
         .is_none()
-        .then(|| session(&authorization, request.headers()))
-        .flatten()
-    {
+        .then(|| authorization.session(request.headers()))
+        .flatten();
+    if let Some(session) = &session {
         if !matches!(*request.method(), hyper::Method::GET | hyper::Method::HEAD) {
             let submitted = form
                 .as_ref()
@@ -1088,10 +989,12 @@ async fn authorize(
                         .get("x-rufin-csrf")
                         .and_then(|v| v.to_str().ok())
                 });
-            if submitted != Some(csrf.as_str()) {
+            if submitted != Some(session.csrf.as_str()) {
                 return error(StatusCode::FORBIDDEN, "Invalid form token").into_response();
             }
         }
+        authorization.seen(&session.id, peer.ip());
+        request.extensions_mut().insert(session.clone());
     } else if let Err(response) = authorization.check(peer.ip(), token, Instant::now()) {
         return *response;
     }
@@ -1111,7 +1014,22 @@ async fn authorize(
             return axum::response::Redirect::to(&target).into_response();
         }
     }
-    response
+    let streaming = response
+        .headers()
+        .get(hyper::header::CONTENT_TYPE)
+        .is_some_and(|v| v.as_bytes().starts_with(b"text/event-stream"));
+    match session {
+        // A removed browser stops receiving what it was following.
+        Some(BrowserSession { id, .. }) if streaming => {
+            let (parts, body) = response.into_parts();
+            let ended = authorization.ended(id);
+            Response::from_parts(
+                parts,
+                Body::from_stream(body.into_data_stream().take_until(ended)),
+            )
+        }
+        _ => response,
+    }
 }
 
 fn publication_json(
@@ -1219,6 +1137,7 @@ impl Drop for Stream {
 async fn events(
     State(products): State<ProductHandles>,
     Extension(pages): Extension<Pages>,
+    Extension(authorization): Extension<Arc<Authorization>>,
     Query(parameters): Query<HashMap<String, String>>,
 ) -> Response<Body> {
     static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
@@ -1252,6 +1171,7 @@ async fn events(
         None,
         rufin_core::settings::SidebarSettings::default(),
         stream,
+        authorization.sessions(),
     );
     let stream = futures_util::stream::unfold(
         receivers,
@@ -1268,6 +1188,7 @@ async fn events(
             mut previous,
             mut pins,
             stream,
+            mut signed_in,
         )| async move {
             let values = if first {
                 let publication = playback.recv().await.ok()?;
@@ -1315,13 +1236,15 @@ async fn events(
                         values
                     },
                     changed = catalog.next() => vec![changed_json(&products, stream.pages.page(stream.id).as_ref(), &changed?)],
+                    // The signed-in devices Preferences lists.
+                    changed = signed_in.changed() => { changed.ok()?; vec![json!({"controller_sessions_changed":true})] },
                 }
             };
             Some((
                 values,
                 (
                     playback, source, sources, lyrics, appearance, sidebar, catalog, products,
-                    false, previous, pins, stream,
+                    false, previous, pins, stream, signed_in,
                 ),
             ))
         },
@@ -1425,135 +1348,4 @@ fn playback_event_json(
     }
     *previous = publication.map(|publication| publication.view);
     value
-}
-
-fn random_secret() -> Result<String, Error> {
-    let mut bytes = [0u8; 32];
-    getrandom::fill(&mut bytes).map_err(internal)?;
-    Ok(bytes.iter().map(|byte| format!("{byte:02x}")).collect())
-}
-
-fn cookie_name(headers: &hyper::HeaderMap) -> String {
-    let port = headers
-        .get(hyper::header::HOST)
-        .and_then(|v| v.to_str().ok())
-        .and_then(|v| v.parse::<axum::http::uri::Authority>().ok())
-        .and_then(|v| v.port_u16())
-        .unwrap_or(0);
-    format!("rufin-session-{port}")
-}
-
-fn cookie(headers: &hyper::HeaderMap) -> Option<&str> {
-    let cookie_name = cookie_name(headers);
-    headers
-        .get_all(hyper::header::COOKIE)
-        .iter()
-        .filter_map(|v| v.to_str().ok())
-        .flat_map(|v| v.split(';'))
-        .filter_map(|v| v.trim().split_once('='))
-        .find_map(|(name, value)| (name == cookie_name).then_some(value))
-}
-
-fn session(auth: &Authorization, headers: &hyper::HeaderMap) -> Option<String> {
-    let (nonce, signature) = cookie(headers)?.split_once('.')?;
-    let signature = blake3::Hash::from_hex(signature).ok()?;
-    let expected = blake3::keyed_hash(&auth.browser_key, nonce.as_bytes());
-    (signature == expected).then(|| nonce.to_owned())
-}
-
-fn form_session(
-    auth: &Authorization,
-    headers: &hyper::HeaderMap,
-    form: &HashMap<String, String>,
-) -> Result<(), Error> {
-    let csrf = session(auth, headers)
-        .ok_or_else(|| error(StatusCode::UNAUTHORIZED, "Please connect again"))?;
-    if form.get("csrf") != Some(&csrf) {
-        return Err(error(StatusCode::FORBIDDEN, "Invalid form token"));
-    }
-    Ok(())
-}
-
-fn set_cookie(
-    response: &mut Response<Body>,
-    headers: &hyper::HeaderMap,
-    value: &str,
-    age: Option<u64>,
-) {
-    let name = cookie_name(headers);
-    let lifetime = age
-        .map(|age| format!("; Max-Age={age}"))
-        .unwrap_or_default();
-    let secure = headers
-        .get(hyper::header::ORIGIN)
-        .is_some_and(|v| v.as_bytes().starts_with(b"https://"));
-    response.headers_mut().insert(
-        hyper::header::SET_COOKIE,
-        format!(
-            "{name}={value}; Path=/; HttpOnly; SameSite=Lax{lifetime}{}",
-            if secure { "; Secure" } else { "" }
-        )
-        .parse()
-        .expect("session cookie"),
-    );
-    response
-        .headers_mut()
-        .insert(hyper::header::CACHE_CONTROL, "no-store".parse().unwrap());
-}
-
-const BROWSER_SESSION_AGE: u64 = 365 * 24 * 60 * 60;
-
-async fn login(
-    Extension(auth): Extension<Arc<Authorization>>,
-    Extension(peer): Extension<SocketAddr>,
-    headers: hyper::HeaderMap,
-    axum::Form(form): axum::Form<HashMap<String, String>>,
-) -> Response<Body> {
-    // The submitted API token authenticates login; an existing cookie does not.
-    let token = format!(
-        "Bearer {}",
-        form.get("token").map(String::as_str).unwrap_or_default()
-    );
-    if let Err(response) = auth.check(peer.ip(), Some(&token), Instant::now()) {
-        if headers
-            .get(hyper::header::ACCEPT)
-            .is_some_and(|v| v == "application/json")
-        {
-            return *response;
-        }
-        if response.status() == StatusCode::UNAUTHORIZED {
-            return axum::response::Redirect::to("/?login=failed").into_response();
-        }
-        return *response;
-    }
-    let csrf = match session(&auth, &headers) {
-        Some(csrf) => csrf,
-        None => match random_secret() {
-            Ok(nonce) => nonce,
-            Err(error) => return error.into_response(),
-        },
-    };
-    let signature = blake3::keyed_hash(&auth.browser_key, csrf.as_bytes());
-    let value = format!("{csrf}.{}", signature.to_hex());
-    let mut response = if headers
-        .get(hyper::header::ACCEPT)
-        .is_some_and(|v| v == "application/json")
-    {
-        json_response(StatusCode::OK, json!({"csrf":csrf}))
-    } else {
-        axum::response::Redirect::to("/").into_response()
-    };
-    set_cookie(&mut response, &headers, &value, Some(BROWSER_SESSION_AGE));
-    response
-}
-
-async fn logout(
-    Extension(auth): Extension<Arc<Authorization>>,
-    headers: hyper::HeaderMap,
-    axum::Form(form): axum::Form<HashMap<String, String>>,
-) -> Result<Response<Body>, Error> {
-    form_session(&auth, &headers, &form)?;
-    let mut response = axum::response::Redirect::to("/").into_response();
-    set_cookie(&mut response, &headers, "", Some(0));
-    Ok(response)
 }

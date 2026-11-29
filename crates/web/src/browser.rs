@@ -1403,8 +1403,9 @@ pub(super) fn page(
 pub(super) fn routes() -> Router<ProductHandles> {
     Router::new()
         .route("/", get(index))
-        .route("/session", post(login))
-        .route("/session/logout", post(logout))
+        .route("/session", post(access::login))
+        .route("/session/logout", post(access::logout))
+        .route("/session/quick-connect", get(access::quick_connect_status))
         .route("/translations.js", get(translations))
         .route("/icons/{name}", get(icon))
         .route("/source-icons/{kind}", get(source_icon))
@@ -1562,6 +1563,8 @@ fn navigation_routes(
 /// The whole page, for browsers without scripts and the first paint.
 struct Page {
     pub connected: bool,
+    /// The Quick Connect code a browser that is not signed in shows, and its seconds left.
+    pub quick_connect: Option<(String, u64)>,
     pub appearance: Value,
     pub csrf: String,
     pub error: String,
@@ -1753,12 +1756,29 @@ fn join_counts(counts: &[u32]) -> String {
 async fn index(
     State(products): State<ProductHandles>,
     Extension(auth): Extension<Arc<Authorization>>,
+    Extension(peer): Extension<SocketAddr>,
     headers: hyper::HeaderMap,
     Query(mut parameters): Query<HashMap<String, String>>,
 ) -> Result<Response<Body>, Error> {
-    let csrf = session(&auth, &headers);
+    let mut cookies = Vec::new();
+    let mut quick_connect = None;
+    let csrf = match auth.session(&headers) {
+        Some(session) => Some(session.csrf),
+        None => match auth.quick_connect(&headers, peer.ip(), &mut cookies)? {
+            access::QuickConnect::SignedIn { csrf } => {
+                auth.saved().await;
+                Some(csrf)
+            }
+            access::QuickConnect::Waiting { code, remaining } => {
+                let (first, last) = code.split_at(3);
+                quick_connect = Some((format!("{first} {last}"), remaining.as_secs()));
+                None
+            }
+        },
+    };
     let mut page = Page {
         connected: csrf.is_some(),
+        quick_connect,
         appearance: if csrf.is_some() {
             catalog::appearance_data(&products)
         } else {
@@ -1970,10 +1990,12 @@ async fn index(
     }
     .render()
     .map_err(internal)?;
-    Ok(Response::builder()
+    let mut response = Response::builder()
         .header("content-type", "text/html; charset=utf-8")
         .header("cache-control", "no-store")
         .header("referrer-policy", "same-origin")
         .body(Body::from(html))
-        .expect("page headers"))
+        .expect("page headers");
+    access::set_cookies(&mut response, &headers, &cookies);
+    Ok(response)
 }

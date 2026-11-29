@@ -1,5 +1,6 @@
 import { api, browserHeaders, state } from "./connection.js";
 import { qualityControls } from "./audio-quality.js";
+import { init as initController, refreshSessions } from "./controller.js";
 import { closeIntegration, init as initIntegrations, integrationOpen, loadIntegrations, showIntegrations } from "./integrations.js";
 import { openSource, sourceIcon, sources, updateSources } from "./sources.js";
 import { $, applyGrids, el, icon, notice, openPopup, run, tr, setLayoutSettings } from "./ui.js";
@@ -603,6 +604,7 @@ function showPage(page, title = null) {
   if (page === "storage") run(async () => showStorage(await api("/preferences/storage")));
   if (page === "library") run(renderLibrary);
   if (page === "integrations") loadIntegrations();
+  if (page === "controller") run(refreshSessions);
   if (page === "downloads") run(renderDownloads);
 }
 
@@ -642,6 +644,7 @@ function init() {
   document.querySelector("[data-menu-rating]").addEventListener("click", (event) =>
     set("/context_menu/rating_visible", event.currentTarget.getAttribute("aria-pressed") !== "true"));
   initIntegrations();
+  initController();
   for (const node of document.querySelectorAll(".pref-range input")) rangeReset(node);
   for (const button of document.querySelectorAll("[data-reset-section]"))
     button.addEventListener("click", () => {

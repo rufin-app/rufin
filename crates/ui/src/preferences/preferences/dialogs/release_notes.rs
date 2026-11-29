@@ -7,7 +7,7 @@ use crate::widgets::popup::present_light_dismiss_dialog;
 use adw::prelude::*;
 use gtk::glib;
 use gtk::subclass::prelude::ObjectSubclassIsExt;
-use localization::{tr, tr_with, trn_with};
+use localization::{tr, tr_with};
 use pulldown_cmark::{Event, Options, Parser, Tag, TagEnd};
 use rufin_core::runtime::{ReleaseHistory, ReleaseNote, ReleaseUpdate, ReleaseUpdateHandle};
 use tracing::warn;
@@ -81,46 +81,7 @@ fn release_relative_date_for(date: &str, today: CivilDate) -> String {
     if days < 0 {
         return date.to_string();
     }
-    match days {
-        0 => tr("today"),
-        1 => tr("yesterday"),
-        2..=13 => {
-            let count = days as u64;
-            trn_with(
-                "{count} day ago",
-                "{count} days ago",
-                count,
-                &[("count", &count.to_string())],
-            )
-        }
-        14..=59 => {
-            let count = (days / 7) as u64;
-            trn_with(
-                "{count} week ago",
-                "{count} weeks ago",
-                count,
-                &[("count", &count.to_string())],
-            )
-        }
-        60..=729 => {
-            let count = (days / 30) as u64;
-            trn_with(
-                "{count} month ago",
-                "{count} months ago",
-                count,
-                &[("count", &count.to_string())],
-            )
-        }
-        _ => {
-            let count = (days / 365) as u64;
-            trn_with(
-                "{count} year ago",
-                "{count} years ago",
-                count,
-                &[("count", &count.to_string())],
-            )
-        }
-    }
+    localization::days_ago_text(days as u64)
 }
 
 fn release_relative_date(date: &str) -> String {

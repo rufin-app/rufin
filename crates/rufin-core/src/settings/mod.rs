@@ -28,7 +28,7 @@ pub use secret_storage::{KeyringSecretStore, SecretStorageMode};
 pub mod sidebar;
 pub mod visualizer;
 mod web_controller;
-pub use web_controller::ControllerSettings;
+pub use web_controller::{ControllerSessionRecord, ControllerSettings, ControllerSignIn};
 
 pub use app::{
     ExternalSiteLinkSettings, HomeBlockKind, HomeSectionKind, MixGenreSelection, MixSettings,

@@ -569,6 +569,34 @@ main {
   margin: 0;
 }
 
+.quick-connect {
+  text-align: center;
+  margin-bottom: 18px;
+}
+
+.quick-connect-code {
+  margin: 0 0 8px;
+  font-family: ui-monospace, monospace;
+  font-size: 34px;
+  font-weight: 600;
+  letter-spacing: 0.15em;
+  color: var(--text);
+}
+
+.quick-connect-code:empty {
+  display: none;
+}
+
+#token-login summary {
+  cursor: pointer;
+  color: var(--accent);
+  font-size: 13px;
+}
+
+#token-login[open] summary {
+  margin-bottom: 14px;
+}
+
 .login-heading > .rufin-icon {
   width: 36px;
   height: 36px;

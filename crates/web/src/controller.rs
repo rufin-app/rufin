@@ -17,6 +17,44 @@ pub struct ControllerStatus {
     pub token: String,
     pub error: Option<String>,
     pub settings: rufin_core::settings::ControllerSettings,
+    /// The signed-in browsers, most recently used first.
+    pub sessions: Vec<ControllerSession>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+#[cfg_attr(feature = "bindings", derive(uniffi::Record))]
+pub struct ControllerSession {
+    pub id: String,
+    pub name: String,
+    /// How it signed in, from where and when it was last active.
+    pub summary: String,
+}
+
+/// The browser a Quick Connect code belongs to, shown before it is approved.
+#[derive(Clone, Debug)]
+#[cfg_attr(feature = "bindings", derive(uniffi::Record))]
+pub struct QuickConnectDevice {
+    pub name: String,
+    pub address: String,
+}
+
+fn session_list(
+    sessions: &[rufin_core::settings::ControllerSessionRecord],
+) -> Vec<ControllerSession> {
+    let mut sessions = sessions.to_vec();
+    sessions.sort_by(|a, b| {
+        b.last_seen
+            .cmp(&a.last_seen)
+            .then(b.signed_in.cmp(&a.signed_in))
+    });
+    sessions
+        .iter()
+        .map(|session| ControllerSession {
+            id: session.id.clone(),
+            name: session.name.clone(),
+            summary: super::access::session_summary(session),
+        })
+        .collect()
 }
 
 #[cfg_attr(feature = "bindings", uniffi::export)]
@@ -53,6 +91,8 @@ pub struct Controller {
     status: watch::Receiver<ControllerStatus>,
     runtime: tokio::runtime::Handle,
     settings: rufin_core::SettingsHandle,
+    /// Who may use the running controller; none while it is off.
+    access: Arc<std::sync::Mutex<Option<Arc<super::Authorization>>>>,
 }
 
 impl Controller {
@@ -71,6 +111,8 @@ impl Controller {
             settings: changes.borrow().ui.web_controller.clone(),
             ..Default::default()
         });
+        let access = Arc::new(std::sync::Mutex::new(None::<Arc<super::Authorization>>));
+        let running = access.clone();
         let task = products.runtime.clone().spawn(async move {
             let mut current = wanted(&changes.borrow_and_update());
             let changed = async |changes: &mut watch::Receiver<
@@ -88,32 +130,71 @@ impl Controller {
             };
             loop {
                 let config = current.0.clone();
-                status.send_replace(ControllerStatus { settings: config.clone(), ..Default::default() });
+                status.send_replace(ControllerStatus {
+                    settings: config.clone(),
+                    ..Default::default()
+                });
                 let run = async {
                     if !config.enabled {
                         return Ok(());
                     }
                     let settings = products.settings.clone();
-                    let token = tokio::task::spawn_blocking(move || settings.web_controller_token(false))
-                        .await.map_err(|error| error.to_string())??;
-                    let listener = bind_available_port(SocketAddr::new(config.address, config.port))
-                        .await.map_err(|error| error.to_string())?;
+                    let token =
+                        tokio::task::spawn_blocking(move || settings.web_controller_token(false))
+                            .await
+                            .map_err(|error| error.to_string())??;
+                    let authorization =
+                        super::Authorization::load(&token, products.settings.clone()).await?;
+                    let listener =
+                        bind_available_port(SocketAddr::new(config.address, config.port))
+                            .await
+                            .map_err(|error| error.to_string())?;
                     let address = listener.local_addr().map_err(|error| error.to_string())?;
                     status.send_replace(ControllerStatus {
-                        address: Some(address), token: token.clone(), settings: config.clone(), ..Default::default()
+                        address: Some(address),
+                        token: token.clone(),
+                        settings: config.clone(),
+                        ..Default::default()
                     });
-                    super::serve(listener, products.clone(), token)
-                        .await.map_err(|error| error.to_string())
-                };
-                tokio::select! {
-                    result = run => {
-                        if let Err(error) = result {
-                            tracing::warn!(%error, "web controller stopped");
-                            status.send_replace(ControllerStatus { settings: config.clone(), error: Some(error), ..Default::default() });
+                    *running.lock().expect("controller access") = Some(authorization.clone());
+                    let mut sessions = authorization.sessions();
+                    let listed = async {
+                        loop {
+                            let list = session_list(&sessions.borrow_and_update());
+                            status.send_modify(|status| status.sessions = list);
+                            if sessions.changed().await.is_err() {
+                                return std::future::pending().await;
+                            }
                         }
-                        if !changed(&mut changes, &mut current).await { break; }
+                    };
+                    tokio::select! {
+                        result = super::serve_with(listener, products.clone(), authorization) => {
+                            result.map_err(|error| error.to_string())
+                        }
+                        () = listed => Ok(()),
                     }
-                    more = changed(&mut changes, &mut current) => { if !more { break; } }
+                };
+                let finished = tokio::select! {
+                    result = run => Some(result),
+                    more = changed(&mut changes, &mut current) => {
+                        if !more { break; }
+                        None
+                    }
+                };
+                // The approvals and removals the apps send need the running server.
+                *running.lock().expect("controller access") = None;
+                if let Some(result) = finished {
+                    if let Err(error) = result {
+                        tracing::warn!(%error, "web controller stopped");
+                        status.send_replace(ControllerStatus {
+                            settings: config.clone(),
+                            error: Some(error),
+                            ..Default::default()
+                        });
+                    }
+                    if !changed(&mut changes, &mut current).await {
+                        break;
+                    }
                 }
             }
         });
@@ -122,6 +203,7 @@ impl Controller {
             status: receiver,
             runtime,
             settings,
+            access,
         }
     }
 
@@ -174,6 +256,55 @@ impl Controller {
             .await
             .map_err(|error| rufin_core::settings::SettingsError::from(error.to_string()))?
             .map_err(Into::into)
+    }
+}
+
+#[cfg_attr(feature = "bindings", uniffi::export)]
+impl Controller {
+    /// The browser waiting with Quick Connect code `code`, to show before approving it.
+    pub fn quick_connect_device(
+        &self,
+        code: String,
+    ) -> Result<QuickConnectDevice, rufin_core::settings::SettingsError> {
+        let request = self
+            .running()?
+            .quick_connect_request(&code)
+            .ok_or_else(|| localization::tr("This code is not valid or has expired"))?;
+        Ok(QuickConnectDevice {
+            name: request.name,
+            address: request.address.to_string(),
+        })
+    }
+
+    /// Lets the browser waiting with `code` sign in.
+    pub fn approve_quick_connect(
+        &self,
+        code: String,
+    ) -> Result<(), rufin_core::settings::SettingsError> {
+        if self.running()?.approve(&code) {
+            Ok(())
+        } else {
+            Err(localization::tr("This code is not valid or has expired").into())
+        }
+    }
+
+    /// Signs a browser out.
+    pub fn remove_session(&self, id: String) -> Result<(), rufin_core::settings::SettingsError> {
+        if self.running()?.remove(&id) {
+            Ok(())
+        } else {
+            Err(localization::tr("This device is not signed in").into())
+        }
+    }
+}
+
+impl Controller {
+    fn running(&self) -> Result<Arc<super::Authorization>, rufin_core::settings::SettingsError> {
+        self.access
+            .lock()
+            .expect("controller access")
+            .clone()
+            .ok_or_else(|| localization::tr("Controller is not running").into())
     }
 }
 

@@ -4,6 +4,7 @@ import androidx.compose.runtime.*
 import app.rufin.rufin.app.RufinConnection
 import app.rufin.rufin.shared.web.Controller
 import app.rufin.rufin.shared.web.ControllerStatus
+import app.rufin.rufin.shared.web.QuickConnectDevice
 import app.rufin.rufin.shared.web.controllerAddresses
 import app.rufin.rufin.shared.rufin_core.ControllerSettings
 import kotlinx.coroutines.Dispatchers
@@ -80,6 +81,12 @@ internal class ControllerConnection(private val model: RufinConnection) {
     fun port(port: UShort) = action("Saved") { withSettings { it.setControllerPort(port) } }
     fun copyToken(copy: (String) -> Unit) = action { bridge?.token(false)?.let(copy) }
     fun regenerateToken() = action { bridge?.token(true)?.let { model.showFeedback(translate("Saved")) } }
+    /** The browser waiting with a Quick Connect code, to show before it is approved. */
+    fun lookUp(code: String, found: (QuickConnectDevice) -> Unit) = action {
+        withContext(Dispatchers.IO) { bridge?.quickConnectDevice(code) }?.let(found)
+    }
+    fun approve(code: String) = action("Device approved") { withContext(Dispatchers.IO) { bridge?.approveQuickConnect(code) } }
+    fun removeSession(id: String) = action { withContext(Dispatchers.IO) { bridge?.removeSession(id) } }
 }
 
 internal val ControllerSettings.remote get() = !address.startsWith("127.") && address != "::1"

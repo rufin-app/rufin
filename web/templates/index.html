@@ -23,23 +23,37 @@
     {% include "smart_playlist.html" %}
     {% include "stations.html" %}
     <dialog id="login-dialog" aria-labelledby="login-title" {% if !page.connected %}open{% endif %}>
-      <form id="login-form" method="post" action="/session">
-        <div class="login-heading">
-          <img class="rufin-icon" src="/icons/rufin.svg" alt="" />
-          <h1 id="login-title">{{ localization::tr("Connect to Rufin") }}</h1>
-        </div>
-        <label for="token">{{ localization::tr("Access token") }}</label>
-        <input
-          id="token"
-          name="token"
-          type="password"
-          autocomplete="off"
-          required
-          autofocus
-        />
-        <p id="login-error" class="error" role="alert">{{ page.error }}</p>
-        <button class="primary" type="submit">{{ localization::tr("Connect") }}</button>
-      </form>
+      <div class="login-heading">
+        <img class="rufin-icon" src="/icons/rufin.svg" alt="" />
+        <h1 id="login-title">{{ localization::tr("Connect to Rufin") }}</h1>
+      </div>
+      <section class="quick-connect" aria-labelledby="quick-connect-code">
+        {% if let Some((code, seconds)) = page.quick_connect %}
+        <p class="quick-connect-code" id="quick-connect-code">{{ code }}</p>
+        <p>{{ localization::tr("Enter this code in Rufin on a device that is already signed in.") }}</p>
+        <p class="quick-connect-expiry" id="quick-connect-expiry" data-seconds="{{ seconds }}"></p>
+        {% else %}
+        <p class="quick-connect-code" id="quick-connect-code"></p>
+        <p>{{ localization::tr("Enter this code in Rufin on a device that is already signed in.") }}</p>
+        <p class="quick-connect-expiry" id="quick-connect-expiry"></p>
+        {% endif %}
+        <noscript><a class="primary" href="/">{{ localization::tr("Continue") }}</a></noscript>
+      </section>
+      <details id="token-login" {% if !page.error.is_empty() %}open{% endif %}>
+        <summary>{{ localization::tr("Use access token instead") }}</summary>
+        <form id="login-form" method="post" action="/session">
+          <label for="token">{{ localization::tr("Access token") }}</label>
+          <input
+            id="token"
+            name="token"
+            type="password"
+            autocomplete="off"
+            required
+          />
+          <p id="login-error" class="error" role="alert">{{ page.error }}</p>
+          <button class="primary" type="submit">{{ localization::tr("Connect") }}</button>
+        </form>
+      </details>
     </dialog>
 
     <div id="app" {% if !page.connected %}inert hidden {% endif %}{% if page.live() %}data-live {% endif %}data-layout="{{ page.layout }}">

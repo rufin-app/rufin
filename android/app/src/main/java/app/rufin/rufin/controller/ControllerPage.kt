@@ -32,6 +32,8 @@ internal fun ControllerPage(model: RufinConnection, embedded: Boolean = false) {
     var changePort by rememberSaveable { mutableStateOf(false) }
     var port by rememberSaveable { mutableStateOf("") }
     var regenerate by rememberSaveable { mutableStateOf(false) }
+    var quickConnect by rememberSaveable { mutableStateOf(false) }
+    var removing by remember { mutableStateOf<app.rufin.rufin.shared.web.ControllerSession?>(null) }
     fun copy(text: String, label: String) {
         (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager)
             .setPrimaryClip(ClipData.newPlainText(translate("Controller"), text))
@@ -77,6 +79,21 @@ internal fun ControllerPage(model: RufinConnection, embedded: Boolean = false) {
             }
         }
         }
+        if (state?.settings?.enabled == true) SettingsGroup(translate("Signed-in devices")) {
+            SettingsRow(translate("Quick Connect"), trailing = { TextButton({ quickConnect = true }) { Text(translate("Approve")) } })
+            state.sessions.forEach { session ->
+                SettingsRow(session.name, summary = session.summary, trailing = {
+                    PlayerIconButton("rufin-user-trash-symbolic", "Remove device", { removing = session })
+                })
+            }
+        }
+    }
+    if (quickConnect) QuickConnectDialog(connection) { quickConnect = false }
+    removing?.let { session ->
+        AlertDialog(onDismissRequest = { removing = null }, title = { Text(translate("Remove device?")) },
+            text = { Text(translate("{name} will need to sign in again.").replace("{name}", session.name)) },
+            confirmButton = { TextButton({ removing = null; connection.removeSession(session.id) }) { Text(translate("Remove device")) } },
+            dismissButton = { TextButton({ removing = null }) { Text(translate("Cancel")) } })
     }
     if (changePort) AlertDialog(onDismissRequest = { changePort = false }, title = { Text(translate("Port")) },
         text = { OutlinedTextField(port, { port = it }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)) },

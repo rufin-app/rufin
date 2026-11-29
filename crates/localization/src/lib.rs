@@ -205,6 +205,50 @@ pub fn trn_with(singular: &str, plural: &str, count: u64, args: &[(&str, &str)])
     replace_placeholders(trn(singular, plural, count), args)
 }
 
+/// How long ago a day was, counted in whole days back from today.
+pub fn days_ago_text(days: u64) -> String {
+    match days {
+        0 => tr("today"),
+        1 => tr("yesterday"),
+        2..=13 => {
+            let count = days;
+            trn_with(
+                "{count} day ago",
+                "{count} days ago",
+                count,
+                &[("count", &count.to_string())],
+            )
+        }
+        14..=59 => {
+            let count = days / 7;
+            trn_with(
+                "{count} week ago",
+                "{count} weeks ago",
+                count,
+                &[("count", &count.to_string())],
+            )
+        }
+        60..=729 => {
+            let count = days / 30;
+            trn_with(
+                "{count} month ago",
+                "{count} months ago",
+                count,
+                &[("count", &count.to_string())],
+            )
+        }
+        _ => {
+            let count = days / 365;
+            trn_with(
+                "{count} year ago",
+                "{count} years ago",
+                count,
+                &[("count", &count.to_string())],
+            )
+        }
+    }
+}
+
 pub fn album_count_text(count: u64) -> String {
     let label = count.to_string();
     trn_with(

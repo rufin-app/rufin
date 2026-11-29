@@ -14,6 +14,9 @@ pub(super) fn page(shell: &Rc<Shell>) -> adw::PreferencesPage {
     page
 }
 
+/// The rows and dialogs the Controller page and the top bar's Controller menu share.
+const COMPONENTS: &str = "preferences/controller-components.ui";
+
 pub(super) fn bind(
     shell: &Rc<Shell>,
     page: &adw::PreferencesPage,
@@ -27,7 +30,36 @@ pub(super) fn bind(
         web_copy_token: gtk::Button,
         web_copy_token_icon: gtk::Image,
         web_status: adw::ActionRow,
+        web_devices: adw::PreferencesGroup,
+        quick_connect_entry: adw::EntryRow,
+        quick_connect_approve: gtk::Button,
     });
+    bind_devices(shell, page, &web_devices, &web_status);
+    let weak = Rc::downgrade(shell);
+    let status = web_status.downgrade();
+    let entry = quick_connect_entry.downgrade();
+    let approve = move || {
+        let (Some(shell), Some(status), Some(entry)) =
+            (weak.upgrade(), status.upgrade(), entry.upgrade())
+        else {
+            return;
+        };
+        let code = entry.text().to_string();
+        if code.trim().is_empty() {
+            return;
+        }
+        gtk::glib::spawn_future_local(async move {
+            match approve_code(&shell, entry.upcast_ref(), &code).await {
+                Ok(true) => entry.set_text(""),
+                Ok(false) => {}
+                Err(error) => status.set_subtitle(&error),
+            }
+        });
+    };
+    let approve = Rc::new(approve);
+    let action = approve.clone();
+    quick_connect_approve.connect_clicked(move |_| action());
+    quick_connect_entry.connect_entry_activated(move |_| approve());
     let config = shell.settings.persistence.load().web_controller.clone();
     web_allow_remote.set_active(!config.address.is_loopback());
     web_port.set_value(f64::from(config.port));
@@ -50,10 +82,9 @@ pub(super) fn bind(
         let token = token.clone();
         let status = status.clone();
         gtk::glib::spawn_future_local(async move {
-            let resource = "preferences/controller.ui";
-            let builder = crate::ui_resource::builder(resource);
+            let builder = crate::ui_resource::builder(COMPONENTS);
             let dialog: adw::AlertDialog =
-                crate::ui_resource::object(&builder, resource, "controller_regenerate");
+                crate::ui_resource::object(&builder, COMPONENTS, "controller_regenerate");
             if dialog.choose_future(Some(&shell.chrome.window)).await != "regenerate" {
                 if let Some(button) = button.upgrade() {
                     button.set_sensitive(true);
@@ -137,6 +168,24 @@ pub fn bind_popover(shell: &Rc<Shell>, button: &gtk::MenuButton) {
             }
         });
         bind_controls(&shell, popover.upcast_ref(), &builder, resource);
+        crate::objects!(builder, resource, {
+            web_status: adw::ActionRow,
+            quick_connect: adw::ActionRow,
+        });
+        web_status
+            .bind_property("visible", &quick_connect, "visible")
+            .sync_create()
+            .build();
+        let weak = Rc::downgrade(&shell);
+        let popup = popover.downgrade();
+        quick_connect.connect_activated(move |_| {
+            if let Some(popover) = popup.upgrade() {
+                popover.popdown();
+            }
+            if let Some(shell) = weak.upgrade() {
+                gtk::glib::spawn_future_local(ask_quick_connect(shell));
+            }
+        });
         super::connect::bind_controller(&shell, &popover, &builder, resource);
         button.set_popover(Some(&popover));
     });
@@ -331,6 +380,124 @@ fn bind_address_action(
         });
         popover.popup();
         popover.child_focus(gtk::DirectionType::TabForward);
+    });
+}
+
+/// Asks for the code a new browser shows, then approves it.
+async fn ask_quick_connect(shell: Rc<Shell>) {
+    let builder = crate::ui_resource::builder(COMPONENTS);
+    crate::objects!(builder, COMPONENTS, {
+        quick_connect_dialog: adw::AlertDialog,
+        quick_connect_code: adw::EntryRow,
+    });
+    let window = shell.chrome.window.clone();
+    if quick_connect_dialog.choose_future(Some(&window)).await != "continue" {
+        return;
+    }
+    if let Err(error) = approve_code(&shell, window.upcast_ref(), &quick_connect_code.text()).await
+    {
+        shell.control_feedback.show_feedback_toast(error);
+    }
+}
+
+/// Shows which browser waits with `code` and lets it sign in once confirmed; whether it was
+/// approved.
+async fn approve_code(shell: &Rc<Shell>, parent: &gtk::Widget, code: &str) -> Result<bool, String> {
+    let device = shell
+        .web_controller
+        .quick_connect_device(code.to_owned())
+        .map_err(|error| error.to_string())?;
+    let builder = crate::ui_resource::builder(COMPONENTS);
+    let dialog: adw::AlertDialog =
+        crate::ui_resource::object(&builder, COMPONENTS, "approve_dialog");
+    dialog.set_body(&localization::tr_with(
+        "{name} at {address} will be able to control Rufin and manage your library.",
+        &[("name", &device.name), ("address", &device.address)],
+    ));
+    if dialog.choose_future(Some(parent)).await != "approve" {
+        return Ok(false);
+    }
+    shell
+        .web_controller
+        .approve_quick_connect(code.to_owned())
+        .map_err(|error| error.to_string())?;
+    Ok(true)
+}
+
+/// The signed-in browsers under the Quick Connect code, each with its remove button.
+fn bind_devices(
+    shell: &Rc<Shell>,
+    page: &adw::PreferencesPage,
+    group: &adw::PreferencesGroup,
+    status: &adw::ActionRow,
+) {
+    let rows = Rc::new(RefCell::new(Vec::<adw::ActionRow>::new()));
+    let task = Rc::new(RefCell::new(None::<gtk::glib::JoinHandle<()>>));
+    let running = task.clone();
+    let weak = Rc::downgrade(shell);
+    let group = group.downgrade();
+    let status = status.downgrade();
+    page.connect_map(move |_| {
+        let (Some(shell), Some(group), Some(status)) =
+            (weak.upgrade(), group.upgrade(), status.upgrade())
+        else {
+            return;
+        };
+        let mut updates = shell.web_controller.status();
+        let rows = rows.clone();
+        let weak = Rc::downgrade(&shell);
+        *running.borrow_mut() = Some(gtk::glib::spawn_future_local(async move {
+            loop {
+                let state = updates.borrow_and_update().clone();
+                group.set_visible(state.settings.enabled);
+                for row in rows.borrow_mut().drain(..) {
+                    group.remove(&row);
+                }
+                for session in state.sessions {
+                    let builder = crate::ui_resource::builder(COMPONENTS);
+                    crate::objects!(builder, COMPONENTS, {
+                        session_row: adw::ActionRow,
+                        remove: gtk::Button,
+                    });
+                    session_row.set_title(&session.name);
+                    session_row.set_subtitle(&session.summary);
+                    let weak = weak.clone();
+                    let status = status.downgrade();
+                    remove.connect_clicked(move |button| {
+                        let (Some(shell), Some(status)) = (weak.upgrade(), status.upgrade()) else {
+                            return;
+                        };
+                        let button = button.clone();
+                        let session = session.clone();
+                        gtk::glib::spawn_future_local(async move {
+                            let builder = crate::ui_resource::builder(COMPONENTS);
+                            let dialog: adw::AlertDialog =
+                                crate::ui_resource::object(&builder, COMPONENTS, "remove_dialog");
+                            dialog.set_body(&localization::tr_with(
+                                "{name} will need to sign in again.",
+                                &[("name", &session.name)],
+                            ));
+                            if dialog.choose_future(Some(&button)).await != "remove" {
+                                return;
+                            }
+                            if let Err(error) = shell.web_controller.remove_session(session.id) {
+                                status.set_subtitle(&error.to_string());
+                            }
+                        });
+                    });
+                    group.add(&session_row);
+                    rows.borrow_mut().push(session_row);
+                }
+                if updates.changed().await.is_err() {
+                    break;
+                }
+            }
+        }));
+    });
+    page.connect_unmap(move |_| {
+        if let Some(task) = task.borrow_mut().take() {
+            task.abort();
+        }
     });
 }
 

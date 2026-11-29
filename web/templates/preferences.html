@@ -11,6 +11,7 @@
       {% call m::pref_page("library", localization::tr("Library"), "rufin-library-symbolic") %}{% endcall %}
       {% call m::pref_page("downloads", localization::tr("Downloads"), "rufin-download-symbolic") %}{% endcall %}
       <button type="button" class="pref-tab" data-open="open-connect">{% call m::icon("rufin-network-hotspot-symbolic") %}{% endcall %}<span>{{ localization::tr("Connect") }}</span></button>
+      {% call m::pref_page("controller", localization::tr("Controller"), "rufin-phonelink-symbolic") %}{% endcall %}
       {% call m::pref_page("storage", localization::tr("Storage"), "rufin-drive-harddisk-symbolic") %}{% endcall %}
       {% call m::pref_page("privacy", localization::tr("Privacy & Security"), "rufin-system-lock-screen-symbolic") %}{% endcall %}
     </nav>
@@ -379,6 +380,17 @@
         <div class="pref-group">
           <div class="pref-row pref-quality" id="pref-download-quality">{% include "audio_quality.html" %}</div>
           {% call m::switch("/show_downloaded_badges", localization::tr("Show downloaded badge"), "") %}{% endcall %}
+        </div>
+      </section>
+      <section id="pref-controller" role="tabpanel" hidden>
+        <h4>{{ localization::tr("Signed-in devices") }}</h4>
+        <div class="pref-group">
+          <form class="pref-row" id="quick-connect-approve">
+            <label class="pref-label" for="quick-connect-entry"><span>{{ localization::tr("Quick Connect code") }}</span></label>
+            <input id="quick-connect-entry" inputmode="numeric" autocomplete="off" maxlength="7" required />
+            <button type="submit" class="primary">{{ localization::tr("Approve") }}</button>
+          </form>
+          <div class="pref-rows" id="controller-sessions"></div>
         </div>
       </section>
       <section id="pref-storage" role="tabpanel" hidden>

@@ -85,7 +85,7 @@ Downloaded tracks, and tracks of a server matched to local folders, play from di
 - **Scrobbling**: Last.fm, Libre.fm, ListenBrainz, and self-hosted servers with offline storage and automatic retries; Discord Rich Presence
 - **System**: media controls (MPRIS with lyrics on Linux), tray icon, running in the background; credentials are kept in the system keyring
 - **Private mode**: temporarily pauses external activity
-- **Controller**: control playback, browse the library, manage sources and playlists from a browser or the HTTP API, with token authentication; playback stays on the device running Rufin. It also runs without the desktop interface:
+- **Controller**: control playback, browse the library, manage sources and playlists from a browser or the HTTP API, with token authentication or a Quick Connect code approved from a signed-in device; signed-in browsers can be removed one by one; playback stays on the device running Rufin. It also runs without the desktop interface:
 ```bash
 export RUFIN_API_TOKEN="your_token"
 rufin --headless --listen
