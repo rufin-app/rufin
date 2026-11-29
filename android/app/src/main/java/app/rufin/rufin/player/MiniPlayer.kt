@@ -45,26 +45,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.layout.boundsInRoot
-import androidx.compose.ui.layout.onGloballyPositioned
 import app.rufin.rufin.core.translate
 import app.rufin.rufin.settings.LocalReduceMotion
-
-/** Where the player opens from and closes to: the bar that shows the track and its cover, in the window,
- *  and how far up the player is. The bar on screen keeps the places current. */
-internal class PlayerOpening(val progress: () -> Float) {
-    var bar by mutableStateOf<Rect?>(null)
-    var cover by mutableStateOf<Rect?>(null)
-    var radius by mutableStateOf(16.dp)
-}
-
-/** A bar that the player opens from tells [opening] where it and its cover stand. */
-private fun Modifier.opensPlayer(opening: PlayerOpening?, radius: Dp): Modifier =
-    if (opening == null) this else onGloballyPositioned { opening.bar = it.boundsInRoot(); opening.radius = radius }
-
-private fun Modifier.opensPlayerCover(opening: PlayerOpening?): Modifier =
-    if (opening == null) this else onGloballyPositioned { opening.cover = it.boundsInRoot() }
 
 /** A player bar's colour: the surface, tinted by the cover. */
 @Composable
@@ -127,7 +109,6 @@ internal fun MiniPlayer(player: PlayerConnection, onOpen: () -> Unit, onOutput: 
     onReveal: ((Float) -> Unit)? = null, onRevealEnd: ((Boolean) -> Unit)? = null,
     /** A tablet's floats over the page, centred. */
     floating: Boolean = false,
-    opening: PlayerOpening? = null,
 ) {
     val media by remember(player) { derivedStateOf {
         player.playback?.let { current -> current.transport.current?.id?.mediaUri?.let { uri ->
@@ -146,7 +127,7 @@ internal fun MiniPlayer(player: PlayerConnection, onOpen: () -> Unit, onOutput: 
     val threshold = with(LocalDensity.current) { 48.dp.toPx() }
     val (swipe, offset) = rememberTrackSwipe(player)
     Surface(
-        modifier.fillMaxWidth().opensPlayer(opening, if (compact) 28.dp else if (tablet) 22.dp else 16.dp)
+        modifier.fillMaxWidth()
             .then(swipe)
             .pointerInput(threshold, onOpen, onReveal) {
                 var distance = 0f
@@ -163,7 +144,7 @@ internal fun MiniPlayer(player: PlayerConnection, onOpen: () -> Unit, onOutput: 
             Row(Modifier.heightIn(min = if (tablet) 68.dp else 56.dp).padding(horizontal = if (tablet) 10.dp else 8.dp, vertical = 4.dp),
                 verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                 // The cover stays and cross-fades; the title slides with the finger inside its own faded area.
-                CoverCrossfade(artwork, Modifier.size(if (compact) 40.dp else if (tablet) 52.dp else 48.dp).opensPlayerCover(opening))
+                CoverCrossfade(artwork, Modifier.size(if (compact) 40.dp else if (tablet) 52.dp else 48.dp))
                 AnimatedContent(Triple(current.title, current.subtitle, current.live), Modifier.weight(1f).padding(start = 10.dp, end = 4.dp)
                     .trackSlide(offset.value),
                     transitionSpec = { (slideInHorizontally(tween(if (reduceMotion) 0 else 180)) { it / 3 } + fadeIn(tween(if (reduceMotion) 0 else 180))) togetherWith
@@ -265,15 +246,15 @@ private fun MiniProgress(player: PlayerConnection, duration: ULong, playing: Boo
 
 /** The playing track on a TV, in the page's bar: it opens the player, which holds the transport. */
 @Composable
-internal fun NowPlayingChip(player: PlayerConnection, opening: PlayerOpening, onOpen: () -> Unit) {
+internal fun NowPlayingChip(player: PlayerConnection, onOpen: () -> Unit) {
     val metadata = player.currentItem?.metadata ?: return
     val playing = player.playback?.transport?.desiredPlaying == true
     val artwork = rememberArtwork(player.currentItem?.artworkBinding, player, with(LocalDensity.current) { 32.dp.roundToPx() }, animated = true)
-    Surface(onOpen, Modifier.padding(end = 8.dp).opensPlayer(opening, 24.dp).focusRing(RoundedCornerShape(24.dp)), shape = RoundedCornerShape(24.dp),
+    Surface(onOpen, Modifier.padding(end = 8.dp).focusRing(RoundedCornerShape(24.dp)), shape = RoundedCornerShape(24.dp),
         color = MaterialTheme.colorScheme.surfaceContainerHigh) {
         Row(Modifier.height(48.dp).padding(start = 8.dp, end = 14.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            CoverCrossfade(artwork, Modifier.size(32.dp).opensPlayerCover(opening))
+            CoverCrossfade(artwork, Modifier.size(32.dp))
             Column(Modifier.widthIn(max = 180.dp)) {
                 Text(metadata.title, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                     fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
@@ -300,17 +281,17 @@ private fun BarPlay(player: PlayerConnection, playing: Boolean) {
 /** The player a phone's landscape sidebar docks over its last row, from edge to edge: the track, then
  *  output, play and next under it, and the progress line. */
 @Composable
-internal fun SidebarPlayer(player: PlayerConnection, opening: PlayerOpening, onOpen: () -> Unit, onOutput: () -> Unit, modifier: Modifier = Modifier) {
+internal fun SidebarPlayer(player: PlayerConnection, onOpen: () -> Unit, onOutput: () -> Unit, modifier: Modifier = Modifier) {
     val playing by remember(player) { derivedStateOf { player.playback?.transport?.desiredPlaying == true } }
     val duration = player.playback?.transport?.durationMillis ?: 0UL
     val artwork = rememberArtwork(player.currentItem?.artworkBinding, player, with(LocalDensity.current) { 44.dp.roundToPx() }, animated = true)
     // Only Next shows; a swipe goes either way, as the mini player's does.
     val (swipe, offset) = rememberTrackSwipe(player)
-    Surface(modifier.fillMaxWidth().opensPlayer(opening, 0.dp).then(swipe).clickable(interactionSource = null, indication = null, onClick = onOpen),
+    Surface(modifier.fillMaxWidth().then(swipe).clickable(interactionSource = null, indication = null, onClick = onOpen),
         color = MaterialTheme.colorScheme.surfaceContainer, contentColor = MaterialTheme.colorScheme.onSurface) {
         Column(Modifier.padding(top = 8.dp)) {
             Row(Modifier.padding(start = 16.dp, end = 4.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                CoverCrossfade(artwork, Modifier.size(44.dp).opensPlayerCover(opening))
+                CoverCrossfade(artwork, Modifier.size(44.dp))
                 Column(Modifier.weight(1f).padding(start = 12.dp).trackSlide(offset.value)) {
                     Text(player.currentItem?.metadata?.title.orEmpty(), Modifier.basicMarquee(), maxLines = 1, fontWeight = FontWeight.SemiBold,
                         style = MaterialTheme.typography.bodyMedium)

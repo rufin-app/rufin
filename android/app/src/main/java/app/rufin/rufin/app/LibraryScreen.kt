@@ -436,24 +436,22 @@ internal fun LibraryScreen(model: RufinConnection, preferences: PreferencesConne
     // Short screens start folded, also when a flip phone closes onto its cover screen.
     val dockedState = rememberSaveable(short) { mutableStateOf(short) }
     var docked by dockedState
-    // How far the player is up: the finger moves it from the mini player and down from its top, and it
-    // settles open or closed with a spring.
-    val reveal = remember { androidx.compose.animation.core.Animatable(if (fullPlayer) 1f else 0f) }
-    val settle: androidx.compose.animation.core.AnimationSpec<Float> = if (reduceMotion) tween(0)
-        else androidx.compose.animation.core.spring(dampingRatio = .86f, stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow)
+    // How far the player is up: the whole player slides up from the bottom and back down, after the finger
+    // from the mini player or from its own top, and in one eased stretch from wherever it was let go.
+    val reveal = remember { androidx.compose.animation.core.Animatable(if (fullPlayer) 1f else 0f).apply { updateBounds(0f, 1f) } }
+    val slide = tween<Float>(if (reduceMotion) 0 else 320, easing = androidx.compose.animation.core.FastOutSlowInEasing)
     // A D-pad or a keyboard moves into the player as it opens; touch focuses nothing.
     val playerFocus = remember { FocusRequester() }
     LaunchedEffect(fullPlayer) {
         if (fullPlayer) launch { withFrameNanos { }; runCatching { playerFocus.requestFocus() } }
-        reveal.animateTo(if (fullPlayer) 1f else 0f, settle)
+        reveal.animateTo(if (fullPlayer) 1f else 0f, slide)
     }
     fun settlePlayer(open: Boolean) {
-        if (open != fullPlayer) fullPlayer = open else scope.launch { reveal.animateTo(if (open) 1f else 0f, settle) }
+        if (open != fullPlayer) fullPlayer = open else scope.launch { reveal.animateTo(if (open) 1f else 0f, slide) }
     }
     val screenHeight = with(LocalDensity.current) { configuration.screenHeightDp.dp.toPx() }
-    val onReveal: (Float) -> Unit = { delta -> scope.launch { reveal.snapTo((reveal.value - delta / screenHeight).coerceIn(0f, 1f)) } }
+    val onReveal: (Float) -> Unit = { delta -> scope.launch { reveal.snapTo(reveal.value - delta / screenHeight) } }
     val onRevealEnd: (Boolean) -> Unit = { opened -> settlePlayer(opened || reveal.value > .25f) }
-    val opening = remember { app.rufin.rufin.player.PlayerOpening { reveal.value } }
     val playerUp by remember { derivedStateOf { reveal.value > 0f } }
     val density = LocalDensity.current
     // Made again with the state it writes: a change of screen height makes a new one.
@@ -548,13 +546,7 @@ internal fun LibraryScreen(model: RufinConnection, preferences: PreferencesConne
     }, drawerState = drawer, gesturesEnabled = drawer.isOpen) {
     // The Surface gives the shell its background and its text colour. Under the open player or sidebar it
     // takes no focus: a D-pad stays in what is open.
-    // It steps back as the player comes up over it.
-    Surface(Modifier.fillMaxSize().graphicsLayer {
-        val scale = 1f - .04f * reveal.value
-        scaleX = scale
-        scaleY = scale
-        transformOrigin = androidx.compose.ui.graphics.TransformOrigin(.5f, .4f)
-    }.onFocusChanged { shellFocused = it.hasFocus }.focusProperties { onEnter = { if (fullPlayer || drawer.isOpen) cancelFocusChange() } }.focusGroup(),
+    Surface(Modifier.fillMaxSize().onFocusChanged { shellFocused = it.hasFocus }.focusProperties { onEnter = { if (fullPlayer || drawer.isOpen) cancelFocusChange() } }.focusGroup(),
         color = MaterialTheme.colorScheme.background) {
     CompositionLocalProvider(LocalToolIconSize provides if (tablet) 20.dp else 24.dp) {
     // Under the open Actions panel the shell takes no focus either: a D-pad stays in the panel.
@@ -570,7 +562,7 @@ internal fun LibraryScreen(model: RufinConnection, preferences: PreferencesConne
                 }
                 Sidebar(model, browse, player, pinsPage, withSearch, openPage, Modifier.weight(1f),
                     dock = if (sidePlayer && hasMedia) { {
-                        SidebarPlayer(player, opening, { fullPlayer = true }, { outputs = true })
+                        SidebarPlayer(player, { fullPlayer = true }, { outputs = true })
                     } } else null,
                     // A short, wide screen keeps the sidebar that holds its player.
                     collapse = if (sidePlayer) null else { { preferences.changeSidebarCompact(true) } }, panel = panel)
@@ -618,7 +610,7 @@ internal fun LibraryScreen(model: RufinConnection, preferences: PreferencesConne
                 onSearch = { if (searchExpanded) leaveInput() else { searchExpanded = true; focusSearch++ } },
                 onSubmit = { if (browse.section == AppSection.Search) browse.submitSearch(); leaveInput() },
                 onExpand = { searchExpanded = true }) {
-                if (width == ShellWidth.Tv && hasMedia) NowPlayingChip(player, opening) { fullPlayer = true }
+                if (width == ShellWidth.Tv && hasMedia) NowPlayingChip(player) { fullPlayer = true }
                 if (browse.section == AppSection.More && page == MoreDestination.Logs) {
                     PlayerIconButton("rufin-edit-copy-symbolic", "Copy", { model.copyDiagnosticLog() }, enabled = model.ready)
                     if (picker) PlayerIconButton("rufin-document-save-symbolic", "Save", onSaveLog, enabled = model.ready)
@@ -758,7 +750,7 @@ internal fun LibraryScreen(model: RufinConnection, preferences: PreferencesConne
                                 PlayerIconButton("rufin-open-menu-symbolic", "Open sidebar", { scope.launch { drawer.open() } })
                                 Text(label("Library"), Modifier.weight(1f).padding(start = 2.dp), maxLines = 1,
                                     style = MaterialTheme.typography.titleLarge)
-                                if (width == ShellWidth.Tv && hasMedia) NowPlayingChip(player, opening) { fullPlayer = true }
+                                if (width == ShellWidth.Tv && hasMedia) NowPlayingChip(player) { fullPlayer = true }
                                 PlayerIconButton("rufin-sliders-2-symbolic", "Customization", { openMore(MoreDestination.Customization) })
                             }
                             Box(Modifier.pageBody(libraryPage)) {
@@ -777,7 +769,7 @@ internal fun LibraryScreen(model: RufinConnection, preferences: PreferencesConne
                                 if (tabs) PlayerIconButton("rufin-open-menu-symbolic", "Open sidebar", { scope.launch { drawer.open() } })
                                 Text(label("Home"), Modifier.weight(1f).padding(start = if (tabs) 2.dp else 16.dp), maxLines = 1,
                                     style = MaterialTheme.typography.titleLarge)
-                                if (width == ShellWidth.Tv && hasMedia) NowPlayingChip(player, opening) { fullPlayer = true }
+                                if (width == ShellWidth.Tv && hasMedia) NowPlayingChip(player) { fullPlayer = true }
                                 queueToggle()
                             }
                         } else Column(Modifier.fillMaxSize()) {
@@ -877,15 +869,14 @@ internal fun LibraryScreen(model: RufinConnection, preferences: PreferencesConne
         }
         Box(Modifier.align(Alignment.BottomCenter)) {
             if (phone) PhoneDock(tab, docked, hasMedia, player, panel, ::selectTab, { docked = false },
-                { fullPlayer = true }, { outputs = true }, onReveal, onRevealEnd, opening)
+                { fullPlayer = true }, { outputs = true }, onReveal, onRevealEnd)
             else if (width == ShellWidth.Medium && hasMedia) MiniPlayer(player, { fullPlayer = true }, { outputs = true },
-                Modifier.navigationBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = 8.dp), onReveal = onReveal, onRevealEnd = onRevealEnd,
-                opening = opening)
+                Modifier.navigationBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = 8.dp), onReveal = onReveal, onRevealEnd = onRevealEnd)
             // Centred on the page and no wider than it needs: a player, not a bar.
             else if (tablet && hasMedia) CompositionLocalProvider(LocalToolIconSize provides 24.dp) {
                 MiniPlayer(player, { fullPlayer = true }, { outputs = true },
                     Modifier.navigationBarsPadding().padding(start = 20.dp, end = 20.dp, bottom = 16.dp).widthIn(max = 640.dp),
-                    onReveal = onReveal, onRevealEnd = onRevealEnd, floating = true, opening = opening)
+                    onReveal = onReveal, onRevealEnd = onRevealEnd, floating = true)
             }
         }
     }
@@ -908,14 +899,17 @@ internal fun LibraryScreen(model: RufinConnection, preferences: PreferencesConne
     }
     // A cover on its way from a search result to the page it opened, over the shell.
     browse.arrival?.let { arrival -> key(arrival) { app.rufin.rufin.ui.ArrivingCover(arrival, player) } }
-    // The mini player's surface grows into the player with the finger and settles with a spring; the page
-    // under it is shaded as far as the player is up.
+    // The player slides over the page, which stays still and is shaded as far as the player is up.
     if (fullPlayer || playerUp) {
         val scrim = MaterialTheme.colorScheme.scrim
         Box(Modifier.fillMaxSize().drawBehind { drawRect(scrim, alpha = .65f * reveal.value) })
-        Box(Modifier.fillMaxSize().focusGroup()) {
+        Box(Modifier.fillMaxSize().graphicsLayer {
+            translationY = (1f - reveal.value) * size.height
+            // Rounded at the top while it moves, square once up.
+            if (reveal.value < 1f) { shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp); clip = true }
+        }.focusGroup()) {
             CompositionLocalProvider(app.rufin.rufin.player.LocalPlayerEntryFocus provides playerFocus) {
-            PlayerScreen(player, preferences, opening, onSettings = { destination -> fullPlayer = false; openMore(destination) }, onNavigate = { route, title, _ ->
+            PlayerScreen(player, preferences, onSettings = { destination -> fullPlayer = false; openMore(destination) }, onNavigate = { route, title, _ ->
                 fullPlayer = false
                 browse.section = AppSection.Browse
                 browse.openRoute(route, title)
@@ -1250,7 +1244,7 @@ private fun OverlayBar(color: Color, inset: Boolean = true, onBand: Boolean = fa
 @Composable
 private fun PhoneDock(tab: ShellTab?, docked: Boolean, hasMedia: Boolean, player: PlayerConnection, panel: ActionsState,
     onTab: (ShellTab) -> Unit, onUnfold: () -> Unit, onPlayer: () -> Unit, onOutput: () -> Unit,
-    onReveal: (Float) -> Unit, onRevealEnd: (Boolean) -> Unit, opening: app.rufin.rufin.player.PlayerOpening,
+    onReveal: (Float) -> Unit, onRevealEnd: (Boolean) -> Unit,
 ) {
     val reduceMotion = LocalReduceMotion.current
     AnimatedContent(docked, Modifier.fillMaxWidth(), label = "dock", transitionSpec = {
@@ -1260,12 +1254,10 @@ private fun PhoneDock(tab: ShellTab?, docked: Boolean, hasMedia: Boolean, player
         if (folded) Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             DockCircle((tab ?: ShellTab.Home).icon, "Show tabs", onUnfold)
-            Box(Modifier.weight(1f)) { if (hasMedia) MiniPlayer(player, onPlayer, onOutput, Modifier, compact = true, onReveal = onReveal, onRevealEnd = onRevealEnd,
-                // The row that is leaving no longer says where the player opens from.
-                opening = opening.takeIf { docked }) }
+            Box(Modifier.weight(1f)) { if (hasMedia) MiniPlayer(player, onPlayer, onOutput, Modifier, compact = true, onReveal = onReveal, onRevealEnd = onRevealEnd) }
             DockCircle(ShellTab.Search.icon, "Search", { onTab(ShellTab.Search) })
         } else Column(Modifier.fillMaxWidth()) {
-            if (hasMedia) MiniPlayer(player, onPlayer, onOutput, onReveal = onReveal, onRevealEnd = onRevealEnd, opening = opening.takeIf { !docked })
+            if (hasMedia) MiniPlayer(player, onPlayer, onOutput, onReveal = onReveal, onRevealEnd = onRevealEnd)
             // A slimmer bar than Material's 80 dp.
             val inset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
             NavigationBar(Modifier.fillMaxWidth().height(64.dp + inset)) {

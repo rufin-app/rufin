@@ -257,8 +257,9 @@ internal fun ActionsPanel(state: ActionsState, model: RufinConnection, player: P
                 .focusProperties { canFocus = false }
                 .clickable(remember { MutableInteractionSource() }, indication = null, onClickLabel = translate("Close")) { state.open = false })
         }
+        // A phone's panel covers the mini player over the bar exactly: its margins and its lower corners.
         val place = if (phone) Modifier.align(Alignment.BottomCenter).navigationBarsPadding()
-            .padding(start = 8.dp, end = 8.dp, bottom = BarHeight + 8.dp).statusBarsPadding().fillMaxWidth()
+            .padding(start = 8.dp, end = 8.dp, bottom = BarHeight + 4.dp).statusBarsPadding().fillMaxWidth()
         else Modifier.align(Alignment.BottomStart).navigationBarsPadding()
             .padding(start = start + 8.dp, end = 8.dp, bottom = bottom).statusBarsPadding().padding(top = 8.dp).widthIn(max = 380.dp)
         AnimatedVisibility(state.open, place,
@@ -287,7 +288,8 @@ internal fun ActionsPanel(state: ActionsState, model: RufinConnection, player: P
                 }
                 .then(if (phone) Modifier.nestedScroll(dragToClose) else Modifier)
                 .focusRequester(focus).onFocusChanged { focused = it.hasFocus }.focusGroup(),
-                shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainer, shadowElevation = 8.dp) {
+                shape = if (phone) RoundedCornerShape(28.dp, 28.dp, 16.dp, 16.dp) else RoundedCornerShape(28.dp),
+                color = MaterialTheme.colorScheme.surfaceContainer, shadowElevation = 8.dp) {
                 Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
                     .padding(start = 12.dp, end = 12.dp, bottom = 12.dp, top = if (phone) 8.dp else 12.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)) {

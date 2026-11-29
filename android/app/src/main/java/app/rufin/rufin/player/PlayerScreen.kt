@@ -93,8 +93,6 @@ import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.drawscope.clipPath
 import kotlinx.coroutines.launch
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -112,8 +110,7 @@ private enum class PlayerPane(val title: String) { LYRICS("Lyrics"), VISUALIZER(
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 internal fun PlayerScreen(player: PlayerConnection, preferences: PreferencesConnection,
-    /** The bar it grows out of and shrinks back into. */
-    opening: PlayerOpening, onNavigate: (app.rufin.rufin.shared.rufin_core.Route, String, String?) -> Unit, onMore: () -> Unit,
+    onNavigate: (app.rufin.rufin.shared.rufin_core.Route, String, String?) -> Unit, onMore: () -> Unit,
     /** Opens the Radio page, from the station that plays. */
     onRadio: () -> Unit,
     onSettings: (app.rufin.rufin.more.MoreDestination) -> Unit, tiny: Boolean,
@@ -169,11 +166,7 @@ internal fun PlayerScreen(player: PlayerConnection, preferences: PreferencesConn
     // Where the cover's box and the player's own stand, for the cover's way into the bar.
     var coverArea by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
     var playerOrigin by remember { mutableStateOf(Offset.Zero) }
-    // Where the cover itself stands while the player shows it: the bar's cover flies there and back.
-    var coverPlace by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
     val base = MaterialTheme.colorScheme
-    val bar = playerBarColor(artwork)
-    val outline = remember { androidx.compose.ui.graphics.Path() }
     val palette = rememberPlayerPalette(player, artwork)
     val top = palette.top
     val bottom = palette.bottom
@@ -247,24 +240,7 @@ internal fun PlayerScreen(player: PlayerConnection, preferences: PreferencesConn
     }
     MaterialTheme(colorScheme = scheme) {
     Surface(Modifier.fillMaxSize()
-        // Until it is up it shows through the bar's own shape, grown as far as it is up: first in the bar's
-        // colour, over which the bar's texts fade, then in its own.
-        .drawWithContent {
-            val progress = opening.progress()
-            if (progress >= 1f) drawContent() else {
-                val from = opening.bar?.translate(-playerOrigin) ?: androidx.compose.ui.geometry.Rect(0f, size.height, size.width, size.height)
-                val radius = (opening.radius.toPx() + (28.dp.toPx() - opening.radius.toPx()) * progress)
-                outline.rewind()
-                outline.addRoundRect(androidx.compose.ui.geometry.RoundRect(androidx.compose.ui.geometry.lerp(from,
-                    androidx.compose.ui.geometry.Rect(Offset.Zero, size), progress), androidx.compose.ui.geometry.CornerRadius(radius)))
-                clipPath(outline) { this@drawWithContent.drawContent() }
-            }
-        }
-        .drawBehind {
-            val progress = opening.progress()
-            if (progress < .25f) drawRect(bar, alpha = (progress * 8f).coerceAtMost(1f))
-            drawRect(Brush.verticalGradient(listOf(top, bottom)), alpha = (progress * 4f).coerceAtMost(1f))
-        }
+        .drawBehind { drawRect(Brush.verticalGradient(listOf(top, bottom))) }
         .pointerInput(surface, threshold, reduceMotion, wide) {
             // The lyrics or the visualizer follow the finger down; the player itself goes with the shell. On a
             // phone's player a drag up raises the queue, and one that began on the queue moves it either way.
@@ -312,8 +288,7 @@ internal fun PlayerScreen(player: PlayerConnection, preferences: PreferencesConn
             }, onDragCancel = { scope.launch { trackOffset.animateTo(0f, tween(if (reduceMotion) 0 else 180)) } })
         }, color = Color.Transparent, contentColor = MaterialTheme.colorScheme.onSurface) {
         Box(Modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxSize().onGloballyPositioned { playerOrigin = it.positionInRoot() }
-            .graphicsLayer { alpha = ((opening.progress() - .15f) / .5f).coerceIn(0f, 1f) }.onSizeChanged {
+        Box(Modifier.fillMaxSize().onGloballyPositioned { playerOrigin = it.positionInRoot() }.onSizeChanged {
             lift.openPx = it.height * .44f
             lift.fullPx = it.height - statusTop - with(density) { 64.dp.toPx() }
         }) {
@@ -373,7 +348,7 @@ internal fun PlayerScreen(player: PlayerConnection, preferences: PreferencesConn
                             // Tapping it opens the lyrics, as their button does.
                             val content: @Composable (Modifier) -> Unit = { MainPlayerArtwork(player, artwork, currentLineEnabled && !wide && !lift.shown,
                                 { surface = PlayerSurface.LYRICS }.takeIf { lyricsEnabled }, it.clipToBounds(),
-                                trackOffset.value, neighbours, { opening.progress() < 1f && opening.cover.let { it != null && it.width > 0f } }, { coverPlace = it }) { artworkPixels = it } }
+                                trackOffset.value, neighbours) { artworkPixels = it } }
                             val controls: @Composable () -> Unit = {
                                 PlayerMetadata(player, Modifier.fillMaxWidth().padding(vertical = 12.dp), onRadio) { navigation = it }
                                 PlayerControls(player, Modifier.fillMaxWidth(), play, lift::squeeze)
@@ -509,8 +484,6 @@ internal fun PlayerScreen(player: PlayerConnection, preferences: PreferencesConn
                 if (lift.folding) PlayerBar(player, artwork, lift, play, coverArea?.translate(-playerOrigin), statusTop)
             }
         }
-        // Only the player's own view has the cover where the flight ends.
-        CoverFlight(artwork, opening, coverPlace.takeIf { surface == null && !lift.shown }, playerOrigin)
         }
     }
     }
@@ -597,31 +570,9 @@ private fun BoxScope.PlayerBar(player: PlayerConnection, artwork: Cover, lift: Q
     }
 }
 
-/** The bar's cover on its way to the player's place at [to], and back as the player closes. */
-@Composable
-private fun CoverFlight(artwork: Cover, opening: PlayerOpening, to: androidx.compose.ui.geometry.Rect?, origin: Offset) {
-    val flying by remember(opening) { derivedStateOf { opening.progress() < 1f } }
-    val from = opening.cover
-    if (!flying || from == null || to == null || from.width <= 0f || to.width <= 0f) return
-    val still = remember(artwork) { artwork.copy(plays = null) }
-    Artwork(still, Modifier.size(with(LocalDensity.current) { to.width.toDp() }).graphicsLayer {
-        val progress = opening.progress()
-        val scale = from.width / to.width + (1f - from.width / to.width) * progress
-        transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0f)
-        scaleX = scale
-        scaleY = scale
-        translationX = from.left + (to.left - from.left) * progress - origin.x
-        translationY = from.top + (to.top - from.top) * progress - origin.y
-        shape = RoundedCornerShape(8.dp.toPx() / scale)
-        clip = true
-    })
-}
-
 @Composable
 private fun MainPlayerArtwork(player: PlayerConnection, artwork: Cover, showCurrentLine: Boolean, onCurrentLine: (() -> Unit)?, modifier: Modifier,
-    offset: Float, neighbours: Pair<ByteArray?, ByteArray?>,
-    /** While the bar's cover flies to this one's place, this one waits unseen. */
-    flying: () -> Boolean, onPlace: (androidx.compose.ui.geometry.Rect) -> Unit, onArtworkSize: (Int) -> Unit) {
+    offset: Float, neighbours: Pair<ByteArray?, ByteArray?>, onArtworkSize: (Int) -> Unit) {
     val reduceMotion = LocalReduceMotion.current
     // The line keeps its place until the new track's lyrics are known, so a track change moves
     // the cover once, not away and back.
@@ -651,8 +602,7 @@ private fun MainPlayerArtwork(player: PlayerConnection, artwork: Cover, showCurr
                 if (offset < 0f) neighbours.second?.let { binding ->
                     Artwork(rememberArtwork(binding, player, pixels), Modifier.size(side).graphicsLayer { translationX = offset + step })
                 }
-                PlayerCover(player, artwork, Modifier.size(side).onGloballyPositioned { onPlace(it.boundsInRoot()) }
-                    .graphicsLayer { translationX = offset; alpha = if (flying()) 0f else 1f }
+                PlayerCover(player, artwork, Modifier.size(side).graphicsLayer { translationX = offset }
                     .onSizeChanged { onArtworkSize(maxOf(it.width, it.height)) })
             }
             Spacer(Modifier.height(space))
