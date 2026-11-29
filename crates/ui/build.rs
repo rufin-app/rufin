@@ -9,7 +9,7 @@ const NOT_DESKTOP_ICONS: [&str; 8] = [
     "hicolor/scalable/actions/rufin-copyright-symbolic.svg",
     "hicolor/scalable/actions/rufin-dots-horizontal-symbolic.svg",
     "hicolor/scalable/actions/rufin-issue-symbolic.svg",
-    "hicolor/scalable/actions/rufin-rocket-symbolic.svg",
+    "hicolor/scalable/actions/rufin-shortcut-symbolic.svg",
     "hicolor/scalable/actions/rufin-translate-symbolic.svg",
 ];
 

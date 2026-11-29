@@ -96,7 +96,7 @@ internal fun Sidebar(model: RufinConnection, browse: BrowseConnection, player: P
         val foot: @Composable () -> Unit = {
             panel?.let { state ->
                 NavigationDrawerItem(label = { Text(translate("Actions")) }, selected = state.open, onClick = { state.open = !state.open },
-                    icon = { ActionsIcon(state.open, Modifier.size(22.dp)) }, modifier = Modifier.height(48.dp).focusRequester(state.button))
+                    icon = { ActionsIcon(state, Modifier.size(22.dp)) }, modifier = Modifier.height(48.dp).focusRequester(state.button))
             }
             listOf(MoreDestination.Overview to checkNotNull(MoreDestination.Overview.icon),
                 MoreDestination.Root to "rufin-preferences-system-symbolic").forEach { (page, icon) ->
@@ -304,7 +304,7 @@ internal fun SidebarRail(browse: BrowseConnection, player: PlayerConnection, sav
             }
             Column(Modifier.navigationBarsPadding().padding(bottom = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 RailItem(translate("Actions"), panel.open, { panel.open = !panel.open }, Modifier.focusRequester(panel.button), filled = true) { tint ->
-                    ActionsIcon(panel.open, Modifier.size(22.dp), tint)
+                    ActionsIcon(panel, Modifier.size(22.dp), tint)
                 }
                 CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurfaceVariant) {
                     PlayerIconButton("rufin-preferences-system-symbolic", "Settings", { more(MoreDestination.Root) },

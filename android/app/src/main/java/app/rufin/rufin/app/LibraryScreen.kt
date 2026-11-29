@@ -1134,7 +1134,7 @@ private fun TvRail(tab: ShellTab?, onTab: (ShellTab) -> Unit, settings: Boolean,
             entry(shown.title, tab == shown && !panel.open, Modifier, { onTab(shown) }) { RufinIcon(shown.icon, null, Modifier.size(24.dp)) }
         }
         Spacer(Modifier.weight(1f))
-        entry("Actions", panel.open, Modifier.focusRequester(panel.button), { panel.open = !panel.open }) { ActionsIcon(panel.open) }
+        entry("Actions", panel.open, Modifier.focusRequester(panel.button), { panel.open = !panel.open }) { ActionsIcon(panel) }
         entry("Settings", settings && !panel.open, Modifier, onSettings) { RufinIcon("rufin-preferences-system-symbolic", null, Modifier.size(24.dp)) }
     }
 }
@@ -1279,7 +1279,7 @@ private fun PhoneDock(tab: ShellTab?, docked: Boolean, hasMedia: Boolean, player
                         label = { Text(translate(entry.title), fontWeight = if (picked) FontWeight.Bold else FontWeight.Medium) })
                 }
                 NavigationBarItem(panel.open, { panel.open = !panel.open }, modifier = Modifier.focusRequester(panel.button), colors = colors,
-                    icon = { ActionsIcon(panel.open) },
+                    icon = { ActionsIcon(panel) },
                     label = { Text(translate("Actions"), fontWeight = if (panel.open) FontWeight.Bold else FontWeight.Medium) })
             }
         }
