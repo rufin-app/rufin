@@ -3819,9 +3819,6 @@ msgstr ""
 msgid "Reset appearance"
 msgstr ""
 
-msgid "Reset lyrics display"
-msgstr ""
-
 msgid "Reset to defaults"
 msgstr ""
 
@@ -3841,9 +3838,6 @@ msgid "Restore defaults without deleting saved presets"
 msgstr ""
 
 msgid "Restore player layout"
-msgstr ""
-
-msgid "Restore readings, karaoke and fonts; storage stays"
 msgstr ""
 
 msgid "Restore"
