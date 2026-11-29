@@ -24,6 +24,10 @@ import { api, browserHeaders, fragment, session, state } from "./connection.js";
 import {
   closeMenus,
   deleteAction,
+  folderMenu,
+  openDetails,
+  playMenu,
+  sections,
   openName,
   openPlaylistTransfer,
   playlistMenu,
@@ -623,39 +627,26 @@ function playSelection(page, index, row) {
     : api("/queue", "POST", { page, index, anchor_uri: row.uri, anchor_entry: row.id, mode: "replace" });
 }
 
-async function showTrackMenu(page, index, row, anchor, event) {
+// A track row's menu: its own as GTK's, or with several selected, the menu of the selection.
+function showTrackMenu(page, index, row, anchor, event) {
   if (!selected(index)) selectTrack(index);
-  const media = { page, ranges: selection }, menu = row.menu, many = selectedMany();
-  const actions = [];
-  if (menu.play)
-    actions.push(
-      [tr("Play"), () => playSelection(page, index, row)],
-      [tr("Play Next"), () => queueMedia(media, "next")],
-      [tr("Play Later"), () => queueMedia(media, "append")],
-    );
-  if (menu.radio) actions.push(radioMenu(menu.radio));
-  actions.push(null);
-  if (menu.add_to_playlist) actions.push(playlistMenu(media));
-  if (menu.favorite) {
-    const query = new URLSearchParams({ page: JSON.stringify(page), ranges: JSON.stringify(selection) });
-    const favorite = many ? (await api(`/favorite?${query}`)).favorite : row.favorite;
-    actions.push([
-      favorite ? tr("Remove from Favorites") : tr("Add to Favorites"),
-      () => many ? api("/favorite", "POST", { kind: "track", ...media, favorite: !favorite }) : setFavorite(row),
-    ]);
+  const media = { page, ranges: selection };
+  const play = (mode, shuffled = false) =>
+    mode === "replace" && !shuffled && !selectedMany() ? playSelection(page, index, row) : queueMedia(media, mode, { shuffled });
+  const entry = shown.writable === "true" && (() => api("/playlists/entries", "DELETE", { id: page.route.PlaylistDetail, ...media }));
+  if (!selectedMany()) {
+    showMenu(rowMenu(row, "track", media, play, { entry }), anchor, event);
+    return;
   }
-  if (shown.writable === "true")
-    actions.push([
-      tr("Remove from Playlist"),
-      () => api("/playlists/entries", "DELETE", { id: page.route.PlaylistDetail, ...media }),
-    ]);
-  if (menu.edit_metadata)
-    actions.push([tr("Edit metadata"), () => openMetadata(many ? media : { kind: "track", uri: row.uri }), "rufin-document-edit-symbolic"]);
-  const destination = menu.go_to && goToMenu(row);
-  if (destination) actions.push(null, destination);
-  if (menu.share) actions.push(shareAction(menu.share));
-  if (menu.delete_permanently) actions.push(deleteAction(media));
-  showMenu(actions, anchor, event);
+  const options = JSON.parse(shown.selectionMenu), menu = sections();
+  if (entry) menu.add("fixed", [tr("Remove from Playlist"), entry, "rufin-list-remove-symbolic"]);
+  if (options.play) menu.add("playback", playMenu(play));
+  if (options.add_to_playlist) menu.add("collection", playlistMenu(media));
+  if (options.edit_metadata) menu.add("details", [tr("Edit metadata"), () => openMetadata(media), "rufin-document-edit-symbolic"]);
+  if (options.download) menu.add("downloads", [tr("Download"), () => api("/downloads", "POST", media), "rufin-download-symbolic"]);
+  if (options.remove_download) menu.add("downloads", [tr("Remove Downloads"), () => api("/downloads", "DELETE", media), "rufin-user-trash-symbolic"]);
+  if (options.delete_permanently) menu.add("downloads", deleteAction(media));
+  showMenu(menu.items, anchor, event);
 }
 
 // Binds the track rows of `host`: rows of the page shown, or of `own`, the page that lists an
@@ -905,62 +896,101 @@ function bindPlaylistDrop(card, kind, row) {
   });
 }
 
-// The menu of a card, a header or a Quick mix tile, as core's Menu offers it: `media` is what it
-// adds, downloads and deletes, and `play(mode)` plays it.
-function rowMenu(row, kind, media, play) {
-  const actions = [], options = row.menu;
-  if (options.play)
-    actions.push(
-      [tr("Play"), () => play("replace")],
-      [tr("Play Next"), () => play("next")],
-      [tr("Play Later"), () => play("append")],
-    );
-  if (options.radio) actions.push(radioMenu(options.radio));
-  actions.push(null);
-  if (options.add_to_playlist) actions.push(playlistMenu(media));
+// The menu of a row, as GTK's: core's Menu offers its entries, and `media` is what it adds,
+// downloads and deletes. `play(mode, shuffled)` plays it; `place` adds what a queue entry
+// (`queue`, its removal) or a playlist entry (`entry`, its removal) offers.
+function rowMenu(row, kind, media, play, place = {}) {
+  const menu = sections(), options = row.menu;
+  if (row.header)
+    menu.add("widget", {
+      header: { ...row.header, cover: cardCover(kind, row), preview: row.artwork_previews?.[0], round: kind === "artist" },
+    });
+  if (place.queue) menu.add("fixed", [tr("Remove from Queue"), place.queue, "rufin-list-remove-symbolic"]);
+  if (options.play) menu.add("playback", playMenu(play));
+  if (place.entry) menu.add("fixed", [tr("Remove from Playlist"), place.entry, "rufin-list-remove-symbolic"]);
+  if (options.radio) menu.add("playback", radioMenu(options.radio));
+  if (options.add_to_playlist) menu.add("collection", playlistMenu(media));
   if (options.create_playlist)
-    actions.push([tr("Create a playlist"), () => openName(null, media, row.title), "rufin-playlists-compact-symbolic"]);
+    menu.add("collection", [tr("Create a playlist"), () => openName(null, media, row.title), "rufin-playlists-compact-symbolic"]);
   if (options.favorite)
-    actions.push([
-      row.favorite ? tr("Remove from Favorites") : tr("Add to Favorites"),
-      () => setFavorite(row, kind),
-    ]);
-  // The web's playlist dialogs edit, export and delete playlists and edit smart ones, not
-  // folders.
-  if (options.export && kind === "playlist")
-    actions.push([tr("Export Playlist"), () => openPlaylistTransfer(row), "rufin-document-save-symbolic"]);
-  if (options.remove_unavailable)
-    actions.push([
-      tr("Remove unavailable tracks"),
-      () => api(`/playlists/remove-unavailable?id=${row.id}`, "POST"),
-      "rufin-user-trash-symbolic",
-    ]);
-  if (options.edit && kind === "playlist") actions.push([tr("Edit"), () => openName(row)]);
-  if (options.edit && kind === "smart-playlist")
-    actions.push([tr("Edit"), () => openSmartPlaylist({ key: row.id })]);
-  if (options.delete && kind === "playlist")
-    actions.push([
-      tr("Delete Playlist"),
-      async () => {
-        if (confirm(tr('Delete "{name}"?', { name: row.title || row.name })))
-          await api(`/playlists?id=${row.id}`, "DELETE");
-      },
-    ]);
-  if (options.edit_metadata && ["album", "artist", "track"].includes(kind))
-    actions.push([tr("Edit metadata"), () => openMetadata({ kind, uri: row.uri }), "rufin-document-edit-symbolic"]);
-  const destination = options.go_to && goToMenu(row);
-  if (destination) actions.push(null, destination);
-  if (options.share) actions.push(shareAction(options.share));
-  if (options.download) actions.push([tr("Download"), () => api("/downloads", "POST", media), "rufin-download-symbolic"]);
+    menu.add("collection", row.favorite
+      ? [tr("Remove from Favorites"), () => setFavorite(row, kind), "rufin-heart-filled-symbolic"]
+      : [tr("Add to Favorites"), () => setFavorite(row, kind), "rufin-heart-outline-symbolic"]);
+  if (options.edit_metadata && row.header)
+    menu.add("details", [tr("Edit metadata"), () => openMetadata({ kind, uri: row.uri }), "rufin-document-edit-symbolic"]);
+  if (options.go_to) menu.add("details", goToMenu(row));
+  if (options.share) menu.add("details", shareAction(options.share));
+  for (const entry of playlistActions(row, kind, options)) menu.add("fixed", entry);
+  if (options.download) menu.add("downloads", [tr("Download"), () => api("/downloads", "POST", media), "rufin-download-symbolic"]);
   if (options.remove_download)
-    actions.push([
+    menu.add("downloads", [
       kind === "track" ? tr("Remove Download") : tr("Remove Downloads"),
       () => api("/downloads", "DELETE", media),
       "rufin-user-trash-symbolic",
     ]);
-  if (options.delete_permanently) actions.push(deleteAction(media));
-  // The pin closes the menu, as on GTK and Android.
-  if (options.pin) actions.push(pinAction(options.pin));
+  if (options.delete_permanently) menu.add("downloads", deleteAction(media));
+  // Details and the pin close the menu, just above the rating.
+  if (row.header) menu.add("fixed", [tr("Details"), () => openDetails(row.header.details), "rufin-info-symbolic"]);
+  if (options.pin) menu.add("details", pinAction(options.pin));
+  if (options.rating && "half_stars" in row)
+    menu.add("widget", {
+      rating: {
+        rating: row.rating,
+        half: row.half_stars,
+        set: async (rating) => {
+          await api("/rating", "POST", { kind, uri: row.uri, rating: rating || null });
+          row.rating = rating;
+        },
+      },
+    });
+  return menu.items;
+}
+
+// A playlist's, smart playlist's or playlist folder's own actions, as core's Menu offers them.
+function playlistActions(row, kind, options) {
+  const actions = [];
+  const name = row.title || row.name;
+  const remove = (path) => async () => {
+    if (confirm(`${tr("Delete Playlist")}\n${tr('Delete "{name}"?', { name })}`)) await api(path, "DELETE");
+  };
+  if (kind === "playlist-folder") {
+    if (options.edit)
+      actions.push([tr("Rename folder"), async () => {
+        const renamed = prompt(tr("Rename folder"), name)?.trim();
+        if (renamed) await api("/playlist-folders", "PATCH", { key: row.id, name: renamed });
+      }, "rufin-document-edit-symbolic"]);
+    if (options.delete)
+      actions.push([tr("Delete folder"), () => api(`/playlist-folders?key=${row.id}`, "DELETE"), "rufin-process-stop-symbolic"]);
+    return actions;
+  }
+  if (kind !== "playlist" && kind !== "smart-playlist") return actions;
+  const smart = kind === "smart-playlist";
+  if (options.export) actions.push([tr("Export playlist"), () => openPlaylistTransfer(row), "rufin-document-send-symbolic"]);
+  if (options.edit)
+    actions.push([tr("Edit"), () => (smart ? openSmartPlaylist({ key: row.id }) : openName(row)), "rufin-document-edit-symbolic"]);
+  if (options.add_current) {
+    const current = state.playback?.current?.track?.uri;
+    actions.push([
+      tr("Add current"),
+      () => api("/playlists/entries", "POST", { id: row.id, uris: [current] }),
+      "rufin-list-add-symbolic",
+      undefined,
+      false,
+      !current,
+    ]);
+  }
+  if (options.folder != null) {
+    const members = [playlistMember({ kind, row })];
+    actions.push(folderMenu(members));
+    if (options.folder) {
+      const folder = opened?.route?.PlaylistFolder?.key ?? null;
+      actions.push([tr("Remove from folder"), () => api("/playlist-folders/members", "DELETE", { folder, members }), "rufin-list-remove-symbolic"]);
+    }
+  }
+  if (options.remove_unavailable)
+    actions.push([tr("Remove unavailable tracks"), () => api(`/playlists/remove-unavailable?id=${row.id}`, "POST"), "rufin-user-trash-symbolic"]);
+  if (options.delete)
+    actions.push([tr("Delete"), remove(smart ? `/smart-playlists?id=${row.id}` : `/playlists?id=${row.id}`), "rufin-process-stop-symbolic"]);
   return actions;
 }
 
@@ -988,7 +1018,7 @@ function bindCard(card) {
         .forEach((node) => node.classList.remove("selected"));
       card.classList.add("selected");
     };
-    const play = (mode) => queueMedia(mediaSelection(kind, row), mode);
+    const play = (mode, shuffled = false) => queueMedia(mediaSelection(kind, row), mode, { shuffled });
     // What adding, downloading or deleting it takes: the page it plays, else its track.
     const media = row.play ? { page: row.play } : { uris: [row.uri] };
     const menu = (anchor, event) => showMenu(rowMenu(row, kind, media, play), anchor, event);

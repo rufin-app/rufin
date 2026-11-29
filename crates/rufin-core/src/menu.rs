@@ -5,6 +5,7 @@ use library::{PlaylistFolderMember, PlaylistListRow, RadioSeed, Row, TagKind};
 use sources::{SourceConfiguration, SourceId};
 
 use crate::detail_links::DetailLink;
+use crate::metadata::MediaDetailsItem;
 use crate::route::Route;
 use crate::settings::app::Settings;
 use crate::settings::{ConfiguredSource, ContextMenuItem, SidebarPin};
@@ -67,6 +68,49 @@ pub fn menu(owner: &SourceOwner, settings: &Settings, row: &Row) -> Menu {
 /// What `row` offers, every configurable entry shown: what a swipe on it can do.
 pub fn swipes(owner: &SourceOwner, settings: &Settings, row: &Row) -> Menu {
     offered(owner, settings, row, |_| true)
+}
+
+/// What a track, album or artist menu starts with: its title and subtitle, and what its
+/// Details opens.
+#[derive(Clone, Debug, serde::Serialize)]
+pub struct Header {
+    pub title: String,
+    pub subtitle: String,
+    pub details: MediaDetailsItem,
+}
+
+/// The header of `row`'s menu; other rows' menus start with their actions.
+pub fn header(row: &Row) -> Option<Header> {
+    let (title, subtitle, details) = match row {
+        Row::Track(track) | Row::AlbumTrack { track, .. } => (
+            &track.title,
+            [track.artist.as_str(), track.album.as_str()]
+                .into_iter()
+                .filter(|value| !value.is_empty())
+                .collect::<Vec<_>>()
+                .join(" · "),
+            MediaDetailsItem::Track(track.media_uri.clone()),
+        ),
+        Row::Album(album) | Row::AlbumHeading(album) => (
+            &album.title,
+            album.artist.clone(),
+            MediaDetailsItem::Album(album.media_uri.clone()),
+        ),
+        Row::Artist(artist) => (
+            &artist.name,
+            String::new(),
+            MediaDetailsItem::Artist {
+                media_uri: artist.media_uri.clone(),
+                album_artist: artist.album_artist,
+            },
+        ),
+        _ => return None,
+    };
+    Some(Header {
+        title: title.clone(),
+        subtitle,
+        details,
+    })
 }
 
 /// The radio a play of `row` seeds.

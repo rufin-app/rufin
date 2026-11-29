@@ -162,6 +162,7 @@ pub(super) fn row_data(
     use rufin_core::view::PlayTarget;
     let mut value = page::row_json(products, row, art, scope);
     value["menu"] = json!(menu);
+    menu_parts(products, row, &mut value);
     let (route, target) = match view {
         Some(view) => (view.row_route(row), view.row_target(row)),
         None => (Route::of_row(row), PlayTarget::of_row(row)),
@@ -176,6 +177,30 @@ pub(super) fn row_data(
         value["play"] = json!(scope.at(route));
     }
     value
+}
+
+/// What a row's menu draws beside its actions: its header, and whether its rating takes half
+/// stars.
+pub(super) fn menu_parts(products: &ProductHandles, row: &Row, value: &mut Value) {
+    if let Some(header) = rufin_core::menu::header(row) {
+        value["header"] = json!(header);
+    }
+    let rated = match row {
+        Row::Track(track) | Row::AlbumTrack { track, .. } => {
+            Some((track.media_uri.as_str(), track.source_id.as_deref()))
+        }
+        Row::Album(album) | Row::AlbumHeading(album) => Some((album.media_uri.as_str(), None)),
+        Row::Artist(artist) => Some((artist.media_uri.as_str(), None)),
+        _ => None,
+    };
+    if let Some((uri, source)) = rated {
+        value["half_stars"] = json!(
+            products
+                .source
+                .list_sources()
+                .half_stars_enabled(uri, source)
+        );
+    }
 }
 
 impl<'a> Shown<'a> {
@@ -194,28 +219,15 @@ impl<'a> Shown<'a> {
         form: &'a Form,
     ) -> Self {
         let menu = rufin_core::menu::menu(&products.source, settings, &row);
-        let (rating, half_stars) = match &row {
-            Row::Track(track) | Row::AlbumTrack { track, .. } => (
-                Some(track.state.rating.unwrap_or(0)),
-                Some((track.media_uri.as_str(), track.source_id.as_deref())),
-            ),
-            Row::Album(album) | Row::AlbumHeading(album) => (
-                Some(album.state.rating.unwrap_or(0)),
-                Some((album.media_uri.as_str(), None)),
-            ),
-            Row::Artist(artist) => (
-                Some(artist.state.rating.unwrap_or(0)),
-                Some((artist.media_uri.as_str(), None)),
-            ),
-            _ => (None, None),
-        };
-        let half_stars = half_stars.is_some_and(|(uri, source)| {
-            products
-                .source
-                .list_sources()
-                .half_stars_enabled(uri, source)
-        });
+        let rating = match &row {
+            Row::Track(track) | Row::AlbumTrack { track, .. } => Some(track.state.rating),
+            Row::Album(album) | Row::AlbumHeading(album) => Some(album.state.rating),
+            Row::Artist(artist) => Some(artist.state.rating),
+            _ => None,
+        }
+        .map(|rating| rating.unwrap_or(0));
         let mut data = row_data(products, &row, art, &menu, list, view);
+        let half_stars = data["half_stars"].as_bool().unwrap_or(false);
         if let Some(title) = &title {
             data[if matches!(row, Row::Tag(_)) {
                 "name"
@@ -854,6 +866,8 @@ struct Library<'a> {
     play: bool,
     writable: bool,
     playlists: bool,
+    /// The menu of selected tracks, as JSON.
+    selection_menu: String,
     /// What committed while the page read, as JSON; empty when nothing did.
     missed: String,
 }
@@ -977,6 +991,7 @@ pub(super) fn library(
             && (header.is_none() || page::artist_section(&token.route).is_some()),
         writable: matches!(header, Some(library::Header::Playlist(playlist)) if playlist.writable),
         playlists: token.route == rufin_core::route::Route::Playlists,
+        selection_menu: json!(rufin_core::menu::selection(&settings)).to_string(),
         missed: missed_text(opened),
     }
     .render()

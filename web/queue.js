@@ -1,10 +1,9 @@
-import { openMetadata } from "./metadata.js";
 import { tr } from "./ui.js";
 import { api, state } from "./connection.js";
 
-import { setFavorite, openLinks } from "./library.js";
+import { openLinks, rowMenu } from "./library.js";
 
-import { deleteAction, playlistMenu, radioMenu, showMenu, goToMenu, shareAction } from "./menus.js";
+import { showMenu } from "./menus.js";
 
 import { $, button, el, run } from "./ui.js";
 import { decorate } from "./rooms.js";
@@ -182,29 +181,18 @@ function showQueue(value) {
   }
 }
 
-// A queue entry's menu: core's track menu, with its plays moving the entry.
+// A queue entry's menu: core's track menu, as GTK's: unshuffled plays move the entry; shuffled
+// ones play its track.
 function showQueueMenu(row, anchor, event) {
-  const track = row.track, menu = track.menu, actions = [];
   const position = { position: row.position };
-  if (menu.play)
-    actions.push(
-      [tr("Play"), () => api("/queue/activate", "POST", position)],
-      [tr("Play Next"), () => api("/queue/next", "POST", position)],
-      [tr("Play Later"), () => api("/queue/reorder", "POST", { positions: [row.position], before: null })],
-    );
-  if (menu.radio) actions.push(radioMenu(menu.radio));
-  actions.push(null);
-  if (menu.add_to_playlist) actions.push(playlistMenu({ uris: [track.uri] }));
-  if (menu.favorite)
-    actions.push([track.favorite ? tr("Remove from Favorites") : tr("Add to Favorites"), () => setFavorite(track)]);
-  actions.push([tr("Remove from Queue"), () => api(`/queue/item?${new URLSearchParams(position)}`, "DELETE")]);
-  if (menu.edit_metadata)
-    actions.push([tr("Edit metadata"), () => openMetadata({ kind: "track", uri: track.uri }), "rufin-document-edit-symbolic"]);
-  const destination = menu.go_to && goToMenu(track);
-  if (destination) actions.push(null, destination);
-  if (menu.share) actions.push(shareAction(menu.share));
-  if (menu.delete_permanently) actions.push(deleteAction({ uris: [track.uri] }));
-  showMenu(actions, anchor, event);
+  const play = (mode, shuffled) => {
+    if (shuffled) return api("/queue", "POST", { uris: [row.track.uri], mode, shuffled });
+    if (mode === "next") return api("/queue/next", "POST", position);
+    if (mode === "append") return api("/queue/reorder", "POST", { positions: [row.position], before: null });
+    return api("/queue/activate", "POST", position);
+  };
+  const queue = () => api(`/queue/item?${new URLSearchParams(position)}`, "DELETE");
+  showMenu(rowMenu(row.track, "track", { uris: [row.track.uri] }, play, { queue }), anchor, event);
 }
 
 function init() {

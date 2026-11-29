@@ -227,3 +227,14 @@ pub(super) async fn save(
             .ok_or_else(|| error(StatusCode::NOT_FOUND, "Smart Playlist not found"))?;
     Ok(json_response(StatusCode::OK, json!({"id": saved})))
 }
+
+pub(super) async fn delete(
+    State(products): State<ProductHandles>,
+    Query(parameters): Query<HashMap<String, String>>,
+) -> Result<Response<Body>, Error> {
+    let change = SmartPlaylistChange::Delete(key(&parameters, "id")?);
+    rufin_core::playlists::apply_smart_playlist_change(&products.source, change, None)
+        .await
+        .map_err(bad_request)?;
+    Ok(json_response(StatusCode::OK, json!({})))
+}

@@ -13,7 +13,7 @@ use library::{LibraryError, LibraryResult, ReadCancellation, TrackState};
 use localization::{msgid, tr};
 use std::sync::Arc;
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(feature = "bindings", derive(uniffi::Enum))]
 pub enum MediaDetailsItem {
     Track(String),
@@ -34,7 +34,7 @@ impl MediaDetailsItem {
     }
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize)]
 #[cfg_attr(feature = "bindings", derive(uniffi::Record))]
 pub struct MediaDetailField {
     pub label: String,
@@ -44,26 +44,27 @@ pub struct MediaDetailField {
     pub links: Vec<MediaDetailText>,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize)]
 #[cfg_attr(feature = "bindings", derive(uniffi::Record))]
 pub struct MediaDetailText {
     pub text: String,
     pub target: Option<MediaDetailsItem>,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize)]
 #[cfg_attr(feature = "bindings", derive(uniffi::Record))]
 pub struct MediaDetailSection {
     pub title: String,
     pub fields: Vec<MediaDetailField>,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize)]
 #[cfg_attr(feature = "bindings", derive(uniffi::Record))]
 pub struct MediaDetails {
     pub heading: String,
     pub title: String,
     pub subtitle: String,
+    #[serde(skip)]
     pub artwork_binding: Option<Vec<u8>>,
     pub can_edit: bool,
     pub audio_summary: Vec<MediaDetailField>,

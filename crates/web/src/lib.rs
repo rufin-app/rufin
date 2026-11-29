@@ -161,7 +161,9 @@ fn routes() -> Router<ProductHandles> {
         )
         .route(
             "/api/smart-playlists",
-            list_route("smart-playlists", (48, 64)).post(smart_playlists::save),
+            list_route("smart-playlists", (48, 64))
+                .post(smart_playlists::save)
+                .delete(smart_playlists::delete),
         )
         .route(
             "/api/smart-playlists/tracks",
@@ -368,6 +370,9 @@ async fn queue_play(
     #[derive(Deserialize)]
     struct Input {
         mode: String,
+        /// Play Next and the others shuffled, as the menus' shuffled plays.
+        #[serde(default)]
+        shuffled: bool,
         before: Option<usize>,
         after: Option<usize>,
         uris: Option<Vec<String>>,
@@ -382,6 +387,7 @@ async fn queue_play(
     let input: Input = body(request).await?;
     use rufin_core::playback::QueuePlacement;
     let insert = input.mode == "insert";
+    let shuffled = input.shuffled;
     let placement = match input.mode.as_str() {
         "replace" => QueuePlacement::Replace { anchor_index: 0 },
         "append" | "insert" => QueuePlacement::End,
@@ -392,7 +398,7 @@ async fn queue_play(
             ));
         }
     };
-    let request = if let Some(uris) = input
+    let mut request = if let Some(uris) = input
         .uris
         .filter(|_| list.is_none() && input.page.is_none())
     {
@@ -455,6 +461,9 @@ async fn queue_play(
         }
         .ok_or_else(gone)?
     };
+    if shuffled {
+        request = request.shuffled(true);
+    }
     let queue = products.playback.clone();
     tokio::task::spawn_blocking(move || {
         if insert {
@@ -756,8 +765,10 @@ fn track_json(
         "station":library::station_stream(&track.media_uri).is_some()});
     let shown = library::Row::Track(library::TrackRow::from(track.clone()));
     page::links(products, scope, &shown, &mut row);
+    row["rating"] = json!(track.state.rating);
     let settings = products.settings.load();
     row["menu"] = json!(rufin_core::menu::menu(&products.source, &settings, &shown));
+    browser::menu_parts(products, &shown, &mut row);
     if include_preview {
         row["artwork_previews"] = json!(artwork_previews(products, track.artwork_binding.iter()));
     }

@@ -15,6 +15,30 @@ pub(super) fn routes() -> Router<ProductHandles> {
         )
         .route("/api/metadata/lookup/item", post(edit_lookup))
         .route("/api/metadata/lookup/accept", post(accept_lookup))
+        .route("/api/details", post(details))
+}
+
+/// The Details of a track, album or artist: its tags and files, as GTK's Details dialog shows
+/// them.
+async fn details(
+    State(products): State<ProductHandles>,
+    request: Request<Body>,
+) -> Result<Response<Body>, Error> {
+    let item: rufin_core::metadata::MediaDetailsItem = body(request).await?;
+    let details = rufin_core::metadata::media_details(
+        products.source.clone(),
+        products.playback.clone(),
+        item,
+    )
+    .await
+    .map_err(bad_request)?;
+    let mut value = json!(details);
+    value["artwork"] = json!(
+        artwork_previews(&products, details.artwork_binding.iter())
+            .pop()
+            .flatten()
+    );
+    Ok(json_response(StatusCode::OK, value))
 }
 
 /// An open editor: core keeps its draft between requests, as GTK's dialog keeps it open.
