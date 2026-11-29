@@ -11,6 +11,11 @@ import app.rufin.rufin.player.PlayerConnection
 import app.rufin.rufin.player.PlayerSettingsContent
 import app.rufin.rufin.player.PlayerSettingsPage
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import app.rufin.rufin.BuildConfig
 import app.rufin.rufin.ui.pageMotion
 import app.rufin.rufin.settings.PreferencesConnection
 import app.rufin.rufin.app.RufinConnection
@@ -65,10 +70,10 @@ internal enum class MoreDestination(val title: String) {
     DownloadSettings("Downloads"),
     BackupSettings("Backup Settings");
 
-    // The sidebar opens Settings and About; About lists the three pages about the app itself.
+    // The sidebar opens Settings and the Listening overview; About and Logs are pages of Settings.
     val parent get() = when (this) {
-        Root, About -> null
-        Overview, Versions, Logs -> About
+        Root, Overview -> null
+        Versions -> About
         Integration -> Integrations
         BackupSettings -> Privacy
         OverviewSettings -> General
@@ -76,12 +81,13 @@ internal enum class MoreDestination(val title: String) {
         else -> Root
     }
     val depth: Int get() = parent?.let { it.depth + 1 } ?: 0
-    /** Which of the sidebar's two this page is under: About or Settings. */
+    /** Which of the sidebar's two this page is under: the Listening overview or Settings. */
     val section: MoreDestination get() = parent?.section ?: this
     /** The page Settings' root lists that this one is under, or this one. */
     val category: MoreDestination get() = parent?.takeIf { it != Root }?.category ?: this
-    /** The icon of a page on Settings' root or on About. */
+    /** The icon of a page on Settings' root, on About or at the sidebar's foot. */
     val icon: String? get() = when (this) {
+        About -> "rufin-cover-fallback-symbolic"
         Overview -> "rufin-activity-overview-symbolic"
         Versions -> "rufin-appointment-new-symbolic"
         Logs -> "rufin-rich-text-symbolic"
@@ -112,6 +118,9 @@ internal fun MoreContent(model: RufinConnection, preferences: PreferencesConnect
     settingsQuery: String?,
     /** Opens the page a search result names; its row then shows itself. */
     openSearchResult: (SettingsSearchItem) -> Unit,
+    /** A wide window keeps Settings' list beside the page opened from it: lays the two out, each under its
+     *  bar. Null where the list is a page of its own. */
+    panes: (@Composable (list: @Composable () -> Unit, page: @Composable () -> Unit) -> Unit)? = null,
 ) {
     val more = model.more
     val highlight = remember { SettingsHighlight() }
@@ -132,14 +141,11 @@ internal fun MoreContent(model: RufinConnection, preferences: PreferencesConnect
         if (more.overviewVisible && more.bridge != null) more.prepareOverview()
     }
     DisposableEffect(more) { onDispose { more.overviewVisible = false } }
-    AnimatedContent(destination to navigationDepth, Modifier.fillMaxSize(), transitionSpec = {
-        pageMotion(targetState.second > initialState.second, reduceMotion)
-    }, contentKey = { it.first }, label = "moreNavigation") { location ->
-    val visible = location.first
-    CompositionLocalProvider(LocalSettingsHighlight provides highlight) {
-    destinations.SaveableStateProvider(visible.name) {
-    when (visible) {
-        MoreDestination.Root -> if (!settingsQuery.isNullOrBlank()) SettingsSearchResults(searchItems, settingsQuery) { item ->
+    // Settings' list: its pages, or what Search found in them. Beside a page it marks the one that is open.
+    val list: @Composable () -> Unit = {
+        CompositionLocalProvider(LocalSettingsHighlight provides highlight) {
+        destinations.SaveableStateProvider(MoreDestination.Root.name) {
+        if (!settingsQuery.isNullOrBlank()) SettingsSearchResults(searchItems, settingsQuery) { item ->
             highlight.target = if (item.target != null || item.tab != null) SettingsTarget(item.target, item.tab) else null
             openSearchResult(item)
         } else SettingsPage {
@@ -156,31 +162,53 @@ internal fun MoreContent(model: RufinConnection, preferences: PreferencesConnect
                         LoudnessNormalization.EBU_R128 -> "EBU R128"
                     })
             }
+            val open = destination.category.takeIf { panes != null }
             SettingsGroup {
-                SettingsCategory(MoreDestination.General, navigate, listOfNotNull(language, start))
-                SettingsCategory(MoreDestination.Customization, navigate)
-                SettingsCategory(MoreDestination.Theme, navigate)
+                SettingsCategory(MoreDestination.General, navigate, open, listOfNotNull(language, start))
+                SettingsCategory(MoreDestination.Customization, navigate, open)
+                SettingsCategory(MoreDestination.Theme, navigate, open)
             }
             SettingsGroup {
-                SettingsCategory(MoreDestination.Integrations, navigate)
+                SettingsCategory(MoreDestination.Integrations, navigate, open)
             }
             SettingsGroup {
-                SettingsCategory(MoreDestination.Playback, navigate, playback.orEmpty().filterNotNull())
-                SettingsCategory(MoreDestination.Equalizer, navigate)
+                SettingsCategory(MoreDestination.Playback, navigate, open, playback.orEmpty().filterNotNull())
+                SettingsCategory(MoreDestination.Equalizer, navigate, open)
             }
             SettingsGroup {
-                SettingsCategory(MoreDestination.Library, navigate, model.sources?.sources.orEmpty().map { it.name }.filter { it.isNotBlank() }, ", ")
-                SettingsCategory(MoreDestination.Downloads, navigate)
+                SettingsCategory(MoreDestination.Library, navigate, open, model.sources?.sources.orEmpty().map { it.name }.filter { it.isNotBlank() }, ", ")
+                SettingsCategory(MoreDestination.Downloads, navigate, open)
             }
             SettingsGroup {
-                SettingsCategory(MoreDestination.Connect, navigate)
-                SettingsCategory(MoreDestination.Controller, navigate)
+                SettingsCategory(MoreDestination.Connect, navigate, open)
+                SettingsCategory(MoreDestination.Controller, navigate, open)
             }
             SettingsGroup {
-                SettingsCategory(MoreDestination.Storage, navigate)
-                SettingsCategory(MoreDestination.Privacy, navigate)
+                SettingsCategory(MoreDestination.Storage, navigate, open)
+                SettingsCategory(MoreDestination.Privacy, navigate, open)
+            }
+            SettingsGroup {
+                SettingsCategory(MoreDestination.About, navigate, open, listOf("v${BuildConfig.VERSION_NAME}"))
+                SettingsCategory(MoreDestination.Logs, navigate, open)
             }
         }
+        }
+        }
+    }
+    val pages: @Composable () -> Unit = {
+    AnimatedContent(destination to navigationDepth, Modifier.fillMaxSize(), transitionSpec = {
+        // Beside the list, a page takes the place of another the list opened: neither is further in.
+        if (panes != null && targetState.second == initialState.second)
+            fadeIn(tween(if (reduceMotion) 0 else 180)) togetherWith fadeOut(tween(if (reduceMotion) 0 else 180))
+        else pageMotion(targetState.second > initialState.second, reduceMotion)
+    }, contentKey = { it.first }, label = "moreNavigation") { location ->
+    val visible = location.first
+    // Beside its pages the list is on show already, and nothing is open yet.
+    if (visible == MoreDestination.Root) { if (panes == null) list() }
+    else CompositionLocalProvider(LocalSettingsHighlight provides highlight) {
+    destinations.SaveableStateProvider(visible.name) {
+    when (visible) {
+        MoreDestination.Root -> {}
         MoreDestination.Library -> SourcesPage(model, onAddSource, onEditSource)
         MoreDestination.General,
         MoreDestination.Privacy -> AppSettingsPage(visible, model, preferences, player, browse, navigate)
@@ -207,12 +235,16 @@ internal fun MoreContent(model: RufinConnection, preferences: PreferencesConnect
     }
     }
     }
+    }
+    if (panes != null) panes(list, pages) else pages()
 }
 
-/** A page of Settings on its root: its icon, its name, and what is set there. */
+/** A page of Settings on its root: its icon, its name, and what is set there. Beside its pages, the one
+ *  that is [open] is filled. */
 @Composable
-private fun SettingsCategory(page: MoreDestination, navigate: (MoreDestination) -> Unit, facts: List<String> = emptyList(),
-    separator: String = " · ") {
+private fun SettingsCategory(page: MoreDestination, navigate: (MoreDestination) -> Unit, open: MoreDestination?,
+    facts: List<String> = emptyList(), separator: String = " · ") {
     SettingsRow(translate(page.title), summary = facts.joinToString(separator).takeIf { it.isNotEmpty() },
-        leading = { SettingsIcon(checkNotNull(page.icon)) }, trailing = { SettingsLeads() }, modifier = Modifier.clickable { navigate(page) })
+        leading = { SettingsIcon(checkNotNull(page.icon)) }, trailing = { SettingsLeads() }, selected = page == open,
+        modifier = Modifier.clickable { navigate(page) })
 }

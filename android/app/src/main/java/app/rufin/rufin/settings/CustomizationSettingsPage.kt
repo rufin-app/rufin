@@ -1,5 +1,6 @@
 package app.rufin.rufin.settings
 
+import app.rufin.rufin.ui.tabSwipe
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -63,7 +64,7 @@ internal fun CustomizationSettingsPage(preferences: PreferencesConnection, brows
             equal = true) { option, _ ->
             Text(translate(option.title), style = MaterialTheme.typography.titleSmall, maxLines = 1)
         }
-        SettingsPage(Modifier.weight(1f)) {
+        SettingsPage(Modifier.weight(1f).tabSwipe(CustomizationTab.entries, tab) { tab = it }) {
             if (preferences.state == null || player.settings == null)
                 Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
             else when (tab) {
@@ -158,8 +159,8 @@ private fun QuickMixGroup(preferences: PreferencesConnection, browse: BrowseConn
         commit(from, to)
     }
     SettingsGroup(translate("Mixes"), translate("Home shows the first six that have tracks")) {
-        Column(Modifier.fillMaxWidth().background(scheme.surfaceContainer)) {
-            FlowRow(Modifier.fillMaxWidth().padding(12.dp).pointerInput(shown) {
+        Column(Modifier.fillMaxWidth()) {
+            FlowRow(Modifier.fillMaxWidth().padding(8.dp).pointerInput(shown) {
                 detectDragGesturesAfterLongPress(
                     onDragStart = { at ->
                         val hit = bounds.entries.firstOrNull { it.value.contains(at) } ?: return@detectDragGesturesAfterLongPress
@@ -206,12 +207,12 @@ private fun QuickMixGroup(preferences: PreferencesConnection, browse: BrowseConn
                 } }
                 shown.choices.filter { entry(it) == null }.forEach { choice -> QuickMixChip(choice, browse, preferences) }
             }
-            // Under a line across the container, the user's smart playlists.
+            // Under a line, the user's smart playlists.
             if (shown.playlists.isNotEmpty()) {
                 HorizontalDivider(color = scheme.onSurface.copy(alpha = .08f))
-                Text(translate("Smart playlists"), Modifier.padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 8.dp),
+                Text(translate("Smart playlists"), Modifier.padding(start = 8.dp, end = 8.dp, top = 12.dp, bottom = 8.dp),
                     style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = scheme.onSurfaceVariant)
-                FlowRow(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 12.dp),
+                FlowRow(Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, bottom = 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     shown.playlists.forEach { choice -> QuickMixChip(choice, browse, preferences) }
                 }
@@ -391,10 +392,9 @@ private fun MenuEntryLabel(label: String, shown: Boolean, style: androidx.compos
         textDecoration = if (shown) null else TextDecoration.LineThrough)
 }
 
-/** A setting that takes one of `options`. A few short ones are a pill select in the row; more, or longer
- *  ones, open a sheet of rows with the picked one highlighted, as GTK marks it. Such a row names the picked
- *  one under its title, or at its end where `summary` says what the setting does. */
-@OptIn(ExperimentalMaterial3Api::class)
+/** A setting that takes one of `options`. Two short ones are a pill at the end of the row and three a pill
+ *  under the title; more, or longer ones, open a sheet of them. Such a row names the picked one under its
+ *  title, or at its end where `summary` says what the setting does. */
 @Composable
 internal fun <T> PreferenceChoice(title: String, selected: T, options: List<Pair<T, String>>,
     preview: (@Composable (T) -> Unit)? = null, rowPreview: Boolean = true, enabled: (T) -> Boolean = { true },
@@ -402,15 +402,16 @@ internal fun <T> PreferenceChoice(title: String, selected: T, options: List<Pair
 ) {
     val active = options.any { enabled(it.first) }
     if (preview == null && options.size in 2..3 && options.all { it.second.length <= 12 && enabled(it.first) == active }) {
-        Surface(Modifier.fillMaxWidth().clip(RoundedCornerShape(5.dp)).then(searchHighlight(title)),
-            color = MaterialTheme.colorScheme.surfaceContainer, shape = RoundedCornerShape(5.dp)) {
-            Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(title, style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = if (active) 1f else .38f))
-                SegmentedPill(options.map { it.first }, selected, select, Modifier.fillMaxWidth(), equal = true, enabled = active) { id, _ ->
-                    Text(options.first { it.first == id }.second, style = MaterialTheme.typography.titleSmall, maxLines = 1)
-                }
+        val titleColor = MaterialTheme.colorScheme.onSurface.copy(alpha = if (active) 1f else .38f)
+        val pill: @Composable (Modifier, Boolean) -> Unit = { modifier, equal ->
+            SegmentedPill(options.map { it.first }, selected, select, modifier, equal = equal, enabled = active) { id, _ ->
+                Text(options.first { it.first == id }.second, style = MaterialTheme.typography.titleSmall, maxLines = 1)
             }
+        }
+        if (options.size == 2) SettingsRow(title, summary = summary, titleColor = titleColor, trailing = { pill(Modifier, false) })
+        else Column(Modifier.fillMaxWidth().then(searchHighlight(title)).padding(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge, color = titleColor)
+            pill(Modifier.fillMaxWidth(), true)
         }
         return
     }
@@ -425,12 +426,25 @@ internal fun <T> PreferenceChoice(title: String, selected: T, options: List<Pair
             }
         },
         modifier = Modifier.clickable(enabled = active) { open = true })
-    if (open) ModalBottomSheet({ open = false }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
-            SettingsGroup(title) {
-                options.forEach { (id, name) ->
-                    val picked = id == selected
-                    SettingsRow(name, selected = picked, leading = preview?.let { { it(id) } }, modifier = Modifier.selectable(picked, enabled = enabled(id), role = Role.RadioButton) { select(id); open = false })
+    if (open) ChoiceSheet(title, selected, options, { open = false }, preview, enabled, select)
+}
+
+/** The choices of a setting that takes one of several, as a sheet: its title over a radio row for each. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun <T> ChoiceSheet(title: String?, selected: T, options: List<Pair<T, String>>, dismiss: () -> Unit,
+    preview: (@Composable (T) -> Unit)? = null, enabled: (T) -> Boolean = { true }, select: (T) -> Unit) {
+    ModalBottomSheet(dismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
+            title?.let { Text(it, Modifier.padding(start = 24.dp, end = 24.dp, bottom = 12.dp), style = MaterialTheme.typography.titleLarge) }
+            options.forEach { (id, name) ->
+                val picked = id == selected
+                Row(Modifier.fillMaxWidth().selectable(picked, enabled = enabled(id), role = Role.RadioButton) { select(id); dismiss() }
+                    .alpha(if (enabled(id)) 1f else .38f).heightIn(min = 52.dp).padding(horizontal = 24.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    RadioButton(picked, null, Modifier.padding(2.dp))
+                    preview?.invoke(id)
+                    Text(name, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
                 }
             }
         }

@@ -30,13 +30,17 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.LookaheadScope
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.customActions
@@ -56,26 +60,35 @@ internal fun SettingsPage(modifier: Modifier = Modifier, embedded: Boolean = fal
         Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(24.dp), content = content)
         return
     }
-    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState())
+    // A wide window keeps the rows a readable width: a switch stays near its label.
+    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).widthIn(max = 632.dp)
         .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp + LocalPlayerBottomPadding.current),
         verticalArrangement = Arrangement.spacedBy(24.dp), content = content)
 }
 
 @Composable
-internal fun SettingsGroup(title: String? = null, description: String? = null, content: @Composable ColumnScope.() -> Unit) {
-    // As Navic's segmented lists: a heading in the accent over the options, each its own tonal
-    // segment with a small gap, the group's outer corners round.
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+internal fun SettingsGroup(title: String? = null, description: String? = null,
+    /** What ends the heading's line, such as the button that reads the group's rows again. */
+    action: (@Composable () -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
+    // A flat list on the page: a heading in the accent over plain rows, and a hairline between one group
+    // and the next, drawn in the gap above every group but the page's first.
+    val line = MaterialTheme.colorScheme.onSurface.copy(alpha = .12f)
+    var first by remember { mutableStateOf(true) }
+    Column(Modifier.fillMaxWidth().onPlaced { first = it.positionInParent().y < 1f }.drawBehind {
+        if (!first) drawLine(line, Offset(0f, -12.dp.toPx()), Offset(size.width, -12.dp.toPx()), 1.dp.toPx())
+    }) {
         title?.let {
-            Text(it, Modifier.padding(start = 12.dp), style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.primary)
+            Row(Modifier.padding(start = 8.dp, end = if (action == null) 8.dp else 0.dp, top = 4.dp, bottom = 4.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Text(it, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+                action?.invoke()
+            }
         }
         description?.let {
-            Text(it, Modifier.padding(start = 12.dp, end = 12.dp, bottom = 2.dp), style = MaterialTheme.typography.bodyMedium,
+            Text(it, Modifier.padding(start = 8.dp, end = 8.dp, bottom = 4.dp), style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).then(searchHighlight(title)),
-            verticalArrangement = Arrangement.spacedBy(3.dp), content = content)
+        Column(Modifier.fillMaxWidth().then(searchHighlight(title)), content = content)
     }
 }
 
@@ -106,15 +119,19 @@ internal fun SettingsRow(
     /** A title in a narrow tile keeps to one line, ended by an ellipsis. */
     titleLines: Int = Int.MAX_VALUE,
 ) {
-    ListItem(
-        headlineContent = { Text(title, color = titleColor, maxLines = titleLines, overflow = TextOverflow.Ellipsis) },
-        supportingContent = summary?.let { { Text(it) } },
-        leadingContent = leading,
-        trailingContent = trailing,
-        colors = ListItemDefaults.colors(containerColor = if (selected) MaterialTheme.colorScheme.secondaryContainer
-            else MaterialTheme.colorScheme.surfaceContainer),
-        modifier = Modifier.clip(shape ?: RoundedCornerShape(5.dp)).then(searchHighlight(title)).then(modifier),
-    )
+    // A plain row on the page: only the one picked is filled.
+    Row(Modifier.fillMaxWidth().clip(shape ?: RoundedCornerShape(12.dp))
+        .then(if (selected) Modifier.background(MaterialTheme.colorScheme.secondaryContainer) else Modifier)
+        .then(searchHighlight(title)).then(modifier).heightIn(min = if (summary == null) 56.dp else 72.dp)
+        .padding(horizontal = 8.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        leading?.let { CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurfaceVariant, content = it) }
+        Column(Modifier.weight(1f)) {
+            Text(title, color = titleColor, maxLines = titleLines, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyLarge)
+            summary?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
+        trailing?.let { CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurfaceVariant, content = it) }
+    }
 }
 
 /** A text setting: the row shows `summary`, and opens a dialog that edits `value`. */
@@ -164,7 +181,7 @@ internal fun SettingsReorderRows(items: List<SettingsReorderItem>,
     onReorder: (List<String>, String, String, Boolean) -> Unit,
     onToggle: (String, Boolean) -> Unit,
     onStep: ((String, Boolean) -> Unit)? = null,
-    /** What a row with `details` shows under it, in the row's own card. */
+    /** What a row with `details` shows under it. */
     details: (@Composable (String) -> Unit)? = null,
 ) {
     var order by remember(items) { mutableStateOf(items.map { it.id }) }
@@ -172,7 +189,6 @@ internal fun SettingsReorderRows(items: List<SettingsReorderItem>,
     var distance by remember { mutableFloatStateOf(0f) }
     var original by remember { mutableStateOf<List<String>>(emptyList()) }
     val heights = remember { mutableMapOf<String, Int>() }
-    val gap = with(LocalDensity.current) { 3.dp.toPx() }
     val reduceMotion = LocalReduceMotion.current
     fun move(id: String, up: Boolean) {
         val from = order.indexOf(id)
@@ -184,7 +200,7 @@ internal fun SettingsReorderRows(items: List<SettingsReorderItem>,
     }
     LookaheadScope {
     val lookahead = this
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+    Column(Modifier.fillMaxWidth()) {
     order.forEachIndexed { index, id -> key(id) {
         val item = items.first { it.id == id }
         val up = item.reorderable && index > 0 && items.first { it.id == order[index - 1] }.reorderable
@@ -194,10 +210,11 @@ internal fun SettingsReorderRows(items: List<SettingsReorderItem>,
         Box(Modifier.animateBounds(lookahead, boundsTransform = { _, _ -> tween(if (reduceMotion || dragged == id) 0 else 160) })
             .onSizeChanged { heights[id] = it.height }.zIndex(if (dragged == id) 1f else 0f)
             .graphicsLayer { translationY = dragOffset }) {
-        Column(Modifier.clip(RoundedCornerShape(5.dp)).background(MaterialTheme.colorScheme.surfaceContainer)) {
+        // Plain rows as the page's others; the one being dragged is filled, so it reads over those it passes.
+        Column(if (dragged == id) Modifier.clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh) else Modifier) {
         SettingsRow(item.title, summary = item.summary,
             leading = {
-                Box(Modifier.size(40.dp).pointerInput(id, item.reorderable, items, gap) {
+                Box(Modifier.size(40.dp).pointerInput(id, item.reorderable, items) {
                     if (item.reorderable) detectVerticalDragGestures(
                         onDragStart = { dragged = id; distance = 0f; original = order },
                         onVerticalDrag = { change, amount ->
@@ -208,9 +225,9 @@ internal fun SettingsReorderRows(items: List<SettingsReorderItem>,
                                 val from = order.indexOf(id)
                                 val to = from + if (downwards) 1 else -1
                                 if (to !in order.indices || !items.first { it.id == order[to] }.reorderable) break
-                                val threshold = (heights.getValue(id) + heights.getValue(order[to])) / 2f + gap
+                                val threshold = (heights.getValue(id) + heights.getValue(order[to])) / 2f
                                 if ((if (downwards) distance else -distance) <= threshold) break
-                                val displacement = heights.getValue(order[to]) + gap
+                                val displacement = heights.getValue(order[to])
                                 order = order.toMutableList().apply { add(to, removeAt(from)) }
                                 distance -= if (downwards) displacement else -displacement
                             }

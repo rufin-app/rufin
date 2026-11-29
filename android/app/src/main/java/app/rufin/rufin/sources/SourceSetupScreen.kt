@@ -122,13 +122,13 @@ internal fun SourceSetupScreen(model: RufinConnection, onClose: () -> Unit, sour
             setup.failure?.let { app.rufin.rufin.ui.ErrorNotice(it) }
             if (!setup.ready) Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { if (setup.failure == null) CircularProgressIndicator() }
             else if (form.kind == null) SourceChoices(model, setup, welcome, Modifier.weight(1f), chooseFolder::launch, added, close)
-            else if (form.kind == "local") Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            else if (form.kind == "local") Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
                 if (ratingSettings) SourceRatingSettings(setup)
                 SettingsGroup {
                     SettingsRow(translate("Music"), leading = { RufinIcon("rufin-folders-symbolic", null) },
                         trailing = { RufinIcon("rufin-go-next-symbolic", null) },
                         modifier = Modifier.clickable(enabled = !setup.working) { setup.music(added) })
-                    SettingsRow(translate("Choose folder"), leading = { RufinIcon("rufin-folders-symbolic", null) },
+                    if (context.hasDocumentPicker()) SettingsRow(translate("Choose folder"), leading = { RufinIcon("rufin-folders-symbolic", null) },
                         trailing = { RufinIcon("rufin-go-next-symbolic", null) },
                         modifier = Modifier.clickable(enabled = !setup.working) { chooseFolder.launch(null) })
                 }
@@ -177,7 +177,8 @@ internal fun SourceSetupScreen(model: RufinConnection, onClose: () -> Unit, sour
                     }
                     if (setup.working && setup.browserUrl != null) TextButton(setup::cancelAuthorization) { Text(translate("Cancel")) }
                 } }
-                if (sourceId != null && !form.integration && form.kind in setOf("jellyfin", "emby", "plex", "navidrome", "subsonic", "peer")) item {
+                if (sourceId != null && !form.integration && form.kind in setOf("jellyfin", "emby", "plex", "navidrome", "subsonic", "peer")
+                    && offersLocalAccess(model, context, sourceId)) item {
                     SettingsGroup { SettingsRow(translate("Local File Mapping"),
                         trailing = { RufinIcon("rufin-go-next-symbolic", null) },
                         modifier = Modifier.clickable(enabled = !setup.working) { mapping = true }) }

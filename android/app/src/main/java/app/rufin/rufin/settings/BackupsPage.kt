@@ -7,16 +7,19 @@ import app.rufin.rufin.shared.rufin_core.BackupOwner
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import app.rufin.rufin.app.RufinConnection
 import app.rufin.rufin.core.*
+import app.rufin.rufin.sources.hasDocumentPicker
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -24,6 +27,8 @@ import kotlinx.coroutines.launch
 internal fun BackupsPage(model: RufinConnection, preferences: PreferencesConnection,
     embedded: Boolean = false, openSettings: () -> Unit) {
     val scope = rememberCoroutineScope()
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val picker = remember(context) { context.hasDocumentPicker() }
     var password by remember { mutableStateOf<String?>(null) }
     var importing by remember { mutableStateOf<Boolean?>(null) }
     var contents by remember { mutableStateOf(defaultBackupContents()) }
@@ -63,16 +68,15 @@ internal fun BackupsPage(model: RufinConnection, preferences: PreferencesConnect
     }
     SettingsPage(embedded = embedded) {
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-        message?.let { Text(it) }
+        message?.let { Text(it, Modifier.padding(horizontal = 8.dp)) }
         SettingsGroup(translate("Backups")) {
             SettingsLink(null, translate("Automatic Backups"), open = openSettings)
-            Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
-                Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    OutlinedButton({ contents = defaultBackupContents(); importing = true }, enabled = !busy,
-                        modifier = Modifier.weight(1f), colors = settingsButtonColors()) { Text(translate("Import Backup")) }
-                    OutlinedButton({ importing = false }, enabled = !busy, modifier = Modifier.weight(1f),
-                        colors = settingsButtonColors()) { Text(translate("Export Backup")) }
-                }
+            // A backup is imported from a document and exported to one.
+            if (picker) {
+                SettingsRow(translate("Import Backup"), modifier = Modifier.alpha(if (busy) .38f else 1f)
+                    .clickable(enabled = !busy) { contents = defaultBackupContents(); importing = true })
+                SettingsRow(translate("Export Backup"), modifier = Modifier.alpha(if (busy) .38f else 1f)
+                    .clickable(enabled = !busy) { importing = false })
             }
             scheduleError?.let { SettingsRow(translate("Scheduled Backup Failed"), summary = it) }
         }

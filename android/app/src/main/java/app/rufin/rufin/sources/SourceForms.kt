@@ -12,7 +12,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentType
 import androidx.compose.ui.semantics.semantics
@@ -39,23 +38,14 @@ internal fun SourceTextField(label: String, value: String, change: (String) -> U
     autofill: ContentType? = null, modifier: Modifier = Modifier,
     /** Whether the form cannot be sent without this field; its label then carries an asterisk. */
     required: Boolean = false) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-    Text(translate(label) + if (required) " *" else "", Modifier.padding(start = 8.dp), style = MaterialTheme.typography.bodyMedium)
+    // An outlined field on the page: its label sits inside until the field has focus or text, then on its border.
     OutlinedTextField(value, change, modifier.fillMaxWidth().then(autofill?.let { type -> Modifier.semantics { contentType = type } } ?: Modifier),
-        enabled = enabled,
-        shape = RoundedCornerShape(16.dp), singleLine = !multiline, minLines = if (multiline) 3 else 1,
-        colors = OutlinedTextFieldDefaults.colors(
-            focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-            disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-            focusedBorderColor = Color.Transparent,
-            unfocusedBorderColor = Color.Transparent,
-            disabledBorderColor = Color.Transparent),
+        enabled = enabled, label = { Text(translate(label) + if (required) " *" else "") },
+        shape = RoundedCornerShape(12.dp), singleLine = !multiline, minLines = if (multiline) 3 else 1,
         supportingText = hint?.let { { Text(translate(it)) } },
         visualTransformation = if (secret) PasswordVisualTransformation() else VisualTransformation.None,
         keyboardOptions = KeyboardOptions(autoCorrectEnabled = false,
             keyboardType = when { secret -> KeyboardType.Password; label.contains("address", ignoreCase = true) -> KeyboardType.Uri; else -> KeyboardType.Text }))
-    }
 }
 
 /** A server address, with core's https:// and http:// completions under it while it has no scheme. */
@@ -103,7 +93,7 @@ internal fun SourceRatingSettings(setup: SourceSetupConnection) {
 
 @Composable
 internal fun SourceCredentials(form: SourceForm, working: Boolean, editing: Boolean, apiKey: Boolean = false) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SourceAddressField("Server Address", form.url, { form.url = it }, !working, required = true)
         SourceAddressField("Local Address", form.localUrl, { form.localUrl = it }, !working)
         if (!apiKey) SourceTextField("Username", form.username, { form.username = it }, !working, autofill = ContentType.Username,
@@ -118,7 +108,7 @@ internal fun SourceCredentials(form: SourceForm, working: Boolean, editing: Bool
 @Composable
 internal fun SourceOptions(title: String, choices: List<Pair<String, String>>, selected: String, enabled: Boolean = true, choose: (String) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-    Text(translate(title), Modifier.padding(start = 12.dp, top = 12.dp, bottom = 6.dp),
+    Text(translate(title), Modifier.padding(start = 8.dp, top = 12.dp, bottom = 6.dp),
         style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         choices.forEach { (id, title) -> ChoiceChip(selected == id, { choose(id) }, label = { Text(translate(title)) }, enabled = enabled) }

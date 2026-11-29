@@ -23,6 +23,7 @@ import app.rufin.rufin.settings.LocalTranslationRevision
 import app.rufin.rufin.settings.SettingsPage
 import app.rufin.rufin.settings.SettingsGroup
 import app.rufin.rufin.settings.SettingsRow
+import app.rufin.rufin.sources.hasDocumentPicker
 
 @Composable
 internal fun DownloadSettingsPage(model: RufinConnection, preferences: PreferencesConnection, embedded: Boolean = false) {
@@ -37,6 +38,7 @@ internal fun DownloadSettingsPage(model: RufinConnection, preferences: Preferenc
     var confirmingLibrary by remember { mutableStateOf<String?>(null) }
     var removeAll by remember { mutableStateOf<DownloadSource?>(null) }
     val context = LocalContext.current
+    val picker = remember(context) { context.hasDocumentPicker() }
     var folderSource by rememberSaveable { mutableStateOf<String?>(null) }
     val folder = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == Activity.RESULT_OK) {
@@ -74,10 +76,10 @@ internal fun DownloadSettingsPage(model: RufinConnection, preferences: Preferenc
                 PreferenceChoice(translate("Source"), source.source.id, sources.map { it.source.id to it.source.name }, select = { selected = it })
             }
             SettingsGroup(translate("Storage")) {
-            SettingsRow(translate("Download Folder"), summary = source.directory() ?: translate("Default"), trailing = {
+            SettingsRow(translate("Download Folder"), summary = source.directory() ?: translate("Default"), trailing = if (picker) ({
                 TextButton({ folderSource = source.source.id; folder.launch(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
                     .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION or Intent.FLAG_GRANT_PREFIX_URI_PERMISSION)) }) { Text(translate("Choose")) }
-            })
+            }) else null)
             if (source.directory() != null) TextButton({ downloads.directory(source.source.id, null) }) { Text(translate("Use default folder")) }
             AudioQualityControls(source.settings.quality) { quality -> quality?.let { downloads.quality(source.source.id, it) } }
             }

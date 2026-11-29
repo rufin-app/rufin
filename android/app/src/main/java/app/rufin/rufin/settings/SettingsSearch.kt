@@ -185,8 +185,8 @@ internal fun settingsSearchItems(model: RufinConnection, preferences: Preference
         rows("Speed", "Playback speed", "Preserve pitch")
     }
     page(MoreDestination.Equalizer) {
-        rows(null, "Equalizer", "Automatic preamp", "Preamp")
-        rows("Audio effects", "Bass", "Treble", "Balance")
+        rows(null, "Equalizer", "Preset", "Output", "Mode", "Use for this output", "Automatic preamp", "Preamp")
+        rows("Audio effects", "Bass", "Treble", "Balance", "Crossfeed", "Mono")
     }
     page(MoreDestination.Library) {
         group("Sources")
@@ -217,9 +217,7 @@ internal fun settingsSearchItems(model: RufinConnection, preferences: Preference
     }
     page(MoreDestination.Privacy) {
         rows(null, "Private mode", "Proxy casting through Rufin", "Casting network", "Secret storage")
-        group("Backups")
-        row(translate("Import Backup"), translate("Backups"), target = translate("Backups"))
-        row(translate("Export Backup"), translate("Backups"), target = translate("Backups"))
+        rows("Backups", "Automatic Backups", "Import Backup", "Export Backup")
     }
     page(MoreDestination.BackupSettings) {
         rows("Automatic Backups", "Enable automatic backups", "Backup Folder", "Number of backups", "Schedule", "Weekday", "Hour",

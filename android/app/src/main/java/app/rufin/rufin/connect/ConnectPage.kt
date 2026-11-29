@@ -20,6 +20,7 @@ import app.rufin.rufin.settings.ReachRow
 import app.rufin.rufin.settings.SettingsPage
 import app.rufin.rufin.settings.SettingsGroup
 import app.rufin.rufin.settings.SettingsRow
+import app.rufin.rufin.sources.hasDocumentPicker
 import java.text.NumberFormat
 
 @Composable
@@ -101,10 +102,10 @@ internal fun ConnectPage(model: RufinConnection, preferences: PreferencesConnect
                     if (it) enable = true else disable = true
                 }, enabled = enabled) })
             }
-            if (progressOnly && failure == null) Text(state.profileStatus, Modifier.padding(horizontal = 12.dp, vertical = 8.dp), style = MaterialTheme.typography.titleMedium)
+            if (progressOnly && failure == null) Text(state.profileStatus, Modifier.padding(8.dp), style = MaterialTheme.typography.titleMedium)
             if (connect.pending) LinearProgressIndicator(Modifier.fillMaxWidth())
             failure?.let { message ->
-                Text(message, Modifier.padding(horizontal = 16.dp, vertical = 8.dp), color = MaterialTheme.colorScheme.error)
+                Text(message, Modifier.padding(8.dp), color = MaterialTheme.colorScheme.error)
                 if (state.settings.profile != null && !state.connecting) TextButton({ connect.action(ConnectAction.Retry) }, enabled = enabled) {
                     Text(translate("Retry"))
                 }
@@ -125,38 +126,34 @@ internal fun ConnectPage(model: RufinConnection, preferences: PreferencesConnect
             if (state.settings.profile != null && state.devices.any { it.enrolled }) SettingsRow(translate("Disconnect this device"),
                 modifier = Modifier.clickable(enabled) { leave = true })
         }
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(Modifier.fillMaxWidth().padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(translate("Nearby devices"), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
-                IconButton({ connect.action(ConnectAction.Discover) }, enabled = enabled) {
-                    RufinIcon("rufin-view-refresh-symbolic", translate("Refresh"))
-                }
+        SettingsGroup(translate("Nearby devices"), action = {
+            IconButton({ connect.action(ConnectAction.Discover) }, enabled = enabled) {
+                RufinIcon("rufin-view-refresh-symbolic", translate("Refresh"))
             }
+        }) {
             val nearby = state.devices.filter { !it.enrolled }
-            SettingsGroup {
-                if (nearby.isEmpty()) SettingsRow(translate("No network devices found"),
-                    summary = translate("A device on another network needs a relay and an invitation"))
-                nearby.forEach { device ->
-                    key(device.id) { ConnectDeviceRow(device, connect, { controlDevice = device }, { removeDevice = device }) }
-                }
+            if (nearby.isEmpty()) SettingsRow(translate("No network devices found"),
+                summary = translate("A device on another network needs a relay and an invitation"))
+            nearby.forEach { device ->
+                key(device.id) { ConnectDeviceRow(device, connect, { controlDevice = device }, { removeDevice = device }) }
             }
         }
         val connected = state.devices.filter { it.enrolled }
-        if (!setup && connected.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(Modifier.fillMaxWidth().padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(translate("Connected devices"), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
-                IconButton({ connect.action(ConnectAction.Refresh) }, enabled = enabled) { RufinIcon("rufin-view-refresh-symbolic", translate("Refresh")) }
-            }
-            SettingsGroup { connected.forEach { device ->
+        if (!setup && connected.isNotEmpty()) SettingsGroup(translate("Connected devices"), action = {
+            IconButton({ connect.action(ConnectAction.Refresh) }, enabled = enabled) { RufinIcon("rufin-view-refresh-symbolic", translate("Refresh")) }
+        }) {
+            connected.forEach { device ->
                 key(device.id) { ConnectDeviceRow(device, connect, { controlDevice = device }, { removeDevice = device }) }
-            } }
+            }
         }
         if (!setup) SettingsGroup(translate("Connection settings")) {
             SettingsRow(translate("Nearby discovery"),
                 trailing = { Switch(state.settings.nearby, { connect.action(ConnectAction.Nearby(it)) }, enabled = enabled) })
         }
         }
-        if (!progressOnly && !setup && state.settings.profile != null) {
+        // Without a document picker the dialog offers the file connections and Clear, so it needs one of them.
+        if (!progressOnly && !setup && state.settings.profile != null &&
+            (androidx.compose.ui.platform.LocalContext.current.hasDocumentPicker() || connect.fileSources.isNotEmpty() || state.settings.folder != null)) {
         SettingsGroup {
             SettingsRow(translate("Sync folder"), summary = syncFolderSummary(state.settings.folder, connect.fileSources),
                 modifier = Modifier.clickable(enabled) { syncFolder = true })

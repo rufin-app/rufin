@@ -22,10 +22,16 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import app.rufin.rufin.shared.rufin_core.SourceLocalAccess
 
+/** Whether the mapping dialog has anything to do: a folder to choose, or a saved mapping to edit or clear.
+ *  A device without a document picker (a TV) cannot choose the folder a new mapping needs. */
+internal fun offersLocalAccess(model: RufinConnection, context: android.content.Context, sourceId: String): Boolean =
+    context.hasDocumentPicker() || model.sources?.localAccess?.any { it.sourceId == sourceId && it.access != null } == true
+
 @Composable
 internal fun LocalAccessDialog(model: RufinConnection, sourceId: String, samplePath: String? = null,
     onDismiss: () -> Unit, onSaved: () -> Unit) {
     val context = LocalContext.current
+    val picker = remember(context) { context.hasDocumentPicker() }
     val scope = rememberCoroutineScope()
     var bridge by remember { mutableStateOf<SourceOwner?>(null) }
     var root by remember { mutableStateOf("") }
@@ -68,7 +74,7 @@ internal fun LocalAccessDialog(model: RufinConnection, sourceId: String, sampleP
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (working) LinearProgressIndicator(Modifier.fillMaxWidth())
                 failure?.let { ErrorNotice(it) }
-                OutlinedButton({ chooseFolder.launch(root.takeIf { it.isNotBlank() }?.let(Uri::parse)) }, enabled = !working) {
+                if (picker) OutlinedButton({ chooseFolder.launch(root.takeIf { it.isNotBlank() }?.let(Uri::parse)) }, enabled = !working) {
                     Text(translate("Choose folder"))
                 }
                 if (root.isNotBlank()) Text(Uri.decode(Uri.parse(root).lastPathSegment.orEmpty()), style = MaterialTheme.typography.bodySmall)

@@ -33,6 +33,7 @@ import app.rufin.rufin.shared.rufin_core.SourceSummary
 import app.rufin.rufin.shared.rufin_core.updatePlaylist
 import app.rufin.rufin.shared.sources.ArtworkChange
 import app.rufin.rufin.shared.sources.ImageBytes
+import app.rufin.rufin.sources.hasDocumentPicker
 import app.rufin.rufin.ui.Artwork
 import app.rufin.rufin.ui.Cover
 import app.rufin.rufin.ui.ErrorNotice
@@ -213,12 +214,14 @@ internal fun rememberPictureChooser(library: AndroidLibrary, picture: PictureEdi
 internal fun PictureEditor(picture: PictureEdit, enabled: Boolean, onChoose: () -> Unit,
     cover: @Composable (ByteArray?) -> Unit, buttons: @Composable () -> Unit) {
     val editing = picture.editing ?: return
+    val context = LocalContext.current
+    val picker = remember(context) { context.hasDocumentPicker() }
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         if (picture.preview != null) Artwork(Cover(picture.preview), Modifier.size(220.dp))
         else cover(if (picture.removed || editing.binding == null) editing.automaticBinding else editing.binding)
     }
     if (editing.writable) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        FilledTonalButton(onChoose, enabled = enabled) { Text(translate("Add image")) }
+        if (picker) FilledTonalButton(onChoose, enabled = enabled) { Text(translate("Add image")) }
         buttons()
     }
 }
@@ -232,6 +235,10 @@ internal fun PlaylistEditor(
     val scope = rememberCoroutineScope()
     val state = remember(library, playlist) { PlaylistEditorState(model, library, playlist, initialName, scope) }
     val context = LocalContext.current
+    val picker = remember(context) { context.hasDocumentPicker() }
+    // Without a document picker a playlist links only to a file on the selected remote folder source, the
+    // destination chooseLink offers beside the device's own files.
+    val linkable = picker || model.sources?.let { sources -> sources.sources.firstOrNull { it.id == sources.selectedSourceId } }?.kind.let { it == "webdav" || it == "smb" }
     var linkChoice by remember { mutableStateOf(false) }
     var linkDestination by remember { mutableStateOf(false) }
     var replaceLink by remember { mutableStateOf(false) }
@@ -319,7 +326,7 @@ internal fun PlaylistEditor(
                                 Text(translate("Linked file"), style = MaterialTheme.typography.titleMedium)
                                 Text(files.displayPath ?: translate("No file linked"), style = MaterialTheme.typography.bodyMedium)
                             }
-                            TextButton({ linkChoice = true }, enabled = !state.busy && state.name.isNotBlank()) { Text(translate("Open")) }
+                            if (linkable) TextButton({ linkChoice = true }, enabled = !state.busy && state.name.isNotBlank()) { Text(translate("Open")) }
                         }
                         files.link?.let { link ->
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -365,8 +372,8 @@ internal fun PlaylistEditor(
             }
         }, enabled = sourceDestination == null || sourcePath.isNotBlank()) { Text(translate("Open")) } },
         dismissButton = { Column(horizontalAlignment = Alignment.End) {
-            if (sourceDestination != null) TextButton({ chooseDevice() }) { Text(translate("Device")) }
-            if (replaceLink) TextButton({ chooseDevice(true) }) { Text(translate("New file")) }
+            if (sourceDestination != null && picker) TextButton({ chooseDevice() }) { Text(translate("Device")) }
+            if (replaceLink && picker) TextButton({ chooseDevice(true) }) { Text(translate("New file")) }
             TextButton({ linkDestination = false }) { Text(translate("Cancel")) }
         } })
     if (confirmDelete) AlertDialog(onDismissRequest = { confirmDelete = false }, title = { Text(translate("Delete playlist file")) },

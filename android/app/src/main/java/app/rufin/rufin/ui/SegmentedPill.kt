@@ -24,6 +24,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
@@ -34,7 +35,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.rufin.rufin.settings.LocalReduceMotion
 
-/** Choices in one pill track; the picked one sits on a light pill that glides to it, also while the
+/** Choices in one slim pill track; the picked one sits on a pill a shade lighter that glides to it, also while the
  *  segments change width. `equal` gives every segment the same width; otherwise, given `scroll`, the
  *  segments scroll sideways when they are wider than the track. */
 @Composable
@@ -55,8 +56,9 @@ internal fun <T> SegmentedPill(options: List<T>, selected: T, onSelect: (T) -> U
         progress.snapTo(0f)
         progress.animateTo(1f, if (reduceMotion) tween(0) else spring(dampingRatio = .86f, stiffness = Spring.StiffnessMediumLow))
     }
-    val pill = scheme.inverseSurface
-    Box(modifier.alpha(if (enabled) 1f else .38f).clip(CircleShape).background(scheme.onSurface.copy(alpha = .1f)).padding(4.dp)) {
+    // Quiet beside Material's own rows and switches: a lighter layer over the track, white on a light theme.
+    val pill = if (scheme.surface.luminance() < .5f) scheme.onSurface.copy(alpha = .24f) else androidx.compose.ui.graphics.Color.White
+    Box(modifier.alpha(if (enabled) 1f else .38f).clip(CircleShape).background(scheme.onSurface.copy(alpha = .09f)).padding(3.dp)) {
     Box(Modifier.clip(CircleShape).then(if (scroll != null && !equal) Modifier.horizontalScroll(scroll) else Modifier)) {
         Row(Modifier.then(if (equal) Modifier.fillMaxWidth() else Modifier).selectableGroup().drawBehind {
             val to = bounds[index] ?: return@drawBehind
@@ -69,12 +71,12 @@ internal fun <T> SegmentedPill(options: List<T>, selected: T, onSelect: (T) -> U
         }, verticalAlignment = Alignment.CenterVertically) {
             options.forEachIndexed { index, option ->
                 val picked = option == selected
-                val content by animateColorAsState(if (picked) scheme.inverseOnSurface else scheme.onSurface,
+                val content by animateColorAsState(if (picked) scheme.onSurface else scheme.onSurfaceVariant,
                     tween(if (reduceMotion) 0 else 90), label = "segmentContent")
                 Box(Modifier.then(if (equal) Modifier.weight(1f) else Modifier)
                     .onPlaced { bounds[index] = it.positionInParent().x to it.size.width.toFloat() }
                     .clip(CircleShape).semantics { this.selected = picked; role = Role.Tab }
-                    .clickable(enabled = enabled) { onSelect(option) }.padding(horizontal = 16.dp, vertical = 10.dp),
+                    .clickable(enabled = enabled) { onSelect(option) }.heightIn(min = 34.dp).padding(horizontal = 16.dp),
                     contentAlignment = Alignment.Center) {
                     CompositionLocalProvider(LocalContentColor provides content) { segment(option, picked) }
                 }

@@ -40,13 +40,20 @@ import app.rufin.rufin.shared.rufin_core.SleepTimerRequest
 import app.rufin.rufin.shared.rufin_core.SleepTimerText
 import app.rufin.rufin.shared.rufin_core.sleepTimerPresets
 import app.rufin.rufin.shared.rufin_core.sleepTimerText
+import app.rufin.rufin.ui.ChoiceChip
 import app.rufin.rufin.ui.RufinIcon
+import app.rufin.rufin.ui.SegmentedPill
+import app.rufin.rufin.settings.settingsTextFieldColors
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.input.KeyboardType
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
 /** The running timer and its texts, counting a running time down every second. */
 @Composable
-private fun rememberSleepTimer(player: PlayerConnection): Pair<SleepTimerView?, SleepTimerText?> {
+internal fun rememberSleepTimer(player: PlayerConnection): Pair<SleepTimerView?, SleepTimerText?> {
     val timer by remember(player) { derivedStateOf { player.playback?.controls?.sleepTimer } }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(timer) {
@@ -169,7 +176,7 @@ internal fun SleepTimerSheet(player: PlayerConnection, onDismiss: () -> Unit) {
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).windowInsetsPadding(WindowInsets.safeDrawing)
                 .padding(top = 8.dp, bottom = 16.dp)) {
                 BottomSheetDefaults.DragHandle(Modifier.align(Alignment.CenterHorizontally))
-                Text(translate("Sleep timer"), Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
+                Text(translate("Sleep timer"), Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
                     style = MaterialTheme.typography.titleLarge)
                 SleepTimerPanel(player, timer, text, onDismiss)
             }
@@ -215,6 +222,9 @@ private fun SleepTimerPanel(player: PlayerConnection, timer: SleepTimerView?, te
     // The sheet's backdrop is its cover under a tint of the surface's own shade: the buttons take the
     // content's, so they stand out from it.
     val shade = MaterialTheme.colorScheme.onSurface
+    val most = if (tracks) 20f else 120f
+    // The value as it is typed, while its box has the exact entry open.
+    var entry by remember { mutableStateOf<String?>(null) }
     Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (timer != null && text != null) {
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -230,19 +240,8 @@ private fun SleepTimerPanel(player: PlayerConnection, timer: SleepTimerView?, te
                     colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) { Text(translate("Turn off")) }
             }
         }
-        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-            listOf(false to "Time", true to "Tracks").forEachIndexed { index, (kind, label) ->
-                SegmentedButton(tracks == kind, { tracks = kind }, SegmentedButtonDefaults.itemShape(index, 2), icon = {},
-                    colors = SegmentedButtonDefaults.colors(
-                        activeContainerColor = MaterialTheme.colorScheme.primary,
-                        activeContentColor = MaterialTheme.colorScheme.onPrimary,
-                        activeBorderColor = MaterialTheme.colorScheme.primary,
-                        inactiveContainerColor = Color.Transparent,
-                        inactiveContentColor = MaterialTheme.colorScheme.onSurface,
-                        inactiveBorderColor = MaterialTheme.colorScheme.onSurface.copy(alpha = .3f))) {
-                    Text(translate(label))
-                }
-            }
+        SegmentedPill(listOf(false, true), tracks, { tracks = it }, Modifier.fillMaxWidth(), equal = true) { kind, _ ->
+            Text(translate(if (kind) "Tracks" else "Time"), style = MaterialTheme.typography.titleSmall, maxLines = 1)
         }
         val choices = if (tracks) presets.tracks.map { SleepTimerChoice.Tracks(it) to if (it == 1u) translate("End of this track") else it.toString() }
             else presets.minutes.map { SleepTimerChoice.Minutes(it) to translate("{minutes} min").replace("{minutes}", it.toString()) }
@@ -252,36 +251,41 @@ private fun SleepTimerPanel(player: PlayerConnection, timer: SleepTimerView?, te
             if (units >= 4) rows.add(mutableListOf(choice)) else rows.last().add(choice)
             rows
         }
-        rows.forEach { row -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            row.forEach { (choice, label) ->
-                val wide = choice == SleepTimerChoice.Tracks(1u)
-                val value = when (choice) { is SleepTimerChoice.Minutes -> choice.minutes; is SleepTimerChoice.Tracks -> choice.tracks }
-                val current = custom.roundToInt().toUInt() == value
-                val colors = if (current) ButtonDefaults.buttonColors()
-                    else ButtonDefaults.filledTonalButtonColors(containerColor = shade.copy(alpha = .14f),
-                        contentColor = MaterialTheme.colorScheme.onSurface)
-                Button({ custom = value.toFloat() }, Modifier.weight(if (wide) 2f else 1f).height(40.dp), shape = RoundedCornerShape(10.dp),
-                    colors = colors, contentPadding = PaddingValues(horizontal = 4.dp)) {
-                    Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Column(Modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            rows.forEach { row -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                row.forEach { (choice, label) ->
+                    val value = when (choice) { is SleepTimerChoice.Minutes -> choice.minutes; is SleepTimerChoice.Tracks -> choice.tracks }
+                    ChoiceChip(custom.roundToInt().toUInt() == value, { custom = value.toFloat() },
+                        label = { Text(label, Modifier.fillMaxWidth(), textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        modifier = Modifier.weight(if (choice == SleepTimerChoice.Tracks(1u)) 2f else 1f).height(40.dp))
                 }
-            }
-        } }
-        val most = if (tracks) 20f else 120f
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            IconButton({ custom = (custom - 1).coerceAtLeast(1f) }) { RufinIcon("rufin-value-decrease-symbolic", translate("Less")) }
-            RufinSlider(custom, { custom = it.roundToInt().toFloat() }, Modifier.weight(1f), valueRange = 1f..most)
-            IconButton({ custom = (custom + 1).coerceAtMost(most) }) { RufinIcon("rufin-list-add-symbolic", translate("More")) }
-            Text(if (tracks) custom.roundToInt().toString() else translate("{minutes} min").replace("{minutes}", custom.roundToInt().toString()),
-                Modifier.widthIn(min = 52.dp), textAlign = TextAlign.End, fontWeight = FontWeight.SemiBold)
+            } }
         }
-        if (!tracks) Row(verticalAlignment = Alignment.CenterVertically) {
+        // The slider, and its value in a box that opens exact entry.
+        Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            RufinSlider(custom, { custom = it.roundToInt().toFloat() }, Modifier.weight(1f), valueRange = 1f..most)
+            Surface({ entry = custom.roundToInt().toString() }, shape = MaterialTheme.shapes.small, color = shade.copy(alpha = .1f)) {
+                Text(if (tracks) custom.roundToInt().toString() else translate("{minutes} min").replace("{minutes}", custom.roundToInt().toString()),
+                    Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                    style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"))
+            }
+        }
+        if (!tracks) Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).toggleable(finishTrack, role = Role.Switch) {
+            finishTrack = it
+            if (timer?.choice is SleepTimerChoice.Minutes) player.sleepTimer(SleepTimerRequest.FinishTrack(it))
+        }, verticalAlignment = Alignment.CenterVertically) {
             Text(translate("Finish the last track"), Modifier.weight(1f))
-            Switch(finishTrack, {
-                finishTrack = it
-                if (timer?.choice is SleepTimerChoice.Minutes) player.sleepTimer(SleepTimerRequest.FinishTrack(it))
-            })
+            Switch(finishTrack, null)
         }
         Button({ start(if (tracks) SleepTimerChoice.Tracks(custom.roundToInt().toUInt()) else SleepTimerChoice.Minutes(custom.roundToInt().toUInt())) },
-            Modifier.fillMaxWidth()) { Text(translate("Start")) }
+            Modifier.fillMaxWidth().height(48.dp)) { Text(translate("Start")) }
+    }
+    entry?.let { typing ->
+        val typed = typing.toIntOrNull()?.takeIf { it in 1..most.toInt() }
+        AlertDialog(onDismissRequest = { entry = null }, title = { Text(translate("Sleep timer")) }, text = {
+            OutlinedTextField(typing, { entry = it.filter(Char::isDigit).take(3) }, label = { Text(translate(if (tracks) "Tracks" else "Time")) },
+                singleLine = true, colors = settingsTextFieldColors(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+        }, confirmButton = { TextButton({ typed?.let { custom = it.toFloat() }; entry = null }, enabled = typed != null) { Text(translate("Apply")) } },
+            dismissButton = { TextButton({ entry = null }) { Text(translate("Cancel")) } })
     }
 }

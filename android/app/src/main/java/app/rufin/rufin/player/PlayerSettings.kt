@@ -1,6 +1,7 @@
 package app.rufin.rufin.player
 
 
+import app.rufin.rufin.ui.tabSwipe
 import app.rufin.rufin.shared.rufin_core.SettingsOwner
 import app.rufin.rufin.shared.rufin_core.SourceSummary
 import app.rufin.rufin.shared.rufin_core.showsServerRecommendations
@@ -175,7 +176,7 @@ private fun Transition(player: PlayerConnection) {
     AnimatedVisibility(playback.transitionMode == PlaybackTransitionMode.CROSSFADE,
         enter = expandVertically(tween(transitionDuration)) + fadeIn(tween(transitionDuration)),
         exit = shrinkVertically(tween(transitionDuration)) + fadeOut(tween(transitionDuration))) {
-        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Column {
             SettingsSliderNumber(translate("Crossfade duration"), playback.crossfadeSeconds.toDouble(),
                 options.minCrossfadeSeconds.toDouble()..options.maxCrossfadeSeconds.toDouble(), 1.0, unit = "s",
                 default = options.defaultCrossfadeSeconds.toDouble(), marks = options.crossfadeMarks) {
@@ -212,7 +213,7 @@ internal fun PlaybackPreferences(player: PlayerConnection, preferences: Preferen
             equal = true) { option, _ ->
             Text(translate(option.title), style = MaterialTheme.typography.titleSmall, maxLines = 1)
         }
-        SettingsPage(Modifier.weight(1f)) {
+        SettingsPage(Modifier.weight(1f).tabSwipe(PlaybackTab.entries, tab) { tab = it }) {
             when (tab) {
                 PlaybackTab.Queue -> {
                     SettingsGroup {
@@ -422,18 +423,18 @@ private fun VisualizerSettings(player: PlayerConnection) {
         if (saveTarget != null) player.visualizerPreset(saveTarget, true) else namePreset("Save")
     }
     val modified = visualizer.presets.getOrNull(slot)?.appearance != appearance
-    PresetActions(modifier = Modifier.padding(horizontal = 16.dp), editEnabled = userPreset, saveEnabled = modified,
-        save = ::savePreset,
-        duplicate = { namePreset("Duplicate") }, rename = { namePreset("Rename") },
-        importPreset = { openTransfer(true) }, exportPreset = { openTransfer(false) },
-        delete = { saveTarget?.let { target -> change { deleteVisualizerPreset(target) } } },
-    )
     SettingsGroup {
         PreferenceChoice(translate("Preset"), slot.toString(), (if (slot < 0) listOf("-1" to presetDisplayName(translate("Custom"), modified)) else emptyList()) + visualizer.presets.mapIndexed { index, preset ->
             val name = if (index < BuiltInPresets) translate(preset.name) else preset.name
             index.toString() to presetDisplayName(name, index == slot && modified)
         },
             select = { if (it != "-1") player.visualizerPreset(it.toULong(), false) })
+        PresetActions(editEnabled = userPreset, saveEnabled = modified,
+            save = ::savePreset,
+            duplicate = { namePreset("Duplicate") }, rename = { namePreset("Rename") },
+            importPreset = { openTransfer(true) }, exportPreset = { openTransfer(false) },
+            delete = { saveTarget?.let { target -> change { deleteVisualizerPreset(target) } } },
+        )
     }
     SettingsGroup(translate("Spectrum")) {
         PreferenceChoice(translate("FFT size"), settings.playback.visualizerFftSize.toString(),

@@ -4,9 +4,6 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.background
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -14,10 +11,11 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.rufin.rufin.shared.rufin_core.Action as ConnectAction
@@ -26,6 +24,7 @@ import app.rufin.rufin.shared.playback.RemoteOutput
 import app.rufin.rufin.shared.playback.RemoteOutputProtocol
 import app.rufin.rufin.core.translate
 import app.rufin.rufin.ui.RufinIcon
+import app.rufin.rufin.ui.RufinSlider
 import app.rufin.rufin.settings.LocalReduceMotion
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -76,21 +75,24 @@ internal fun PlayerOutputSheet(player: PlayerConnection, onDismiss: () -> Unit) 
         LazyColumn(Modifier.fillMaxWidth().fillMaxHeight(0.65f), contentPadding = PaddingValues(bottom = 24.dp)) {
             item {
                 Text(translate("Audio output"), Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center, style = MaterialTheme.typography.titleLarge)
-                Text(translate("Volume"), Modifier.padding(horizontal = 24.dp, vertical = 8.dp), style = MaterialTheme.typography.titleMedium)
-                val primary = MaterialTheme.colorScheme.primary
-                Box(Modifier.padding(horizontal = 12.dp).fillMaxWidth().height(56.dp), contentAlignment = Alignment.Center) {
-                    Slider(volume.coerceIn(0f, 1f), { value -> volumePreview = value; player.volume(value.toDouble()) },
-                        Modifier.fillMaxSize(), enabled = playback != null,
-                        thumb = { Box(Modifier.width(2.dp).height(24.dp).background(MaterialTheme.colorScheme.onSurface, RoundedCornerShape(1.dp))) },
-                        track = { slider -> Canvas(Modifier.fillMaxWidth().height(56.dp)) {
-                            val radius = CornerRadius(12.dp.toPx())
-                            drawRoundRect(primary.copy(alpha = .15f), cornerRadius = radius)
-                            drawRoundRect(primary.copy(alpha = .4f), size = Size(size.width * slider.value.coerceIn(0f, 1f), size.height), cornerRadius = radius)
-                        } })
-                    Text("${(volume * 100).roundToInt()}%", style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer)
+                    textAlign = TextAlign.Center, style = MaterialTheme.typography.titleLarge)
+                // The volume: its icon by how loud it is, the slider, and the percent.
+                val volumeName = translate("Volume")
+                Row(Modifier.fillMaxWidth().padding(top = 8.dp).padding(horizontal = 24.dp).height(56.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    RufinIcon(when {
+                        volume <= 0f -> "rufin-audio-volume-muted-symbolic"
+                        volume < 1f / 3 -> "rufin-audio-volume-low-symbolic"
+                        volume < 2f / 3 -> "rufin-audio-volume-medium-symbolic"
+                        else -> "rufin-audio-volume-high-symbolic"
+                    }, null)
+                    RufinSlider(volume.coerceIn(0f, 1f), { value -> volumePreview = value; player.volume(value.toDouble()) },
+                        Modifier.weight(1f).semantics { contentDescription = volumeName }, enabled = playback != null)
+                    Text("${(volume * 100).roundToInt()}%", Modifier.width(44.dp), textAlign = TextAlign.End, maxLines = 1,
+                        style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
+                HorizontalDivider(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), color = MaterialTheme.colorScheme.onSurface.copy(alpha = .12f))
                 if (loading) Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.End) {
                     CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
@@ -135,13 +137,11 @@ internal fun PlayerOutputSheet(player: PlayerConnection, onDismiss: () -> Unit) 
                 OutputRouteRow(output.name, "rufin-phonelink-symbolic", selected, available && pending != key, pending == key,
                     modifier = if (reduceMotion) Modifier else Modifier.animateItem()) { select(key) { player.selectOutput(PlaybackOutput.Remote(output)) } }
             }
+            // Connect a device ends the list as a row of it.
             item {
-                Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
-                FilledTonalButton({ service?.outputs?.openBluetoothSettings(context) },
-                    enabled = service != null) {
-                    RufinIcon("rufin-waves-and-screen-symbolic", null, Modifier.size(20.dp)); Spacer(Modifier.width(8.dp)); Text(translate("Connect a device"))
-                }
-                }
+                OutputRow(translate("Connect a device"), "rufin-waves-and-screen-symbolic",
+                    MaterialTheme.colorScheme.onSurface.copy(alpha = if (service != null) 1f else .38f), service != null,
+                    onClick = { service?.outputs?.openBluetoothSettings(context) })
             }
         }
     }
@@ -156,19 +156,24 @@ private fun OutputRouteRow(name: String, icon: String, selected: Boolean, enable
         enabled -> MaterialTheme.colorScheme.onSurface
         else -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
     }, animationSpec = tween(motionMillis), label = "outputSelection")
-    val primary = MaterialTheme.colorScheme.primary
-    Surface(modifier.padding(horizontal = 12.dp, vertical = 4.dp), shape = RoundedCornerShape(12.dp),
-        color = primary.copy(alpha = if (selected) .3f else .1f)) {
-    ListItem(headlineContent = { Text(name, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
-        leadingContent = { RufinIcon(icon, null, Modifier.size(28.dp), color) },
-        trailingContent = {
-            Crossfade(if (pending) 2 else if (selected) 1 else 0, Modifier.size(24.dp), tween(motionMillis), label = "outputStatus") { state ->
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    if (state == 2) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                    else if (state == 1) RufinIcon("rufin-object-select-symbolic", null, Modifier.size(24.dp), color)
-                }
+    OutputRow(name, icon, color, enabled, modifier, select) {
+        Crossfade(if (pending) 2 else if (selected) 1 else 0, Modifier.size(24.dp), tween(motionMillis), label = "outputStatus") { state ->
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                if (state == 2) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                else if (state == 1) RufinIcon("rufin-object-select-symbolic", null, Modifier.size(24.dp), color)
             }
-        }, modifier = Modifier.clickable(enabled = enabled, onClick = select))
+        }
+    }
+}
+
+/** A plain row of the sheet: its icon, its name, and what ends it. */
+@Composable
+private fun OutputRow(name: String, icon: String, color: Color, enabled: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit,
+    trailing: @Composable () -> Unit = {}) {
+    Row(modifier.fillMaxWidth().clickable(enabled = enabled, onClick = onClick).heightIn(min = 56.dp).padding(horizontal = 24.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+        RufinIcon(icon, null, Modifier.size(24.dp), color)
+        Text(name, Modifier.weight(1f), color = color, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyLarge)
+        trailing()
     }
 }

@@ -14,6 +14,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -34,7 +35,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import app.rufin.rufin.settings.LocalReduceMotion
 import androidx.paging.compose.collectAsLazyPagingItems
-import app.rufin.rufin.BuildConfig
 import app.rufin.rufin.browse.AppSection
 import app.rufin.rufin.browse.BrowseConnection
 import app.rufin.rufin.browse.BrowseItem
@@ -64,16 +64,18 @@ internal class SidebarActions(
 
 /** The full sidebar: the picked source as the title, which opens the sources and its server libraries; the
  *  general search where no bottom bar offers it, Home and the routes, and the Saved entries; a docked player
- *  from edge to edge; and last Rufin with its version, which opens About, beside Settings. */
+ *  from edge to edge; and at its foot Actions, where no bar has it, the Listening overview and Settings. */
 @Composable
 internal fun Sidebar(model: RufinConnection, browse: BrowseConnection, player: PlayerConnection,
     saved: BrowsePage, actions: SidebarActions,
-    /** The app's page that is open, which the last row marks. */
+    /** The app's page that is open, which the foot's rows mark. */
     open: MoreDestination?, modifier: Modifier = Modifier,
     /** The player that a short, wide screen docks under the list. */
     dock: (@Composable () -> Unit)? = null,
     /** Folds a docked sidebar to its compact rail, where the screen offers both. */
     collapse: (() -> Unit)? = null,
+    /** The Actions panel a docked sidebar opens beside itself; while it is open nothing else is marked. */
+    panel: ActionsState? = null,
 ) {
     val sources = model.sources
     val selectedId = sources?.selectedSourceId
@@ -90,7 +92,21 @@ internal fun Sidebar(model: RufinConnection, browse: BrowseConnection, player: P
     Column(modifier.fillMaxHeight().widthIn(max = 326.dp)) {
         SourceTitle(sources?.sources?.firstOrNull { it.id == selectedId },
             choices.firstOrNull { it.id == folders?.selectedId }?.title, switching, { switching = !switching }, collapse)
-        SidebarList(browse, player, saved, actions, Modifier.weight(1f)) {
+        val marked = panel?.open != true
+        val foot: @Composable () -> Unit = {
+            panel?.let { state ->
+                NavigationDrawerItem(label = { Text(translate("Actions")) }, selected = state.open, onClick = { state.open = !state.open },
+                    icon = { ActionsIcon(state.open, Modifier.size(22.dp)) }, modifier = Modifier.height(48.dp).focusRequester(state.button))
+            }
+            listOf(MoreDestination.Overview to checkNotNull(MoreDestination.Overview.icon),
+                MoreDestination.Root to "rufin-preferences-system-symbolic").forEach { (page, icon) ->
+                NavigationDrawerItem(label = { Text(translate(page.title), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    selected = marked && open?.section == page, onClick = { actions.more(page) },
+                    icon = { RufinIcon(icon, null, Modifier.size(22.dp)) }, modifier = Modifier.height(48.dp))
+            }
+        }
+        // A short screen's list is all the height its player leaves: the foot's rows end it instead of taking from it.
+        SidebarList(browse, player, saved, actions, marked, Modifier.weight(1f), foot.takeIf { dock != null }) {
             SourceSwitcher(switching, sources?.sources.orEmpty(), selectedId, choices.map { it.title },
                 choices.indexOfFirst { it.id == folders?.selectedId },
                 pickSource = { switching = false; model.selectSource(it) },
@@ -98,24 +114,12 @@ internal fun Sidebar(model: RufinConnection, browse: BrowseConnection, player: P
                 manage = { actions.more(MoreDestination.Library) }, add = actions.addSource)
         }
         dock?.invoke()
-        if (dock == null) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        // Only the bar under the sidebar: on its side a phone has the bar at the screen's far edge.
-        Row(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))
-            .padding(start = 8.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
-            verticalAlignment = Alignment.CenterVertically) {
-            NavigationDrawerItem(label = {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("Rufin", color = MaterialTheme.colorScheme.onSurface)
-                    Text("v${BuildConfig.VERSION_NAME}", maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Normal)
-                }
-            }, selected = open?.section == MoreDestination.About, onClick = { actions.more(MoreDestination.About) },
-                icon = { RufinIcon(AppIcon, null, Modifier.size(22.dp)) },
-                modifier = Modifier.weight(1f).height(48.dp).semantics { contentDescription = translate("About Rufin") })
-            CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurfaceVariant) {
-                PlayerIconButton("rufin-preferences-system-symbolic", "Settings", { actions.more(MoreDestination.Root) },
-                    selected = open?.section == MoreDestination.Root, iconSize = 24.dp)
-            }
+        if (dock == null) {
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp)) { foot() }
         }
+        // Only the bar under the sidebar: on its side a phone has the bar at the screen's far edge.
+        Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
     }
 }
 
@@ -202,7 +206,11 @@ private fun SourceSwitcher(open: Boolean, sources: List<SourceSummary>, selected
 }
 
 @Composable
-private fun SidebarList(browse: BrowseConnection, player: PlayerConnection, saved: BrowsePage, actions: SidebarActions, modifier: Modifier,
+private fun SidebarList(browse: BrowseConnection, player: PlayerConnection, saved: BrowsePage, actions: SidebarActions,
+    /** Whether the open route is marked: not while the Actions panel is open. */
+    marked: Boolean, modifier: Modifier,
+    /** The sidebar's foot, where it ends the list. */
+    foot: (@Composable () -> Unit)?,
     /** What the title opened, over the list. */
     switcher: @Composable () -> Unit) {
     val rows = saved.pages.collectAsLazyPagingItems()
@@ -210,7 +218,7 @@ private fun SidebarList(browse: BrowseConnection, player: PlayerConnection, save
         item { switcher() }
         actions.search?.let { search -> item {
             Surface(search, Modifier.fillMaxWidth().padding(bottom = 6.dp).height(44.dp), shape = RoundedCornerShape(22.dp),
-                color = if (browse.section == AppSection.Search) MaterialTheme.colorScheme.secondaryContainer
+                color = if (marked && browse.section == AppSection.Search) MaterialTheme.colorScheme.secondaryContainer
                     else MaterialTheme.colorScheme.surfaceContainerHighest) {
                 Row(Modifier.padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -220,7 +228,7 @@ private fun SidebarList(browse: BrowseConnection, player: PlayerConnection, save
             }
         } }
         items(sidebarRoutes(browse), key = { it.id }) { route ->
-            val selected = browse.section == AppSection.Browse && browse.rootId == route.id
+            val selected = marked && browse.section == AppSection.Browse && browse.rootId == route.id
             NavigationDrawerItem(label = { Text(route.title, maxLines = 1, overflow = TextOverflow.Ellipsis) }, selected = selected,
                 onClick = { actions.route(route.id) },
                 icon = { RufinIcon(if (selected) route.selectedIconName else route.iconName, null, Modifier.size(22.dp)) },
@@ -234,6 +242,7 @@ private fun SidebarList(browse: BrowseConnection, player: PlayerConnection, save
         items(rows.itemCount) { index ->
             rows[index]?.let { item -> SavedRow(item, player) { actions.saved(item) } }
         }
+        foot?.let { item { Column(Modifier.padding(top = 12.dp)) { it() } } }
     }
 }
 
@@ -256,13 +265,16 @@ private fun SavedRow(item: BrowseItem, player: PlayerConnection, open: () -> Uni
 }
 
 /** The compact icon sidebar of foldable widths: ☰ opens the full one; then Search, Home and the routes, each
- *  with its name, and Saved with its entries' covers under it; About and Settings are pinned at its bottom. */
+ *  with its name, and Saved with its entries' covers under it; Actions and Settings are pinned at its bottom. */
 @Composable
 internal fun SidebarRail(browse: BrowseConnection, player: PlayerConnection, saved: BrowsePage, expand: () -> Unit,
     route: (String) -> Unit, search: () -> Unit, onSaved: () -> Unit, openSaved: (BrowseItem) -> Unit,
     /** The app's page that is open, and how one opens. */
-    open: MoreDestination?, more: (MoreDestination) -> Unit) {
+    open: MoreDestination?, more: (MoreDestination) -> Unit,
+    /** The Actions panel, which opens beside the rail; while it is open nothing else is marked. */
+    panel: ActionsState) {
     val rows = saved.pages.collectAsLazyPagingItems()
+    val marked = !panel.open
     Surface(Modifier.fillMaxHeight().width(84.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
         Column(Modifier.statusBarsPadding().padding(top = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             PlayerIconButton("rufin-open-menu-symbolic", "Expand sidebar", expand)
@@ -274,13 +286,13 @@ internal fun SidebarRail(browse: BrowseConnection, player: PlayerConnection, sav
                     drawRect(Brush.verticalGradient(0f to Color.Black, .88f to Color.Black, 1f to Color.Transparent), blendMode = BlendMode.DstIn)
                 }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp),
                 contentPadding = PaddingValues(top = 6.dp, bottom = 40.dp)) {
-                item { RailItem("rufin-search-symbolic", translate("Search"), browse.section == AppSection.Search, search) }
+                item { RailItem("rufin-search-symbolic", translate("Search"), marked && browse.section == AppSection.Search, search) }
                 items(sidebarRoutes(browse), key = { it.id }) { item ->
-                    val selected = browse.section == AppSection.Browse && browse.rootId == item.id
+                    val selected = marked && browse.section == AppSection.Browse && browse.rootId == item.id
                     RailItem(if (selected) item.selectedIconName else item.iconName, item.title, selected) { route(item.id) }
                 }
                 item { HorizontalDivider(Modifier.width(40.dp).padding(vertical = 2.dp)) }
-                item { RailItem("rufin-bookmark-symbolic", translate("Saved"), browse.section == AppSection.Pins, onSaved) }
+                item { RailItem("rufin-bookmark-symbolic", translate("Saved"), marked && browse.section == AppSection.Pins, onSaved) }
                 items(rows.itemCount) { index ->
                     rows[index]?.let { item ->
                         Box(Modifier.clip(CoverShape).clickable(onClickLabel = item.row.title) { openSaved(item) }
@@ -291,10 +303,12 @@ internal fun SidebarRail(browse: BrowseConnection, player: PlayerConnection, sav
                 }
             }
             Column(Modifier.navigationBarsPadding().padding(bottom = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                RailItem(translate("Actions"), panel.open, { panel.open = !panel.open }, Modifier.focusRequester(panel.button), filled = true) { tint ->
+                    ActionsIcon(panel.open, Modifier.size(22.dp), tint)
+                }
                 CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurfaceVariant) {
-                    PlayerIconButton(AppIcon, "About Rufin", { more(MoreDestination.About) }, selected = open?.section == MoreDestination.About)
                     PlayerIconButton("rufin-preferences-system-symbolic", "Settings", { more(MoreDestination.Root) },
-                        selected = open?.section == MoreDestination.Root)
+                        selected = marked && open?.section == MoreDestination.Root)
                 }
             }
         }
@@ -302,12 +316,19 @@ internal fun SidebarRail(browse: BrowseConnection, player: PlayerConnection, sav
 }
 
 @Composable
-private fun RailItem(icon: String, label: String, selected: Boolean, onClick: () -> Unit) {
-    Column(Modifier.width(84.dp).selectable(selected, role = Role.Tab, onClick = onClick), horizontalAlignment = Alignment.CenterHorizontally) {
-        // The picked one takes the accent, as the desktop's compact sidebar does; no bubble.
-        Box(Modifier.size(52.dp, 30.dp), contentAlignment = Alignment.Center) {
-            RufinIcon(icon, null, Modifier.size(22.dp),
-                if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+private fun RailItem(icon: String, label: String, selected: Boolean, onClick: () -> Unit) =
+    RailItem(label, selected, onClick) { tint -> RufinIcon(icon, null, Modifier.size(22.dp), tint) }
+
+@Composable
+private fun RailItem(label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier,
+    /** Actions is filled while its panel is open, as the bottom bar's button is. */
+    filled: Boolean = false, icon: @Composable (Color) -> Unit) {
+    Column(modifier.width(84.dp).selectable(selected, role = Role.Tab, onClick = onClick), horizontalAlignment = Alignment.CenterHorizontally) {
+        // The picked one takes the accent, as the desktop's compact sidebar does; only Actions has a bubble.
+        Box(Modifier.size(52.dp, 30.dp).then(if (filled && selected)
+            Modifier.background(MaterialTheme.colorScheme.secondaryContainer, RoundedCornerShape(15.dp)) else Modifier),
+            contentAlignment = Alignment.Center) {
+            icon(if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Text(label, Modifier.padding(start = 4.dp, end = 4.dp, top = 3.dp), maxLines = 1, overflow = TextOverflow.Ellipsis,
             style = MaterialTheme.typography.labelSmall, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,

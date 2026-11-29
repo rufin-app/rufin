@@ -102,59 +102,58 @@ internal fun MediaDetailsDialog(
                 } else data?.let { details ->
                     val artwork = rememberArtwork(details.artworkBinding, player, with(LocalDensity.current) { 86.dp.roundToPx() })
                     Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState())
-                        .padding(horizontal = 20.dp, vertical = 24.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                            Artwork(artwork, Modifier.size(76.dp))
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Text(details.title, style = MaterialTheme.typography.headlineSmall)
+                        .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
+                        Row(Modifier.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                            Artwork(artwork, Modifier.size(72.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(details.title, style = MaterialTheme.typography.titleLarge)
                                 if (details.subtitle.isNotBlank()) Text(details.subtitle,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
                             }
                         }
-                        if (details.audioSummary.isNotEmpty()) Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
-                            Row(Modifier.fillMaxWidth().padding(vertical = 16.dp, horizontal = 4.dp)) {
+                        // The format at a glance is no row: the strip keeps a surface of its own.
+                        if (details.audioSummary.isNotEmpty()) Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
+                            Row(Modifier.fillMaxWidth().padding(vertical = 12.dp, horizontal = 8.dp)) {
                                 details.audioSummary.forEach { field ->
-                                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally,
-                                        verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                                         Text(field.value, style = MaterialTheme.typography.titleSmall)
-                                        Text(field.label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Text(field.label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
                                 }
                             }
                         }
                         details.sections.forEach { section ->
                             SettingsGroup(section.title) {
+                                // A field is a plain line: its name in a column of its own, then its value.
                                 section.fields.forEach { field ->
-                                    Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
-                                        Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
-                                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                            Text(field.label, Modifier.weight(.85f), style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                            Row(Modifier.weight(1.4f), verticalAlignment = Alignment.CenterVertically) {
-                                                SelectionContainer(Modifier.weight(1f).padding(end = 4.dp)) {
-                                                    val linkColor = MaterialTheme.colorScheme.primary
-                                                    Text(buildAnnotatedString {
-                                                        if (field.links.isEmpty()) append(field.value)
-                                                        else field.links.forEachIndexed { index, part ->
-                                                            val next = part.target
-                                                            if (next == null) append(part.text)
-                                                            else withLink(LinkAnnotation.Clickable(index.toString(),
-                                                                TextLinkStyles(SpanStyle(color = linkColor))) {
-                                                                history = history + target
-                                                                target = next
-                                                            }) { append(part.text) }
-                                                        }
-                                                    }, style = MaterialTheme.typography.bodyMedium)
+                                    Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(start = 8.dp, top = 4.dp, bottom = 4.dp),
+                                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                                        Text(field.label, Modifier.width(112.dp), style = MaterialTheme.typography.bodyMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        SelectionContainer(Modifier.weight(1f)) {
+                                            val linkColor = MaterialTheme.colorScheme.primary
+                                            Text(buildAnnotatedString {
+                                                if (field.links.isEmpty()) append(field.value)
+                                                else field.links.forEachIndexed { index, part ->
+                                                    val next = part.target
+                                                    if (next == null) append(part.text)
+                                                    else withLink(LinkAnnotation.Clickable(index.toString(),
+                                                        TextLinkStyles(SpanStyle(color = linkColor))) {
+                                                        history = history + target
+                                                        target = next
+                                                    }) { append(part.text) }
                                                 }
-                                                // Compact actions, so the value keeps the width.
-                                                if (field.copy) CopyIconButton("Copy", Modifier.size(36.dp), clipboardLabel = field.label, iconSize = 20.dp) { copy -> copy(field.value) }
-                                                field.musicbrainzUrl?.let { url ->
-                                                    val openLabel = translate("Open on MusicBrainz")
-                                                    IconButton({ model.runAction {
-                                                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-                                                    } }, Modifier.size(36.dp).semantics { contentDescription = openLabel }) {
-                                                        DetailLinkIcon("app.rufin.rufin.external.musicbrainz", Modifier.size(20.dp))
-                                                    }
+                                            }, style = MaterialTheme.typography.bodyMedium)
+                                        }
+                                        // Compact actions, so the value keeps the width.
+                                        if (field.copy || field.musicbrainzUrl != null) Row(verticalAlignment = Alignment.CenterVertically) {
+                                            if (field.copy) CopyIconButton("Copy", Modifier.size(36.dp), clipboardLabel = field.label, iconSize = 20.dp) { copy -> copy(field.value) }
+                                            field.musicbrainzUrl?.let { url ->
+                                                val openLabel = translate("Open on MusicBrainz")
+                                                IconButton({ model.runAction {
+                                                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                                                } }, Modifier.size(36.dp).semantics { contentDescription = openLabel }) {
+                                                    DetailLinkIcon("app.rufin.rufin.external.musicbrainz", Modifier.size(20.dp))
                                                 }
                                             }
                                         }

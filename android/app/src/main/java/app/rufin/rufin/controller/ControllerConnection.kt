@@ -67,7 +67,6 @@ internal class ControllerConnection(private val model: RufinConnection) {
     fun enable(enabled: Boolean) = action {
         val permissionDenied = enabled && state?.settings?.remote == true && !model.connectedService().requestLocalNetworkAccess()
         withSettings { it.setControllerEnabled(enabled) }
-        model.showFeedback(translate("Saved"))
         if (permissionDenied) error(translate("Local network permission is required for remote connections"))
     }
 
@@ -76,7 +75,6 @@ internal class ControllerConnection(private val model: RufinConnection) {
             error(translate("Local network permission is required for remote connections"))
         }
         withSettings { it.setControllerRemote(remote) }
-        model.showFeedback(translate("Saved"))
     }
 
     fun port(port: UShort) = action("Saved") { withSettings { it.setControllerPort(port) } }

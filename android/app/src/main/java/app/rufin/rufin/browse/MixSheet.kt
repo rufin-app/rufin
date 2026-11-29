@@ -2,8 +2,9 @@ package app.rufin.rufin.browse
 
 import app.rufin.rufin.shared.library.QueuePlacement
 import app.rufin.rufin.ui.ErrorRow
+import app.rufin.rufin.ui.ChoiceChip
 import app.rufin.rufin.ui.RufinIcon
-import androidx.compose.foundation.shape.RoundedCornerShape
+import app.rufin.rufin.ui.SegmentedPill
 import androidx.compose.ui.draw.clip
 import app.rufin.rufin.app.RufinConnection
 
@@ -119,15 +120,8 @@ internal fun MixSheet(model: RufinConnection, browse: BrowseConnection, onDismis
             // The title, with Tracks and Albums beside it.
             Row(inset.heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(translate("Quick Mix"), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
-                SingleChoiceSegmentedButtonRow(Modifier.width(176.dp)) {
-                    listOf(false to "Tracks", true to "Albums").forEachIndexed { index, (unit, label) ->
-                        // Both halves are filled, the chosen one in the accent.
-                        SegmentedButton(albums == unit, { albums = unit }, SegmentedButtonDefaults.itemShape(index, 2), enabled = loaded, icon = {},
-                            colors = SegmentedButtonDefaults.colors(activeContainerColor = scheme.primary,
-                                activeContentColor = scheme.onPrimary, inactiveContainerColor = scheme.surfaceContainerHighest,
-                                inactiveContentColor = scheme.onSurface, disabledInactiveContainerColor = scheme.surfaceContainer),
-                            border = SegmentedButtonDefaults.borderStroke(Color.Transparent)) { Text(translate(label), maxLines = 1) }
-                    }
+                SegmentedPill(listOf(false, true), albums, { albums = it }, enabled = loaded) { unit, _ ->
+                    Text(translate(if (unit) "Albums" else "Tracks"), style = MaterialTheme.typography.titleSmall, maxLines = 1)
                 }
             }
             // The kinds, six glyph tiles a page; a swipe pages through them.
@@ -146,13 +140,14 @@ internal fun MixSheet(model: RufinConnection, browse: BrowseConnection, onDismis
                 if (pages > 1) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)) {
                     repeat(pages) { page ->
                         val current = pager.currentPage == page
-                        Box(Modifier.size(if (current) 18.dp else 6.dp, 6.dp).clip(CircleShape)
+                        Box(Modifier.size(if (current) 16.dp else 6.dp, 6.dp).clip(CircleShape)
                             .background(if (current) scheme.primary else scheme.onSurface.copy(alpha = .2f)))
                     }
                 }
             }
-            // Genre and Years open their pickers; Favorites only turns on and off.
-            FlowRow(inset, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            // Genre and Years open their pickers; Favorites only turns on and off. A chip's touch height
+            // is the gap between two lines of them.
+            FlowRow(inset, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 val genre = settings?.genre != null
                 MixChip(if (genre) genreTitle.ifEmpty { translate("Genre") } else translate("Genre"), genre, loaded, trailing = "rufin-pan-down-symbolic") { genres = true }
                 val ranged = minYear != null || maxYear != null
@@ -179,12 +174,12 @@ internal fun MixSheet(model: RufinConnection, browse: BrowseConnection, onDismis
             }
             // Play, the one filled button, then Play Next and Play Later, each icon beside its label.
             val ready = loaded && model.pendingActions == 0
-            // Each at its own width, at the end; a long translation wraps a button to the next line.
-            FlowRow(inset, horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
-                verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                MixPlay("rufin-media-playback-start-symbolic", "Play", true, ready) { play(QueuePlacement.Replace(0UL)) }
-                MixPlay("rufin-mail-forward-symbolic", "Play Next", false, ready) { play(QueuePlacement.AfterCurrent) }
-                MixPlay("rufin-go-last-symbolic", "Play Later", false, ready) { play(QueuePlacement.End) }
+            // A third of the width each, and as tall as the one a long translation wraps.
+            Row(inset.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                val third = Modifier.weight(1f).fillMaxHeight()
+                MixPlay("rufin-media-playback-start-symbolic", "Play", true, ready, third) { play(QueuePlacement.Replace(0UL)) }
+                MixPlay("rufin-mail-forward-symbolic", "Play Next", false, ready, third) { play(QueuePlacement.AfterCurrent) }
+                MixPlay("rufin-go-last-symbolic", "Play Later", false, ready, third) { play(QueuePlacement.End) }
             }
         }
     }
@@ -205,7 +200,7 @@ internal fun MixSheet(model: RufinConnection, browse: BrowseConnection, onDismis
 @Composable
 private fun MixKindTile(choice: MixKindChoice, chosen: Boolean, enabled: Boolean, modifier: Modifier, choose: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(16.dp)
+    val shape = MaterialTheme.shapes.medium
     Column(modifier.height(76.dp).clip(shape).background(if (chosen) scheme.secondaryContainer else scheme.surfaceContainerHigh)
         .then(if (chosen) Modifier.border(2.dp, scheme.primary, shape) else Modifier)
         .selectable(chosen, enabled, Role.RadioButton, onClick = choose).padding(horizontal = 6.dp, vertical = 8.dp),
@@ -217,31 +212,22 @@ private fun MixKindTile(choice: MixKindChoice, chosen: Boolean, enabled: Boolean
     }
 }
 
-/** A filter chip of the sheet: filled, and in the tonal accent while it narrows the mix. */
+/** A filter chip of the sheet: the app's chip, in the tonal accent while it narrows the mix. */
 @Composable
 private fun MixChip(label: String, active: Boolean, enabled: Boolean, leading: String? = null, trailing: String? = null, action: () -> Unit) {
-    val scheme = MaterialTheme.colorScheme
-    // A chip another choice fixes is dimmed, as the sheet's disabled buttons are.
-    Surface(action, Modifier.height(36.dp).alpha(if (enabled) 1f else .38f), enabled, RoundedCornerShape(8.dp),
-        color = if (active) scheme.secondaryContainer else scheme.surfaceContainerHighest,
-        contentColor = if (active) scheme.onSecondaryContainer else scheme.onSurface) {
-        Row(Modifier.padding(start = if (leading != null) 10.dp else 14.dp, end = if (trailing != null) 8.dp else 14.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            leading?.let { RufinIcon(it, null, Modifier.size(16.dp)) }
-            Text(label, Modifier.widthIn(max = 200.dp), style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            trailing?.let { RufinIcon(it, null, Modifier.size(16.dp)) }
-        }
-    }
+    ChoiceChip(active, action, label = { Text(label, Modifier.widthIn(max = 200.dp), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        enabled = enabled, leadingIcon = leading?.let { { RufinIcon(it, null, Modifier.size(18.dp)) } },
+        trailingIcon = trailing?.let { { RufinIcon(it, null, Modifier.size(18.dp)) } })
 }
 
-/** A play button of the sheet: its icon beside its label; Play is the filled one. */
+/** A play button of the sheet: a pill, its icon beside its label; Play is the filled one. */
 @Composable
 private fun MixPlay(icon: String, label: String, primary: Boolean, enabled: Boolean, modifier: Modifier = Modifier, action: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    Surface(action, modifier.heightIn(min = 52.dp).alpha(if (enabled) 1f else .38f), enabled, RoundedCornerShape(16.dp),
+    Surface(action, modifier.heightIn(min = 48.dp).alpha(if (enabled) 1f else .38f), enabled, CircleShape,
         color = if (primary) scheme.primary else scheme.surfaceContainerHigh,
         contentColor = if (primary) scheme.onPrimary else scheme.onSurface) {
-        Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+        Row(Modifier.padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
             verticalAlignment = Alignment.CenterVertically) {
             RufinIcon(icon, null, Modifier.size(20.dp), glyph = true)
             Text(translate(label), style = if (primary) MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold)
@@ -254,7 +240,7 @@ private fun MixPlay(icon: String, label: String, primary: Boolean, enabled: Bool
 @Composable
 private fun MixStep(icon: String, label: String, enabled: Boolean, action: () -> Unit) {
     FilledTonalIconButton(action, Modifier.size(40.dp), enabled) {
-        RufinIcon(icon, translate(label), Modifier.size(18.dp), glyph = true)
+        RufinIcon(icon, translate(label), Modifier.size(20.dp), glyph = true)
     }
 }
 

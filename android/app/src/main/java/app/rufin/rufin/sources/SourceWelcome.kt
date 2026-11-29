@@ -61,6 +61,8 @@ internal class SourceWelcome(val preferences: PreferencesConnection, val player:
 internal fun SourceChoices(model: RufinConnection, setup: SourceSetupConnection, welcome: SourceWelcome?, modifier: Modifier,
     chooseFolder: (Uri?) -> Unit, added: () -> Unit, skip: () -> Unit) {
     val next: @Composable () -> Unit = { RufinIcon("rufin-go-next-symbolic", null) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val picker = remember(context) { context.hasDocumentPicker() }
     LazyColumn(modifier, contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)) {
         // The greeting, centred as GTK's: the icon and title lead, Skip stays a quiet corner button.
@@ -76,11 +78,13 @@ internal fun SourceChoices(model: RufinConnection, setup: SourceSetupConnection,
         } }
         item { SettingsGroup(translate("Found")) {
             // A folder grant lists every file, so lyrics and CUE sheets beside the music are read;
-            // the media library holds audio only. The picker opens on the shared Music folder.
-            SettingsRow(translate("Music on this phone"), summary = translate("Choose a local music folder"),
+            // the media library holds audio only. The picker opens on the shared Music folder; a device
+            // without one (a TV) adds the media library.
+            SettingsRow(translate("Music on this device"), summary = translate("Choose a local music folder").takeIf { picker },
                 leading = { RufinIcon("rufin-folder-music-symbolic", null) },
                 trailing = { FilledTonalButton({
-                    chooseFolder(DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:Music"))
+                    if (picker) chooseFolder(DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:Music"))
+                    else setup.music(added)
                 }, enabled = !setup.working) { Text(translate("Add")) } })
             val found = setup.found
             if (found == null) SettingsRow(translate("Search this network"),
@@ -105,14 +109,14 @@ internal fun SourceChoices(model: RufinConnection, setup: SourceSetupConnection,
             }
         } }
         item { SettingsGroup(translate("Add Manually")) {
-            setup.providers.chunked(2).forEach { pair -> Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+            setup.providers.chunked(2).forEach { pair -> Row {
                 pair.forEach { provider ->
                     SettingsRow(provider.second, leading = { SourceIcon(provider.first, Modifier.size(24.dp)) }, titleLines = 1,
                         modifier = Modifier.weight(1f).clickable { setup.selectProvider(provider.first) })
                 }
             } }
         } }
-        if (welcome != null) item { Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        if (welcome != null && picker) item { Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
             TextButton(welcome.importBackup) { Text(translate("Import Backup")) }
         } }
     }
@@ -183,7 +187,7 @@ internal fun SourceWizard(model: RufinConnection, welcome: SourceWelcome, close:
                             LoudnessNormalizationChoice(player)
                         }
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text(translate("Rufin Connect"), Modifier.padding(start = 12.dp), style = MaterialTheme.typography.titleSmall,
+                            Text(translate("Rufin Connect"), Modifier.padding(start = 8.dp), style = MaterialTheme.typography.titleSmall,
                                 color = MaterialTheme.colorScheme.primary)
                             ConnectPage(model, preferences, { integration = relayPage() }, embedded = true, setup = true)
                         }
@@ -234,3 +238,9 @@ private fun LibraryProgress(model: RufinConnection) {
         Text(translate("Your library is ready"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
+
+/** Whether the system can pick a folder or a document to open or save: a TV answers each of those requests
+ *  with a stub that only says it cannot, so what only leads to a picker is hidden there. */
+internal fun android.content.Context.hasDocumentPicker(): Boolean =
+    android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT_TREE).resolveActivity(packageManager)
+        ?.packageName?.endsWith(".frameworkpackagestubs") == false

@@ -1,7 +1,7 @@
 pub use library::LibraryField;
 use serde::{Deserialize, Serialize};
 
-pub const LIBRARY_LIST_LAYOUT_VERSION: u8 = 17;
+pub const LIBRARY_LIST_LAYOUT_VERSION: u8 = 18;
 pub const DEFAULT_WINDOW_WIDTH: i32 = 1_500;
 pub const DEFAULT_WINDOW_HEIGHT: i32 = 900;
 /// A window as small as the mini player reopens at its size.
@@ -667,6 +667,15 @@ impl LibraryListSettings {
                 }
             }
         }
+        // Android's rows no longer open on the # column: a list still on that default takes the new one.
+        if cfg!(target_os = "android") && self.layout_version < 18 {
+            let defaults = default_row_fields(key);
+            if self.row_fields.first() == Some(&LibraryField::RowIndex)
+                && self.row_fields[1..] == defaults[..]
+            {
+                self.row_fields = defaults;
+            }
+        }
     }
 }
 pub fn default_library_list_settings() -> Vec<LibraryListSettingsEntry> {
@@ -969,10 +978,10 @@ fn default_row_fields(key: LibraryListKey) -> Vec<LibraryField> {
     {
         fields.insert(position, LibraryField::Favorite);
     }
-    // Phones open a row's menu by holding or swiping it, so their rows leave the ⋯ column out
-    // until it is shown.
+    // Phones open a row's menu by holding or swiping it, and have room for three columns, so
+    // their rows leave the ⋯ and # columns out until they are shown.
     if cfg!(target_os = "android") {
-        fields.retain(|field| *field != LibraryField::Tools);
+        fields.retain(|field| !matches!(field, LibraryField::Tools | LibraryField::RowIndex));
     }
     fields
 }

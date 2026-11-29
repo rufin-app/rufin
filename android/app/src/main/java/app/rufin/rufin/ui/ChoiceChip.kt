@@ -13,11 +13,12 @@ import app.rufin.rufin.browse.OnBand
 @Composable
 internal fun ChoiceChip(
     selected: Boolean, onClick: () -> Unit, label: @Composable () -> Unit, modifier: Modifier = Modifier,
-    enabled: Boolean = true, leadingIcon: (@Composable () -> Unit)? = null, onBand: Boolean = false,
+    enabled: Boolean = true, leadingIcon: (@Composable () -> Unit)? = null, trailingIcon: (@Composable () -> Unit)? = null,
+    onBand: Boolean = false,
 ) {
     val scheme = MaterialTheme.colorScheme
     val content = if (onBand) OnBand else scheme.onSurface
-    FilterChip(selected, onClick, label, modifier, enabled, leadingIcon = leadingIcon, border = null,
+    FilterChip(selected, onClick, label, modifier, enabled, leadingIcon = leadingIcon, trailingIcon = trailingIcon, border = null,
         colors = FilterChipDefaults.filterChipColors(
             containerColor = if (onBand) Color.White.copy(alpha = .17f) else scheme.surfaceContainerHighest,
             labelColor = content, iconColor = content,

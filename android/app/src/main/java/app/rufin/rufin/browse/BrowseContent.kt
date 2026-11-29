@@ -57,6 +57,7 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusGroup
 import app.rufin.rufin.ui.focusRing
+import app.rufin.rufin.ui.tabSwipe
 import app.rufin.rufin.ui.CoverShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -106,6 +107,19 @@ import kotlinx.coroutines.launch
 import app.rufin.rufin.core.AndroidBrowseRow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.collect
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.ui.composed
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
+import app.rufin.rufin.core.AndroidCollectionCategory
+import app.rufin.rufin.settings.LocalReduceMotion
+import app.rufin.rufin.shared.rufin_core.CollectionCategory
+import kotlin.math.abs
 
 @Composable
 internal fun BrowseContent(
@@ -815,7 +829,7 @@ internal fun CoverCard(item: BrowseItem, player: PlayerConnection, modifier: Mod
         val width = maxWidth
         val artwork = rememberBrowseArtwork(item, player, width)
         BrowseSwipeActions(item, !oneLine) {
-        Column(Modifier.fillMaxWidth().focusRing(CoverShape).combinedClickable(onClick = { onActivate(item) },
+        Column(Modifier.fillMaxWidth().focusRing(CoverShape, 4.dp).combinedClickable(onClick = { onActivate(item) },
             onLongClick = { onMenu(item) }),
             verticalArrangement = Arrangement.spacedBy(0.dp)) {
             Box(Modifier.fillMaxWidth().aspectRatio(1f).hugging(artwork)) {
@@ -1023,4 +1037,23 @@ internal fun LyricsSnippetText(snippet: LyricsSnippet) {
         }
     }, maxLines = 2, overflow = TextOverflow.Ellipsis,
         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+/** Favorites' kinds as underline tabs over their list. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun CategoryTabs(choices: List<AndroidCollectionCategory>, picked: CollectionCategory, onPick: (CollectionCategory) -> Unit) {
+    PrimaryTabRow(choices.indexOfFirst { it.category == picked }.coerceAtLeast(0), containerColor = Color.Transparent) {
+        choices.forEach { choice ->
+            Tab(choice.category == picked, { onPick(choice.category) }, text = { Text(choice.title, maxLines = 1) },
+                unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+/** The list under [CategoryTabs] follows a sideways swipe to the tab beside. Where rows take swipe actions the
+ *  gesture is theirs, and only the tabs switch. */
+internal fun Modifier.categorySwipe(choices: List<AndroidCollectionCategory>, picked: CollectionCategory,
+    onPick: (CollectionCategory) -> Unit): Modifier = composed {
+    if (LocalRowSwipes.current) this else tabSwipe(choices.map { it.category }, picked, onPick)
 }

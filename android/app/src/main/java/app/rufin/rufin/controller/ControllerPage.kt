@@ -59,7 +59,7 @@ internal fun ControllerPage(model: RufinConnection, embedded: Boolean = false) {
         else {
             (state.error ?: connection.addressError)?.let { app.rufin.rufin.ui.ErrorNotice(it) }
             Text(state.address?.let { "http://$it/" } ?: if (state.settings.enabled) translate("Starting...") else translate("Disabled"),
-                Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                Modifier.padding(8.dp),
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
             connection.links.forEach { link ->
                 var copied by remember(link) { mutableIntStateOf(0) }

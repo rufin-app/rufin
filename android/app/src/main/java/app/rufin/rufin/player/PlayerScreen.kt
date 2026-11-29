@@ -35,6 +35,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
@@ -985,6 +986,9 @@ private fun PlayerTransport(player: PlayerConnection, play: IconButtonColors) {
     }
 }
 
+/** What a D-pad or a keyboard lands on as the player opens: Play, not the first button in reading order. */
+internal val LocalPlayerEntryFocus = androidx.compose.runtime.staticCompositionLocalOf<androidx.compose.ui.focus.FocusRequester?> { null }
+
 @Composable
 private fun PlayerPlayPause(player: PlayerConnection, play: IconButtonColors) {
     val playing by remember(player) { derivedStateOf { player.playback?.transport?.desiredPlaying == true } }
@@ -992,7 +996,9 @@ private fun PlayerPlayPause(player: PlayerConnection, play: IconButtonColors) {
     Box(Modifier.size(64.dp), contentAlignment = Alignment.Center) {
         if (player.refilling) RefillSpinner(72.dp, play.containerColor)
         // Play is an accent circle at the size of the transport, not oversized.
-        FilledIconButton(player::togglePlayback, Modifier.size(64.dp).focusRing(CircleShape), shape = CircleShape, colors = play) {
+        val entry = LocalPlayerEntryFocus.current
+        FilledIconButton(player::togglePlayback, Modifier.size(64.dp).then(if (entry != null) Modifier.focusRequester(entry) else Modifier)
+            .focusRing(CircleShape), shape = CircleShape, colors = play) {
             Crossfade(playing, animationSpec = tween(if (LocalReduceMotion.current) 0 else 140), label = "fullPlayerTransport") { active ->
                 RufinIcon(if (active) "rufin-media-playback-pause-symbolic" else "rufin-media-playback-start-symbolic",
                     translate(if (active) "Pause" else "Play"), Modifier.size(28.dp), glyph = true)

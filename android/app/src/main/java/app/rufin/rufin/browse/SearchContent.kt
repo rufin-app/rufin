@@ -1,5 +1,6 @@
 package app.rufin.rufin.browse
 
+import app.rufin.rufin.ui.tabSwipe
 import app.rufin.rufin.ui.coverPlace
 import app.rufin.rufin.shared.library.QueuePlacement
 import app.rufin.rufin.shared.rufin_core.Route
@@ -175,7 +176,7 @@ private fun SearchResults(
                     .flatMapLatest { it?.let(browse::searchPages) ?: flowOf(PagingData.empty<BrowseItem>()) }
             }
             val rows = searchFlow.collectAsLazyPagingItems()
-            Box(Modifier.weight(1f)) {
+            Box(Modifier.weight(1f).tabSwipe(kinds.map { it.first.category }, kind.first.category) { browse.searchCategory = it }) {
                 BrowseContent(rows, emptyList(), player, false, false, false, browse::open, onMenu,
                     browse::favorite, onPlaylist, onScrolled,
                     loading = browse.loading, onRadio = { browse.radio(it, QueuePlacement.Replace(0UL)) })

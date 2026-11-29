@@ -3,11 +3,8 @@ package app.rufin.rufin.settings
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -15,8 +12,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -116,8 +111,9 @@ internal class ScrobblingAccounts(private val connection: RufinConnection, priva
         }
 }
 
+/** What an account's row says under its name: who is connected, and nothing while no one is. */
 private fun accountStatus(connected: Boolean, username: String) = when {
-    !connected -> translate("Not connected")
+    !connected -> null
     username.isBlank() -> translate("Connected")
     else -> username.trim()
 }
@@ -178,70 +174,58 @@ private fun IntegrationList(state: ScrobblingPreferences?, application: app.rufi
             ScrobblingAccountRows(current, open)
             current.servers.forEach { server -> key(server.id) {
                 IntegrationRow(IntegrationPage(SERVER + server.id, server.name),
-                    "${accountStatus(server.connected, server.username)} · ${protocolTitle(server.protocol)}", server.connected && server.enabled, open)
+                    listOfNotNull(accountStatus(server.connected, server.username), protocolTitle(server.protocol)).joinToString(" · "), open)
             } }
         }
-        IntegrationRow(IntegrationPage("add_server", translate("Add server")), translate("ListenBrainz or Audioscrobbler API"), false, open)
+        IntegrationRow(IntegrationPage("add_server", translate("Add server")), translate("ListenBrainz or Audioscrobbler API"), open)
     }
     SettingsGroup(translate("Lookups")) {
-        val metadata = application.externalMetadataEnabled
         IntegrationRow(IntegrationPage("metadata", translate("Metadata")),
-            translate(if (metadata) "Covers, artist images, tags" else "Off"), metadata, open)
+            translate("Covers, artist images, tags").takeIf { application.externalMetadataEnabled }, open)
         IntegrationRow(IntegrationPage("lyrics", translate("Lyrics")),
-            if (lyrics.externalLyricsEnabled) lyrics.externalLyricsProviders.joinToString(", ", transform = ::lyricsProviderTitle) else translate("Off"),
-            lyrics.externalLyricsEnabled, open)
+            lyrics.externalLyricsProviders.joinToString(", ", transform = ::lyricsProviderTitle).takeIf { lyrics.externalLyricsEnabled }, open)
     }
     SettingsGroup(translate("Links")) {
         val links = application.externalSiteLinks
         val services = listOfNotNull("Last.fm".takeIf { links.lastfm }, "MusicBrainz".takeIf { links.musicbrainz },
             translate("Server").takeIf { links.server })
-        IntegrationRow(IntegrationPage("links", translate("Page links")),
-            if (links.enabled) services.joinToString(", ") else translate("Off"), links.enabled, open)
+        IntegrationRow(IntegrationPage("links", translate("Page links")), services.joinToString(", ").takeIf { links.enabled }, open)
     }
     SettingsGroup(translate("Remote folders")) {
         for ((kind, name) in listOf("webdav" to translate("WebDAV / Nextcloud"), "smb" to translate("SMB / Samba"))) {
             val count = folders.count { (it.kind == "smb") == (kind == "smb") }
-            IntegrationRow(IntegrationPage(kind, name), folderCountText(count.toULong()), count > 0, open)
+            IntegrationRow(IntegrationPage(kind, name), folderCountText(count.toULong()).takeIf { count > 0 }, open)
         }
     }
     SettingsGroup(translate("Connection settings")) {
-        IntegrationRow(relayPage(), relayLabel(relay), relay != IrohRelay.Off, open)
+        IntegrationRow(relayPage(), relayLabel(relay).takeIf { relay != IrohRelay.Off }, open)
     }
 }
 
 /** The scrobbling services' rows: how each account stands, and the way to its page. */
 @Composable
 internal fun ScrobblingAccountRows(state: ScrobblingPreferences, open: (IntegrationPage) -> Unit) {
-    IntegrationRow(IntegrationPage("lastfm", "Last.fm"),
-        accountStatus(state.lastfm.connected, state.lastfm.username), state.lastfm.connected && state.lastfm.enabled, open)
-    IntegrationRow(IntegrationPage("listenbrainz", "ListenBrainz"),
-        accountStatus(state.listenbrainz.connected, state.listenbrainz.username), state.listenbrainz.connected && state.listenbrainz.enabled, open)
-    IntegrationRow(IntegrationPage("librefm", "Libre.fm"),
-        accountStatus(state.librefm.connected, state.librefm.username), state.librefm.connected && state.librefm.enabled, open)
+    IntegrationRow(IntegrationPage("lastfm", "Last.fm"), accountStatus(state.lastfm.connected, state.lastfm.username), open)
+    IntegrationRow(IntegrationPage("listenbrainz", "ListenBrainz"), accountStatus(state.listenbrainz.connected, state.listenbrainz.username), open)
+    IntegrationRow(IntegrationPage("librefm", "Libre.fm"), accountStatus(state.librefm.connected, state.librefm.username), open)
 }
 
+/** An integration's row: its name, and under it what is on or connected; nothing while it is off. */
 @Composable
-private fun IntegrationRow(page: IntegrationPage, status: String, active: Boolean, open: (IntegrationPage) -> Unit) {
-    SettingsRow(page.name, summary = status, trailing = {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (active) Box(Modifier.size(8.dp).background(MaterialTheme.colorScheme.primary, CircleShape)
-                .semantics { contentDescription = translate("Active") })
-            RufinIcon("rufin-go-next-symbolic", null, Modifier.size(20.dp))
-        }
-    }, modifier = Modifier.clickable { open(page) })
+private fun IntegrationRow(page: IntegrationPage, status: String?, open: (IntegrationPage) -> Unit) {
+    SettingsRow(page.name, summary = status?.ifEmpty { null },
+        trailing = { RufinIcon("rufin-go-next-symbolic", null, Modifier.size(20.dp)) }, modifier = Modifier.clickable { open(page) })
 }
 
-/** The top of an integration's page: what it does or how it stands, and its action. */
+/** The top of an integration's page: a line that says what it does or how it stands, over its action. */
 @Composable
 private fun IntegrationHero(status: String, action: String? = null, primary: Boolean = false, enabled: Boolean = true,
     act: () -> Unit = {}) {
-    Surface(Modifier.fillMaxWidth(), RoundedCornerShape(18.dp), MaterialTheme.colorScheme.surfaceContainer) {
-        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            Text(status, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            action?.let { label ->
-                if (primary) Button(act, enabled = enabled) { Text(label) }
-                else FilledTonalButton(act, enabled = enabled) { Text(label) }
-            }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Text(status, Modifier.padding(horizontal = 8.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        action?.let { label ->
+            if (primary) Button(act, Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = enabled) { Text(label) }
+            else FilledTonalButton(act, Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = enabled) { Text(label) }
         }
     }
 }
@@ -329,7 +313,7 @@ private fun RelayPage(preferences: PreferencesConnection, saved: IrohRelay) {
     val savedAddress = (saved as? IrohRelay.Custom)?.url.orEmpty()
     var address by rememberSaveable(savedAddress) { mutableStateOf(savedAddress) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(translate("A relay helps your devices and rooms reach each other when they cannot connect directly."), Modifier.padding(horizontal = 12.dp), style = MaterialTheme.typography.bodyMedium,
+        Text(translate("A relay helps your devices and rooms reach each other when they cannot connect directly."), Modifier.padding(horizontal = 8.dp), style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
         // Off and the public relays are saved as they are chosen; a custom relay once its address is saved.
         SegmentedPill(listOf(IrohRelay.Off, IrohRelay.Public, custom), mode, {
@@ -468,7 +452,7 @@ private fun AddServerPage(accounts: ScrobblingAccounts, open: (IntegrationPage) 
         }
         Text(translate(if (listenbrainz) "Koito, Maloja and other ListenBrainz servers."
             else "GNU FM, Maloja and other Last.fm-style servers. On Maloja, the password is an API key."),
-            Modifier.padding(horizontal = 12.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Modifier.padding(horizontal = 8.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     SettingsGroup {
         SettingsText(translate("Name"), name, name.ifBlank { translate("Not set") }) { name = it }

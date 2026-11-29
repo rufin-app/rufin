@@ -11,6 +11,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 
+import app.rufin.rufin.settings.ChoiceSheet
 import app.rufin.rufin.settings.PreferenceChoice
 import app.rufin.rufin.settings.SettingsGroup
 import app.rufin.rufin.settings.SettingsRow
@@ -31,7 +32,6 @@ import androidx.compose.foundation.selection.toggleable
 import app.rufin.rufin.ui.CoverShape
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -48,6 +48,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import app.rufin.rufin.core.*
+import app.rufin.rufin.sources.hasDocumentPicker
 import app.rufin.rufin.shared.rufin_core.ActivityOverviewSettings
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -84,7 +85,7 @@ internal fun ListeningOverviewPage(model: RufinConnection, more: MoreConnection,
                         }
                     }
                     ToolButton("rufin-sliders-2-symbolic", "Customize display") { customize = true }
-                    Box(contentAlignment = Alignment.Center) {
+                    if (androidx.compose.ui.platform.LocalContext.current.hasDocumentPicker()) Box(contentAlignment = Alignment.Center) {
                         ToolButton("rufin-image-x-generic-symbolic", "Export PNG",
                             more.reportPeriod == more.selectedPeriod && more.reportError == null && !more.reportLoading && !more.exporting) {
                             more.exportOverview(colors.surface.luminance() < .5f, colors.onSurface.toArgb(),
@@ -158,17 +159,15 @@ internal fun ListeningOverviewPage(model: RufinConnection, more: MoreConnection,
                         SettingsGroup(translate("Top genres")) {
                             val most = report.genres.first().plays.coerceAtLeast(1)
                             report.genres.take(limit).forEach { genre ->
-                                Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(5.dp), color = colors.surfaceContainer) {
-                                    Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Text(genre.name, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis)
-                                            PlayCount(genre.plays)
-                                        }
-                                        LinearProgressIndicator(progress = { genre.plays.toFloat() / most },
-                                            Modifier.fillMaxWidth().height(6.dp), drawStopIndicator = {}, gapSize = 0.dp,
-                                            strokeCap = StrokeCap.Round)
+                                Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text(genre.name, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis)
+                                        PlayCount(genre.plays)
                                     }
+                                    LinearProgressIndicator(progress = { genre.plays.toFloat() / most },
+                                        Modifier.fillMaxWidth().height(6.dp), drawStopIndicator = {}, gapSize = 0.dp,
+                                        strokeCap = StrokeCap.Round)
                                 }
                             }
                         }
@@ -177,15 +176,7 @@ internal fun ListeningOverviewPage(model: RufinConnection, more: MoreConnection,
             }
         }
     }
-    if (periods) ModalBottomSheet({ periods = false }) {
-        LazyColumn(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).padding(horizontal = 16.dp),
-            contentPadding = PaddingValues(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            items(more.periods, key = { it.key }) { period ->
-                val picked = period == more.selectedPeriod
-                SettingsRow(period.key, selected = picked, modifier = Modifier.clickable { more.choosePeriod(period); periods = false })
-            }
-        }
-    }
+    if (periods) ChoiceSheet(null, more.selectedPeriod, more.periods.map { it to it.key }, { periods = false }, select = more::choosePeriod)
     if (customize) ModalBottomSheet({ customize = false }) {
         Column(Modifier.fillMaxWidth().heightIn(max = 560.dp).verticalScroll(rememberScrollState()).navigationBarsPadding().padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(24.dp)) {

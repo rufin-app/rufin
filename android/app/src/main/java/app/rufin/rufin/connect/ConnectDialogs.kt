@@ -25,6 +25,7 @@ import androidx.compose.ui.Alignment
 import app.rufin.rufin.settings.SettingsGroup
 import app.rufin.rufin.settings.SettingsRow
 import app.rufin.rufin.settings.settingsTextFieldColors
+import app.rufin.rufin.sources.hasDocumentPicker
 import app.rufin.rufin.shared.rufin_connect.IrohRelay
 import app.rufin.rufin.ui.SourceIcon
 import app.rufin.rufin.ui.RufinIcon
@@ -132,6 +133,7 @@ private fun ConnectFolderChoice(name: String, selected: Boolean, leading: @Compo
 @Composable
 internal fun ConnectFolderDialog(connect: ConnectConnection, current: SyncFolder?, dismiss: () -> Unit) {
     val context = LocalContext.current
+    val picker = remember(context) { context.hasDocumentPicker() }
     var selected by remember { mutableStateOf((current as? SyncFolder.Connection)?.connection) }
     var path by remember { mutableStateOf((current as? SyncFolder.Connection)?.path.orEmpty()) }
     val chooseFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
@@ -144,7 +146,8 @@ internal fun ConnectFolderDialog(connect: ConnectConnection, current: SyncFolder
     }
     AlertDialog(onDismissRequest = dismiss, title = { Text(translate("Sync folder")) }, text = {
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            ConnectFolderChoice(translate("This device"), selected == null,
+            // This device's folder comes from the picker: without one only the file connections are offered.
+            if (picker) ConnectFolderChoice(translate("This device"), selected == null,
                 { RufinIcon("rufin-phonelink-symbolic", null, Modifier.size(24.dp)) }) { selected = null; path = "" }
             connect.fileSources.forEach { source ->
                 ConnectFolderChoice(source.name, source.id == selected,
@@ -153,7 +156,7 @@ internal fun ConnectFolderDialog(connect: ConnectConnection, current: SyncFolder
             if (selected != null) OutlinedTextField(path, { path = it }, Modifier.fillMaxWidth(),
                 label = { Text(translate("Folder path")) }, singleLine = true)
         }
-    }, confirmButton = { TextButton({
+    }, confirmButton = { if (picker || selected != null) TextButton({
         val connection = selected
         if (connection == null) chooseFolder.launch(null)
         else { connect.action(ConnectAction.Folder(SyncFolder.Connection(connection, path.trim()))); dismiss() }

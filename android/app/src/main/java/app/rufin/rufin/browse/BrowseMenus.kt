@@ -121,6 +121,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlin.math.ceil
 import kotlin.math.roundToInt
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -216,7 +217,11 @@ internal fun BrowseSortSheet(browse: BrowseConnection, onDismiss: () -> Unit, pa
 
 @Composable
 private fun <T> DisplayChoices(label: String, choices: List<T>, selected: T, title: (T) -> String, choose: (T) -> Unit) {
-    SettingsGroup(translate(label)) {
+    // Two choices sit at the end of their row; more take the width under their name.
+    if (choices.size == 2) SettingsRow(translate(label), trailing = {
+        SegmentedPill(choices, selected, choose) { option, _ -> Text(title(option), style = MaterialTheme.typography.titleSmall, maxLines = 1) }
+    })
+    else SettingsGroup(translate(label)) {
         SegmentedPill(choices, selected, choose, Modifier.fillMaxWidth(), equal = true) { option, _ ->
             Text(title(option), style = MaterialTheme.typography.titleSmall, maxLines = 1)
         }
@@ -320,20 +325,28 @@ internal fun BrowseMenuSheet(
                                 RadioRow(label, true, this) { radio = false }
                             }
                         }
-                        if (plays.isNotEmpty()) Row(Modifier.fillMaxWidth().onPlaced { buttonsLayout = it }.padding(horizontal = 16.dp, vertical = 8.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (plays.isNotEmpty()) Column(Modifier.fillMaxWidth().onPlaced { buttonsLayout = it }.padding(horizontal = 16.dp, vertical = 8.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally) {
                             fun play(placement: QueuePlacement, shuffled: Boolean) {
                                 if (quickMix != null) quickMix.play(placement, shuffled)
                                 else if (placement is QueuePlacement.Replace && onPlayNow != null) onPlayNow(shuffled)
                                 else browse.play(item, placement, shuffled)
                             }
-                            plays.forEach { (icon, title, placement) ->
-                                BrowsePrimaryAction(icon, title, Modifier.weight(1f), accent = radio,
-                                    shuffle = if (radio) null else { { play(placement, true); onDismiss() } }) {
-                                    if (radio) offered.radio?.let { browse.radio(it, placement) }
-                                    else play(placement, false)
-                                    onDismiss()
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                plays.forEach { (icon, title, placement) ->
+                                    BrowsePrimaryAction(icon, title, Modifier.weight(1f), accent = radio,
+                                        shuffle = if (radio) null else { { play(placement, true); onDismiss() } }) {
+                                        if (radio) offered.radio?.let { browse.radio(it, placement) }
+                                        else play(placement, false)
+                                        onDismiss()
+                                    }
                                 }
+                            }
+                            // One hint for the three; the radio's buttons take no hold, so it leaves with it.
+                            AnimatedVisibility(!radio, enter = expandVertically(motion) + fadeIn(tween(duration)),
+                                exit = shrinkVertically(motion) + fadeOut(tween(duration / 2))) {
+                                Text(translate("Hold any of these to shuffle"), style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
                             }
                         }
                         radioLabel?.let { label ->
@@ -357,7 +370,7 @@ internal fun BrowseMenuSheet(
                         onDismiss()
                     } }
                 }
-                if (offered.removeUnavailable) BrowseMenuAction("rufin-user-trash-symbolic", "Remove unavailable tracks") { model.runAction {
+                if (offered.removeUnavailable) BrowseMenuAction("rufin-list-remove-symbolic", "Remove unavailable tracks") { model.runAction {
                     browse.library?.removeUnavailableTracks(item.row.playlist!!.playlistKey)
                     onDismiss()
                 } }
@@ -371,7 +384,7 @@ internal fun BrowseMenuSheet(
                 if (offered.removeDownload) BrowseMenuAction("rufin-user-trash-symbolic", "Remove Downloads") { download(true) }
                 offered.share?.let { share -> BrowseMenuAction("rufin-share-symbolic", "Share") { sharing = share } }
                 if (offered.editMetadata) BrowseMenuAction("rufin-document-edit-symbolic", "Edit metadata", action = onMetadata)
-                onRemove?.let { BrowseMenuAction("rufin-user-trash-symbolic", "Remove", action = it) }
+                onRemove?.let { BrowseMenuAction("rufin-list-remove-symbolic", "Remove", action = it) }
                 if (playlistFolder != null) {
                     if (offered.edit) BrowseMenuAction("rufin-document-edit-symbolic", "Rename folder") { rename = true }
                     if (offered.delete) BrowseMenuAction("rufin-user-trash-symbolic", "Delete folder") { delete = true }
@@ -508,7 +521,6 @@ internal fun CompactMediaMenuHeader(identity: ByteArray?, subtitle: String, play
     AnimatedVisibility(expanded == true, enter = expandVertically(tween(if (LocalReduceMotion.current) 0 else 220)) + fadeIn(),
         exit = shrinkVertically(tween(if (LocalReduceMotion.current) 0 else 180)) + fadeOut()) { places() }
     Spacer(Modifier.height(8.dp))
-    MediaMenuDivider()
 }
 
 @Composable
@@ -539,10 +551,11 @@ internal fun MenuRating(value: UByte?, halfStars: Boolean, enabled: Boolean = tr
     val stored = ((value?.toInt() ?: 0).coerceIn(0, 10) + step - 1) / step * step
     var preview by remember(value, step) { mutableStateOf<Int?>(null) }
     var width by remember { mutableIntStateOf(1) }
-    fun ratingAt(x: Float): Int = ((x / width * 10 / step).roundToInt() * step).coerceIn(0, 10)
+    // The star, or the half of one, under the finger; left of the first star is none.
+    fun ratingAt(x: Float): Int = (ceil(x / width * 10 / step).toInt() * step).coerceIn(0, 10)
     val displayed = preview ?: stored
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        Row(Modifier.weight(1f).height(40.dp).onSizeChanged { width = it.width }
+        Row(Modifier.weight(1f).height(48.dp).onSizeChanged { width = it.width }
             .semantics {
                 contentDescription = translate("Rating")
                 progressBarRangeInfo = ProgressBarRangeInfo(displayed.toFloat(), 0f..10f, if (halfStars) 9 else 4)
@@ -552,7 +565,8 @@ internal fun MenuRating(value: UByte?, halfStars: Boolean, enabled: Boolean = tr
                     true
                 }
             }
-            .pointerInput(step, enabled) { if (enabled) detectTapGestures(onTap = { commit(ratingAt(it.x).takeIf { it > 0 }?.toUByte()) }) }
+            // A tap on the rating already shown clears it.
+            .pointerInput(step, enabled, stored) { if (enabled) detectTapGestures(onTap = { commit(ratingAt(it.x).takeIf { it > 0 && it != stored }?.toUByte()) }) }
             .pointerInput(step, enabled) {
                 if (enabled) detectHorizontalDragGestures(onDragStart = { preview = ratingAt(it.x) },
                     onHorizontalDrag = { change, _ -> preview = ratingAt(change.position.x); change.consume() },
@@ -595,20 +609,15 @@ private fun SharedTransitionScope.RadioRow(label: String, lifted: Boolean, visib
 internal fun BrowsePrimaryAction(icon: String, label: String, modifier: Modifier, shuffle: (() -> Unit)? = null,
     /** The icon takes the accent while the radio drives the button. */
     accent: Boolean = false, enabled: Boolean = true, action: () -> Unit) {
-    val duration = if (LocalReduceMotion.current) 0 else 380
-    val tint by animateColorAsState(if (accent) MaterialTheme.colorScheme.primary else LocalContentColor.current, tween(duration), label = "primaryActionTint")
-    Surface(modifier.heightIn(min = 76.dp).alpha(if (enabled) 1f else .38f)
+    val tint by animateColorAsState(if (accent) MaterialTheme.colorScheme.primary else LocalContentColor.current,
+        tween(if (LocalReduceMotion.current) 0 else 380), label = "primaryActionTint")
+    Surface(modifier.alpha(if (enabled) 1f else .38f)
         .combinedClickable(enabled = enabled, onClick = action, onLongClick = shuffle,
         onLongClickLabel = if (shuffle == null) null else translate("{action} (Shuffle)").replace("{action}", translate(label))),
         shape = RoundedCornerShape(12.dp), color = Color.Transparent) {
         Column(Modifier.padding(horizontal = 4.dp, vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
             RufinIcon(icon, null, Modifier.size(28.dp), tint, glyph = true)
             Text(translate(label), style = MaterialTheme.typography.labelMedium, maxLines = 2)
-            AnimatedVisibility(shuffle != null, enter = expandVertically(tween(duration)) + fadeIn(tween(duration)),
-                exit = shrinkVertically(tween(duration)) + fadeOut(tween(duration / 2))) {
-                Text(translate("(hold to shuffle)"), style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
-            }
         }
     }
 }

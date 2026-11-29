@@ -2,6 +2,7 @@ package app.rufin.rufin.settings
 
 import android.text.format.Formatter
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.graphics.Color
@@ -58,12 +59,12 @@ internal fun StorageSettingsPage(model: RufinConnection, preferences: Preference
     }
     LaunchedEffect(download != null) { if (download == null && summary != null) refresh() }
     SettingsPage {
-        Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = MaterialTheme.shapes.large) {
-            Row(Modifier.fillMaxWidth().padding(20.dp), verticalAlignment = Alignment.CenterVertically,
+        // The total is no row: it keeps a surface of its own.
+        Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = RoundedCornerShape(24.dp)) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                RufinIcon("rufin-drive-harddisk-symbolic", null, Modifier.size(32.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(translate("Cached data"), style = MaterialTheme.typography.labelLarge)
+                    Text(translate("Cached data"), style = MaterialTheme.typography.bodyMedium)
                     Text(summary?.totalBytes?.let { Formatter.formatFileSize(context, it.toLong()) }
                         ?: if (busy) "..." else translate("Unavailable"), style = MaterialTheme.typography.headlineMedium)
                 }
@@ -84,25 +85,19 @@ internal fun StorageSettingsPage(model: RufinConnection, preferences: Preference
         SettingsGroup {
             CacheKind.entries.forEach { kind ->
                 val usage = summary?.caches?.find { it.kind == kind }?.usage
-                ListItem(headlineContent = {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(translate(kind.title()), Modifier.alignByBaseline())
-                        if (kind != CacheKind.JAPANESE_DICTIONARY) {
-                            Text(model.sourceStatus?.takeIf { kind == downloadKind }
-                                ?: usage?.let { cacheEntryCountText(it.entries) } ?: if (busy) "..." else translate("Unavailable"),
-                                modifier = Modifier.alignByBaseline(), style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                // The cache's name over how much it holds, then its size and the button that clears it.
+                SettingsRow(translate(kind.title()), summary = if (kind == CacheKind.JAPANESE_DICTIONARY) null
+                    else model.sourceStatus?.takeIf { kind == downloadKind }
+                        ?: usage?.let { cacheEntryCountText(it.entries) } ?: if (busy) "..." else translate("Unavailable"),
+                    trailing = {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(usage?.let { Formatter.formatFileSize(context, it.bytes.toLong()) } ?: if (busy) "..." else translate("Unavailable"),
+                                style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"))
+                            IconButton({ cacheToClear = kind }, enabled = !busy && model.ready && (usage?.entries ?: 0UL) > 0UL) {
+                                RufinIcon("rufin-user-trash-symbolic", translate(kind.clearTitle()))
+                            }
                         }
-                    }
-                }, trailingContent = {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(usage?.let { Formatter.formatFileSize(context, it.bytes.toLong()) } ?: if (busy) "..." else translate("Unavailable"),
-                            style = MaterialTheme.typography.labelMedium)
-                        IconButton({ cacheToClear = kind }, enabled = !busy && model.ready && (usage?.entries ?: 0UL) > 0UL) {
-                            RufinIcon("rufin-user-trash-symbolic", translate(kind.clearTitle()))
-                        }
-                    }
-                }, colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainer))
+                    })
             }
         }
         error?.let { app.rufin.rufin.ui.ErrorNotice(it) }

@@ -12,6 +12,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -34,7 +36,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -42,7 +43,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.unit.dp
@@ -51,11 +51,14 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import app.rufin.rufin.core.translate
+import app.rufin.rufin.settings.ChoiceSheet
 import app.rufin.rufin.settings.PreferenceChoice
 import app.rufin.rufin.settings.SettingsGroup
+import app.rufin.rufin.settings.SettingsIcon
 import app.rufin.rufin.settings.SettingsRow
 import app.rufin.rufin.settings.SettingsSwitch
 import app.rufin.rufin.settings.settingsTextFieldColors
+import app.rufin.rufin.sources.hasDocumentPicker
 import app.rufin.rufin.shared.audio_processing.*
 import app.rufin.rufin.shared.playback.PlaybackOutput
 import app.rufin.rufin.shared.rufin_core.*
@@ -168,100 +171,81 @@ internal fun EqualizerSettings(player: PlayerConnection, active: Boolean) {
         if (view.saveTarget != null) operation { owner.saveEqualizerPreset(output, null) }
         else { name = displayName; nameAction = PresetNameAction.Save }
     }
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    val outputRow: @Composable () -> Unit = {
+        SettingsRow(translate("Output"), summary = remote?.name ?: routes.firstOrNull { it.selected }?.name ?: translate("This device"),
+            leading = { SettingsIcon("rufin-speaker-front-symbolic") }, modifier = Modifier.clickable { outputOpen = true })
+    }
+    SettingsGroup {
+        SettingsRow(translate("Equalizer"), trailing = { Switch(view.enabled, null, enabled = !receiverProcessing) },
+            modifier = Modifier.toggleable(view.enabled, enabled = !receiverProcessing, role = Role.Switch) { enabled ->
+                preview(EqEdit.Enabled(enabled))
+                operation {
+                    if (view.cast) owner.applyEqualizer(output)
+                    owner.commitEqualizer(output)
+                }
+            })
+    }
+    if (!receiverProcessing) {
         SettingsGroup {
-            SettingsRow(translate("Equalizer"), trailing = { Switch(view.enabled, null, enabled = !receiverProcessing) },
-                modifier = Modifier.toggleable(view.enabled, enabled = !receiverProcessing, role = Role.Switch) { enabled ->
-                    preview(EqEdit.Enabled(enabled))
-                    operation {
-                        if (view.cast) owner.applyEqualizer(output)
-                        owner.commitEqualizer(output)
-                    }
-                })
+            var picker by remember { mutableStateOf(false) }
+            SettingsRow(translate("Preset"), summary = presetDisplayName(displayName, view.modified),
+                trailing = { app.rufin.rufin.ui.RufinIcon("rufin-go-next-symbolic", null, Modifier.size(20.dp)) },
+                modifier = Modifier.clickable { picker = true })
+            if (picker) ChoiceSheet(translate("Preset"), view.presetId,
+                listOf<Pair<String?, String>>(null to translate("Custom")) + presets.map { it.id to if (it.builtin) translate(it.name) else it.name },
+                { picker = false }) { id -> operation { owner.selectEqualizerPreset(output, id) } }
+            PresetActions(
+                saveEnabled = view.modified || view.presetId == null,
+                editEnabled = !view.presetBuiltin && (view.presetId ?: view.saveTarget) != null,
+                save = ::savePreset,
+                duplicate = { name = displayName; nameAction = PresetNameAction.Duplicate },
+                rename = { name = displayName; nameAction = PresetNameAction.Rename },
+                importPreset = { openTransfer(PresetTransfer.Import) },
+                exportPreset = { openTransfer(PresetTransfer.Export) },
+                delete = { (view.presetId ?: view.saveTarget)?.let { operation { owner.deleteEqualizerPreset(it) } } },
+            )
+            outputRow()
+            SettingsRow(translate("Mode"), trailing = {
+                app.rufin.rufin.ui.SegmentedPill(listOf(false, true), editingParametric, { parametric = it }) { value, _ ->
+                    Text(translate(if (value) "Parametric" else "Graphic"), style = MaterialTheme.typography.titleSmall, maxLines = 1)
+                }
+            })
+            SettingsSwitch(translate("Use for this output"), view.assigned) { assigned -> operation { owner.assignEqualizer(output, assigned) } }
         }
-        if (!receiverProcessing) {
-            Column(Modifier.fillMaxWidth()) {
-                PresetActions(
-                    saveEnabled = view.modified || view.presetId == null,
-                    editEnabled = !view.presetBuiltin && (view.presetId ?: view.saveTarget) != null,
-                    save = ::savePreset,
-                    duplicate = { name = displayName; nameAction = PresetNameAction.Duplicate },
-                    rename = { name = displayName; nameAction = PresetNameAction.Rename },
-                    importPreset = { openTransfer(PresetTransfer.Import) },
-                    exportPreset = { openTransfer(PresetTransfer.Export) },
-                    delete = { (view.presetId ?: view.saveTarget)?.let { operation { owner.deleteEqualizerPreset(it) } } },
-                )
-                Box(Modifier.fillMaxWidth()) {
-                    var picker by remember { mutableStateOf(false) }
-                    FilledTonalButton({ picker = true }, Modifier.fillMaxWidth(), colors = equalizerButtonColors()) {
-                        Text(presetDisplayName(displayName, view.modified), Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        app.rufin.rufin.ui.RufinIcon("rufin-go-down-symbolic", null, Modifier.size(18.dp))
-                    }
-                    DropdownMenu(picker, { picker = false }, Modifier.heightIn(max = 400.dp)) {
-                        DropdownMenuItem(text = { Text(translate("Custom")) }, onClick = { picker = false; operation { owner.selectEqualizerPreset(output, null) } })
-                        presets.forEach { preset -> DropdownMenuItem(
-                            text = { Text(if (preset.builtin) translate(preset.name) else preset.name) },
-                            onClick = { picker = false; operation { owner.selectEqualizerPreset(output, preset.id) } }) }
-
-                    }
-                }
-                // The output and the graphic/parametric switch share a line; whether this output keeps
-                // the equalizer sits under them.
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilledTonalButton({ outputOpen = true }, Modifier.weight(1f), colors = equalizerButtonColors()) {
-                        app.rufin.rufin.ui.RufinIcon("rufin-speaker-front-symbolic", null, Modifier.size(18.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text(remote?.name ?: routes.firstOrNull { it.selected }?.name ?: translate("This device"),
-                            Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        app.rufin.rufin.ui.RufinIcon("rufin-go-down-symbolic", null, Modifier.size(18.dp))
-                    }
-                    EqualizerModeSwitch(editingParametric) { parametric = it }
-                }
-                // A switch, as the app's other on-off settings.
-                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
-                    .toggleable(view.assigned, role = Role.Switch) { assigned -> operation { owner.assignEqualizer(output, assigned) } }
-                    .padding(start = 4.dp, top = 2.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(translate("Use for this output"), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                    Switch(view.assigned, null)
-                }
-            }
-            EqualizerEditor(view, editingParametric, frequencies, curve, response, spectrum && !view.cast,
-                onResponse = { response = !response }, onSpectrum = { spectrum = !spectrum },
-                preview = ::preview, commit = ::commit)
-            SettingsGroup {
-                SettingsSwitch(translate("Automatic preamp"), profile.automaticPreamp) { change(EqEdit.AutomaticPreamp(it)) }
-                if (profile.automaticPreamp) SettingsRow(translate("Preamp"), trailing = {
-                    Text(if (view.sampleRate == null) "-" else "${number(view.preampDb)} dB")
-                })
-                else SettingsSliderNumber(translate("Preamp"), profile.manualPreampDb, -36.0..12.0, .1, unit = "dB", default = 0.0, marks = listOf(-36.0, -24.0, -12.0, 0.0, 12.0), origin = 0.0,
-                    preview = { preview(EqEdit.Preamp(it)) }, save = { commit() })
-                val peak = view.peakDb.maxOrNull()
-                if (!view.cast || peak != null) SettingsRow(translate(if (view.cast) "Encoding peak" else "Peak"), trailing = {
-                    Text(if (clippingUntil > 0) translate("Clipping") else peak?.let { "${number(it)} dBFS" } ?: "-",
-                        color = if (clippingUntil > 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
-                })
-            }
-        } else Text(translate("Equalizer is controlled by the receiver"))
-        if (receiverProcessing) FilledTonalButton({ outputOpen = true }, Modifier.fillMaxWidth(), colors = equalizerButtonColors()) {
-            Text(remote?.name ?: translate("This device"), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        EqualizerEditor(view, editingParametric, frequencies, curve, response, spectrum && !view.cast,
+            onResponse = { response = !response }, onSpectrum = { spectrum = !spectrum },
+            preview = ::preview, commit = ::commit)
+        SettingsGroup {
+            SettingsSwitch(translate("Automatic preamp"), profile.automaticPreamp) { change(EqEdit.AutomaticPreamp(it)) }
+            if (profile.automaticPreamp) SettingsRow(translate("Preamp"), trailing = {
+                Text(if (view.sampleRate == null) "-" else "${number(view.preampDb)} dB")
+            })
+            else SettingsSliderNumber(translate("Preamp"), profile.manualPreampDb, -36.0..12.0, .1, unit = "dB", default = 0.0, marks = listOf(-36.0, -24.0, -12.0, 0.0, 12.0), origin = 0.0,
+                preview = { preview(EqEdit.Preamp(it)) }, save = { commit() })
+            val peak = view.peakDb.maxOrNull()
+            if (!view.cast || peak != null) SettingsRow(translate(if (view.cast) "Encoding peak" else "Peak"), trailing = {
+                Text(if (clippingUntil > 0) translate("Clipping") else peak?.let { "${number(it)} dBFS" } ?: "-",
+                    color = if (clippingUntil > 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
+            })
         }
-        if (!receiverProcessing) SettingsGroup(translate("Audio effects")) {
+        SettingsGroup(translate("Audio effects")) {
             val tone = listOf(-12.0, -6.0, 0.0, 6.0, 12.0)
             SettingsSliderNumber(translate("Bass"), profile.bassDb, -12.0..12.0, .1, unit = "dB", default = 0.0, marks = tone, origin = 0.0, preview = { preview(EqEdit.Bass(it)) }, save = { commit() })
             SettingsSliderNumber(translate("Treble"), profile.trebleDb, -12.0..12.0, .1, unit = "dB", default = 0.0, marks = tone, origin = 0.0, preview = { preview(EqEdit.Treble(it)) }, save = { commit() })
             SettingsSliderNumber(translate("Balance"), view.balance, -1.0..1.0, .01, default = 0.0, marks = listOf(-1.0, -.5, 0.0, .5, 1.0), origin = 0.0, preview = { preview(EqEdit.Balance(it)) }, save = { commit() })
-            Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                EqToggle(translate("Crossfeed"), view.crossfeed, Modifier.weight(1f)) { change(EqEdit.Crossfeed(it)) }
-                EqToggle(translate("Mono"), view.mono, Modifier.weight(1f)) { change(EqEdit.Mono(it)) }
-            }
+            SettingsSwitch(translate("Crossfeed"), view.crossfeed) { change(EqEdit.Crossfeed(it)) }
+            SettingsSwitch(translate("Mono"), view.mono) { change(EqEdit.Mono(it)) }
         }
-        if (view.cast && !receiverProcessing) SettingsGroup {
+        if (view.cast) SettingsGroup {
             PreferenceChoice(translate("Encoding"), view.castFormat.name,
                 listOf(EqCastFormat.MP3.name to "MP3", EqCastFormat.FLAC.name to "FLAC")) { change(EqEdit.CastFormat(EqCastFormat.valueOf(it))) }
-            Button({ operation { owner.applyEqualizer(output) } }, enabled = view.pending || view.error != null) { Text(translate(if (view.error == null) "Apply" else "Retry")) }
+            Button({ operation { owner.applyEqualizer(output) } }, Modifier.padding(horizontal = 8.dp), enabled = view.pending || view.error != null) { Text(translate(if (view.error == null) "Apply" else "Retry")) }
         }
-        view.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+    } else {
+        Text(translate("Equalizer is controlled by the receiver"), Modifier.padding(horizontal = 8.dp))
+        SettingsGroup { outputRow() }
     }
+    view.error?.let { Text(it, Modifier.padding(horizontal = 8.dp), color = MaterialTheme.colorScheme.error) }
     if (outputOpen) PlayerOutputSheet(player) { outputOpen = false }
     if (nameAction != null) PresetNameDialog(nameAction!!.name, name, { name = it }, { nameAction = null }) {
         operation {
@@ -300,27 +284,6 @@ internal fun EqualizerSettings(player: PlayerConnection, active: Boolean) {
 @Composable
 private fun equalizerControlColor() = MaterialTheme.colorScheme.onSurface.copy(alpha = .16f)
     .compositeOver(MaterialTheme.colorScheme.surfaceContainer)
-
-/** Graphic and parametric editing: two icon choices in one box, a line between them. */
-@Composable
-private fun EqualizerModeSwitch(parametric: Boolean, select: (Boolean) -> Unit) {
-    val colors = MaterialTheme.colorScheme
-    Surface(shape = RoundedCornerShape(20.dp), color = equalizerControlColor()) {
-        Row(Modifier.height(40.dp).padding(3.dp).selectableGroup(), verticalAlignment = Alignment.CenterVertically) {
-            listOf(Triple(false, "rufin-sliders-vertical-symbolic", "Graphic"), Triple(true, "rufin-spring-graph-symbolic", "Parametric"))
-                .forEachIndexed { index, (value, icon, label) ->
-                    if (index > 0) Box(Modifier.padding(horizontal = 2.dp).width(1.dp).height(18.dp).background(colors.onSurface.copy(alpha = .2f)))
-                    val selected = parametric == value
-                    Box(Modifier.fillMaxHeight().width(44.dp).clip(RoundedCornerShape(17.dp))
-                        .background(if (selected) colors.secondaryContainer else Color.Transparent)
-                        .selectable(selected, role = Role.RadioButton) { select(value) }, contentAlignment = Alignment.Center) {
-                        app.rufin.rufin.ui.RufinIcon(icon, translate(label), Modifier.size(20.dp),
-                            if (selected) colors.onSecondaryContainer else colors.onSurfaceVariant)
-                    }
-                }
-        }
-    }
-}
 
 @Composable
 private fun equalizerButtonColors() = ButtonDefaults.filledTonalButtonColors(
@@ -435,19 +398,6 @@ private fun filterName(kind: FilterKind) = when (kind) {
     FilterKind.PEAK -> "Peak"
     FilterKind.LOW_SHELF -> "Low shelf"
     FilterKind.HIGH_SHELF -> "High shelf"
-}
-
-/** An effect that is on or off, as half of a row. */
-@Composable
-private fun EqToggle(label: String, checked: Boolean, modifier: Modifier, change: (Boolean) -> Unit) {
-    val scheme = MaterialTheme.colorScheme
-    Row(modifier.clip(RoundedCornerShape(5.dp)).background(if (checked) scheme.secondaryContainer else scheme.surfaceContainer)
-        .toggleable(checked, role = Role.Switch, onValueChange = change).heightIn(min = 56.dp).padding(horizontal = 16.dp),
-        verticalAlignment = Alignment.CenterVertically) {
-        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, color = if (checked) scheme.primary else scheme.onSurface)
-        Box(Modifier.size(12.dp).clip(androidx.compose.foundation.shape.CircleShape)
-            .background(if (checked) scheme.primary else scheme.onSurfaceVariant.copy(alpha = .35f)))
-    }
 }
 
 @Composable
@@ -653,6 +603,8 @@ internal fun PresetTransferDialog(importing: Boolean, text: String, onText: (Str
     error: String?, onError: (String?) -> Unit, filename: String, mimeType: String,
     importPreset: () -> Unit, dismiss: () -> Unit, formats: @Composable RowScope.() -> Unit = {}) {
     val context = LocalContext.current
+    // Without a document picker a preset still moves through the text and the clipboard.
+    val picker = remember(context) { context.hasDocumentPicker() }
     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
     val scope = rememberCoroutineScope()
     var documentText by rememberSaveable { mutableStateOf("") }
@@ -682,7 +634,7 @@ internal fun PresetTransferDialog(importing: Boolean, text: String, onText: (Str
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 formats()
-                if (importing) PlayerIconButton("rufin-document-open-symbolic", "Open", {
+                if (importing && picker) PlayerIconButton("rufin-document-open-symbolic", "Open", {
                     open.launch(arrayOf("application/json", "text/plain", "application/octet-stream"))
                 })
             }
@@ -693,7 +645,7 @@ internal fun PresetTransferDialog(importing: Boolean, text: String, onText: (Str
         }
     }, confirmButton = {
         if (importing) TextButton(importPreset, enabled = text.isNotBlank()) { Text(translate("Import")) }
-        else TextButton({ documentText = text; save.launch(filename) },
+        else if (picker) TextButton({ documentText = text; save.launch(filename) },
             enabled = error == null && text.isNotBlank()) { Text(translate("Save")) }
     }, dismissButton = {
         if (importing) TextButton({
@@ -731,21 +683,24 @@ internal fun SliderMarks(range: ClosedFloatingPointRange<Float>, labels: List<Fl
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+/** What can be done with the picked preset: labelled chips in a line that scrolls sideways. */
 @Composable
 internal fun PresetActions(save: () -> Unit, duplicate: () -> Unit, rename: () -> Unit,
     importPreset: () -> Unit, exportPreset: () -> Unit, delete: () -> Unit,
-    saveEnabled: Boolean = true, editEnabled: Boolean = true, modifier: Modifier = Modifier) {
-    FlowRow(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
-        verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(translate("Presets"), Modifier.align(Alignment.CenterVertically), style = MaterialTheme.typography.titleSmall)
-        FlowRow(Modifier.widthIn(max = 288.dp), horizontalArrangement = Arrangement.End) {
-            PlayerIconButton("rufin-document-save-symbolic", "Save", save, modifier = Modifier.size(48.dp), enabled = saveEnabled)
-            PlayerIconButton("rufin-edit-copy-symbolic", "Duplicate", duplicate, modifier = Modifier.size(48.dp))
-            PlayerIconButton("rufin-document-edit-symbolic", "Rename", rename, modifier = Modifier.size(48.dp), enabled = editEnabled)
-            PlayerIconButton("rufin-document-open-symbolic", "Import", importPreset, modifier = Modifier.size(48.dp))
-            PlayerIconButton("rufin-document-send-symbolic", "Export", exportPreset, modifier = Modifier.size(48.dp))
-            PlayerIconButton("rufin-user-trash-symbolic", "Delete", delete, modifier = Modifier.size(48.dp), enabled = editEnabled)
-        }
+    saveEnabled: Boolean = true, editEnabled: Boolean = true) {
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        PresetAction("rufin-document-save-symbolic", "Save", saveEnabled, save)
+        PresetAction("rufin-edit-copy-symbolic", "Duplicate", true, duplicate)
+        PresetAction("rufin-document-edit-symbolic", "Rename", editEnabled, rename)
+        PresetAction("rufin-document-open-symbolic", "Import", true, importPreset)
+        PresetAction("rufin-document-send-symbolic", "Export", true, exportPreset)
+        PresetAction("rufin-user-trash-symbolic", "Delete", editEnabled, delete)
     }
+}
+
+@Composable
+private fun PresetAction(icon: String, label: String, enabled: Boolean, act: () -> Unit) {
+    ChoiceChip(false, act, label = { Text(translate(label)) }, enabled = enabled,
+        leadingIcon = { app.rufin.rufin.ui.RufinIcon(icon, null, Modifier.size(18.dp)) })
 }

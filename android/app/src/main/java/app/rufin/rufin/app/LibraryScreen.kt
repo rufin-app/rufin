@@ -52,6 +52,10 @@ import app.rufin.rufin.more.MoreContent
 import app.rufin.rufin.settings.IntegrationPage
 import app.rufin.rufin.settings.relayPage
 import app.rufin.rufin.browse.PinsContent
+import app.rufin.rufin.browse.PinsHeading
+import app.rufin.rufin.browse.PinSelectBar
+import app.rufin.rufin.browse.PinRow
+import app.rufin.rufin.shared.library.SidebarPin
 import app.rufin.rufin.player.PlayerConnection
 import app.rufin.rufin.player.rememberPlayerConnection
 import app.rufin.rufin.player.PlayerScreen
@@ -59,6 +63,7 @@ import app.rufin.rufin.player.PlayerOutputSheet
 import app.rufin.rufin.settings.PreferencesConnection
 import app.rufin.rufin.sources.SourceSetupScreen
 import app.rufin.rufin.sources.SourceWelcome
+import app.rufin.rufin.sources.hasDocumentPicker
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import app.rufin.rufin.browse.MixSheet
@@ -119,6 +124,8 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import app.rufin.rufin.ui.pageBar
+import app.rufin.rufin.ui.pageBody
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.foundation.focusGroup
@@ -158,6 +165,9 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import app.rufin.rufin.browse.GlyphTile
@@ -166,10 +176,11 @@ import app.rufin.rufin.browse.GlyphTile
  *  that is, for the way one slides over another: a route the Library page opened is one step in. */
 private data class BrowseDestination(val root: String, val depth: Int, val location: BrowseLocation?, val library: Boolean, val level: Int)
 
-/** The bottom tabs; Library lists the configured routes, Saved the pins. */
+/** The bottom tabs; Library lists the configured routes and the pins. Actions ends the bar: it opens its
+ *  panel over whichever tab is open. */
 private enum class ShellTab(val title: String, val icon: String) {
     Home("Home", "rufin-home-symbolic"), Library("Library", "rufin-library-symbolic"),
-    Search("Search", "rufin-search-symbolic"), Saved("Saved", "rufin-bookmark-symbolic"),
+    Search("Search", "rufin-search-symbolic"),
 }
 
 /** Home has a tab of its own: the Library tab lists the other routes. */
@@ -248,6 +259,7 @@ internal fun LibraryScreen(model: RufinConnection, preferences: PreferencesConne
     val searchFocus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
+    val inputMode = androidx.compose.ui.platform.LocalInputModeManager.current
     var focusSearch by remember { mutableIntStateOf(0) }
     LaunchedEffect(focusSearch) { if (focusSearch > 0) { searchFocus.requestFocus(); keyboard?.show() } }
     var sort by rememberSaveable { mutableStateOf(false) }
@@ -263,9 +275,9 @@ internal fun LibraryScreen(model: RufinConnection, preferences: PreferencesConne
     var playlist by remember { mutableStateOf<BrowseItem?>(null) }
     var sharing by remember { mutableStateOf<Pair<BrowseItem, Share>?>(null) }
     var createPlaylist by rememberSaveable { mutableStateOf(false) }
-    var createMenu by remember { mutableStateOf(false) }
-    var selectingPins by remember { mutableStateOf(false) }
-    LaunchedEffect(browse.section) { if (browse.section != AppSection.Pins) selectingPins = false }
+    // The pins picked in Select, on the Saved page or in the Library page's section; null outside it.
+    var pinSelection by remember { mutableStateOf<Set<SidebarPin>?>(null) }
+    val panel = remember { ActionsState() }
     var createFolder by rememberSaveable { mutableStateOf(false) }
     var createSmartPlaylist by rememberSaveable { mutableStateOf(false) }
     val playlistFolder = browse.current?.route as? Route.PlaylistFolder
@@ -273,6 +285,7 @@ internal fun LibraryScreen(model: RufinConnection, preferences: PreferencesConne
     val smartPlaylistList = playlistFolder?.smart ?: (browse.current?.route is Route.SmartPlaylists)
     val select = remember { SelectMode() }
     val context = LocalContext.current
+    val picker = remember(context) { context.hasDocumentPicker() }
     val importTheme = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(preferences::importTheme) }
     val importPlaylist = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == Activity.RESULT_OK) {
@@ -301,7 +314,9 @@ internal fun LibraryScreen(model: RufinConnection, preferences: PreferencesConne
     val moreDestination = moreStack.last()
     // Search on Settings' root, as the preferences dialog's on desktop: null while it is closed.
     var settingsQuery by rememberSaveable { mutableStateOf<String?>(null) }
-    val settingsRoot = browse.section == AppSection.More && moreDestination == MoreDestination.Root
+    // On a large screen Settings' list stays beside the page opened from it, with its search.
+    var settingsPanes by remember { mutableStateOf(false) }
+    val settingsRoot = browse.section == AppSection.More && (moreDestination == MoreDestination.Root || settingsPanes)
     LaunchedEffect(settingsRoot) { if (!settingsRoot) settingsQuery = null }
     var integration by rememberSaveable { mutableStateOf<IntegrationPage?>(null) }
     val drawer = rememberDrawerState(DrawerValue.Closed)
@@ -309,6 +324,7 @@ internal fun LibraryScreen(model: RufinConnection, preferences: PreferencesConne
     // Closes once the page the drawer picked has composed, so building that page never uses up the slide.
     fun closeDrawer() { scope.launch { withFrameNanos { }; drawer.close() } }
     fun openMore(destination: MoreDestination) {
+        panel.open = false
         moreStack = generateSequence(destination) { it.parent }.toList().reversed()
         browse.section = AppSection.More
         closeDrawer()
@@ -352,15 +368,24 @@ internal fun LibraryScreen(model: RufinConnection, preferences: PreferencesConne
     val libraryRoutes = sidebarRoutes(browse).filter { !hasOwnTab(it.id) }
     var libraryOpen by rememberSaveable { mutableStateOf(false) }
     val libraryPage = tabs && libraryOpen && browse.section == AppSection.Browse && !browse.detail
+    // Select ends with the page it was opened on.
+    LaunchedEffect(browse.section, libraryPage) { pinSelection = null }
     val tab = when (browse.section) {
         AppSection.Search -> ShellTab.Search
-        AppSection.Pins -> ShellTab.Saved
+        // The Saved page opens from the Library page.
+        AppSection.Pins -> ShellTab.Library
         AppSection.More -> null
         AppSection.Browse -> if (!libraryPage && browse.rootId == "Home") ShellTab.Home else ShellTab.Library
     }
-    fun leaveInput() { keyboard?.hide(); focusManager.clearFocus(); searchExpanded = false }
+    // Clearing the focus is for a finger leaving a field: under a D-pad it would throw the focus to the first button.
+    fun leaveInput() {
+        keyboard?.hide()
+        if (inputMode.inputMode == androidx.compose.ui.input.InputMode.Touch) focusManager.clearFocus()
+        searchExpanded = false
+    }
     fun selectRoute(id: String) {
         leaveInput()
+        panel.open = false
         libraryOpen = false
         if (id == "Search") { browse.searchText = ""; browse.section = AppSection.Search }
         else { browse.chooseRoot(id); browse.section = AppSection.Browse }
@@ -370,6 +395,7 @@ internal fun LibraryScreen(model: RufinConnection, preferences: PreferencesConne
     // reference from a composition before the routes loaded.
     fun selectTab(selected: ShellTab) {
         leaveInput()
+        panel.open = false
         libraryOpen = selected == ShellTab.Library
         when (selected) {
             ShellTab.Home -> { browse.chooseRoot("Home"); browse.section = AppSection.Browse }
@@ -378,11 +404,18 @@ internal fun LibraryScreen(model: RufinConnection, preferences: PreferencesConne
             ShellTab.Search -> {
                 if (browse.section == AppSection.Search) focusSearch++ else { browse.searchText = ""; browse.section = AppSection.Search }
             }
-            ShellTab.Saved -> browse.section = AppSection.Pins
         }
     }
-    // A route under the tabs was opened from the Library page, or could have been: Back shows that page.
-    val underLibrary = tabs && browse.section == AppSection.Browse && !libraryPage && !browse.detail && browse.rootId != "Home"
+    // The Saved page: the Library page's section and the rail open it.
+    fun openSaved() {
+        leaveInput()
+        panel.open = false
+        browse.section = AppSection.Pins
+    }
+    // A route under the tabs was opened from the Library page, or could have been, and so was the Saved page:
+    // Back shows that page.
+    val underLibrary = tabs && (browse.section == AppSection.Pins ||
+        browse.section == AppSection.Browse && !libraryPage && !browse.detail && browse.rootId != "Home")
     BackHandler(drawer.isOpen || searchExpanded || browse.detail || browse.section != AppSection.Browse || browse.rootId != "Home" || libraryPage) {
         when {
             drawer.isOpen -> closeDrawer()
@@ -473,26 +506,59 @@ internal fun LibraryScreen(model: RufinConnection, preferences: PreferencesConne
     // docks the full one, and keeps the compact one once its ☰ picked it.
     val compactSidebar = width == ShellWidth.Medium || (!sidePlayer && preferences.sidebarCompact)
     BrowseGestureSettings(preferences.swipeLeft, preferences.swipeRight, browse, { playlist = it }, { item, share -> sharing = item to share }) {
+    // A D-pad or a keyboard moves into the sidebar as it opens and out of it as it closes; touch focuses nothing.
+    val drawerFocus = remember { FocusRequester() }
+    var drawerFocused by remember { mutableStateOf(false) }
+    LaunchedEffect(drawer.isOpen) {
+        if (drawer.isOpen) runCatching { drawerFocus.requestFocus() } else if (drawerFocused) focusManager.clearFocus()
+    }
+    // A page that opens under a D-pad takes it into its body: what was focused left with the page before. Focus
+    // on the rail stays there, so its tabs can be stepped through.
+    val pageBody = remember { FocusRequester() }
+    // Beside a page, the list is a body of its own: its bar leads into it, and it takes the D-pad while no page is open.
+    val listBody = remember { FocusRequester() }
+    var shellFocused by remember { mutableStateOf(false) }
+    var contentFocused by remember { mutableStateOf(false) }
+    // When the focus last left the pages: the system hands it to the first button the moment the focused
+    // row goes with its page, so a page change right after it still counts as made from the pages.
+    val contentLeft = remember { longArrayOf(0L) }
+    // The playlists' + floats where no row leads: Right from the page, with nothing further right, lands on it.
+    val createFocus = remember { FocusRequester() }
+    LaunchedEffect(browse.section, browse.rootId, browse.details.lastOrNull(), libraryPage, moreStack.size, moreDestination) {
+        val fromPages = contentFocused || android.os.SystemClock.uptimeMillis() - contentLeft[0] < 200
+        if (inputMode.inputMode != androidx.compose.ui.input.InputMode.Keyboard || shellFocused && !fromPages) return@LaunchedEffect
+        // The page's rows may still be loading: ask until something in it takes the focus.
+        repeat(40) {
+            withFrameNanos { }
+            val body = if (splitShown && browse.details.isEmpty() || settingsPanes && moreDestination == MoreDestination.Root) listBody else pageBody
+            if (runCatching { body.requestFocus() }.getOrDefault(false)) return@LaunchedEffect
+        }
+    }
     ModalNavigationDrawer(drawerContent = {
-        ModalDrawerSheet(Modifier.width(326.dp)) { Sidebar(model, browse, player, pinsPage, sidebarActions, openPage) }
+        // Closed, it sits beside the screen with its rows still in the tree: a D-pad must not walk into it.
+        ModalDrawerSheet(Modifier.width(326.dp).focusRequester(drawerFocus).onFocusChanged { drawerFocused = it.hasFocus }
+            .focusProperties { onEnter = { if (drawer.isClosed) cancelFocusChange() } }.focusGroup()) {
+            Sidebar(model, browse, player, pinsPage, sidebarActions, openPage)
+        }
     }, drawerState = drawer, gesturesEnabled = drawer.isOpen) {
-    // The Surface gives the shell its background and its text colour. Under the open player it takes no
-    // focus: a D-pad stays in the player.
+    // The Surface gives the shell its background and its text colour. Under the open player or sidebar it
+    // takes no focus: a D-pad stays in what is open.
     // It steps back as the player comes up over it.
     Surface(Modifier.fillMaxSize().graphicsLayer {
         val scale = 1f - .04f * reveal.value
         scaleX = scale
         scaleY = scale
         transformOrigin = androidx.compose.ui.graphics.TransformOrigin(.5f, .4f)
-    }.focusProperties { onEnter = { if (fullPlayer) cancelFocusChange() } }.focusGroup(),
+    }.onFocusChanged { shellFocused = it.hasFocus }.focusProperties { onEnter = { if (fullPlayer || drawer.isOpen) cancelFocusChange() } }.focusGroup(),
         color = MaterialTheme.colorScheme.background) {
     CompositionLocalProvider(LocalToolIconSize provides if (tablet) 20.dp else 24.dp) {
-    Row(Modifier.fillMaxSize()) {
+    // Under the open Actions panel the shell takes no focus either: a D-pad stays in the panel.
+    Row(Modifier.fillMaxSize().focusProperties { onEnter = { if (panel.open) cancelFocusChange() } }.focusGroup()) {
         when (width) {
-            ShellWidth.Tv -> TvRail(tab, ::selectTab, browse.section == AppSection.More) { openMore(MoreDestination.Root) }
+            ShellWidth.Tv -> TvRail(tab, ::selectTab, browse.section == AppSection.More, panel) { openMore(MoreDestination.Root) }
             ShellWidth.Medium, ShellWidth.Expanded -> if (compactSidebar) SidebarRail(browse, player, pinsPage,
                 { if (width == ShellWidth.Medium) scope.launch { drawer.open() } else preferences.changeSidebarCompact(false) }, ::selectRoute,
-                { selectTab(ShellTab.Search) }, { selectTab(ShellTab.Saved) }, sidebarActions.saved, openPage, ::openMore)
+                { selectTab(ShellTab.Search) }, ::openSaved, sidebarActions.saved, openPage, ::openMore, panel)
             else PermanentDrawerSheet(Modifier.width(if (sidePlayer) 276.dp else 300.dp).statusBarsPadding()) {
                 val withSearch = remember(sidebarActions) {
                     SidebarActions(sidebarActions.route, sidebarActions.saved, sidebarActions.more, sidebarActions.addSource) { selectTab(ShellTab.Search) }
@@ -502,11 +568,15 @@ internal fun LibraryScreen(model: RufinConnection, preferences: PreferencesConne
                         SidebarPlayer(player, opening, { fullPlayer = true }, { outputs = true })
                     } } else null,
                     // A short, wide screen keeps the sidebar that holds its player.
-                    collapse = if (sidePlayer) null else { { preferences.changeSidebarCompact(true) } })
+                    collapse = if (sidePlayer) null else { { preferences.changeSidebarCompact(true) } }, panel = panel)
             }
             ShellWidth.Phone -> {}
         }
-    BoxWithConstraints(Modifier.weight(1f).fillMaxHeight()) {
+    CompositionLocalProvider(app.rufin.rufin.ui.LocalPageBody provides pageBody) {
+    BoxWithConstraints(Modifier.weight(1f).fillMaxHeight().onFocusChanged {
+        if (contentFocused && !it.hasFocus) contentLeft[0] = android.os.SystemClock.uptimeMillis()
+        contentFocused = it.hasFocus
+    }) {
         val paneWidth = maxWidth
         // On large screens (a foldable from 640 dp, a tablet) a route that lists pages shows them as slim
         // rows on the left and the page picked from them on the right, empty until one is picked. That is
@@ -516,13 +586,22 @@ internal fun LibraryScreen(model: RufinConnection, preferences: PreferencesConne
         val rootPage = rootPages[browse.rootId]
         val split = paneWidth >= 556.dp && configuration.screenHeightDp >= 480 && browse.section == AppSection.Browse && !libraryPage &&
             rootRoute?.route?.listsPages == true && (rootPage?.options?.displaySettings ?: rootPage?.displaySettings)?.gridPicked != true
-        SideEffect { splitShown = split }
+        // Settings on a large screen keeps its list beside the page opened from it, as a route that lists
+        // pages does; the Listening overview is a page of its own.
+        val settingsSplit = paneWidth >= 556.dp && configuration.screenHeightDp >= 480 && browse.section == AppSection.More &&
+            moreDestination.section == MoreDestination.Root
+        SideEffect { splitShown = split; settingsPanes = settingsSplit }
+        val listWidth = (paneWidth * .4f).coerceIn(236.dp, 360.dp)
         CompositionLocalProvider(LocalPlayerBottomPadding provides dockHeight, LocalTinyScreen provides tiny,
             LocalSelectMode provides select) {
         // The route roots carry this bar, so it moves with its page instead of shifting the page beside it.
-        val shellBar: @Composable () -> Unit = {
-            ShellTopBar(browse, moreDestination, if (moreDestination == MoreDestination.Integration) integration?.name.orEmpty() else translate(moreDestination.title),
-                rootRoute?.title, searchExpanded, searchFocus, tabs, underLibrary, !split,
+        // In Settings it is the bar of `page`: the open one, or the list's own beside it.
+        val moreBar: @Composable (MoreDestination) -> Unit = { page ->
+            // Beside the list a page needs no way back to it, nor the sidebar's ☰.
+            val beside = settingsSplit && page != MoreDestination.Root
+            ShellTopBar(browse, page, if (page == MoreDestination.Integration) integration?.name.orEmpty() else translate(page.title),
+                rootRoute?.title, searchExpanded, searchFocus, tabs && !beside,
+                underLibrary || browse.section == AppSection.More && page != MoreDestination.Root && !(beside && moreStack.size <= 2), !split,
                 settingsQuery.takeIf { settingsRoot }, { settingsQuery = it },
                 onSettingsSearch = { if (settingsQuery != null) { settingsQuery = null; leaveInput() } else { settingsQuery = ""; focusSearch++ } },
                 onMenu = { scope.launch { drawer.open() } },
@@ -535,33 +614,18 @@ internal fun LibraryScreen(model: RufinConnection, preferences: PreferencesConne
                 onSubmit = { if (browse.section == AppSection.Search) browse.submitSearch(); leaveInput() },
                 onExpand = { searchExpanded = true }) {
                 if (width == ShellWidth.Tv && hasMedia) NowPlayingChip(player, opening) { fullPlayer = true }
-                if (browse.section == AppSection.More && moreDestination == MoreDestination.Logs) {
+                if (browse.section == AppSection.More && page == MoreDestination.Logs) {
                     PlayerIconButton("rufin-edit-copy-symbolic", "Copy", { model.copyDiagnosticLog() }, enabled = model.ready)
-                    PlayerIconButton("rufin-document-save-symbolic", "Save", onSaveLog, enabled = model.ready)
+                    if (picker) PlayerIconButton("rufin-document-save-symbolic", "Save", onSaveLog, enabled = model.ready)
                 }
-                if (browse.section == AppSection.More && moreDestination == MoreDestination.Theme) {
+                if (browse.section == AppSection.More && page == MoreDestination.Theme && picker) {
                     IconButton({ importTheme.launch(arrayOf("*/*")) }, enabled = preferences.state != null) {
                         RufinIcon("rufin-document-open-symbolic", translate("Import theme"))
                     }
                 }
-                if (browse.section == AppSection.Browse && playlistList) {
-                    Box {
-                        PlayerIconButton("rufin-list-add-symbolic", "Create", { createMenu = true })
-                        DropdownMenu(createMenu, { createMenu = false }) {
-                            DropdownMenuItem(text = { Text(translate(if (smartPlaylistList) "New Smart Playlist" else "New Playlist")) }, onClick = {
-                                createMenu = false
-                                if (smartPlaylistList) createSmartPlaylist = true else createPlaylist = true
-                            })
-                            if (playlistFolder == null) DropdownMenuItem(text = { Text(translate("New folder")) }, onClick = { createMenu = false; createFolder = true })
-                        }
-                    }
+                // What makes a playlist is the + floating over the list.
+                if (browse.section == AppSection.Browse && playlistList)
                     PlayerIconButton("rufin-selection-mode-symbolic", "Select", { select.route = (if (split) rootPage else browse.visiblePage)?.location?.route })
-                    if (!smartPlaylistList) PlayerIconButton("rufin-document-open-symbolic", "Import Playlist", {
-                        importPlaylist.launch(Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*")
-                            .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
-                            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION))
-                    })
-                }
                 // The Radio page has nothing to sort or lay out: its bar ends with Select, as Saved's, Add Station and
                 // Customize display.
                 if (browse.section == AppSection.Browse && rootRoute?.route is Route.Radio) {
@@ -572,12 +636,13 @@ internal fun LibraryScreen(model: RufinConnection, preferences: PreferencesConne
                 // Beside an opened page the bar is still its list's.
                 else if (browse.section == AppSection.Browse) PlayerIconButton("rufin-filter-symbolic", "Customize",
                     { sortPage = if (split) rootPage else browse.visiblePage; sort = true })
-                if (browse.section == AppSection.Pins) PlayerIconButton("rufin-document-edit-symbolic", "Select", { selectingPins = !selectingPins },
-                    selected = selectingPins)
+                if (browse.section == AppSection.Pins) PlayerIconButton("rufin-document-edit-symbolic", "Select",
+                    { pinSelection = if (pinSelection == null) emptySet() else null }, selected = pinSelection != null)
                 // Beside an opened page, that page's bar is the one at the window's edge.
-                if (!split) queueToggle()
+                if (!split && !(settingsSplit && page == MoreDestination.Root)) queueToggle()
             }
         }
+        val shellBar: @Composable () -> Unit = { moreBar(moreDestination) }
         // Home's bar is clear over the band at rest. Once the page moves under it, it draws the band where the
         // band stood, unchanged to the eye, so the cover never passes behind its text; past the band it fades
         // to the page's colour.
@@ -585,24 +650,33 @@ internal fun LibraryScreen(model: RufinConnection, preferences: PreferencesConne
         val overBand = homeOffset <= with(density) { 160.dp.toPx() }
         val homeBar by animateColorAsState(if (overBand) Color.Transparent else MaterialTheme.colorScheme.surface, label = "homeBar")
         Column(Modifier.fillMaxSize()) {
-            if (browse.section != AppSection.Browse) shellBar()
+            if (browse.section != AppSection.Browse && !settingsSplit) shellBar()
             val refreshState = rememberPullToRefreshState()
-            // Pull-to-refresh stays on route roots; on detail pages a pull shows the Find field.
+            // A pull is a touch gesture: a D-pad's scrolling would drag the spinner out and leave it there.
+            val touch = inputMode.inputMode == androidx.compose.ui.input.InputMode.Touch
+            // A pull rescans the source, so only Home takes one; on detail pages a pull shows the Find field.
             val canRefresh = model.ready && model.sources?.selectedSourceId != null &&
-                browse.section == AppSection.Browse && !browse.detail && !fullPlayer
+                browse.section == AppSection.Browse && browse.rootId == "Home" && !browse.detail && !fullPlayer
             Box(Modifier.weight(1f).nestedScroll(dockScroll).nestedScroll(homeScroll).pullToRefresh(isRefreshing = false, state = refreshState,
-                enabled = canRefresh && !model.sourceBusy, onRefresh = model::refresh)) {
+                enabled = canRefresh && touch && !model.sourceBusy, onRefresh = model::refresh)) {
                 // Each side of a transition shows the root it was composed for.
                 val rootContent: @Composable (String, Boolean) -> Unit = { root, shown ->
                     CompositionLocalProvider(LocalOverlayBarHeight provides if (root == "Home") barHeight else 0.dp) {
+                        Box(Modifier.fillMaxSize().pageBody(shown).onKeyEvent { event ->
+                            playlistList && event.nativeKeyEvent.action == android.view.KeyEvent.ACTION_DOWN &&
+                                event.nativeKeyEvent.keyCode == android.view.KeyEvent.KEYCODE_DPAD_RIGHT &&
+                                (focusManager.moveFocus(FocusDirection.Right) || runCatching { createFocus.requestFocus() }.getOrDefault(false))
+                        }) {
                         RootContent(model, browse, player, radio, root, rootPages, routeState, split, shown && !fullPlayer,
                             onMenu = { menu = it }, onPlaylist = { playlist = it }, onAddSource = { editSourceId = null; sources = true })
+                        }
                     }
                 }
                 if (browse.section == AppSection.Browse) {
                     val top = browse.details.lastOrNull()
                     if (split) Row(Modifier.fillMaxSize()) {
-                        Column(Modifier.width((paneWidth * .4f).coerceIn(236.dp, 360.dp)).fillMaxHeight()) {
+                        CompositionLocalProvider(app.rufin.rufin.ui.LocalPageBody provides listBody) {
+                        Column(Modifier.width(listWidth).fillMaxHeight()) {
                             shellBar()
                             // The list's filter, kept in view over it.
                             browse.optionsFor(browse.rootId).let { options ->
@@ -614,6 +688,7 @@ internal fun LibraryScreen(model: RufinConnection, preferences: PreferencesConne
                                     rootContent(browse.rootId, true)
                                 }
                             }
+                        }
                         }
                         VerticalDivider()
                         // Empty until a row is picked.
@@ -678,7 +753,10 @@ internal fun LibraryScreen(model: RufinConnection, preferences: PreferencesConne
                                 if (width == ShellWidth.Tv && hasMedia) NowPlayingChip(player, opening) { fullPlayer = true }
                                 PlayerIconButton("rufin-sliders-2-symbolic", "Customization", { openMore(MoreDestination.Customization) })
                             }
-                            LibraryRoutes(libraryRoutes, ::selectRoute) { openMore(MoreDestination.Customization) }
+                            Box(Modifier.pageBody(libraryPage)) {
+                                LibraryRoutes(libraryRoutes, ::selectRoute, { openMore(MoreDestination.Customization) }, model, browse, player,
+                                    pinsPage, pinSelection, { pinSelection = it }, ::openSaved) { menu = it }
+                            }
                         }
                         else if (location != null) DetailPane(model, browse, player, location, visible.depth, detailPages[location], detailState, barHeight,
                             !fullPlayer && browse.details.lastOrNull() === location, { menu = it }, { playlist = it }, { sortPage = it; sort = true },
@@ -692,8 +770,6 @@ internal fun LibraryScreen(model: RufinConnection, preferences: PreferencesConne
                                 Text(label("Home"), Modifier.weight(1f).padding(start = if (tabs) 2.dp else 16.dp), maxLines = 1,
                                     style = MaterialTheme.typography.titleLarge)
                                 if (width == ShellWidth.Tv && hasMedia) NowPlayingChip(player, opening) { fullPlayer = true }
-                                app.rufin.rufin.room.RoomsButton(model.room)
-                                PlayerIconButton("rufin-mix-symbolic", "Mix", { mix = true })
                                 queueToggle()
                             }
                         } else Column(Modifier.fillMaxSize()) {
@@ -704,10 +780,14 @@ internal fun LibraryScreen(model: RufinConnection, preferences: PreferencesConne
                         }
                     } }
                     }
-                } else Box(Modifier.fillMaxSize()) {
+                } else Box(Modifier.fillMaxSize().pageBody(!settingsSplit)) {
                     when (browse.section) {
                         AppSection.More -> routeState.SaveableStateProvider("section:More") {
-                            MoreContent(model, preferences, player, browse, moreDestination, { moreStack = moreStack + it },
+                            MoreContent(model, preferences, player, browse, moreDestination, { destination ->
+                                    // Beside the list, a page picked from it takes the place of the one that was open.
+                                    moreStack = if (settingsSplit && destination.parent == MoreDestination.Root)
+                                        listOf(MoreDestination.Root, destination) else moreStack + destination
+                                },
                                 integration, { page ->
                                     integration = page
                                     if (moreDestination != MoreDestination.Integration) moreStack = moreStack + MoreDestination.Integration
@@ -719,15 +799,35 @@ internal fun LibraryScreen(model: RufinConnection, preferences: PreferencesConne
                                     leaveInput()
                                     item.integration?.let { integration = it }
                                     moreStack = generateSequence(item.destination) { it.parent }.toList().reversed()
-                                })
+                                }, panes = if (settingsSplit) { { list, page ->
+                                    Row(Modifier.fillMaxSize()) {
+                                        // The list is a body of its own, as a route's is beside its page.
+                                        CompositionLocalProvider(app.rufin.rufin.ui.LocalPageBody provides listBody) {
+                                        Column(Modifier.width(listWidth.coerceAtMost(320.dp)).fillMaxHeight()) {
+                                            moreBar(MoreDestination.Root)
+                                            Box(Modifier.weight(1f).pageBody()) { list() }
+                                        }
+                                        }
+                                        VerticalDivider()
+                                        Column(Modifier.weight(1f).fillMaxHeight()) {
+                                            // Empty until a row is picked.
+                                            if (moreDestination == MoreDestination.Root) Box(Modifier.fillMaxWidth().statusBarsPadding().height(56.dp)
+                                                .padding(horizontal = 4.dp), contentAlignment = Alignment.CenterEnd) { queueToggle() }
+                                            else moreBar(moreDestination)
+                                            Box(Modifier.weight(1f).pageBody()) { page() }
+                                        }
+                                    }
+                                } } else null)
                         }
                         AppSection.Search -> SearchContent(model, preferences, browse, player, { menu = it }, { playlist = it }, {})
-                        AppSection.Pins -> routeState.SaveableStateProvider("section:Pins") { PinsContent(model, browse, player, pinsPage, selectingPins) { selectingPins = false } }
+                        AppSection.Pins -> routeState.SaveableStateProvider("section:Pins") {
+                            PinsContent(model, browse, player, pinsPage, pinSelection) { pinSelection = it }
+                        }
                         AppSection.Browse -> {}
                     }
                 }
                 // The spinner follows the pull only; the refresh's progress is the toast's.
-                if (canRefresh) PullToRefreshDefaults.Indicator(state = refreshState, isRefreshing = false,
+                if (canRefresh && touch) PullToRefreshDefaults.Indicator(state = refreshState, isRefreshing = false,
                     modifier = Modifier.align(Alignment.TopCenter).padding(top = barHeight))
             }
         }
@@ -750,8 +850,25 @@ internal fun LibraryScreen(model: RufinConnection, preferences: PreferencesConne
                     progress = total?.let { (progress.completed.toFloat() / it.toFloat()).coerceIn(0f, 1f) })
             }
         }
+        // What makes a playlist floats over the playlists' list, clear of the mini player. In Select the
+        // list's own bar acts on it.
+        androidx.compose.animation.AnimatedVisibility(browse.section == AppSection.Browse && playlistList && !libraryPage && (split || !browse.detail) && select.route == null,
+            Modifier.align(Alignment.BottomStart).width(if (split) listWidth else paneWidth).navigationBarsPadding()
+                .padding(end = 16.dp, bottom = dockHeight + 16.dp),
+            enter = fadeIn(tween(if (reduceMotion) 0 else 180)), exit = fadeOut(tween(if (reduceMotion) 0 else 180))) {
+            PlaylistCreateButton(listOfNotNull(
+                CreateAction("rufin-document-open-symbolic", "Import Playlist") {
+                    importPlaylist.launch(Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*")
+                        .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION))
+                }.takeIf { !smartPlaylistList && picker },
+                CreateAction("rufin-folder-new-symbolic", "New folder") { createFolder = true }.takeIf { playlistFolder == null },
+                CreateAction("rufin-list-add-symbolic", if (smartPlaylistList) "New Smart Playlist" else "New Playlist") {
+                    if (smartPlaylistList) createSmartPlaylist = true else createPlaylist = true
+                }), createFocus, Modifier.fillMaxWidth())
+        }
         Box(Modifier.align(Alignment.BottomCenter)) {
-            if (phone) PhoneDock(tab, docked, hasMedia, player, ::selectTab, { docked = false },
+            if (phone) PhoneDock(tab, docked, hasMedia, player, panel, ::selectTab, { docked = false },
                 { fullPlayer = true }, { outputs = true }, onReveal, onRevealEnd, opening)
             else if (width == ShellWidth.Medium && hasMedia) MiniPlayer(player, { fullPlayer = true }, { outputs = true },
                 Modifier.navigationBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = 8.dp), onReveal = onReveal, onRevealEnd = onRevealEnd,
@@ -764,6 +881,7 @@ internal fun LibraryScreen(model: RufinConnection, preferences: PreferencesConne
             }
         }
     }
+    }
     if (tablet && queuePanel) {
         VerticalDivider()
         PlayerQueue(player, Modifier.width(280.dp).fillMaxHeight().statusBarsPadding(),
@@ -771,6 +889,11 @@ internal fun LibraryScreen(model: RufinConnection, preferences: PreferencesConne
             onNavigate = { route, title, _ -> browse.section = AppSection.Browse; browse.openRoute(route, title) })
     }
     }
+    // Over the shell: from a phone's bottom bar, or beside the Actions button of a rail or of the sidebar.
+    ActionsPanel(panel, model, player, phone,
+        start = when { phone -> 0.dp; width == ShellWidth.Tv -> 80.dp; compactSidebar -> 84.dp; sidePlayer -> 276.dp; else -> 300.dp },
+        bottom = when { width == ShellWidth.Tv || compactSidebar -> 76.dp; sidePlayer -> 16.dp; else -> 104.dp },
+        onMix = { mix = true }, onSleepTimer = { sleepTimer = true }, onConnect = { openMore(MoreDestination.Connect) })
     }
     }
     }
@@ -782,12 +905,14 @@ internal fun LibraryScreen(model: RufinConnection, preferences: PreferencesConne
     if (fullPlayer || playerUp) {
         val scrim = MaterialTheme.colorScheme.scrim
         Box(Modifier.fillMaxSize().drawBehind { drawRect(scrim, alpha = .65f * reveal.value) })
-        Box(Modifier.fillMaxSize().focusRequester(playerFocus).focusGroup()) {
+        Box(Modifier.fillMaxSize().focusGroup()) {
+            CompositionLocalProvider(app.rufin.rufin.player.LocalPlayerEntryFocus provides playerFocus) {
             PlayerScreen(player, preferences, opening, onSettings = { destination -> fullPlayer = false; openMore(destination) }, onNavigate = { route, title, _ ->
                 fullPlayer = false
                 browse.section = AppSection.Browse
                 browse.openRoute(route, title)
             }, onMore = openPlayerMenu, onRadio = { fullPlayer = false; selectRoute("Radio") }, tiny = tiny, onPull = onReveal, onPullEnd = { close -> settlePlayer(!close) }) { fullPlayer = false }
+            }
         }
     }
     if (outputs) PlayerOutputSheet(player) { outputs = false }
@@ -857,7 +982,7 @@ private fun ShellTopBar(browse: BrowseConnection, more: MoreDestination, moreTit
     route: String?, searchExpanded: Boolean, searchFocus: FocusRequester,
     /** ☰ opens the sidebar where none is docked. */
     menu: Boolean,
-    /** The route opened from the Library page: ← returns to it. */
+    /** A page opened from the Library page, or a page of Settings: ← returns from it. */
     back: Boolean,
     /** The route's filter opens in the bar, unless its pane keeps a field of its own. */
     search: Boolean,
@@ -870,10 +995,9 @@ private fun ShellTopBar(browse: BrowseConnection, more: MoreDestination, moreTit
     // The bar filters its route, whichever page is open beside it.
     val options = browse.optionsFor(browse.rootId)
     val settingsRoot = browse.section == AppSection.More && more == MoreDestination.Root
-    TopAppBar(expandedHeight = 56.dp, navigationIcon = {
+    TopAppBar(modifier = Modifier.pageBar(), expandedHeight = 56.dp, navigationIcon = {
         when {
-            back || browse.section == AppSection.More && more != MoreDestination.Root ->
-                PlayerIconButton("rufin-go-previous-symbolic", "Back", onBack)
+            back -> PlayerIconButton("rufin-go-previous-symbolic", "Back", onBack)
             menu -> PlayerIconButton("rufin-open-menu-symbolic", "Open sidebar", onMenu)
         }
     }, title = {
@@ -943,40 +1067,69 @@ private fun RootContent(model: RufinConnection, browse: BrowseConnection, player
     browse.routes.firstOrNull { it.id == root }?.let { page(it, active) }
 }
 
-/** The Library tab's page: the configured routes in their order, as Home's Quick mix tiles. One opens
- *  over the page; with none configured it leads to where they are picked. */
+/** The Library tab's page: the configured routes in their order, as Home's Quick mix tiles, then the saved
+ *  entries as a section, in one block of the tiles' fill. A route opens over the page; with none configured
+ *  and nothing saved it leads to where the routes are picked. */
 @Composable
-private fun LibraryRoutes(routes: List<AndroidRouteDescriptor>, onSelect: (String) -> Unit, onRoutes: () -> Unit) {
-    if (routes.isEmpty()) {
+private fun LibraryRoutes(routes: List<AndroidRouteDescriptor>, onSelect: (String) -> Unit, onRoutes: () -> Unit,
+    model: RufinConnection, browse: BrowseConnection, player: PlayerConnection, saved: BrowsePage,
+    /** The pins picked in the section's Select; null outside it. */
+    picked: Set<SidebarPin>?, onPicked: (Set<SidebarPin>?) -> Unit,
+    onSaved: () -> Unit, onMenu: (BrowseItem) -> Unit) {
+    val rows = saved.pages.collectAsLazyPagingItems()
+    if (routes.isEmpty() && rows.itemCount == 0) {
         Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
             RufinIcon("rufin-library-symbolic", null, Modifier.size(48.dp), MaterialTheme.colorScheme.onSurfaceVariant)
             TextButton(onRoutes) { Text(translate("Library")) }
         }
         return
     }
-    // Home's Quick mix tiles, at their sizes. The page runs under the bottom bar and the system's.
+    if (picked != null) BackHandler { onPicked(null) }
+    val pins = rows.itemSnapshotList.items.mapNotNull { it.row.pin }
+    val fill = MaterialTheme.colorScheme.onSurface.copy(alpha = .05f)
+    // Home's Quick mix tiles, at their sizes; each keeps its gap under it, so the saved rows can join into
+    // one block. The page runs under the bottom bar and the system's.
     LazyVerticalGrid(GridCells.Adaptive(156.dp), Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp,
             bottom = 16.dp + LocalPlayerBottomPadding.current + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()),
-        horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        items(routes, key = { it.id }) { route -> GlyphTile(route.iconName, route.title, Modifier.fillMaxWidth(), { onSelect(route.id) }) }
+        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        items(routes, key = { it.id }) { route ->
+            GlyphTile(route.iconName, route.title, Modifier.fillMaxWidth().padding(bottom = 8.dp), { onSelect(route.id) })
+        }
+        if (rows.itemCount > 0) item(key = "saved:heading", span = { GridItemSpan(maxLineSpan) }) {
+            if (picked != null) PinSelectBar(browse, pins, picked, onPicked) else PinsHeading(onSaved) { onPicked(emptySet()) }
+        }
+        items(rows.itemCount, key = rows.itemKey { "saved:${it.row.pin}" }, span = { GridItemSpan(maxLineSpan) }) { index ->
+            val first = if (index == 0) 12.dp else 0.dp
+            val last = if (index == rows.itemCount - 1) 12.dp else 0.dp
+            Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(first, first, last, last)).background(fill)
+                .padding(top = first / 3, bottom = last / 3)) {
+                val item = rows[index]
+                if (item == null) Spacer(Modifier.height(64.dp))
+                else PinRow(model, browse, player, saved, item, index, pins, picked, onPicked, onMenu, clear = true)
+            }
+        }
     }
 }
 
-/** A TV's focus rail: the tabs, and Settings at its foot. */
+/** A TV's focus rail: the tabs, and Actions and Settings at its foot. While the Actions panel is open it
+ *  alone is marked. */
 @Composable
-private fun TvRail(tab: ShellTab?, onTab: (ShellTab) -> Unit, settings: Boolean, onSettings: () -> Unit) {
-    val entry: @Composable (String, String, Boolean, () -> Unit) -> Unit = { icon, title, picked, onClick ->
-        Surface(onClick, Modifier.size(48.dp).focusRing(CircleShape), shape = CircleShape,
+private fun TvRail(tab: ShellTab?, onTab: (ShellTab) -> Unit, settings: Boolean, panel: ActionsState, onSettings: () -> Unit) {
+    val entry: @Composable (String, Boolean, Modifier, () -> Unit, @Composable () -> Unit) -> Unit = { title, picked, modifier, onClick, icon ->
+        Surface(onClick, modifier.size(48.dp).focusRing(CircleShape).semantics { contentDescription = translate(title) }, shape = CircleShape,
             color = if (picked) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent) {
-            Box(contentAlignment = Alignment.Center) { RufinIcon(icon, translate(title), Modifier.size(24.dp)) }
+            Box(contentAlignment = Alignment.Center) { icon() }
         }
     }
     Column(Modifier.fillMaxHeight().width(80.dp).systemBarsPadding().padding(vertical = 16.dp), horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        ShellTab.entries.forEach { shown -> entry(shown.icon, shown.title, tab == shown) { onTab(shown) } }
+        ShellTab.entries.forEach { shown ->
+            entry(shown.title, tab == shown && !panel.open, Modifier, { onTab(shown) }) { RufinIcon(shown.icon, null, Modifier.size(24.dp)) }
+        }
         Spacer(Modifier.weight(1f))
-        entry("rufin-preferences-system-symbolic", "Settings", settings, onSettings)
+        entry("Actions", panel.open, Modifier.focusRequester(panel.button), { panel.open = !panel.open }) { ActionsIcon(panel.open) }
+        entry("Settings", settings && !panel.open, Modifier, onSettings) { RufinIcon("rufin-preferences-system-symbolic", null, Modifier.size(24.dp)) }
     }
 }
 
@@ -1010,7 +1163,7 @@ private fun DetailPane(model: RufinConnection, browse: BrowseConnection, player:
     DisposableEffect(location) { onDispose { if (location !in browse.details) detailState.removeState(key) } }
     Box(Modifier.fillMaxSize().nestedScroll(scroll)) {
         detailState.SaveableStateProvider(key) {
-            Surface(Modifier.fillMaxSize().padding(top = if (plain) barHeight else 0.dp)) {
+            Surface(Modifier.fillMaxSize().padding(top = if (plain) barHeight else 0.dp).pageBody(active)) {
                 CompositionLocalProvider(LocalRowSwipes provides true, LocalOverlayBarHeight provides barHeight,
                     LocalDetailBand provides bandColor, LocalFinding provides state.finding,
                     LocalOpenFind provides { state.finding = true }) {
@@ -1078,15 +1231,15 @@ private fun DetailPane(model: RufinConnection, browse: BrowseConnection, player:
 private fun OverlayBar(color: Color, inset: Boolean = true, onBand: Boolean = false, modifier: Modifier = Modifier,
     content: @Composable RowScope.() -> Unit) {
     Surface(modifier.fillMaxWidth(), color = color, contentColor = if (onBand) OnBand else MaterialTheme.colorScheme.onSurface) {
-        Row(Modifier.then(if (inset) Modifier.statusBarsPadding() else Modifier).height(56.dp).fillMaxWidth().padding(horizontal = 4.dp),
+        Row(Modifier.then(if (inset) Modifier.statusBarsPadding() else Modifier).height(56.dp).fillMaxWidth().padding(horizontal = 4.dp).pageBar(),
             verticalAlignment = Alignment.CenterVertically, content = content)
     }
 }
 
-/** The phone's bottom: the mini player over the tabs, or, scrolled down, one row of a tab circle,
- *  the mini player and a Search circle. */
+/** The phone's bottom: the mini player over the tabs and Actions, or, scrolled down, one row of a tab
+ *  circle, the mini player and a Search circle. While the Actions panel is open its button is the marked one. */
 @Composable
-private fun PhoneDock(tab: ShellTab?, docked: Boolean, hasMedia: Boolean, player: PlayerConnection,
+private fun PhoneDock(tab: ShellTab?, docked: Boolean, hasMedia: Boolean, player: PlayerConnection, panel: ActionsState,
     onTab: (ShellTab) -> Unit, onUnfold: () -> Unit, onPlayer: () -> Unit, onOutput: () -> Unit,
     onReveal: (Float) -> Unit, onRevealEnd: (Boolean) -> Unit, opening: app.rufin.rufin.player.PlayerOpening,
 ) {
@@ -1111,11 +1264,14 @@ private fun PhoneDock(tab: ShellTab?, docked: Boolean, hasMedia: Boolean, player
                 val colors = NavigationBarItemDefaults.colors(selectedIconColor = MaterialTheme.colorScheme.primary,
                     selectedTextColor = MaterialTheme.colorScheme.primary, indicatorColor = MaterialTheme.colorScheme.primaryContainer)
                 ShellTab.entries.forEach { entry ->
-                    val picked = tab == entry
+                    val picked = tab == entry && !panel.open
                     NavigationBarItem(picked, { onTab(entry) }, colors = colors,
                         icon = { RufinIcon(entry.icon, null, Modifier.size(24.dp)) },
                         label = { Text(translate(entry.title), fontWeight = if (picked) FontWeight.Bold else FontWeight.Medium) })
                 }
+                NavigationBarItem(panel.open, { panel.open = !panel.open }, modifier = Modifier.focusRequester(panel.button), colors = colors,
+                    icon = { ActionsIcon(panel.open) },
+                    label = { Text(translate("Actions"), fontWeight = if (panel.open) FontWeight.Bold else FontWeight.Medium) })
             }
         }
     }
@@ -1205,12 +1361,15 @@ private fun BrowsePageContent(model: RufinConnection, browse: BrowseConnection, 
         val select = LocalSelectMode.current
         if (select.route == location.route && location.route.let { it is Route.Playlists || it is Route.SmartPlaylists || it is Route.PlaylistFolder })
             PlaylistListSelectMode(model, browse, page, rows, player) { select.route = null }
-        if (choices.isNotEmpty()) SegmentedPill(choices.map { it.category }, options.category,
-            { options.category = it; options.sort = null; options.displaySettings = null },
+        val pick: (CollectionCategory) -> Unit = { options.category = it; options.sort = null; options.displaySettings = null }
+        // Favorites' kinds are pages side by side: tabs name them and a sideways swipe moves between them.
+        val pages = location.route is Route.Favorites
+        if (pages) CategoryTabs(choices, options.category, pick)
+        else if (choices.isNotEmpty()) SegmentedPill(choices.map { it.category }, options.category, pick,
             Modifier.padding(start = 12.dp, end = 12.dp, bottom = 4.dp), scroll = rememberScrollState()) { category, _ ->
             Text(choices.first { it.category == category }.title, style = MaterialTheme.typography.titleSmall, maxLines = 1)
         }
-        Box(Modifier.weight(1f)) {
+        Box(Modifier.weight(1f).then(if (pages) Modifier.categorySwipe(choices, options.category, pick) else Modifier)) {
             BrowseContent(rows, page.homeSections, player, location.route is Route.Home, location in browse.details, covers,
                 onOpen, onMenu, browse::favorite, onPlaylist, { if (active) onScrolled(it) }, page.scrollSections,
                 display?.size ?: DisplaySize.DEFAULT, display?.gridSpacing ?: DisplaySize.DEFAULT, { item, shuffled -> browse.play(item, shuffled = shuffled) }, page.fields,

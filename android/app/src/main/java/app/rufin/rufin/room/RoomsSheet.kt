@@ -46,15 +46,15 @@ internal fun RoomAvatar(name: String, size: Dp = 24.dp, modifier: Modifier = Mod
     }
 }
 
-/** The Home bar's Rooms button: in a room it is in the accent and counts who listens. */
+/** Ending a room stops it for everyone, so it asks first; `onEnd` runs as the room ends. */
 @Composable
-internal fun RoomsButton(rooms: RoomConnection) {
-    val listening = rooms.room?.members?.size
-    if (listening == null) PlayerIconButton("rufin-people-symbolic", "Rooms", { rooms.sheet = true })
-    else TextButton({ rooms.sheet = true }, contentPadding = PaddingValues(horizontal = 10.dp)) {
-        RufinIcon("rufin-people-symbolic", translate("Rooms"), Modifier.size(24.dp), MaterialTheme.colorScheme.primary)
-        Text(listening.toString(), Modifier.padding(start = 4.dp), fontWeight = FontWeight.SemiBold)
-    }
+internal fun EndRoomDialog(rooms: RoomConnection, onDismiss: () -> Unit, onEnd: () -> Unit = {}) {
+    AlertDialog(onDismissRequest = onDismiss,
+        title = { Text(translate("End the room?")) },
+        text = { Text(translate("Everyone stops listening together")) },
+        confirmButton = { TextButton({ onDismiss(); onEnd(); rooms.action(RoomAction.Leave) },
+            colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) { Text(translate("End room")) } },
+        dismissButton = { TextButton(onDismiss) { Text(translate("Cancel")) } })
 }
 
 /** An invite link opened the app: asks whether to join its room, and under which name. */
@@ -138,12 +138,7 @@ private fun RoomMembers(rooms: RoomConnection, room: RoomView, close: () -> Unit
     var copied by remember { mutableStateOf(false) }
     LaunchedEffect(copied) { if (copied) { delay(1500); copied = false } }
     var ending by remember { mutableStateOf(false) }
-    if (ending) AlertDialog(onDismissRequest = { ending = false },
-        title = { Text(translate("End the room?")) },
-        text = { Text(translate("Everyone stops listening together")) },
-        confirmButton = { TextButton({ ending = false; close(); rooms.action(RoomAction.Leave) },
-            colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) { Text(translate("End room")) } },
-        dismissButton = { TextButton({ ending = false }) { Text(translate("Cancel")) } })
+    if (ending) EndRoomDialog(rooms, { ending = false }, close)
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         Text(room.name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleLarge)
         Text(translate("{count} listening").replace("{count}", room.members.size.toString()),

@@ -19,6 +19,7 @@ import app.rufin.rufin.ui.RufinIcon
 import app.rufin.rufin.ui.SourceIcon
 import app.rufin.rufin.settings.SettingsPage
 import app.rufin.rufin.settings.SettingsGroup
+import app.rufin.rufin.settings.SettingsIcon
 import app.rufin.rufin.settings.SettingsRow
 import app.rufin.rufin.settings.PreferenceChoice
 import app.rufin.rufin.shared.library.ActivityExportFormat
@@ -32,6 +33,8 @@ import kotlinx.coroutines.withContext
 @Composable
 internal fun SourcesPage(model: RufinConnection, onAdd: () -> Unit, onEdit: (String) -> Unit) {
     val state = model.sources
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val picker = remember(context) { context.hasDocumentPicker() }
     var bridge by remember { mutableStateOf<SourceOwner?>(null) }
     var subtitles by remember { mutableStateOf<Map<String, String>?>(null) }
     LaunchedEffect(model.service, model.ready) {
@@ -67,10 +70,11 @@ internal fun SourcesPage(model: RufinConnection, onAdd: () -> Unit, onEdit: (Str
                 }, modifier = Modifier.semantics { this.selected = selected }.clickable { onEdit(source.id) })
         } }
             SettingsRow(translate("Add Source"),
-                leading = { RufinIcon("rufin-list-add-symbolic", null, Modifier.size(24.dp)) },
+                leading = { SettingsIcon("rufin-list-add-symbolic") },
                 trailing = { RufinIcon("rufin-go-next-symbolic", null, Modifier.size(20.dp)) }, modifier = Modifier.clickable(onClick = onAdd))
         }
-        ActivityGroup(model)
+        // Activity only exports to a document and imports from one.
+        if (picker) ActivityGroup(model)
         }
     }
 }
@@ -98,16 +102,12 @@ private fun ActivityGroup(model: RufinConnection) {
             ActivityExportFormat.LISTEN_BRAINZ to "ListenBrainz", ActivityExportFormat.JSONL to "JSONL")) { format = it }
         PreferenceChoice(translate("Source"), scope, listOf("" to translate("All")) +
             model.sources?.sources.orEmpty().map { it.id to it.name }) { scope = it }
-        SettingsRow(translate("Export your listening history in Rufin"), trailing = {
-            FilledTonalButton({ export.launch(if (format == ActivityExportFormat.JSONL) "activity.jsonl" else "activity.csv") }) {
-                Text(translate("Export"))
-            }
-        })
+        SettingsRow(translate("Export"), summary = translate("Export your listening history in Rufin"),
+            modifier = Modifier.clickable { export.launch(if (format == ActivityExportFormat.JSONL) "activity.jsonl" else "activity.csv") })
     }
     SettingsGroup(translate("Import Activity")) {
-        SettingsRow(translate("Listens from Rufin, ListenBrainz or Last.fm, or play counts from other players"), trailing = {
-            FilledTonalButton({ import.launch(arrayOf("*/*")) }) { Text(translate("Import")) }
-        })
+        SettingsRow(translate("Import"), summary = translate("Listens from Rufin, ListenBrainz or Last.fm, or play counts from other players"),
+            modifier = Modifier.clickable { import.launch(arrayOf("*/*")) })
     }
 }
 

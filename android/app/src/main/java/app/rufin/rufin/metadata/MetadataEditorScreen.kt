@@ -35,6 +35,7 @@ import app.rufin.rufin.shared.rufin_core.MetadataEditorSnapshot
 import app.rufin.rufin.shared.sources.ArtworkStorage
 import app.rufin.rufin.shared.sources.MetadataFieldKind
 import app.rufin.rufin.shared.sources.SourceMetadataException
+import app.rufin.rufin.sources.hasDocumentPicker
 import app.rufin.rufin.ui.Artwork
 import app.rufin.rufin.ui.RufinIcon
 import app.rufin.rufin.ui.DetailLinkIcon
@@ -104,7 +105,8 @@ internal fun MetadataEditorScreen(model: RufinConnection, item: MetadataItemId?,
         }
     }
     }
-    (connection.failure as? SourceMetadataException.LocalAccessRequired)?.let { failure ->
+    // Without a folder to choose or a mapping to edit, the failure's own line is all there is to show.
+    (connection.failure as? SourceMetadataException.LocalAccessRequired)?.takeIf { app.rufin.rufin.sources.offersLocalAccess(model, context, it.sourceId) }?.let { failure ->
         app.rufin.rufin.sources.LocalAccessDialog(model, failure.sourceId, failure.sourcePath,
             onDismiss = onDismiss, onSaved = { connection.reload() })
     }
@@ -290,6 +292,7 @@ private fun MetadataArtwork(connection: MetadataConnection, state: MetadataEdito
     var artist by remember(state.searchArtist) { mutableStateOf(state.searchArtist) }
     var album by remember(state.searchAlbum) { mutableStateOf(state.searchAlbum.orEmpty()) }
     val context = LocalContext.current
+    val picker = remember(context) { context.hasDocumentPicker() }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -297,7 +300,7 @@ private fun MetadataArtwork(connection: MetadataConnection, state: MetadataEdito
                 if (connection.loadingArtwork) CircularProgressIndicator()
             }
             FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilledTonalButton(import, enabled = editable) {
+                if (picker) FilledTonalButton(import, enabled = editable) {
                     RufinIcon("rufin-document-open-symbolic", null, Modifier.size(20.dp)); Spacer(Modifier.width(8.dp)); Text(translate("Import"))
                 }
                 TextButton(connection::useCurrentArtwork, enabled = editable && state.hasCurrentArtwork) { Text(translate("Use current artwork")) }

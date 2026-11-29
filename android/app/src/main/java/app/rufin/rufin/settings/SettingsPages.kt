@@ -46,7 +46,6 @@ import app.rufin.rufin.core.AndroidCastNetwork
 import app.rufin.rufin.ui.RufinIcon
 import app.rufin.rufin.player.PlayerIconButton
 import app.rufin.rufin.player.SliderMarks
-import androidx.compose.ui.text.style.TextAlign
 import app.rufin.rufin.browse.BrowseConnection
 import app.rufin.rufin.player.PlayerConnection
 import kotlin.math.abs
@@ -72,19 +71,11 @@ internal fun SettingsSwitch(title: String, checked: Boolean, summary: String? = 
 internal fun SettingsNumber(title: String, value: Double, range: ClosedFloatingPointRange<Double>, integer: Boolean = true, enabled: Boolean = true, save: (Any) -> Unit) {
     var edit by remember { mutableStateOf(false) }
     var text by remember(value) { mutableStateOf(if (integer) value.toLong().toString() else value.toString()) }
-    // A whole number steps by one from its row; its value opens the dialog for any other.
-    if (integer) SettingsRow(title, modifier = Modifier.alpha(if (enabled) 1f else .38f), trailing = {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            PlayerIconButton("rufin-list-remove-symbolic", "Decrease", { save(value.toLong() - 1) },
-                enabled = enabled && value - 1 >= range.start, iconSize = 18.dp)
-            Text(value.toLong().toString(), Modifier.widthIn(min = 36.dp).clip(MaterialTheme.shapes.small)
-                .clickable(enabled = enabled) { edit = true }.padding(horizontal = 6.dp, vertical = 8.dp),
-                textAlign = TextAlign.Center, style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"))
-            PlayerIconButton("rufin-list-add-symbolic", "Increase", { save(value.toLong() + 1) },
-                enabled = enabled && value + 1 <= range.endInclusive, iconSize = 18.dp)
-        }
+    // The row shows the number at its end, in the accent, and opens the dialog that changes it.
+    SettingsRow(title, modifier = Modifier.alpha(if (enabled) 1f else .38f).clickable(enabled = enabled) { edit = true }, trailing = {
+        Text(if (integer) value.toLong().toString() else value.toString(), color = MaterialTheme.colorScheme.primary,
+            style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"))
     })
-    else SettingsRow(title, summary = value.toString(), modifier = Modifier.clickable(enabled = enabled) { edit = true })
     if (edit) AlertDialog(onDismissRequest = { edit = false }, title = { Text(title) }, text = {
         OutlinedTextField(text, { text = it }, singleLine = true, colors = settingsTextFieldColors(),
             keyboardOptions = KeyboardOptions(keyboardType = if (integer) KeyboardType.Number else KeyboardType.Decimal))
@@ -117,29 +108,26 @@ internal fun SettingsSliderNumber(title: String, value: Double, range: ClosedFlo
     val stops = remember(marks) { marks.map { it.toFloat() } }
     val count = ((range.endInclusive - range.start) / step).roundToInt()
     val colors = MaterialTheme.colorScheme
-    Surface(Modifier.fillMaxWidth().clip(RoundedCornerShape(5.dp)).then(searchHighlight(title)), color = colors.surfaceContainer,
-        shape = RoundedCornerShape(5.dp)) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(title, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge,
-                    color = colors.onSurface.copy(alpha = if (enabled) 1f else .38f))
-                if (enabled && default != null && abs(draft - default) > step / 2)
-                    PlayerIconButton("rufin-view-refresh-symbolic", "Reset", { settle(default) }, iconSize = 18.dp)
-                Surface({ text = numberFormat.format(draft); editing = true }, enabled = enabled,
-                    color = if (enabled) colors.secondaryContainer else Color.Transparent, shape = MaterialTheme.shapes.small) {
-                    Text(displayValue, Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                        style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
-                        color = if (enabled) colors.onSecondaryContainer else colors.onSurface.copy(alpha = .38f))
-                }
+    Column(Modifier.fillMaxWidth().then(searchHighlight(title)).padding(8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(title, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge,
+                color = colors.onSurface.copy(alpha = if (enabled) 1f else .38f))
+            if (enabled && default != null && abs(draft - default) > step / 2)
+                PlayerIconButton("rufin-view-refresh-symbolic", "Reset", { settle(default) }, iconSize = 18.dp)
+            Surface({ text = numberFormat.format(draft); editing = true }, enabled = enabled,
+                color = if (enabled) colors.secondaryContainer else Color.Transparent, shape = MaterialTheme.shapes.small) {
+                Text(displayValue, Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                    style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+                    color = if (enabled) colors.onSecondaryContainer else colors.onSurface.copy(alpha = .38f))
             }
-            RufinSlider(draft.toFloat(), { draft = snap(it.toDouble()); preview(draft) },
-                Modifier.fillMaxWidth().semantics { contentDescription = title; stateDescription = displayValue },
-                enabled = enabled, valueRange = span,
-                // A fine range drags freely and snaps to its step as it goes.
-                steps = if (count > 1000) 0 else (count - 1).coerceAtLeast(0),
-                onValueChangeFinished = { save(draft) }, marks = stops, origin = origin?.toFloat())
-            if (stops.isNotEmpty()) SliderMarks(span, stops, default?.toFloat()) { if (enabled) settle(it.toDouble()) }
         }
+        RufinSlider(draft.toFloat(), { draft = snap(it.toDouble()); preview(draft) },
+            Modifier.fillMaxWidth().semantics { contentDescription = title; stateDescription = displayValue },
+            enabled = enabled, valueRange = span,
+            // A fine range drags freely and snaps to its step as it goes.
+            steps = if (count > 1000) 0 else (count - 1).coerceAtLeast(0),
+            onValueChangeFinished = { save(draft) }, marks = stops, origin = origin?.toFloat())
+        if (stops.isNotEmpty()) SliderMarks(span, stops, default?.toFloat()) { if (enabled) settle(it.toDouble()) }
     }
     val parsed = text.replace(',', '.').toDoubleOrNull()?.takeIf { it.isFinite() && it in range }
     if (editing) AlertDialog(onDismissRequest = { editing = false }, title = { Text(title) }, text = {

@@ -27,8 +27,8 @@ import app.rufin.rufin.settings.SettingsLeads
 import app.rufin.rufin.settings.SettingsPage
 import app.rufin.rufin.settings.SettingsRow
 
-/** About Rufin: the app and its version, the pages about the app itself, the project's links, and who made it
- *  and under which licence. A wide page puts the app beside the lists. */
+/** About Rufin: the app and its version, its version history, the project's links, and who made it and
+ *  under which licence. A wide page puts the app beside the lists. */
 @Composable
 internal fun AboutPage(navigate: (MoreDestination) -> Unit) {
     val facts = remember { about() }
@@ -48,10 +48,8 @@ internal fun AboutPage(navigate: (MoreDestination) -> Unit) {
     }
     val rows: @Composable ColumnScope.() -> Unit = {
         SettingsGroup {
-            listOf(MoreDestination.Overview, MoreDestination.Versions, MoreDestination.Logs).forEach { page ->
-                SettingsRow(translate(page.title), leading = { SettingsIcon(checkNotNull(page.icon)) }, trailing = { SettingsLeads() },
-                    modifier = Modifier.clickable { navigate(page) })
-            }
+            SettingsRow(translate(MoreDestination.Versions.title), leading = { SettingsIcon(checkNotNull(MoreDestination.Versions.icon)) },
+                trailing = { SettingsLeads() }, modifier = Modifier.clickable { navigate(MoreDestination.Versions) })
         }
         SettingsGroup {
             listOf(Triple(translate("Donate"), "rufin-coffee-mug-symbolic", facts.donate),
