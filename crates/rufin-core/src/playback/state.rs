@@ -1959,8 +1959,9 @@ impl Player {
     }
     /// Compares the queue with the saved one once its edits are saved: a Write that deleted or
     /// moved saved entries, which a forgotten source or a missed change did, wrote the truth.
+    /// A queue another device or a room holds is never saved, so it stays theirs.
     fn reread_membership(&mut self) {
-        if self.external.is_some() {
+        if self.external.is_some() || self.following.is_some() {
             return;
         }
         if let Some(update) = self.take_queue_persistence() {
