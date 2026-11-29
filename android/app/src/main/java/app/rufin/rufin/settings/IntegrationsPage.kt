@@ -25,6 +25,7 @@ import app.rufin.rufin.shared.metadata_lookup.ArtistImageProvider
 import app.rufin.rufin.shared.metadata_lookup.CoverProvider
 import app.rufin.rufin.shared.rufin_connect.IrohRelay
 import app.rufin.rufin.shared.rufin_core.FileIntegration
+import app.rufin.rufin.shared.rufin_core.ScrobblingAccount
 import app.rufin.rufin.shared.rufin_core.ScrobblingConnection
 import app.rufin.rufin.shared.rufin_core.ScrobblingConnectionEvent
 import app.rufin.rufin.shared.rufin_core.ScrobblingOwner
@@ -362,6 +363,7 @@ private fun LastFmPage(preferences: PreferencesConnection, player: PlayerConnect
         }
         LinkRow(preferences, translate("Create API keys"), null, LASTFM_API_CREATE_URL)
     }
+    DisconnectRow(accounts, "lastfm", ScrobblingAccount.LAST_FM, lastfm.saved)
 }
 
 @Composable
@@ -383,6 +385,7 @@ private fun ListenBrainzPage(preferences: PreferencesConnection, accounts: Scrob
     ScrobblingSwitches(accounts, listenbrainz.enabled, listenbrainz.nowPlayingEnabled) { current, enabled, nowPlaying ->
         current.copy(listenbrainz = current.listenbrainz.copy(enabled = enabled, nowPlayingEnabled = nowPlaying))
     }
+    DisconnectRow(accounts, "listenbrainz", ScrobblingAccount.LISTEN_BRAINZ, listenbrainz.saved)
 }
 
 @Composable
@@ -394,6 +397,16 @@ private fun LibreFmPage(accounts: ScrobblingAccounts, state: ScrobblingPreferenc
     ScrobblingSwitches(accounts, librefm.enabled, librefm.nowPlayingEnabled,
         translate("If the page doesn't load, then Libre.fm blocks your IP range/VPN")) { current, enabled, nowPlaying ->
         current.copy(librefm = current.librefm.copy(enabled = enabled, nowPlayingEnabled = nowPlaying))
+    }
+    DisconnectRow(accounts, "librefm", ScrobblingAccount.LIBRE_FM, librefm.saved)
+}
+
+/** Forgets a kept account, also one whose session stopped working. */
+@Composable
+private fun DisconnectRow(accounts: ScrobblingAccounts, id: String, account: ScrobblingAccount, saved: Boolean) {
+    if (saved) SettingsGroup {
+        SettingsRow(translate("Disconnect"), titleColor = MaterialTheme.colorScheme.error,
+            modifier = Modifier.clickable(enabled = accounts.working == null) { accounts.run(id) { it.disconnect(account) } })
     }
 }
 

@@ -155,6 +155,7 @@
                 <label class="pref-row"><span class="pref-label"><span>{{ localization::tr("Shared secret") }}</span></span><input type="password" autocomplete="off" id="lastfm-api-secret" /></label>
                 {% call m::link_row("https://www.last.fm/api/account/create", localization::tr("Create API keys"), "") %}{% endcall %}
               </div>
+              <div class="pref-group" data-disconnect hidden><button type="button" class="pref-row pref-action destructive">{{ localization::tr("Disconnect") }}</button></div>
             </div>
             <div class="integration-page" data-integration-page="listenbrainz" data-account="listenbrainz" hidden>
               {% call m::integration_hero("ListenBrainz", localization::tr("Not connected"), localization::tr("Connect")) %}{% endcall %}
@@ -165,12 +166,14 @@
               </div>
               <h4>{{ localization::tr("Scrobbling") }}</h4>
               <div class="pref-group">{% call m::scrobbling_switches() %}{% endcall %}</div>
+              <div class="pref-group" data-disconnect hidden><button type="button" class="pref-row pref-action destructive">{{ localization::tr("Disconnect") }}</button></div>
             </div>
             <div class="integration-page" data-integration-page="librefm" data-account="librefm" hidden>
               {% call m::integration_hero("Libre.fm", localization::tr("Not connected"), localization::tr("Connect")) %}{% endcall %}
               <h4>{{ localization::tr("Scrobbling") }}</h4>
               <p class="pref-note">{{ localization::tr("If the page doesn't load, then Libre.fm blocks your IP range/VPN") }}</p>
               <div class="pref-group">{% call m::scrobbling_switches() %}{% endcall %}</div>
+              <div class="pref-group" data-disconnect hidden><button type="button" class="pref-row pref-action destructive">{{ localization::tr("Disconnect") }}</button></div>
             </div>
             <div class="integration-page" data-integration-page="server" hidden>
               {% call m::integration_hero("", "", localization::tr("Connect")) %}{% endcall %}

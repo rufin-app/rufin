@@ -9,9 +9,9 @@ use std::sync::{Arc, Mutex};
 use std::thread;
 
 use crate::runtime::{
-    LastFmPreferences, LibreFmPreferences, ListenBrainzPreferences, ScrobblingConnection,
-    ScrobblingConnectionEvent, ScrobblingPreferences, ScrobblingServerPreferences,
-    ScrobblingServerRequest,
+    LastFmPreferences, LibreFmPreferences, ListenBrainzPreferences, ScrobblingAccount,
+    ScrobblingConnection, ScrobblingConnectionEvent, ScrobblingPreferences,
+    ScrobblingServerPreferences, ScrobblingServerRequest,
 };
 use async_channel::{Receiver, bounded};
 use library::{Change, Scope};
@@ -399,6 +399,7 @@ fn preferences(settings: &Settings, scrobbler: &Scrobbler) -> ScrobblingPreferen
             username: settings.lastfm.username.clone(),
             connected: !settings.lastfm.session_key.is_empty()
                 && !signed_out.iter().any(|account| account == settings::LASTFM),
+            saved: !settings.lastfm.session_key.is_empty(),
             now_playing_enabled: settings.lastfm.now_playing_enabled,
         },
         librefm: LibreFmPreferences {
@@ -408,6 +409,7 @@ fn preferences(settings: &Settings, scrobbler: &Scrobbler) -> ScrobblingPreferen
                 && !signed_out
                     .iter()
                     .any(|account| account == settings::LIBREFM),
+            saved: !settings.librefm.session_key.is_empty(),
             now_playing_enabled: settings.librefm.now_playing_enabled,
         },
         listenbrainz: ListenBrainzPreferences {
@@ -418,6 +420,7 @@ fn preferences(settings: &Settings, scrobbler: &Scrobbler) -> ScrobblingPreferen
                 && !signed_out
                     .iter()
                     .any(|account| account == settings::LISTENBRAINZ),
+            saved: !settings.listenbrainz.user_token.is_empty(),
             now_playing_enabled: settings.listenbrainz.now_playing_enabled,
         },
         servers: settings
@@ -549,6 +552,32 @@ impl ScrobblingOwner {
                 .ok_or("The scrobbling server was removed.")?;
             current.username = server.username;
             current.secret = server.secret;
+            Ok(())
+        })
+        .await
+    }
+
+    /// Forgets an account's session or token and its name; scrobbles still waiting for it are
+    /// dropped. Its switches and the user's own Last.fm API key stay.
+    pub async fn disconnect(
+        &self,
+        account: ScrobblingAccount,
+    ) -> Result<ScrobblingPreferences, crate::settings::SettingsError> {
+        self.edit_accounts(move |settings| {
+            match account {
+                ScrobblingAccount::LastFm => {
+                    settings.lastfm.username.clear();
+                    settings.lastfm.session_key.clear();
+                }
+                ScrobblingAccount::LibreFm => {
+                    settings.librefm.username.clear();
+                    settings.librefm.session_key.clear();
+                }
+                ScrobblingAccount::ListenBrainz => {
+                    settings.listenbrainz.username.clear();
+                    settings.listenbrainz.user_token.clear();
+                }
+            }
             Ok(())
         })
         .await

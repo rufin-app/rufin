@@ -83,6 +83,7 @@ function showStatus() {
       showAccount(hero(id), account.connected, connectionSubtitle(account.connected, account.username));
       showRow(id, accountStatus(account.connected, account.username), account.connected && account.enabled);
       showSwitches(page(id), account);
+      page(id).querySelector("[data-disconnect]").hidden = !account.saved;
     }
     showServers();
   }
@@ -426,6 +427,18 @@ function init() {
   const connectServer = () => server && run(signInServer);
   hero("server").querySelector("[data-hero-action]").addEventListener("click", connectServer);
   for (const id of ["server-token", "server-password"]) $(id).addEventListener("keydown", (event) => event.key === "Enter" && connectServer());
+  for (const account of ["lastfm", "listenbrainz", "librefm"])
+    page(account).querySelector("[data-disconnect] button").addEventListener("click", (event) => {
+      const button = event.currentTarget;
+      button.disabled = true;
+      run(async () => {
+        try {
+          await scrobblingEdit({ operation: "disconnect", account });
+        } finally {
+          button.disabled = false;
+        }
+      });
+    });
   $("server-remove").addEventListener("click", (event) => {
     const button = event.currentTarget;
     button.disabled = true;

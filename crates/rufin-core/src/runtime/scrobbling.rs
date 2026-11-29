@@ -11,6 +11,8 @@ pub struct LastFmPreferences {
     pub api_secret: String,
     pub username: String,
     pub connected: bool,
+    /// A session or token is kept, also one that stopped working: Disconnect forgets it.
+    pub saved: bool,
     pub now_playing_enabled: bool,
 }
 
@@ -22,6 +24,7 @@ impl Default for LastFmPreferences {
             api_secret: String::new(),
             username: String::new(),
             connected: false,
+            saved: false,
             now_playing_enabled: true,
         }
     }
@@ -33,6 +36,8 @@ pub struct LibreFmPreferences {
     pub enabled: bool,
     pub username: String,
     pub connected: bool,
+    /// A session or token is kept, also one that stopped working: Disconnect forgets it.
+    pub saved: bool,
     pub now_playing_enabled: bool,
 }
 
@@ -42,6 +47,7 @@ impl Default for LibreFmPreferences {
             enabled: false,
             username: String::new(),
             connected: false,
+            saved: false,
             now_playing_enabled: true,
         }
     }
@@ -54,6 +60,8 @@ pub struct ListenBrainzPreferences {
     pub username: String,
     pub user_token: String,
     pub connected: bool,
+    /// A session or token is kept, also one that stopped working: Disconnect forgets it.
+    pub saved: bool,
     pub now_playing_enabled: bool,
 }
 
@@ -64,6 +72,7 @@ impl Default for ListenBrainzPreferences {
             username: String::new(),
             user_token: String::new(),
             connected: false,
+            saved: false,
             now_playing_enabled: true,
         }
     }
@@ -106,6 +115,16 @@ pub struct ScrobblingServerRequest {
     pub url: String,
     pub username: String,
     pub secret: String,
+}
+
+/// A built-in scrobbling account, named as the web API names it.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
+#[cfg_attr(feature = "bindings", derive(uniffi::Enum))]
+pub enum ScrobblingAccount {
+    LastFm,
+    LibreFm,
+    ListenBrainz,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]

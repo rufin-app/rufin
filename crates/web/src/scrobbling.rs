@@ -2,8 +2,8 @@
 //! the same scrobbling owner.
 use super::*;
 use rufin_core::runtime::{
-    ScrobblingConnection, ScrobblingConnectionEvent, ScrobblingPreferences, ScrobblingProtocol,
-    ScrobblingServerRequest,
+    ScrobblingAccount, ScrobblingConnection, ScrobblingConnectionEvent, ScrobblingPreferences,
+    ScrobblingProtocol, ScrobblingServerRequest,
 };
 use rufin_core::scrobbling::ScrobblingCredentialEdit;
 
@@ -20,17 +20,17 @@ fn preferences_json(preferences: &ScrobblingPreferences) -> Value {
     json!({
         "lastfm": {
             "enabled": lastfm.enabled, "now_playing": lastfm.now_playing_enabled,
-            "connected": lastfm.connected, "username": lastfm.username,
+            "connected": lastfm.connected, "saved": lastfm.saved, "username": lastfm.username,
             "api_key": lastfm.api_key, "api_secret": lastfm.api_secret,
         },
         "listenbrainz": {
             "enabled": listenbrainz.enabled, "now_playing": listenbrainz.now_playing_enabled,
-            "connected": listenbrainz.connected, "username": listenbrainz.username,
+            "connected": listenbrainz.connected, "saved": listenbrainz.saved, "username": listenbrainz.username,
             "user_token": listenbrainz.user_token,
         },
         "librefm": {
             "enabled": librefm.enabled, "now_playing": librefm.now_playing_enabled,
-            "connected": librefm.connected, "username": librefm.username,
+            "connected": librefm.connected, "saved": librefm.saved, "username": librefm.username,
         },
         "servers": preferences.servers.iter().map(|server| json!({
             "id": server.id, "name": server.name, "protocol": server.protocol, "url": server.url,
@@ -94,6 +94,9 @@ enum Edit {
     },
     RemoveServer {
         id: String,
+    },
+    Disconnect {
+        account: ScrobblingAccount,
     },
 }
 
@@ -190,6 +193,7 @@ async fn write(
             .await
             .map_err(bad_request)?,
         Edit::RemoveServer { id } => owner.remove_server(id).await.map_err(bad_request)?,
+        Edit::Disconnect { account } => owner.disconnect(account).await.map_err(bad_request)?,
     };
     Ok(json_response(
         StatusCode::OK,

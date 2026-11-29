@@ -17,9 +17,9 @@ pub use events::ProductReceivers;
 pub use inputs::{RuntimeInputs, SelectedLibrary, SourceEvent, VisualizerPublication};
 pub use release_update::{ReleaseHistory, ReleaseNote, ReleaseUpdate, ReleaseUpdateHandle};
 pub use scrobbling::{
-    LastFmPreferences, LibreFmPreferences, ListenBrainzPreferences, ScrobblingConnection,
-    ScrobblingConnectionEvent, ScrobblingHandle, ScrobblingPreferences, ScrobblingProtocol,
-    ScrobblingServerPreferences, ScrobblingServerRequest,
+    LastFmPreferences, LibreFmPreferences, ListenBrainzPreferences, ScrobblingAccount,
+    ScrobblingConnection, ScrobblingConnectionEvent, ScrobblingHandle, ScrobblingPreferences,
+    ScrobblingProtocol, ScrobblingServerPreferences, ScrobblingServerRequest,
 };
 pub use source::SourceHandle;
 pub use storage::{CacheKind, CacheSummary, CacheUsage, StorageSummary};

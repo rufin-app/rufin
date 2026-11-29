@@ -10,8 +10,8 @@ use adw::prelude::*;
 use localization::{tr, tr_with};
 use rufin_core::presence::DisplayType;
 use rufin_core::runtime::{
-    ScrobblingConnection, ScrobblingConnectionEvent, ScrobblingPreferences, ScrobblingProtocol,
-    ScrobblingServerPreferences, ScrobblingServerRequest,
+    ScrobblingAccount, ScrobblingConnection, ScrobblingConnectionEvent, ScrobblingPreferences,
+    ScrobblingProtocol, ScrobblingServerPreferences, ScrobblingServerRequest,
 };
 use rufin_core::settings::{
     ApplicationPreferences, ArtistImageProvider, CoverProvider, ExternalLyricsProvider, IrohRelay,
@@ -117,7 +117,8 @@ struct Integrations {
     items: RefCell<Vec<ListItem>>,
     servers: RefCell<Vec<ServerItem>>,
     add_server_row: gtk::ListBoxRow,
-    accounts: [(&'static str, Account); 3],
+    /// The built-in accounts, with the group of their Disconnect row.
+    accounts: [(&'static str, Account, adw::PreferencesGroup); 3],
     /// Remote folder rows by connection, with the index of their kind's group.
     folders: RefCell<Vec<(sources::SourceId, usize, adw::ActionRow)>>,
     folder_groups: [(adw::PreferencesGroup, adw::ActionRow); 2],
@@ -156,6 +157,9 @@ pub(super) fn page(
         listenbrainz_connect: gtk::Button,
         librefm_account: adw::ActionRow,
         librefm_connect: gtk::Button,
+        lastfm_disconnect_group: adw::PreferencesGroup,
+        listenbrainz_disconnect_group: adw::PreferencesGroup,
+        librefm_disconnect_group: adw::PreferencesGroup,
         webdav_group: adw::PreferencesGroup,
         smb_group: adw::PreferencesGroup,
         add_webdav: adw::ActionRow,
@@ -214,9 +218,13 @@ pub(super) fn page(
         servers: RefCell::new(Vec::new()),
         add_server_row,
         accounts: [
-            ("lastfm", lastfm.clone()),
-            ("listenbrainz", listenbrainz.clone()),
-            ("librefm", librefm.clone()),
+            ("lastfm", lastfm.clone(), lastfm_disconnect_group),
+            (
+                "listenbrainz",
+                listenbrainz.clone(),
+                listenbrainz_disconnect_group,
+            ),
+            ("librefm", librefm.clone(), librefm_disconnect_group),
         ],
         folders: RefCell::new(Vec::new()),
         folder_groups: [(webdav_group, add_webdav), (smb_group, add_smb)],
@@ -460,19 +468,25 @@ impl Integrations {
         let accounts = [
             (
                 preferences.lastfm.connected,
+                preferences.lastfm.saved,
                 preferences.lastfm.username.as_str(),
             ),
             (
                 preferences.listenbrainz.connected,
+                preferences.listenbrainz.saved,
                 preferences.listenbrainz.username.as_str(),
             ),
             (
                 preferences.librefm.connected,
+                preferences.librefm.saved,
                 preferences.librefm.username.as_str(),
             ),
         ];
-        for ((id, account), (connected, username)) in self.accounts.iter().zip(accounts) {
+        for ((id, account, disconnect), (connected, saved, username)) in
+            self.accounts.iter().zip(accounts)
+        {
             account.show(connected, &connection_subtitle(connected, username));
+            disconnect.set_visible(saved);
             self.item(id).show(&account_status(connected, username));
         }
         self.sync_servers(&preferences);
@@ -756,6 +770,33 @@ impl Integrations {
         });
     }
 
+    /// Forgets the account; `forgotten` runs once it is gone.
+    fn disconnect(
+        self: &Rc<Self>,
+        row: &adw::ButtonRow,
+        account: ScrobblingAccount,
+        forgotten: impl FnOnce() + 'static,
+    ) {
+        row.set_sensitive(false);
+        let state = Rc::clone(self);
+        let row = row.downgrade();
+        gtk::glib::spawn_future_local(async move {
+            let result = state.shell.products.scrobbling.disconnect(account).await;
+            if let Some(row) = row.upgrade() {
+                row.set_sensitive(true);
+            }
+            match result {
+                Ok(_) => forgotten(),
+                Err(error) => state
+                    .shell
+                    .control_feedback
+                    .show_feedback_toast(error.to_string()),
+            }
+            let settings = state.shell.settings.current.borrow().clone();
+            state.refresh(&settings);
+        });
+    }
+
     /// Signs in to an added server again; the password row is emptied once it is used.
     fn sign_in_server(
         self: &Rc<Self>,
@@ -940,6 +981,9 @@ fn bind_scrobbling(
         listenbrainz_now_playing: adw::SwitchRow,
         librefm_enabled: adw::SwitchRow,
         librefm_now_playing: adw::SwitchRow,
+        lastfm_disconnect: adw::ButtonRow,
+        listenbrainz_disconnect: adw::ButtonRow,
+        librefm_disconnect: adw::ButtonRow,
     });
     let shell = &state.shell;
     let preferences = shell.products.scrobbling.preferences();
@@ -1067,6 +1111,33 @@ fn bind_scrobbling(
             return;
         }
         state.connect_listenbrainz(&account, token);
+    });
+
+    for (row, account) in [
+        (&lastfm_disconnect, ScrobblingAccount::LastFm),
+        (&librefm_disconnect, ScrobblingAccount::LibreFm),
+    ] {
+        let weak = Rc::downgrade(state);
+        row.connect_activated(move |row| {
+            if let Some(state) = weak.upgrade() {
+                state.disconnect(row, account, || {});
+            }
+        });
+    }
+    // The token is the account: it goes with it.
+    let weak = Rc::downgrade(state);
+    let (token, token_drafts) = (listenbrainz_token.downgrade(), drafts.clone());
+    listenbrainz_disconnect.connect_activated(move |row| {
+        let Some(state) = weak.upgrade() else {
+            return;
+        };
+        let (token, token_drafts) = (token.clone(), token_drafts.clone());
+        state.disconnect(row, ScrobblingAccount::ListenBrainz, move || {
+            token_drafts.borrow_mut().listenbrainz.user_token.clear();
+            if let Some(token) = token.upgrade() {
+                token.set_text("");
+            }
+        });
     });
 
     // Saved keys arrive after the page shows; typed ones stay.
