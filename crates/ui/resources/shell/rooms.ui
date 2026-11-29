@@ -55,7 +55,7 @@
             <child><object class="AdwEntryRow" id="name">
               <property name="title" translatable="yes">Your name</property>
               <child type="suffix"><object class="GtkButton" id="create">
-                <property name="label" translatable="yes">Create room</property>
+                <property name="label" translatable="yes">Create a room</property>
                 <property name="valign">center</property>
                 <style><class name="suggested-action"/></style>
               </object></child>

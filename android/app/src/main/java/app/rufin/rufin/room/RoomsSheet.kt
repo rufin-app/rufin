@@ -111,7 +111,7 @@ private fun RoomsStart(rooms: RoomConnection, status: RoomStatus?, onRelay: () -
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedTextField(name, { name = it.take(40) }, Modifier.weight(1f), singleLine = true,
             label = { Text(translate("Your name")) }, colors = settingsTextFieldColors())
-        Button({ rooms.action(RoomAction.Create(name)) }, enabled = rooms.ready && !rooms.pending) { Text(translate("Create room")) }
+        Button({ rooms.action(RoomAction.Create(name)) }, enabled = rooms.ready && !rooms.pending) { Text(translate("Create a room")) }
     }
     // A join under way is given up from where it was started.
     val joining = status?.joining == true
