@@ -20,21 +20,22 @@ body:
         - Interface
         - Accessibility
         - System integration
+        - Web UI and API
         - Other
     validations:
       required: true
 
   - type: dropdown
-    id: app
+    id: platform
     attributes:
-      label: App
+      label: Platform
+      description: Only if it's for some platforms, not all
       multiple: true
       options:
-        - Desktop
+        - Linux
+        - Windows
+        - macOS
         - Android
-        - Web
-    validations:
-      required: true
 
   - type: dropdown
     id: source

@@ -33,18 +33,6 @@ body:
       required: true
 
   - type: dropdown
-    id: app
-    attributes:
-      label: App
-      multiple: true
-      options:
-        - Desktop
-        - Android
-        - Web
-    validations:
-      required: true
-
-  - type: dropdown
     id: install-method
     attributes:
       label: How did you install Rufin?
@@ -53,7 +41,6 @@ body:
         - AUR
         - Nix
         - Fedora RPM
-        - Container
         - Windows
         - macOS
         - F-Droid
@@ -108,6 +95,7 @@ body:
         - Interface
         - Accessibility
         - System integration
+        - Web UI and API
         - Other
     validations:
       required: true

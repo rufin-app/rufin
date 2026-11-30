@@ -24,13 +24,14 @@ jobs:
         run: |
           # Form field | chosen option | labels
           table='
-          App|Android|platform: android
-          App|Web|platform: web
+          Platform|Linux|platform: linux
+          Platform|Windows|platform: windows
+          Platform|macOS|platform: macos
+          Platform|Android|platform: android
           How did you install Rufin?|Flatpak|platform: linux,package: flatpak
           How did you install Rufin?|AUR|platform: linux,package: aur
           How did you install Rufin?|Nix|platform: linux,package: nix
           How did you install Rufin?|Fedora RPM|platform: linux,package: rpm
-          How did you install Rufin?|Container|package: container
           How did you install Rufin?|Windows|platform: windows
           How did you install Rufin?|macOS|platform: macos
           How did you install Rufin?|F-Droid|platform: android,package: fdroid
@@ -50,6 +51,7 @@ jobs:
           Area|Interface|area: ui
           Area|Accessibility|area: accessibility
           Area|System integration|area: integration
+          Area|Web UI and API|area: web
           '
 
           # The options chosen in a form field, one per line
