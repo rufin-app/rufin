@@ -1,1 +1,8 @@
 blank_issues_enabled: false
+contact_links:
+  - name: Question
+    url: https://github.com/rufin-app/rufin/discussions/categories/q-a
+    about: Ask how something works
+  - name: Translation
+    url: https://hosted.weblate.org/projects/rufin/app/
+    about: Fix a translation on Weblate

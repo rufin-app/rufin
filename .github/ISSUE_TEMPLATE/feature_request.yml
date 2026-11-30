@@ -1,47 +1,63 @@
 name: Feature request
-description: Suggest a new feature or improvement for Rufin.
-title: "[Feature]: "
+description: Suggest something new, or a change to how Rufin looks or works
+type: Feature
 body:
   - type: checkboxes
-    id: duplicate-check
+    id: checks
     attributes:
-      label: Duplicate check
+      label: Before you start
       options:
-        - label: I have already searched through open/closed issues
+        - label: I searched open and closed issues
           required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Playback
+        - Library and metadata
+        - Interface
+        - Accessibility
+        - System integration
+        - Other
+    validations:
+      required: true
+
+  - type: dropdown
+    id: app
+    attributes:
+      label: App
+      multiple: true
+      options:
+        - Desktop
+        - Android
+        - Web
+    validations:
+      required: true
 
   - type: dropdown
     id: source
     attributes:
       label: Source
+      description: If it's about a specific source
+      multiple: true
       options:
-        - Local
+        - Local files
         - Jellyfin
-        - Navidrome
-        - OpenSubsonic
         - Emby
         - Plex
+        - Navidrome
+        - Other Subsonic server
         - WebDAV
-        - Samba
-        - Unrelated
-    validations:
-      required: true
-
-  - type: dropdown
-    id: platform
-    attributes:
-      label: Platform
-      options:
-        - Desktop
-        - Android
-        - Unrelated
-    validations:
-      required: true
+        - SMB
+        - Internet radio
+        - Rufin Connect/Rooms
 
   - type: textarea
     id: feature
     attributes:
-      label: Please describe the feature
-      description: Explain the requested behavior and what a good implementation should be like. Is this implemented in other apps?
+      label: What would you like?
+      description: What Rufin should do and why. If another app already does it, say which.
     validations:
       required: true
