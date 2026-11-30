@@ -6,6 +6,9 @@ contact_links:
   - name: Question
     url: https://github.com/rufin-app/rufin/discussions/categories/q-a
     about: Ask how something works
+  - name: Matrix
+    url: https://matrix.to/#/#rufin:rufin.app
+    about: Chat with the community
   - name: Translation
     url: https://hosted.weblate.org/projects/rufin/app/
     about: Fix a translation on Weblate
