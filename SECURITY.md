@@ -16,11 +16,15 @@ Rufin stores server tokens and service credentials on system keyring if possible
 
 ## Rufin Connect
 
-Rufin Connect syncs a profile between your own devices. Devices talk to each other directly over QUIC with TLS 1.3, preferring post-quantum key exchange, and each one is identified by its own key, kept in the default secret storage (keyring by default). 
+Rufin Connect syncs a profile between your own devices and hosts listen-together rooms. Devices talk to each other directly over QUIC with TLS 1.3, preferring post-quantum key exchange, and each one is identified by its own key, kept in the default secret storage (keyring by default).
 
 Server and scrobbling credentials belong to a profile key before they leave a device, and a sync folder only holds data encrypted to that key. Paired devices can read them, as with any synced setting.
 
-The Iroh relay is off by default. Connect uses the relay selected in settings and exchanges addresses with the other device. The relay sees each connected device's IP address and forwards encrypted packets. Selecting the built-in relay allows control messages through it and keeps media transfers on direct connections. Development builds use n0’s public relays for that option. Selecting a custom relay also allows media through that relay. Connect shares custom addresses with paired devices. The built-in relay opt-in stays on the device.
+Nearby discovery shows a device's name to Rufin devices on the same network. Pairing still needs confirmation on both devices.
+
+The Iroh relay is off by default, and the choice syncs with the profile. A relay sees each connected device's IP address and forwards encrypted packets. Public relays carry only control messages; a custom relay also carries media.
+
+Anyone with a room invite can join while the room is open. An invite reveals nothing about your devices, and a room shares its queue and playback position, never audio.
 
 ## External Requests
 
