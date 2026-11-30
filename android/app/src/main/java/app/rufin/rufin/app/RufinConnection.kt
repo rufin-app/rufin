@@ -68,6 +68,25 @@ class RufinConnection(application: Application) : AndroidViewModel(application) 
     private val feed = MutableSharedFlow<Changed>(extraBufferCapacity = 64)
     /** Committed library changes; each page asks its query whether one touches it. */
     internal val changes = feed.asSharedFlow()
+    internal var overviewExportName by mutableStateOf<String?>(null)
+        private set
+    private var overviewExportBytes: ByteArray? = null
+    internal fun prepareOverviewExport(bytes: ByteArray, name: String) {
+        overviewExportBytes = bytes
+        overviewExportName = name
+    }
+    internal fun overviewExportLaunched() { overviewExportName = null }
+    internal fun saveOverview(uri: Uri?) {
+        val bytes = overviewExportBytes
+        overviewExportBytes = null
+        if (uri == null || bytes == null) return
+        runAction {
+            withContext(Dispatchers.IO) {
+                getApplication<Application>().contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
+                    ?: error(translate("This isn't available"))
+            }
+        }
+    }
     internal val browse: BrowseConnection
     internal val more: MoreConnection
     internal val connect: ConnectConnection
@@ -275,8 +294,6 @@ class RufinConnection(application: Application) : AndroidViewModel(application) 
         connectedService().openUris(uris.map(Uri::toString))
     }
 
-    fun playFromSearch(query: String) = runAction { connectedService().playFromSearch(query) }
-
     fun addFolder(uri: Uri, flags: Int) = runAction {
         retainGrant(uri, flags)
         connectedService().addFolder(uri.toString())
@@ -298,7 +315,7 @@ class RufinConnection(application: Application) : AndroidViewModel(application) 
     }
 
     fun requestLocalNetwork() = runAction { connectedService().requestLocalNetwork() }
-    internal fun openOverview(mediaUri: String, title: String, kind: String, period: String, preview: Boolean = false) = runAction {
+    internal fun openOverview(mediaUri: String, title: String, kind: String, period: String) = runAction {
         val library = browse.library ?: return@runAction
         val route = when (kind) {
             "album" -> Route.AlbumDetail(mediaUri)
@@ -309,7 +326,7 @@ class RufinConnection(application: Application) : AndroidViewModel(application) 
             sourceIdForUri(mediaUri)?.takeIf { it != sources?.selectedSourceId }?.let { sourceOwner?.selectSource(it) }
             browse.openRoute(route, title)
         } else connectedService().playRequest {
-            library.playUri(mediaUri, translate("Listening overview"), preview)
+            library.playUri(mediaUri, translate("Listening overview"))
         }
     }
 
