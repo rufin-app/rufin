@@ -595,13 +595,8 @@ headerbar.shared-topbar {
 }
 
 headerbar.shared-topbar > windowhandle > box {
-  padding-left: 14px;
-  padding-right: 14px;
-}
-
-headerbar.shared-topbar.narrow > windowhandle > box {
-  padding-left: 6px;
-  padding-right: 6px;
+  padding-left: 8px;
+  padding-right: 8px;
 }
 
 headerbar.shared-topbar.settling button {
@@ -2477,11 +2472,11 @@ popover.player-slider-preview label {
 }
 
 scale.volume-slider:dir(ltr) {
-  padding-right: 8px;
+  padding-right: 4px;
 }
 
 scale.volume-slider:dir(rtl) {
-  padding-left: 8px;
+  padding-left: 4px;
 }
 
 .volume-slider-slot:dir(rtl) {

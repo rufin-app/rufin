@@ -579,7 +579,7 @@ dialog > #toast { position: fixed; }
 #volume {
   appearance: none;
   height: 31px;
-  padding: 12px;
+  padding: 12px 0 12px 12px;
   margin: 0 0 0 -5px;
   border: 0;
   background: transparent;

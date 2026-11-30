@@ -292,14 +292,14 @@
   align-items: center;
   gap: 8px;
   min-width: 0;
-  padding-left: 6px;
-  height: 60px;
+  padding-left: 4px;
+  height: 64px;
 }
 
 .player-track > .cover {
-  width: 60px;
-  height: 60px;
-  flex: 0 0 60px;
+  width: 64px;
+  height: 64px;
+  flex: 0 0 64px;
 }
 
 .player-track > div:last-child {
@@ -410,7 +410,7 @@
   align-items: center;
   gap: 2px;
   min-width: 0;
-  padding-right: 6px;
+  padding-right: 4px;
 }
 
 .player-actions .icon-button {

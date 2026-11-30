@@ -423,6 +423,8 @@ nav .icon {
 #app[data-left="compact"] #navigation {
   padding: 8px 4px;
   align-items: stretch;
+  /* A scrollbar that takes room takes it on both sides, so the rail stays centred on the bar's cover. */
+  scrollbar-gutter: stable both-edges;
 }
 #app[data-left="compact"] nav :is(button, a) {
   flex-direction: column;
@@ -454,6 +456,12 @@ nav .icon {
 }
 #app[data-left="compact"] .pin-row .pin-open {
   justify-content: center;
+  padding: 4px 0;
+}
+#app[data-left="compact"] .pin-row .pin-cover {
+  width: min(56px, 100%);
+  height: auto;
+  aspect-ratio: 1;
 }
 #app[data-left="compact"] #pin-new {
   justify-content: center;
