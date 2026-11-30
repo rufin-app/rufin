@@ -26,7 +26,7 @@
         </child>
         <child>
           <object class="AdwActionRow" id="page_size_row">
-            <property name="title" translatable="yes">Size</property>
+            <property name="title" translatable="yes">Content size</property>
             <child type="suffix">
               <object class="AdwToggleGroup" id="page_size">
                 <property name="valign">center</property>

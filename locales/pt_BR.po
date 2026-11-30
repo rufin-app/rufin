@@ -18,339 +18,6 @@ msgstr ""
 "Plural-Forms: nplurals=2; plural=n > 1;\n"
 "X-Generator: Weblate 2026.12.dev0\n"
 
-msgid ""
-"A Japanese dictionary is downloaded for furigana and romaji readings. This "
-"setting also increases resource usage."
-msgstr ""
-"Um dicionário japonês é baixado para as leituras de furigana e romaji. Esta "
-"configuração também aumenta o uso de recursos."
-
-msgid ""
-"A relay helps your devices and rooms reach each other when they cannot "
-"connect directly."
-msgstr ""
-
-msgid ""
-"A relay locked with a token takes it at the end of its address: ?token=..."
-msgstr ""
-
-msgid ""
-"Albums and artists are grouped again from your files' tags, which can take a "
-"while in a large library."
-msgstr ""
-
-msgid ""
-"Approving gives this device access to your profile and saved source logins."
-msgstr ""
-"Aprovar concede a este dispositivo acesso ao seu perfil e logins de fontes "
-"salvas."
-
-msgid ""
-"Backup file may contain sensitive information. Do you want to set a password?"
-msgstr ""
-"O arquivo de backup pode conter informações confidenciais. Deseja definir "
-"uma senha?"
-
-msgid ""
-"Backup restored with {entries} skipped playlist entries and {listens} "
-"skipped listens."
-msgstr ""
-"Backup restaurado com {entries} entradas de playlist ignoradas e {listens} "
-"reproduções ignoradas."
-
-msgid ""
-"Connecting an existing profile will remove all data in this device, do you "
-"really want to continue?"
-msgstr ""
-"Conectar um perfil existente removerá todos os dados deste dispositivo, tem "
-"certeza de que deseja continuar?"
-
-msgid ""
-"Devices using Rufin Connect are no longer compatible. Please update Rufin."
-msgstr ""
-"Dispositivos que usam o Rufin Connect não são mais compatíveis. Atualize o "
-"Rufin."
-
-msgid ""
-"Do you want to cache all lyrics automatically? You can also enable this from "
-"Preferences -> Storage"
-msgstr ""
-"Deseja colocar em cache todas as letras automaticamente? Você também pode "
-"habilitar isso em Preferências -> Armazenamento"
-
-msgid ""
-"Downloads from this source will be removed, and automatic rules will be "
-"turned off"
-msgstr ""
-"Os downloads desta fonte serão removidos e as regras automáticas serão "
-"desativadas"
-
-msgid ""
-"Files without an album artist tag form one album per folder instead of one "
-"per artist"
-msgstr ""
-"Arquivos sem a tag de artista do álbum são agrupados em um único álbum por "
-"pasta, em vez de um por artista"
-
-msgid ""
-"GNU FM, Maloja and other Last.fm-style servers. On Maloja, the password is "
-"an API key."
-msgstr ""
-"GNU FM, Maloja e outros servidores no estilo Last.fm. No Maloja, a senha é "
-"uma chave de API."
-
-msgid ""
-"If Discord is not installed as a flatpak, you need to give socket access to "
-"Rufin. If it is installed as a flatpak, this is not needed."
-msgstr ""
-"Se o Discord não estiver instalado como um flatpak, você precisará dar "
-"acesso de soquete ao Rufin. Se estiver instalado como um flatpak, isso não é "
-"necessário."
-
-msgid ""
-"List shared folders on this server using the entered credentials or guest "
-"access"
-msgstr ""
-"Listar pastas compartilhadas neste servidor usando as credenciais inseridas "
-"ou acesso de convidado"
-
-msgid ""
-"Listens from Rufin, ListenBrainz or Last.fm, or play counts from other "
-"players"
-msgstr ""
-"Reproduções do Rufin, ListenBrainz ou Last.fm, ou contagens de reprodução de "
-"outros reprodutores"
-
-msgid ""
-"Logs have secrets and absolute folder paths redacted, but you may still want "
-"to review the logs before sharing them"
-msgstr ""
-"Os registros contêm segredos e caminhos absolutos de pastas ocultados, mas "
-"você ainda pode querer revisar os registros antes de compartilhá-los"
-
-msgid ""
-"Music never passes through a public relay. A relay of your own may carry it."
-msgstr ""
-
-msgid "No results ¯\\_(°╭╮°)_/¯"
-msgstr "Nenhum resultado ¯\\_(°╭╮°)_/¯"
-
-msgid ""
-"No secret service found. Rufin will use a file to store its credentials. "
-"Cancelling will not save credentials at all."
-msgstr ""
-"Nenhum serviço secreto encontrado. O Rufin usará um arquivo para armazenar "
-"suas credenciais. Cancelar não salvará as credenciais."
-
-#, python-brace-format
-msgid ""
-"No secret service found. You might have a secret service but the portal can "
-"be broken, you can check {link_start}this issue{link_end} to fix it, "
-"otherwise Rufin will use a file to store its credentials. Cancelling will "
-"not save credentials at all."
-msgstr ""
-"Nenhum serviço secreto encontrado. Você pode ter um serviço secreto, mas o "
-"portal pode estar corrompido, você pode verificar {link_start}este "
-"problema{link_end} para corrigi-lo, caso contrário, o Rufin usará um arquivo "
-"para armazenar suas credenciais. Cancelar não salvará as credenciais."
-
-msgid ""
-"Only downloads from this rule will be deleted. Shared and manual downloads "
-"stay"
-msgstr ""
-"Apenas os downloads desta regra serão excluídos. Os downloads compartilhados "
-"e manuais permanecem"
-
-msgid ""
-"Only imports the tracks as a playlist, does not watch the folder for changes."
-msgstr ""
-"Importa as faixas apenas como uma playlist, sem monitorar alterações na "
-"pasta."
-
-msgid ""
-"Open Rufin Connect on another device, connect via Join button or by copying "
-"invitation code"
-msgstr ""
-"Abra o Rufin Connect em outro dispositivo, conecte-se pelo botão Entrar ou "
-"copiando o código de convite"
-
-msgid ""
-"Relative paths start at the music folder or source URL. Local paths can also "
-"be absolute."
-msgstr ""
-"Os caminhos relativos começam na pasta de músicas ou URL da fonte. Os "
-"caminhos locais também podem ser absolutos."
-
-msgid ""
-"Remove all Rufin data and settings except saved connections and credentials? "
-"Rufin will restart after clearing the data."
-msgstr ""
-"Remover todos os dados e configurações do Rufin, exceto conexões e "
-"credenciais salvas? O Rufin será reiniciado após limpar os dados."
-
-msgid ""
-"Remove all Rufin data, settings and saved logins? Rufin will restart after "
-"clearing the data."
-msgstr ""
-"Remover todos os dados, configurações e logins salvos do Rufin? O Rufin será "
-"reiniciado após limpar os dados."
-
-msgid ""
-"Remove everything Rufin keeps about Local, including its favorites, ratings "
-"and lyrics? Your music files will not be deleted."
-msgstr ""
-"Deseja remover tudo o que o Rufin armazena sobre a seção Local, incluindo "
-"favoritos, avaliações e letras? Seus arquivos de música não serão apagados."
-
-msgid ""
-"Remove everything Rufin keeps about {name}, including its favorites, ratings "
-"and lyrics?"
-msgstr ""
-"Deseja remover tudo o que o Rufin armazena sobre {name}, incluindo "
-"favoritos, avaliações e letras?"
-
-msgid ""
-"Replace the selected contents and remove these configured sources?\n"
-"{sources}\n"
-"Their retained user state and saved logins will remain unless selected."
-msgstr ""
-"Substituir os conteúdos selecionados e remover estas fontes configuradas?\n"
-"{sources}\n"
-"O estado de usuário retido e os logins salvos permanecerão, a menos que "
-"sejam selecionados."
-
-msgid ""
-"Replace the selected contents with this backup? Local folder permissions may "
-"need to be selected again."
-msgstr ""
-"Substituir os conteúdos selecionados por este backup? As permissões da pasta "
-"local podem precisar ser selecionadas novamente."
-
-msgid ""
-"Route server media through this device instead of sharing provider URLs with "
-"the renderer"
-msgstr ""
-"Rotear a mídia do servidor através deste dispositivo em vez de compartilhar "
-"as URLs do provedor com o renderizador"
-
-msgid ""
-"Rufin asks these services about the music you play. All of this can be "
-"changed later in Preferences."
-msgstr ""
-"O Rufin consulta estes serviços para obter informações sobre as músicas que "
-"você reproduz. Você pode alterar isso depois nas Preferências."
-
-msgid ""
-"Rufin asks these services about the music you play. All of this can be "
-"changed later in Settings."
-msgstr ""
-"O Rufin consulta estes serviços sobre as músicas que você reproduz. Você "
-"pode alterar isso depois nas Configurações."
-
-msgid ""
-"Rufin will calculate the missing EBU R128 metadata for the whole library. "
-"This can use significant CPU, battery, and network bandwidth for a long time."
-msgstr ""
-"O Rufin calculará os metadados EBU R128 ausentes para toda a biblioteca. "
-"Isso pode usar uma quantidade significativa de CPU, bateria e largura de "
-"banda de rede por um longo período."
-
-msgid ""
-"Run by the Iroh project. They see who connects to whom, never what is sent."
-msgstr ""
-
-msgid ""
-"Some changes were saved. Close this editor and reopen it to review the "
-"result."
-msgstr ""
-"Algumas alterações foram salvas. Feche este editor e abra-o novamente para "
-"revisar o resultado."
-
-msgid ""
-"Temporary library storage is in use. Changes may be lost when Rufin closes."
-msgstr ""
-"O armazenamento temporário da biblioteca está em uso. As alterações podem "
-"ser perdidas quando o Rufin for fechado."
-
-msgid ""
-"Thank you for trying out Rufin! If you have problems or suggestions, please "
-"open an issue in Github."
-msgstr ""
-"Obrigado por experimentar o Rufin! Se tiver problemas ou sugestões, abra um "
-"problema no Github."
-
-msgid ""
-"This is a fallback artwork Rufin uses, do you want to set this as the item "
-"artwork?"
-msgstr ""
-"Esta é uma capa alternativa que o Rufin usa, deseja definir esta como a capa "
-"do item?"
-
-msgid ""
-"This is not supported natively by this source, but Rufin can show partial "
-"stars and then round them up for the source"
-msgstr ""
-"Isso não é suportado nativamente por esta fonte, mas o Rufin pode mostrar "
-"estrelas parciais e arredondá-las para cima para a fonte"
-
-msgid ""
-"This is owned by Rufin. It can include entries from all configured sources "
-"but it is not synced to remotes."
-msgstr ""
-"Isto pertence ao Rufin. Pode incluir entradas de todas as fontes "
-"configuradas, mas não é sincronizado com remotos."
-
-msgid ""
-"This will log you out and clear your secrets including API ones. Your app "
-"cache is not touched."
-msgstr ""
-"Isso desconectará você e limpará seus segredos, incluindo os de API. O cache "
-"do seu aplicativo não é afetado."
-
-msgid ""
-"This will overwrite your lyrics file with what Rufin fetched, it may be a "
-"better experience to use a dedicated program or plugin to fetch lyrics "
-"instead."
-msgstr ""
-"Isso substituirá o arquivo de letras pelo que o Rufin obteve; pode ser uma "
-"experiência melhor usar um programa ou plugin dedicado para buscar letras."
-
-msgid ""
-"This will write the stored ratings to your files, and also modify them every "
-"time you change a rating."
-msgstr ""
-"Isso salvará as avaliações armazenadas nos seus arquivos e também os "
-"modificará sempre que você alterar uma avaliação."
-
-msgid ""
-"Through public relays, which help devices find each other. They see who "
-"connects to whom, never what is sent."
-msgstr ""
-
-msgid ""
-"Track evens out every song, while Album preserves the intended differences "
-"within each album"
-msgstr ""
-"A faixa nivela cada música, enquanto o Álbum preserva as diferenças "
-"pretendidas em cada álbum"
-
-msgid ""
-"You have set Rufin to automatically download your entire library. This can "
-"use a lot of data. Do you confirm?"
-msgstr ""
-"Você configurou o Rufin para baixar toda a sua biblioteca automaticamente. "
-"Isso pode consumir bastante dados. Deseja continuar?"
-
-msgid ""
-"You will need to reconnect through the clients you use with the new API key."
-msgstr ""
-"Você precisará se reconectar através dos clientes que usa com a nova chave "
-"de API."
-
-msgid ""
-"{name} at {address} will be able to control Rufin and manage your library."
-msgstr ""
-
 msgid "+1 track"
 msgstr "+1 faixa"
 
@@ -393,29 +60,44 @@ msgstr "5 últimos álbuns"
 msgid "6 hours"
 msgstr "6 horas"
 
+msgid "A"
+msgstr "A"
+
+msgid ""
+"A Japanese dictionary is downloaded for furigana and romaji readings. This "
+"setting also increases resource usage."
+msgstr ""
+"Um dicionário japonês é baixado para as leituras de furigana e romaji. Esta "
+"configuração também aumenta o uso de recursos."
+
 msgid "A device on another network needs a relay and an invitation"
 msgstr ""
 
 msgid "A new update is available, restart to apply"
 msgstr "Uma nova atualização está disponível, reinicie para aplicar"
 
+msgid ""
+"A relay helps your devices and rooms reach each other when they cannot "
+"connect directly."
+msgstr ""
+
+msgid ""
+"A relay locked with a token takes it at the end of its address: ?token=..."
+msgstr ""
+
 msgid "A server reached at its local address is not cached"
 msgstr "Um servidor acessado pelo seu endereço local não é armazenado em cache"
 
-msgid "A"
-msgstr "A"
+msgid "API key"
+msgstr "Chave de API"
 
 msgid "API key (Subsonic)"
 msgstr "Chave de API (Subsonic)"
-
-msgid "API key"
-msgstr "Chave de API"
 
 msgid "About Rufin"
 msgstr "Sobre o Rufin"
 
 #, fuzzy
-#| msgid "Use a public relay"
 msgid "About the public relays"
 msgstr "Usar um relay público"
 
@@ -440,16 +122,18 @@ msgstr "Conta"
 msgid "Actions"
 msgstr "Ações"
 
-#, fuzzy
-#| msgid "Active"
-msgid "Active {when}"
+msgid "Active"
 msgstr "Ativo"
 
-msgid "Active"
+#, fuzzy, rust-format
+msgid "Active {when}"
 msgstr "Ativo"
 
 msgid "Activity"
 msgstr "Atividade"
+
+msgid "Add"
+msgstr "Adicionar"
 
 msgid "Add Manually"
 msgstr "Adicionar manualmente"
@@ -523,34 +207,34 @@ msgstr "Adicionar à pasta"
 msgid "Add to library"
 msgstr "Adicionar à biblioteca"
 
+#, rust-format
 msgid "Add to {saved_on}"
 msgstr "Adicionar a {saved_on}"
 
 msgid "Add tracks when fewer than this many remain"
 msgstr "Adicionar faixas quando restarem menos do que esta quantidade"
 
-msgid "Add"
-msgstr "Adicionar"
+msgid "Added"
+msgstr "Adicionado"
 
-#, fuzzy
-#| msgid "Find in {name}"
+#, fuzzy, rust-format
 msgid "Added by {name}"
 msgstr "Buscar em {name}"
 
 msgid "Added to"
 msgstr "Adicionado a"
 
-msgid "Added"
-msgstr "Adicionado"
+msgid "Album"
+msgstr "Álbum"
 
 msgid "Album Artists"
 msgstr "Artistas do álbum"
 
-msgid "Album artist sort"
-msgstr "Ordenação de artista do álbum"
-
 msgid "Album artist"
 msgstr "Artista do álbum"
+
+msgid "Album artist sort"
+msgstr "Ordenação de artista do álbum"
 
 msgid "Album artists"
 msgstr "Artistas do álbuns"
@@ -582,11 +266,16 @@ msgstr "Faixas do álbum"
 msgid "Album unavailable"
 msgstr "Álbum indisponível"
 
-msgid "Album"
-msgstr "Álbum"
-
 msgid "Albums"
 msgstr "Álbuns"
+
+msgid ""
+"Albums and artists are grouped again from your files' tags, which can take a "
+"while in a large library."
+msgstr ""
+
+msgid "All"
+msgstr "Tudo"
 
 msgid "All Music"
 msgstr "Todas as músicas"
@@ -596,9 +285,6 @@ msgstr "Todas as playlists"
 
 msgid "All time"
 msgstr "Todo o tempo"
-
-msgid "All"
-msgstr "Tudo"
 
 msgid "Allow downloading"
 msgstr "Permitir downloads"
@@ -610,7 +296,6 @@ msgid "Allow remote connections"
 msgstr "Permitir conexões remotas"
 
 #, fuzzy
-#| msgid "While your library loads"
 msgid "Already in your library"
 msgstr "Carregando biblioteca"
 
@@ -623,17 +308,16 @@ msgstr "Endereços alternativos"
 msgid "Alternate row colors"
 msgstr "Cores de linha alternadas"
 
-msgid "Anonymous (WebDAV / SMB)"
-msgstr "Anônimo (WebDAV / SMB)"
-
 msgid "Anonymous"
 msgstr "Anônimo"
+
+msgid "Anonymous (WebDAV / SMB)"
+msgstr "Anônimo (WebDAV / SMB)"
 
 msgid "Any"
 msgstr "Qualquer"
 
 #, fuzzy
-#| msgid "here"
 msgid "Anywhere"
 msgstr "aqui"
 
@@ -655,28 +339,34 @@ msgstr "Aparece em"
 msgid "Application name"
 msgstr "Nome do aplicativo"
 
-msgid "Applies to every page"
-msgstr ""
-
 msgid "Applies to sidebar and fullscreen separately"
 msgstr "Aplica-se à barra lateral e tela cheia separadamente"
 
 msgid "Apply"
 msgstr "Aplicar"
 
+msgid "Approve"
+msgstr "Aprovar"
+
 msgid "Approve sign-in in your browser"
 msgstr "Aprove a entrada no seu navegador"
 
 #, fuzzy
-#| msgid "On this device"
 msgid "Approve this device?"
 msgstr "Neste dispositivo"
 
-msgid "Approve"
-msgstr "Aprovar"
+msgid ""
+"Approving gives this device access to your profile and saved source logins."
+msgstr ""
+"Aprovar concede a este dispositivo acesso ao seu perfil e logins de fontes "
+"salvas."
 
+#, rust-format
 msgid "April {year}"
 msgstr "Abril de {year}"
+
+msgid "Artist"
+msgstr "Artista"
 
 msgid "Artist albums"
 msgstr "Álbuns do artista"
@@ -705,11 +395,11 @@ msgstr "Faixas do artista"
 msgid "Artist unavailable"
 msgstr "Artista indisponível"
 
-msgid "Artist"
-msgstr "Artista"
-
 msgid "Artists"
 msgstr "Artistas"
+
+msgid "Artwork"
+msgstr "Capa de Álbum"
 
 msgid "Artwork editing is no longer available"
 msgstr "A edição de capas não está mais disponível"
@@ -720,14 +410,14 @@ msgstr "Capa selecionada"
 msgid "Artwork storage"
 msgstr "Armazenamento de capas"
 
-msgid "Artwork"
-msgstr "Capa de Álbum"
-
 msgid "Ascending"
 msgstr "Crescente"
 
 msgid "Asked in this order."
 msgstr "Na ordem pedida."
+
+msgid "Audio"
+msgstr "Áudio"
 
 msgid "Audio effects"
 msgstr "Efeitos de áudio"
@@ -738,38 +428,39 @@ msgstr "Fade de áudio ao reproduzir/pausar"
 msgid "Audio fingerprints"
 msgstr "Impressões digitais de áudio"
 
-msgid "Audio output failed"
-msgstr "Falha na saída de áudio"
-
 msgid "Audio output"
 msgstr "Saída de áudio"
+
+msgid "Audio output failed"
+msgstr "Falha na saída de áudio"
 
 msgid "Audio processing is unavailable while casting"
 msgstr "O processamento de áudio está indisponível durante a transmissão"
 
-msgid "Audio"
-msgstr "Áudio"
-
 msgid "Audioscrobbler API"
 msgstr "API do Audioscrobbler"
 
+#, rust-format
 msgid "August {year}"
 msgstr "Agosto de {year}"
 
 msgid "Authentication"
 msgstr "Autenticação"
 
-msgid "Auto DJ refill threshold"
-msgstr "Limite de reabastecimento do Auto DJ"
+msgid "Auto"
+msgstr "Auto"
 
 msgid "Auto DJ"
 msgstr "Auto DJ"
 
-msgid "Auto"
-msgstr "Auto"
+msgid "Auto DJ refill threshold"
+msgstr "Limite de reabastecimento do Auto DJ"
 
 msgid "AutoEQ / APO"
 msgstr "AutoEQ / APO"
+
+msgid "Automatic"
+msgstr "Automático"
 
 msgid "Automatic Backups"
 msgstr "Backups automáticos"
@@ -783,26 +474,21 @@ msgstr "Pré-amplificador automático"
 msgid "Automatic updates"
 msgstr "Atualizações automáticas"
 
-msgid "Automatic"
-msgstr "Automático"
-
 msgid "BPM"
 msgstr "BPM"
-
-msgid "Back in the room"
-msgstr ""
 
 msgid "Back"
 msgstr "Voltar"
 
+msgid "Back in the room"
+msgstr ""
+
 #, fuzzy
-#| msgid "Dynamic background"
-msgid "Background blur"
+msgid "Background"
 msgstr "Fundo dinâmico"
 
 #, fuzzy
-#| msgid "Dynamic background"
-msgid "Background"
+msgid "Background blur"
 msgstr "Fundo dinâmico"
 
 msgid "Backup Folder"
@@ -817,14 +503,30 @@ msgstr "Configurações de backup"
 msgid "Backup exported"
 msgstr "Backup exportado"
 
+#, rust-format
 msgid "Backup failed: {error}"
 msgstr "Falha no backup: {error}"
 
-msgid "Backup restored with warnings: {warnings}"
-msgstr "Backup restaurado com avisos: {warnings}"
+msgid ""
+"Backup file may contain sensitive information. Do you want to set a password?"
+msgstr ""
+"O arquivo de backup pode conter informações confidenciais. Deseja definir "
+"uma senha?"
 
 msgid "Backup restored"
 msgstr "Backup restaurado"
+
+#, rust-format
+msgid "Backup restored with warnings: {warnings}"
+msgstr "Backup restaurado com avisos: {warnings}"
+
+#, rust-format
+msgid ""
+"Backup restored with {entries} skipped playlist entries and {listens} "
+"skipped listens."
+msgstr ""
+"Backup restaurado com {entries} entradas de playlist ignoradas e {listens} "
+"reproduções ignoradas."
 
 msgid "Backups"
 msgstr "Backups"
@@ -832,11 +534,11 @@ msgstr "Backups"
 msgid "Balance"
 msgstr "Balanço"
 
-msgid "Band layout"
-msgstr "Layout da banda"
-
 msgid "Band"
 msgstr "Banda"
+
+msgid "Band layout"
+msgstr "Layout da banda"
 
 msgid "Bands"
 msgstr "Bandas"
@@ -853,11 +555,11 @@ msgstr "Espaçamento de barras (px)"
 msgid "Bass"
 msgstr "Grave"
 
-msgid "Bearer token (WebDAV)"
-msgstr "Token Bearer (WebDAV)"
-
 msgid "Bearer token"
 msgstr "Token Bearer"
+
+msgid "Bearer token (WebDAV)"
+msgstr "Token Bearer (WebDAV)"
 
 msgid "Behavior"
 msgstr "Comportamento"
@@ -887,7 +589,6 @@ msgid "Box opacity"
 msgstr ""
 
 #, fuzzy
-#| msgid "Ends around {time}"
 msgid "Boxes around views"
 msgstr "Termina por volta de {time}"
 
@@ -906,17 +607,17 @@ msgstr "C"
 msgid "CUE file"
 msgstr "Arquivo CUE"
 
-msgid "Cache streamed tracks"
-msgstr "Armazenar faixas transmitidas em cache"
-
 msgid "Cache"
 msgstr "Cache"
 
-msgid "Cached data"
-msgstr "Dados em cache"
+msgid "Cache streamed tracks"
+msgstr "Armazenar faixas transmitidas em cache"
 
 msgid "Cached"
 msgstr "Em cache"
+
+msgid "Cached data"
+msgstr "Dados em cache"
 
 msgid "Caching Library"
 msgstr "Cache da biblioteca"
@@ -927,17 +628,20 @@ msgstr "Armazenando biblioteca em cache..."
 msgid "Calculating fingerprint..."
 msgstr "Calculando impressão digital de áudio..."
 
-msgid "Cancel download and clear downloaded items"
-msgstr "Cancelar download e limpar itens baixados"
+msgid "Cancel"
+msgstr "Cancelar"
 
 msgid "Cancel download"
 msgstr "Cancelar download"
 
-msgid "Cancel"
-msgstr "Cancelar"
+msgid "Cancel download and clear downloaded items"
+msgstr "Cancelar download e limpar itens baixados"
 
 msgid "Cast format"
 msgstr "Formato de transmissão"
+
+msgid "Casting"
+msgstr "Transmissão"
 
 msgid "Casting changes apply to the next stream"
 msgstr "As alterações de transmissão se aplicam à próxima transmissão"
@@ -945,14 +649,14 @@ msgstr "As alterações de transmissão se aplicam à próxima transmissão"
 msgid "Casting network"
 msgstr "Rede de transmissão"
 
-msgid "Casting"
-msgstr "Transmissão"
-
 msgid "Centered bars"
 msgstr "Barras centralizadas"
 
 msgid "Certificate authority (PEM)"
 msgstr "Autoridade certificadora (PEM)"
+
+msgid "Change"
+msgstr "Alterar"
 
 msgid "Change Profile"
 msgstr "Mudar perfil"
@@ -966,14 +670,13 @@ msgstr "Mudar fonte"
 msgid "Change sort order"
 msgstr "Alterar ordem de ordenação"
 
-msgid "Change"
-msgstr "Alterar"
-
+#, rust-format
 msgid "Changes apply to {count} track"
 msgid_plural "Changes apply to {count} tracks"
 msgstr[0] "A alteração se aplica à faixa {count}"
 msgstr[1] "As alterações se aplicam às faixas {count}"
 
+#, rust-format
 msgid "Changes apply to {count} tracks"
 msgstr "As alterações se aplicam a {count} faixas"
 
@@ -992,6 +695,9 @@ msgstr "Verificar atualizações"
 msgid "Checking the user token..."
 msgstr "Verificando o token do usuário..."
 
+msgid "Choose"
+msgstr "Escolher"
+
 msgid "Choose Folder"
 msgstr "Escolher pasta"
 
@@ -1000,6 +706,11 @@ msgstr "Escolher servidor"
 
 msgid "Choose a local music folder"
 msgstr "Escolher uma pasta de música local"
+
+#. Windows installer: DirectoryConflict.
+msgctxt "Windows installer"
+msgid "Choose a separate installation folder."
+msgstr "Escolha uma pasta de instalação separada."
 
 msgid "Choose an address"
 msgstr "Escolher um endereço"
@@ -1034,9 +745,6 @@ msgstr ""
 msgid "Choose whether to keep the completed downloads."
 msgstr "Escolha se deseja manter os downloads concluídos."
 
-msgid "Choose"
-msgstr "Escolher"
-
 msgid "Choose..."
 msgstr "Escolher..."
 
@@ -1045,6 +753,9 @@ msgstr "Espectro circular"
 
 msgid "Classical"
 msgstr "Clássico"
+
+msgid "Clear"
+msgstr "Limpar"
 
 msgid "Clear EBU R128 cache"
 msgstr "Limpar cache EBU R128"
@@ -1103,14 +814,14 @@ msgstr "Limpar título"
 msgid "Clear waveform cache"
 msgstr "Limpar cache de formas de onda"
 
-msgid "Clear"
-msgstr "Limpar"
-
 msgid "Clearing queue also clears the current song"
 msgstr "Limpar a fila também limpa a música atual"
 
 msgid "Clipping"
 msgstr "Clipping"
+
+msgid "Close"
+msgstr "Fechar"
 
 msgid "Close Window"
 msgstr "Fechar janela"
@@ -1121,8 +832,17 @@ msgstr "Fechar janela do app"
 msgid "Close fullscreen player"
 msgstr "Fechar player em tela cheia"
 
-msgid "Close"
-msgstr "Fechar"
+#. Windows installer: CloseToInstall. {app_name} is the application display name.
+#, rust-format
+msgctxt "Windows installer"
+msgid "Close {app_name} and try the installation again."
+msgstr "Feche o {app_name} e tente a instalação novamente."
+
+#. Windows installer: CloseToUninstall. {app_name} is the application display name.
+#, rust-format
+msgctxt "Windows installer"
+msgid "Close {app_name} and try the uninstall again."
+msgstr "Feche o {app_name} e tente a desinstalação novamente."
 
 msgid "Club"
 msgstr "Clube"
@@ -1158,21 +878,20 @@ msgid "Comfortable"
 msgstr ""
 
 #, fuzzy
-#| msgid "Custom bands"
 msgid "Commands"
 msgstr "Bandas personalizadas"
-
-msgid "Comment text"
-msgstr "Texto de comentário"
 
 msgid "Comment"
 msgstr "Comentário"
 
-msgid "Compact cards"
-msgstr "Cartões compactos"
+msgid "Comment text"
+msgstr "Texto de comentário"
 
 msgid "Compact"
 msgstr "Compacto"
+
+msgid "Compact cards"
+msgstr "Cartões compactos"
 
 msgid "Compare these emoji on both devices"
 msgstr "Compare esses emojis em ambos os dispositivos"
@@ -1186,11 +905,16 @@ msgstr "Conclua a entrada no seu navegador"
 msgid "Completed downloads will stay on this device."
 msgstr "Os downloads concluídos permanecerão neste dispositivo."
 
-msgid "Composer sort"
-msgstr "Ordenação de compositor"
+#. Windows installer: FinishTitle.
+msgctxt "Windows installer"
+msgid "Completing Rufin Setup"
+msgstr "Concluindo a configuração do Rufin"
 
 msgid "Composer"
 msgstr "Compositor"
+
+msgid "Composer sort"
+msgstr "Ordenação de compositor"
 
 msgid "Condition"
 msgstr "Condição"
@@ -1198,11 +922,15 @@ msgstr "Condição"
 msgid "Configure another"
 msgstr "Configurar outro"
 
+#, rust-format
 msgid "Configured items: {count}"
 msgstr "Itens configurados: {count}"
 
 msgid "Confirm"
 msgstr "Confirmar"
+
+msgid "Connect"
+msgstr "Conectar"
 
 msgid "Connect a device"
 msgstr "Conectar um dispositivo"
@@ -1216,17 +944,22 @@ msgstr "Conectar manualmente"
 msgid "Connect to Rufin"
 msgstr "Conectar ao Rufin"
 
-msgid "Connect"
-msgstr "Conectar"
+msgid "Connected"
+msgstr "Conectado"
 
+#, rust-format
 msgid "Connected as {username}"
 msgstr "Conectado como {username}"
 
 msgid "Connected devices"
 msgstr "Dispositivos conectados"
 
-msgid "Connected"
-msgstr "Conectado"
+msgid ""
+"Connecting an existing profile will remove all data in this device, do you "
+"really want to continue?"
+msgstr ""
+"Conectar um perfil existente removerá todos os dados deste dispositivo, tem "
+"certeza de que deseja continuar?"
 
 msgid "Connecting devices"
 msgstr "Conectando dispositivos"
@@ -1234,11 +967,15 @@ msgstr "Conectando dispositivos"
 msgid "Connecting to music server..."
 msgstr "Conectando ao servidor de música..."
 
+#, rust-format
 msgid "Connecting to {device}..."
 msgstr "Conectando a {device}..."
 
 msgid "Connecting..."
 msgstr "Conectando..."
+
+msgid "Connection"
+msgstr "Conexão"
 
 msgid "Connection failed"
 msgstr "Falha na conexão"
@@ -1258,37 +995,41 @@ msgstr "Configurações de conexão"
 msgid "Connection test has failed"
 msgstr "O teste de conexão falhou"
 
-msgid "Connection"
-msgstr "Conexão"
+#, fuzzy
+msgid "Content size"
+msgstr "Conteúdos"
 
 msgid "Contents"
 msgstr "Conteúdos"
 
+msgid "Continue"
+msgstr "Continuar"
+
+#, rust-format
 msgid "Continue from {device}"
 msgstr "Continuar de {device}"
 
 msgid "Continue where another device left off, or control what it plays"
 msgstr ""
 
-msgid "Continue"
-msgstr "Continuar"
-
 msgid "Control notifications"
 msgstr "Controlar notificações"
 
+msgid "Controller"
+msgstr "Controlador"
+
 #, fuzzy
-#| msgid "Controller status"
 msgid "Controller is not running"
 msgstr "Status do controlador"
 
 msgid "Controller status"
 msgstr "Status do controlador"
 
-msgid "Controller"
-msgstr "Controlador"
-
 msgid "Copied"
 msgstr ""
+
+msgid "Copy"
+msgstr "Copiar"
 
 msgid "Copy access token"
 msgstr "Copiar token de acesso"
@@ -1297,18 +1038,15 @@ msgid "Copy invitation"
 msgstr "Copiar convite"
 
 #, fuzzy
-#| msgid "Copy invitation"
 msgid "Copy invite"
 msgstr "Copiar convite"
 
 msgid "Copy link"
 msgstr "Copiar link"
 
+#, rust-format
 msgid "Copy of {name}"
 msgstr "Cópia de {name}"
-
-msgid "Copy"
-msgstr "Copiar"
 
 msgid "Copyright"
 msgstr "Direitos autorais"
@@ -1328,9 +1066,11 @@ msgstr "Não foi possível carregar esta página"
 msgid "Could not open browser"
 msgstr "Não foi possível abrir o navegador"
 
+#, rust-format
 msgid "Could not open file: {error}"
 msgstr "Não foi possível abrir o arquivo: {error}"
 
+#, rust-format
 msgid "Could not open folder: {error}"
 msgstr "Não foi possível abrir a pasta: {error}"
 
@@ -1346,20 +1086,22 @@ msgstr "Não foi possível receber atualizações ao vivo"
 msgid "Could not save diagnostic log"
 msgstr "Não foi possível salvar o registro de diagnóstico"
 
+#, rust-format
 msgid "Could not share: {error}"
 msgstr "Não foi possível compartilhar: {error}"
 
+#, rust-format
 msgid "Could not update Rufin to {version}"
 msgstr "Não foi possível atualizar o Rufin para {version}"
 
 msgid "Could not update favorites"
 msgstr "Não foi possível atualizar os favoritos"
 
-msgid "Couldn't connect to the server"
-msgstr "Não foi possível conectar ao servidor"
-
 msgid "Couldn't connect"
 msgstr "Não foi possível conectar"
+
+msgid "Couldn't connect to the server"
+msgstr "Não foi possível conectar ao servidor"
 
 msgid "Couldn't decode this track"
 msgstr "Não foi possível decodificar esta faixa"
@@ -1367,6 +1109,7 @@ msgstr "Não foi possível decodificar esta faixa"
 msgid "Couldn't load this folder"
 msgstr "Não foi possível carregar esta pasta"
 
+#, rust-format
 msgid "Couldn't open the sign-in page: {error}"
 msgstr "Não foi possível abrir a página de login: {error}"
 
@@ -1385,25 +1128,32 @@ msgstr "Capas e imagens de artistas que sua biblioteca não tem"
 msgid "Covers, artist images, tags"
 msgstr "Capas, imagens de artistas, tags"
 
+msgid "Covers, rows and text on every page"
+msgstr ""
+
+msgid "Create"
+msgstr "Criar"
+
 msgid "Create API keys"
 msgstr "Criar chaves de API"
-
-msgid "Create a playlist from queue"
-msgstr "Criar uma playlist a partir da fila"
 
 msgid "Create a playlist"
 msgstr "Criar uma playlist"
 
+msgid "Create a playlist from queue"
+msgstr "Criar uma playlist a partir da fila"
+
 #, fuzzy
-#| msgid "Create"
 msgid "Create a room"
 msgstr "Criar"
 
+#. Windows installer: DesktopShortcut.
+msgctxt "Windows installer"
+msgid "Create desktop shortcut"
+msgstr "Criar atalho na área de trabalho"
+
 msgid "Create playlist"
 msgstr "Criar playlist"
-
-msgid "Create"
-msgstr "Criar"
 
 msgid ""
 "Credit the artists a tag names after feat. or ft. as artists of their own"
@@ -1414,14 +1164,14 @@ msgstr ""
 msgid "Credits"
 msgstr ""
 
+msgid "Crossfade"
+msgstr "Crossfade"
+
 msgid "Crossfade duration"
 msgstr "Duração do crossfade"
 
 msgid "Crossfade mode"
 msgstr "Modo crossfade"
-
-msgid "Crossfade"
-msgstr "Crossfade"
 
 msgid "Crossfeed"
 msgstr "Crossfeed"
@@ -1429,28 +1179,27 @@ msgstr "Crossfeed"
 msgid "Current artwork"
 msgstr "Capa atual"
 
+msgid "Custom"
+msgstr "Personalizado"
+
 msgid "Custom HTTP headers"
 msgstr "Cabeçalhos HTTP personalizados"
 
 #, fuzzy
-#| msgid "Custom"
 msgid "Custom URL"
 msgstr "Personalizado"
 
 msgid "Custom bands"
 msgstr "Bandas personalizadas"
 
-msgid "Custom"
-msgstr "Personalizado"
-
 msgid "Customization"
 msgstr "Personalização"
 
-msgid "Customize display"
-msgstr "Personalizar exibição"
-
 msgid "Customize"
 msgstr "Personalizar"
+
+msgid "Customize display"
+msgstr "Personalizar exibição"
 
 msgid "Cut"
 msgstr "Cortar"
@@ -1469,16 +1218,15 @@ msgstr ""
 "Os tamanhos de banco de dados mostram os dados armazenados, excluindo a "
 "sobrecarga do banco de dados."
 
+msgid "Date"
+msgstr "Data"
+
 msgid "Date added"
 msgstr "Data de adição"
 
 #, fuzzy
-#| msgid "Date added"
 msgid "Date modified"
 msgstr "Data de adição"
-
-msgid "Date"
-msgstr "Data"
 
 msgid "Days after month ends"
 msgstr "Dias após o término do mês"
@@ -1495,17 +1243,25 @@ msgstr "Dias antes do término do ano"
 msgid "Debug logging"
 msgstr "Registro de depuração"
 
+#, rust-format
 msgid "December {year}"
 msgstr "Dezembro de {year}"
 
 msgid "Decrease"
 msgstr "Diminuir"
 
+msgid "Default"
+msgstr "Padrão"
+
 msgid "Default channel"
 msgstr "Canal padrão"
 
-msgid "Default"
-msgstr "Padrão"
+msgid "Delete"
+msgstr "Excluir"
+
+#, python-brace-format, rust-format
+msgid "Delete \"{name}\"?"
+msgstr "Excluir \"{name}\"?"
 
 msgid "Delete Permanently?"
 msgstr "Excluir permanentemente?"
@@ -1515,10 +1271,6 @@ msgstr "Excluir playlist"
 
 msgid "Delete Station"
 msgstr "Excluir estação"
-
-#, python-brace-format
-msgid "Delete \"{name}\"?"
-msgstr "Excluir \"{name}\"?"
 
 msgid "Delete folder"
 msgstr "Excluir pasta"
@@ -1535,13 +1287,11 @@ msgstr "Excluir predefinição"
 msgid "Delete this station?"
 msgstr "Excluir esta estação?"
 
+#, rust-format
 msgid "Delete {count} playlist?"
 msgid_plural "Delete {count} playlists?"
 msgstr[0] "Excluir playlist {count}?"
 msgstr[1] "Excluir playlists {count}?"
-
-msgid "Delete"
-msgstr "Excluir"
 
 msgid "Delivery"
 msgstr "Entrega"
@@ -1558,11 +1308,11 @@ msgstr "Decrescente"
 msgid "Description"
 msgstr "Descrição"
 
-msgid "Detail track columns"
-msgstr "Colunas detalhadas da faixa"
-
 msgid "Detail"
 msgstr "Detalhe"
+
+msgid "Detail track columns"
+msgstr "Colunas detalhadas da faixa"
 
 msgid "Details"
 msgstr "Detalhes"
@@ -1570,8 +1320,10 @@ msgstr "Detalhes"
 msgid "Developers"
 msgstr ""
 
+msgid "Device"
+msgstr "Dispositivo"
+
 #, fuzzy
-#| msgid "Device name"
 msgid "Device approved"
 msgstr "Nome do dispositivo"
 
@@ -1581,14 +1333,17 @@ msgstr "Convite do dispositivo"
 msgid "Device name"
 msgstr "Nome do dispositivo"
 
-msgid "Device"
-msgstr "Dispositivo"
-
-msgid "Diagnostic log saved"
-msgstr "Registro de diagnóstico salvo"
+msgid ""
+"Devices using Rufin Connect are no longer compatible. Please update Rufin."
+msgstr ""
+"Dispositivos que usam o Rufin Connect não são mais compatíveis. Atualize o "
+"Rufin."
 
 msgid "Diagnostic log"
 msgstr "Registro de diagnóstico"
+
+msgid "Diagnostic log saved"
+msgstr "Registro de diagnóstico salvo"
 
 msgid "Direct"
 msgstr "Direto"
@@ -1602,23 +1357,27 @@ msgstr "Desativar modo privado"
 msgid "Disabled"
 msgstr "Desativado"
 
+msgid "Disc"
+msgstr "Disco"
+
 msgid "Disc number"
 msgstr "Número do disco"
 
 msgid "Disc subtitle"
 msgstr "Subtítulo do disco"
 
+#, rust-format
 msgid "Disc {number}"
 msgstr "Disco {number}"
-
-msgid "Disc"
-msgstr "Disco"
 
 msgid "Discard changes?"
 msgstr "Descartar alterações?"
 
 msgid "Discography"
 msgstr "Discografia"
+
+msgid "Disconnect"
+msgstr "Desconectar"
 
 msgid "Disconnect from Rufin?"
 msgstr "Desconectar do Rufin?"
@@ -1628,9 +1387,6 @@ msgstr "Desconectar este dispositivo"
 
 msgid "Disconnect this device?"
 msgstr "Desconectar este dispositivo?"
-
-msgid "Disconnect"
-msgstr "Desconectar"
 
 msgid "Discord Rich Presence"
 msgstr "Discord Rich Presence"
@@ -1644,10 +1400,18 @@ msgstr "Exibição"
 msgid "Do not encrypt"
 msgstr "Não criptografar"
 
+#, rust-format
 msgid "Do you want to apply metadata changes to {count} track?"
 msgid_plural "Do you want to apply metadata changes to {count} tracks?"
 msgstr[0] "Deseja aplicar a alteração de metadado à faixa {count}?"
 msgstr[1] "Deseja aplicar as alterações de metadados às faixas {count}?"
+
+msgid ""
+"Do you want to cache all lyrics automatically? You can also enable this from "
+"Preferences -> Storage"
+msgstr ""
+"Deseja colocar em cache todas as letras automaticamente? Você também pode "
+"habilitar isso em Preferências -> Armazenamento"
 
 msgid "Do you want to use the existing configuration?"
 msgstr "Deseja usar a configuração existente?"
@@ -1660,6 +1424,9 @@ msgstr "Doar"
 
 msgid "Done"
 msgstr "Concluído"
+
+msgid "Download"
+msgstr "Download"
 
 msgid "Download Automatically"
 msgstr "Baixar automaticamente"
@@ -1682,11 +1449,11 @@ msgstr "Download na fila"
 msgid "Download started"
 msgstr "Download iniciado"
 
-msgid "Download"
-msgstr "Download"
-
 msgid "Downloaded"
 msgstr "Baixado"
+
+msgid "Downloading"
+msgstr "Baixando"
 
 msgid "Downloading Japanese dictionary..."
 msgstr "Baixando dicionário japonês..."
@@ -1694,20 +1461,26 @@ msgstr "Baixando dicionário japonês..."
 msgid "Downloading artwork"
 msgstr "Baixando capa"
 
+#, rust-format
 msgid "Downloading artwork... {count} checked"
 msgstr "Baixando capa... {count} verificadas"
 
 msgid "Downloading lyrics"
 msgstr "Baixando letras"
 
+#, rust-format
 msgid "Downloading lyrics... {count} checked"
 msgstr "Baixando letras... {count} verificadas"
 
-msgid "Downloading"
-msgstr "Baixando"
-
 msgid "Downloads"
 msgstr "Downloads"
+
+msgid ""
+"Downloads from this source will be removed, and automatic rules will be "
+"turned off"
+msgstr ""
+"Os downloads desta fonte serão removidos e as regras automáticas serão "
+"desativadas"
 
 msgid "Drag the ruler, or pick a line as it starts"
 msgstr ""
@@ -1718,29 +1491,29 @@ msgstr "Arraste para uma pasta"
 msgid "Drag to reorder"
 msgstr "Arraste para reordenar"
 
-msgid "Duplicate preset"
-msgstr "Duplicar predefinição"
-
 msgid "Duplicate"
 msgstr "Duplicar"
+
+msgid "Duplicate preset"
+msgstr "Duplicar predefinição"
 
 msgid "Duration"
 msgstr "Duração"
 
+msgid "Dynamic"
+msgstr "Dinâmico"
+
 msgid "Dynamic background"
 msgstr "Fundo dinâmico"
 
-msgid "Dynamic"
-msgstr "Dinâmico"
+msgid "EBU R128"
+msgstr "EBU R128"
 
 msgid "EBU R128 analysis"
 msgstr "Análise EBU R128"
 
 msgid "EBU R128 reference level"
 msgstr "Nível de referência EBU R128"
-
-msgid "EBU R128"
-msgstr "EBU R128"
 
 msgid "EP"
 msgstr "EP"
@@ -1759,6 +1532,9 @@ msgstr "Cada avaliação alterada também é gravada nas tags do arquivo"
 
 msgid "Earlier"
 msgstr ""
+
+msgid "Edit"
+msgstr "Editar"
 
 msgid "Edit Lyrics"
 msgstr "Editar letras"
@@ -1784,17 +1560,17 @@ msgstr "Editar metadados"
 msgid "Edit theme"
 msgstr "Editar tema"
 
-msgid "Edit"
-msgstr "Editar"
-
 msgid "Embed in track"
 msgstr "Incorporar na faixa"
+
+msgid "Emby"
+msgstr "Emby"
 
 msgid "Emby Connect"
 msgstr "Emby conectado"
 
-msgid "Emby"
-msgstr "Emby"
+msgid "Enable"
+msgstr "Ativar"
 
 msgid "Enable Controller"
 msgstr "Ativar controlador"
@@ -1820,17 +1596,14 @@ msgstr "Ativar classificações de estrelas parciais"
 msgid "Enable private mode"
 msgstr "Habilitar modo privado"
 
-msgid "Enable"
-msgstr "Ativar"
-
 msgid "Enabled"
 msgstr "Ativado"
 
-msgid "Encoding peak"
-msgstr "Pico de codificação"
-
 msgid "Encoding"
 msgstr "Codificação"
+
+msgid "Encoding peak"
+msgstr "Pico de codificação"
 
 msgid "Encrypt backups"
 msgstr "Criptografar backups"
@@ -1842,10 +1615,10 @@ msgid "End room"
 msgstr ""
 
 #, fuzzy
-#| msgid "Edit theme"
 msgid "End the room?"
 msgstr "Editar tema"
 
+#, rust-format
 msgid "Ends around {time}"
 msgstr "Termina por volta de {time}"
 
@@ -1879,11 +1652,11 @@ msgstr "Digite seu nome de usuário e senha."
 msgid "Entire Library"
 msgstr "Biblioteca inteira"
 
-msgid "Equalizer is controlled by the receiver"
-msgstr "O equalizador é controlado pelo receptor"
-
 msgid "Equalizer"
 msgstr "Equalizador"
+
+msgid "Equalizer is controlled by the receiver"
+msgstr "O equalizador é controlado pelo receptor"
 
 msgid "Errors"
 msgstr ""
@@ -1918,6 +1691,9 @@ msgstr "Expirado"
 msgid "Explore"
 msgstr "Explorar"
 
+msgid "Export"
+msgstr "Exportar"
+
 msgid "Export Activity"
 msgstr "Exportar atividade"
 
@@ -1942,9 +1718,6 @@ msgstr "Exportar predefinição"
 msgid "Export your listening history in Rufin"
 msgstr "Exportar seu histórico de audição no Rufin"
 
-msgid "Export"
-msgstr "Exportar"
-
 msgid "External lyric lookup is off"
 msgstr "A busca externa de letras está desativada"
 
@@ -1966,6 +1739,9 @@ msgstr "Atenuar o áudio quando a reprodução for pausada ou retomada"
 msgid "Fall speed (%)"
 msgstr "Velocidade de queda (%)"
 
+msgid "Favorite"
+msgstr "Favorito"
+
 msgid "Favorite Albums"
 msgstr "Álbuns favoritos"
 
@@ -1981,8 +1757,8 @@ msgstr "Favoritar faixa atual"
 msgid "Favorite tracks"
 msgstr "Faixas favoritas"
 
-msgid "Favorite"
-msgstr "Favorito"
+msgid "Favorites"
+msgstr "Favoritos"
 
 msgid "Favorites and ratings"
 msgstr "Favoritos e classificações"
@@ -1990,12 +1766,10 @@ msgstr "Favoritos e classificações"
 msgid "Favorites only"
 msgstr "Somente favoritos"
 
-msgid "Favorites"
-msgstr "Favoritos"
-
 msgid "Featured genres"
 msgstr "Gêneros em destaque"
 
+#, rust-format
 msgid "February {year}"
 msgstr "Fevereiro de {year}"
 
@@ -2054,12 +1828,20 @@ msgstr ""
 "Os arquivos precisam de tags de Humor/BPM gravadas neles. Não suportado para "
 "Jellyfin"
 
+msgid ""
+"Files without an album artist tag form one album per folder instead of one "
+"per artist"
+msgstr ""
+"Arquivos sem a tag de artista do álbum são agrupados em um único álbum por "
+"pasta, em vez de um por artista"
+
 msgid "Filled spectrum"
 msgstr "Espectro preenchido"
 
 msgid "Filter type"
 msgstr "Tipo de filtro"
 
+#, rust-format
 msgid "Find in {name}"
 msgstr "Buscar em {name}"
 
@@ -2075,6 +1857,7 @@ msgstr "Encontrando letras..."
 msgid "Finish the last track"
 msgstr "Terminar a última faixa"
 
+#, rust-format
 msgid "Finishes the track playing at {time}"
 msgstr "Termine o que está tocando às {time}"
 
@@ -2091,14 +1874,14 @@ msgstr "Posição fixa"
 msgid "Flat"
 msgstr "Plano"
 
+msgid "Folder"
+msgstr "Pasta"
+
 msgid "Folder name"
 msgstr "Nome da pasta"
 
 msgid "Folder path"
 msgstr "Caminho da pasta"
-
-msgid "Folder"
-msgstr "Pasta"
 
 msgid "Folders"
 msgstr "Pastas"
@@ -2123,20 +1906,20 @@ msgstr "Esquecer fonte"
 msgid "Forgotten favorites"
 msgstr "Favoritos esquecidos"
 
-msgid "Format not supported"
-msgstr "Formato não suportado"
-
 msgid "Format"
 msgstr "Formato"
+
+msgid "Format not supported"
+msgstr "Formato não suportado"
 
 msgid "Forward"
 msgstr "Avançar"
 
-msgid "Found Servers"
-msgstr "Servidores encontrados"
-
 msgid "Found"
 msgstr "Encontrado"
+
+msgid "Found Servers"
+msgstr "Servidores encontrados"
 
 msgid "Frame rate limit"
 msgstr "Limite de taxa de quadros"
@@ -2144,50 +1927,57 @@ msgstr "Limite de taxa de quadros"
 msgid "Frames per second"
 msgstr "Quadros por segundo"
 
-msgid "Frequency · Hz"
-msgstr "Frequência 302267 Hz"
+msgid "Frequency"
+msgstr "Frequência"
 
 msgid "Frequency scale"
 msgstr "Escala de frequência"
 
-msgid "Frequency"
-msgstr "Frequência"
+msgid "Frequency · Hz"
+msgstr "Frequência 302267 Hz"
 
 msgid "Friday"
 msgstr "Sexta-feira"
 
-msgid "Full Bass & Treble"
-msgstr "Graves e agudos completos"
+msgid "Full"
+msgstr "Completo"
 
 msgid "Full Bass"
 msgstr "Graves completos"
 
+msgid "Full Bass & Treble"
+msgstr "Graves e agudos completos"
+
 msgid "Full Treble"
 msgstr "Agudos completos"
-
-msgid "Full"
-msgstr "Completo"
-
-msgid "Fullscreen player"
-msgstr "Player em tela cheia"
 
 msgid "Fullscreen"
 msgstr "Tela cheia"
 
+msgid "Fullscreen player"
+msgstr "Player em tela cheia"
+
 msgid "Furigana"
 msgstr "Furigana"
 
-msgid "Gain · dB"
-msgstr "Ganho · dB"
+msgid ""
+"GNU FM, Maloja and other Last.fm-style servers. On Maloja, the password is "
+"an API key."
+msgstr ""
+"GNU FM, Maloja e outros servidores no estilo Last.fm. No Maloja, a senha é "
+"uma chave de API."
 
 msgid "Gain"
 msgstr "Ganho"
 
-msgid "Gapless mode"
-msgstr "Modo sem intervalos"
+msgid "Gain · dB"
+msgstr "Ganho · dB"
 
 msgid "Gapless"
 msgstr "Sem intervalos"
+
+msgid "Gapless mode"
+msgstr "Modo sem intervalos"
 
 msgid "General"
 msgstr "Geral"
@@ -2195,14 +1985,14 @@ msgstr "Geral"
 msgid "Genius"
 msgstr "Genius"
 
+msgid "Genre"
+msgstr "Gênero"
+
 msgid "Genre radio"
 msgstr "Rádio por gênero"
 
 msgid "Genre tracks"
 msgstr "Faixas por gênero"
-
-msgid "Genre"
-msgstr "Gênero"
 
 msgid "Genres"
 msgstr "Gêneros"
@@ -2210,14 +2000,15 @@ msgstr "Gêneros"
 msgid "Get a personal key"
 msgstr "Pegar uma chave pessoal"
 
+msgid "Go to"
+msgstr "Ir para"
+
 msgid "Go to Album"
 msgstr "Ir para o álbum"
 
+#, rust-format
 msgid "Go to {artist}"
 msgstr "Ir para {artist}"
-
-msgid "Go to"
-msgstr "Ir para"
 
 msgid "Google Cast"
 msgstr "Google Cast"
@@ -2234,14 +2025,14 @@ msgstr "Gráfico"
 msgid "Green"
 msgstr "Verde"
 
+msgid "Grid"
+msgstr "Grade"
+
 msgid "Grid labels"
 msgstr "Rótulos de grade"
 
 msgid "Grid spacing"
 msgstr "Espaçamento de grade"
-
-msgid "Grid"
-msgstr "Grade"
 
 msgid "Grids"
 msgstr "Grades"
@@ -2292,21 +2083,20 @@ msgid "Hold and drag to resize"
 msgstr "Segure e arraste para redimensionar"
 
 #, fuzzy
-#| msgid "(hold to shuffle)"
 msgid "Hold any of these to shuffle"
 msgstr "(segure para reproduzir aleatoriamente)"
 
 msgid "Hold to reorder"
 msgstr "Mantenha pressionado para reordenar"
 
+msgid "Home"
+msgstr "Início"
+
 msgid "Home Profile"
 msgstr "Perfil da tela inicial"
 
 msgid "Home shows the first six that have tracks"
 msgstr ""
-
-msgid "Home"
-msgstr "Início"
 
 msgid "Homepage"
 msgstr "Página inicial"
@@ -2323,17 +2113,28 @@ msgstr "Horas"
 msgid "Hz"
 msgstr "Hz"
 
+msgid ""
+"If Discord is not installed as a flatpak, you need to give socket access to "
+"Rufin. If it is installed as a flatpak, this is not needed."
+msgstr ""
+"Se o Discord não estiver instalado como um flatpak, você precisará dar "
+"acesso de soquete ao Rufin. Se estiver instalado como um flatpak, isso não é "
+"necessário."
+
 msgid "If the page doesn't load, then Libre.fm blocks your IP range/VPN"
 msgstr "Se a página não carregar, o Libre.fm bloqueia sua faixa de IP/VPN"
 
 msgid "Ignore playback volume"
 msgstr "Ignorar volume de reprodução"
 
+msgid "Image"
+msgstr "Imagem"
+
 msgid "Image files"
 msgstr "Arquivos de imagem"
 
-msgid "Image"
-msgstr "Imagem"
+msgid "Import"
+msgstr "Importar"
 
 msgid "Import Activity"
 msgstr "Importar atividade"
@@ -2350,9 +2151,7 @@ msgstr "Importar predefinição"
 msgid "Import theme"
 msgstr "Importar tema"
 
-msgid "Import"
-msgstr "Importar"
-
+#, rust-format
 msgid "Imported {count} listen."
 msgid_plural "Imported {count} listens."
 msgstr[0] "{count} reprodução importada."
@@ -2387,16 +2186,14 @@ msgstr "Instrumental"
 msgid "Integrations"
 msgstr "Integrações"
 
-#, fuzzy
-#| msgid "Invite"
-msgid "Invite link"
-msgstr "Convidar"
-
 msgid "Invite"
 msgstr "Convidar"
 
 #, fuzzy
-#| msgid "Via relay"
+msgid "Invite link"
+msgstr "Convidar"
+
+#, fuzzy
 msgid "Iroh relay"
 msgstr "Via retransmissão"
 
@@ -2412,6 +2209,7 @@ msgstr "Menus dos itens"
 msgid "Items"
 msgstr "Itens"
 
+#, rust-format
 msgid "January {year}"
 msgstr "Janeiro de {year}"
 
@@ -2421,8 +2219,10 @@ msgstr "Dicionário japonês"
 msgid "Jellyfin"
 msgstr "Jellyfin"
 
+msgid "Join"
+msgstr "Entrar"
+
 #, fuzzy
-#| msgid "Join profile"
 msgid "Join a room"
 msgstr "Entrar no perfil"
 
@@ -2432,15 +2232,15 @@ msgstr "Entrar no perfil"
 msgid "Join to copy its sources and sign-ins"
 msgstr "Entre para copiar as fontes e os dados de login"
 
+#, rust-format
 msgid "Join {room}?"
 msgstr ""
 
-msgid "Join"
-msgstr "Entrar"
-
+#, rust-format
 msgid "July {year}"
 msgstr "Julho de {year}"
 
+#, rust-format
 msgid "June {year}"
 msgstr "Junho de {year}"
 
@@ -2462,7 +2262,6 @@ msgstr ""
 "novos downloads"
 
 #, fuzzy
-#| msgid "Keep Rufin running after closing the window"
 msgid "Keep running in the background"
 msgstr "Manter o Rufin rodando após fechar a janela"
 
@@ -2487,11 +2286,11 @@ msgstr "LRCLIB"
 msgid "Labels"
 msgstr "Rótulos"
 
-msgid "Language and readings"
-msgstr "Idioma e leituras"
-
 msgid "Language"
 msgstr "Idioma"
+
+msgid "Language and readings"
+msgstr "Idioma e leituras"
 
 msgid "Laptop/Headphones"
 msgstr "Laptop/Fones de ouvido"
@@ -2515,7 +2314,6 @@ msgid "Last.fm"
 msgstr "Last.fm"
 
 #, fuzzy
-#| msgid "Play Later"
 msgid "Later"
 msgstr "Reproduzir depois"
 
@@ -2540,28 +2338,27 @@ msgstr ""
 msgid "Left sidebar"
 msgstr "Barra lateral esquerda"
 
+msgid "Legacy"
+msgstr "Legado"
+
 msgid "Legacy authorization"
 msgstr "Autorização legada"
-
-msgid "Legacy password (Subsonic)"
-msgstr "Senha legada (Subsonic)"
 
 msgid "Legacy password"
 msgstr "Senha legada"
 
-msgid "Legacy"
-msgstr "Legado"
+msgid "Legacy password (Subsonic)"
+msgstr "Senha legada (Subsonic)"
 
 #, fuzzy
-#| msgid "Legacy"
 msgid "Legal"
 msgstr "Legado"
 
-msgid "Library items"
-msgstr "Itens da biblioteca"
-
 msgid "Library"
 msgstr "Biblioteca"
+
+msgid "Library items"
+msgstr "Itens da biblioteca"
 
 msgid "Light"
 msgstr "Claro"
@@ -2572,6 +2369,9 @@ msgstr "Limite"
 msgid "Linear"
 msgstr "Linear"
 
+msgid "Link"
+msgstr "Link"
+
 msgid "Link copied"
 msgstr "Link copiado"
 
@@ -2581,14 +2381,18 @@ msgstr "Vincular arquivo exportado"
 msgid "Link to file..."
 msgstr "Vincular ao arquivo..."
 
-msgid "Link"
-msgstr "Link"
-
 msgid "Linked file"
 msgstr "Arquivo vinculado"
 
 msgid "Links"
 msgstr "Links"
+
+msgid ""
+"List shared folders on this server using the entered credentials or guest "
+"access"
+msgstr ""
+"Listar pastas compartilhadas neste servidor usando as credenciais inseridas "
+"ou acesso de convidado"
 
 msgid "ListenBrainz API"
 msgstr "API do ListenBrainz"
@@ -2597,15 +2401,21 @@ msgid "ListenBrainz or Audioscrobbler API"
 msgstr "API do ListenBrainz ou Audioscrobbler"
 
 #, fuzzy
-#| msgid "Listening"
 msgid "Listener"
+msgstr "Ouvindo"
+
+msgid "Listening"
 msgstr "Ouvindo"
 
 msgid "Listening overview"
 msgstr "Visão geral de audição"
 
-msgid "Listening"
-msgstr "Ouvindo"
+msgid ""
+"Listens from Rufin, ListenBrainz or Last.fm, or play counts from other "
+"players"
+msgstr ""
+"Reproduções do Rufin, ListenBrainz ou Last.fm, ou contagens de reprodução de "
+"outros reprodutores"
 
 msgid "Live"
 msgstr "Ao vivo"
@@ -2621,6 +2431,9 @@ msgstr "Carregando faixas relacionadas..."
 
 msgid "Loading..."
 msgstr "Carregando..."
+
+msgid "Local"
+msgstr "Local"
 
 msgid "Local Address"
 msgstr "Endereço local"
@@ -2645,6 +2458,7 @@ msgstr ""
 "O acesso a arquivos locais é necessário antes que essas tags possam ser "
 "salvas."
 
+#, rust-format
 msgid "Local file mapping: {matched} of {total} server path matches"
 msgid_plural "Local file mapping: {matched} of {total} server paths match"
 msgstr[0] ""
@@ -2666,23 +2480,20 @@ msgstr "Biblioteca local"
 msgid "Local music folder"
 msgstr "Pasta de música local"
 
+msgid "Local network"
+msgstr "Rede local"
+
 msgid "Local network permission is required for remote connections"
 msgstr "A permissão de rede local é necessária para conexões remotas"
 
 msgid "Local network permission was denied"
 msgstr "A permissão de rede local foi negada"
 
-msgid "Local network"
-msgstr "Rede local"
-
 msgid "Local playback saved"
 msgstr "Reprodução local salva"
 
 msgid "Local storage"
 msgstr "Armazenamento local"
-
-msgid "Local"
-msgstr "Local"
 
 msgid "Locate Folder"
 msgstr "Localizar pasta"
@@ -2693,11 +2504,18 @@ msgstr "Bloquear metadados"
 msgid "Logarithmic"
 msgstr "Logarítmico"
 
+msgid "Logs"
+msgstr ""
+
 msgid "Logs are copied"
 msgstr "Os registros foram copiados"
 
-msgid "Logs"
+msgid ""
+"Logs have secrets and absolute folder paths redacted, but you may still want "
+"to review the logs before sharing them"
 msgstr ""
+"Os registros contêm segredos e caminhos absolutos de pastas ocultados, mas "
+"você ainda pode querer revisar os registros antes de compartilhá-los"
 
 msgid "Look up the artists that listeners play alongside the current one"
 msgstr ""
@@ -2710,7 +2528,6 @@ msgid "Lookups"
 msgstr "Pesquisas"
 
 #, fuzzy
-#| msgid "Connection lost. Reconnecting..."
 msgid "Lost the room. Reconnecting..."
 msgstr "Conexão perdida. Reconectando..."
 
@@ -2720,14 +2537,15 @@ msgstr "Normalização de loudness"
 msgid "Low shelf"
 msgstr "Prateleira baixa"
 
+msgid "Lyrics"
+msgstr "Letras"
+
 #, fuzzy
-#| msgid "Expand lyrics and visualizer"
-msgid "Lyrics and visualizer under the cover"
+msgid "Lyrics and visualizer"
 msgstr "Expandir letras e visualizador"
 
 #, fuzzy
-#| msgid "Expand lyrics and visualizer"
-msgid "Lyrics and visualizer"
+msgid "Lyrics and visualizer under the cover"
 msgstr "Expandir letras e visualizador"
 
 msgid "Lyrics background opacity"
@@ -2753,9 +2571,6 @@ msgstr "As letras aparecerão aqui."
 msgid "Lyrics your library doesn't have"
 msgstr "Letras que não estão na sua biblioteca"
 
-msgid "Lyrics"
-msgstr "Letras"
-
 msgid "MP3"
 msgstr "MP3"
 
@@ -2768,6 +2583,7 @@ msgstr "Muitas"
 msgid "Mapped Local Path"
 msgstr "Caminho local mapeado"
 
+#, rust-format
 msgid "March {year}"
 msgstr "Março de {year}"
 
@@ -2780,6 +2596,9 @@ msgstr "Correspondido"
 msgid "Matching tracks..."
 msgstr "Correspondendo faixas..."
 
+msgid "Maximum"
+msgstr "Máximo"
+
 msgid "Maximum frequency (Hz)"
 msgstr "Frequência máxima (Hz)"
 
@@ -2789,9 +2608,7 @@ msgstr "Nível máximo (dB)"
 msgid "Maximum year"
 msgstr "Ano máximo"
 
-msgid "Maximum"
-msgstr "Máximo"
-
+#, rust-format
 msgid "May {year}"
 msgstr "Maio de {year}"
 
@@ -2800,6 +2617,9 @@ msgstr "Menu"
 
 msgid "Menus"
 msgstr "Menus"
+
+msgid "Metadata"
+msgstr "Metadados"
 
 msgid "Metadata changed before it was saved. Reload it before trying again."
 msgstr ""
@@ -2821,11 +2641,11 @@ msgstr "Metadados salvos"
 msgid "Metadata was saved, but refreshing the source failed."
 msgstr "Os metadados foram salvos, mas a atualização da fonte falhou."
 
-msgid "Metadata"
-msgstr "Metadados"
-
 msgid "Minimize overview"
 msgstr "Minimizar visão geral"
+
+msgid "Minimum"
+msgstr "Mínimo"
 
 msgid "Minimum frequency (Hz)"
 msgstr "Frequência mínima (Hz)"
@@ -2836,26 +2656,23 @@ msgstr "Nível mínimo (dB)"
 msgid "Minimum year"
 msgstr "Ano mínimo"
 
-msgid "Minimum"
-msgstr "Mínimo"
-
 msgid "Minutes"
 msgstr "Minutos"
+
+msgid "Mirrored"
+msgstr "Espelhado"
 
 msgid "Mirrored bars"
 msgstr "Barras espelhadas"
 
-msgid "Mirrored"
-msgstr "Espelhado"
+msgid "Mix"
+msgstr "Mixagem"
 
 msgid "Mix (play later)"
 msgstr "Mixagem (reproduzir depois)"
 
 msgid "Mix (play next)"
 msgstr "Mixagem (reproduzir em seguida)"
-
-msgid "Mix"
-msgstr "Mixagem"
 
 msgid "Mixes"
 msgstr "Mixagens"
@@ -2875,20 +2692,20 @@ msgstr "Mês"
 msgid "Monthly"
 msgstr "Mensal"
 
-msgid "Mood tracks"
-msgstr "Faixas por humor"
-
 msgid "Mood"
 msgstr "Humor"
+
+msgid "Mood tracks"
+msgstr "Faixas por humor"
 
 msgid "Moods"
 msgstr "Humores"
 
-msgid "More actions"
-msgstr "Mais ações"
-
 msgid "More"
 msgstr "Mais"
+
+msgid "More actions"
+msgstr "Mais ações"
 
 msgid "Most Played"
 msgstr "Mais reproduzidas"
@@ -2923,19 +2740,26 @@ msgstr "Pasta de música"
 msgid "Music access permission was denied"
 msgstr "A permissão de acesso à música foi negada"
 
-msgid "Music folder is unavailable: {folder}"
-msgstr "A pasta de música não está disponível: {folder}"
-
 msgid "Music folder"
 msgstr "Pasta de música"
+
+#, rust-format
+msgid "Music folder is unavailable: {folder}"
+msgstr "A pasta de música não está disponível: {folder}"
 
 msgid "Music folders on the Rufin machine"
 msgstr "Pastas de música na máquina do Rufin"
 
+msgid ""
+"Music never passes through a public relay. A relay of your own may carry it."
+msgstr ""
+
 #, fuzzy
-#| msgid "Music on this phone"
 msgid "Music on this device"
 msgstr "Músicas neste telefone"
+
+msgid "MusicBrainz"
+msgstr "MusicBrainz"
 
 msgid "MusicBrainz album artist ID"
 msgstr "ID de artista do álbum no MusicBrainz"
@@ -2958,9 +2782,6 @@ msgstr "ID de grupo de lançamento no MusicBrainz"
 msgid "MusicBrainz release track ID"
 msgstr "ID de faixa de lançamento no MusicBrainz"
 
-msgid "MusicBrainz"
-msgstr "MusicBrainz"
-
 msgid "Musical key"
 msgstr "Tom musical"
 
@@ -2973,11 +2794,11 @@ msgstr "Mutado"
 msgid "My music"
 msgstr "Minha música"
 
-msgid "Name or stream address"
-msgstr "Nome ou endereço do fluxo"
-
 msgid "Name"
 msgstr "Nome"
+
+msgid "Name or stream address"
+msgstr "Nome ou endereço do fluxo"
 
 msgid "Narrow layout threshold"
 msgstr "Limite de layout estreito"
@@ -3038,8 +2859,7 @@ msgstr "Nova playlist inteligente"
 msgid "New and unplayed"
 msgstr "Novas e não reproduzidas"
 
-#, fuzzy
-#| msgid "Seek to {time}"
+#, fuzzy, rust-format
 msgid "New code in {time}"
 msgstr "Ir para {time}"
 
@@ -3061,6 +2881,9 @@ msgstr "Novo lançamento disponível"
 msgid "Newly added"
 msgstr "Adicionadas recentemente"
 
+msgid "Next"
+msgstr "Próximo"
+
 msgid "Next Track"
 msgstr "Próxima faixa"
 
@@ -3079,8 +2902,8 @@ msgstr "Próximo período"
 msgid "Next source"
 msgstr "Próxima fonte"
 
-msgid "Next"
-msgstr "Próximo"
+msgid "No"
+msgstr "Não"
 
 msgid "No Servers Found"
 msgstr "Nenhum servidor encontrado"
@@ -3127,20 +2950,20 @@ msgstr "Nenhum mapeamento de arquivo local"
 msgid "No local files or folders configured"
 msgstr "Nenhum arquivo ou pasta local configurado"
 
-msgid "No lyrics available."
-msgstr "Nenhuma letra disponível."
-
 msgid "No lyrics"
 msgstr "Sem letras"
+
+msgid "No lyrics available."
+msgstr "Nenhuma letra disponível."
 
 msgid "No matching track in this release"
 msgstr "Nenhuma faixa correspondente neste lançamento"
 
-msgid "No matching tracks found"
-msgstr "Nenhuma faixa correspondente encontrada"
-
 msgid "No matching tracks"
 msgstr "Nenhuma faixa correspondente"
+
+msgid "No matching tracks found"
+msgstr "Nenhuma faixa correspondente encontrada"
 
 msgid "No music from this artist yet"
 msgstr "Nenhuma música deste artista ainda"
@@ -3160,11 +2983,34 @@ msgstr "Nenhuma playlist ainda"
 msgid "No related tracks found"
 msgstr "Nenhuma faixa relacionada encontrada"
 
+msgid "No results"
+msgstr "Nenhum resultado"
+
+#, rust-format
 msgid "No results for \"{query}\""
 msgstr "Nenhum resultado para \"{query}\""
 
-msgid "No results"
-msgstr "Nenhum resultado"
+msgid "No results ¯\\_(°╭╮°)_/¯"
+msgstr "Nenhum resultado ¯\\_(°╭╮°)_/¯"
+
+msgid ""
+"No secret service found. Rufin will use a file to store its credentials. "
+"Cancelling will not save credentials at all."
+msgstr ""
+"Nenhum serviço secreto encontrado. O Rufin usará um arquivo para armazenar "
+"suas credenciais. Cancelar não salvará as credenciais."
+
+#, python-brace-format
+msgid ""
+"No secret service found. You might have a secret service but the portal can "
+"be broken, you can check {link_start}this issue{link_end} to fix it, "
+"otherwise Rufin will use a file to store its credentials. Cancelling will "
+"not save credentials at all."
+msgstr ""
+"Nenhum serviço secreto encontrado. Você pode ter um serviço secreto, mas o "
+"portal pode estar corrompido, você pode verificar {link_start}este "
+"problema{link_end} para corrigi-lo, caso contrário, o Rufin usará um arquivo "
+"para armazenar suas credenciais. Cancelar não salvará as credenciais."
 
 msgid "No servers found, add one manually or try again"
 msgstr "Nenhum servidor encontrado, adicione um manualmente ou tente novamente"
@@ -3181,9 +3027,6 @@ msgstr "Nenhuma fonte configurada"
 msgid "No tracks here yet"
 msgstr "Nenhuma faixa aqui ainda"
 
-msgid "No"
-msgstr "Não"
-
 msgid "None"
 msgstr "Nenhum"
 
@@ -3197,7 +3040,6 @@ msgid "Not connected"
 msgstr "Não conectado"
 
 #, fuzzy
-#| msgid "While your library loads"
 msgid "Not in your library"
 msgstr "Carregando biblioteca"
 
@@ -3237,6 +3079,7 @@ msgstr "Nada para reproduzir aqui"
 msgid "Notifications"
 msgstr "Notificações"
 
+#, rust-format
 msgid "November {year}"
 msgstr "Novembro de {year}"
 
@@ -3255,28 +3098,28 @@ msgstr "Número de backups"
 msgid "Number of songs"
 msgstr "Número de músicas"
 
+#, rust-format
 msgid "October {year}"
 msgstr "Outubro de {year}"
-
-msgid "Off only for a server you control"
-msgstr "Desligado apenas para um servidor que você controla"
 
 msgid "Off"
 msgstr "Desligado"
 
+msgid "Off only for a server you control"
+msgstr "Desligado apenas para um servidor que você controla"
+
 msgid "Offline"
 msgstr "Offline"
+
+msgid "On"
+msgstr "Ligado"
 
 msgid "On repeat"
 msgstr "Em repetição"
 
 #, fuzzy
-#| msgid "Search this network"
 msgid "On this network only"
 msgstr "Pesquisar nesta rede"
-
-msgid "On"
-msgstr "Ligado"
 
 msgid "One Name: Value header per line"
 msgstr "Um cabeçalho Nome: Valor por linha"
@@ -3297,14 +3140,30 @@ msgstr "Uma linha exibe álbuns e artistas em cartões"
 msgid "Online Lookups"
 msgstr "Pesquisas online"
 
+msgid ""
+"Only downloads from this rule will be deleted. Shared and manual downloads "
+"stay"
+msgstr ""
+"Apenas os downloads desta regra serão excluídos. Os downloads compartilhados "
+"e manuais permanecem"
+
 msgid "Only fill missing information"
 msgstr "Apenas preencher informações ausentes"
+
+msgid ""
+"Only imports the tracks as a playlist, does not watch the folder for changes."
+msgstr ""
+"Importa as faixas apenas como uma playlist, sem monitorar alterações na "
+"pasta."
 
 msgid "Only the host turns Auto DJ on or off"
 msgstr ""
 
 msgid "Opacity (%)"
 msgstr "Opacidade (%)"
+
+msgid "Open"
+msgstr "Abrir"
 
 msgid "Open Controller"
 msgstr "Abrir controlador"
@@ -3314,6 +3173,13 @@ msgstr "Abrir pasta"
 
 msgid "Open Rufin Connect"
 msgstr "Abrir Rufin Connect"
+
+msgid ""
+"Open Rufin Connect on another device, connect via Join button or by copying "
+"invitation code"
+msgstr ""
+"Abra o Rufin Connect em outro dispositivo, conecte-se pelo botão Entrar ou "
+"copiando o código de convite"
 
 msgid "Open approval page"
 msgstr "Abrir página de aprovação"
@@ -3357,9 +3223,6 @@ msgstr "Abrir notas de lançamento"
 msgid "Open settings"
 msgstr "Abrir configurações"
 
-msgid "Open"
-msgstr "Abrir"
-
 msgid "OpenSubsonic"
 msgstr "OpenSubsonic"
 
@@ -3384,15 +3247,16 @@ msgstr "Laranja"
 msgid "Order"
 msgstr "Ordem"
 
+msgid "Original"
+msgstr "Original"
+
 msgid "Original audio"
 msgstr "Áudio original"
 
 msgid "Original release date"
 msgstr "Data de lançamento original"
 
-msgid "Original"
-msgstr "Original"
-
+#, rust-format
 msgid "Original: {value}"
 msgstr "Original: {value}"
 
@@ -3405,12 +3269,11 @@ msgstr "Caso contrário, os downloads automáticos aguardarão a conexão Wi-Fi"
 msgid "Outline bars"
 msgstr "Barras de contorno"
 
-msgid "Output gain"
+#, fuzzy
+msgid "Output"
 msgstr "Ganho de saída"
 
-#, fuzzy
-#| msgid "Output gain"
-msgid "Output"
+msgid "Output gain"
 msgstr "Ganho de saída"
 
 msgid "Override server recommendations"
@@ -3425,14 +3288,17 @@ msgstr "Links da página"
 msgid "Parametric"
 msgstr "Paramétrico"
 
-msgid "Password or token"
-msgstr "Senha ou token"
-
 msgid "Password"
 msgstr "Senha"
 
+msgid "Password or token"
+msgstr "Senha ou token"
+
 msgid "Paste"
 msgstr "Colar"
+
+msgid "Path"
+msgstr "Caminho"
 
 msgid "Path format"
 msgstr "Formato de caminho"
@@ -3440,12 +3306,10 @@ msgstr "Formato de caminho"
 msgid "Path in Source"
 msgstr "Caminho na fonte"
 
-msgid "Path"
-msgstr "Caminho"
-
 msgid "Pause"
 msgstr "Pausar"
 
+#, rust-format
 msgid "Pauses at {time}"
 msgstr "Pausa em {time}"
 
@@ -3455,25 +3319,25 @@ msgstr "Pausar ao terminar a faixa"
 msgid "Pauses when this track ends"
 msgstr "Pausar quando esta faixa acabar"
 
+msgid "Peak"
+msgstr "Pico"
+
 msgid "Peak fall speed (% per second)"
 msgstr "Velocidade de queda de pico (% por segundo)"
 
 msgid "Peak hold (seconds)"
 msgstr "Retenção de pico (segundos)"
 
-msgid "Peak"
-msgstr "Pico"
-
 msgid "Percent the volume changes per scroll or volume shortcut"
 msgstr ""
+
+msgid "Perceptual"
+msgstr "Perceptivo"
 
 msgid "Perceptual for a finer control at low volume; Linear for a direct scale"
 msgstr ""
 "Perceptual para um controle mais preciso em volume baixo; Linear para uma "
 "escala direta"
-
-msgid "Perceptual"
-msgstr "Perceptivo"
 
 msgid "Performer"
 msgstr "Intérprete"
@@ -3487,20 +3351,23 @@ msgstr "Rosa"
 msgid "Plain lyrics"
 msgstr "Letras simples"
 
+msgid "Play"
+msgstr "Reproduzir"
+
 msgid "Play (shuffled)"
 msgstr "Reproduzir (aleatório)"
-
-msgid "Play Later (shuffled)"
-msgstr "Reproduzir depois (aleatório)"
 
 msgid "Play Later"
 msgstr "Reproduzir depois"
 
-msgid "Play Next (shuffled)"
-msgstr "Reproduzir em seguida (aleatório)"
+msgid "Play Later (shuffled)"
+msgstr "Reproduzir depois (aleatório)"
 
 msgid "Play Next"
 msgstr "Reproduzir em seguida"
+
+msgid "Play Next (shuffled)"
+msgstr "Reproduzir em seguida (aleatório)"
 
 msgid "Play Rufin's picks instead of the server's own"
 msgstr "Reproduzir as escolhas do Rufin em vez das do próprio servidor"
@@ -3514,23 +3381,23 @@ msgstr "Reproduzir artista"
 msgid "Play count"
 msgstr "Contagem de reproduções"
 
+msgid "Play radio"
+msgstr "Reproduzir rádio"
+
 msgid "Play radio later"
 msgstr "Reproduzir rádio depois"
 
 msgid "Play radio next"
 msgstr "Reproduzir rádio em seguida"
 
-msgid "Play radio"
-msgstr "Reproduzir rádio"
-
 msgid "Play track"
 msgstr "Reproduzir faixa"
 
-msgid "Play"
-msgstr "Reproduzir"
-
 msgid "Play/Pause"
 msgstr "Reproduzir/Pausar"
+
+msgid "Playback"
+msgstr "Reprodução"
 
 msgid "Playback controls"
 msgstr "Controles de reprodução"
@@ -3541,32 +3408,34 @@ msgstr "Posição de reprodução"
 msgid "Playback speed"
 msgstr "Velocidade de reprodução"
 
-msgid "Playback"
-msgstr "Reprodução"
-
 msgid "Played"
 msgstr "Reproduzida"
 
 msgid "Player"
 msgstr "Reprodutor"
 
-msgid "Playing from {}"
-msgstr "Reproduzindo de {}"
+msgid "Playing"
+msgstr "Reproduzindo"
 
 msgid "Playing from"
 msgstr "Reproduzindo de"
 
+#, rust-format
+msgid "Playing from {}"
+msgstr "Reproduzindo de {}"
+
 msgid "Playing on this device"
 msgstr "Reproduzindo neste dispositivo"
 
+#, rust-format
 msgid "Playing on {device}"
 msgstr "Reproduzindo em {device}"
 
 msgid "Playing stream"
 msgstr "Transmitindo fluxo"
 
-msgid "Playing"
-msgstr "Reproduzindo"
+msgid "Playlist"
+msgstr "Playlist"
 
 msgid "Playlist File"
 msgstr "Arquivo de playlist"
@@ -3589,11 +3458,11 @@ msgstr "Rádio da playlist"
 msgid "Playlist tracks"
 msgstr "Faixas da playlist"
 
-msgid "Playlist"
-msgstr "Playlist"
-
 msgid "Playlists"
 msgstr "Playlists"
+
+msgid "Plays"
+msgstr "Reproduções"
 
 msgid "Plays from"
 msgstr "Reproduções de"
@@ -3601,14 +3470,11 @@ msgstr "Reproduções de"
 msgid "Plays this device's music on the others"
 msgstr ""
 
-msgid "Plays"
-msgstr "Reproduções"
+msgid "Plex"
+msgstr "Plex"
 
 msgid "Plex Account"
 msgstr "Conta do Plex"
-
-msgid "Plex"
-msgstr "Plex"
 
 msgid "Pop"
 msgstr "Pop"
@@ -3643,14 +3509,14 @@ msgstr "Preservar canais"
 msgid "Preserve pitch"
 msgstr "Preservar tom"
 
+msgid "Preset"
+msgstr "Predefinição"
+
 msgid "Preset name"
 msgstr "Nome da predefinição"
 
 msgid "Preset text"
 msgstr "Texto da predefinição"
-
-msgid "Preset"
-msgstr "Predefinição"
 
 msgid "Presets"
 msgstr "Predefinições"
@@ -3658,6 +3524,9 @@ msgstr "Predefinições"
 msgid "Prevent automatic metadata refreshes from replacing these values"
 msgstr ""
 "Evitar que atualizações automáticas de metadados substituam estes valores"
+
+msgid "Previous"
+msgstr "Anterior"
 
 msgid "Previous Track"
 msgstr "Faixa anterior"
@@ -3674,25 +3543,21 @@ msgstr "Página anterior"
 msgid "Previous period"
 msgstr "Período anterior"
 
-msgid "Previous"
-msgstr "Anterior"
-
 msgid "Privacy & Security"
 msgstr "Privacidade e segurança"
 
 #, fuzzy
-#| msgid "Privacy & Security"
 msgid "Privacy policy"
 msgstr "Privacidade e segurança"
+
+msgid "Private mode"
+msgstr "Modo privado"
 
 msgid "Private mode is off"
 msgstr "O modo privado está desativado"
 
 msgid "Private mode is on"
 msgstr "O modo privado está ativado"
-
-msgid "Private mode"
-msgstr "Modo privado"
 
 msgid "Profile PIN"
 msgstr "PIN do perfil"
@@ -3712,13 +3577,12 @@ msgstr "Provedores"
 msgid "Proxy casting through Rufin"
 msgstr "Fazer proxy da transmissão através do Rufin"
 
-#, fuzzy
-#| msgid "Use a public relay"
-msgid "Public relays"
-msgstr "Usar um relay público"
-
 msgid "Public"
 msgstr "Público"
+
+#, fuzzy
+msgid "Public relays"
+msgstr "Usar um relay público"
 
 msgid "Purple"
 msgstr "Roxo"
@@ -3726,34 +3590,33 @@ msgstr "Roxo"
 msgid "Q"
 msgstr "Q"
 
+msgid "Queue"
+msgstr "Fila"
+
 msgid "Queue a track to begin"
 msgstr "Adicionar uma faixa à fila para começar"
 
 msgid "Queue tracks to show"
 msgstr "Faixas da fila para mostrar"
 
-msgid "Queue"
-msgstr "Fila"
-
 msgid "Queued"
 msgstr "Na fila"
 
-#, fuzzy
-#| msgid "Quick Connect"
-msgid "Quick Connect code"
+msgid "Quick Connect"
 msgstr "Conexão rápida"
 
-msgid "Quick Connect"
+#, fuzzy
+msgid "Quick Connect code"
 msgstr "Conexão rápida"
 
 msgid "Quick Mix"
 msgstr "Mixagem rápida"
 
-msgid "Quit Rufin"
-msgstr "Sair do Rufin"
-
 msgid "Quit"
 msgstr "Sair"
+
+msgid "Quit Rufin"
+msgstr "Sair do Rufin"
 
 msgid "Radio"
 msgstr "Rádio"
@@ -3815,11 +3678,14 @@ msgstr "Refazer"
 msgid "Reduce motion"
 msgstr "Reduzir movimento"
 
+msgid "Refresh"
+msgstr "Atualizar"
+
 msgid "Refresh automatically"
 msgstr "Atualizar automaticamente"
 
-msgid "Refresh"
-msgstr "Atualizar"
+msgid "Regenerate"
+msgstr "Regenerar"
 
 msgid "Regenerate access token"
 msgstr "Regenerar token de acesso"
@@ -3827,20 +3693,27 @@ msgstr "Regenerar token de acesso"
 msgid "Regenerate access token?"
 msgstr "Regenerar token de acesso?"
 
-msgid "Regenerate"
-msgstr "Regenerar"
-
 msgid "Related"
 msgstr "Relacionado"
 
 msgid "Relative"
 msgstr "Relativo"
 
-msgid "Relay address"
-msgstr "Endereço de relay"
+msgid ""
+"Relative paths start at the music folder or source URL. Local paths can also "
+"be absolute."
+msgstr ""
+"Os caminhos relativos começam na pasta de músicas ou URL da fonte. Os "
+"caminhos locais também podem ser absolutos."
 
 msgid "Relay"
 msgstr "Retransmissão"
+
+msgid "Relay address"
+msgstr "Endereço de relay"
+
+msgid "Release"
+msgstr "Lançamento"
 
 msgid "Release date"
 msgstr "Data de lançamento"
@@ -3854,11 +3727,12 @@ msgstr "Notificações de lançamento"
 msgid "Release type"
 msgstr "Tipo de lançamento"
 
-msgid "Release"
-msgstr "Lançamento"
-
+#, rust-format
 msgid "Released {year}"
 msgstr "Lançado em {year}"
+
+msgid "Reload"
+msgstr "Recarregar"
 
 msgid "Reload from file"
 msgstr "Recarregar do arquivo"
@@ -3872,14 +3746,14 @@ msgstr "Recarregar temas"
 msgid "Reload to apply changes"
 msgstr "Recarregar para aplicar alterações"
 
-msgid "Reload"
-msgstr "Recarregar"
-
 msgid "Remix"
 msgstr "Remix"
 
 msgid "Remixes"
 msgstr "Remixes"
+
+msgid "Remote folders"
+msgstr "Pastas remotas"
 
 msgid "Remote folders on a Windows share or NAS"
 msgstr "Pastas remotas em um compartilhamento do Windows ou NAS"
@@ -3887,11 +3761,11 @@ msgstr "Pastas remotas em um compartilhamento do Windows ou NAS"
 msgid "Remote folders over WebDAV"
 msgstr "Pastas remotas via WebDAV"
 
-msgid "Remote folders"
-msgstr "Pastas remotas"
-
 msgid "Remote lyrics"
 msgstr "Letras remotas"
+
+msgid "Remove"
+msgstr "Remover"
 
 msgid "Remove All Downloads"
 msgstr "Remover todos os downloads"
@@ -3911,6 +3785,20 @@ msgstr "Remover regra e downloads"
 msgid "Remove Rule, Keep Downloads"
 msgstr "Remover regra, manter downloads"
 
+msgid ""
+"Remove all Rufin data and settings except saved connections and credentials? "
+"Rufin will restart after clearing the data."
+msgstr ""
+"Remover todos os dados e configurações do Rufin, exceto conexões e "
+"credenciais salvas? O Rufin será reiniciado após limpar os dados."
+
+msgid ""
+"Remove all Rufin data, settings and saved logins? Rufin will restart after "
+"clearing the data."
+msgstr ""
+"Remover todos os dados, configurações e logins salvos do Rufin? O Rufin será "
+"reiniciado após limpar os dados."
+
 msgid "Remove all downloads"
 msgstr "Remover todos os downloads"
 
@@ -3924,9 +3812,23 @@ msgid "Remove device"
 msgstr "Remover dispositivo"
 
 #, fuzzy
-#| msgid "Remove device"
 msgid "Remove device?"
 msgstr "Remover dispositivo"
+
+msgid ""
+"Remove everything Rufin keeps about Local, including its favorites, ratings "
+"and lyrics? Your music files will not be deleted."
+msgstr ""
+"Deseja remover tudo o que o Rufin armazena sobre a seção Local, incluindo "
+"favoritos, avaliações e letras? Seus arquivos de música não serão apagados."
+
+#, rust-format
+msgid ""
+"Remove everything Rufin keeps about {name}, including its favorites, ratings "
+"and lyrics?"
+msgstr ""
+"Deseja remover tudo o que o Rufin armazena sobre {name}, incluindo "
+"favoritos, avaliações e letras?"
 
 msgid "Remove folder"
 msgstr "Remover pasta"
@@ -3947,7 +3849,6 @@ msgid "Remove from folder"
 msgstr "Remover da pasta"
 
 #, fuzzy
-#| msgid "Removed from"
 msgid "Remove from room"
 msgstr "Removido de"
 
@@ -3969,11 +3870,17 @@ msgstr "Remover servidor"
 msgid "Remove unavailable tracks"
 msgstr "Remover faixas indisponíveis"
 
-msgid "Remove"
-msgstr "Remover"
+#. Windows installer: RemoveCache. {app_name} is the application display name.
+#, rust-format
+msgctxt "Windows installer"
+msgid "Remove {app_name}'s cache"
+msgstr "Remover o cache do {app_name}"
 
 msgid "Removed from"
 msgstr "Removido de"
+
+msgid "Rename"
+msgstr "Renomear"
 
 msgid "Rename file"
 msgstr "Renomear arquivo"
@@ -3984,8 +3891,8 @@ msgstr "Renomear pasta"
 msgid "Rename preset"
 msgstr "Renomear predefinição"
 
-msgid "Rename"
-msgstr "Renomear"
+msgid "Repeat"
+msgstr "Repetir"
 
 msgid "Repeat all"
 msgstr "Repetir tudo"
@@ -3996,35 +3903,53 @@ msgstr "Repetição desativada"
 msgid "Repeat one"
 msgstr "Repetir uma"
 
-msgid "Repeat"
-msgstr "Repetir"
-
 msgid "Replace file contents"
 msgstr "Substituir conteúdo do arquivo"
 
 msgid "Replace saved custom headers"
 msgstr "Substituir cabeçalhos personalizados salvos"
 
-msgid "ReplayGain tags"
-msgstr "Tags ReplayGain"
+#, rust-format
+msgid ""
+"Replace the selected contents and remove these configured sources?\n"
+"{sources}\n"
+"Their retained user state and saved logins will remain unless selected."
+msgstr ""
+"Substituir os conteúdos selecionados e remover estas fontes configuradas?\n"
+"{sources}\n"
+"O estado de usuário retido e os logins salvos permanecerão, a menos que "
+"sejam selecionados."
+
+msgid ""
+"Replace the selected contents with this backup? Local folder permissions may "
+"need to be selected again."
+msgstr ""
+"Substituir os conteúdos selecionados por este backup? As permissões da pasta "
+"local podem precisar ser selecionadas novamente."
 
 msgid "ReplayGain"
 msgstr "Normalização do volume"
 
+msgid "ReplayGain tags"
+msgstr "Tags ReplayGain"
+
 msgid "Report an Issue"
 msgstr ""
 
+#, rust-format
 msgid "Request failed ({status})"
 msgstr "Falha na solicitação ({status})"
 
 msgid "Require SMB encryption"
 msgstr "Exigir criptografia SMB"
 
+msgid "Reset"
+msgstr "Redefinir"
+
 msgid "Reset appearance"
 msgstr "Redefinir aparência"
 
 #, fuzzy
-#| msgid "Recently played"
 msgid "Reset lyrics display"
 msgstr "Reproduzidos recentemente"
 
@@ -4032,18 +3957,17 @@ msgid "Reset to defaults"
 msgstr "Restaurar padrões"
 
 #, fuzzy
-#| msgid "Reset to defaults"
 msgid "Reset to defaults?"
 msgstr "Restaurar padrões"
-
-msgid "Reset"
-msgstr "Redefinir"
 
 msgid "Response"
 msgstr "Resposta"
 
 msgid "Restart now"
 msgstr "Reiniciar agora"
+
+msgid "Restore"
+msgstr "Restaurar"
 
 msgid "Restore User State"
 msgstr "Restaurar estado do usuário"
@@ -4056,9 +3980,6 @@ msgstr "Restaurar layout do player"
 
 msgid "Restore readings, karaoke and fonts; storage stays"
 msgstr ""
-
-msgid "Restore"
-msgstr "Restaurar"
 
 msgid "Results from radio-browser.info."
 msgstr "Resultados de radio-browser.info."
@@ -4108,30 +4029,90 @@ msgstr "Barras arredondadas"
 msgid "Rounded spectrum"
 msgstr "Espectro arredondado"
 
+msgid ""
+"Route server media through this device instead of sharing provider URLs with "
+"the renderer"
+msgstr ""
+"Rotear a mídia do servidor através deste dispositivo em vez de compartilhar "
+"as URLs do provedor com o renderizador"
+
 msgid "Row borders"
 msgstr "Bordas de linha"
 
 msgid "Rows"
 msgstr "Linhas"
 
+msgid "Rufin Connect"
+msgstr "Rufin conectado"
+
 msgid ""
 "Rufin Connect stays reachable while the screen is off or Rufin is closed"
 msgstr ""
 
-msgid "Rufin Connect"
-msgstr "Rufin conectado"
-
 msgid "Rufin JSON"
 msgstr "Rufin JSON"
+
+msgid ""
+"Rufin asks these services about the music you play. All of this can be "
+"changed later in Preferences."
+msgstr ""
+"O Rufin consulta estes serviços para obter informações sobre as músicas que "
+"você reproduz. Você pode alterar isso depois nas Preferências."
+
+msgid ""
+"Rufin asks these services about the music you play. All of this can be "
+"changed later in Settings."
+msgstr ""
+"O Rufin consulta estes serviços sobre as músicas que você reproduz. Você "
+"pode alterar isso depois nas Configurações."
 
 msgid "Rufin data folder"
 msgstr "Pasta de dados do Rufin"
 
+#. Windows installer: FinishText.
+msgctxt "Windows installer"
+msgid ""
+"Rufin has been installed on your computer.\n"
+"\n"
+"Click Finish to finalize Setup."
+msgstr ""
+"O Rufin foi instalado em seu computador.\n"
+"\n"
+"Clique em Concluir para finalizar a configuração."
+
 msgid "Rufin host"
 msgstr "Host do Rufin"
 
+#. Windows installer: WelcomeText.
+msgctxt "Windows installer"
+msgid ""
+"Rufin is native music player for Jellyfin, Navidrome/OpenSubsonic, Plex, and "
+"Emby servers;  local folders,  WebDAV including a direct Nextcloud browser "
+"login path, Samba and NAS shares.\n"
+"\n"
+"This setup will install Rufin in your computer.\n"
+"\n"
+"Click Next to continue."
+msgstr ""
+"O Rufin é um player de música nativo para servidores Jellyfin, Navidrome/"
+"OpenSubsonic, Plex e Emby  pastas locais   WebDAV incluindo um caminho de "
+"login direto pelo navegador Nextcloud, compartilhamentos Samba e NAS.\n"
+"\n"
+"Esta configuração instalará o Rufin no seu computador.\n"
+"\n"
+"Clique em Avançar para continuar."
+
+#, rust-format
 msgid "Rufin needs local access to {path}"
 msgstr "O Rufin precisa de acesso local a {path}"
+
+msgid ""
+"Rufin will calculate the missing EBU R128 metadata for the whole library. "
+"This can use significant CPU, battery, and network bandwidth for a long time."
+msgstr ""
+"O Rufin calculará os metadados EBU R128 ausentes para toda a biblioteca. "
+"Isso pode usar uma quantidade significativa de CPU, bateria e largura de "
+"banda de rede por um longo período."
 
 msgid "Rule actions"
 msgstr "Ações de regra"
@@ -4139,8 +4120,11 @@ msgstr "Ações de regra"
 msgid "Run"
 msgstr ""
 
+msgid ""
+"Run by the Iroh project. They see who connects to whom, never what is sent."
+msgstr ""
+
 #, fuzzy
-#| msgid "Dynamic background"
 msgid "Running in the background"
 msgstr "Fundo dinâmico"
 
@@ -4161,6 +4145,9 @@ msgstr "Taxa de amostragem"
 
 msgid "Saturday"
 msgstr "Sábado"
+
+msgid "Save"
+msgstr "Salvar"
 
 msgid "Save Diagnostic Log"
 msgstr "Salvar registro de diagnóstico"
@@ -4186,8 +4173,8 @@ msgstr "Salvar alterações da playlist automaticamente"
 msgid "Save preset"
 msgstr "Salvar predefinição"
 
-msgid "Save"
-msgstr "Salvar"
+msgid "Saved"
+msgstr "Salvo"
 
 msgid "Saved Plex Login"
 msgstr "Login do Plex salvo"
@@ -4195,6 +4182,7 @@ msgstr "Login do Plex salvo"
 msgid "Saved logins"
 msgstr "Logins salvos"
 
+#, rust-format
 msgid "Saved mapping. {matched} of {total} server path matches"
 msgid_plural "Saved mapping. {matched} of {total} server paths match"
 msgstr[0] "Mapeamento salvo. {matched} de {total} correspondência do servidor"
@@ -4205,9 +4193,6 @@ msgstr "Predefinição salva"
 
 msgid "Saved to"
 msgstr "Salvo em"
-
-msgid "Saved"
-msgstr "Salvo"
 
 msgid "Saved..."
 msgstr "Salvando..."
@@ -4236,6 +4221,9 @@ msgstr "Enviar reproduções para o scrobbling"
 msgid "Scrobbling"
 msgstr "Scrobbling"
 
+msgid "Search"
+msgstr "Pesquisar"
+
 msgid "Search Again"
 msgstr "Pesquisar novamente"
 
@@ -4246,7 +4234,6 @@ msgid "Search MusicBrainz"
 msgstr "Pesquisar no MusicBrainz"
 
 #, fuzzy
-#| msgid "Search stations"
 msgid "Search and commands"
 msgstr "Pesquisar estações"
 
@@ -4259,8 +4246,7 @@ msgstr "Pesquisar por AcoustID"
 msgid "Search current folder"
 msgstr "Pesquisar pasta atual"
 
-#, fuzzy
-#| msgid "No results for \"{query}\""
+#, fuzzy, rust-format
 msgid "Search for \"{query}\""
 msgstr "Nenhum resultado para \"{query}\""
 
@@ -4294,9 +4280,6 @@ msgstr "Pesquisar nesta rede"
 msgid "Search unavailable"
 msgstr "Pesquisa indisponível"
 
-msgid "Search"
-msgstr "Pesquisar"
-
 msgid "Search..."
 msgstr "Pesquisar..."
 
@@ -4312,6 +4295,7 @@ msgstr "Pesquisando no MusicBrainz..."
 msgid "Searching for devices..."
 msgstr "Pesquisando dispositivos..."
 
+#, rust-format
 msgid "Searching for {provider} servers on the local network..."
 msgstr "Pesquisando servidores {provider} na rede local..."
 
@@ -4336,6 +4320,7 @@ msgstr "Avançar"
 msgid "Seek playback"
 msgstr "Buscar na reprodução"
 
+#, rust-format
 msgid "Seek to {time}"
 msgstr "Ir para {time}"
 
@@ -4369,8 +4354,12 @@ msgstr "Selecionar tudo"
 msgid "Select an entry to show or hide it."
 msgstr "Selecione uma opção para exibi-la ou ocultá-la."
 
+#, rust-format
 msgid "Select {title}"
 msgstr "Selecionar {title}"
+
+msgid "Selected"
+msgstr "Selecionado"
 
 msgid "Selected audio output is unavailable"
 msgstr "A saída de áudio selecionada não está disponível"
@@ -4378,11 +4367,9 @@ msgstr "A saída de áudio selecionada não está disponível"
 msgid "Selected folders"
 msgstr "Pastas selecionadas"
 
+#, rust-format
 msgid "Selected items: {count}"
 msgstr "Itens selecionados: {count}"
-
-msgid "Selected"
-msgstr "Selecionado"
 
 msgid "Selection"
 msgstr "Seleção"
@@ -4393,17 +4380,21 @@ msgstr "Auto-hospedar um Relay Iroh"
 msgid "Self-hosted scrobbling"
 msgstr "Scrobbling auto-hospedado"
 
+#, rust-format
 msgid "September {year}"
 msgstr "Setembro de {year}"
+
+msgid "Server"
+msgstr "Servidor"
 
 msgid "Server Actions"
 msgstr "Ações do servidor"
 
-msgid "Server Address Override"
-msgstr "Substituição do endereço do servidor"
-
 msgid "Server Address"
 msgstr "Endereço do servidor"
+
+msgid "Server Address Override"
+msgstr "Substituição do endereço do servidor"
 
 msgid "Server Library"
 msgstr "Biblioteca do servidor"
@@ -4423,6 +4414,7 @@ msgstr "URL do servidor"
 msgid "Server default"
 msgstr "Padrão do servidor"
 
+#, rust-format
 msgid "Server discovery failed: {error}"
 msgstr "A descoberta do servidor falhou: {error}"
 
@@ -4431,9 +4423,6 @@ msgstr "O servidor está inacessível"
 
 msgid "Server prefix doesn't match"
 msgstr "O prefixo do servidor não corresponde"
-
-msgid "Server"
-msgstr "Servidor"
 
 msgid "Service icons on album and artist pages"
 msgstr "Ícones de serviços nas páginas de álbuns e artistas"
@@ -4447,27 +4436,40 @@ msgstr ""
 msgid "Set the Discord activity type to Listening"
 msgstr "Definir o tipo de atividade do Discord como Ouvindo"
 
+#, rust-format
 msgid "Set {count} play count."
 msgid_plural "Set {count} play counts."
 msgstr[0] "Definir {count} contagem de reprodução."
 msgstr[1] "Definir {count} contagens de reprodução."
 
+msgid "Settings"
+msgstr "Configurações"
+
 msgid "Settings and sources"
 msgstr "Configurações e fontes"
 
-msgid "Settings"
-msgstr "Configurações"
+#. Windows installer: InstallWriteFailed.
+msgctxt "Windows installer"
+msgid "Setup could not complete the installation. Please try again."
+msgstr "A configuração não pôde concluir a instalação. Tente novamente."
+
+#. Windows installer: CleanupFailed.
+msgctxt "Windows installer"
+msgid ""
+"Setup could not remove the existing Rufin files. Close Rufin and try again."
+msgstr ""
+"A configuração não pôde remover os arquivos existentes do Rufin. Feche o "
+"Rufin e tente novamente."
 
 msgid "Shadow"
 msgstr "Sombra"
 
-#, fuzzy
-#| msgid "Shared file size"
-msgid "Share invite"
-msgstr "Tamanho de arquivo compartilhado"
-
 msgid "Share"
 msgstr "Compartilhar"
+
+#, fuzzy
+msgid "Share invite"
+msgstr "Tamanho de arquivo compartilhado"
 
 msgid "Shared file size"
 msgstr "Tamanho de arquivo compartilhado"
@@ -4476,15 +4478,17 @@ msgid "Shared secret"
 msgstr "Segredo compartilhado"
 
 #, fuzzy
-#| msgid "Search queue"
 msgid "Shares your queue"
 msgstr "Pesquisar na fila"
 
-msgid "Show Rufin in headline"
-msgstr "Mostrar Rufin no título"
+msgid "Show"
+msgstr "Mostrar"
 
 msgid "Show Rufin"
 msgstr "Mostrar Rufin"
+
+msgid "Show Rufin in headline"
+msgstr "Mostrar Rufin no título"
 
 msgid "Show a badge for favorited items"
 msgstr "Exibir um selo nos itens favoritos"
@@ -4507,11 +4511,11 @@ msgstr "Mostrar links de sites externos"
 msgid "Show header"
 msgstr "Mostrar cabeçalho"
 
-msgid "Show lyrics in the right panel"
-msgstr "Mostrar letras no painel direito"
-
 msgid "Show lyrics"
 msgstr "Mostrar letras"
+
+msgid "Show lyrics in the right panel"
+msgstr "Mostrar letras no painel direito"
 
 msgid "Show paused status"
 msgstr "Mostrar status de pausado"
@@ -4534,20 +4538,17 @@ msgstr "Exibir avaliações em estrelas"
 msgid "Show tray icon"
 msgstr "Mostrar ícone na bandeja"
 
+msgid "Show visualizer"
+msgstr "Mostrar visualizador"
+
 msgid "Show visualizer and lyrics in the right panel"
 msgstr "Mostrar visualizador e letras no painel direito"
 
 msgid "Show visualizer in the right panel"
 msgstr "Mostrar visualizador no painel direito"
 
-msgid "Show visualizer"
-msgstr "Mostrar visualizador"
-
 msgid "Show whole covers"
 msgstr "Exibir capas inteiras"
-
-msgid "Show"
-msgstr "Mostrar"
 
 msgid "Show/hide lyrics"
 msgstr "Mostrar/ocultar letras"
@@ -4567,9 +4568,13 @@ msgstr "Mostra o que você está ouvindo no seu perfil do Discord"
 msgid "Shuffle"
 msgstr "Embaralhar"
 
+msgid "Sidebar"
+msgstr "Barra lateral"
+
 msgid "Sidebar Items"
 msgstr "Itens da barra lateral"
 
+#, rust-format
 msgid "Sidebar item {position}"
 msgstr "Item da barra lateral {position}"
 
@@ -4579,14 +4584,14 @@ msgstr "Itens da barra lateral"
 msgid "Sidebar route by position"
 msgstr "Rota da barra lateral por posição"
 
-msgid "Sidebar"
-msgstr "Barra lateral"
-
 msgid "Sign In in Browser"
 msgstr "Entrar no navegador"
 
 msgid "Sign In with Password"
 msgstr "Entrar com senha"
+
+msgid "Sign in"
+msgstr "Entrar"
 
 msgid "Sign in again"
 msgstr "Fazer login novamente"
@@ -4600,22 +4605,18 @@ msgstr "Entrar com Nextcloud"
 msgid "Sign in with a code"
 msgstr "Entrar com um código"
 
-msgid "Sign in"
-msgstr "Entrar"
-
 #, fuzzy
-#| msgid "Connecting devices"
 msgid "Signed-in devices"
 msgstr "Conectando dispositivos"
 
 msgid "Signing in..."
 msgstr "Fazendo login..."
 
-msgid "Similar artists from ListenBrainz"
-msgstr "Artistas semelhantes do ListenBrainz"
-
 msgid "Similar artists"
 msgstr "Artistas similares"
+
+msgid "Similar artists from ListenBrainz"
+msgstr "Artistas semelhantes do ListenBrainz"
 
 msgid "SimpMusic"
 msgstr "SimpMusic"
@@ -4627,15 +4628,17 @@ msgid "Singles"
 msgstr "Singles"
 
 #, fuzzy
-#| msgid "Settings and sources"
 msgid "Sitting this one out"
 msgstr "Configurações e fontes"
+
+msgid "Size"
+msgstr "Tamanho"
 
 msgid "Size in gigabytes"
 msgstr "Tamanho em gigabytes"
 
-msgid "Size"
-msgstr "Tamanho"
+msgid "Skip"
+msgstr "Pular"
 
 msgid "Skip count"
 msgstr "Contagem de saltos"
@@ -4651,9 +4654,6 @@ msgstr "Pular crossfade do mesmo álbum"
 
 msgid "Skip unplayable tracks"
 msgstr "Pular faixas irreproduzíveis"
-
-msgid "Skip"
-msgstr "Pular"
 
 msgid "Slate"
 msgstr "Ardósia"
@@ -4682,20 +4682,27 @@ msgstr "Espectro suave"
 msgid "Solid bars"
 msgstr "Barras sólidas"
 
+msgid "Some"
+msgstr "Algumas"
+
+msgid ""
+"Some changes were saved. Close this editor and reopen it to review the "
+"result."
+msgstr ""
+"Algumas alterações foram salvas. Feche este editor e abra-o novamente para "
+"revisar o resultado."
+
 msgid "Some playlist entries could not be imported"
 msgstr "Algumas entradas da playlist não puderam ser importadas"
 
-msgid "Some"
-msgstr "Algumas"
+msgid "Song"
+msgstr "Música"
 
 msgid "Song and artist links"
 msgstr "Links de músicas e artistas"
 
 msgid "Song title"
 msgstr "Título da música"
-
-msgid "Song"
-msgstr "Música"
 
 msgid "Sort artists and albums by their sort tags instead of their names"
 msgstr "Ordenar artistas e álbuns por suas tags de ordenação em vez dos nomes"
@@ -4715,6 +4722,9 @@ msgstr "Trilha sonora"
 msgid "Soundtracks"
 msgstr "Trilhas sonoras"
 
+msgid "Source"
+msgstr "Fonte"
+
 msgid "Source by position"
 msgstr "Fonte por posição"
 
@@ -4727,9 +4737,6 @@ msgstr "A configuração da fonte está indisponível"
 msgid "Source type"
 msgstr "Tipo de fonte"
 
-msgid "Source"
-msgstr "Fonte"
-
 msgid "Sources"
 msgstr "Fontes"
 
@@ -4739,20 +4746,23 @@ msgstr ""
 msgid "Spacing"
 msgstr "Espaçamento"
 
-msgid "Spectrum · dBFS"
-msgstr "Espectro 302267 dBFS"
+msgid "Spectrum"
+msgstr "Espectro"
 
 msgid "Spectrum line"
 msgstr "Linha de espectro"
 
-msgid "Spectrum"
-msgstr "Espectro"
+msgid "Spectrum · dBFS"
+msgstr "Espectro 302267 dBFS"
 
 msgid "Speed"
 msgstr "Velocidade"
 
 msgid "Split featured artists"
 msgstr "Separar artistas convidados"
+
+msgid "Start"
+msgstr "Iniciando"
 
 msgid "Start Listening"
 msgstr "Começar a ouvir"
@@ -4766,9 +4776,6 @@ msgstr "Iniciar minimizado"
 msgid "Start playing automatically"
 msgstr "Iniciar reprodução automaticamente"
 
-msgid "Start"
-msgstr "Iniciando"
-
 msgid "Starting page"
 msgstr "Página inicial"
 
@@ -4778,29 +4785,30 @@ msgstr "Iniciando..."
 msgid "Static"
 msgstr "Estático"
 
-msgid "Stations are saved on {saved_on}."
-msgstr "As estações são salvas em {saved_on}."
-
 msgid "Stations"
 msgstr "Estações"
 
-msgid "Status display"
-msgstr "Exibição de status"
+#, rust-format
+msgid "Stations are saved on {saved_on}."
+msgstr "As estações são salvas em {saved_on}."
 
 msgid "Status"
 msgstr "Status"
 
-msgid "Stereo for lossy formats"
-msgstr "Estéreo para formatos com perda"
+msgid "Status display"
+msgstr "Exibição de status"
 
 msgid "Stereo"
 msgstr "Estéreo"
 
-msgid "Stop casting to listen together"
-msgstr ""
+msgid "Stereo for lossy formats"
+msgstr "Estéreo para formatos com perda"
 
 msgid "Stop"
 msgstr "Parar"
+
+msgid "Stop casting to listen together"
+msgstr ""
 
 msgid "Storage"
 msgstr "Armazenamento"
@@ -4814,11 +4822,11 @@ msgstr "Endereço do fluxo"
 msgid "Stream cache"
 msgstr "Cache de streaming"
 
-msgid "Stream quality on mobile data"
-msgstr "Qualidade do fluxo em dados móveis"
-
 msgid "Stream quality"
 msgstr "Qualidade da transmissão"
+
+msgid "Stream quality on mobile data"
+msgstr "Qualidade do fluxo em dados móveis"
 
 msgid "Streaming"
 msgstr "Transmissão"
@@ -4832,11 +4840,11 @@ msgstr "Estúdios"
 msgid "Style"
 msgstr "Estilo"
 
-msgid "Suggested stations"
-msgstr "Estações sugeridas"
-
 msgid "Suggested"
 msgstr "Sugerido"
+
+msgid "Suggested stations"
+msgstr "Estações sugeridas"
 
 msgid "Sunday"
 msgstr "Domingo"
@@ -4877,6 +4885,9 @@ msgstr "Letras sincronizadas"
 msgid "Synced lyrics, some word by word"
 msgstr "Letras sincronizadas, algumas palavra por palavra"
 
+msgid "System"
+msgstr "Sistema"
+
 msgid "System default"
 msgstr "Padrão do sistema"
 
@@ -4885,9 +4896,6 @@ msgstr "Flatpak do sistema:"
 
 msgid "System keyring"
 msgstr "Chaveiro do sistema"
-
-msgid "System"
-msgstr "Sistema"
 
 msgid "Tags"
 msgstr "Tags"
@@ -4901,11 +4909,24 @@ msgstr "Azul-petróleo"
 msgid "Techno"
 msgstr "Techno"
 
+msgid ""
+"Temporary library storage is in use. Changes may be lost when Rufin closes."
+msgstr ""
+"O armazenamento temporário da biblioteca está em uso. As alterações podem "
+"ser perdidas quando o Rufin for fechado."
+
 msgid "Test connection"
 msgstr "Testar conexão"
 
 msgid "Text"
 msgstr "Texto"
+
+msgid ""
+"Thank you for trying out Rufin! If you have problems or suggestions, please "
+"open an issue in Github."
+msgstr ""
+"Obrigado por experimentar o Rufin! Se tiver problemas ou sugestões, abra um "
+"problema no Github."
 
 msgid "The API token was not accepted. Please connect again."
 msgstr "O token de API não foi aceito. Conecte-se novamente."
@@ -4933,7 +4954,6 @@ msgid "The room is full"
 msgstr ""
 
 #, fuzzy
-#| msgid "Server is unreachable"
 msgid "The room is unreachable"
 msgstr "O servidor está inacessível"
 
@@ -4947,6 +4967,12 @@ msgid "The sheet a long press opens. Tap an entry to show or hide it."
 msgstr ""
 "A tela aberta ao manter pressionado. Toque em uma opção para exibi-la ou "
 "ocultá-la."
+
+#. Windows installer: InvalidUpdate. {app_name} is the application display name.
+#, rust-format
+msgctxt "Windows installer"
+msgid "The {app_name} automatic update option is invalid."
+msgstr "A opção de atualização automática do {app_name} é inválida."
 
 msgid "TheAudioDB album ID"
 msgstr "ID de álbum no TheAudioDB"
@@ -4967,31 +4993,49 @@ msgid "This can be turned off after pairing if you want"
 msgstr "Isso pode ser desativado após o emparelhamento, se desejar"
 
 #, fuzzy
-#| msgid "Playing on this device"
 msgid "This code is not valid or has expired"
 msgstr "Reproduzindo neste dispositivo"
 
+msgid "This device"
+msgstr "Este dispositivo"
+
 #, fuzzy
-#| msgid "Item is no longer available"
 msgid "This device is not signed in"
 msgstr "O item não está mais disponível"
 
 msgid "This device was removed from the profile"
 msgstr "Este dispositivo foi removido do perfil"
 
-msgid "This device"
-msgstr "Este dispositivo"
-
 #, fuzzy
-#| msgid "Item is no longer available"
 msgid "This invite is no longer valid"
 msgstr "O item não está mais disponível"
 
+msgid ""
+"This is a fallback artwork Rufin uses, do you want to set this as the item "
+"artwork?"
+msgstr ""
+"Esta é uma capa alternativa que o Rufin usa, deseja definir esta como a capa "
+"do item?"
+
 #, fuzzy
-#| msgid "This isn't available"
 msgid "This is not a room invite"
 msgstr "Isto não está disponível"
 
+msgid ""
+"This is not supported natively by this source, but Rufin can show partial "
+"stars and then round them up for the source"
+msgstr ""
+"Isso não é suportado nativamente por esta fonte, mas o Rufin pode mostrar "
+"estrelas parciais e arredondá-las para cima para a fonte"
+
+msgid ""
+"This is owned by Rufin. It can include entries from all configured sources "
+"but it is not synced to remotes."
+msgstr ""
+"Isto pertence ao Rufin. Pode incluir entradas de todas as fontes "
+"configuradas, mas não é sincronizado com remotos."
+
+#, rust-format
 msgid "This is owned by {source} and synced to it."
 msgstr "Isto pertence a {source} e é sincronizado com ele."
 
@@ -5001,6 +5045,7 @@ msgstr "Isto não está disponível"
 msgid "This item has no link to share"
 msgstr "Este item não possui link para compartilhamento"
 
+#, rust-format
 msgid "This playlist only accepts {source} tracks"
 msgstr "Esta playlist aceita apenas faixas de {source}"
 
@@ -5013,16 +5058,41 @@ msgstr "Esta fonte não pode editar este campo"
 msgid "This time last year"
 msgstr "Nesta mesma época do ano passado"
 
+msgid ""
+"This will log you out and clear your secrets including API ones. Your app "
+"cache is not touched."
+msgstr ""
+"Isso desconectará você e limpará seus segredos, incluindo os de API. O cache "
+"do seu aplicativo não é afetado."
+
+msgid ""
+"This will overwrite your lyrics file with what Rufin fetched, it may be a "
+"better experience to use a dedicated program or plugin to fetch lyrics "
+"instead."
+msgstr ""
+"Isso substituirá o arquivo de letras pelo que o Rufin obteve; pode ser uma "
+"experiência melhor usar um programa ou plugin dedicado para buscar letras."
+
 msgid "This will remove all configured state. Do you want to continue?"
 msgstr "Isso removerá todo o estado configurado. Deseja continuar?"
 
+msgid ""
+"This will write the stored ratings to your files, and also modify them every "
+"time you change a rating."
+msgstr ""
+"Isso salvará as avaliações armazenadas nos seus arquivos e também os "
+"modificará sempre que você alterar uma avaliação."
+
 #, fuzzy
-#| msgid "Use a public relay"
 msgid "Through public relays"
 msgstr "Usar um relay público"
 
-#, fuzzy
-#| msgid "Via relay"
+msgid ""
+"Through public relays, which help devices find each other. They see who "
+"connects to whom, never what is sent."
+msgstr ""
+
+#, fuzzy, rust-format
 msgid "Through {relay}"
 msgstr "Via retransmissão"
 
@@ -5032,11 +5102,11 @@ msgstr "Quinta-feira"
 msgid "Time"
 msgstr "Tempo"
 
-msgid "Title (merged)"
-msgstr "Título (mesclado)"
-
 msgid "Title"
 msgstr "Título"
+
+msgid "Title (merged)"
+msgstr "Título (mesclado)"
 
 msgid "Toggle Fullscreen"
 msgstr "Alternar tela cheia"
@@ -5068,8 +5138,18 @@ msgstr "Total de discos"
 msgid "Total tracks"
 msgstr "Total de faixas"
 
+msgid "Track"
+msgstr "Faixa"
+
 msgid "Track details"
 msgstr "Detalhes da faixa"
+
+msgid ""
+"Track evens out every song, while Album preserves the intended differences "
+"within each album"
+msgstr ""
+"A faixa nivela cada música, enquanto o Álbum preserva as diferenças "
+"pretendidas em cada álbum"
 
 msgid "Track gain"
 msgstr "Ganho da faixa"
@@ -5086,8 +5166,8 @@ msgstr "Rádio da faixa"
 msgid "Track unavailable"
 msgstr "Faixa indisponível"
 
-msgid "Track"
-msgstr "Faixa"
+msgid "Tracks"
+msgstr "Faixas"
 
 msgid "Tracks ahead on mobile data"
 msgstr "Faixas adiantadas em dados móveis"
@@ -5104,9 +5184,6 @@ msgstr "Faixas por reposição"
 msgid "Tracks you marked as favorite"
 msgstr "Faixas que você marcou como favoritas"
 
-msgid "Tracks"
-msgstr "Faixas"
-
 msgid "Transcoded"
 msgstr "Transcodificado"
 
@@ -5114,7 +5191,6 @@ msgid "Transition mode"
 msgstr "Modo de transição"
 
 #, fuzzy
-#| msgid "Transcoded"
 msgid "Translate"
 msgstr "Transcodificado"
 
@@ -5122,7 +5198,6 @@ msgid "Translation language"
 msgstr "Idioma de tradução"
 
 #, fuzzy
-#| msgid "Prefer translations"
 msgid "Translators"
 msgstr "Preferir traduções"
 
@@ -5138,14 +5213,14 @@ msgstr "Confiar em certificado autoassinado"
 msgid "Tuesday"
 msgstr "Terça-feira"
 
+msgid "Turn off"
+msgstr "Desligar"
+
 msgid "Turn off only for a server you control"
 msgstr "Desativar apenas para um servidor que você controla"
 
 msgid "Turn off private mode"
 msgstr "Desativar modo privado"
-
-msgid "Turn off"
-msgstr "Desligar"
 
 msgid "Turn on private mode"
 msgstr "Ativar modo privado"
@@ -5155,11 +5230,11 @@ msgstr ""
 "Desativa buscas, scrobbling, relatórios de reprodução e verificações de "
 "atualização"
 
-msgid "Type to search or create a new playlist"
-msgstr "Digite para pesquisar ou criar uma nova playlist"
-
 msgid "Type to search"
 msgstr "Digite para pesquisar"
+
+msgid "Type to search or create a new playlist"
+msgstr "Digite para pesquisar ou criar uma nova playlist"
 
 msgid "Typography"
 msgstr "Tipografia"
@@ -5167,11 +5242,11 @@ msgstr "Tipografia"
 msgid "UPnP"
 msgstr "UPnP"
 
-msgid "Unavailable output"
-msgstr "Saída indisponível"
-
 msgid "Unavailable"
 msgstr "Indisponível"
+
+msgid "Unavailable output"
+msgstr "Saída indisponível"
 
 msgid "Under the cover"
 msgstr ""
@@ -5183,7 +5258,6 @@ msgid "Unknown artist"
 msgstr "Artista desconhecido"
 
 #, fuzzy
-#| msgid "Unknown artist"
 msgid "Unknown browser"
 msgstr "Artista desconhecido"
 
@@ -5208,15 +5282,17 @@ msgstr "Não salvo"
 msgid "Untitled"
 msgstr "Sem título"
 
-msgid "Update check interval"
-msgstr "Intervalo de verificação de atualizações"
-
 msgid "Update"
 msgstr "Atualizar"
 
+msgid "Update check interval"
+msgstr "Intervalo de verificação de atualizações"
+
+#, rust-format
 msgid "Updated Rufin to {version}"
 msgstr "Rufin atualizado para {version}"
 
+#, rust-format
 msgid "Updating Rufin to {version}..."
 msgstr "Atualizando Rufin para {version}..."
 
@@ -5242,7 +5318,6 @@ msgid "Use accent color"
 msgstr "Usar cor de destaque"
 
 #, fuzzy
-#| msgid "Copy access token"
 msgid "Use access token instead"
 msgstr "Copiar token de acesso"
 
@@ -5280,23 +5355,23 @@ msgstr "Usar tags de ordenação"
 msgid "Use source setting"
 msgstr "Usar configuração da fonte"
 
+msgid "User"
+msgstr "Usuário"
+
 msgid "User flatpak:"
 msgstr "Flatpak do usuário:"
 
 msgid "User token"
 msgstr "Token de usuário"
 
-msgid "User"
-msgstr "Usuário"
+msgid "Username"
+msgstr "Nome de usuário"
 
 msgid "Username and password"
 msgstr "Nome de usuário e senha"
 
 msgid "Username or email"
 msgstr "Nome de usuário ou e-mail"
-
-msgid "Username"
-msgstr "Nome de usuário"
 
 msgid "Uses available karaoke lyrics or fetches them from the internet"
 msgstr "Usa letras de karaokê disponíveis ou as busca na internet"
@@ -5313,17 +5388,20 @@ msgstr "Histórico de versões"
 msgid "Via relay"
 msgstr "Via retransmissão"
 
-msgid "View all"
-msgstr "Ver tudo"
-
 msgid "View"
 msgstr "Visualizar"
+
+msgid "View all"
+msgstr "Ver tudo"
 
 msgid "Visible"
 msgstr "Visível"
 
 msgid "Visualizer"
 msgstr "Visualizador"
+
+msgid "Volume"
+msgstr "Volume"
 
 msgid "Volume Down"
 msgstr "Diminuir volume"
@@ -5335,12 +5413,8 @@ msgid "Volume scale"
 msgstr "Escala de volume"
 
 #, fuzzy
-#| msgid "Volume Up"
 msgid "Volume step"
 msgstr "Aumentar volume"
-
-msgid "Volume"
-msgstr "Volume"
 
 msgid "Waiting for connection"
 msgstr "Aguardando conexão"
@@ -5360,11 +5434,11 @@ msgstr "Barra de busca em forma de onda"
 msgid "Waveforms"
 msgstr "Formas de onda"
 
-msgid "WebDAV / Nextcloud"
-msgstr "WebDAV / Nextcloud"
-
 msgid "WebDAV"
 msgstr "WebDAV"
+
+msgid "WebDAV / Nextcloud"
+msgstr "WebDAV / Nextcloud"
 
 msgid "Website"
 msgstr ""
@@ -5384,22 +5458,26 @@ msgstr "Ponderação"
 msgid "Welcome to Rufin"
 msgstr "Boas-vindas ao Rufin"
 
+#. Windows installer: WelcomeTitle.
+msgctxt "Windows installer"
+msgid "Welcome to Rufin Setup"
+msgstr "Bem-vindo à configuração do Rufin"
+
 msgid "What Auto DJ and radio pick"
 msgstr "O que o Auto DJ e o rádio selecionam"
 
 #, fuzzy
-#| msgid "Nearby devices"
 msgid "Where are your devices?"
 msgstr "Dispositivos próximos"
 
 msgid "Wide"
 msgstr "Amplo"
 
-msgid "Width unit"
-msgstr "Unidade de largura"
-
 msgid "Width"
 msgstr "Largura"
+
+msgid "Width unit"
+msgstr "Unidade de largura"
 
 msgid "Window"
 msgstr "Janela"
@@ -5434,14 +5512,28 @@ msgstr "Amarelo"
 msgid "Yes"
 msgstr "Sim"
 
+msgid "You"
+msgstr ""
+
+msgid ""
+"You have set Rufin to automatically download your entire library. This can "
+"use a lot of data. Do you confirm?"
+msgstr ""
+"Você configurou o Rufin para baixar toda a sua biblioteca automaticamente. "
+"Isso pode consumir bastante dados. Deseja continuar?"
+
+#, rust-format
 msgid "You have {have} of {songs} songs"
 msgstr ""
 
 msgid "You need to configure a local address"
 msgstr "Você precisa configurar um endereço local"
 
-msgid "You"
+msgid ""
+"You will need to reconnect through the clients you use with the new API key."
 msgstr ""
+"Você precisará se reconectar através dos clientes que usa com a nova chave "
+"de API."
 
 msgid "Your library is ready"
 msgstr "Sua biblioteca está pronta"
@@ -5450,12 +5542,10 @@ msgid "Your music belongs here"
 msgstr "Sua música pertence aqui"
 
 #, fuzzy
-#| msgid "Your music belongs here"
 msgid "Your music keeps playing"
 msgstr "Sua música pertence aqui"
 
 #, fuzzy
-#| msgid "Sort name"
 msgid "Your name"
 msgstr "Nome de ordenação"
 
@@ -5463,18 +5553,19 @@ msgid "Your own API key"
 msgstr "Sua própria chave de API"
 
 #, fuzzy
-#| msgid "Your own API key"
 msgid "Your own relay"
 msgstr "Sua própria chave de API"
 
 msgid "Your queue is empty."
 msgstr "Sua fila está vazia."
 
-msgid "Your {period} in Rufin"
-msgstr "Seu {period} no Rufin"
-
+#, rust-format
 msgid "Your {period}"
 msgstr "Seu {period}"
+
+#, rust-format
+msgid "Your {period} in Rufin"
+msgstr "Seu {period} no Rufin"
 
 msgid "above"
 msgstr "acima"
@@ -5518,26 +5609,26 @@ msgstr "chave do fanart.tv"
 msgid "in the last"
 msgstr "nos últimos"
 
+msgid "is"
+msgstr "é"
+
 msgid "is empty"
 msgstr "está vazio"
-
-msgid "is not empty"
-msgstr "não está vazio"
 
 msgid "is not"
 msgstr "não é"
 
-msgid "is"
-msgstr "é"
+msgid "is not empty"
+msgstr "não está vazio"
 
 msgid "not in the last"
 msgstr "não nos últimos"
 
-msgid "of these rules"
-msgstr "destas regras"
-
 msgid "of these"
 msgstr "destes"
+
+msgid "of these rules"
+msgstr "destas regras"
 
 msgid "range"
 msgstr "intervalo"
@@ -5551,286 +5642,174 @@ msgstr "hoje"
 msgid "yesterday"
 msgstr "ontem"
 
+#, rust-format
 msgid "{action} (Shuffle)"
 msgstr "{action} (Aleatório)"
 
+#, rust-format
 msgid "{browser} on {system}"
 msgstr ""
 
+#, rust-format
 msgid "{completed} of {total} ({cached} cached)"
 msgstr "{completed} de {total} ({cached} em cache)"
 
+#, rust-format
 msgid "{count} album"
 msgid_plural "{count} albums"
 msgstr[0] "{count} álbum"
 msgstr[1] "{count} álbuns"
 
+#, rust-format
 msgid "{count} day ago"
 msgid_plural "{count} days ago"
 msgstr[0] "{count} dia atrás"
 msgstr[1] "{count} dias atrás"
 
-msgid "{count} entry matches no track in the library."
-msgid_plural "{count} entries match no track in the library."
-msgstr[0] "{count} entrada não corresponde a nenhuma faixa da biblioteca."
-msgstr[1] "{count} entradas não correspondem a nenhuma faixa da biblioteca."
-
+#, rust-format
 msgid "{count} entry"
 msgid_plural "{count} entries"
 msgstr[0] "{count} entrada"
 msgstr[1] "{count} entradas"
 
-msgid "{count} folder selected"
-msgid_plural "{count} folders selected"
-msgstr[0] "{count} pasta selecionada"
-msgstr[1] "{count} pastas selecionadas"
+#, rust-format
+msgid "{count} entry matches no track in the library."
+msgid_plural "{count} entries match no track in the library."
+msgstr[0] "{count} entrada não corresponde a nenhuma faixa da biblioteca."
+msgstr[1] "{count} entradas não correspondem a nenhuma faixa da biblioteca."
 
+#, rust-format
 msgid "{count} folder"
 msgid_plural "{count} folders"
 msgstr[0] "{count} pasta"
 msgstr[1] "{count} pastas"
 
+#, rust-format
+msgid "{count} folder selected"
+msgid_plural "{count} folders selected"
+msgstr[0] "{count} pasta selecionada"
+msgstr[1] "{count} pastas selecionadas"
+
+#, rust-format
 msgid "{count} line could not be read."
 msgid_plural "{count} lines could not be read."
 msgstr[0] "Não foi possível ler {count} linha."
 msgstr[1] "Não foi possível ler {count} linhas."
 
+#, rust-format
 msgid "{count} listen was already in Rufin."
 msgid_plural "{count} listens were already in Rufin."
 msgstr[0] "{count} reprodução já está no Rufin."
 msgstr[1] "{count} reproduções já estavam no Rufin."
 
-#, fuzzy
-#| msgid "Imported {count} listen."
-#| msgid_plural "Imported {count} listens."
+#, fuzzy, rust-format
 msgid "{count} listening"
 msgstr "{count} reprodução importada."
 
+#, rust-format
 msgid "{count} month ago"
 msgid_plural "{count} months ago"
 msgstr[0] "{count} mês atrás"
 msgstr[1] "{count} meses atrás"
 
+#, rust-format
 msgid "{count} of {members} can play this"
 msgstr ""
 
+#, rust-format
 msgid "{count} play"
 msgid_plural "{count} plays"
 msgstr[0] "{count} reprodução"
 msgstr[1] "{count} reproduções"
 
+#, rust-format
 msgid "{count} rating is waiting to be written"
 msgid_plural "{count} ratings are waiting to be written"
 msgstr[0] "{count} avaliação aguardando para ser salva"
 msgstr[1] "{count} avaliações aguardando para serem salvas"
 
+#, rust-format
 msgid "{count} result"
 msgid_plural "{count} results"
 msgstr[0] "{count} resultado"
 msgstr[1] "{count} resultados"
 
+#, rust-format
 msgid "{count} selected"
 msgstr "{count} selecionados"
 
+#, rust-format
 msgid "{count} track"
 msgid_plural "{count} tracks"
 msgstr[0] "{count} faixa"
 msgstr[1] "{count} faixas"
 
+#, rust-format
 msgid "{count} week ago"
 msgid_plural "{count} weeks ago"
 msgstr[0] "{count} semana atrás"
 msgstr[1] "{count} semanas atrás"
 
+#, rust-format
 msgid "{count} year ago"
 msgid_plural "{count} years ago"
 msgstr[0] "{count} ano atrás"
 msgstr[1] "{count} anos atrás"
 
+#, rust-format
 msgid "{field} · Different across {count} track"
 msgid_plural "{field} · Different across {count} tracks"
 msgstr[0] "{field} 302267 Diferente em {count} faixa"
 msgstr[1] "{field} 302267 Diferente em {count} faixas"
 
+#, rust-format
 msgid "{minutes} min"
 msgstr "{minutes} min"
 
+#, rust-format
 msgid "{name} added {count} songs"
 msgstr ""
 
+#, rust-format
 msgid "{name} added {title}"
 msgstr ""
 
-#, fuzzy
-#| msgid "Select {title}"
+#, rust-format
+msgid ""
+"{name} at {address} will be able to control Rufin and manage your library."
+msgstr ""
+
+#, fuzzy, rust-format
 msgid "{name} played {title}"
 msgstr "Selecionar {title}"
 
+#, rust-format
 msgid "{name} will need to sign in again."
 msgstr ""
 
+#, rust-format
 msgid "{name}'s room"
 msgstr ""
 
+#, rust-format
 msgid "{stage} ({completed} of {total}, {cached} cached)"
 msgstr "{stage} ({completed} de {total}, {cached} em cache)"
 
+#, rust-format
 msgid "{stage} ({count} of {total} tracks)"
 msgstr "{stage} ({count} de {total} faixas)"
 
-msgid "{stage}: {completed} / {total}"
-msgstr "{stage}: {completed} / {total}"
-
+#, rust-format
 msgid "{stage}: {completed}"
 msgstr "{stage}: {completed}"
 
-#. Windows installer: FinishText.
-msgctxt "Windows installer"
-msgid ""
-"Rufin has been installed on your computer.\n"
-"\n"
-"Click Finish to finalize Setup."
-msgstr ""
-"O Rufin foi instalado em seu computador.\n"
-"\n"
-"Clique em Concluir para finalizar a configuração."
+#, rust-format
+msgid "{stage}: {completed} / {total}"
+msgstr "{stage}: {completed} / {total}"
 
-#. Windows installer: WelcomeText.
-msgctxt "Windows installer"
-msgid ""
-"Rufin is native music player for Jellyfin, Navidrome/OpenSubsonic, Plex, and "
-"Emby servers;  local folders,  WebDAV including a direct Nextcloud browser "
-"login path, Samba and NAS shares.\n"
-"\n"
-"This setup will install Rufin in your computer.\n"
-"\n"
-"Click Next to continue."
-msgstr ""
-"O Rufin é um player de música nativo para servidores Jellyfin, Navidrome/"
-"OpenSubsonic, Plex e Emby  pastas locais   WebDAV incluindo um caminho de "
-"login direto pelo navegador Nextcloud, compartilhamentos Samba e NAS.\n"
-"\n"
-"Esta configuração instalará o Rufin no seu computador.\n"
-"\n"
-"Clique em Avançar para continuar."
-
-#. Windows installer: CleanupFailed.
-msgctxt "Windows installer"
-msgid ""
-"Setup could not remove the existing Rufin files. Close Rufin and try again."
-msgstr ""
-"A configuração não pôde remover os arquivos existentes do Rufin. Feche o "
-"Rufin e tente novamente."
-
-#. Windows installer: DirectoryConflict.
-msgctxt "Windows installer"
-msgid "Choose a separate installation folder."
-msgstr "Escolha uma pasta de instalação separada."
-
-#. Windows installer: CloseToInstall. {app_name} is the application display name.
-msgctxt "Windows installer"
-msgid "Close {app_name} and try the installation again."
-msgstr "Feche o {app_name} e tente a instalação novamente."
-
-#. Windows installer: CloseToUninstall. {app_name} is the application display name.
-msgctxt "Windows installer"
-msgid "Close {app_name} and try the uninstall again."
-msgstr "Feche o {app_name} e tente a desinstalação novamente."
-
-#. Windows installer: FinishTitle.
-msgctxt "Windows installer"
-msgid "Completing Rufin Setup"
-msgstr "Concluindo a configuração do Rufin"
-
-#. Windows installer: DesktopShortcut.
-msgctxt "Windows installer"
-msgid "Create desktop shortcut"
-msgstr "Criar atalho na área de trabalho"
-
-#. Windows installer: RemoveCache. {app_name} is the application display name.
-msgctxt "Windows installer"
-msgid "Remove {app_name}'s cache"
-msgstr "Remover o cache do {app_name}"
-
-#. Windows installer: InstallWriteFailed.
-msgctxt "Windows installer"
-msgid "Setup could not complete the installation. Please try again."
-msgstr "A configuração não pôde concluir a instalação. Tente novamente."
-
-#. Windows installer: InvalidUpdate. {app_name} is the application display name.
-msgctxt "Windows installer"
-msgid "The {app_name} automatic update option is invalid."
-msgstr "A opção de atualização automática do {app_name} é inválida."
-
-#. Windows installer: WelcomeTitle.
-msgctxt "Windows installer"
-msgid "Welcome to Rufin Setup"
-msgstr "Bem-vindo à configuração do Rufin"
-
-#, fuzzy
-#~| msgid "Share"
-#~ msgid "Share songs"
-#~ msgstr "Compartilhar"
-
-#, fuzzy
-#~| msgid "This item has no link to share"
-#~ msgid "This room does not share songs"
-#~ msgstr "Este item não possui link para compartilhamento"
-
-#, fuzzy
-#~| msgid "The connection no longer exists"
-#~ msgid "This room no longer shares songs"
-#~ msgstr "A conexão não existe mais"
-
-#~ msgid "Music"
-#~ msgstr "Música"
-
-#~ msgid "Less"
-#~ msgstr "Menos"
-
-#~ msgid "While your library loads"
-#~ msgstr "Carregando biblioteca"
-
-#~ msgid "Troubleshooting"
-#~ msgstr "Solução de problemas"
-
-#~ msgid "Save action saves the lyrics directly to your source"
-#~ msgstr "A ação de salvar grava as letras diretamente na sua fonte"
-
-#~ msgid "Saves lyrics to your source"
-#~ msgstr "Salva letras na sua fonte"
-
-#~ msgid "Favorite tracks, plus tracks from favorite albums and artists"
-#~ msgstr "Faixas favoritas, mais faixas de álbuns e artistas favoritos"
-
-#, fuzzy
-#~| msgid "Export Backup"
-#~ msgid "Export a Backup"
-#~ msgstr "Exportar backup"
-
-#~ msgid "Play genre"
-#~ msgstr "Reproduzir gênero"
-
-#~ msgid "Play mood"
-#~ msgstr "Reproduzir humor"
-
-#~ msgid "Play playlist"
-#~ msgstr "Reproduzir playlist"
-
-#, fuzzy
-#~| msgid "Drag to reorder"
-#~ msgid "Drag to reorder."
-#~ msgstr "Arraste para reordenar"
-
-#, fuzzy
-#~| msgid "Home Blocks"
-#~ msgid "Home blocks"
-#~ msgstr "Blocos da tela inicial"
-
-#, fuzzy
-#~| msgid "{stage} ({count} of {total} tracks)"
-#~ msgid "{shown} of {total} shown"
-#~ msgstr "{stage} ({count} de {total} faixas)"
+#~ msgid ". You only need to fill email and an application name parts"
+#~ msgstr ""
+#~ ". Você só precisa preencher as partes de e-mail e nome do aplicativo"
 
 #~ msgid "128 kbps"
 #~ msgstr "128 kbps"
@@ -5844,177 +5823,43 @@ msgstr "Bem-vindo à configuração do Rufin"
 #~ msgid "320 kbps"
 #~ msgstr "320 kbps"
 
-#~ msgid "kbps"
-#~ msgstr "kbps"
-
-#~ msgid "Queue and transitions"
-#~ msgstr "Fila e transições"
-
-#~ msgid "Use the server's Instant Mix for Radio and Auto DJ."
-#~ msgstr "Usar o Instant Mix do servidor para Rádio e Auto DJ."
-
-#, fuzzy
-#~| msgid "Window"
-#~ msgid "now"
-#~ msgstr "Janela"
+#~ msgid "Add to Pins"
+#~ msgstr "Adicionar aos pins"
 
 #~ msgid "All tracks"
 #~ msgstr "Todas as faixas"
 
+#~ msgid "Another device"
+#~ msgstr "Outro dispositivo"
+
 #~ msgid "Any genre"
 #~ msgstr "Qualquer gênero"
 
-#~ msgid "Only played tracks"
-#~ msgstr "Apenas faixas reproduzidas"
-
-#~ msgid "Only unplayed tracks"
-#~ msgstr "Apenas faixas não reproduzidas"
-
-#~ msgid "Play filter"
-#~ msgstr "Filtro de reprodução"
-
-#~ msgid "Play random"
-#~ msgstr "Reproduzir aleatório"
-
-#~ msgid "Use maximum year"
-#~ msgstr "Usar ano máximo"
-
-#~ msgid "Use minimum year"
-#~ msgstr "Usar ano mínimo"
-
-#~ msgid ". You only need to fill email and an application name parts"
-#~ msgstr ""
-#~ ". Você só precisa preencher as partes de e-mail e nome do aplicativo"
-
-#~ msgid "Authorization timed out"
-#~ msgstr "Tempo limite de autorização esgotado"
-
-#~ msgid "Default left sidebar"
-#~ msgstr "Barra lateral esquerda padrão"
-
-#~ msgid "Default right sidebar"
-#~ msgstr "Barra lateral direita padrão"
-
-#~ msgid "Discord"
-#~ msgstr "Discord"
-
-#~ msgid "Enter API credentials first"
-#~ msgstr "Insira as credenciais de API primeiro"
-
-#~ msgid "External site links"
-#~ msgstr "Links de sites externos"
-
-#~ msgid "File connections"
-#~ msgstr "Conexões de arquivo"
-
-#~ msgid "Gestures"
-#~ msgstr "Gestos"
-
-#~ msgid "Get token"
-#~ msgstr "Obter token"
-
-#~ msgid "If you do not have API keys, create them"
-#~ msgstr "Se você não tiver chaves de API, crie-as"
-
-#~ msgid "Libre.fm scrobbling"
-#~ msgstr "Scrobbling do Libre.fm"
-
-#~ msgid "Libre.fm"
-#~ msgstr "Libre.fm"
-
-#~ msgid "Metadata source"
-#~ msgstr "Fonte de metadados"
-
-#~ msgid "Move provider down"
-#~ msgstr "Mover provedor para baixo"
-
-#~ msgid "Move provider up"
-#~ msgstr "Mover provedor para cima"
-
-#~ msgid "Narrow left sidebar"
-#~ msgstr "Barra lateral esquerda estreita"
-
-#~ msgid "Pins"
-#~ msgstr "Pins"
-
-#~ msgid "Position"
-#~ msgstr "Posição"
-
-#~ msgid "Source to use for cover images and song/artist links"
-#~ msgstr "Fonte a usar para imagens de capa e links de músicas/artistas"
-
-#, fuzzy
-#~| msgid "Selection"
-#~ msgid "Select"
-#~ msgstr "Seleção"
+#~ msgid "Applied"
+#~ msgstr "Aplicado"
 
 #~ msgid "Apply Template"
 #~ msgstr "Aplicar modelo"
 
-#~ msgid "Direction"
-#~ msgstr "Direção"
+#~ msgid "Applying profile"
+#~ msgstr "Aplicando perfil"
 
-#~ msgid "Most Played (Monthly)"
-#~ msgstr "Mais reproduzidas (Mensal)"
-
-#~ msgid "Most Played (Weekly)"
-#~ msgstr "Mais reproduzidas (Semanal)"
-
-#~ msgid "Most Played (Yearly)"
-#~ msgstr "Mais reproduzidas (Anual)"
-
-#~ msgid "Period"
-#~ msgstr "Período"
-
-#~ msgid "Sort"
-#~ msgstr "Ordenar"
-
-#~ msgid "Template"
-#~ msgstr "Modelo"
+#~ msgid "Artwork cache cleared"
+#~ msgstr "Cache de capas de álbuns limpo"
 
 #, fuzzy
 #~| msgid "Guest / public access"
 #~ msgid "Asks for music access"
 #~ msgstr "Acesso de convidado / público"
 
-#~ msgid "Privacy and Security"
-#~ msgstr "Privacidade e Segurança"
+#~ msgid "Authorization timed out"
+#~ msgstr "Tempo limite de autorização esgotado"
 
-#~ msgid "Remote"
-#~ msgstr "Remoto"
+#~ msgid "Browse"
+#~ msgstr "Navegar"
 
-#~ msgid "Server lyrics are off in private mode"
-#~ msgstr "As letras do servidor estão desativadas no modo privado"
-
-#~ msgid "Artwork cache cleared"
-#~ msgstr "Cache de capas de álbuns limpo"
-
-#~ msgid "Connect your music servers or local folders."
-#~ msgstr "Conecte seus servidores de música ou pastas locais."
-
-#~ msgid "Download quality"
-#~ msgstr "Qualidade de download"
-
-#~ msgid "Lyrics cache cleared"
-#~ msgstr "Cache de letras limpo"
-
-#~ msgid "Refresh source"
-#~ msgstr "Atualizar fonte"
-
-#~ msgid "Search library"
-#~ msgstr "Pesquisar na biblioteca"
-
-#~ msgid "Search tracks"
-#~ msgstr "Pesquisar faixas"
-
-#~ msgid "Add to Pins"
-#~ msgstr "Adicionar aos pins"
-
-#~ msgid "Refresh section"
-#~ msgstr "Atualizar seção"
-
-#~ msgid "Remove from Pins"
-#~ msgstr "Remover dos pins"
+#~ msgid "Checking profile"
+#~ msgstr "Verificando perfil"
 
 #~ msgid ""
 #~ "Choose where this device stores local music received through Connect. "
@@ -6025,42 +5870,74 @@ msgstr "Bem-vindo à configuração do Rufin"
 #~ "através do Connect. Os arquivos correspondentes que já estão na pasta são "
 #~ "reutilizados; os arquivos ausentes são baixados aqui."
 
-#~ msgid ""
-#~ "This removes the server, cached library metadata, queue snapshot, and "
-#~ "saved token for"
-#~ msgstr ""
-#~ "Isso remove o servidor, metadados da biblioteca em cache, instantâneo da "
-#~ "fila e token salvo para"
-
-#~ msgid "Another device"
-#~ msgstr "Outro dispositivo"
-
-#~ msgid "Applied"
-#~ msgstr "Aplicado"
-
-#~ msgid "Applying profile"
-#~ msgstr "Aplicando perfil"
-
-#~ msgid "Browse"
-#~ msgstr "Navegar"
-
-#~ msgid "Checking profile"
-#~ msgstr "Verificando perfil"
-
 #~ msgid "Connect file"
 #~ msgstr "Conectar arquivo"
+
+#~ msgid "Connect your music servers or local folders."
+#~ msgstr "Conecte seus servidores de música ou pastas locais."
+
+#~ msgid "Default left sidebar"
+#~ msgstr "Barra lateral esquerda padrão"
+
+#~ msgid "Default right sidebar"
+#~ msgstr "Barra lateral direita padrão"
+
+#~ msgid "Direction"
+#~ msgstr "Direção"
+
+#~ msgid "Discord"
+#~ msgstr "Discord"
+
+#~ msgid "Download quality"
+#~ msgstr "Qualidade de download"
+
+#, fuzzy
+#~| msgid "Drag to reorder"
+#~ msgid "Drag to reorder."
+#~ msgstr "Arraste para reordenar"
+
+#~ msgid "Enter API credentials first"
+#~ msgstr "Insira as credenciais de API primeiro"
 
 #~ msgid "Existing profile file"
 #~ msgstr "Arquivo de perfil existente"
 
+#, fuzzy
+#~| msgid "Export Backup"
+#~ msgid "Export a Backup"
+#~ msgstr "Exportar backup"
+
 #~ msgid "Export to connection"
 #~ msgstr "Exportar para conexão"
+
+#~ msgid "External site links"
+#~ msgstr "Links de sites externos"
+
+#~ msgid "Favorite tracks, plus tracks from favorite albums and artists"
+#~ msgstr "Faixas favoritas, mais faixas de álbuns e artistas favoritos"
+
+#~ msgid "File connections"
+#~ msgstr "Conexões de arquivo"
 
 #~ msgid "Finishing setup"
 #~ msgstr "Finalizando configuração"
 
 #~ msgid "Forget \"{name}\"?"
 #~ msgstr "Esquecer \"{name}\"?"
+
+#~ msgid "Gestures"
+#~ msgstr "Gestos"
+
+#~ msgid "Get token"
+#~ msgstr "Obter token"
+
+#, fuzzy
+#~| msgid "Home Blocks"
+#~ msgid "Home blocks"
+#~ msgstr "Blocos da tela inicial"
+
+#~ msgid "If you do not have API keys, create them"
+#~ msgstr "Se você não tiver chaves de API, crie-as"
 
 #~ msgid "Import from connection"
 #~ msgstr "Importar da conexão"
@@ -6071,24 +5948,108 @@ msgstr "Bem-vindo à configuração do Rufin"
 #~ msgid "Join using"
 #~ msgstr "Entrar usando"
 
+#~ msgid "Less"
+#~ msgstr "Menos"
+
+#~ msgid "Libre.fm"
+#~ msgstr "Libre.fm"
+
+#~ msgid "Libre.fm scrobbling"
+#~ msgstr "Scrobbling do Libre.fm"
+
 #~ msgid "Local folder"
 #~ msgstr "Pasta local"
 
 #~ msgid "Local music folders"
 #~ msgstr "Pastas de música local"
 
+#~ msgid "Lyrics cache cleared"
+#~ msgstr "Cache de letras limpo"
+
+#~ msgid "Metadata source"
+#~ msgstr "Fonte de metadados"
+
+#~ msgid "Most Played (Monthly)"
+#~ msgstr "Mais reproduzidas (Mensal)"
+
+#~ msgid "Most Played (Weekly)"
+#~ msgstr "Mais reproduzidas (Semanal)"
+
+#~ msgid "Most Played (Yearly)"
+#~ msgstr "Mais reproduzidas (Anual)"
+
+#~ msgid "Move provider down"
+#~ msgstr "Mover provedor para baixo"
+
+#~ msgid "Move provider up"
+#~ msgstr "Mover provedor para cima"
+
+#~ msgid "Music"
+#~ msgstr "Música"
+
+#~ msgid "Narrow left sidebar"
+#~ msgstr "Barra lateral esquerda estreita"
+
 #~ msgid "No file connections"
 #~ msgstr "Nenhuma conexão de arquivo"
 
+#~ msgid "Only played tracks"
+#~ msgstr "Apenas faixas reproduzidas"
+
+#~ msgid "Only unplayed tracks"
+#~ msgstr "Apenas faixas não reproduzidas"
+
+#~ msgid "Period"
+#~ msgstr "Período"
+
+#~ msgid "Pins"
+#~ msgstr "Pins"
+
+#~ msgid "Play filter"
+#~ msgstr "Filtro de reprodução"
+
+#~ msgid "Play genre"
+#~ msgstr "Reproduzir gênero"
+
+#~ msgid "Play mood"
+#~ msgstr "Reproduzir humor"
+
+#~ msgid "Play playlist"
+#~ msgstr "Reproduzir playlist"
+
+#~ msgid "Play random"
+#~ msgstr "Reproduzir aleatório"
+
+#~ msgid "Position"
+#~ msgstr "Posição"
+
 #~ msgid "Preparing collection"
 #~ msgstr "Preparando coleção"
+
+#~ msgid "Privacy and Security"
+#~ msgstr "Privacidade e Segurança"
 
 #~ msgid "Profile download is incomplete. Retry to continue."
 #~ msgstr ""
 #~ "O download do perfil está incompleto. Tente novamente para continuar."
 
+#~ msgid "Queue and transitions"
+#~ msgstr "Fila e transições"
+
 #~ msgid "Receiving collection"
 #~ msgstr "Recebendo coleção"
+
+#~ msgid "Refresh section"
+#~ msgstr "Atualizar seção"
+
+#~ msgid "Refresh source"
+#~ msgstr "Atualizar fonte"
+
+#~ msgid "Remote"
+#~ msgstr "Remoto"
+
+#~ msgid "Remove from Pins"
+#~ msgstr "Remover dos pins"
 
 #~ msgid "Remove the library database? Settings and saved logins will be kept."
 #~ msgstr ""
@@ -6101,17 +6062,96 @@ msgstr "Bem-vindo à configuração do Rufin"
 #~ msgid "Reset database?"
 #~ msgstr "Redefinir banco de dados?"
 
+#~ msgid "Save action saves the lyrics directly to your source"
+#~ msgstr "A ação de salvar grava as letras diretamente na sua fonte"
+
+#~ msgid "Saves lyrics to your source"
+#~ msgstr "Salva letras na sua fonte"
+
 #~ msgid "Saving changes"
 #~ msgstr "Salvando alterações"
+
+#~ msgid "Search library"
+#~ msgstr "Pesquisar na biblioteca"
+
+#~ msgid "Search tracks"
+#~ msgstr "Pesquisar faixas"
+
+#, fuzzy
+#~| msgid "Selection"
+#~ msgid "Select"
+#~ msgstr "Seleção"
+
+#~ msgid "Server lyrics are off in private mode"
+#~ msgstr "As letras do servidor estão desativadas no modo privado"
+
+#, fuzzy
+#~| msgid "Share"
+#~ msgid "Share songs"
+#~ msgstr "Compartilhar"
+
+#~ msgid "Sort"
+#~ msgstr "Ordenar"
+
+#~ msgid "Source to use for cover images and song/artist links"
+#~ msgstr "Fonte a usar para imagens de capa e links de músicas/artistas"
+
+#~ msgid "Template"
+#~ msgstr "Modelo"
+
+#~ msgid ""
+#~ "This removes the server, cached library metadata, queue snapshot, and "
+#~ "saved token for"
+#~ msgstr ""
+#~ "Isso remove o servidor, metadados da biblioteca em cache, instantâneo da "
+#~ "fila e token salvo para"
+
+#, fuzzy
+#~| msgid "This item has no link to share"
+#~ msgid "This room does not share songs"
+#~ msgstr "Este item não possui link para compartilhamento"
+
+#, fuzzy
+#~| msgid "The connection no longer exists"
+#~ msgid "This room no longer shares songs"
+#~ msgstr "A conexão não existe mais"
+
+#~ msgid "Troubleshooting"
+#~ msgstr "Solução de problemas"
 
 #~ msgid "Use folder"
 #~ msgstr "Usar pasta"
 
+#~ msgid "Use maximum year"
+#~ msgstr "Usar ano máximo"
+
+#~ msgid "Use minimum year"
+#~ msgstr "Usar ano mínimo"
+
+#~ msgid "Use the server's Instant Mix for Radio and Auto DJ."
+#~ msgstr "Usar o Instant Mix do servidor para Rádio e Auto DJ."
+
 #~ msgid "Waiting for a peer"
 #~ msgstr "Aguardando por um par"
+
+#~ msgid "While your library loads"
+#~ msgstr "Carregando biblioteca"
+
+#~ msgid "kbps"
+#~ msgstr "kbps"
+
+#, fuzzy
+#~| msgid "Window"
+#~ msgid "now"
+#~ msgstr "Janela"
 
 #~ msgid "{current} / {total} MiB ({percent}%)"
 #~ msgstr "{current} / {total} MiB ({percent}%)"
 
 #~ msgid "{current} MiB"
 #~ msgstr "{current} MiB"
+
+#, fuzzy
+#~| msgid "{stage} ({count} of {total} tracks)"
+#~ msgid "{shown} of {total} shown"
+#~ msgstr "{stage} ({count} de {total} faixas)"

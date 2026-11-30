@@ -1008,7 +1008,7 @@ fn build_preferences_page(
         PreferencesPageKind::Library => library::library_page(shell, dialog, navigation_controls),
     }
 }
-/// Size gives every page one size at once; a page sized on its own afterwards shows Custom.
+/// Content size gives every page one size at once; a page sized on its own afterwards shows Custom.
 fn page_size_controls(shell: &Rc<Shell>, row: &adw::ActionRow, toggles: &adw::ToggleGroup) {
     use rufin_core::settings::layout::DisplaySize;
     let syncing = Rc::new(std::cell::Cell::new(false));
@@ -1026,7 +1026,7 @@ fn page_size_controls(shell: &Rc<Shell>, row: &adw::ActionRow, toggles: &adw::To
         ));
         shown_syncing.set(false);
         row.set_subtitle(&if size.is_some() {
-            tr("Applies to every page")
+            tr("Covers, rows and text on every page")
         } else {
             tr("Custom")
         });

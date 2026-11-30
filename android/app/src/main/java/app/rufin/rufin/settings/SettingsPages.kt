@@ -157,10 +157,10 @@ internal fun AppSettingsPage(destination: MoreDestination, model: RufinConnectio
                 }
                 SettingsGroup(translate("Accessibility")) {
                     SettingsSwitch(translate("Reduce motion"), preferences.reduceMotion) { preferences.changePreference { setReduceMotion(it) } }
-                    // Size gives every page one size; a page sized on its own afterwards shows Custom.
+                    // Content size gives every page one size; a page sized on its own afterwards shows Custom.
                     val pageSize = preferences.pageSize
-                    PreferenceChoice(translate("Size"), pageSize, DisplaySize.entries.map { it to displaySizeTitle(it) },
-                        summary = if (pageSize == null) translate("Custom") else translate("Applies to every page")) { size ->
+                    PreferenceChoice(translate("Content size"), pageSize, DisplaySize.entries.map { it to displaySizeTitle(it) },
+                        summary = if (pageSize == null) translate("Custom") else translate("Covers, rows and text on every page")) { size ->
                         if (size != null) preferences.changePreference { setPageSize(size) }
                     }
                 }

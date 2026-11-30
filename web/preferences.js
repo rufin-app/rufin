@@ -81,10 +81,10 @@ function show(preferences) {
       setSensitive(node.closest(".pref-row"), [owners].flat().every((owner) => values[owner] !== false));
   applyGrids(values["/grid_favorite_badges"] !== false, values["/grid_star_ratings"] === true, values["/fit_covers"] === true);
   applyMotion(values["/reduce_motion"] === true);
-  // Size checks the size every page shares; with none, a page has its own.
+  // Content size checks the size every page shares; with none, a page has its own.
   for (const radio of document.querySelectorAll('input[name="page-size"]'))
     radio.checked = radio.value === JSON.stringify(preferences.page_size);
-  $("page-size-note").textContent = preferences.page_size ? tr("Applies to every page") : tr("Custom");
+  $("page-size-note").textContent = preferences.page_size ? tr("Covers, rows and text on every page") : tr("Custom");
   $("queue").style.setProperty("--display-scale", preferences.queue_size.scale);
   $("queue").style.setProperty("--display-text", preferences.queue_size.text);
   showCustomization(preferences);
