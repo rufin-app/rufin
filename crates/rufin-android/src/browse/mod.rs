@@ -59,6 +59,19 @@ where
     task.await.map_err(error)?
 }
 
+/// The page `route` as a media browser's item id, which Android Auto hands back to browse or
+/// play it.
+#[uniffi::export]
+pub fn route_media_id(route: Route) -> String {
+    serde_json::to_string(&route).expect("a route serializes")
+}
+
+/// The page a media browser's item id names; None for an id of something else.
+#[uniffi::export]
+pub fn media_id_route(id: String) -> Option<Route> {
+    serde_json::from_str(&id).ok()
+}
+
 fn browse_display(key: LibraryListKey, settings: &LibraryListSettings) -> AndroidBrowseDisplay {
     use rufin_core::settings::presentation::{library_field_title, library_fields_title};
     let layout = settings.layout;

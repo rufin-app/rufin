@@ -20,14 +20,18 @@ import app.rufin.rufin.shared.playback.*
 import app.rufin.rufin.core.AndroidPlaybackUpdate
 import app.rufin.rufin.shared.library.TrackView
 import app.rufin.rufin.shared.library.QueueRepeatMode
+import app.rufin.rufin.shared.rufin_core.PreparedQueuePage
 
 /** Maps shared playback state and commands to Android media controls. */
 @UnstableApi
 internal class RufinPlayer(private val service: RufinService) : SimpleBasePlayer(Looper.getMainLooper()) {
     private var playback: AndroidPlaybackUpdate? = null
     private var item: TrackView? = null
-    var artworkIdentity: List<Byte>? = null
-        private set
+    private var artworkBinding: List<Byte>? = null
+    /** The queue from the current track on, which the browsers' queue lists: its first place and its other
+     *  tracks' items, the current one's built anew from the playing track. */
+    private var queueOffset = 0UL
+    private var queueItems = emptyList<MediaItem>()
     private var positionObservedAt = SystemClock.elapsedRealtime()
     private val positionSupplier = PositionSupplier { positionNow().toLong() }
     private var commandError: PlaybackException? = null
@@ -50,17 +54,15 @@ internal class RufinPlayer(private val service: RufinService) : SimpleBasePlayer
         val rowChanged = if (row == null) previousRow != null else previousRow == null ||
             row !== previousRow && !row.sameRow(previousRow)
         val nextItem = if (rowChanged) row?.track() else item
-        val nextIdentity = if (rowChanged) nextItem?.artworkBinding?.toList() else artworkIdentity
-        val artworkChanged = nextIdentity != artworkIdentity
-        if (artworkChanged || nextItem?.metadata?.title != item?.metadata?.title || nextItem?.metadata?.artist != item?.metadata?.artist || nextItem?.metadata?.album != item?.metadata?.album) {
-            metadata = metadata.buildUpon().setTitle(nextItem?.metadata?.title).setArtist(nextItem?.metadata?.artist).setAlbumTitle(nextItem?.metadata?.album)
-                .apply { if (artworkChanged) setArtworkData(null, MediaMetadata.PICTURE_TYPE_FRONT_COVER) }.build()
+        val nextBinding = if (rowChanged) nextItem?.artworkBinding?.toList() else artworkBinding
+        if (nextBinding != artworkBinding || nextItem?.metadata?.title != item?.metadata?.title || nextItem?.metadata?.artist != item?.metadata?.artist || nextItem?.metadata?.album != item?.metadata?.album) {
+            metadata = metadata(nextItem)
         }
         if (value?.transport?.error != previous?.transport?.error) {
             playbackError = value?.transport?.error?.let { PlaybackException(it, null, PlaybackException.ERROR_CODE_UNSPECIFIED) }
         }
         item = nextItem
-        artworkIdentity = nextIdentity
+        artworkBinding = nextBinding
         playback = value
         invalidateState()
     }
@@ -75,11 +77,21 @@ internal class RufinPlayer(private val service: RufinService) : SimpleBasePlayer
         return if (current.transport.durationMillis > 0UL) position.coerceAtMost(current.transport.durationMillis) else position
     }
 
-    fun updateArtwork(identity: List<Byte>, bytes: ByteArray?) {
-        if (artworkIdentity != identity) return
-        metadata = metadata.buildUpon().setArtworkData(bytes, MediaMetadata.PICTURE_TYPE_FRONT_COVER).build()
+    private fun metadata(track: TrackView?) = MediaMetadata.Builder().setTitle(track?.metadata?.title)
+        .setArtist(track?.metadata?.artist).setAlbumTitle(track?.metadata?.album)
+        .setArtworkUri(track?.artworkBinding?.let(service::artworkUri)).build()
+
+    fun updateQueue(page: PreparedQueuePage) {
+        queueOffset = page.windowOffset
+        queueItems = page.rows.mapIndexed { index, row ->
+            MediaItem.Builder().setMediaId("$QUEUE${page.windowOffset + index.toULong()}").setMediaMetadata(metadata(row.track())).build()
+        }
         invalidateState()
     }
+
+    /** The current track's index among the queue's items; None while they do not hold it. */
+    private fun currentQueueIndex(): Int? = playback?.queue?.currentIndex
+        ?.takeIf { it >= queueOffset && it < queueOffset + queueItems.size.toULong() }?.let { (it - queueOffset).toInt() }
 
     fun clearCommandError() {
         if (commandError == null) return
@@ -114,6 +126,9 @@ internal class RufinPlayer(private val service: RufinService) : SimpleBasePlayer
                 Player.COMMAND_SEEK_BACK,
                 Player.COMMAND_SEEK_FORWARD,
             )
+            // A browser plays one of its items, or one of the queue's, through the item it sets.
+            commands.add(Player.COMMAND_SET_MEDIA_ITEM)
+            if (currentQueueIndex() != null) commands.add(Player.COMMAND_SEEK_TO_MEDIA_ITEM)
             if (current.queue.canNext) commands.addAll(Player.COMMAND_SEEK_TO_NEXT, Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM)
             // A radio station plays alone and live: nothing to go back to.
             if (current.transport.current?.let { it.live == null } == true) commands.addAll(Player.COMMAND_SEEK_TO_PREVIOUS, Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM)
@@ -139,14 +154,17 @@ internal class RufinPlayer(private val service: RufinService) : SimpleBasePlayer
                 else -> Player.REPEAT_MODE_OFF
             })
         current?.transport?.current?.let { media ->
-            val id = media.id.run?.let { "run:$it" } ?: "track:${item?.trackKey}"
-            val item = MediaItem.Builder().setMediaId(id).setMediaMetadata(metadata).build()
-            state.setPlaylist(listOf(MediaItemData.Builder(id)
-                .setMediaItem(item)
+            val index = currentQueueIndex()
+            val id = index?.let { queueItems[it].mediaId } ?: media.id.run?.let { "run:$it" } ?: "track:${item?.trackKey}"
+            val playing = MediaItemData.Builder(id)
+                .setMediaItem(MediaItem.Builder().setMediaId(id).setMediaMetadata(metadata).build())
                 .setIsSeekable(current.transport.canSeek)
                 .setDurationUs(if (current.transport.durationMillis == 0UL) C.TIME_UNSET else current.transport.durationMillis.toLong() * 1000)
-                .build()))
-                .setCurrentMediaItemIndex(0)
+                .build()
+            state.setPlaylist(if (index == null) listOf(playing) else queueItems.mapIndexed { place, queued ->
+                if (place == index) playing else MediaItemData.Builder(queued.mediaId).setMediaItem(queued).build()
+            })
+                .setCurrentMediaItemIndex(index ?: 0)
                 .setContentPositionMs(positionSupplier)
         }
         return state.build()
@@ -171,11 +189,20 @@ internal class RufinPlayer(private val service: RufinService) : SimpleBasePlayer
 
     override fun handleSeek(mediaItemIndex: Int, positionMs: Long, seekCommand: Int) = command {
         // Rust owns queue navigation, including restart-versus-previous behavior.
-        when (seekCommand) {
-            Player.COMMAND_SEEK_TO_NEXT, Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM -> service.next()
-            Player.COMMAND_SEEK_TO_PREVIOUS, Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM -> service.previous()
+        when {
+            seekCommand == Player.COMMAND_SEEK_TO_NEXT || seekCommand == Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM -> service.next()
+            seekCommand == Player.COMMAND_SEEK_TO_PREVIOUS || seekCommand == Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM -> service.previous()
+            // A browser's queue picked another of its tracks.
+            currentQueueIndex()?.let { it != mediaItemIndex && mediaItemIndex in queueItems.indices } == true ->
+                service.activateQueue(queueOffset + mediaItemIndex.toULong())
             else -> service.seekMillis(if (positionMs == C.TIME_UNSET) 0UL else positionMs.coerceAtLeast(0).toULong())
         }
+    }
+
+    /** The tree has played what a browser asked for as it resolved the item; a queue item plays its place. */
+    override fun handleSetMediaItems(mediaItems: MutableList<MediaItem>, startIndex: Int, startPositionMs: Long) = command {
+        val position = mediaItems.firstOrNull()?.mediaId?.takeIf { it.startsWith(QUEUE) }?.removePrefix(QUEUE)?.toULongOrNull()
+        if (position != null && position != playback?.queue?.currentIndex) service.activateQueue(position)
     }
 
     override fun handleSetVolume(volume: Float, volumeOperationType: Int) = command { service.setVolume(volume.toDouble()) }
@@ -188,5 +215,10 @@ internal class RufinPlayer(private val service: RufinService) : SimpleBasePlayer
             Player.REPEAT_MODE_ONE -> QueueRepeatMode.ONE
             else -> QueueRepeatMode.OFF
         })
+    }
+
+    companion object {
+        /** A queue item's id: its place in the queue. */
+        const val QUEUE = "queue:"
     }
 }

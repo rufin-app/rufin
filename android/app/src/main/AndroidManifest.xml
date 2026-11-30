@@ -29,6 +29,11 @@
             android:exported="false" android:grantUriPermissions="true">
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/shared_files" />
         </provider>
+        <!-- The covers the media controls and the media browsers, such as Android Auto, show. -->
+        <provider android:name=".player.ArtworkProvider" android:authorities="${applicationId}.artwork"
+            android:exported="true" />
+        <!-- Android Auto lists the library RufinService browses. -->
+        <meta-data android:name="com.google.android.gms.car.application" android:resource="@xml/automotive_app_desc" />
         <!-- One instance: an invite link opened while the app runs comes to it, not to a second one. -->
         <activity android:name=".RufinActivity" android:exported="false" android:launchMode="singleTask"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode|density" />
@@ -80,7 +85,7 @@
         <service android:name=".RufinService" android:exported="true"
             android:foregroundServiceType="mediaPlayback">
             <intent-filter>
-                <action android:name="androidx.media3.session.MediaSessionService" />
+                <action android:name="androidx.media3.session.MediaLibraryService" />
                 <action android:name="android.media.browse.MediaBrowserService" />
             </intent-filter>
         </service>
