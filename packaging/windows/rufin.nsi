@@ -81,7 +81,7 @@ Var LegacyInstallDir
 Var LegacyInstallOwned
 Var UpdateMode
 ; Update mode 1 relaunches; mode 2 installs after a normal quit and stays closed.
-Var UpdateWaitAttempts
+Var RuntimeWaitAttempts
 Var PurgeCache
 Var PurgeCacheCheckbox
 Var CleanupDir
@@ -449,7 +449,7 @@ FunctionEnd
 Function .onInit
     StrCpy $LegacyInstallOwned 0
     StrCpy $UpdateMode 0
-    StrCpy $UpdateWaitAttempts 0
+    StrCpy $RuntimeWaitAttempts 0
     StrCpy $DestinationBackup ""
     StrCpy $LegacyBackup ""
     StrCpy $WritingPayload 0
@@ -612,8 +612,8 @@ runtime_is_running:
     IfSilent runtime_silent_abort runtime_show_running
 
 runtime_wait:
-    IntOp $UpdateWaitAttempts $UpdateWaitAttempts + 1
-    IntCmp $UpdateWaitAttempts 150 runtime_wait_exhausted runtime_wait_more runtime_wait_exhausted
+    IntOp $RuntimeWaitAttempts $RuntimeWaitAttempts + 1
+    IntCmp $RuntimeWaitAttempts 150 runtime_wait_exhausted runtime_wait_more runtime_wait_exhausted
 
 runtime_wait_more:
     Sleep 100
@@ -761,6 +761,9 @@ Function un.CachePageLeave
 FunctionEnd
 
 Section "Uninstall"
+    StrCpy $RuntimeWaitAttempts 0
+
+uninstall_runtime_check:
     !insertmacro RequireRufinClosed \
         "$INSTDIR\bin\rufin.exe" uninstall_bin uninstall_runtime_is_running
     !insertmacro RequireRufinClosed \
@@ -768,6 +771,15 @@ Section "Uninstall"
     Goto uninstall_runtime_not_running
 
 uninstall_runtime_is_running:
+    ; Rufin's helper processes take a moment to exit after it closes.
+    IntOp $RuntimeWaitAttempts $RuntimeWaitAttempts + 1
+    IntCmp $RuntimeWaitAttempts 150 uninstall_wait_exhausted uninstall_wait_more uninstall_wait_exhausted
+
+uninstall_wait_more:
+    Sleep 100
+    Goto uninstall_runtime_check
+
+uninstall_wait_exhausted:
     IfSilent uninstall_silent_abort uninstall_show_running
 
 uninstall_show_running:
