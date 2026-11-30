@@ -1,5 +1,8 @@
 blank_issues_enabled: false
 contact_links:
+  - name: Documentation
+    url: https://rufin.app/docs/
+    about: How to set up and use Rufin
   - name: Question
     url: https://github.com/rufin-app/rufin/discussions/categories/q-a
     about: Ask how something works
