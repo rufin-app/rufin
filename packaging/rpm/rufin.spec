@@ -6,7 +6,7 @@ Release:        1%{?dist}
 Summary:        Native GTK4/libadwaita music player written in Rust
 
 License:        GPL-3.0-or-later AND Apache-2.0 AND BSD-3-Clause AND CC0-1.0 AND CDLA-Permissive-2.0 AND ISC AND MIT AND MPL-2.0 AND NAIST-2003 AND Unicode-3.0 AND Unlicense AND Zlib
-URL:            https://github.com/rufin-app/rufin
+URL:            https://rufin.app
 Source0:        Rufin-%{version}.tar.xz
 Source1:        Rufin-%{version}-vendor.tar.xz
 

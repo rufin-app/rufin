@@ -6,7 +6,7 @@ pkgver=@PKGVER@
 pkgrel=1
 pkgdesc='Native music player for Jellyfin, Navidrome/OpenSubsonic, Plex, and Emby servers;  local folders,  WebDAV including a direct Nextcloud browser login path, Samba and NAS shares.'
 arch=('x86_64')
-url='https://github.com/rufin-app/rufin'
+url='https://rufin.app'
 license=('GPL-3.0-or-later')
 depends=(
   'libgcc_s.so'

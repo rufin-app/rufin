@@ -1,6 +1,6 @@
 //! What every client's About page says about Rufin.
 
-pub const WEBSITE: &str = "https://github.com/rufin-app/rufin";
+pub const WEBSITE: &str = "https://rufin.app";
 pub const ISSUES: &str = "https://github.com/rufin-app/rufin/issues";
 pub const DONATE: &str = "https://buymeacoffee.com/screwy";
 pub const TRANSLATE: &str = "https://hosted.weblate.org/projects/rufin/";

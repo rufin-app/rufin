@@ -8,11 +8,7 @@ use reqwest::blocking::{Client, Response};
 use serde_json::Value;
 use tracing::debug;
 
-const USER_AGENT: &str = concat!(
-    "Rufin/",
-    env!("CARGO_PKG_VERSION"),
-    " (https://github.com/rufin-app/rufin)"
-);
+const USER_AGENT: &str = concat!("Rufin/", env!("CARGO_PKG_VERSION"), " (https://rufin.app)");
 
 pub(crate) const IMAGE_MAX_BYTES: usize = 32 * 1024 * 1024;
 pub(crate) const JSON_MAX_BYTES: usize = 4 * 1024 * 1024;

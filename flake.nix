@@ -135,7 +135,7 @@
 
               meta = {
                 description = "Native music player for Jellyfin, Navidrome/OpenSubsonic, Plex, and Emby servers;  local folders,  WebDAV including a direct Nextcloud browser login path, Samba and NAS shares.";
-                homepage = "https://github.com/rufin-app/rufin";
+                homepage = "https://rufin.app";
                 license = lib.licenses.gpl3Plus;
                 mainProgram = "rufin";
                 platforms = lib.platforms.linux;
