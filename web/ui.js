@@ -128,13 +128,16 @@ const initialAppearance = document.documentElement.dataset.appearance
   : { theme: "System", accent: "System", colors: {} };
 let savedAppearance = initialAppearance;
 
+// The theme's colors replace the last theme's. A theme names its color scheme; System follows
+// the platform's, and its colors pick the scheme's own.
+const systemDark = matchMedia("(prefers-color-scheme: dark)");
 function applyColors(colors) {
   if (!Object.keys(colors).length) return;
   savedAppearance.colors = colors;
-  if (colors["color-scheme"])
-    document.documentElement.dataset.theme = colors["color-scheme"];
-  for (const [name, value] of Object.entries(colors))
-    document.documentElement.style.setProperty(name, value);
+  const root = document.documentElement;
+  root.dataset.theme = colors["color-scheme"] ?? (systemDark.matches ? "dark" : "light");
+  root.removeAttribute("style");
+  for (const [name, value] of Object.entries(colors)) root.style.setProperty(name, value);
 }
 
 // Motion stays calm while Reduce motion is on or the system asks for it, as GTK's does.
@@ -159,36 +162,12 @@ function applyAppearance(appearance) {
   savedAppearance = appearance;
   if (appearance.grids) applyGrids(appearance.grids.favorite_badges, appearance.grids.star_ratings, appearance.grids.fit_covers === true);
   applyMotion(appearance.reduce_motion === true);
-  document.documentElement.dataset.theme =
-    appearance.theme === "System"
-      ? matchMedia("(prefers-color-scheme: dark)").matches
-        ? "dark"
-        : "light"
-      : appearance.theme.toLowerCase();
-  const accents = {
-    Blue: "#3584e4",
-    Teal: "#2190a4",
-    Green: "#3a944a",
-    Yellow: "#c88800",
-    Orange: "#ed5b00",
-    Red: "#e62d42",
-    Pink: "#d56199",
-    Purple: "#9141ac",
-    Slate: "#6f8396",
-  };
-  const accent = accents[appearance.accent];
-  if (accent) {
-    document.documentElement.style.setProperty("--blue", accent);
-    document.documentElement.style.setProperty("--accent", accent);
-  }
   applyColors(appearance.colors || {});
 }
 
 function initAppearance() {
   applyAppearance(savedAppearance);
-  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () =>
-    applyAppearance(savedAppearance),
-  );
+  systemDark.addEventListener("change", () => applyColors(savedAppearance.colors || {}));
 }
 
 const covers = new Map();

@@ -25,17 +25,18 @@
       <p id="connect-approval-status" role="status" hidden>{{ localization::tr("Waiting for the other device to approve") }}</p>
       <div class="connect-actions"><button id="connect-reject">{{ localization::tr("Cancel") }}</button><button id="connect-approve" class="primary">{{ localization::tr("These emoji match") }}</button></div>
     </section>
-    <section data-connect-section="network" hidden>
-      <label class="connect-check"><input id="connect-enabled" type="checkbox" /><span>{{ localization::tr("Enable Rufin Connect") }}</span></label>
-      <label class="connect-check"><input id="connect-nearby" type="checkbox" role="switch" aria-describedby="connect-nearby-help" /><span>{{ localization::tr("Nearby discovery") }}</span></label>
-      <p id="connect-nearby-help">{{ localization::tr("This can be turned off after pairing if you want") }}</p>
+    <section data-connect-section="network" class="pref-group" hidden>
+      <label class="pref-row"><span class="pref-label"><span>{{ localization::tr("Enable Rufin Connect") }}</span></span><input id="connect-enabled" type="checkbox" role="switch" /></label>
+      <label class="pref-row"><span class="pref-label"><span>{{ localization::tr("Nearby discovery") }}</span><small id="connect-nearby-help">{{ localization::tr("This can be turned off after pairing if you want") }}</small></span><input id="connect-nearby" type="checkbox" role="switch" aria-describedby="connect-nearby-help" /></label>
     </section>
     <section data-connect-section="folder" hidden>
-      <strong>{{ localization::tr("Sync folder") }}</strong>
-      <div class="connect-inline"><label for="connect-storage">{{ localization::tr("Storage") }}</label><select id="connect-storage"><option value="">{{ localization::tr("Local storage") }}</option><option value="webdav">{{ localization::tr("WebDAV / Nextcloud") }}</option><option value="smb">{{ localization::tr("SMB / Samba") }}</option></select><button id="connect-storage-connection" hidden>{{ localization::tr("Choose connection") }}</button></div>
-      <div class="connect-inline">
-        <label class="visually-hidden" for="connect-folder">{{ localization::tr("Folder") }}</label><input id="connect-folder" spellcheck="false" placeholder="{{ localization::tr("Folder") }}" />
-        <button id="connect-folder-save">{{ localization::tr("Save") }}</button><button id="connect-folder-clear">{{ localization::tr("Clear") }}</button>
+      <h3>{{ localization::tr("Sync folder") }}</h3>
+      <div class="pref-group">
+        <div class="pref-row"><label class="pref-label" for="connect-storage">{{ localization::tr("Storage") }}</label><select id="connect-storage"><option value="">{{ localization::tr("Local storage") }}</option><option value="webdav">{{ localization::tr("WebDAV / Nextcloud") }}</option><option value="smb">{{ localization::tr("SMB / Samba") }}</option></select><button id="connect-storage-connection" hidden>{{ localization::tr("Choose connection") }}</button></div>
+        <div class="pref-row">
+          <label class="visually-hidden" for="connect-folder">{{ localization::tr("Folder") }}</label><input id="connect-folder" spellcheck="false" placeholder="{{ localization::tr("Folder") }}" />
+          <button id="connect-folder-save">{{ localization::tr("Save") }}</button><button id="connect-folder-clear">{{ localization::tr("Clear") }}</button>
+        </div>
       </div>
     </section>
   </div>

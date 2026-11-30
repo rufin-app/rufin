@@ -1307,7 +1307,13 @@ button.detail-genre-chip:hover {
 /* A Home section, as GTK's: its heading and, under it, a shelf lying on the page that scrolls
    sideways. Where it holds more, the next entries peek in and fade at that edge, and under the
    pointer a round arrow there moves it by the whole entries that fit. */
-/* Home's Size scales its cards and columns, as GTK's. */
+/* Home's Size scales its cards and columns, as GTK's. A column computes to pixels, which the page
+   reads to count the columns that fit. */
+@property --home-column {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 300px;
+}
 .home-body {
   --home-card: calc(160px * var(--display-scale, 1));
   --home-card-gap: 10px;

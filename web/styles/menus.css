@@ -164,7 +164,7 @@ input[role="switch"]:disabled {
   border-radius: 8px;
   background: color-mix(in srgb, currentColor 8%, transparent);
 }
-.segmented label {
+.segmented > :is(label, button) {
   flex: 1;
   display: grid;
   place-items: center;
@@ -172,6 +172,7 @@ input[role="switch"]:disabled {
   padding: 6px 10px;
   border-radius: 6px;
   color: inherit;
+  background: transparent;
   font-size: 13px;
   cursor: pointer;
   white-space: nowrap;
@@ -183,8 +184,9 @@ input[role="switch"]:disabled {
   opacity: 0;
   pointer-events: none;
 }
-.segmented label:has(:checked) {
-  background: var(--surface);
+.segmented > :is(label:has(:checked), [aria-pressed="true"]) {
+  color: inherit;
+  background: var(--active-toggle-bg-color, var(--surface));
   box-shadow: 0 1px 3px #0003;
   font-weight: 600;
 }

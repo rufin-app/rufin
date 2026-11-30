@@ -95,6 +95,11 @@ p.pref-note {
 label.pref-row {
   cursor: pointer;
 }
+/* A field's title keeps to one line; the field gives way. */
+label.pref-label {
+  min-width: max-content;
+  white-space: nowrap;
+}
 .pref-label {
   display: grid;
   flex: 1;
@@ -107,8 +112,16 @@ label.pref-row {
   color: var(--muted);
   font-size: 12px;
 }
+/* A row's choice reads as GTK's combo row: its value and arrow at the row's end, no box. */
 .pref-row select {
   max-width: 50%;
+  field-sizing: content;
+  border-color: transparent;
+  background-color: transparent;
+  text-align: end;
+}
+.pref-row select:hover {
+  background-color: color-mix(in srgb, currentColor 8%, transparent);
 }
 .pref-row input[type="number"] {
   width: 90px;
@@ -379,6 +392,10 @@ button.pref-row:hover {
 .pref-row :is(input[type="password"], input[type="url"], input:not([type])) {
   flex: 0 1 55%;
   min-width: 0;
+}
+/* A row without a title gives its field the row. */
+.pref-row:not(:has(.pref-label)) > input:not([type]) {
+  flex: 1;
 }
 .pref-value {
   color: var(--muted);

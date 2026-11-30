@@ -92,7 +92,10 @@ pub fn controller_colors(
         themes.extend(custom);
     }
     let Some(theme) = preference.selected(&themes) else {
-        return BTreeMap::new();
+        return system_colors(
+            settings.appearance.accent_preference,
+            &settings.appearance.theme_accents,
+        );
     };
     theme_colors(
         theme,
@@ -146,6 +149,34 @@ pub fn theme_colors(
         }
         .into(),
     );
+    colors
+}
+
+/// System's colors for a page that follows its platform's scheme: each color the Light and Dark
+/// themes give, which CSS `light-dark()` picks by the page's color scheme.
+pub fn system_colors(
+    accent: crate::settings::AccentPreference,
+    accents: &BTreeMap<String, String>,
+) -> BTreeMap<String, String> {
+    const STANDALONE: &str = "var(--standalone-color-oklab)";
+    let themes = builtins();
+    let [light, dark] = [&themes[0], &themes[1]].map(|theme| {
+        let colors = theme_colors(theme, &themes, accent, accents);
+        let standalone = colors["--standalone-color-oklab"].clone();
+        colors
+            .into_iter()
+            .filter(|(key, _)| key != "color-scheme" && key != "--standalone-color-oklab")
+            .map(|(key, value)| (key, value.replace(STANDALONE, &standalone)))
+            .collect::<BTreeMap<_, _>>()
+    });
+    let mut colors = dark;
+    for (key, value) in light {
+        let color = match colors.remove(&key) {
+            Some(dark) if dark != value => format!("light-dark({value}, {dark})"),
+            _ => value,
+        };
+        colors.insert(key, color);
+    }
     colors
 }
 

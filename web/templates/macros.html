@@ -152,20 +152,20 @@
 </div>{% endmacro %}
 {# The start of Rufin Connect: this device's name with Join or Invite, how to connect a device, how far it reaches, and the devices nearby. `scope` names the page that shows it. #}
 {% macro connect_start(scope) %}
-<section data-connect-section="start">
-  <div class="connect-inline"><label for="{{ scope }}-name">{{ localization::tr("Device name") }}</label><input id="{{ scope }}-name" data-connect="name" /><button data-connect="rename">{{ localization::tr("Save") }}</button><div data-connect="choices" class="connect-role" role="group" aria-label="{{ localization::tr("Connect a device") }}"><button data-connect-mode="join" aria-pressed="false">{{ localization::tr("Join") }}</button><button data-connect-mode="invite" aria-pressed="true">{{ localization::tr("Invite") }}</button></div><button data-connect="leave" class="icon-button" title="{{ localization::tr("Disconnect this device") }}" aria-label="{{ localization::tr("Disconnect this device") }}">{% call icon("rufin-application-exit-symbolic") %}{% endcall %}</button></div>
-  <div data-connect-section="invite" hidden>
-    <div class="connect-inline"><div class="connect-invitation-copy"><strong>{{ localization::tr("Connect a device") }}</strong><p>{{ localization::tr("Open Rufin Connect on another device, connect via Join button or by copying invitation code") }}</p></div><button data-connect="copy" class="icon-button" title="{{ localization::tr("Copy invitation") }}" aria-label="{{ localization::tr("Copy invitation") }}">{% call icon("rufin-edit-copy-symbolic") %}{% endcall %}</button></div>
+<section data-connect-section="start" class="pref-group">
+  <div class="pref-row"><label class="pref-label" for="{{ scope }}-name">{{ localization::tr("Device name") }}</label><input id="{{ scope }}-name" data-connect="name" /><button data-connect="rename">{{ localization::tr("Save") }}</button><div data-connect="choices" class="segmented" role="group" aria-label="{{ localization::tr("Connect a device") }}"><button data-connect-mode="join" aria-pressed="false">{{ localization::tr("Join") }}</button><button data-connect-mode="invite" aria-pressed="true">{{ localization::tr("Invite") }}</button></div><button data-connect="leave" class="icon-button" title="{{ localization::tr("Disconnect this device") }}" aria-label="{{ localization::tr("Disconnect this device") }}">{% call icon("rufin-application-exit-symbolic") %}{% endcall %}</button></div>
+  <div data-connect-section="invite" class="pref-row" hidden>
+    <span class="pref-label"><span>{{ localization::tr("Connect a device") }}</span><small>{{ localization::tr("Open Rufin Connect on another device, connect via Join button or by copying invitation code") }}</small></span><button data-connect="copy" class="icon-button" title="{{ localization::tr("Copy invitation") }}" aria-label="{{ localization::tr("Copy invitation") }}">{% call icon("rufin-edit-copy-symbolic") %}{% endcall %}</button>
     <input data-connect="invitation" aria-label="{{ localization::tr("Device invitation") }}" readonly hidden />
   </div>
-  <div class="connect-inline">{% call icon("rufin-globe-symbolic") %}{% endcall %}<span class="connect-reach" data-connect="reach"></span><button data-connect="reach-change" class="text-button">{{ localization::tr("Change") }}</button></div>
+  <div class="pref-row">{% call icon("rufin-globe-symbolic") %}{% endcall %}<span class="pref-label" data-connect="reach"></span><button data-connect="reach-change" class="text-button">{{ localization::tr("Change") }}</button></div>
 </section>
 <section data-connect-section="nearby" hidden>
   <h3>{{ localization::tr("Nearby devices") }}</h3>
   <div data-connect="nearby-devices" class="connect-card-list"></div>
   <article class="connect-card" data-connect="nearby-empty"><h4>{{ localization::tr("No network devices found") }}</h4><p>{{ localization::tr("A device on another network needs a relay and an invitation") }}</p></article>
 </section>
-<section data-connect-section="join" hidden>
-  <div class="connect-inline"><input data-connect="peer" placeholder="{{ localization::tr("Device invitation") }}" aria-label="{{ localization::tr("Device invitation") }}" /><button data-connect="join">{{ localization::tr("Join profile") }}</button></div>
+<section data-connect-section="join" class="pref-group" hidden>
+  <div class="pref-row"><input data-connect="peer" placeholder="{{ localization::tr("Device invitation") }}" aria-label="{{ localization::tr("Device invitation") }}" /><button data-connect="join">{{ localization::tr("Join profile") }}</button></div>
 </section>
 {% endmacro %}

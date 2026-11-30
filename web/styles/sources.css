@@ -120,13 +120,6 @@
 #welcome-pages > section > h4:first-child {
   margin-top: 0;
 }
-#welcome-connect > [data-connect-section="start"] {
-  padding: 0 14px;
-  border-radius: 12px;
-  background: var(--card-bg-color, var(--surface));
-  box-shadow: 0 0 0 1px var(--border-color, var(--line));
-  overflow: hidden;
-}
 #welcome-connect button {
   white-space: normal;
 }

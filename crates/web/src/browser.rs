@@ -1799,7 +1799,7 @@ async fn index(
         appearance: if csrf.is_some() {
             catalog::appearance_data(&products)
         } else {
-            json!({"theme":"System", "accent":"System", "colors":{}})
+            json!({"theme":"System", "accent":"System", "colors": rufin_core::themes::system_colors(rufin_core::settings::AccentPreference::System, &Default::default())})
         },
         csrf: csrf.unwrap_or_default(),
         error: if parameters.get("login").is_some_and(|v| v == "failed") {
