@@ -151,7 +151,7 @@ class RufinService : MediaLibraryService() {
             val item = mediaItems.firstOrNull()
             if (item != null && !item.mediaId.startsWith(RufinPlayer.QUEUE)) {
                 val tree = tree()
-                playRequest { check(tree.play(item.mediaId, item.requestMetadata.searchQuery?.toString())) { "Nothing to play here" } }
+                playRequest { check(tree.play(item.mediaId, item.requestMetadata.searchQuery?.toString())) { translate("Nothing to play here") } }
             }
             MediaSession.MediaItemsWithStartPosition(mediaItems, startIndex, startPositionMs)
         }
@@ -667,6 +667,12 @@ class RufinService : MediaLibraryService() {
     fun pause() { audioFocus.abandon(); transport().pause() }
     fun stop() { audioFocus.abandon(); transport().stop() }
     fun next() { preparePlayback(); transport().next() }
+    /** Plays what a search for `query` finds first, as a spoken request asks; an empty one plays on. */
+    suspend fun playFromSearch(query: String) {
+        if (query.isBlank()) return play()
+        val tree = tree()
+        playRequest { check(tree.play("", query)) { translate("Nothing to play here") } }
+    }
     fun activateQueue(position: ULong) { preparePlayback(); transport().activate(position) }
     fun previous() = transport().previous()
     fun seekMillis(millis: ULong) = transport().seekMillis(millis)

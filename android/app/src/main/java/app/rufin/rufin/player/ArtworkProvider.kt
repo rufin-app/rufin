@@ -14,6 +14,7 @@ import java.io.FileOutputStream
 
 /** The covers the media session and the media browsers (Android Auto, the system's media controls) show, by
  *  artwork binding. The image key in the address changes when the cover does, so a reader never keeps an old one. */
+@androidx.media3.common.util.UnstableApi
 internal class ArtworkProvider : ContentProvider() {
     override fun onCreate() = true
 

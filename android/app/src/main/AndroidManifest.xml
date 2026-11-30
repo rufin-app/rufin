@@ -79,6 +79,13 @@
                 <data android:path="/room/" />
             </intent-filter>
         </activity-alias>
+        <!-- A spoken "play … on Rufin" plays what a search for it finds first. -->
+        <activity-alias android:name=".PlayFromSearchActivity" android:targetActivity=".RufinActivity" android:exported="true">
+            <intent-filter>
+                <action android:name="android.media.action.MEDIA_PLAY_FROM_SEARCH" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity-alias>
         <activity android:name=".StorageRestartActivity" android:exported="false"
             android:process=":restart" android:excludeFromRecents="true"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
