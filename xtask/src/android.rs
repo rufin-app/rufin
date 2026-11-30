@@ -51,23 +51,8 @@ pub(crate) fn run(args: Vec<String>) -> Result<()> {
 fn metadata() -> Result<()> {
     let cargo: serde_json::Value = serde_json::from_str(&command_stdout(
         "cargo",
-        [
-            "metadata",
-            "--locked",
-            "--format-version",
-            "1",
-            "--filter-platform",
-            "aarch64-linux-android",
-        ],
+        ["metadata", "--locked", "--no-deps", "--format-version", "1"],
     )?)?;
-    let verifier = cargo["packages"]
-        .as_array()
-        .and_then(|packages| {
-            packages
-                .iter()
-                .find(|package| package["name"] == "rustls-platform-verifier-android")
-        })
-        .ok_or("Cargo metadata is missing rustls-platform-verifier-android")?;
     let (version, version_code) = workspace_version()?;
     println!(
         "{}",
@@ -79,8 +64,6 @@ fn metadata() -> Result<()> {
             "stableName": app_identity::STABLE_DISPLAY_NAME,
             "developmentId": app_identity::DEVELOPMENT_APP_ID,
             "developmentName": app_identity::DEVELOPMENT_DISPLAY_NAME,
-            "verifierManifest": verifier["manifest_path"],
-            "verifierVersion": verifier["version"],
             "cargoTarget": cargo["target_directory"],
             "abis": ABIS.join(","),
         })
