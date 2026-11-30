@@ -11,8 +11,8 @@ use gtk::glib;
 use gtk::prelude::*;
 use localization::{msgid, tr};
 use rufin_core::lyrics::{
-    JapaneseReadingSegment, LyricsAgentRole, LyricsDocument, LyricsLine, PreparedCueLine,
-    PreparedLyrics, PreparedLyricsLine,
+    JapaneseReadingSegment, LyricsAgentRole, LyricsDocument, LyricsLine, LyricsTextAlignment,
+    PreparedCueLine, PreparedLyrics, PreparedLyricsLine,
 };
 
 use super::wrapping_line::WrappingLine;
@@ -356,6 +356,7 @@ impl LyricsPane {
                 show_furigana: settings.lyrics.preferences.show_furigana,
                 show_romanization: settings.lyrics.preferences.show_romanization,
                 word_by_word_highlighting: settings.lyrics.preferences.karaoke_mode,
+                text_alignment: settings.lyrics.preferences.lyrics_text_alignment,
                 prepared: Arc::clone(prepared),
             }
         } else if instrumental {
@@ -506,6 +507,7 @@ pub enum LyricsPaneContent {
         show_furigana: bool,
         show_romanization: bool,
         word_by_word_highlighting: bool,
+        text_alignment: LyricsTextAlignment,
         prepared: Arc<PreparedLyrics>,
     },
     Instrumental,
@@ -523,6 +525,7 @@ impl PartialEq for LyricsPaneContent {
                     show_furigana,
                     show_romanization,
                     word_by_word_highlighting,
+                    text_alignment,
                     prepared,
                 },
                 Self::Document {
@@ -531,6 +534,7 @@ impl PartialEq for LyricsPaneContent {
                     show_furigana: next_furigana,
                     show_romanization: next_romanization,
                     word_by_word_highlighting: next_highlighting,
+                    text_alignment: next_text_alignment,
                     prepared: next_prepared,
                 },
             ) => {
@@ -543,6 +547,7 @@ impl PartialEq for LyricsPaneContent {
                     && show_furigana == next_furigana
                     && show_romanization == next_romanization
                     && word_by_word_highlighting == next_highlighting
+                    && text_alignment == next_text_alignment
                     && Arc::ptr_eq(prepared, next_prepared)
             }
             (Self::Instrumental, Self::Instrumental) | (Self::Loading, Self::Loading) => true,
@@ -892,6 +897,7 @@ impl LyricsPane {
             show_furigana,
             show_romanization,
             word_by_word_highlighting,
+            text_alignment,
             prepared,
         } = &content
         {
@@ -902,6 +908,7 @@ impl LyricsPane {
                 *show_furigana,
                 *show_romanization && pronunciation.is_none(),
                 *word_by_word_highlighting,
+                *text_alignment,
                 Rc::clone(&seek),
             );
             if *show_romanization && let Some(pronunciation) = pronunciation {
@@ -915,6 +922,7 @@ impl LyricsPane {
                     false,
                     false,
                     *word_by_word_highlighting,
+                    *text_alignment,
                     seek,
                 );
             }
@@ -968,6 +976,7 @@ impl LyricsPane {
         show_furigana: bool,
         show_romanization: bool,
         word_by_word_highlighting: bool,
+        text_alignment: LyricsTextAlignment,
         seek: Rc<dyn Fn(u64)>,
     ) {
         let local_japanese_readings =
@@ -1103,6 +1112,7 @@ impl LyricsPane {
                 content.append(&label);
             }
 
+            apply_lyrics_text_alignment(content.upcast_ref(), text_alignment);
             let row: gtk::Widget = if let Some(start_millis) = line.start_millis {
                 let row = gtk::Button::new();
                 row.add_css_class("flat");
@@ -1348,6 +1358,27 @@ fn lyrics_label(text: &str) -> gtk::Label {
     label.set_hexpand(true);
     label.add_css_class("lyrics-line");
     label
+}
+
+fn apply_lyrics_text_alignment(widget: &gtk::Widget, alignment: LyricsTextAlignment) {
+    let (xalign, justification) = match alignment {
+        LyricsTextAlignment::Left => (0.0, gtk::Justification::Left),
+        LyricsTextAlignment::Center => (0.5, gtk::Justification::Center),
+        LyricsTextAlignment::Right => (1.0, gtk::Justification::Right),
+    };
+    if let Some(label) = widget.downcast_ref::<gtk::Label>() {
+        label.set_xalign(xalign);
+        label.set_justify(justification);
+    }
+    if let Some(line) = widget.downcast_ref::<WrappingLine>() {
+        line.set_horizontal_alignment(xalign);
+    }
+
+    let mut child = widget.first_child();
+    while let Some(current) = child {
+        child = current.next_sibling();
+        apply_lyrics_text_alignment(&current, alignment);
+    }
 }
 
 fn ruby_line(segments: &[JapaneseReadingSegment]) -> WrappingLine {

@@ -18,11 +18,12 @@ use crate::settings::{SettingsFile, StoredSettings};
 pub use ::lyrics::{
     DEFAULT_LYRICS_FONT_SIZE, JapaneseDictionaryStatus, JapaneseReading, JapaneseReadingSegment,
     KaraokeTiming, LYRICS_USER_SCROLL_PAUSE_MS, LyricsAgent, LyricsAgentRole, LyricsDocument,
-    LyricsLine, LyricsQuery, LyricsRole, LyricsSearchContent, LyricsSearchResult, PreparedCueLine,
-    PreparedLyrics, PreparedLyricsLine, Settings, UserPreferences, active_lyrics_line_index,
-    intro_lyrics_line_index, japanese_reading_from_romanization, lyric_line_has_text,
-    lyrics_offset_for_line_at, lyrics_to_lrc_text, playback_position_for_lyrics_position,
-    pronunciation_line_for, shift_lrc_text_timestamps, should_highlight_all_lyrics_lines,
+    LyricsLine, LyricsQuery, LyricsRole, LyricsSearchContent, LyricsSearchResult,
+    LyricsTextAlignment, PreparedCueLine, PreparedLyrics, PreparedLyricsLine, Settings,
+    UserPreferences, active_lyrics_line_index, intro_lyrics_line_index,
+    japanese_reading_from_romanization, lyric_line_has_text, lyrics_offset_for_line_at,
+    lyrics_to_lrc_text, playback_position_for_lyrics_position, pronunciation_line_for,
+    shift_lrc_text_timestamps, should_highlight_all_lyrics_lines,
 };
 use ::lyrics::{
     LyricsBundle, LyricsOrigin, lyrics_from_search_result, save_current_lyrics, search_lyrics,

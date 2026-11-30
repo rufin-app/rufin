@@ -232,7 +232,7 @@ macro_rules! native_preference_setters {
     };
 }
 
-pub use lyrics::ExternalLyricsProvider;
+pub use lyrics::{ExternalLyricsProvider, LyricsTextAlignment};
 use visualizer::{
     VisualizerColors, VisualizerFrequencyScale, VisualizerStyle, VisualizerWeighting,
 };

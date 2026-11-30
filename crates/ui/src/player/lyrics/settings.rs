@@ -156,7 +156,14 @@ use localization::{
 };
 
 use crate::widgets::popup::present_light_dismiss_dialog;
+use rufin_core::lyrics::LyricsTextAlignment;
 use rufin_core::settings::SettingsSection;
+
+const LYRICS_TEXT_ALIGNMENTS: [LyricsTextAlignment; 3] = [
+    LyricsTextAlignment::Left,
+    LyricsTextAlignment::Center,
+    LyricsTextAlignment::Right,
+];
 
 fn build_lyrics_settings(
     shell: &Rc<crate::player::PlayerUi>,
@@ -219,6 +226,7 @@ fn build_lyrics_settings(
         color_button: gtk::Button,
         highlight_color: adw::ActionRow,
         font: adw::ComboRow,
+        text_alignment: adw::ComboRow,
         size: gtk::SpinButton,
         size_adjustment: gtk::Adjustment,
         lyrics_reset_group: adw::PreferencesGroup,
@@ -291,8 +299,15 @@ fn build_lyrics_settings(
         .collect::<Vec<_>>();
     let language_model = gtk::StringList::new(&language_titles);
     language_row.set_model(Some(&language_model));
-    // Set while the rows show the committed settings: a language, font or size they cannot show
-    // stays saved.
+    let alignment_titles = [tr("Left"), tr("Center"), tr("Right")];
+    let alignment_title_refs = alignment_titles
+        .iter()
+        .map(String::as_str)
+        .collect::<Vec<_>>();
+    text_alignment.set_model(Some(&gtk::StringList::new(&alignment_title_refs)));
+    text_alignment.set_selected(lyrics_text_alignment_index(settings.lyrics_text_alignment));
+    // Set while the rows show the committed settings: a language, alignment, font or size they
+    // cannot show stays saved.
     let syncing = Rc::new(std::cell::Cell::new(false));
     let language_shell = Rc::clone(shell);
     let translation_languages_for_row = Rc::clone(&translation_languages);
@@ -306,6 +321,19 @@ fn build_lyrics_settings(
         };
         language_shell.set_lyrics_setting("lyrics translation language", false, |settings| {
             settings.preferred_translation_language = language.id.clone()
+        });
+    });
+    let alignment_shell = Rc::clone(shell);
+    let alignment_syncing = Rc::clone(&syncing);
+    text_alignment.connect_selected_notify(move |row| {
+        if alignment_syncing.get() {
+            return;
+        }
+        let Some(alignment) = lyrics_text_alignment_at(row.selected()) else {
+            return;
+        };
+        alignment_shell.set_lyrics_setting("lyrics text alignment", true, |settings| {
+            settings.lyrics_text_alignment = alignment
         });
     });
     let translations_shell = Rc::clone(shell);
@@ -442,6 +470,7 @@ fn build_lyrics_settings(
         romanization.downgrade(),
         karaoke.downgrade(),
         font.downgrade(),
+        text_alignment.downgrade(),
         lyrics_reset_group.downgrade(),
     );
     let persistence = window_shell.settings.persistence.clone();
@@ -455,6 +484,7 @@ fn build_lyrics_settings(
                 Some(romanization),
                 Some(karaoke),
                 Some(font),
+                Some(text_alignment),
                 Some(reset_group),
             ) = (
                 rows.0.upgrade(),
@@ -464,6 +494,7 @@ fn build_lyrics_settings(
                 rows.4.upgrade(),
                 rows.5.upgrade(),
                 rows.6.upgrade(),
+                rows.7.upgrade(),
             )
             else {
                 return;
@@ -479,6 +510,9 @@ fn build_lyrics_settings(
             furigana.set_active(preferences.show_furigana);
             romanization.set_active(preferences.show_romanization);
             karaoke.set_active(preferences.karaoke_mode);
+            text_alignment.set_selected(lyrics_text_alignment_index(
+                preferences.lyrics_text_alignment,
+            ));
             let (family, size) = if fullscreen {
                 (
                     &preferences.fullscreen_lyrics_font_family,
@@ -522,6 +556,18 @@ fn build_lyrics_settings(
         },
     );
     (lyrics_page, page)
+}
+
+fn lyrics_text_alignment_index(alignment: LyricsTextAlignment) -> u32 {
+    match alignment {
+        LyricsTextAlignment::Left => 0,
+        LyricsTextAlignment::Center => 1,
+        LyricsTextAlignment::Right => 2,
+    }
+}
+
+fn lyrics_text_alignment_at(index: u32) -> Option<LyricsTextAlignment> {
+    LYRICS_TEXT_ALIGNMENTS.get(index as usize).copied()
 }
 
 fn system_font_families(widget: &impl IsA<gtk::Widget>) -> Vec<String> {

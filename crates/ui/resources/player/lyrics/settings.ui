@@ -143,6 +143,11 @@
                   </object>
                 </child>
                 <child>
+                  <object class="AdwComboRow" id="text_alignment">
+                    <property name="title" translatable="yes">Text alignment</property>
+                  </object>
+                </child>
+                <child>
                   <object class="AdwActionRow" id="size_row">
                     <property name="title" translatable="yes">Font size (px)</property>
                     <property name="activatable-widget">size</property>

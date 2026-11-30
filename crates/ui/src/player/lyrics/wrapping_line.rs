@@ -1,4 +1,4 @@
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::ops::Range;
 
 use gtk::glib;
@@ -13,6 +13,7 @@ mod imp {
     #[derive(Default)]
     pub struct WrappingLine {
         pub children: RefCell<Vec<gtk::Widget>>,
+        pub horizontal_alignment: Cell<Option<f32>>,
     }
 
     #[glib::object_subclass]
@@ -93,7 +94,7 @@ mod imp {
                     .map(|index| children[index].measure(gtk::Orientation::Vertical, widths[index]))
                     .collect::<Vec<_>>();
                 let row = row_measure_from(&child_measures);
-                let mut x = (width.saturating_sub(row_width) / 2).max(0);
+                let mut x = row_x_offset(width, row_width, self.horizontal_alignment.get());
                 for (position, index) in range.enumerate() {
                     let child_width = widths[index];
                     let (_, child_height, _, child_baseline) = child_measures[position];
@@ -216,6 +217,15 @@ impl WrappingLine {
         self.imp().children.borrow_mut().push(child);
         self.queue_resize();
     }
+
+    pub fn set_horizontal_alignment(&self, alignment: f32) {
+        use gtk::subclass::prelude::ObjectSubclassIsExt;
+
+        self.imp()
+            .horizontal_alignment
+            .set(Some(alignment.clamp(0.0, 1.0)));
+        self.queue_allocate();
+    }
 }
 
 fn wrapped_row_ranges(widths: &[i32], available_width: i32) -> Vec<Range<usize>> {
@@ -241,7 +251,7 @@ fn wrapped_row_ranges(widths: &[i32], available_width: i32) -> Vec<Range<usize>>
 
 #[cfg(test)]
 mod tests {
-    use super::{baseline_offset, row_measure_from, wrapped_row_ranges};
+    use super::{baseline_offset, row_measure_from, row_x_offset, wrapped_row_ranges};
 
     #[test]
     fn wrapping_keeps_each_reading_with_its_native_token() {
@@ -259,4 +269,16 @@ mod tests {
         assert_eq!(baseline_offset(row.natural_baseline, 36), 1);
         assert_eq!(baseline_offset(row.natural_baseline, 35), 2);
     }
+
+    #[test]
+    fn wrapped_rows_follow_the_selected_horizontal_alignment() {
+        assert_eq!(row_x_offset(100, 40, Some(0.0)), 0);
+        assert_eq!(row_x_offset(100, 40, None), 30);
+        assert_eq!(row_x_offset(100, 40, Some(1.0)), 60);
+    }
+}
+
+fn row_x_offset(width: i32, row_width: i32, alignment: Option<f32>) -> i32 {
+    let remaining_width = width.saturating_sub(row_width).max(0);
+    (remaining_width as f32 * alignment.unwrap_or(0.5)).round() as i32
 }

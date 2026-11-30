@@ -34,3 +34,4 @@ android/*.jks
 android/*.keystore
 android/build/
 android/app/build/
+/[Tt][Oo][Dd][Oo].md

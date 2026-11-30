@@ -122,6 +122,8 @@ macro_rules! lyrics_preference_fields {
             fullscreen_lyrics_font_size: Option<u16> = None => set_fullscreen_lyrics_font_size;
             #[serde(default)]
             lyrics_highlight_color: Option<String> = None => set_lyrics_highlight_color;
+            #[serde(default)]
+            lyrics_text_alignment: LyricsTextAlignment = LyricsTextAlignment::Center => set_lyrics_text_alignment;
         }
     };
 }
@@ -235,6 +237,16 @@ pub enum LyricsRole {
     Original,
     Translation,
     Pronunciation,
+}
+
+#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
+#[cfg_attr(feature = "bindings", derive(uniffi::Enum))]
+#[serde(rename_all = "snake_case")]
+pub enum LyricsTextAlignment {
+    Left,
+    #[default]
+    Center,
+    Right,
 }
 
 impl LyricsRole {
@@ -875,11 +887,32 @@ mod tests {
         assert!(settings.preferences.prefer_server_lyrics);
         assert!(settings.preferences.save_lyrics_as_sidecar);
         assert_eq!(
+            settings.preferences.lyrics_text_alignment,
+            LyricsTextAlignment::Center
+        );
+        assert_eq!(
             settings.preferences.external_lyrics_providers,
             vec![
                 ExternalLyricsProvider::Genius,
                 ExternalLyricsProvider::Lrclib
             ]
+        );
+    }
+
+    #[test]
+    fn lyrics_text_alignment_is_persisted() {
+        let settings = serde_json::from_str::<Settings>(
+            r#"{"external_lyrics_enabled":true,"lyrics_text_alignment":"right"}"#,
+        )
+        .expect("lyrics text alignment preference");
+
+        assert_eq!(
+            settings.preferences.lyrics_text_alignment,
+            LyricsTextAlignment::Right
+        );
+        assert_eq!(
+            serde_json::to_value(settings).expect("serialize lyrics text alignment")["lyrics_text_alignment"],
+            "right"
         );
     }
 

@@ -850,6 +850,9 @@ msgstr ""
 msgid "Casting"
 msgstr ""
 
+msgid "Center"
+msgstr ""
+
 msgid "Centered bars"
 msgstr ""
 
@@ -2420,6 +2423,9 @@ msgstr ""
 msgid "Left sidebar"
 msgstr ""
 
+msgid "Left"
+msgstr ""
+
 msgid "Legacy authorization"
 msgstr ""
 
@@ -3930,6 +3936,9 @@ msgstr ""
 msgid "Right sidebar"
 msgstr ""
 
+msgid "Right"
+msgstr ""
+
 msgid "Rise speed (%)"
 msgstr ""
 
@@ -4742,6 +4751,9 @@ msgid "Techno"
 msgstr ""
 
 msgid "Test connection"
+msgstr ""
+
+msgid "Text alignment"
 msgstr ""
 
 msgid "Text"
