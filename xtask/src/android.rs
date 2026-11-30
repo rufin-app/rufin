@@ -24,15 +24,25 @@ pub(crate) fn run(args: Vec<String>) -> Result<()> {
     env::set_current_dir(&root)?;
     match args.iter().map(String::as_str).collect::<Vec<_>>().as_slice() {
         ["metadata"] => metadata(),
-        ["build", distribution @ ("stable" | "development")] => build(&root, distribution, None),
+        ["build", distribution @ ("stable" | "development")] => {
+            let _lock = lock_checkout(&root)?;
+            build(&root, distribution, None)
+        }
         ["build", distribution @ ("stable" | "development"), abi] => {
+            let _lock = lock_checkout(&root)?;
             build(&root, distribution, Some(abi))
         }
         ["native", variant, distribution @ ("stable" | "development"), abis] => {
             native(&root, variant, distribution, abis)
         }
-        ["install"] => install(&root, false),
-        ["install", "emulator"] => install(&root, true),
+        ["install"] => {
+            let _lock = lock_checkout(&root)?;
+            install(&root, false)
+        }
+        ["install", "emulator"] => {
+            let _lock = lock_checkout(&root)?;
+            install(&root, true)
+        }
         ["clippy"] => clippy(&root),
         _ => Err("Usage: xtask android build stable|development [ABI]\n       xtask android install [emulator]\n       xtask android clippy\n       xtask android native VARIANT stable|development ABIS".into()),
     }
@@ -188,6 +198,19 @@ pub(crate) fn fastlane() -> Result<()> {
         &root.join("resources/icons/hicolor/512x512/apps/app.rufin.rufin.png"),
         &fastlane.join("images/icon.png"),
     )
+}
+
+/// Builds of one checkout share CMake, Gradle and artifact paths, so they run one at a time; an
+/// install keeps the lock until `adb` has read the APK.
+fn lock_checkout(root: &Path) -> Result<fs::File> {
+    let path = root.join("android/build/xtask.lock");
+    fs::create_dir_all(path.parent().unwrap())?;
+    let file = fs::File::create(path)?;
+    if file.try_lock().is_err() {
+        println!("Waiting for another Android build in this checkout");
+        file.lock()?;
+    }
+    Ok(file)
 }
 
 fn execute(command: &mut Command) -> Result<()> {

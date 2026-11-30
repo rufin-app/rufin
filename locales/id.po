@@ -18,6 +18,336 @@ msgstr ""
 "Plural-Forms: nplurals=1; plural=0;\n"
 "X-Generator: Weblate 2026.12.dev0\n"
 
+#, fuzzy
+msgid ""
+"A Japanese dictionary is downloaded for furigana and romaji readings. This "
+"setting also increases resource usage."
+msgstr ""
+"Kamus bahasa Jepang akan diunduh untuk menampilkan bacaan furigana dan "
+"romaji. Pengaturan ini dapat meningkatkan penggunaan sumber daya perangkat."
+
+msgid ""
+"A relay helps your devices and rooms reach each other when they cannot "
+"connect directly."
+msgstr ""
+
+msgid ""
+"A relay locked with a token takes it at the end of its address: ?token=..."
+msgstr ""
+
+msgid ""
+"Albums and artists are grouped again from your files' tags, which can take a "
+"while in a large library."
+msgstr ""
+
+msgid ""
+"Approving gives this device access to your profile and saved source logins."
+msgstr ""
+"Dengan menyetujui, perangkat ini bisa mengakses profil dan informasi masuk "
+"sumber yang tersimpan."
+
+msgid ""
+"Backup file may contain sensitive information. Do you want to set a password?"
+msgstr ""
+"File cadangan mungkin berisi informasi sensitif. Ingin menambahkan kata "
+"sandi?"
+
+msgid ""
+"Backup restored with {entries} skipped playlist entries and {listens} "
+"skipped listens."
+msgstr ""
+"Cadangan dipulihkan dengan {entries} playlist dan {listens} riwayat "
+"pemutaran dilewati."
+
+msgid ""
+"Connecting an existing profile will remove all data in this device, do you "
+"really want to continue?"
+msgstr ""
+"Menghubungkan profil yang sudah ada akan menghapus semua data di perangkat "
+"ini, Anda yakin ingin melanjutkan?"
+
+msgid ""
+"Devices using Rufin Connect are no longer compatible. Please update Rufin."
+msgstr ""
+"Perangkat yang menggunakan Rufin Connect tidak kompatibel lagi. Silahkan "
+"memperbarui Rufin."
+
+msgid ""
+"Do you want to cache all lyrics automatically? You can also enable this from "
+"Preferences -> Storage"
+msgstr ""
+"Apakah anda ingin menyimpan lirik secara otomatis? Anda juga bisa "
+"mengaktifkan ini dari menu Preferensi -> Penyimpanan"
+
+msgid ""
+"Downloads from this source will be removed, and automatic rules will be "
+"turned off"
+msgstr ""
+"Unduhan dari sumber ini akan dihapus, dan aturan otomatis akan dimatikan"
+
+msgid ""
+"Files without an album artist tag form one album per folder instead of one "
+"per artist"
+msgstr ""
+
+msgid ""
+"GNU FM, Maloja and other Last.fm-style servers. On Maloja, the password is "
+"an API key."
+msgstr ""
+"GNU FM, Maloja dan server lainnya yang seperti Last.fm. Di Maloja, kata "
+"sandi berupa kunci API."
+
+msgid ""
+"If Discord is not installed as a flatpak, you need to give socket access to "
+"Rufin. If it is installed as a flatpak, this is not needed."
+msgstr ""
+"Jika Discord tidak diinstal sebagai Flatpak, Anda perlu memberikan akses "
+"socket kepada Rufin. Jika diinstal sebagai Flatpak, langkah ini tidak "
+"diperlukan."
+
+msgid ""
+"List shared folders on this server using the entered credentials or guest "
+"access"
+msgstr ""
+
+msgid ""
+"Listens from Rufin, ListenBrainz or Last.fm, or play counts from other "
+"players"
+msgstr ""
+"Riwayat pemutaran dari Rufin, ListenBrainz atau Last.fm, atau jumlah putar "
+"dari pemutaran lain"
+
+msgid ""
+"Logs have secrets and absolute folder paths redacted, but you may still want "
+"to review the logs before sharing them"
+msgstr ""
+"Data sensitif dan jalur folder lengkap dalam log telah disamarkan, tetapi "
+"Anda sebaiknya tetap memeriksa log sebelum membagikannya"
+
+msgid ""
+"Music never passes through a public relay. A relay of your own may carry it."
+msgstr ""
+
+msgid "No results ¯\\_(°╭╮°)_/¯"
+msgstr "Tidak ada hasil ¯\\_(°╭╮°)_/¯"
+
+msgid ""
+"No secret service found. Rufin will use a file to store its credentials. "
+"Cancelling will not save credentials at all."
+msgstr ""
+"Layanan Secret Service tidak ditemukan, Rufin akan menggunakan file untuk "
+"menyimpan kredensialnya. Jika dibatalkan kredensial tidak akan disimpan sama "
+"sekali."
+
+#, python-brace-format
+msgid ""
+"No secret service found. You might have a secret service but the portal can "
+"be broken, you can check {link_start}this issue{link_end} to fix it, "
+"otherwise Rufin will use a file to store its credentials. Cancelling will "
+"not save credentials at all."
+msgstr ""
+"Layanan Secret Service tidak ditemukan. Mungkin Anda punya Secret Service, "
+"tetapi Portal-nya rusak, Anda dapat memeriksa {link_start}masalah "
+"ini{link_end} untuk memperbaikinya. Jika tidak, Rufin akan menggunakan file "
+"untuk menyimpan kredensialnya. Jika dibatalkan kredensial tidak akan "
+"disimpan sama sekali."
+
+msgid ""
+"Only downloads from this rule will be deleted. Shared and manual downloads "
+"stay"
+msgstr ""
+"Hanya unduhan dari aturan ini yang akan dihapus. Unduhan bersama dan manual "
+"tidak akan dihapus"
+
+msgid ""
+"Only imports the tracks as a playlist, does not watch the folder for changes."
+msgstr ""
+"Hanya mengimpor lagu sebagai playlist dan tidak memantau perubahan pada "
+"folder."
+
+msgid ""
+"Open Rufin Connect on another device, connect via Join button or by copying "
+"invitation code"
+msgstr ""
+"Buka Rufin Connect di perangkat lain, hubungkan melalui tombol Gabung atau "
+"dengan menyalin code undangan"
+
+msgid ""
+"Relative paths start at the music folder or source URL. Local paths can also "
+"be absolute."
+msgstr ""
+"Jalur relatif dimulai dari folder musik atau URL sumber. Jalur lokal juga "
+"bisa absolut."
+
+msgid ""
+"Remove all Rufin data and settings except saved connections and credentials? "
+"Rufin will restart after clearing the data."
+msgstr ""
+"Hapus semua data dan pengaturan Rufin kecuali koneksi tersimpan dan "
+"kredensial? Rufin akan dimulai ulang setelah data dihapus."
+
+msgid ""
+"Remove all Rufin data, settings and saved logins? Rufin will restart after "
+"clearing the data."
+msgstr ""
+"Hapus semua data, pengaturan dan informasi masuk tersimpan Rufin? Rufin akan "
+"dimulai ulang setelah data dihapus."
+
+msgid ""
+"Remove everything Rufin keeps about Local, including its favorites, ratings "
+"and lyrics? Your music files will not be deleted."
+msgstr ""
+"Hapus semua yang disimpan Rufin tentang Lokal, termasuk favorit, penilaian, "
+"dan lirik? File musik Anda tidak akan dihapus."
+
+msgid ""
+"Remove everything Rufin keeps about {name}, including its favorites, ratings "
+"and lyrics?"
+msgstr ""
+"Hapus semua yang Rufin simpan tentang {name}, termasuk favorit, penilaian "
+"dan lirik?"
+
+msgid ""
+"Replace the selected contents and remove these configured sources?\n"
+"{sources}\n"
+"Their retained user state and saved logins will remain unless selected."
+msgstr ""
+"Ganti konten yang dipilih dan hapus sumber yang telah diatur berikut?\n"
+"{sources}\n"
+"Data pengguna dan informasi masuk tetap disimpan kecuali dipilih untuk "
+"dihapus."
+
+msgid ""
+"Replace the selected contents with this backup? Local folder permissions may "
+"need to be selected again."
+msgstr ""
+"Ganti isi yang dipilih dengan cadangan ini? izin folder local mungkin perlu "
+"dipilih ulang."
+
+msgid ""
+"Route server media through this device instead of sharing provider URLs with "
+"the renderer"
+msgstr ""
+"Putar media server lewat perangkat ini, bukan membagikan alamat URL penyedia "
+"ke perangkat pemutar"
+
+msgid ""
+"Rufin asks these services about the music you play. All of this can be "
+"changed later in Preferences."
+msgstr ""
+"Rufin bertanya ke layanan-layanan ini tentang musik yang diputar. Semuanya "
+"bisa diubah nanti di Preferensi."
+
+msgid ""
+"Rufin asks these services about the music you play. All of this can be "
+"changed later in Settings."
+msgstr ""
+"Rufin bertanya ke layanan-layanan ini tentang musik yang diputar. Semuanya "
+"bisa diubah nanti di Pengaturan."
+
+msgid ""
+"Rufin will calculate the missing EBU R128 metadata for the whole library. "
+"This can use significant CPU, battery, and network bandwidth for a long time."
+msgstr ""
+"Rufin akan menghitung metadata EBU R128 yang belum ada untuk seluruh "
+"pustaka. Proses ini bisa memakai CPU, baterai, dan data internet dalam "
+"jangka waktu lama."
+
+msgid ""
+"Run by the Iroh project. They see who connects to whom, never what is sent."
+msgstr ""
+
+msgid ""
+"Some changes were saved. Close this editor and reopen it to review the "
+"result."
+msgstr ""
+"Beberapa perubahan sudah disimpan. Tutup editor ini lalu buka lagi untuk "
+"memeriksa hasilnya."
+
+msgid ""
+"Temporary library storage is in use. Changes may be lost when Rufin closes."
+msgstr ""
+"Penyimpanan pustaka sementara sedang digunakan. Perubahan bisa hilang saat "
+"Rufin ditutup."
+
+msgid ""
+"Thank you for trying out Rufin! If you have problems or suggestions, please "
+"open an issue in Github."
+msgstr ""
+"Terima kasih sudah mencoba Rufin! jika ada masalah atau saran, silahkan buka "
+"laporan di Github."
+
+msgid ""
+"This is a fallback artwork Rufin uses, do you want to set this as the item "
+"artwork?"
+msgstr ""
+"Ini adalah sampul pengganti yang digunakan Rufin. Apakah Anda ingin "
+"menjadikannya sampul untuk item ini?"
+
+msgid ""
+"This is not supported natively by this source, but Rufin can show partial "
+"stars and then round them up for the source"
+msgstr ""
+"Sumber ini tidak mendukung hal ini secara bawaan, tetapi Rufin dapat "
+"menampilkan setengah bintang lalu membulatkannya ke atas untuk sumber ini"
+
+msgid ""
+"This is owned by Rufin. It can include entries from all configured sources "
+"but it is not synced to remotes."
+msgstr ""
+"Ini dikelola oleh Rufin, Ini dapat berisi entri dari semua sumber yang "
+"telang diatur tetapi tidak disinkronkan ke layanan online."
+
+msgid ""
+"This will log you out and clear your secrets including API ones. Your app "
+"cache is not touched."
+msgstr ""
+"Ini akan membuat Anda keluar dari akun dan menghapus data sensitif, termasuk "
+"kunci API. Cache aplikasi Anda tidak akan diubah."
+
+msgid ""
+"This will overwrite your lyrics file with what Rufin fetched, it may be a "
+"better experience to use a dedicated program or plugin to fetch lyrics "
+"instead."
+msgstr ""
+"Ini akan menimpa file lirik Anda dengan lirik yang diambil Rufin, Anda "
+"mungkin mendapatkan hasil yang lebih baik dengan menggunakan program atau "
+"plugin khusus untuk mengambil lirik."
+
+msgid ""
+"This will write the stored ratings to your files, and also modify them every "
+"time you change a rating."
+msgstr ""
+
+msgid ""
+"Through public relays, which help devices find each other. They see who "
+"connects to whom, never what is sent."
+msgstr ""
+
+msgid ""
+"Track evens out every song, while Album preserves the intended differences "
+"within each album"
+msgstr ""
+"Opsi Lagu membuat semua lagu terdengar sama rata, sedangkan Album menjaga "
+"perbedaan volume asli di setiap album"
+
+msgid ""
+"You have set Rufin to automatically download your entire library. This can "
+"use a lot of data. Do you confirm?"
+msgstr ""
+"Anda mengatur Rufin untuk mengunduh seluruh pustaka Anda secara otomatis. "
+"Ini bisa memakan banyak data internet. Apakah anda yakin?"
+
+msgid ""
+"You will need to reconnect through the clients you use with the new API key."
+msgstr ""
+"Anda perlu menghubungkan ulang lewat aplikasi yang Anda gunakan menggunakan "
+"kunci API baru."
+
+msgid ""
+"{name} at {address} will be able to control Rufin and manage your library."
+msgstr ""
+
 msgid "+1 track"
 msgstr "+1 Lagu"
 
@@ -61,41 +391,24 @@ msgstr "5 Album Terbaru"
 msgid "6 hours"
 msgstr "6 jam"
 
-#, fuzzy
-msgid "A"
-msgstr "A"
-
-#, fuzzy
-msgid ""
-"A Japanese dictionary is downloaded for furigana and romaji readings. This "
-"setting also increases resource usage."
-msgstr ""
-"Kamus bahasa Jepang akan diunduh untuk menampilkan bacaan furigana dan "
-"romaji. Pengaturan ini dapat meningkatkan penggunaan sumber daya perangkat."
-
 msgid "A device on another network needs a relay and an invitation"
 msgstr ""
 
 msgid "A new update is available, restart to apply"
 msgstr "Pembaruan tersedia, mulai ulang untuk menerapkan"
 
-msgid ""
-"A relay helps your devices and rooms reach each other when they cannot "
-"connect directly."
-msgstr ""
-
-msgid ""
-"A relay locked with a token takes it at the end of its address: ?token=..."
-msgstr ""
-
 msgid "A server reached at its local address is not cached"
 msgstr ""
 
-msgid "API key"
-msgstr "Kunci API"
+#, fuzzy
+msgid "A"
+msgstr "A"
 
 msgid "API key (Subsonic)"
 msgstr "Kunci API (Subsonic)"
+
+msgid "API key"
+msgstr "Kunci API"
 
 msgid "About Rufin"
 msgstr "Tentang Rufin"
@@ -119,6 +432,7 @@ msgid "Accessibility"
 msgstr "Aksesibilitas"
 
 #, fuzzy
+#| msgid "Bar count"
 msgid "Account"
 msgstr "Jumlah bar"
 
@@ -126,23 +440,23 @@ msgid "Actions"
 msgstr "Tindakan"
 
 #, fuzzy
-msgid "Active"
+#| msgid "Activity"
+msgid "Active {when}"
 msgstr "Aktivitas"
 
-#, fuzzy, rust-format
-msgid "Active {when}"
+#, fuzzy
+#| msgid "Activity"
+msgid "Active"
 msgstr "Aktivitas"
 
 msgid "Activity"
 msgstr "Aktivitas"
 
-msgid "Add"
-msgstr "Tambah"
-
 msgid "Add Manually"
 msgstr "Tambahkan manual"
 
 #, fuzzy
+#| msgid "Add folder"
 msgid "Add SMB folder"
 msgstr "Tambah folder"
 
@@ -150,10 +464,12 @@ msgid "Add Source"
 msgstr "Tambah sumber"
 
 #, fuzzy
+#| msgid "Add a title"
 msgid "Add Station"
 msgstr "Tambahkan judul"
 
 #, fuzzy
+#| msgid "Add folder"
 msgid "Add WebDAV folder"
 msgstr "Tambah folder"
 
@@ -185,6 +501,7 @@ msgid "Add folder"
 msgstr "Tambah folder"
 
 #, fuzzy
+#| msgid "Add Source"
 msgid "Add group"
 msgstr "Tambah sumber"
 
@@ -195,10 +512,12 @@ msgid "Add music"
 msgstr "Tambah musik"
 
 #, fuzzy
+#| msgid "Add Rule"
 msgid "Add rule"
 msgstr "Tambah aturan"
 
 #, fuzzy
+#| msgid "Add Rule"
 msgid "Add server"
 msgstr "Tambah aturan"
 
@@ -217,40 +536,44 @@ msgstr "Tambahkan ke folder"
 msgid "Add to library"
 msgstr "Tambahkan ke pustaka"
 
-#, fuzzy, rust-format
+#, fuzzy
+#| msgid "Add to Saved"
 msgid "Add to {saved_on}"
 msgstr "Tambahkan ke Tersimpan"
 
 msgid "Add tracks when fewer than this many remain"
 msgstr "Tambah lagu jika sisa antrean kurang dari jumlah ini"
 
-#, fuzzy
-msgid "Added"
-msgstr "Ditambahkan ke"
+msgid "Add"
+msgstr "Tambah"
 
-#, fuzzy, rust-format
+#, fuzzy
+#| msgid "Find in {name}"
 msgid "Added by {name}"
 msgstr "Cari di {name}"
 
 msgid "Added to"
 msgstr "Ditambahkan ke"
 
-msgid "Album"
-msgstr "Album"
+#, fuzzy
+#| msgid "Added to"
+msgid "Added"
+msgstr "Ditambahkan ke"
 
 msgid "Album Artists"
 msgstr "Artis Album"
 
-msgid "Album artist"
-msgstr "Artis album"
-
 msgid "Album artist sort"
 msgstr "Urutan artis album"
+
+msgid "Album artist"
+msgstr "Artis album"
 
 msgid "Album artists"
 msgstr "Artis album"
 
 #, fuzzy
+#| msgid "Album sort"
 msgid "Album covers"
 msgstr "Urutan album"
 
@@ -278,16 +601,11 @@ msgstr "Lagu album"
 msgid "Album unavailable"
 msgstr "Album tidak tersedia"
 
-msgid "Albums"
+msgid "Album"
 msgstr "Album"
 
-msgid ""
-"Albums and artists are grouped again from your files' tags, which can take a "
-"while in a large library."
-msgstr ""
-
-msgid "All"
-msgstr "Semua"
+msgid "Albums"
+msgstr "Album"
 
 msgid "All Music"
 msgstr "Semua Musik"
@@ -297,6 +615,9 @@ msgstr "Semua Playlist"
 
 msgid "All time"
 msgstr "Sepanjang waktu"
+
+msgid "All"
+msgstr "Semua"
 
 msgid "Allow downloading"
 msgstr "Izinkan mengunduh"
@@ -308,6 +629,7 @@ msgid "Allow remote connections"
 msgstr "Izinkan koneksi jarak jauh"
 
 #, fuzzy
+#| msgid "While your library loads"
 msgid "Already in your library"
 msgstr "Memuat pustaka anda"
 
@@ -320,11 +642,11 @@ msgstr "Alamat alternatif"
 msgid "Alternate row colors"
 msgstr "Warna baris selang-seling"
 
-msgid "Anonymous"
-msgstr "Anonim"
-
 msgid "Anonymous (WebDAV / SMB)"
 msgstr "Anonim (WebDAV / SMB)"
+
+msgid "Anonymous"
+msgstr "Anonim"
 
 msgid "Any"
 msgstr "Semua"
@@ -336,6 +658,7 @@ msgid "Anywhere, through your own relay"
 msgstr ""
 
 #, fuzzy
+#| msgid "App settings"
 msgid "App icon"
 msgstr "Pengaturan aplikasi"
 
@@ -351,34 +674,28 @@ msgstr "Muncul di"
 msgid "Application name"
 msgstr "Nama aplikasi"
 
+msgid "Applies to every page"
+msgstr ""
+
 msgid "Applies to sidebar and fullscreen separately"
 msgstr "Berlaku terpisah untuk sidebar dan fullscreen"
 
 msgid "Apply"
 msgstr "Terapkan"
 
-msgid "Approve"
-msgstr "Setujui"
-
 msgid "Approve sign-in in your browser"
 msgstr "Setujui proses masuk di browser Anda"
 
 #, fuzzy
+#| msgid "Disconnect this device?"
 msgid "Approve this device?"
 msgstr "Putuskan koneksi perangkat ini?"
 
-msgid ""
-"Approving gives this device access to your profile and saved source logins."
-msgstr ""
-"Dengan menyetujui, perangkat ini bisa mengakses profil dan informasi masuk "
-"sumber yang tersimpan."
+msgid "Approve"
+msgstr "Setujui"
 
-#, rust-format
 msgid "April {year}"
 msgstr "April {year}"
-
-msgid "Artist"
-msgstr "Artis"
 
 msgid "Artist albums"
 msgstr "Album artis"
@@ -387,6 +704,7 @@ msgid "Artist details"
 msgstr "Detail artis"
 
 #, fuzzy
+#| msgid "Artist name"
 msgid "Artist images"
 msgstr "Nama artis"
 
@@ -408,11 +726,11 @@ msgstr "Lagu artis"
 msgid "Artist unavailable"
 msgstr "Artis tidak ditemukan"
 
-msgid "Artists"
+msgid "Artist"
 msgstr "Artis"
 
-msgid "Artwork"
-msgstr "Sampul"
+msgid "Artists"
+msgstr "Artis"
 
 msgid "Artwork editing is no longer available"
 msgstr "Pengeditan sampul sudah tidak tersedia"
@@ -423,15 +741,16 @@ msgstr "Sampul dipilih"
 msgid "Artwork storage"
 msgstr "Penyimpanan sampul"
 
+msgid "Artwork"
+msgstr "Sampul"
+
 #, fuzzy
+#| msgid "Descending"
 msgid "Ascending"
 msgstr "Menurun"
 
 msgid "Asked in this order."
 msgstr "Ditanyakan sesuai urutan ini."
-
-msgid "Audio"
-msgstr "Audio"
 
 msgid "Audio effects"
 msgstr "Efek audio"
@@ -443,41 +762,40 @@ msgstr "Fade audio saat putar/jeda"
 msgid "Audio fingerprints"
 msgstr "Data pengenal audio"
 
-msgid "Audio output"
-msgstr "Output audio"
-
 msgid "Audio output failed"
 msgstr "Output audio gagal"
 
+msgid "Audio output"
+msgstr "Output audio"
+
 msgid "Audio processing is unavailable while casting"
 msgstr "Pemrosesan audio tidak tersedia"
+
+msgid "Audio"
+msgstr "Audio"
 
 #, fuzzy
 msgid "Audioscrobbler API"
 msgstr "Audioscrobbler API"
 
-#, rust-format
 msgid "August {year}"
 msgstr "Agustus {year}"
 
 msgid "Authentication"
 msgstr "Autentikasi"
 
-msgid "Auto"
-msgstr "Otomatis"
+msgid "Auto DJ refill threshold"
+msgstr "Batas antrean DJ Otomatis"
 
 msgid "Auto DJ"
 msgstr "DJ Otomatis"
 
-msgid "Auto DJ refill threshold"
-msgstr "Batas antrean DJ Otomatis"
+msgid "Auto"
+msgstr "Otomatis"
 
 #, fuzzy
 msgid "AutoEQ / APO"
 msgstr "AutoEQ / APO"
-
-msgid "Automatic"
-msgstr "Otomatis"
 
 msgid "Automatic Backups"
 msgstr "Cadangan Otomatis"
@@ -491,22 +809,27 @@ msgstr "Preamp otomatis"
 msgid "Automatic updates"
 msgstr "Pembaruan otomatis"
 
+msgid "Automatic"
+msgstr "Otomatis"
+
 #, fuzzy
 msgid "BPM"
 msgstr "BPM"
 
-msgid "Back"
-msgstr "Kembali"
-
 msgid "Back in the room"
 msgstr ""
 
+msgid "Back"
+msgstr "Kembali"
+
 #, fuzzy
-msgid "Background"
+#| msgid "Dynamic background"
+msgid "Background blur"
 msgstr "Latar belakang dinamis"
 
 #, fuzzy
-msgid "Background blur"
+#| msgid "Dynamic background"
+msgid "Background"
 msgstr "Latar belakang dinamis"
 
 msgid "Backup Folder"
@@ -521,30 +844,14 @@ msgstr "Pengaturan Cadangan"
 msgid "Backup exported"
 msgstr "Cadangan diekspor"
 
-#, rust-format
 msgid "Backup failed: {error}"
 msgstr "Pencadangan gagal: {error}"
 
-msgid ""
-"Backup file may contain sensitive information. Do you want to set a password?"
-msgstr ""
-"File cadangan mungkin berisi informasi sensitif. Ingin menambahkan kata "
-"sandi?"
-
-msgid "Backup restored"
-msgstr "Cadangan dipulihkan"
-
-#, rust-format
 msgid "Backup restored with warnings: {warnings}"
 msgstr "Pencadangan berhasil dengan peringatan: {warnings}"
 
-#, rust-format
-msgid ""
-"Backup restored with {entries} skipped playlist entries and {listens} "
-"skipped listens."
-msgstr ""
-"Cadangan dipulihkan dengan {entries} playlist dan {listens} riwayat "
-"pemutaran dilewati."
+msgid "Backup restored"
+msgstr "Cadangan dipulihkan"
 
 msgid "Backups"
 msgstr "Cadangan"
@@ -552,11 +859,11 @@ msgstr "Cadangan"
 msgid "Balance"
 msgstr "Netral"
 
-msgid "Band"
-msgstr "Pita"
-
 msgid "Band layout"
 msgstr "Tata letak pita"
+
+msgid "Band"
+msgstr "Pita"
 
 msgid "Bands"
 msgstr "Pita"
@@ -574,12 +881,12 @@ msgid "Bass"
 msgstr "Bass"
 
 #, fuzzy
-msgid "Bearer token"
-msgstr "Bearer token"
-
-#, fuzzy
 msgid "Bearer token (WebDAV)"
 msgstr "Bearer token (WebDAV)"
+
+#, fuzzy
+msgid "Bearer token"
+msgstr "Bearer token"
 
 msgid "Behavior"
 msgstr ""
@@ -612,6 +919,7 @@ msgid "Box opacity"
 msgstr ""
 
 #, fuzzy
+#| msgid "Ends around {time}"
 msgid "Boxes around views"
 msgstr "Selesai sekitar {time}"
 
@@ -632,18 +940,19 @@ msgid "CUE file"
 msgstr "File CUE"
 
 #, fuzzy
-msgid "Cache"
-msgstr "Cache"
-
-#, fuzzy
+#| msgid "Loading related tracks..."
 msgid "Cache streamed tracks"
 msgstr "Memuat lagu terkait..."
 
-msgid "Cached"
-msgstr "Tersimpan di cache"
+#, fuzzy
+msgid "Cache"
+msgstr "Cache"
 
 msgid "Cached data"
 msgstr "Data cache"
+
+msgid "Cached"
+msgstr "Tersimpan di cache"
 
 msgid "Caching Library"
 msgstr "Menyimpan cache pustaka"
@@ -654,20 +963,17 @@ msgstr "Menyimpan cache pustaka lokal..."
 msgid "Calculating fingerprint..."
 msgstr "Menghitung data pengenal..."
 
-msgid "Cancel"
-msgstr "Batalkan"
+msgid "Cancel download and clear downloaded items"
+msgstr "Batalkan unduhan dan hapus item yang terunduh"
 
 msgid "Cancel download"
 msgstr "Batalkan unduhan"
 
-msgid "Cancel download and clear downloaded items"
-msgstr "Batalkan unduhan dan hapus item yang terunduh"
+msgid "Cancel"
+msgstr "Batalkan"
 
 msgid "Cast format"
 msgstr "Format transmisi"
-
-msgid "Casting"
-msgstr "Penyiaran"
 
 msgid "Casting changes apply to the next stream"
 msgstr "Perubahan siaran akan diterapkan pada pemutaran berikutnya"
@@ -675,14 +981,14 @@ msgstr "Perubahan siaran akan diterapkan pada pemutaran berikutnya"
 msgid "Casting network"
 msgstr "Jaringan siaran"
 
+msgid "Casting"
+msgstr "Penyiaran"
+
 msgid "Centered bars"
 msgstr "Bar di tengah"
 
 msgid "Certificate authority (PEM)"
 msgstr "Otoritas sertifikat (PEM)"
-
-msgid "Change"
-msgstr "Ubah"
 
 msgid "Change Profile"
 msgstr "Ubah Profil"
@@ -696,12 +1002,13 @@ msgstr "Ganti Sumber"
 msgid "Change sort order"
 msgstr "Ubah urutan"
 
-#, rust-format
+msgid "Change"
+msgstr "Ubah"
+
 msgid "Changes apply to {count} track"
 msgid_plural "Changes apply to {count} tracks"
 msgstr[0] "Perubahan untuk {count} lagu"
 
-#, rust-format
 msgid "Changes apply to {count} tracks"
 msgstr "Perubahan berlaku untuk {count} lagu"
 
@@ -718,11 +1025,9 @@ msgid "Check for updates"
 msgstr "Periksa pembaruan"
 
 #, fuzzy
+#| msgid "Connecting to music server..."
 msgid "Checking the user token..."
 msgstr "Menghubungkan ke server musik..."
-
-msgid "Choose"
-msgstr "Pilih"
 
 msgid "Choose Folder"
 msgstr "Pilih folder"
@@ -732,11 +1037,6 @@ msgstr "Pilih server"
 
 msgid "Choose a local music folder"
 msgstr "Pilih folder musik lokal"
-
-#. Windows installer: DirectoryConflict.
-msgctxt "Windows installer"
-msgid "Choose a separate installation folder."
-msgstr ""
 
 msgid "Choose an address"
 msgstr "Pilih alamat"
@@ -767,6 +1067,9 @@ msgstr "Pilih lokasi musik Anda. Tambahkan lokasi lain nanti di Pengaturan."
 msgid "Choose whether to keep the completed downloads."
 msgstr "Pilih apakah ingin menyimpan undahan yang telah selesai."
 
+msgid "Choose"
+msgstr "Pilih"
+
 msgid "Choose..."
 msgstr "Pilih..."
 
@@ -775,9 +1078,6 @@ msgstr "Spektrum lingkaran"
 
 msgid "Classical"
 msgstr "Klasik"
-
-msgid "Clear"
-msgstr "Hapus"
 
 msgid "Clear EBU R128 cache"
 msgstr "Hapus cache EBU R128"
@@ -825,6 +1125,7 @@ msgid "Clear queue"
 msgstr "Kosongkan antrean"
 
 #, fuzzy
+#| msgid "Clear all cache"
 msgid "Clear stream cache"
 msgstr "Hapus semua cache"
 
@@ -837,14 +1138,14 @@ msgstr "Hapus judul"
 msgid "Clear waveform cache"
 msgstr "Hapus cache bentuk gelombang"
 
+msgid "Clear"
+msgstr "Hapus"
+
 msgid "Clearing queue also clears the current song"
 msgstr "Mengosongkan antrean juga menghapus lagu yang sedang diputar"
 
 msgid "Clipping"
 msgstr ""
-
-msgid "Close"
-msgstr "Tutup"
 
 msgid "Close Window"
 msgstr "Tutup jendela"
@@ -855,17 +1156,8 @@ msgstr "Tutup jendela aplikasi"
 msgid "Close fullscreen player"
 msgstr "Tutup pemutar layar penuh"
 
-#. Windows installer: CloseToInstall. {app_name} is the application display name.
-#, rust-format
-msgctxt "Windows installer"
-msgid "Close {app_name} and try the installation again."
-msgstr ""
-
-#. Windows installer: CloseToUninstall. {app_name} is the application display name.
-#, rust-format
-msgctxt "Windows installer"
-msgid "Close {app_name} and try the uninstall again."
-msgstr ""
+msgid "Close"
+msgstr "Tutup"
 
 msgid "Club"
 msgstr "Klub"
@@ -901,20 +1193,22 @@ msgid "Comfortable"
 msgstr ""
 
 #, fuzzy
+#| msgid "Custom bands"
 msgid "Commands"
 msgstr "Pita kustom"
-
-msgid "Comment"
-msgstr "Komentar"
 
 msgid "Comment text"
 msgstr "Teks komentar"
 
-msgid "Compact"
-msgstr "Ringkas"
+msgid "Comment"
+msgstr "Komentar"
 
 #, fuzzy
+#| msgid "Compact"
 msgid "Compact cards"
+msgstr "Ringkas"
+
+msgid "Compact"
 msgstr "Ringkas"
 
 msgid "Compare these emoji on both devices"
@@ -929,16 +1223,11 @@ msgstr "Lanjutkan proses masuk di browser Anda"
 msgid "Completed downloads will stay on this device."
 msgstr "Unduhan yang sudah selesai akan tetap tersimpan di perangkat ini."
 
-#. Windows installer: FinishTitle.
-msgctxt "Windows installer"
-msgid "Completing Rufin Setup"
-msgstr ""
+msgid "Composer sort"
+msgstr "Urutan komposer"
 
 msgid "Composer"
 msgstr "Komposer"
-
-msgid "Composer sort"
-msgstr "Urutan komposer"
 
 msgid "Condition"
 msgstr "Kondisi"
@@ -946,15 +1235,11 @@ msgstr "Kondisi"
 msgid "Configure another"
 msgstr "Konfigurasi lainnya"
 
-#, rust-format
 msgid "Configured items: {count}"
 msgstr "Item terkonfigurasi: {count}"
 
 msgid "Confirm"
 msgstr "Konfirmasi"
-
-msgid "Connect"
-msgstr "Hubungkan"
 
 msgid "Connect a device"
 msgstr "Hubungkan perangkat"
@@ -968,22 +1253,17 @@ msgstr "Hubungkan manual"
 msgid "Connect to Rufin"
 msgstr "Hubungkan ke Rufin"
 
-msgid "Connected"
-msgstr "Terhubung"
+msgid "Connect"
+msgstr "Hubungkan"
 
-#, rust-format
 msgid "Connected as {username}"
 msgstr "Terhubung sebagai {username}"
 
 msgid "Connected devices"
 msgstr "Perangkat terhubung"
 
-msgid ""
-"Connecting an existing profile will remove all data in this device, do you "
-"really want to continue?"
-msgstr ""
-"Menghubungkan profil yang sudah ada akan menghapus semua data di perangkat "
-"ini, Anda yakin ingin melanjutkan?"
+msgid "Connected"
+msgstr "Terhubung"
 
 msgid "Connecting devices"
 msgstr "Menghubungkan perangkat"
@@ -991,15 +1271,11 @@ msgstr "Menghubungkan perangkat"
 msgid "Connecting to music server..."
 msgstr "Menghubungkan ke server musik..."
 
-#, rust-format
 msgid "Connecting to {device}..."
 msgstr "Menghubungkan ke {device}..."
 
 msgid "Connecting..."
 msgstr "Menghubungkan..."
-
-msgid "Connection"
-msgstr "Koneksi"
 
 msgid "Connection failed"
 msgstr "Koneksi gagal"
@@ -1019,41 +1295,37 @@ msgstr "Pengaturan koneksi"
 msgid "Connection test has failed"
 msgstr "Uji koneksi gagal"
 
-#, fuzzy
-msgid "Content size"
-msgstr "Isi"
+msgid "Connection"
+msgstr "Koneksi"
 
 msgid "Contents"
 msgstr "Isi"
 
-msgid "Continue"
-msgstr "Lanjutkan"
-
-#, rust-format
 msgid "Continue from {device}"
 msgstr "Lanjutkan dari {device}"
 
 msgid "Continue where another device left off, or control what it plays"
 msgstr ""
 
+msgid "Continue"
+msgstr "Lanjutkan"
+
 msgid "Control notifications"
 msgstr "Kontrol notifikasi"
 
-msgid "Controller"
-msgstr "Pengendali"
-
 #, fuzzy
+#| msgid "Controller status"
 msgid "Controller is not running"
 msgstr "Status Pengendali"
 
 msgid "Controller status"
 msgstr "Status Pengendali"
 
+msgid "Controller"
+msgstr "Pengendali"
+
 msgid "Copied"
 msgstr ""
-
-msgid "Copy"
-msgstr "Salin"
 
 msgid "Copy access token"
 msgstr "Salin token akses"
@@ -1062,15 +1334,18 @@ msgid "Copy invitation"
 msgstr "Salin undangan"
 
 #, fuzzy
+#| msgid "Copy invitation"
 msgid "Copy invite"
 msgstr "Salin undangan"
 
 msgid "Copy link"
 msgstr "Salin tautan"
 
-#, rust-format
 msgid "Copy of {name}"
 msgstr "Salinan {name}"
+
+msgid "Copy"
+msgstr "Salin"
 
 msgid "Copyright"
 msgstr "Hak Cipta"
@@ -1090,11 +1365,9 @@ msgstr "Gagal memuat halaman ini"
 msgid "Could not open browser"
 msgstr "Gagal membuka browser"
 
-#, rust-format
 msgid "Could not open file: {error}"
 msgstr "Tidak dapat membuka file: {error}"
 
-#, rust-format
 msgid "Could not open folder: {error}"
 msgstr "Tidak dapat membuka folder: {error}"
 
@@ -1110,23 +1383,22 @@ msgstr "Tidak dapat menerima pembaruan langsung"
 msgid "Could not save diagnostic log"
 msgstr "Tidak dapat menyimpan log diagnostik"
 
-#, rust-format
 msgid "Could not share: {error}"
 msgstr "Gagal membagikan: {error}"
 
-#, rust-format
 msgid "Could not update Rufin to {version}"
 msgstr "Gagal memperbarui Rufin ke {version}"
 
 msgid "Could not update favorites"
 msgstr "Tidak dapat memperbarui favorit"
 
-#, fuzzy
-msgid "Couldn't connect"
-msgstr "Gagal terhubung ke {service}"
-
 msgid "Couldn't connect to the server"
 msgstr "Gagal terhubung ke server"
+
+#, fuzzy
+#| msgid "Couldn't connect to {service}"
+msgid "Couldn't connect"
+msgstr "Gagal terhubung ke {service}"
 
 msgid "Couldn't decode this track"
 msgstr "Tidak dapat mendekode lagu ini"
@@ -1134,7 +1406,8 @@ msgstr "Tidak dapat mendekode lagu ini"
 msgid "Couldn't load this folder"
 msgstr "Tidak dapat memuat folder ini"
 
-#, fuzzy, rust-format
+#, fuzzy
+#| msgid "Could not open file: {error}"
 msgid "Couldn't open the sign-in page: {error}"
 msgstr "Tidak dapat membuka file: {error}"
 
@@ -1153,34 +1426,29 @@ msgstr "Sampul dan gambar artis yang belum ada di koleksi Anda"
 msgid "Covers, artist images, tags"
 msgstr "Sampul, gambar artis, tag"
 
-msgid "Covers, rows and text on every page"
-msgstr ""
-
-msgid "Create"
-msgstr "Buat"
-
 #, fuzzy
+#| msgid "API keys"
 msgid "Create API keys"
 msgstr "Kunci API"
-
-#, fuzzy
-msgid "Create a playlist"
-msgstr "Buat playlist"
 
 msgid "Create a playlist from queue"
 msgstr "Buat playlist dari antrean"
 
 #, fuzzy
+#| msgid "Create playlist"
+msgid "Create a playlist"
+msgstr "Buat playlist"
+
+#, fuzzy
+#| msgid "Create"
 msgid "Create a room"
 msgstr "Buat"
 
-#. Windows installer: DesktopShortcut.
-msgctxt "Windows installer"
-msgid "Create desktop shortcut"
-msgstr ""
-
 msgid "Create playlist"
 msgstr "Buat playlist"
+
+msgid "Create"
+msgstr "Buat"
 
 msgid ""
 "Credit the artists a tag names after feat. or ft. as artists of their own"
@@ -1188,10 +1456,6 @@ msgstr ""
 
 msgid "Credits"
 msgstr ""
-
-#, fuzzy
-msgid "Crossfade"
-msgstr "Crossfade"
 
 #, fuzzy
 msgid "Crossfade duration"
@@ -1202,33 +1466,38 @@ msgid "Crossfade mode"
 msgstr "Mode Crossfade"
 
 #, fuzzy
+msgid "Crossfade"
+msgstr "Crossfade"
+
+#, fuzzy
 msgid "Crossfeed"
 msgstr "Crossfeed"
 
 msgid "Current artwork"
 msgstr "Sampul saat ini"
 
-msgid "Custom"
-msgstr "Kustom"
-
 msgid "Custom HTTP headers"
 msgstr "Header HTTP kustom"
 
 #, fuzzy
+#| msgid "Custom"
 msgid "Custom URL"
 msgstr "Kustom"
 
 msgid "Custom bands"
 msgstr "Pita kustom"
 
-msgid "Customization"
-msgstr "Kustomisasi"
+msgid "Custom"
+msgstr "Kustom"
 
-msgid "Customize"
+msgid "Customization"
 msgstr "Kustomisasi"
 
 msgid "Customize display"
 msgstr "Sesuaikan tampilan"
+
+msgid "Customize"
+msgstr "Kustomisasi"
 
 msgid "Cut"
 msgstr "Potong"
@@ -1248,15 +1517,16 @@ msgstr ""
 "Ukuran database hanya menampilkan data yang disimpan, tidak termasuk "
 "overhead database."
 
-msgid "Date"
-msgstr "Tanggal"
-
 msgid "Date added"
 msgstr "Tanggal ditambahkan"
 
 #, fuzzy
+#| msgid "Date added"
 msgid "Date modified"
 msgstr "Tanggal ditambahkan"
+
+msgid "Date"
+msgstr "Tanggal"
 
 msgid "Days after month ends"
 msgstr "Hari setelah bulan berakhir"
@@ -1273,28 +1543,21 @@ msgstr "Hari sebelum tahun berakhir"
 msgid "Debug logging"
 msgstr "Log debug"
 
-#, rust-format
 msgid "December {year}"
 msgstr "Desember {year}"
 
 msgid "Decrease"
 msgstr "Kurangi"
 
+msgid "Default channel"
+msgstr "Kanal default"
+
 #, fuzzy
 msgid "Default"
 msgstr "Default"
 
-msgid "Default channel"
-msgstr "Kanal default"
-
-msgid "Delete"
-msgstr "Hapus"
-
-#, python-brace-format, rust-format
-msgid "Delete \"{name}\"?"
-msgstr "Hapus \"{name}\"?"
-
 #, fuzzy
+#| msgid "Delete preset"
 msgid "Delete Permanently?"
 msgstr "Hapus preset"
 
@@ -1302,13 +1565,19 @@ msgid "Delete Playlist"
 msgstr "Hapus Playlist"
 
 #, fuzzy
+#| msgid "Device invitation"
 msgid "Delete Station"
 msgstr "Undangan perangkat"
+
+#, python-brace-format
+msgid "Delete \"{name}\"?"
+msgstr "Hapus \"{name}\"?"
 
 msgid "Delete folder"
 msgstr "Hapus folder"
 
 #, fuzzy
+#| msgid "Delete preset"
 msgid "Delete permanently"
 msgstr "Hapus preset"
 
@@ -1321,10 +1590,12 @@ msgstr "Hapus preset"
 msgid "Delete this station?"
 msgstr "Hapus stasiun ini?"
 
-#, rust-format
 msgid "Delete {count} playlist?"
 msgid_plural "Delete {count} playlists?"
 msgstr[0] "Hapus {count} playlist?"
+
+msgid "Delete"
+msgstr "Hapus"
 
 msgid "Delivery"
 msgstr "Metode pemutaran"
@@ -1342,11 +1613,11 @@ msgstr "Menurun"
 msgid "Description"
 msgstr "Deskripsi"
 
-msgid "Detail"
-msgstr "Detail"
-
 msgid "Detail track columns"
 msgstr "Kolom detail lagu"
+
+msgid "Detail"
+msgstr "Detail"
 
 msgid "Details"
 msgstr "Detail"
@@ -1354,10 +1625,8 @@ msgstr "Detail"
 msgid "Developers"
 msgstr ""
 
-msgid "Device"
-msgstr "Perangkat"
-
 #, fuzzy
+#| msgid "Device name"
 msgid "Device approved"
 msgstr "Nama perangkat"
 
@@ -1367,17 +1636,14 @@ msgstr "Undangan perangkat"
 msgid "Device name"
 msgstr "Nama perangkat"
 
-msgid ""
-"Devices using Rufin Connect are no longer compatible. Please update Rufin."
-msgstr ""
-"Perangkat yang menggunakan Rufin Connect tidak kompatibel lagi. Silahkan "
-"memperbarui Rufin."
-
-msgid "Diagnostic log"
-msgstr "Log diagnostik"
+msgid "Device"
+msgstr "Perangkat"
 
 msgid "Diagnostic log saved"
 msgstr "Log diagnostik tersimpan"
+
+msgid "Diagnostic log"
+msgstr "Log diagnostik"
 
 msgid "Direct"
 msgstr "Langsung"
@@ -1391,29 +1657,27 @@ msgstr "Matikan mode privat"
 msgid "Disabled"
 msgstr "Nonaktif"
 
-#, fuzzy
-msgid "Disc"
-msgstr "Disc"
-
 msgid "Disc number"
 msgstr "Nomor disc"
 
 #, fuzzy
+#| msgid "Disc number"
 msgid "Disc subtitle"
 msgstr "Nomor disc"
 
-#, fuzzy, rust-format
+#, fuzzy
 msgid "Disc {number}"
 msgstr "Disc {number}"
+
+#, fuzzy
+msgid "Disc"
+msgstr "Disc"
 
 msgid "Discard changes?"
 msgstr "Buang perubahan?"
 
 msgid "Discography"
 msgstr "Diskografi"
-
-msgid "Disconnect"
-msgstr "Putuskan"
 
 msgid "Disconnect from Rufin?"
 msgstr "Putuskan koneksi dari Rufin?"
@@ -1423,6 +1687,9 @@ msgstr "Putuskan koneksi perangkat ini"
 
 msgid "Disconnect this device?"
 msgstr "Putuskan koneksi perangkat ini?"
+
+msgid "Disconnect"
+msgstr "Putuskan"
 
 #, fuzzy
 msgid "Discord Rich Presence"
@@ -1437,17 +1704,9 @@ msgstr "Tampilan"
 msgid "Do not encrypt"
 msgstr "Tanpa enkripsi"
 
-#, rust-format
 msgid "Do you want to apply metadata changes to {count} track?"
 msgid_plural "Do you want to apply metadata changes to {count} tracks?"
 msgstr[0] "Apakah Anda ingin menerapkan perubahan metadata ke {count} lagu?"
-
-msgid ""
-"Do you want to cache all lyrics automatically? You can also enable this from "
-"Preferences -> Storage"
-msgstr ""
-"Apakah anda ingin menyimpan lirik secara otomatis? Anda juga bisa "
-"mengaktifkan ini dari menu Preferensi -> Penyimpanan"
 
 msgid "Do you want to use the existing configuration?"
 msgstr "Apakah Anda ingin menggunakan konfigurasi yang ada?"
@@ -1460,9 +1719,6 @@ msgstr "Donasi"
 
 msgid "Done"
 msgstr "Selesai"
-
-msgid "Download"
-msgstr "Unduh"
 
 msgid "Download Automatically"
 msgstr "Unduh Otomatis"
@@ -1485,11 +1741,11 @@ msgstr "Unduhan masuk antrean"
 msgid "Download started"
 msgstr "Unduhan dimulai"
 
+msgid "Download"
+msgstr "Unduh"
+
 msgid "Downloaded"
 msgstr "Terunduh"
-
-msgid "Downloading"
-msgstr "Mengunduh"
 
 msgid "Downloading Japanese dictionary..."
 msgstr "Mengunduh kamus bahasa Jepang..."
@@ -1497,60 +1753,56 @@ msgstr "Mengunduh kamus bahasa Jepang..."
 msgid "Downloading artwork"
 msgstr "Mengunduh sampul"
 
-#, rust-format
 msgid "Downloading artwork... {count} checked"
 msgstr "Mengunduh sampul... {count} diperiksa"
 
 msgid "Downloading lyrics"
 msgstr "Mengunduh lirik"
 
-#, rust-format
 msgid "Downloading lyrics... {count} checked"
 msgstr "Mengunduh lirik... {count} diperiksa"
 
+msgid "Downloading"
+msgstr "Mengunduh"
+
 msgid "Downloads"
 msgstr "Unduhan"
-
-msgid ""
-"Downloads from this source will be removed, and automatic rules will be "
-"turned off"
-msgstr ""
-"Unduhan dari sumber ini akan dihapus, dan aturan otomatis akan dimatikan"
 
 msgid "Drag the ruler, or pick a line as it starts"
 msgstr ""
 
 #, fuzzy
+#| msgid "Drag to reorder"
 msgid "Drag to a folder"
 msgstr "Seret untuk mengubah urutan"
 
 msgid "Drag to reorder"
 msgstr "Seret untuk mengubah urutan"
 
-msgid "Duplicate"
-msgstr "Duplikasi"
-
 msgid "Duplicate preset"
 msgstr "Duplikasi preset"
+
+msgid "Duplicate"
+msgstr "Duplikasi"
 
 msgid "Duration"
 msgstr "Durasi"
 
-msgid "Dynamic"
-msgstr "Dinamis"
-
 msgid "Dynamic background"
 msgstr "Latar belakang dinamis"
 
-#, fuzzy
-msgid "EBU R128"
-msgstr "EBU R128"
+msgid "Dynamic"
+msgstr "Dinamis"
 
 msgid "EBU R128 analysis"
 msgstr "Analisis EBU R128"
 
 msgid "EBU R128 reference level"
 msgstr "Tingkat referensi EBU R128"
+
+#, fuzzy
+msgid "EBU R128"
+msgstr "EBU R128"
 
 #, fuzzy
 msgid "EP"
@@ -1571,10 +1823,6 @@ msgstr ""
 
 msgid "Earlier"
 msgstr ""
-
-#, fuzzy
-msgid "Edit"
-msgstr "Edit"
 
 msgid "Edit Lyrics"
 msgstr "Edit Lirik"
@@ -1603,19 +1851,20 @@ msgstr "Edit metadata"
 msgid "Edit theme"
 msgstr "Edit tema"
 
+#, fuzzy
+msgid "Edit"
+msgstr "Edit"
+
 msgid "Embed in track"
 msgstr "Sematkan di lagu"
-
-#, fuzzy
-msgid "Emby"
-msgstr "Emby"
 
 #, fuzzy
 msgid "Emby Connect"
 msgstr "Emby Connect"
 
-msgid "Enable"
-msgstr "Aktifkan"
+#, fuzzy
+msgid "Emby"
+msgstr "Emby"
 
 msgid "Enable Controller"
 msgstr "Aktifkan Pengendali"
@@ -1641,15 +1890,18 @@ msgstr "Aktifkan penilaian setengah bintang"
 msgid "Enable private mode"
 msgstr "Aktifkan mode privat"
 
+msgid "Enable"
+msgstr "Aktifkan"
+
 msgid "Enabled"
 msgstr "Aktif"
+
+msgid "Encoding peak"
+msgstr "Puncak encoding"
 
 #, fuzzy
 msgid "Encoding"
 msgstr "Encoding"
-
-msgid "Encoding peak"
-msgstr "Puncak encoding"
 
 msgid "Encrypt backups"
 msgstr "Enkripsi cadangan"
@@ -1661,10 +1913,10 @@ msgid "End room"
 msgstr ""
 
 #, fuzzy
+#| msgid "Edit theme"
 msgid "End the room?"
 msgstr "Edit tema"
 
-#, rust-format
 msgid "Ends around {time}"
 msgstr "Selesai sekitar {time}"
 
@@ -1693,18 +1945,19 @@ msgid "Enter your user token first"
 msgstr "Masukan token pengguna Anda terlebih dahulu"
 
 #, fuzzy
+#| msgid "Enter a server address, username, and password"
 msgid "Enter your username and password."
 msgstr "Masukan alamat server, nama pengguna, dan kata sandi"
 
 msgid "Entire Library"
 msgstr "Seluruh pustaka"
 
+msgid "Equalizer is controlled by the receiver"
+msgstr "Equalizer dikendalikan oleh perangkat penerima"
+
 #, fuzzy
 msgid "Equalizer"
 msgstr "Equalizer"
-
-msgid "Equalizer is controlled by the receiver"
-msgstr "Equalizer dikendalikan oleh perangkat penerima"
 
 msgid "Errors"
 msgstr ""
@@ -1716,6 +1969,7 @@ msgid "Every track of your favorite albums"
 msgstr ""
 
 #, fuzzy
+#| msgid "No favorite artists yet"
 msgid "Every track of your favorite artists"
 msgstr "Belum ada artis favorit"
 
@@ -1739,9 +1993,6 @@ msgstr "Kadaluwarsa"
 
 msgid "Explore"
 msgstr "Jelajahi"
-
-msgid "Export"
-msgstr "Ekspor"
 
 msgid "Export Activity"
 msgstr "Ekspor Aktivitas"
@@ -1767,6 +2018,9 @@ msgstr "Ekspor preset"
 msgid "Export your listening history in Rufin"
 msgstr "Ekspor riwayat pemutaran Anda di Rufin"
 
+msgid "Export"
+msgstr "Ekspor"
+
 msgid "External lyric lookup is off"
 msgstr "Pencarian lirik eksternal nonaktif"
 
@@ -1790,18 +2044,18 @@ msgstr "Fade audio saat pemutaran dijeda atau dilanjutkan"
 msgid "Fall speed (%)"
 msgstr "Kecepatan jatuh (%)"
 
-msgid "Favorite"
-msgstr "Favorit"
-
 #, fuzzy
+#| msgid "Favorites"
 msgid "Favorite Albums"
 msgstr "Favorit"
 
 #, fuzzy
+#| msgid "Favorites"
 msgid "Favorite Artists"
 msgstr "Favorit"
 
 #, fuzzy
+#| msgid "Favorite tracks"
 msgid "Favorite Tracks"
 msgstr "Lagu favorit"
 
@@ -1811,20 +2065,23 @@ msgstr "Tambahkan lagu saat ini ke Favorit"
 msgid "Favorite tracks"
 msgstr "Lagu favorit"
 
-msgid "Favorites"
+msgid "Favorite"
 msgstr "Favorit"
 
 msgid "Favorites and ratings"
 msgstr "Favorit dan penilaian"
 
 #, fuzzy
+#| msgid "Favorites"
 msgid "Favorites only"
+msgstr "Favorit"
+
+msgid "Favorites"
 msgstr "Favorit"
 
 msgid "Featured genres"
 msgstr "Genre pilihan"
 
-#, rust-format
 msgid "February {year}"
 msgstr "Februari {year}"
 
@@ -1881,18 +2138,12 @@ msgid "Files need Mood/BPM tags written on them. Not supported for Jellyfin"
 msgstr ""
 "File harus memiliki tag Mood/BPM tertulis. Tidak didukung untuk Jellyfin"
 
-msgid ""
-"Files without an album artist tag form one album per folder instead of one "
-"per artist"
-msgstr ""
-
 msgid "Filled spectrum"
 msgstr "Spektrum terisi"
 
 msgid "Filter type"
 msgstr "Jenis filter"
 
-#, rust-format
 msgid "Find in {name}"
 msgstr "Cari di {name}"
 
@@ -1900,6 +2151,7 @@ msgid "Find shares"
 msgstr "Cari folder bersama"
 
 #, fuzzy
+#| msgid "Find your ListenBrainz user token"
 msgid "Find your token"
 msgstr "Temukan token pengguna ListenBrainz Anda"
 
@@ -1909,7 +2161,6 @@ msgstr "Mencari lirik..."
 msgid "Finish the last track"
 msgstr "Selesaikan lagu terakhir"
 
-#, rust-format
 msgid "Finishes the track playing at {time}"
 msgstr "Menyelesaikan lagu yang sedang diputar pada {time}"
 
@@ -1925,15 +2176,15 @@ msgstr "Posisi tetap"
 msgid "Flat"
 msgstr "Datar"
 
-#, fuzzy
-msgid "Folder"
-msgstr "Folder"
-
 msgid "Folder name"
 msgstr "Nama folder"
 
 msgid "Folder path"
 msgstr "Jalur folder"
+
+#, fuzzy
+msgid "Folder"
+msgstr "Folder"
 
 msgid "Folders"
 msgstr "Folder"
@@ -1956,23 +2207,24 @@ msgid "Forget Source"
 msgstr "Lupakan Sumber"
 
 #, fuzzy
+#| msgid "Could not update favorites"
 msgid "Forgotten favorites"
 msgstr "Tidak dapat memperbarui favorit"
-
-msgid "Format"
-msgstr "Format"
 
 msgid "Format not supported"
 msgstr "Format tidak didukung"
 
+msgid "Format"
+msgstr "Format"
+
 msgid "Forward"
 msgstr "Maju"
 
-msgid "Found"
-msgstr "Ditemukan"
-
 msgid "Found Servers"
 msgstr "Server Ditemukan"
+
+msgid "Found"
+msgstr "Ditemukan"
 
 msgid "Frame rate limit"
 msgstr "Batas frame rate"
@@ -1980,63 +2232,56 @@ msgstr "Batas frame rate"
 msgid "Frames per second"
 msgstr "Frame per detik"
 
-msgid "Frequency"
-msgstr "Frekuensi"
+msgid "Frequency · Hz"
+msgstr "Frekuensi · Hz"
 
 msgid "Frequency scale"
 msgstr "Skala frekuensi"
 
-msgid "Frequency · Hz"
-msgstr "Frekuensi · Hz"
+msgid "Frequency"
+msgstr "Frekuensi"
 
 msgid "Friday"
 msgstr "Jumat"
-
-msgid "Full"
-msgstr "Penuh"
-
-#, fuzzy
-msgid "Full Bass"
-msgstr "Full Bass"
 
 #, fuzzy
 msgid "Full Bass & Treble"
 msgstr "Full Bass & Treble"
 
 #, fuzzy
+msgid "Full Bass"
+msgstr "Full Bass"
+
+#, fuzzy
 msgid "Full Treble"
 msgstr "Full Treble"
 
-msgid "Fullscreen"
-msgstr "Layar penuh"
+msgid "Full"
+msgstr "Penuh"
 
 msgid "Fullscreen player"
 msgstr "Pemutar layar penuh"
+
+msgid "Fullscreen"
+msgstr "Layar penuh"
 
 #, fuzzy
 msgid "Furigana"
 msgstr "Furigana"
 
-msgid ""
-"GNU FM, Maloja and other Last.fm-style servers. On Maloja, the password is "
-"an API key."
-msgstr ""
-"GNU FM, Maloja dan server lainnya yang seperti Last.fm. Di Maloja, kata "
-"sandi berupa kunci API."
+#, fuzzy
+msgid "Gain · dB"
+msgstr "Gain · dB"
 
 #, fuzzy
 msgid "Gain"
 msgstr "Gain"
 
-#, fuzzy
-msgid "Gain · dB"
-msgstr "Gain · dB"
+msgid "Gapless mode"
+msgstr "Mode tanpa jeda"
 
 msgid "Gapless"
 msgstr "Tanpa jeda"
-
-msgid "Gapless mode"
-msgstr "Mode tanpa jeda"
 
 msgid "General"
 msgstr "Umum"
@@ -2045,14 +2290,14 @@ msgstr "Umum"
 msgid "Genius"
 msgstr "Genius"
 
-msgid "Genre"
-msgstr "Genre"
-
 msgid "Genre radio"
 msgstr "Radio genre"
 
 msgid "Genre tracks"
 msgstr "Lagu genre"
+
+msgid "Genre"
+msgstr "Genre"
 
 msgid "Genres"
 msgstr "Genre"
@@ -2060,15 +2305,14 @@ msgstr "Genre"
 msgid "Get a personal key"
 msgstr "Dapatkan kunci personal"
 
-msgid "Go to"
-msgstr "Buka"
-
 msgid "Go to Album"
 msgstr "Buka Album"
 
-#, fuzzy, rust-format
 msgid "Go to {artist}"
 msgstr "Buka {artis}"
+
+msgid "Go to"
+msgstr "Buka"
 
 #, fuzzy
 msgid "Google Cast"
@@ -2086,20 +2330,22 @@ msgstr "Grafis"
 msgid "Green"
 msgstr "Hijau"
 
-msgid "Grid"
-msgstr "Kisi"
-
 msgid "Grid labels"
 msgstr "Keterangan kisi"
 
 msgid "Grid spacing"
 msgstr "Jarak kiri"
 
+msgid "Grid"
+msgstr "Kisi"
+
 #, fuzzy
+#| msgid "Grid"
 msgid "Grids"
 msgstr "Kisi"
 
 #, fuzzy
+#| msgid "Local music folder"
 msgid "Group albums by folder"
 msgstr "Folder musik lokal"
 
@@ -2147,14 +2393,12 @@ msgid "Hold and drag to resize"
 msgstr "Tahan dan seret untuk mengubah ukuran"
 
 #, fuzzy
+#| msgid "(hold to shuffle)"
 msgid "Hold any of these to shuffle"
 msgstr "(tahan untuk mengacak)"
 
 msgid "Hold to reorder"
 msgstr "Tahan untuk mengubah urutan"
-
-msgid "Home"
-msgstr "Beranda"
 
 msgid "Home Profile"
 msgstr "Pofil Beranda"
@@ -2162,7 +2406,11 @@ msgstr "Pofil Beranda"
 msgid "Home shows the first six that have tracks"
 msgstr ""
 
+msgid "Home"
+msgstr "Beranda"
+
 #, fuzzy
+#| msgid "Home"
 msgid "Homepage"
 msgstr "Beranda"
 
@@ -2179,30 +2427,20 @@ msgstr "Jam"
 msgid "Hz"
 msgstr "Hz"
 
-msgid ""
-"If Discord is not installed as a flatpak, you need to give socket access to "
-"Rufin. If it is installed as a flatpak, this is not needed."
-msgstr ""
-"Jika Discord tidak diinstal sebagai Flatpak, Anda perlu memberikan akses "
-"socket kepada Rufin. Jika diinstal sebagai Flatpak, langkah ini tidak "
-"diperlukan."
-
 msgid "If the page doesn't load, then Libre.fm blocks your IP range/VPN"
 msgstr "Jika halaman tidak terbuka, Libre.fm memblokir rentang IP/VPN Anda"
 
 msgid "Ignore playback volume"
 msgstr "Abaikan volume pemutaran"
 
-msgid "Image"
-msgstr "Gambar"
-
 msgid "Image files"
 msgstr "File gambar"
 
-msgid "Import"
-msgstr "Impor"
+msgid "Image"
+msgstr "Gambar"
 
 #, fuzzy
+#| msgid "Export Activity"
 msgid "Import Activity"
 msgstr "Ekspor Aktivitas"
 
@@ -2218,7 +2456,12 @@ msgstr "Impor preset"
 msgid "Import theme"
 msgstr "Impor tema"
 
-#, fuzzy, rust-format
+msgid "Import"
+msgstr "Impor"
+
+#, fuzzy
+#| msgid "Delete {count} playlist?"
+#| msgid_plural "Delete {count} playlists?"
 msgid "Imported {count} listen."
 msgid_plural "Imported {count} listens."
 msgstr[0] "Hapus {count} playlist?"
@@ -2229,6 +2472,7 @@ msgstr ""
 "ditambahkan."
 
 #, fuzzy
+#| msgid "Create playlist"
 msgid "In playlist"
 msgstr "Buat playlist"
 
@@ -2253,11 +2497,12 @@ msgstr "Instrumen"
 msgid "Integrations"
 msgstr "Integrasi"
 
-msgid "Invite"
+#, fuzzy
+#| msgid "Invite"
+msgid "Invite link"
 msgstr "Undang"
 
-#, fuzzy
-msgid "Invite link"
+msgid "Invite"
 msgstr "Undang"
 
 msgid "Iroh relay"
@@ -2270,14 +2515,15 @@ msgid "Item is no longer available"
 msgstr "Item ini sudah tidak tersedia"
 
 #, fuzzy
+#| msgid "Context Menus"
 msgid "Item menus"
 msgstr "Menu konteks"
 
 #, fuzzy
+#| msgid "Item ID"
 msgid "Items"
 msgstr "ID Item"
 
-#, rust-format
 msgid "January {year}"
 msgstr "Januari {year}"
 
@@ -2288,10 +2534,8 @@ msgstr "Kamus bahasa Jepang"
 msgid "Jellyfin"
 msgstr "Jellyfin"
 
-msgid "Join"
-msgstr "Gabung"
-
 #, fuzzy
+#| msgid "Join profile"
 msgid "Join a room"
 msgstr "Gabung ke profil"
 
@@ -2301,15 +2545,15 @@ msgstr "Gabung ke profil"
 msgid "Join to copy its sources and sign-ins"
 msgstr "Gabung untuk menyalin sumber dan informasi masuk"
 
-#, rust-format
 msgid "Join {room}?"
 msgstr ""
 
-#, rust-format
+msgid "Join"
+msgstr "Gabung"
+
 msgid "July {year}"
 msgstr "Juli {year}"
 
-#, rust-format
 msgid "June {year}"
 msgstr "Juni {year}"
 
@@ -2331,6 +2575,7 @@ msgstr ""
 "untuk unduhan baru"
 
 #, fuzzy
+#| msgid "Keep Rufin running after closing the window"
 msgid "Keep running in the background"
 msgstr "Biarkan Rufin berjalan setelah jendela ditutup"
 
@@ -2341,6 +2586,7 @@ msgid "Keyboard Shortcuts"
 msgstr "Pintasan Keyboard"
 
 #, fuzzy
+#| msgid "Find your ListenBrainz user token"
 msgid "Koito, Maloja and other ListenBrainz servers."
 msgstr "Temukan token pengguna ListenBrainz Anda"
 
@@ -2358,11 +2604,11 @@ msgstr "LRCLIB"
 msgid "Labels"
 msgstr "Label"
 
-msgid "Language"
-msgstr "Bahasa"
-
 msgid "Language and readings"
 msgstr "Bahasa dan bacaan"
+
+msgid "Language"
+msgstr "Bahasa"
 
 #, fuzzy
 msgid "Laptop/Headphones"
@@ -2388,6 +2634,7 @@ msgid "Last.fm"
 msgstr "Last.fm"
 
 #, fuzzy
+#| msgid "Play Later"
 msgid "Later"
 msgstr "Putar Nanti"
 
@@ -2410,31 +2657,34 @@ msgid "Leave this room first"
 msgstr ""
 
 #, fuzzy
+#| msgid "Hide sidebar"
 msgid "Left sidebar"
 msgstr "Sembunyikan sidebar"
-
-msgid "Legacy"
-msgstr "Lawas"
 
 msgid "Legacy authorization"
 msgstr "Otoritas lawas"
 
-msgid "Legacy password"
-msgstr "Kata sandi lawas"
-
 msgid "Legacy password (Subsonic)"
 msgstr "Kata sandi lawas (Subsonic)"
 
+msgid "Legacy password"
+msgstr "Kata sandi lawas"
+
+msgid "Legacy"
+msgstr "Lawas"
+
 #, fuzzy
+#| msgid "Legacy"
 msgid "Legal"
 msgstr "Lawas"
 
-msgid "Library"
-msgstr "Pustaka"
-
 #, fuzzy
+#| msgid "Library Items"
 msgid "Library items"
 msgstr "Item Pustaka"
+
+msgid "Library"
+msgstr "Pustaka"
 
 msgid "Light"
 msgstr "Terang"
@@ -2445,9 +2695,6 @@ msgstr "Batas"
 msgid "Linear"
 msgstr "Linear"
 
-msgid "Link"
-msgstr "Tautan"
-
 msgid "Link copied"
 msgstr "Tautan disalin"
 
@@ -2457,17 +2704,16 @@ msgstr "Tautan file hasil ekspor"
 msgid "Link to file..."
 msgstr "Tautkan ke file..."
 
+msgid "Link"
+msgstr "Tautan"
+
 msgid "Linked file"
 msgstr "File tertaut"
 
 #, fuzzy
+#| msgid "Link"
 msgid "Links"
 msgstr "Tautan"
-
-msgid ""
-"List shared folders on this server using the entered credentials or guest "
-"access"
-msgstr ""
 
 #, fuzzy
 msgid "ListenBrainz API"
@@ -2478,21 +2724,15 @@ msgid "ListenBrainz or Audioscrobbler API"
 msgstr "ListenBrainz scrobbling"
 
 #, fuzzy
+#| msgid "Listening"
 msgid "Listener"
-msgstr "Mendengarkan"
-
-msgid "Listening"
 msgstr "Mendengarkan"
 
 msgid "Listening overview"
 msgstr "Ringkasan Mendengarkan"
 
-msgid ""
-"Listens from Rufin, ListenBrainz or Last.fm, or play counts from other "
-"players"
-msgstr ""
-"Riwayat pemutaran dari Rufin, ListenBrainz atau Last.fm, atau jumlah putar "
-"dari pemutaran lain"
+msgid "Listening"
+msgstr "Mendengarkan"
 
 #, fuzzy
 msgid "Live"
@@ -2509,9 +2749,6 @@ msgstr "Memuat lagu terkait..."
 
 msgid "Loading..."
 msgstr "Memuat..."
-
-msgid "Local"
-msgstr "Lokal"
 
 msgid "Local Address"
 msgstr "Alamat Lokal"
@@ -2534,7 +2771,6 @@ msgstr "Akses file local sudah terkonfigurasi"
 msgid "Local file access is required before these tags can be saved."
 msgstr "Akses file lokal diperlukan sebelum tag ini bisa disimpan."
 
-#, rust-format
 msgid "Local file mapping: {matched} of {total} server path matches"
 msgid_plural "Local file mapping: {matched} of {total} server paths match"
 msgstr[0] "Pemetaan file lokal: {matched} dari {total} jalur server cocok"
@@ -2551,20 +2787,23 @@ msgstr "Pustaka lokal"
 msgid "Local music folder"
 msgstr "Folder musik lokal"
 
-msgid "Local network"
-msgstr "Jaringan lokal"
-
 msgid "Local network permission is required for remote connections"
 msgstr "Izin jaringan lokal diperlukan untuk koneksi jarak jauh"
 
 msgid "Local network permission was denied"
 msgstr "Izin jaringan lokal ditolak"
 
+msgid "Local network"
+msgstr "Jaringan lokal"
+
 msgid "Local playback saved"
 msgstr "Pemutaran lokal disimpan"
 
 msgid "Local storage"
 msgstr "Penyimpanan lokal"
+
+msgid "Local"
+msgstr "Lokal"
 
 msgid "Locate Folder"
 msgstr "Cari Folder"
@@ -2575,18 +2814,11 @@ msgstr "Kunci metadata"
 msgid "Logarithmic"
 msgstr "Logaritma"
 
-msgid "Logs"
-msgstr ""
-
 msgid "Logs are copied"
 msgstr "Log sudah disalin"
 
-msgid ""
-"Logs have secrets and absolute folder paths redacted, but you may still want "
-"to review the logs before sharing them"
+msgid "Logs"
 msgstr ""
-"Data sensitif dan jalur folder lengkap dalam log telah disamarkan, tetapi "
-"Anda sebaiknya tetap memeriksa log sebelum membagikannya"
 
 msgid "Look up the artists that listeners play alongside the current one"
 msgstr ""
@@ -2596,10 +2828,12 @@ msgid "Lookup"
 msgstr "Pencarian"
 
 #, fuzzy
+#| msgid "Lookup"
 msgid "Lookups"
 msgstr "Pencarian"
 
 #, fuzzy
+#| msgid "Connection lost. Reconnecting..."
 msgid "Lost the room. Reconnecting..."
 msgstr "Koneksi terputus. Menyambungkan ulang..."
 
@@ -2609,15 +2843,14 @@ msgstr "Penyamaan volume"
 msgid "Low shelf"
 msgstr "Shelf rendah"
 
-msgid "Lyrics"
-msgstr "Lirik"
-
 #, fuzzy
-msgid "Lyrics and visualizer"
+#| msgid "Expand lyrics and visualizer"
+msgid "Lyrics and visualizer under the cover"
 msgstr "Perluas lirik dan visualisasi"
 
 #, fuzzy
-msgid "Lyrics and visualizer under the cover"
+#| msgid "Expand lyrics and visualizer"
+msgid "Lyrics and visualizer"
 msgstr "Perluas lirik dan visualisasi"
 
 msgid "Lyrics background opacity"
@@ -2640,8 +2873,12 @@ msgid "Lyrics will appear here."
 msgstr "Lirik akan muncul disini."
 
 #, fuzzy
+#| msgid "While your library loads"
 msgid "Lyrics your library doesn't have"
 msgstr "Memuat pustaka anda"
+
+msgid "Lyrics"
+msgstr "Lirik"
 
 #, fuzzy
 msgid "MP3"
@@ -2656,7 +2893,6 @@ msgstr "Banyak"
 msgid "Mapped Local Path"
 msgstr "Jalur Lokal Terpetakan"
 
-#, rust-format
 msgid "March {year}"
 msgstr "Maret {year}"
 
@@ -2667,11 +2903,9 @@ msgid "Matched"
 msgstr "Cocok"
 
 #, fuzzy
+#| msgid "Fetching metadata..."
 msgid "Matching tracks..."
 msgstr "Memuat metadata..."
-
-msgid "Maximum"
-msgstr "Maksimum"
 
 msgid "Maximum frequency (Hz)"
 msgstr "Frekuensi maksimum (Hz)"
@@ -2682,7 +2916,9 @@ msgstr "Level maksimum (dB)"
 msgid "Maximum year"
 msgstr "Tahun maksimum"
 
-#, rust-format
+msgid "Maximum"
+msgstr "Maksimum"
+
 msgid "May {year}"
 msgstr "Mei {year}"
 
@@ -2691,10 +2927,6 @@ msgstr "Menu"
 
 msgid "Menus"
 msgstr "Menu"
-
-#, fuzzy
-msgid "Metadata"
-msgstr "Metadata"
 
 msgid "Metadata changed before it was saved. Reload it before trying again."
 msgstr "Metadata berubah sebelum disimpan. Muat ulang sebelum mencoba lagi."
@@ -2714,11 +2946,12 @@ msgstr "Metadata tersimpan"
 msgid "Metadata was saved, but refreshing the source failed."
 msgstr "Metadata tersimpan, tetapi gagal memuat sumbernya."
 
+#, fuzzy
+msgid "Metadata"
+msgstr "Metadata"
+
 msgid "Minimize overview"
 msgstr "Perkecil ringkasan"
-
-msgid "Minimum"
-msgstr "Minimum"
 
 msgid "Minimum frequency (Hz)"
 msgstr "Frekuensi minimum (Hz)"
@@ -2729,17 +2962,17 @@ msgstr "Level minimum (dB)"
 msgid "Minimum year"
 msgstr "Tahun minimum"
 
+msgid "Minimum"
+msgstr "Minimum"
+
 msgid "Minutes"
 msgstr "Menit"
-
-msgid "Mirrored"
-msgstr "Cermin"
 
 msgid "Mirrored bars"
 msgstr "Bar cermin"
 
-msgid "Mix"
-msgstr "Campur"
+msgid "Mirrored"
+msgstr "Cermin"
 
 msgid "Mix (play later)"
 msgstr "Campurkan (putar nanti)"
@@ -2747,7 +2980,11 @@ msgstr "Campurkan (putar nanti)"
 msgid "Mix (play next)"
 msgstr "Campurkan (putar selanjutnya)"
 
+msgid "Mix"
+msgstr "Campur"
+
 #, fuzzy
+#| msgid "Remixes"
 msgid "Mixes"
 msgstr "Remix"
 
@@ -2766,21 +3003,21 @@ msgstr "Bulan"
 msgid "Monthly"
 msgstr "Bulanan"
 
+msgid "Mood tracks"
+msgstr "Mood lagu"
+
 #, fuzzy
 msgid "Mood"
 msgstr "Mood"
 
-msgid "Mood tracks"
-msgstr "Mood lagu"
-
 msgid "Moods"
 msgstr "Mood"
 
-msgid "More"
-msgstr "Lainnya"
-
 msgid "More actions"
 msgstr "Tindakan lainnya"
+
+msgid "More"
+msgstr "Lainnya"
 
 msgid "Most Played"
 msgstr "Paling Sering Diputar"
@@ -2792,6 +3029,7 @@ msgid "Most played"
 msgstr "Paling sering diputar"
 
 #, fuzzy
+#| msgid "Most Skipped"
 msgid "Most skipped"
 msgstr "Paling Sering Dilewati"
 
@@ -2816,27 +3054,21 @@ msgstr "Folder Musik"
 msgid "Music access permission was denied"
 msgstr "Izin akses musik ditolak"
 
-msgid "Music folder"
-msgstr "Folder music"
-
-#, fuzzy, rust-format
+#, fuzzy
+#| msgid "Local music folder is unavailable"
 msgid "Music folder is unavailable: {folder}"
 msgstr "Folder musik lokal tidak tersedia"
+
+msgid "Music folder"
+msgstr "Folder music"
 
 msgid "Music folders on the Rufin machine"
 msgstr "Folder musik di perangkat Rufin"
 
-msgid ""
-"Music never passes through a public relay. A relay of your own may carry it."
-msgstr ""
-
 #, fuzzy
+#| msgid "Music on this phone"
 msgid "Music on this device"
 msgstr "Musik di ponsel ini"
-
-#, fuzzy
-msgid "MusicBrainz"
-msgstr "MusicBrainz"
 
 msgid "MusicBrainz album artist ID"
 msgstr "ID artis album MusicBrainz"
@@ -2859,6 +3091,10 @@ msgstr "ID grup rilis MusicBrainz"
 msgid "MusicBrainz release track ID"
 msgstr "ID lagu rilis MusicBrainz"
 
+#, fuzzy
+msgid "MusicBrainz"
+msgstr "MusicBrainz"
+
 msgid "Musical key"
 msgstr "Nada dasar"
 
@@ -2871,12 +3107,13 @@ msgstr "Dibisukan"
 msgid "My music"
 msgstr "Musik saya"
 
-msgid "Name"
-msgstr "Nama"
-
 #, fuzzy
+#| msgid "Choose an address"
 msgid "Name or stream address"
 msgstr "Pilih alamat"
+
+msgid "Name"
+msgstr "Nama"
 
 msgid "Narrow layout threshold"
 msgstr "Batas lebar untuk tampilan sempit"
@@ -2925,6 +3162,7 @@ msgid "Never Played"
 msgstr "Belum Pernah Diputar"
 
 #, fuzzy
+#| msgid "Ever played"
 msgid "Never played"
 msgstr "Pernah diputar"
 
@@ -2938,10 +3176,12 @@ msgid "New Smart Playlist"
 msgstr "Playlist Pintar Baru"
 
 #, fuzzy
+#| msgid "Ever played"
 msgid "New and unplayed"
 msgstr "Pernah diputar"
 
-#, fuzzy, rust-format
+#, fuzzy
+#| msgid "Seek to {time}"
 msgid "New code in {time}"
 msgstr "Lompat ke {time}"
 
@@ -2963,9 +3203,6 @@ msgstr "Rilis baru tersedia"
 msgid "Newly added"
 msgstr "Baru ditambahkan"
 
-msgid "Next"
-msgstr "Berikutnya"
-
 msgid "Next Track"
 msgstr "Lagu Berikutnya"
 
@@ -2984,8 +3221,8 @@ msgstr "Periode berikutnya"
 msgid "Next source"
 msgstr "Sumber berikutnya"
 
-msgid "No"
-msgstr "Tidak"
+msgid "Next"
+msgstr "Berikutnya"
 
 msgid "No Servers Found"
 msgstr "Server Tidak Ditemukan"
@@ -3032,20 +3269,20 @@ msgstr "Tidak ada pemetaan file lokal"
 msgid "No local files or folders configured"
 msgstr "Tidak ada pemetaan file lokal"
 
-msgid "No lyrics"
-msgstr "Tidak ada lirik"
-
 msgid "No lyrics available."
 msgstr "Tidak ada lirik tersedia."
+
+msgid "No lyrics"
+msgstr "Tidak ada lirik"
 
 msgid "No matching track in this release"
 msgstr "Tidak ada lagu yang cocok di rilis ini"
 
-msgid "No matching tracks"
-msgstr "Tidak ada lagu yang cocok"
-
 msgid "No matching tracks found"
 msgstr "Tidak ditemukan lagu yang cocok"
+
+msgid "No matching tracks"
+msgstr "Tidak ada lagu yang cocok"
 
 msgid "No music from this artist yet"
 msgstr "Belum ada musik dari artis ini"
@@ -3065,36 +3302,11 @@ msgstr "Belum ada playlist"
 msgid "No related tracks found"
 msgstr "Tidak ada lagu terkait"
 
-msgid "No results"
-msgstr "Tidak ada hasil"
-
-#, rust-format
 msgid "No results for \"{query}\""
 msgstr "Tidak ada hasil untuk \"{query}\""
 
-msgid "No results ¯\\_(°╭╮°)_/¯"
-msgstr "Tidak ada hasil ¯\\_(°╭╮°)_/¯"
-
-msgid ""
-"No secret service found. Rufin will use a file to store its credentials. "
-"Cancelling will not save credentials at all."
-msgstr ""
-"Layanan Secret Service tidak ditemukan, Rufin akan menggunakan file untuk "
-"menyimpan kredensialnya. Jika dibatalkan kredensial tidak akan disimpan sama "
-"sekali."
-
-#, python-brace-format
-msgid ""
-"No secret service found. You might have a secret service but the portal can "
-"be broken, you can check {link_start}this issue{link_end} to fix it, "
-"otherwise Rufin will use a file to store its credentials. Cancelling will "
-"not save credentials at all."
-msgstr ""
-"Layanan Secret Service tidak ditemukan. Mungkin Anda punya Secret Service, "
-"tetapi Portal-nya rusak, Anda dapat memeriksa {link_start}masalah "
-"ini{link_end} untuk memperbaikinya. Jika tidak, Rufin akan menggunakan file "
-"untuk menyimpan kredensialnya. Jika dibatalkan kredensial tidak akan "
-"disimpan sama sekali."
+msgid "No results"
+msgstr "Tidak ada hasil"
 
 msgid "No servers found, add one manually or try again"
 msgstr "Server tidak ditemukan, tambahkan manual atau coba lagi"
@@ -3111,6 +3323,9 @@ msgstr "Tidak ada sumber yang dikonfigurasi"
 msgid "No tracks here yet"
 msgstr "Belum ada lagu di sini"
 
+msgid "No"
+msgstr "Tidak"
+
 msgid "None"
 msgstr "Tidak ada"
 
@@ -3124,6 +3339,7 @@ msgid "Not connected"
 msgstr "Tidak terhubung"
 
 #, fuzzy
+#| msgid "While your library loads"
 msgid "Not in your library"
 msgstr "Memuat pustaka anda"
 
@@ -3163,7 +3379,7 @@ msgstr "Tidak ada yang diputar di sini"
 msgid "Notifications"
 msgstr "Notifikasi"
 
-#, fuzzy, rust-format
+#, fuzzy
 msgid "November {year}"
 msgstr "November {year}"
 
@@ -3182,30 +3398,31 @@ msgstr "Jumlah cadangan"
 msgid "Number of songs"
 msgstr "Jumlah lagu"
 
-#, rust-format
 msgid "October {year}"
 msgstr "Oktober {year}"
 
-msgid "Off"
-msgstr "Mati"
-
 msgid "Off only for a server you control"
 msgstr "Matikan hanya untuk server yang Anda kelola"
+
+msgid "Off"
+msgstr "Mati"
 
 #, fuzzy
 msgid "Offline"
 msgstr "Offline"
 
-msgid "On"
-msgstr "Nyala"
-
 #, fuzzy
+#| msgid "Repeat"
 msgid "On repeat"
 msgstr "Ulangi"
 
 #, fuzzy
+#| msgid "Search this network"
 msgid "On this network only"
 msgstr "Cari di jaringan ini"
+
+msgid "On"
+msgstr "Nyala"
 
 msgid "One Name: Value header per line"
 msgstr ""
@@ -3226,30 +3443,14 @@ msgstr "Satu baris menampilkan album dan artis sebagai kartu"
 msgid "Online Lookups"
 msgstr "Pencarian Online"
 
-msgid ""
-"Only downloads from this rule will be deleted. Shared and manual downloads "
-"stay"
-msgstr ""
-"Hanya unduhan dari aturan ini yang akan dihapus. Unduhan bersama dan manual "
-"tidak akan dihapus"
-
 msgid "Only fill missing information"
 msgstr "Hanya isi informasi yang kosong"
-
-msgid ""
-"Only imports the tracks as a playlist, does not watch the folder for changes."
-msgstr ""
-"Hanya mengimpor lagu sebagai playlist dan tidak memantau perubahan pada "
-"folder."
 
 msgid "Only the host turns Auto DJ on or off"
 msgstr ""
 
 msgid "Opacity (%)"
 msgstr "Opasitas (%)"
-
-msgid "Open"
-msgstr "Buka"
 
 msgid "Open Controller"
 msgstr "Buka Pengendali"
@@ -3259,13 +3460,6 @@ msgstr "Buka Folder"
 
 msgid "Open Rufin Connect"
 msgstr "Buka Rufin Connect"
-
-msgid ""
-"Open Rufin Connect on another device, connect via Join button or by copying "
-"invitation code"
-msgstr ""
-"Buka Rufin Connect di perangkat lain, hubungkan melalui tombol Gabung atau "
-"dengan menyalin code undangan"
 
 msgid "Open approval page"
 msgstr "Buka halaman persetujuan"
@@ -3309,6 +3503,9 @@ msgstr "Buka catatan rilis"
 msgid "Open settings"
 msgstr "Buka pengaturan"
 
+msgid "Open"
+msgstr "Buka"
+
 #, fuzzy
 msgid "OpenSubsonic"
 msgstr "OpenSubsonic"
@@ -3335,16 +3532,15 @@ msgstr "Oranye"
 msgid "Order"
 msgstr "Urutan"
 
-msgid "Original"
-msgstr "Asli"
-
 msgid "Original audio"
 msgstr "Audio asli"
 
 msgid "Original release date"
 msgstr "Tanggal rilis asli"
 
-#, rust-format
+msgid "Original"
+msgstr "Asli"
+
 msgid "Original: {value}"
 msgstr "Asli: {value}"
 
@@ -3357,11 +3553,12 @@ msgstr "Jika tidak, unduhan otomatis menunggu Wi-Fi"
 msgid "Outline bars"
 msgstr ""
 
-#, fuzzy
-msgid "Output"
+msgid "Output gain"
 msgstr "Gain output"
 
-msgid "Output gain"
+#, fuzzy
+#| msgid "Output gain"
+msgid "Output"
 msgstr "Gain output"
 
 msgid "Override server recommendations"
@@ -3376,17 +3573,14 @@ msgstr "Tautan halaman"
 msgid "Parametric"
 msgstr "Parametrik"
 
-msgid "Password"
-msgstr "Kata sandi"
-
 msgid "Password or token"
 msgstr "Kata sandi atau token"
 
+msgid "Password"
+msgstr "Kata sandi"
+
 msgid "Paste"
 msgstr "Tempel"
-
-msgid "Path"
-msgstr "Jalur"
 
 msgid "Path format"
 msgstr "Format penulisan jalur"
@@ -3394,10 +3588,12 @@ msgstr "Format penulisan jalur"
 msgid "Path in Source"
 msgstr "Jalur di sumber"
 
+msgid "Path"
+msgstr "Jalur"
+
 msgid "Pause"
 msgstr "Jeda"
 
-#, rust-format
 msgid "Pauses at {time}"
 msgstr "Jeda pada {time}"
 
@@ -3407,30 +3603,31 @@ msgstr "Jeda saat lagu itu selesai"
 msgid "Pauses when this track ends"
 msgstr "Jeda saat lagu ini selesai"
 
-msgid "Peak"
-msgstr "Puncak"
-
 msgid "Peak fall speed (% per second)"
 msgstr "Kecepatan turun puncak (% per detik)"
 
 msgid "Peak hold (seconds)"
 msgstr "Durasi tahan puncak (detik)"
 
+msgid "Peak"
+msgstr "Puncak"
+
 msgid "Percent the volume changes per scroll or volume shortcut"
 msgstr ""
-
-msgid "Perceptual"
-msgstr "Perseptual"
 
 msgid "Perceptual for a finer control at low volume; Linear for a direct scale"
 msgstr ""
 "Perseptual untuk kontrol lebih halus pada volume rendah; Linear untuk skala "
 "langsung"
 
+msgid "Perceptual"
+msgstr "Perseptual"
+
 msgid "Performer"
 msgstr "Penampil"
 
 #, fuzzy
+#| msgid "API key"
 msgid "Personal API key"
 msgstr "Kunci API"
 
@@ -3441,23 +3638,20 @@ msgstr "Pink"
 msgid "Plain lyrics"
 msgstr "Lirik biasa"
 
-msgid "Play"
-msgstr "Putar"
-
 msgid "Play (shuffled)"
 msgstr "Putar (acak)"
-
-msgid "Play Later"
-msgstr "Putar Nanti"
 
 msgid "Play Later (shuffled)"
 msgstr "Putar Nanti (acak)"
 
-msgid "Play Next"
-msgstr "Putar Berikutnya"
+msgid "Play Later"
+msgstr "Putar Nanti"
 
 msgid "Play Next (shuffled)"
 msgstr "Putar Berikutnya (acak)"
+
+msgid "Play Next"
+msgstr "Putar Berikutnya"
 
 msgid "Play Rufin's picks instead of the server's own"
 msgstr "Putar pilihan Rufin daripada pilihan server"
@@ -3471,23 +3665,23 @@ msgstr "Putar artis"
 msgid "Play count"
 msgstr "Jumlah pemutaran"
 
-msgid "Play radio"
-msgstr "Putar radio"
-
 msgid "Play radio later"
 msgstr "Putar radio nanti"
 
 msgid "Play radio next"
 msgstr "Putar radio berikutnya"
 
+msgid "Play radio"
+msgstr "Putar radio"
+
 msgid "Play track"
 msgstr "Putar lagu"
 
+msgid "Play"
+msgstr "Putar"
+
 msgid "Play/Pause"
 msgstr "Putar/Jeda"
-
-msgid "Playback"
-msgstr "Pemutaran"
 
 msgid "Playback controls"
 msgstr "Kontrol pemutaran"
@@ -3498,35 +3692,34 @@ msgstr "Posisi pemutaran"
 msgid "Playback speed"
 msgstr "Kecepatan pemutaran"
 
+msgid "Playback"
+msgstr "Pemutaran"
+
 msgid "Played"
 msgstr "Diputar"
 
 msgid "Player"
 msgstr "Pemutar"
 
-#, fuzzy
-msgid "Playing"
-msgstr "Sedang Diputar"
+msgid "Playing from {}"
+msgstr "Memutar dari {}"
 
 msgid "Playing from"
 msgstr "Memutar dari"
 
-#, rust-format
-msgid "Playing from {}"
-msgstr "Memutar dari {}"
-
 msgid "Playing on this device"
 msgstr "Memutar di perangkat ini"
 
-#, rust-format
 msgid "Playing on {device}"
 msgstr "Memutar di {device}"
 
 msgid "Playing stream"
 msgstr "Memutar stream"
 
-msgid "Playlist"
-msgstr "Playlist"
+#, fuzzy
+#| msgid "Now Playing"
+msgid "Playing"
+msgstr "Sedang Diputar"
 
 msgid "Playlist File"
 msgstr "File Playlist"
@@ -3549,11 +3742,11 @@ msgstr "Radio playlist"
 msgid "Playlist tracks"
 msgstr "Lagu playlist"
 
-msgid "Playlists"
+msgid "Playlist"
 msgstr "Playlist"
 
-msgid "Plays"
-msgstr "Putar"
+msgid "Playlists"
+msgstr "Playlist"
 
 msgid "Plays from"
 msgstr "Putar dari"
@@ -3561,12 +3754,15 @@ msgstr "Putar dari"
 msgid "Plays this device's music on the others"
 msgstr ""
 
-#, fuzzy
-msgid "Plex"
-msgstr "Plex"
+msgid "Plays"
+msgstr "Putar"
 
 msgid "Plex Account"
 msgstr "Akun Plex"
+
+#, fuzzy
+msgid "Plex"
+msgstr "Plex"
 
 #, fuzzy
 msgid "Pop"
@@ -3604,24 +3800,21 @@ msgstr "Pertahankan kanal"
 msgid "Preserve pitch"
 msgstr "Pertahankan nada"
 
-#, fuzzy
-msgid "Preset"
-msgstr "Preset"
-
 msgid "Preset name"
 msgstr "Nama preset"
 
 msgid "Preset text"
 msgstr "Teks preset"
 
+#, fuzzy
+msgid "Preset"
+msgstr "Preset"
+
 msgid "Presets"
 msgstr "Preset"
 
 msgid "Prevent automatic metadata refreshes from replacing these values"
 msgstr "Cegah pembaruan metadata otomatis menggantikan nilai-nilai ini"
-
-msgid "Previous"
-msgstr "Sebelumnya"
 
 msgid "Previous Track"
 msgstr "Lagu sebelumnya"
@@ -3638,21 +3831,25 @@ msgstr "Halaman sebelumnya"
 msgid "Previous period"
 msgstr "Periode sebelumnya"
 
+msgid "Previous"
+msgstr "Sebelumnya"
+
 msgid "Privacy & Security"
 msgstr "Privasi & Keamanan"
 
 #, fuzzy
+#| msgid "Privacy & Security"
 msgid "Privacy policy"
 msgstr "Privasi & Keamanan"
-
-msgid "Private mode"
-msgstr "Mode privat"
 
 msgid "Private mode is off"
 msgstr "Mode privat mati"
 
 msgid "Private mode is on"
 msgstr "Mode privat menyala"
+
+msgid "Private mode"
+msgstr "Mode privat"
 
 msgid "Profile PIN"
 msgstr "PIN Profil"
@@ -3667,17 +3864,19 @@ msgid "Protocol"
 msgstr "Protokol"
 
 #, fuzzy
+#| msgid "Folders"
 msgid "Providers"
 msgstr "Folder"
 
 msgid "Proxy casting through Rufin"
 msgstr "Proksi transmisi lewat Rufin"
 
-msgid "Public"
+#, fuzzy
+#| msgid "Public"
+msgid "Public relays"
 msgstr "Publik"
 
-#, fuzzy
-msgid "Public relays"
+msgid "Public"
 msgstr "Publik"
 
 msgid "Purple"
@@ -3687,33 +3886,34 @@ msgstr "Ungu"
 msgid "Q"
 msgstr "Q"
 
-msgid "Queue"
-msgstr "Antrean"
-
 msgid "Queue a track to begin"
 msgstr "Tambahkan lagu ke antrean untuk mulai"
 
 msgid "Queue tracks to show"
 msgstr "Antrean lagu yang ditampilkan"
 
+msgid "Queue"
+msgstr "Antrean"
+
 msgid "Queued"
 msgstr "Dalam antrean"
 
-msgid "Quick Connect"
+#, fuzzy
+#| msgid "Quick Connect"
+msgid "Quick Connect code"
 msgstr "Koneksi Cepat"
 
-#, fuzzy
-msgid "Quick Connect code"
+msgid "Quick Connect"
 msgstr "Koneksi Cepat"
 
 msgid "Quick Mix"
 msgstr ""
 
-msgid "Quit"
-msgstr "Keluar"
-
 msgid "Quit Rufin"
 msgstr "Keluar dari Rufin"
+
+msgid "Quit"
+msgstr "Keluar"
 
 #, fuzzy
 msgid "Radio"
@@ -3745,6 +3945,7 @@ msgid "Recently added"
 msgstr "Baru ditambahkan"
 
 #, fuzzy
+#| msgid "Recently released"
 msgid "Recently heard songs"
 msgstr "Baru dirilis"
 
@@ -3770,6 +3971,7 @@ msgid "Red"
 msgstr "Merah"
 
 #, fuzzy
+#| msgid "Nearby discovery"
 msgid "Rediscover"
 msgstr "Deteksi perangkat sekitar"
 
@@ -3779,14 +3981,11 @@ msgstr "Ulangi"
 msgid "Reduce motion"
 msgstr "Kurangi animasi"
 
-msgid "Refresh"
-msgstr "Muat ulang"
-
 msgid "Refresh automatically"
 msgstr "Muat ulang otomatis"
 
-msgid "Regenerate"
-msgstr "Buat ulang"
+msgid "Refresh"
+msgstr "Muat ulang"
 
 msgid "Regenerate access token"
 msgstr "Buat ulang token akses"
@@ -3794,28 +3993,21 @@ msgstr "Buat ulang token akses"
 msgid "Regenerate access token?"
 msgstr "Buat ulang token akses?"
 
+msgid "Regenerate"
+msgstr "Buat ulang"
+
 msgid "Related"
 msgstr "Terkait"
 
 msgid "Relative"
 msgstr "Relatif"
 
-msgid ""
-"Relative paths start at the music folder or source URL. Local paths can also "
-"be absolute."
-msgstr ""
-"Jalur relatif dimulai dari folder musik atau URL sumber. Jalur lokal juga "
-"bisa absolut."
+msgid "Relay address"
+msgstr "Alamat relay"
 
 #, fuzzy
 msgid "Relay"
 msgstr "Relay"
-
-msgid "Relay address"
-msgstr "Alamat relay"
-
-msgid "Release"
-msgstr "Rilis"
 
 msgid "Release date"
 msgstr "Tanggal rilis"
@@ -3829,12 +4021,13 @@ msgstr "Notifikasi rilis"
 msgid "Release type"
 msgstr "Jenis rilis"
 
-#, fuzzy, rust-format
+msgid "Release"
+msgstr "Rilis"
+
+#, fuzzy
+#| msgid "Release type"
 msgid "Released {year}"
 msgstr "Jenis rilis"
-
-msgid "Reload"
-msgstr "Muat ulang"
 
 msgid "Reload from file"
 msgstr "Muat ulang dari file"
@@ -3848,6 +4041,9 @@ msgstr "Muat ulang tema"
 msgid "Reload to apply changes"
 msgstr "Muat ulang untuk menerapkan perubahan"
 
+msgid "Reload"
+msgstr "Muat ulang"
+
 #, fuzzy
 msgid "Remix"
 msgstr "Remix"
@@ -3856,21 +4052,19 @@ msgid "Remixes"
 msgstr "Remix"
 
 #, fuzzy
-msgid "Remote folders"
-msgstr "Hapus folder"
-
-#, fuzzy
 msgid "Remote folders on a Windows share or NAS"
 msgstr "Folder jarak jauh pada Windows Share atau NAS"
 
 msgid "Remote folders over WebDAV"
 msgstr "Folder jarak jauh melalui WebDAV"
 
+#, fuzzy
+#| msgid "Delete folder"
+msgid "Remote folders"
+msgstr "Hapus folder"
+
 msgid "Remote lyrics"
 msgstr "Lirik online"
-
-msgid "Remove"
-msgstr "Hapus"
 
 msgid "Remove All Downloads"
 msgstr "Hapus Semua Unduhan"
@@ -3890,20 +4084,6 @@ msgstr "Hapus Aturan dan Unduhan"
 msgid "Remove Rule, Keep Downloads"
 msgstr "Hapus Aturan, Biarkan Unduhan"
 
-msgid ""
-"Remove all Rufin data and settings except saved connections and credentials? "
-"Rufin will restart after clearing the data."
-msgstr ""
-"Hapus semua data dan pengaturan Rufin kecuali koneksi tersimpan dan "
-"kredensial? Rufin akan dimulai ulang setelah data dihapus."
-
-msgid ""
-"Remove all Rufin data, settings and saved logins? Rufin will restart after "
-"clearing the data."
-msgstr ""
-"Hapus semua data, pengaturan dan informasi masuk tersimpan Rufin? Rufin akan "
-"dimulai ulang setelah data dihapus."
-
 msgid "Remove all downloads"
 msgstr "Hapus semua unduhan"
 
@@ -3918,23 +4098,9 @@ msgid "Remove device"
 msgstr "Hapus perangkat"
 
 #, fuzzy
+#| msgid "Remove device"
 msgid "Remove device?"
 msgstr "Hapus perangkat"
-
-msgid ""
-"Remove everything Rufin keeps about Local, including its favorites, ratings "
-"and lyrics? Your music files will not be deleted."
-msgstr ""
-"Hapus semua yang disimpan Rufin tentang Lokal, termasuk favorit, penilaian, "
-"dan lirik? File musik Anda tidak akan dihapus."
-
-#, rust-format
-msgid ""
-"Remove everything Rufin keeps about {name}, including its favorites, ratings "
-"and lyrics?"
-msgstr ""
-"Hapus semua yang Rufin simpan tentang {name}, termasuk favorit, penilaian "
-"dan lirik?"
 
 msgid "Remove folder"
 msgstr "Hapus folder"
@@ -3955,6 +4121,7 @@ msgid "Remove from folder"
 msgstr "Hapus dari folder"
 
 #, fuzzy
+#| msgid "Removed from"
 msgid "Remove from room"
 msgstr "Dihapus dari"
 
@@ -3962,6 +4129,7 @@ msgid "Remove group"
 msgstr "Hapus grup"
 
 #, fuzzy
+#| msgid "Choose Server"
 msgid "Remove image"
 msgstr "Pilih server"
 
@@ -3972,23 +4140,18 @@ msgid "Remove search"
 msgstr "Hapus pencarian"
 
 #, fuzzy
+#| msgid "Choose Server"
 msgid "Remove server"
 msgstr "Pilih server"
 
 msgid "Remove unavailable tracks"
 msgstr "Hapus lagu yang tidak tersedia"
 
-#. Windows installer: RemoveCache. {app_name} is the application display name.
-#, rust-format
-msgctxt "Windows installer"
-msgid "Remove {app_name}'s cache"
-msgstr ""
+msgid "Remove"
+msgstr "Hapus"
 
 msgid "Removed from"
 msgstr "Dihapus dari"
-
-msgid "Rename"
-msgstr "Ganti nama"
 
 msgid "Rename file"
 msgstr "Ganti nama file"
@@ -3999,8 +4162,8 @@ msgstr "Ganti nama folder"
 msgid "Rename preset"
 msgstr "Ganti nama preset"
 
-msgid "Repeat"
-msgstr "Ulangi"
+msgid "Rename"
+msgstr "Ganti nama"
 
 msgid "Repeat all"
 msgstr "Ulangi semua"
@@ -4011,55 +4174,36 @@ msgstr "Ulangi nonaktif"
 msgid "Repeat one"
 msgstr "Ulangi satu"
 
+msgid "Repeat"
+msgstr "Ulangi"
+
 msgid "Replace file contents"
 msgstr "Ganti isi file"
 
 msgid "Replace saved custom headers"
 msgstr "Ganti header kustom tersimpan"
 
-#, rust-format
-msgid ""
-"Replace the selected contents and remove these configured sources?\n"
-"{sources}\n"
-"Their retained user state and saved logins will remain unless selected."
-msgstr ""
-"Ganti konten yang dipilih dan hapus sumber yang telah diatur berikut?\n"
-"{sources}\n"
-"Data pengguna dan informasi masuk tetap disimpan kecuali dipilih untuk "
-"dihapus."
-
-msgid ""
-"Replace the selected contents with this backup? Local folder permissions may "
-"need to be selected again."
-msgstr ""
-"Ganti isi yang dipilih dengan cadangan ini? izin folder local mungkin perlu "
-"dipilih ulang."
+msgid "ReplayGain tags"
+msgstr "Tag ReplayGain"
 
 #, fuzzy
 msgid "ReplayGain"
 msgstr "ReplayGain"
 
-msgid "ReplayGain tags"
-msgstr "Tag ReplayGain"
-
 msgid "Report an Issue"
 msgstr ""
 
-#, rust-format
 msgid "Request failed ({status})"
 msgstr "Permintaan gagal ({status})"
 
 msgid "Require SMB encryption"
 msgstr "Memerlukan enkripsi SMB"
 
-#, fuzzy
-msgid "Reset"
-msgstr "Reset"
-
 msgid "Reset appearance"
 msgstr "Reset tampilan"
 
 #, fuzzy
+#| msgid "Recently played"
 msgid "Reset lyrics display"
 msgstr "Baru diputar"
 
@@ -4067,17 +4211,19 @@ msgid "Reset to defaults"
 msgstr "Reset ke default"
 
 #, fuzzy
+#| msgid "Reset to defaults"
 msgid "Reset to defaults?"
 msgstr "Reset ke default"
+
+#, fuzzy
+msgid "Reset"
+msgstr "Reset"
 
 msgid "Response"
 msgstr "Respons"
 
 msgid "Restart now"
 msgstr "Mulai ulang sekarang"
-
-msgid "Restore"
-msgstr "Pulihkan"
 
 msgid "Restore User State"
 msgstr "Pulihkan Status Pengguna"
@@ -4090,6 +4236,9 @@ msgstr "Pulihkan tata letak pemutar"
 
 msgid "Restore readings, karaoke and fonts; storage stays"
 msgstr ""
+
+msgid "Restore"
+msgstr "Pulihkan"
 
 msgid "Results from radio-browser.info."
 msgstr "Hasil dari radio-browser.info."
@@ -4118,6 +4267,7 @@ msgid "Rich Presence on"
 msgstr "Discord Rich Presence"
 
 #, fuzzy
+#| msgid "Hide sidebar"
 msgid "Right sidebar"
 msgstr "Sembunyikan sidebar"
 
@@ -4144,89 +4294,32 @@ msgstr "Bar membulat"
 msgid "Rounded spectrum"
 msgstr "Spektrum membulat"
 
-msgid ""
-"Route server media through this device instead of sharing provider URLs with "
-"the renderer"
-msgstr ""
-"Putar media server lewat perangkat ini, bukan membagikan alamat URL penyedia "
-"ke perangkat pemutar"
-
 msgid "Row borders"
 msgstr "Garis tepi baris"
 
 msgid "Rows"
 msgstr "Baris"
 
-#, fuzzy
-msgid "Rufin Connect"
-msgstr "Rufin Connect"
-
 msgid ""
 "Rufin Connect stays reachable while the screen is off or Rufin is closed"
 msgstr ""
 
 #, fuzzy
+msgid "Rufin Connect"
+msgstr "Rufin Connect"
+
+#, fuzzy
 msgid "Rufin JSON"
 msgstr "Rufin JSON"
-
-msgid ""
-"Rufin asks these services about the music you play. All of this can be "
-"changed later in Preferences."
-msgstr ""
-"Rufin bertanya ke layanan-layanan ini tentang musik yang diputar. Semuanya "
-"bisa diubah nanti di Preferensi."
-
-msgid ""
-"Rufin asks these services about the music you play. All of this can be "
-"changed later in Settings."
-msgstr ""
-"Rufin bertanya ke layanan-layanan ini tentang musik yang diputar. Semuanya "
-"bisa diubah nanti di Pengaturan."
 
 msgid "Rufin data folder"
 msgstr "Folder data Rufin"
 
-#. Windows installer: FinishText.
-msgctxt "Windows installer"
-msgid ""
-"Rufin has been installed on your computer.\n"
-"\n"
-"Click Finish to finalize Setup."
-msgstr ""
-
 msgid "Rufin host"
 msgstr "Host Rufin"
 
-#. Windows installer: WelcomeText.
-msgctxt "Windows installer"
-msgid ""
-"Rufin is native music player for Jellyfin, Navidrome/OpenSubsonic, Plex, and "
-"Emby servers;  local folders,  WebDAV including a direct Nextcloud browser "
-"login path, Samba and NAS shares.\n"
-"\n"
-"This setup will install Rufin in your computer.\n"
-"\n"
-"Click Next to continue."
-msgstr ""
-"Rufin adalah pemutar musik native untuk server Jellyfin, Navidrome/"
-"OpenSubsonic, Plex, dan Emby; folder lokal, WebDAV termasuk jalur masuk "
-"langsung melalui browser Nextcloud, serta berbagi file Samba dan NAS.\n"
-"\n"
-"Program penyiapan ini akan menginstal Rufin di komputer anda.\n"
-"\n"
-"Klik Berikutnya untuk melanjutkan."
-
-#, rust-format
 msgid "Rufin needs local access to {path}"
 msgstr "Rufin butuh akses lokal ke {path}"
-
-msgid ""
-"Rufin will calculate the missing EBU R128 metadata for the whole library. "
-"This can use significant CPU, battery, and network bandwidth for a long time."
-msgstr ""
-"Rufin akan menghitung metadata EBU R128 yang belum ada untuk seluruh "
-"pustaka. Proses ini bisa memakai CPU, baterai, dan data internet dalam "
-"jangka waktu lama."
 
 msgid "Rule actions"
 msgstr "Tindakan aturan"
@@ -4234,11 +4327,8 @@ msgstr "Tindakan aturan"
 msgid "Run"
 msgstr ""
 
-msgid ""
-"Run by the Iroh project. They see who connects to whom, never what is sent."
-msgstr ""
-
 #, fuzzy
+#| msgid "Dynamic background"
 msgid "Running in the background"
 msgstr "Latar belakang dinamis"
 
@@ -4250,6 +4340,7 @@ msgid "SMB Domain"
 msgstr "Domain SMB"
 
 #, fuzzy
+#| msgid "Album artist"
 msgid "Same artist"
 msgstr "Artis album"
 
@@ -4261,9 +4352,6 @@ msgstr "Laju sampel"
 
 msgid "Saturday"
 msgstr "Sabtu"
-
-msgid "Save"
-msgstr "Simpan"
 
 msgid "Save Diagnostic Log"
 msgstr "Simpan Log Diagnostik"
@@ -4289,8 +4377,8 @@ msgstr "Simpan perubahan playlist otomatis"
 msgid "Save preset"
 msgstr "Simpan preset"
 
-msgid "Saved"
-msgstr "Tersimpan"
+msgid "Save"
+msgstr "Simpan"
 
 msgid "Saved Plex Login"
 msgstr "Informasi masuk Plex Tersimpan"
@@ -4298,7 +4386,6 @@ msgstr "Informasi masuk Plex Tersimpan"
 msgid "Saved logins"
 msgstr "Informasi Masuk Tersimpan"
 
-#, rust-format
 msgid "Saved mapping. {matched} of {total} server path matches"
 msgid_plural "Saved mapping. {matched} of {total} server paths match"
 msgstr[0] "Pemetaan tersimpan. {matched} dari {total} jalur server cocok"
@@ -4308,6 +4395,9 @@ msgstr "Preset tersimpan"
 
 msgid "Saved to"
 msgstr "Tersimpan di"
+
+msgid "Saved"
+msgstr "Tersimpan"
 
 msgid "Saved..."
 msgstr "Tersimpan..."
@@ -4337,9 +4427,6 @@ msgstr "Scrobble pemutaran"
 msgid "Scrobbling"
 msgstr "Last.fm scrobbling"
 
-msgid "Search"
-msgstr "Cari"
-
 msgid "Search Again"
 msgstr "Cari Lagi"
 
@@ -4350,6 +4437,7 @@ msgid "Search MusicBrainz"
 msgstr "Cari MusicBrainz"
 
 #, fuzzy
+#| msgid "Search stations"
 msgid "Search and commands"
 msgstr "Cari stasiun"
 
@@ -4362,7 +4450,8 @@ msgstr "Cari dengan AcoustID"
 msgid "Search current folder"
 msgstr "Cari di folder ini"
 
-#, fuzzy, rust-format
+#, fuzzy
+#| msgid "No results for \"{query}\""
 msgid "Search for \"{query}\""
 msgstr "Tidak ada hasil untuk \"{query}\""
 
@@ -4396,6 +4485,9 @@ msgstr "Cari di jaringan ini"
 msgid "Search unavailable"
 msgstr "Pencarian tidak tersedia"
 
+msgid "Search"
+msgstr "Cari"
+
 msgid "Search..."
 msgstr "Cari..."
 
@@ -4411,7 +4503,6 @@ msgstr "Mencari di MusicBrainz..."
 msgid "Searching for devices..."
 msgstr "Mencari perangkat..."
 
-#, rust-format
 msgid "Searching for {provider} servers on the local network..."
 msgstr "Mencari server {provider} di jaringan lokal..."
 
@@ -4436,7 +4527,6 @@ msgstr "Maju"
 msgid "Seek playback"
 msgstr "Geser posisi pemutaran"
 
-#, rust-format
 msgid "Seek to {time}"
 msgstr "Lompat ke {time}"
 
@@ -4470,23 +4560,22 @@ msgstr "Pilih semua"
 msgid "Select an entry to show or hide it."
 msgstr "Pilih entri untuk ditampilkan atau sembunyikan."
 
-#, rust-format
 msgid "Select {title}"
 msgstr "Pilih {title}"
 
-msgid "Selected"
-msgstr "Terpilih"
-
 #, fuzzy
+#| msgid "Search is unavailable"
 msgid "Selected audio output is unavailable"
 msgstr "Pencarian tidak tersedia"
 
 msgid "Selected folders"
 msgstr "Folder terpilih"
 
-#, rust-format
 msgid "Selected items: {count}"
 msgstr "Item terpilih: {count}"
+
+msgid "Selected"
+msgstr "Terpilih"
 
 msgid "Selection"
 msgstr "Pilihan"
@@ -4498,22 +4587,17 @@ msgstr "Jalankan Iroh Relay sendiri"
 msgid "Self-hosted scrobbling"
 msgstr "Last.fm scrobbling"
 
-#, rust-format
 msgid "September {year}"
 msgstr "September {year}"
-
-#, fuzzy
-msgid "Server"
-msgstr "Server"
 
 msgid "Server Actions"
 msgstr "Tindakan Server"
 
-msgid "Server Address"
-msgstr "Alamat Server"
-
 msgid "Server Address Override"
 msgstr "Penggatian Alamat Server"
+
+msgid "Server Address"
+msgstr "Alamat Server"
 
 msgid "Server Library"
 msgstr "Pustaka Server"
@@ -4528,6 +4612,7 @@ msgid "Server Settings"
 msgstr "Pengaturan Server"
 
 #, fuzzy
+#| msgid "Server Library"
 msgid "Server URL"
 msgstr "Pustaka Server"
 
@@ -4535,7 +4620,6 @@ msgstr "Pustaka Server"
 msgid "Server default"
 msgstr "Server default"
 
-#, rust-format
 msgid "Server discovery failed: {error}"
 msgstr "Pencarian server gagal: {error}"
 
@@ -4545,10 +4629,15 @@ msgstr "Server tidak dapat dijangkau"
 msgid "Server prefix doesn't match"
 msgstr "Awalan server tidak cocok"
 
+#, fuzzy
+msgid "Server"
+msgstr "Server"
+
 msgid "Service icons on album and artist pages"
 msgstr "Layanan ikon di halaman album dan artis"
 
 #, fuzzy
+#| msgid "Device"
 msgid "Services"
 msgstr "Perangkat"
 
@@ -4558,35 +4647,26 @@ msgstr ""
 msgid "Set the Discord activity type to Listening"
 msgstr "Atur jenis aktivitas Discord menjadi Mendengarkan"
 
-#, fuzzy, rust-format
+#, fuzzy
+#| msgid "Delete {count} playlist?"
+#| msgid_plural "Delete {count} playlists?"
 msgid "Set {count} play count."
 msgid_plural "Set {count} play counts."
 msgstr[0] "Hapus {count} playlist?"
 
-msgid "Settings"
-msgstr ""
-
 msgid "Settings and sources"
 msgstr ""
 
-#. Windows installer: InstallWriteFailed.
-msgctxt "Windows installer"
-msgid "Setup could not complete the installation. Please try again."
-msgstr ""
-
-#. Windows installer: CleanupFailed.
-msgctxt "Windows installer"
-msgid ""
-"Setup could not remove the existing Rufin files. Close Rufin and try again."
+msgid "Settings"
 msgstr ""
 
 msgid "Shadow"
 msgstr ""
 
-msgid "Share"
+msgid "Share invite"
 msgstr ""
 
-msgid "Share invite"
+msgid "Share"
 msgstr ""
 
 msgid "Shared file size"
@@ -4596,16 +4676,14 @@ msgid "Shared secret"
 msgstr ""
 
 #, fuzzy
+#| msgid "Search queue"
 msgid "Shares your queue"
 msgstr "Cari antrean"
 
-msgid "Show"
+msgid "Show Rufin in headline"
 msgstr ""
 
 msgid "Show Rufin"
-msgstr ""
-
-msgid "Show Rufin in headline"
 msgstr ""
 
 msgid "Show a badge for favorited items"
@@ -4629,10 +4707,10 @@ msgstr ""
 msgid "Show header"
 msgstr ""
 
-msgid "Show lyrics"
+msgid "Show lyrics in the right panel"
 msgstr ""
 
-msgid "Show lyrics in the right panel"
+msgid "Show lyrics"
 msgstr ""
 
 msgid "Show paused status"
@@ -4651,14 +4729,12 @@ msgid "Show sidebar"
 msgstr ""
 
 #, fuzzy
+#| msgid "Search stations"
 msgid "Show star ratings"
 msgstr "Cari stasiun"
 
 msgid "Show tray icon"
 msgstr ""
-
-msgid "Show visualizer"
-msgstr "Tampilkan visualisasi"
 
 msgid "Show visualizer and lyrics in the right panel"
 msgstr "Tampilkan visualisasi dan lirik di panel kanan"
@@ -4666,7 +4742,13 @@ msgstr "Tampilkan visualisasi dan lirik di panel kanan"
 msgid "Show visualizer in the right panel"
 msgstr "Tampilkan visualisasi di panel kanan"
 
+msgid "Show visualizer"
+msgstr "Tampilkan visualisasi"
+
 msgid "Show whole covers"
+msgstr ""
+
+msgid "Show"
 msgstr ""
 
 msgid "Show/hide lyrics"
@@ -4687,30 +4769,27 @@ msgstr ""
 msgid "Shuffle"
 msgstr ""
 
-msgid "Sidebar"
-msgstr ""
-
 msgid "Sidebar Items"
 msgstr ""
 
-#, rust-format
 msgid "Sidebar item {position}"
 msgstr ""
 
 #, fuzzy
+#| msgid "Library Items"
 msgid "Sidebar items"
 msgstr "Item Pustaka"
 
 msgid "Sidebar route by position"
 msgstr ""
 
+msgid "Sidebar"
+msgstr ""
+
 msgid "Sign In in Browser"
 msgstr ""
 
 msgid "Sign In with Password"
-msgstr ""
-
-msgid "Sign in"
 msgstr ""
 
 msgid "Sign in again"
@@ -4725,18 +4804,23 @@ msgstr ""
 msgid "Sign in with a code"
 msgstr ""
 
+msgid "Sign in"
+msgstr ""
+
 #, fuzzy
+#| msgid "Connecting devices"
 msgid "Signed-in devices"
 msgstr "Menghubungkan perangkat"
 
 #, fuzzy
+#| msgid "Finding lyrics..."
 msgid "Signing in..."
 msgstr "Mencari lirik..."
 
-msgid "Similar artists"
+msgid "Similar artists from ListenBrainz"
 msgstr ""
 
-msgid "Similar artists from ListenBrainz"
+msgid "Similar artists"
 msgstr ""
 
 msgid "SimpMusic"
@@ -4751,23 +4835,22 @@ msgstr ""
 msgid "Sitting this one out"
 msgstr ""
 
-msgid "Size"
-msgstr ""
-
 msgid "Size in gigabytes"
 msgstr ""
 
-msgid "Skip"
+msgid "Size"
 msgstr ""
 
 msgid "Skip count"
 msgstr ""
 
 #, fuzzy
+#| msgid "Favorite tracks"
 msgid "Skip low-rated tracks"
 msgstr "Lagu favorit"
 
 #, fuzzy
+#| msgid "Local network"
 msgid "Skip on the local network"
 msgstr "Jaringan lokal"
 
@@ -4775,6 +4858,9 @@ msgid "Skip same-album crossfade"
 msgstr ""
 
 msgid "Skip unplayable tracks"
+msgstr ""
+
+msgid "Skip"
 msgstr ""
 
 msgid "Slate"
@@ -4804,26 +4890,19 @@ msgstr ""
 msgid "Solid bars"
 msgstr ""
 
-msgid "Some"
-msgstr ""
-
-msgid ""
-"Some changes were saved. Close this editor and reopen it to review the "
-"result."
-msgstr ""
-"Beberapa perubahan sudah disimpan. Tutup editor ini lalu buka lagi untuk "
-"memeriksa hasilnya."
-
 msgid "Some playlist entries could not be imported"
 msgstr ""
 
-msgid "Song"
+msgid "Some"
 msgstr ""
 
 msgid "Song and artist links"
 msgstr ""
 
 msgid "Song title"
+msgstr ""
+
+msgid "Song"
 msgstr ""
 
 msgid "Sort artists and albums by their sort tags instead of their names"
@@ -4842,11 +4921,9 @@ msgid "Soundtrack"
 msgstr ""
 
 #, fuzzy
+#| msgid "Album tracks"
 msgid "Soundtracks"
 msgstr "Lagu album"
-
-msgid "Source"
-msgstr ""
 
 msgid "Source by position"
 msgstr ""
@@ -4860,6 +4937,9 @@ msgstr ""
 msgid "Source type"
 msgstr ""
 
+msgid "Source"
+msgstr ""
+
 msgid "Sources"
 msgstr ""
 
@@ -4867,27 +4947,26 @@ msgid "Sources, sign-ins, playlists, favorites, history and preferences"
 msgstr ""
 
 #, fuzzy
+#| msgid "Grid spacing"
 msgid "Spacing"
 msgstr "Jarak kiri"
 
-msgid "Spectrum"
+msgid "Spectrum · dBFS"
 msgstr ""
 
 msgid "Spectrum line"
 msgstr ""
 
-msgid "Spectrum · dBFS"
+msgid "Spectrum"
 msgstr ""
 
 msgid "Speed"
 msgstr ""
 
 #, fuzzy
+#| msgid "Clear artist"
 msgid "Split featured artists"
 msgstr "Hapus artis"
-
-msgid "Start"
-msgstr ""
 
 msgid "Start Listening"
 msgstr ""
@@ -4901,6 +4980,9 @@ msgstr ""
 msgid "Start playing automatically"
 msgstr ""
 
+msgid "Start"
+msgstr ""
+
 msgid "Starting page"
 msgstr ""
 
@@ -4910,30 +4992,30 @@ msgstr ""
 msgid "Static"
 msgstr ""
 
+msgid "Stations are saved on {saved_on}."
+msgstr ""
+
 #, fuzzy
+#| msgid "Integrations"
 msgid "Stations"
 msgstr "Integrasi"
 
-#, rust-format
-msgid "Stations are saved on {saved_on}."
+msgid "Status display"
 msgstr ""
 
 msgid "Status"
 msgstr ""
 
-msgid "Status display"
+msgid "Stereo for lossy formats"
 msgstr ""
 
 msgid "Stereo"
 msgstr ""
 
-msgid "Stereo for lossy formats"
+msgid "Stop casting to listen together"
 msgstr ""
 
 msgid "Stop"
-msgstr ""
-
-msgid "Stop casting to listen together"
 msgstr ""
 
 msgid "Storage"
@@ -4943,17 +5025,19 @@ msgid "Store calculated loudness in supported Local music files"
 msgstr ""
 
 #, fuzzy
+#| msgid "Alternate addresses"
 msgid "Stream address"
 msgstr "Alamat alternatif"
 
 #, fuzzy
+#| msgid "Alternate addresses"
 msgid "Stream cache"
 msgstr "Alamat alternatif"
 
-msgid "Stream quality"
+msgid "Stream quality on mobile data"
 msgstr ""
 
-msgid "Stream quality on mobile data"
+msgid "Stream quality"
 msgstr ""
 
 msgid "Streaming"
@@ -4968,12 +5052,13 @@ msgstr ""
 msgid "Style"
 msgstr ""
 
-msgid "Suggested"
-msgstr ""
-
 #, fuzzy
+#| msgid "Search stations"
 msgid "Suggested stations"
 msgstr "Cari stasiun"
+
+msgid "Suggested"
+msgstr ""
 
 msgid "Sunday"
 msgstr ""
@@ -5014,9 +5099,6 @@ msgstr ""
 msgid "Synced lyrics, some word by word"
 msgstr ""
 
-msgid "System"
-msgstr ""
-
 msgid "System default"
 msgstr "Sistem default"
 
@@ -5024,6 +5106,9 @@ msgid "System flatpak:"
 msgstr ""
 
 msgid "System keyring"
+msgstr ""
+
+msgid "System"
 msgstr ""
 
 msgid "Tags"
@@ -5038,24 +5123,11 @@ msgstr ""
 msgid "Techno"
 msgstr ""
 
-msgid ""
-"Temporary library storage is in use. Changes may be lost when Rufin closes."
-msgstr ""
-"Penyimpanan pustaka sementara sedang digunakan. Perubahan bisa hilang saat "
-"Rufin ditutup."
-
 msgid "Test connection"
 msgstr ""
 
 msgid "Text"
 msgstr ""
-
-msgid ""
-"Thank you for trying out Rufin! If you have problems or suggestions, please "
-"open an issue in Github."
-msgstr ""
-"Terima kasih sudah mencoba Rufin! jika ada masalah atau saran, silahkan buka "
-"laporan di Github."
 
 msgid "The API token was not accepted. Please connect again."
 msgstr ""
@@ -5079,6 +5151,7 @@ msgid "The room is full"
 msgstr ""
 
 #, fuzzy
+#| msgid "Server is unreachable"
 msgid "The room is unreachable"
 msgstr "Server tidak dapat dijangkau"
 
@@ -5089,12 +5162,6 @@ msgid "The settings in this section go back to their defaults."
 msgstr ""
 
 msgid "The sheet a long press opens. Tap an entry to show or hide it."
-msgstr ""
-
-#. Windows installer: InvalidUpdate. {app_name} is the application display name.
-#, rust-format
-msgctxt "Windows installer"
-msgid "The {app_name} automatic update option is invalid."
 msgstr ""
 
 msgid "TheAudioDB album ID"
@@ -5116,48 +5183,29 @@ msgid "This can be turned off after pairing if you want"
 msgstr ""
 
 #, fuzzy
+#| msgid "Playing on this device"
 msgid "This code is not valid or has expired"
 msgstr "Memutar di perangkat ini"
 
-msgid "This device"
-msgstr ""
-
 #, fuzzy
+#| msgid "Item is no longer available"
 msgid "This device is not signed in"
 msgstr "Item ini sudah tidak tersedia"
 
 msgid "This device was removed from the profile"
 msgstr ""
 
+msgid "This device"
+msgstr ""
+
 #, fuzzy
+#| msgid "Item is no longer available"
 msgid "This invite is no longer valid"
 msgstr "Item ini sudah tidak tersedia"
-
-msgid ""
-"This is a fallback artwork Rufin uses, do you want to set this as the item "
-"artwork?"
-msgstr ""
-"Ini adalah sampul pengganti yang digunakan Rufin. Apakah Anda ingin "
-"menjadikannya sampul untuk item ini?"
 
 msgid "This is not a room invite"
 msgstr ""
 
-msgid ""
-"This is not supported natively by this source, but Rufin can show partial "
-"stars and then round them up for the source"
-msgstr ""
-"Sumber ini tidak mendukung hal ini secara bawaan, tetapi Rufin dapat "
-"menampilkan setengah bintang lalu membulatkannya ke atas untuk sumber ini"
-
-msgid ""
-"This is owned by Rufin. It can include entries from all configured sources "
-"but it is not synced to remotes."
-msgstr ""
-"Ini dikelola oleh Rufin, Ini dapat berisi entri dari semua sumber yang "
-"telang diatur tetapi tidak disinkronkan ke layanan online."
-
-#, rust-format
 msgid "This is owned by {source} and synced to it."
 msgstr ""
 
@@ -5167,7 +5215,6 @@ msgstr ""
 msgid "This item has no link to share"
 msgstr ""
 
-#, rust-format
 msgid "This playlist only accepts {source} tracks"
 msgstr ""
 
@@ -5178,42 +5225,16 @@ msgid "This source cannot edit this field"
 msgstr ""
 
 #, fuzzy
+#| msgid "Finish the last track"
 msgid "This time last year"
 msgstr "Selesaikan lagu terakhir"
 
-msgid ""
-"This will log you out and clear your secrets including API ones. Your app "
-"cache is not touched."
-msgstr ""
-"Ini akan membuat Anda keluar dari akun dan menghapus data sensitif, termasuk "
-"kunci API. Cache aplikasi Anda tidak akan diubah."
-
-msgid ""
-"This will overwrite your lyrics file with what Rufin fetched, it may be a "
-"better experience to use a dedicated program or plugin to fetch lyrics "
-"instead."
-msgstr ""
-"Ini akan menimpa file lirik Anda dengan lirik yang diambil Rufin, Anda "
-"mungkin mendapatkan hasil yang lebih baik dengan menggunakan program atau "
-"plugin khusus untuk mengambil lirik."
-
 msgid "This will remove all configured state. Do you want to continue?"
-msgstr ""
-
-msgid ""
-"This will write the stored ratings to your files, and also modify them every "
-"time you change a rating."
 msgstr ""
 
 msgid "Through public relays"
 msgstr ""
 
-msgid ""
-"Through public relays, which help devices find each other. They see who "
-"connects to whom, never what is sent."
-msgstr ""
-
-#, rust-format
 msgid "Through {relay}"
 msgstr ""
 
@@ -5223,10 +5244,10 @@ msgstr ""
 msgid "Time"
 msgstr ""
 
-msgid "Title"
+msgid "Title (merged)"
 msgstr ""
 
-msgid "Title (merged)"
+msgid "Title"
 msgstr ""
 
 msgid "Toggle Fullscreen"
@@ -5248,6 +5269,7 @@ msgid "Top genres"
 msgstr ""
 
 #, fuzzy
+#| msgid "Sample rate"
 msgid "Top rated"
 msgstr "Laju sampel"
 
@@ -5260,18 +5282,8 @@ msgstr ""
 msgid "Total tracks"
 msgstr ""
 
-msgid "Track"
-msgstr ""
-
 msgid "Track details"
 msgstr ""
-
-msgid ""
-"Track evens out every song, while Album preserves the intended differences "
-"within each album"
-msgstr ""
-"Opsi Lagu membuat semua lagu terdengar sama rata, sedangkan Album menjaga "
-"perbedaan volume asli di setiap album"
 
 msgid "Track gain"
 msgstr ""
@@ -5288,10 +5300,11 @@ msgstr ""
 msgid "Track unavailable"
 msgstr ""
 
-msgid "Tracks"
+msgid "Track"
 msgstr ""
 
 #, fuzzy
+#| msgid "Download on Mobile Data"
 msgid "Tracks ahead on mobile data"
 msgstr "Unduh menggunakan Data Seluler"
 
@@ -5307,6 +5320,9 @@ msgstr ""
 msgid "Tracks you marked as favorite"
 msgstr ""
 
+msgid "Tracks"
+msgstr ""
+
 msgid "Transcoded"
 msgstr ""
 
@@ -5320,6 +5336,7 @@ msgid "Translation language"
 msgstr ""
 
 #, fuzzy
+#| msgid "Prefer translations"
 msgid "Translators"
 msgstr "Utamakan terjemahan"
 
@@ -5335,13 +5352,13 @@ msgstr ""
 msgid "Tuesday"
 msgstr ""
 
-msgid "Turn off"
-msgstr ""
-
 msgid "Turn off only for a server you control"
 msgstr ""
 
 msgid "Turn off private mode"
+msgstr ""
+
+msgid "Turn off"
 msgstr ""
 
 msgid "Turn on private mode"
@@ -5350,10 +5367,10 @@ msgstr ""
 msgid "Turns off lookups, scrobbling, play reporting and update checks"
 msgstr ""
 
-msgid "Type to search"
+msgid "Type to search or create a new playlist"
 msgstr ""
 
-msgid "Type to search or create a new playlist"
+msgid "Type to search"
 msgstr ""
 
 msgid "Typography"
@@ -5362,10 +5379,10 @@ msgstr ""
 msgid "UPnP"
 msgstr ""
 
-msgid "Unavailable"
+msgid "Unavailable output"
 msgstr ""
 
-msgid "Unavailable output"
+msgid "Unavailable"
 msgstr ""
 
 msgid "Under the cover"
@@ -5393,6 +5410,7 @@ msgid "Unmuted"
 msgstr ""
 
 #, fuzzy
+#| msgid "Ever played"
 msgid "Unplayed"
 msgstr "Pernah diputar"
 
@@ -5402,17 +5420,15 @@ msgstr ""
 msgid "Untitled"
 msgstr ""
 
-msgid "Update"
-msgstr ""
-
 msgid "Update check interval"
 msgstr ""
 
-#, rust-format
+msgid "Update"
+msgstr ""
+
 msgid "Updated Rufin to {version}"
 msgstr ""
 
-#, rust-format
 msgid "Updating Rufin to {version}..."
 msgstr ""
 
@@ -5438,6 +5454,7 @@ msgid "Use accent color"
 msgstr ""
 
 #, fuzzy
+#| msgid "Copy access token"
 msgid "Use access token instead"
 msgstr "Salin token akses"
 
@@ -5474,22 +5491,22 @@ msgstr ""
 msgid "Use source setting"
 msgstr ""
 
-msgid "User"
-msgstr ""
-
 msgid "User flatpak:"
 msgstr ""
 
 msgid "User token"
 msgstr ""
 
-msgid "Username"
+msgid "User"
 msgstr ""
 
 msgid "Username and password"
 msgstr ""
 
 msgid "Username or email"
+msgstr ""
+
+msgid "Username"
 msgstr ""
 
 msgid "Uses available karaoke lyrics or fetches them from the internet"
@@ -5507,10 +5524,10 @@ msgstr ""
 msgid "Via relay"
 msgstr ""
 
-msgid "View"
+msgid "View all"
 msgstr ""
 
-msgid "View all"
+msgid "View"
 msgstr ""
 
 msgid "Visible"
@@ -5518,9 +5535,6 @@ msgstr ""
 
 msgid "Visualizer"
 msgstr "Visualisasi"
-
-msgid "Volume"
-msgstr ""
 
 msgid "Volume Down"
 msgstr ""
@@ -5532,6 +5546,9 @@ msgid "Volume scale"
 msgstr ""
 
 msgid "Volume step"
+msgstr ""
+
+msgid "Volume"
 msgstr ""
 
 msgid "Waiting for connection"
@@ -5552,10 +5569,10 @@ msgstr ""
 msgid "Waveforms"
 msgstr ""
 
-msgid "WebDAV"
+msgid "WebDAV / Nextcloud"
 msgstr ""
 
-msgid "WebDAV / Nextcloud"
+msgid "WebDAV"
 msgstr ""
 
 msgid "Website"
@@ -5576,25 +5593,21 @@ msgstr ""
 msgid "Welcome to Rufin"
 msgstr ""
 
-#. Windows installer: WelcomeTitle.
-msgctxt "Windows installer"
-msgid "Welcome to Rufin Setup"
-msgstr ""
-
 msgid "What Auto DJ and radio pick"
 msgstr ""
 
 #, fuzzy
+#| msgid "Nearby devices"
 msgid "Where are your devices?"
 msgstr "Perangkat di sekitar"
 
 msgid "Wide"
 msgstr ""
 
-msgid "Width"
+msgid "Width unit"
 msgstr ""
 
-msgid "Width unit"
+msgid "Width"
 msgstr ""
 
 msgid "Window"
@@ -5630,29 +5643,16 @@ msgstr ""
 msgid "Yes"
 msgstr ""
 
-msgid "You"
-msgstr ""
-
-msgid ""
-"You have set Rufin to automatically download your entire library. This can "
-"use a lot of data. Do you confirm?"
-msgstr ""
-"Anda mengatur Rufin untuk mengunduh seluruh pustaka Anda secara otomatis. "
-"Ini bisa memakan banyak data internet. Apakah anda yakin?"
-
-#, rust-format
 msgid "You have {have} of {songs} songs"
 msgstr ""
 
 #, fuzzy
+#| msgid "Add a source to configure downloads."
 msgid "You need to configure a local address"
 msgstr "Tambahkan sumber untuk mengatur unduhan."
 
-msgid ""
-"You will need to reconnect through the clients you use with the new API key."
+msgid "You"
 msgstr ""
-"Anda perlu menghubungkan ulang lewat aplikasi yang Anda gunakan menggunakan "
-"kunci API baru."
 
 msgid "Your library is ready"
 msgstr "Pustaka anda siap"
@@ -5664,26 +5664,27 @@ msgid "Your music keeps playing"
 msgstr ""
 
 #, fuzzy
+#| msgid "Folder name"
 msgid "Your name"
 msgstr "Nama folder"
 
 #, fuzzy
+#| msgid "API key"
 msgid "Your own API key"
 msgstr "Kunci API"
 
 #, fuzzy
+#| msgid "API key"
 msgid "Your own relay"
 msgstr "Kunci API"
 
 msgid "Your queue is empty."
 msgstr ""
 
-#, rust-format
-msgid "Your {period}"
+msgid "Your {period} in Rufin"
 msgstr ""
 
-#, rust-format
-msgid "Your {period} in Rufin"
+msgid "Your {period}"
 msgstr ""
 
 msgid "above"
@@ -5693,10 +5694,12 @@ msgid "after"
 msgstr ""
 
 #, fuzzy
+#| msgid "All"
 msgid "all"
 msgstr "Semua"
 
 #, fuzzy
+#| msgid "Any"
 msgid "any"
 msgstr "Semua"
 
@@ -5728,31 +5731,34 @@ msgid "fanart.tv key"
 msgstr ""
 
 #, fuzzy
+#| msgid "Finish the last track"
 msgid "in the last"
 msgstr "Selesaikan lagu terakhir"
 
-msgid "is"
-msgstr ""
-
 msgid "is empty"
-msgstr ""
-
-msgid "is not"
 msgstr ""
 
 msgid "is not empty"
 msgstr ""
 
+msgid "is not"
+msgstr ""
+
+msgid "is"
+msgstr ""
+
 #, fuzzy
+#| msgid "Finish the last track"
 msgid "not in the last"
 msgstr "Selesaikan lagu terakhir"
 
-#, fuzzy
-msgid "of these"
-msgstr "Impor tema"
-
 msgid "of these rules"
 msgstr ""
+
+#, fuzzy
+#| msgid "Import theme"
+msgid "of these"
+msgstr "Impor tema"
 
 msgid "range"
 msgstr ""
@@ -5766,168 +5772,255 @@ msgstr ""
 msgid "yesterday"
 msgstr ""
 
-#, rust-format
 msgid "{action} (Shuffle)"
 msgstr ""
 
-#, rust-format
 msgid "{browser} on {system}"
 msgstr ""
 
-#, rust-format
 msgid "{completed} of {total} ({cached} cached)"
 msgstr ""
 
-#, rust-format
 msgid "{count} album"
 msgid_plural "{count} albums"
 msgstr[0] ""
 msgstr[1] ""
 
-#, rust-format
 msgid "{count} day ago"
 msgid_plural "{count} days ago"
 msgstr[0] ""
 msgstr[1] ""
 
-#, rust-format
+msgid "{count} entry matches no track in the library."
+msgid_plural "{count} entries match no track in the library."
+msgstr[0] ""
+
 msgid "{count} entry"
 msgid_plural "{count} entries"
 msgstr[0] ""
 msgstr[1] ""
 
-#, rust-format
-msgid "{count} entry matches no track in the library."
-msgid_plural "{count} entries match no track in the library."
-msgstr[0] ""
-
-#, fuzzy, rust-format
-msgid "{count} folder"
-msgid_plural "{count} folders"
-msgstr[0] "Folder yang dikecualikan"
-
-#, rust-format
 msgid "{count} folder selected"
 msgid_plural "{count} folders selected"
 msgstr[0] ""
 msgstr[1] ""
 
-#, rust-format
+#, fuzzy
+#| msgid "Excluded folders"
+msgid "{count} folder"
+msgid_plural "{count} folders"
+msgstr[0] "Folder yang dikecualikan"
+
 msgid "{count} line could not be read."
 msgid_plural "{count} lines could not be read."
 msgstr[0] ""
 
-#, rust-format
 msgid "{count} listen was already in Rufin."
 msgid_plural "{count} listens were already in Rufin."
 msgstr[0] ""
 
-#, fuzzy, rust-format
+#, fuzzy
+#| msgid "Delete {count} playlist?"
+#| msgid_plural "Delete {count} playlists?"
 msgid "{count} listening"
 msgstr "Hapus {count} playlist?"
 
-#, rust-format
 msgid "{count} month ago"
 msgid_plural "{count} months ago"
 msgstr[0] ""
 msgstr[1] ""
 
-#, rust-format
 msgid "{count} of {members} can play this"
 msgstr ""
 
-#, rust-format
 msgid "{count} play"
 msgid_plural "{count} plays"
 msgstr[0] ""
 msgstr[1] ""
 
-#, rust-format
 msgid "{count} rating is waiting to be written"
 msgid_plural "{count} ratings are waiting to be written"
 msgstr[0] ""
 
-#, rust-format
 msgid "{count} result"
 msgid_plural "{count} results"
 msgstr[0] ""
 msgstr[1] ""
 
-#, rust-format
 msgid "{count} selected"
 msgstr ""
 
-#, rust-format
 msgid "{count} track"
 msgid_plural "{count} tracks"
 msgstr[0] ""
 msgstr[1] ""
 
-#, rust-format
 msgid "{count} week ago"
 msgid_plural "{count} weeks ago"
 msgstr[0] ""
 msgstr[1] ""
 
-#, rust-format
 msgid "{count} year ago"
 msgid_plural "{count} years ago"
 msgstr[0] ""
 msgstr[1] ""
 
-#, rust-format
 msgid "{field} · Different across {count} track"
 msgid_plural "{field} · Different across {count} tracks"
 msgstr[0] ""
 msgstr[1] ""
 
-#, rust-format
 msgid "{minutes} min"
 msgstr ""
 
-#, rust-format
 msgid "{name} added {count} songs"
 msgstr ""
 
-#, rust-format
 msgid "{name} added {title}"
 msgstr ""
 
-#, rust-format
-msgid ""
-"{name} at {address} will be able to control Rufin and manage your library."
-msgstr ""
-
-#, fuzzy, rust-format
+#, fuzzy
+#| msgid "Select {title}"
 msgid "{name} played {title}"
 msgstr "Pilih {title}"
 
-#, rust-format
 msgid "{name} will need to sign in again."
 msgstr ""
 
-#, rust-format
 msgid "{name}'s room"
 msgstr ""
 
-#, rust-format
 msgid "{stage} ({completed} of {total}, {cached} cached)"
 msgstr ""
 
-#, rust-format
 msgid "{stage} ({count} of {total} tracks)"
 msgstr ""
 
-#, rust-format
-msgid "{stage}: {completed}"
-msgstr ""
-
-#, rust-format
 msgid "{stage}: {completed} / {total}"
 msgstr ""
 
-#~ msgid ". You only need to fill email and an application name parts"
-#~ msgstr ". Anda hanya perlu mengisi bagian email dan nama aplikasi"
+msgid "{stage}: {completed}"
+msgstr ""
+
+#. Windows installer: FinishText.
+msgctxt "Windows installer"
+msgid ""
+"Rufin has been installed on your computer.\n"
+"\n"
+"Click Finish to finalize Setup."
+msgstr ""
+
+#. Windows installer: WelcomeText.
+msgctxt "Windows installer"
+msgid ""
+"Rufin is native music player for Jellyfin, Navidrome/OpenSubsonic, Plex, and "
+"Emby servers;  local folders,  WebDAV including a direct Nextcloud browser "
+"login path, Samba and NAS shares.\n"
+"\n"
+"This setup will install Rufin in your computer.\n"
+"\n"
+"Click Next to continue."
+msgstr ""
+"Rufin adalah pemutar musik native untuk server Jellyfin, Navidrome/"
+"OpenSubsonic, Plex, dan Emby; folder lokal, WebDAV termasuk jalur masuk "
+"langsung melalui browser Nextcloud, serta berbagi file Samba dan NAS.\n"
+"\n"
+"Program penyiapan ini akan menginstal Rufin di komputer anda.\n"
+"\n"
+"Klik Berikutnya untuk melanjutkan."
+
+#. Windows installer: CleanupFailed.
+msgctxt "Windows installer"
+msgid ""
+"Setup could not remove the existing Rufin files. Close Rufin and try again."
+msgstr ""
+
+#. Windows installer: DirectoryConflict.
+msgctxt "Windows installer"
+msgid "Choose a separate installation folder."
+msgstr ""
+
+#. Windows installer: CloseToInstall. {app_name} is the application display name.
+msgctxt "Windows installer"
+msgid "Close {app_name} and try the installation again."
+msgstr ""
+
+#. Windows installer: CloseToUninstall. {app_name} is the application display name.
+msgctxt "Windows installer"
+msgid "Close {app_name} and try the uninstall again."
+msgstr ""
+
+#. Windows installer: FinishTitle.
+msgctxt "Windows installer"
+msgid "Completing Rufin Setup"
+msgstr ""
+
+#. Windows installer: DesktopShortcut.
+msgctxt "Windows installer"
+msgid "Create desktop shortcut"
+msgstr ""
+
+#. Windows installer: RemoveCache. {app_name} is the application display name.
+msgctxt "Windows installer"
+msgid "Remove {app_name}'s cache"
+msgstr ""
+
+#. Windows installer: InstallWriteFailed.
+msgctxt "Windows installer"
+msgid "Setup could not complete the installation. Please try again."
+msgstr ""
+
+#. Windows installer: InvalidUpdate. {app_name} is the application display name.
+msgctxt "Windows installer"
+msgid "The {app_name} automatic update option is invalid."
+msgstr ""
+
+#. Windows installer: WelcomeTitle.
+msgctxt "Windows installer"
+msgid "Welcome to Rufin Setup"
+msgstr ""
+
+#~ msgid "Music"
+#~ msgstr "Musik"
+
+#~ msgid "Less"
+#~ msgstr "Kurangi"
+
+#~ msgid "While your library loads"
+#~ msgstr "Memuat pustaka anda"
+
+#~ msgid "Save action saves the lyrics directly to your source"
+#~ msgstr "Tombol Simpan langsung menyimpan lirik ke sumber Anda"
+
+#~ msgid "Saves lyrics to your source"
+#~ msgstr "Menyimpan lirik ke sumber Anda"
+
+#~ msgid "Favorite tracks, plus tracks from favorite albums and artists"
+#~ msgstr "Lagu favorit, ditambah lagu dari album dan artis favorit"
+
+#, fuzzy
+#~| msgid "Export Backup"
+#~ msgid "Export a Backup"
+#~ msgstr "Ekspor Cadangan"
+
+#~ msgid "Play genre"
+#~ msgstr "Putar genre"
+
+#~ msgid "Play mood"
+#~ msgstr "Putar mood"
+
+#~ msgid "Play playlist"
+#~ msgstr "Putar playlist"
+
+#, fuzzy
+#~| msgid "Drag to reorder"
+#~ msgid "Drag to reorder."
+#~ msgstr "Seret untuk mengubah urutan"
+
+#, fuzzy
+#~| msgid "Home Blocks"
+#~ msgid "Home blocks"
+#~ msgstr "Blok Beranda"
 
 #, fuzzy
 #~ msgid "128 kbps"
@@ -5951,8 +6044,8 @@ msgstr ""
 #~ msgid "Any genre"
 #~ msgstr "Semua genre"
 
-#~ msgid "Apply Template"
-#~ msgstr "Terapkan Template"
+#~ msgid ". You only need to fill email and an application name parts"
+#~ msgstr ". Anda hanya perlu mengisi bagian email dan nama aplikasi"
 
 #~ msgid "Authorization timed out"
 #~ msgstr "Waktu otorisasi habis"
@@ -5963,31 +6056,15 @@ msgstr ""
 #~ msgid "Default right sidebar"
 #~ msgstr "Sidebar sisi kanan bawaan"
 
-#~ msgid "Direction"
-#~ msgstr "Arah"
-
 #, fuzzy
 #~ msgid "Discord"
 #~ msgstr "Discord"
 
-#, fuzzy
-#~| msgid "Drag to reorder"
-#~ msgid "Drag to reorder."
-#~ msgstr "Seret untuk mengubah urutan"
-
 #~ msgid "Enter API credentials first"
 #~ msgstr "Masukan kredensial API terlebih dahulu"
 
-#, fuzzy
-#~| msgid "Export Backup"
-#~ msgid "Export a Backup"
-#~ msgstr "Ekspor Cadangan"
-
 #~ msgid "External site links"
 #~ msgstr "Tautan situs eksternal"
-
-#~ msgid "Favorite tracks, plus tracks from favorite albums and artists"
-#~ msgstr "Lagu favorit, ditambah lagu dari album dan artis favorit"
 
 #~ msgid "File connections"
 #~ msgstr "Koneksi file"
@@ -5998,46 +6075,23 @@ msgstr ""
 #~ msgid "Get token"
 #~ msgstr "Dapatkan token"
 
-#, fuzzy
-#~| msgid "Home Blocks"
-#~ msgid "Home blocks"
-#~ msgstr "Blok Beranda"
-
 #~ msgid "If you do not have API keys, create them"
 #~ msgstr "Jika belum punya kunci API, silakan buat kunci dahulu"
-
-#~ msgid "Less"
-#~ msgstr "Kurangi"
-
-#, fuzzy
-#~ msgid "Libre.fm"
-#~ msgstr "Libre.fm"
 
 #, fuzzy
 #~ msgid "Libre.fm scrobbling"
 #~ msgstr "Libre.fm scrobbling"
 
-#~ msgid "Music"
-#~ msgstr "Musik"
+#, fuzzy
+#~ msgid "Libre.fm"
+#~ msgstr "Libre.fm"
 
-#~ msgid "Play genre"
-#~ msgstr "Putar genre"
+#~ msgid "Apply Template"
+#~ msgstr "Terapkan Template"
 
-#~ msgid "Play mood"
-#~ msgstr "Putar mood"
-
-#~ msgid "Play playlist"
-#~ msgstr "Putar playlist"
-
-#~ msgid "Save action saves the lyrics directly to your source"
-#~ msgstr "Tombol Simpan langsung menyimpan lirik ke sumber Anda"
-
-#~ msgid "Saves lyrics to your source"
-#~ msgstr "Menyimpan lirik ke sumber Anda"
+#~ msgid "Direction"
+#~ msgstr "Arah"
 
 #, fuzzy
 #~ msgid "Template"
 #~ msgstr "Template"
-
-#~ msgid "While your library loads"
-#~ msgstr "Memuat pustaka anda"
