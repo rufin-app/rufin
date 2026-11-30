@@ -40,67 +40,67 @@
   <screenshots>
     <screenshot type="default">
       <caption>Browse your music library</caption>
-      <image type="source" width="1000" height="700">https://raw.githubusercontent.com/rufin-app/rufin/v0.20.0/resources/screenshots/Rufin.png</image>
+      <image type="source" width="1000" height="700">https://raw.githubusercontent.com/rufin-app/rufin/v0.21.0/resources/screenshots/Rufin.png</image>
     </screenshot>
     <screenshot>
       <caption>View artist details</caption>
-      <image type="source" width="1000" height="700">https://raw.githubusercontent.com/rufin-app/rufin/v0.20.0/resources/screenshots/artist_detail.png</image>
+      <image type="source" width="1000" height="700">https://raw.githubusercontent.com/rufin-app/rufin/v0.21.0/resources/screenshots/artist_detail.png</image>
     </screenshot>
     <screenshot>
       <caption>Browse artists</caption>
-      <image type="source" width="1000" height="700">https://raw.githubusercontent.com/rufin-app/rufin/v0.20.0/resources/screenshots/artists.png</image>
+      <image type="source" width="1000" height="700">https://raw.githubusercontent.com/rufin-app/rufin/v0.21.0/resources/screenshots/artists.png</image>
     </screenshot>
     <screenshot>
       <caption>View an album with the compact sidebar</caption>
-      <image type="source" width="1000" height="700">https://raw.githubusercontent.com/rufin-app/rufin/v0.20.0/resources/screenshots/compact_sidebar.png</image>
+      <image type="source" width="1000" height="700">https://raw.githubusercontent.com/rufin-app/rufin/v0.21.0/resources/screenshots/compact_sidebar.png</image>
     </screenshot>
     <screenshot>
       <caption>Listen to internet radio</caption>
-      <image type="source" width="1000" height="700">https://raw.githubusercontent.com/rufin-app/rufin/v0.20.0/resources/screenshots/radio.png</image>
+      <image type="source" width="1000" height="700">https://raw.githubusercontent.com/rufin-app/rufin/v0.21.0/resources/screenshots/radio.png</image>
     </screenshot>
     <screenshot>
       <caption>Use the fullscreen player</caption>
-      <image type="source" width="1000" height="700">https://raw.githubusercontent.com/rufin-app/rufin/v0.20.0/resources/screenshots/fullscreen_player.png</image>
+      <image type="source" width="1000" height="700">https://raw.githubusercontent.com/rufin-app/rufin/v0.21.0/resources/screenshots/fullscreen_player.png</image>
     </screenshot>
     <screenshot>
       <caption>Browse playlists in a custom theme</caption>
-      <image type="source" width="1000" height="700">https://raw.githubusercontent.com/rufin-app/rufin/v0.20.0/resources/screenshots/custom_theme.png</image>
+      <image type="source" width="1000" height="700">https://raw.githubusercontent.com/rufin-app/rufin/v0.21.0/resources/screenshots/custom_theme.png</image>
     </screenshot>
     <screenshot>
       <caption>Create smart playlists</caption>
-      <image type="source" width="1000" height="700">https://raw.githubusercontent.com/rufin-app/rufin/v0.20.0/resources/screenshots/smart_playlists.png</image>
+      <image type="source" width="1000" height="700">https://raw.githubusercontent.com/rufin-app/rufin/v0.21.0/resources/screenshots/smart_playlists.png</image>
     </screenshot>
     <screenshot>
       <caption>Edit a playlist</caption>
-      <image type="source" width="1000" height="700">https://raw.githubusercontent.com/rufin-app/rufin/v0.20.0/resources/screenshots/playlist_settings.png</image>
+      <image type="source" width="1000" height="700">https://raw.githubusercontent.com/rufin-app/rufin/v0.21.0/resources/screenshots/playlist_settings.png</image>
     </screenshot>
     <screenshot>
       <caption>Edit metadata of several tracks</caption>
-      <image type="source" width="1000" height="700">https://raw.githubusercontent.com/rufin-app/rufin/v0.20.0/resources/screenshots/edit_metadata.png</image>
+      <image type="source" width="1000" height="700">https://raw.githubusercontent.com/rufin-app/rufin/v0.21.0/resources/screenshots/edit_metadata.png</image>
     </screenshot>
     <screenshot>
       <caption>Look up metadata on MusicBrainz</caption>
-      <image type="source" width="1000" height="700">https://raw.githubusercontent.com/rufin-app/rufin/v0.20.0/resources/screenshots/edit_metadata_lookup.png</image>
+      <image type="source" width="1000" height="700">https://raw.githubusercontent.com/rufin-app/rufin/v0.21.0/resources/screenshots/edit_metadata_lookup.png</image>
     </screenshot>
     <screenshot>
       <caption>Find and replace artwork</caption>
-      <image type="source" width="1000" height="700">https://raw.githubusercontent.com/rufin-app/rufin/v0.20.0/resources/screenshots/edit_metadata_artwork.png</image>
+      <image type="source" width="1000" height="700">https://raw.githubusercontent.com/rufin-app/rufin/v0.21.0/resources/screenshots/edit_metadata_artwork.png</image>
     </screenshot>
     <screenshot>
       <caption>Find and sync lyrics</caption>
-      <image type="source" width="1000" height="700">https://raw.githubusercontent.com/rufin-app/rufin/v0.20.0/resources/screenshots/edit_metadata_lyrics.png</image>
+      <image type="source" width="1000" height="700">https://raw.githubusercontent.com/rufin-app/rufin/v0.21.0/resources/screenshots/edit_metadata_lyrics.png</image>
     </screenshot>
     <screenshot>
       <caption>Adjust preferences</caption>
-      <image type="source" width="1000" height="700">https://raw.githubusercontent.com/rufin-app/rufin/v0.20.0/resources/screenshots/settings.png</image>
+      <image type="source" width="1000" height="700">https://raw.githubusercontent.com/rufin-app/rufin/v0.21.0/resources/screenshots/settings.png</image>
     </screenshot>
     <screenshot>
       <caption>Tune Auto DJ and radio picks</caption>
-      <image type="source" width="1000" height="700">https://raw.githubusercontent.com/rufin-app/rufin/v0.20.0/resources/screenshots/auto_dj.png</image>
+      <image type="source" width="1000" height="700">https://raw.githubusercontent.com/rufin-app/rufin/v0.21.0/resources/screenshots/auto_dj.png</image>
     </screenshot>
     <screenshot>
       <caption>Tune the equalizer</caption>
-      <image type="source" width="1000" height="700">https://raw.githubusercontent.com/rufin-app/rufin/v0.20.0/resources/screenshots/equalizer_settings.png</image>
+      <image type="source" width="1000" height="700">https://raw.githubusercontent.com/rufin-app/rufin/v0.21.0/resources/screenshots/equalizer_settings.png</image>
     </screenshot>
   </screenshots>
   <launchable type="desktop-id">app.rufin.rufin.desktop</launchable>
@@ -117,6 +117,46 @@
     <control>touch</control>
   </supports>
   <releases>
+    <release version="0.21.0" date="2026-11-30">
+      <description>
+        <p>This release brings a massive piece I have been wanting for a long time: Rooms, so you can listen together with friends! I know the app has gotten through visual changes a lot, and this release also brings another big overhaul along with animations, for which I feel finally satisfied (mostly...). There are a lot of new features, fixes and polish in this release, accessibility improvements and Android Auto support(!).</p>
+        <ul>
+          <li>I know the pace of app changes has been too fast, I want to say I don't want this to be the case forever. In fact, there are 2 major features left in the roadmap: in-app video player and podcasts/audiobooks support; and after these two I want to focus more on fixes to prepare for the first stable release. I will also submit the Android app to F-droid, with hope the next release can be there.</li>
+          <li>Rooms: create a room and share the invite link. Everyone in the room can play, pause, skip and add songs to the queue. Only the host can clear the queue, remove people and turn Auto DJ on or off. Each listener plays their own copy of a song from whichever source they have it in. If you don't have a song, you sit that one out and the room keeps going. You don't need an account: every room gets a new identity, and its invite stops working when the room ends. A room holds up to 16 people. Connections are end-to-end encrypted with Iroh and go directly where possible.</li>
+          <li>Fullscreen player: is redesigned! It now takes over the whole window while leaving main controls in place, and remembers the view you left it at. There are also new settings to customize its look.</li>
+          <li>Command center: the search field now opens a panel for search, pages, commands and settings. Ctrl+K opens it in the middle of the window. You can now do most of the tasks from the keyboard, with one panel.</li>
+          <li>Home: is also polished, specifically for the Mixes. It now tries to fill 6 items by skipping an emtpy item (like this time, last year).</li>
+          <li>Relay: the Iroh relay setting moved to Integrations and now covers both Rufin Connect and Rooms.</li>
+          <li>Size: a new Size setting in General scales every page at once: Compact, Default, Comfortable or Large.</li>
+          <li>Themes: new High Contrast Light and High Contrast Dark themes. Theme tiles now preview a corner of the app in that theme.</li>
+          <li>Preferences: Integrations is reorganized, and scrobbling accounts can now be disconnected too. Settings sections can be reset to their defaults. In a narrow window, the Preferences sidebar shrinks to icons.</li>
+          <li>Android Auto: browse, search and play your library from the car, with your queue and covers. Voice search plays the first match. Android Auto only lists apps installed outside the Play Store after you turn on developer mode (tap Version ten times in Android Auto settings), then enable Unknown sources in Developer settings.</li>
+          <li>Android gets a new Actions button in the bottom bar and sidebar, with Mix, Sleep timer, Rooms, Controller and Rufin Connect. Anything running, like a sleep timer or a room, shows as a card there. The Library tab is now a page of tiles, and Radio and Saved moved into it. The sidebar shows the current source and opens a source switcher. The player gets a new sliding animation, and you can now access queue with a gesture. On TVs, D-pad focus now follows the panels and pages you open.</li>
+          <li>Android: a new &quot;Keep running in the background&quot; setting keeps Rufin Connect reachable while the screen is off or Rufin is closed.</li>
+          <li>Android local folders: music on your device is now added with one &quot;Music on this device&quot; folder picker. Folders can no longer overlap. Adding a parent folder replaces the folders already inside it.</li>
+          <li>Lyrics: the offset button now opens a sync mode on the lyrics view. Drag the ruler, or pick a line as it starts. Lyrics are saved to your source whenever it can hold them. The Lyrics and Visualizer settings show a live preview while you adjust them.</li>
+          <li>Equalizer: open it right from the playback dropdown. The sliders now set the response you actually hear. Before, neighboring bands stacked, so boosting nearby bands gave more boost than the sliders showed. Switching between band layouts converts your curve instead of making a copy. EqualizerAPO GraphicEQ files import as 31 bands, and there is a new Flatten action.</li>
+          <li>Controller: a browser can now sign in with Quick Connect. It shows a six-digit code that you enter and approve on a device that is already signed in. Signed-in browsers are listed and can be removed one by one.</li>
+          <li>Jellyfin and Emby: the server dashboard and other clients can now control playback in Rufin, and messages sent from the server show up as toasts.</li>
+          <li>Listening overview's automatic play now does not disrupt the queue. If there is already a song playing, it doesn't start playing. Also on mobile, you can directly share the created image instead of needing to save first.</li>
+          <li>Library: click a column header to sort by it, and click again to reverse. New &quot;Date modified&quot; column. Tracks can also be sorted by bitrate, sample rate, bit depth, channels, format, source and disc, and albums by genre.</li>
+          <li>The metadata editor suggests values already in your library for artist, album artist, album, genre and mood.</li>
+          <li>Genres no longer split at a bare &quot;/&quot;, they still split at &quot;;&quot; and at &quot; / &quot; with spaces.</li>
+          <li>Albums with the same title but different years stay apart, as do an original and its reissue. Local and network files are re-read on the next scan.</li>
+          <li>New &quot;Volume step&quot; setting for the scroll wheel and volume shortcuts.</li>
+          <li>Transcoded streams and downloads show their bitrate in the player.</li>
+          <li>The update check can be turned off.</li>
+          <li>Screen readers can now read the desktop window, and the seek and volume sliders are labeled.</li>
+          <li>Web UI row menus now match the desktop app, with multi-select and queue menus.</li>
+          <li>macOS: the fullscreen player shortcut is now Shift+Ctrl+Cmd+F, so it no longer clashes with system fullscreen.</li>
+          <li>Added Portuguese translation by Marco Santos and Ukrainian translation by Володимир Родич.</li>
+          <li>Fixed a crash when streaming over HTTPS on 32-bit ARM Android devices.</li>
+          <li>Fixed &quot;Delete Permanently&quot; leaving tracks in the queue and on smart playlist pages.</li>
+          <li>Fixed Android pages sometimes getting stuck on their loading placeholder.</li>
+          <li>And a lot of other visual and behavior fixes.</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.20.0" date="2026-11-23">
       <description>
         <p>This release is mostly about library and offline fixes andd hardening. App-ID change broke scrobbling tokens for flatpak updates, which this release fixes.</p>

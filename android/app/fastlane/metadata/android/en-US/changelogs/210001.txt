@@ -1,0 +1,3 @@
+This release brings a massive piece I have been wanting for a long time: Rooms, so you can listen together with friends! I know the app has gotten through visual changes a lot, and this release also brings another big overhaul along with animations, for which I feel finally satisfied (mostly...). There are a lot of new features, fixes and polish in this release, accessibility improvements and Android Auto support(!).
+
+https://github.com/rufin-app/rufin/releases/tag/v0.21.0

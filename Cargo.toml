@@ -3,7 +3,7 @@ members = ["crates/*", "xtask"]
 resolver = "3"
 
 [workspace.package]
-version = "0.20.0"
+version = "0.21.0"
 authors = ["screwy <me@screwy.dev>"]
 edition = "2024"
 license = "GPL-3.0-or-later"
@@ -15,7 +15,7 @@ publish = false
 
 # `release prepare` writes it; Gradle and F-Droid read it.
 [workspace.metadata.android]
-version-code = 20000
+version-code = 21000
 
 [workspace.dependencies]
 uniffi = "0.32"
