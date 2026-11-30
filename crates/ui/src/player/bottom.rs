@@ -1243,11 +1243,8 @@ use std::sync::{
 impl crate::player::PlayerUi {
     pub fn update_bottom_player(self: &Rc<Self>) {
         let player = self.selected_playback().as_deref().cloned();
-        let mut presentation = NowPlayingPresentation::new(player.as_ref());
-        if player.is_none() && self.controls.restoring.get() {
-            presentation.title.clear();
-            presentation.artist.clear();
-        }
+        let presentation =
+            NowPlayingPresentation::new(player.as_ref(), self.controls.restoring.get());
         self.update_bottom_player_view(player.as_ref(), Some(&presentation));
     }
 

@@ -104,7 +104,7 @@ impl Shell {
             let Some(period) = period else {
                 return;
             };
-            shell.open_activity(Some(period));
+            shell.open_activity(Some(period), Some(months));
             shell
                 .settings
                 .update_app_settings("automatic activity overview", |settings| {
@@ -115,7 +115,13 @@ impl Shell {
         });
     }
 
-    pub(crate) fn open_activity(self: &Rc<Self>, requested: Option<CalendarActivityPeriod>) {
+    /// Opens the overview on `requested`. At startup it comes with the months already read and
+    /// stays hidden over Home until its report and background are ready, so it shows whole.
+    pub(crate) fn open_activity(
+        self: &Rc<Self>,
+        requested: Option<CalendarActivityPeriod>,
+        startup_months: Option<Vec<String>>,
+    ) {
         self.close_activity();
         self.player_ui.close_fullscreen_player();
         let view = ActivityView::new(self);
@@ -127,13 +133,22 @@ impl Shell {
             .app_content_overlay
             .set_clip_overlay(&view.root, true);
         self.activity.replace(Some(Rc::clone(&view)));
-        view.root.child_focus(gtk::DirectionType::TabForward);
-        view.load_periods(requested);
+        match startup_months {
+            Some(months) => {
+                view.root.set_visible(false);
+                view.apply_months(months, requested);
+            }
+            None => {
+                view.root.child_focus(gtk::DirectionType::TabForward);
+                view.load_periods(requested);
+            }
+        }
     }
 
     pub(crate) fn close_activity(&self) -> bool {
         let view = self.activity.borrow_mut().take();
         if let Some(view) = view {
+            self.products.playback.stop_preview();
             self.chrome.app_content_overlay.remove_overlay(&view.root);
             true
         } else {
@@ -531,48 +546,63 @@ impl ActivityView {
             let Some(view) = weak.upgrade() else {
                 return;
             };
-            let months = match result {
-                Ok(months) => months,
+            match result {
+                Ok(months) => view.apply_months(months, requested),
                 Err(error) => {
                     tracing::warn!(%error, "Could not load Activity periods");
                     view.status.set_text(&view.error_text.text());
-                    return;
+                    view.reveal();
                 }
-            };
-            let now = glib::DateTime::now_local().expect("local clock");
-            let current = now.year() * 12 + now.month() - 1;
-            let first = months
-                .iter()
-                .filter_map(|month| parse_month(month))
-                .map(|(y, m)| y * 12 + i32::from(m) - 1)
-                .min()
-                .unwrap_or(current);
-            view.months.replace(
-                (first..=current)
-                    .rev()
-                    .map(|index| (index / 12, (index % 12 + 1) as u8))
-                    .collect(),
-            );
-            let default = CalendarActivityPeriod::Month {
-                year: now.year(),
-                month: now.month() as u8,
-            };
-            let last = default.previous();
-            let selected = requested.unwrap_or_else(|| {
-                if months.contains(&period_key(last)) {
-                    last
-                } else {
-                    default
-                }
-            });
-            view.changing_period.set(true);
-            view.period_kind.set_selected(u32::from(matches!(
-                selected,
-                CalendarActivityPeriod::Year(_)
-            )));
-            view.changing_period.set(false);
-            view.set_periods(Some(selected), true);
+            }
         });
+    }
+
+    fn apply_months(
+        self: &Rc<Self>,
+        months: Vec<String>,
+        requested: Option<CalendarActivityPeriod>,
+    ) {
+        let now = glib::DateTime::now_local().expect("local clock");
+        let current = now.year() * 12 + now.month() - 1;
+        let first = months
+            .iter()
+            .filter_map(|month| parse_month(month))
+            .map(|(y, m)| y * 12 + i32::from(m) - 1)
+            .min()
+            .unwrap_or(current);
+        self.months.replace(
+            (first..=current)
+                .rev()
+                .map(|index| (index / 12, (index % 12 + 1) as u8))
+                .collect(),
+        );
+        let default = CalendarActivityPeriod::Month {
+            year: now.year(),
+            month: now.month() as u8,
+        };
+        let last = default.previous();
+        let selected = requested.unwrap_or_else(|| {
+            if months.contains(&period_key(last)) {
+                last
+            } else {
+                default
+            }
+        });
+        self.changing_period.set(true);
+        self.period_kind.set_selected(u32::from(matches!(
+            selected,
+            CalendarActivityPeriod::Year(_)
+        )));
+        self.changing_period.set(false);
+        self.set_periods(Some(selected), true);
+    }
+
+    /// Shows a view that startup kept hidden while it loaded.
+    fn reveal(&self) {
+        if !self.root.is_visible() {
+            self.root.set_visible(true);
+            self.root.child_focus(gtk::DirectionType::TabForward);
+        }
     }
 
     fn set_periods(self: &Rc<Self>, selected: Option<CalendarActivityPeriod>, autoplay: bool) {
@@ -664,7 +694,10 @@ impl ActivityView {
             }
             match result {
                 Ok(data) => {
-                    let top = data.tracks.first().map(PlayTarget::of_track);
+                    let top = data
+                        .tracks
+                        .first()
+                        .map(|row| (row.track_key, row.media_uri.clone()));
                     view.transition.skip();
                     let animate = view.report.is_visible() && view.report.is_mapped();
                     if animate {
@@ -705,10 +738,13 @@ impl ActivityView {
                                     view.background_texture.replace(texture);
                                     view.refresh_background();
                                 }
+                                view.reveal();
                             });
                         if let Some(previous) = view.background_task.replace(Some(task)) {
                             previous.abort();
                         }
+                    } else {
+                        view.reveal();
                     }
                     view.apply_data();
                     if animate {
@@ -724,14 +760,9 @@ impl ActivityView {
                             .application
                             .activity_overview
                             .autoplay_first_track
-                        && let Some(top) = top
+                        && let Some((track, media_uri)) = top
                     {
-                        crate::menus::media_menus::play_target(
-                            &shell.products,
-                            &top,
-                            rufin_core::playback::QueuePlacement::Now,
-                            false,
-                        );
+                        shell.products.playback.preview(track, media_uri);
                     }
                 }
                 Err(error) => {
@@ -739,6 +770,7 @@ impl ActivityView {
                     view.status.set_text(&view.error_text.text());
                     view.status.set_visible(true);
                     view.report.set_visible(false);
+                    view.reveal();
                 }
             }
         });

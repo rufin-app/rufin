@@ -9,6 +9,7 @@ pub use equalizer::{
 mod connect;
 mod continuation;
 mod plex;
+mod preview;
 mod queue;
 mod room;
 mod sleep_timer;
@@ -99,6 +100,8 @@ pub struct PlaybackOwner {
     sought_cover: Mutex<Option<(String, String)>>,
     /// The run whose station's song feed is followed, and the task that follows it.
     station_feed: Mutex<Option<(playback::RunId, tokio::task::AbortHandle)>>,
+    /// The Listening overview's background track.
+    preview: Mutex<preview::Preview>,
 }
 
 enum PlaybackStoreWork {
@@ -381,6 +384,7 @@ impl PlaybackOwner {
             heard: Mutex::default(),
             sought_cover: Mutex::default(),
             station_feed: Mutex::default(),
+            preview: Mutex::default(),
         });
         let weak = Arc::downgrade(&owner);
         // The queue restores after the Catalog loaded, so the first full pass has nothing to
@@ -528,6 +532,9 @@ impl PlaybackOwner {
     }
 
     fn publish(&self, projection: PlaybackProjection, current_media_changed: bool) {
+        if projection.view.transport.effective_state() == playback::TransportStatus::Playing {
+            self.stop_preview();
+        }
         if current_media_changed {
             self.publish_current_media(projection.view.transport.current.clone().map(Arc::new));
         }
@@ -706,13 +713,18 @@ impl PlaybackOwner {
         }
     }
 
-    fn resolve_stream(
+    /// A library track's stream as its source gives it for `request`, and what plays it.
+    fn track_stream(
         &self,
-        playback: WeakPlayback,
-        run: RunId,
-        occurrence: Arc<playback::QueueRow>,
+        track: library::TrackKey,
         mut request: StreamRequest,
-    ) -> tokio::task::JoinHandle<()> {
+    ) -> impl Future<
+        Output = Result<
+            (audio_processing::ResolvedStream, Arc<library::Playable>),
+            playback::BackendFailure,
+        >,
+    > + Send
+    + 'static {
         let catalog = Arc::clone(&self.catalog);
         let source_owner = Arc::clone(&self.source);
         let local = self.settings.local_configuration();
@@ -720,6 +732,40 @@ impl PlaybackOwner {
         // With the stream cache on, a stream is kept whole while it plays.
         let buffer =
             stream_buffer_directory().filter(|_| self.settings.load().ui.stream_cache_limit() > 0);
+        async move {
+            let playable = match catalog.playable(track).await {
+                Ok(Some(playable)) => Arc::new(playable),
+                Ok(None) => {
+                    let kind = playback::FailureKind::UnavailableMedia;
+                    return Err(playback::BackendFailure::with_kind(kind, kind.summary()));
+                }
+                Err(error) => return Err(playback::BackendFailure::new(error.to_string())),
+            };
+            let downloads = source_owner.downloads().clone();
+            let stream = prepare_stream(
+                &playable,
+                request,
+                local.as_ref(),
+                Some(&downloads),
+                move |source_id| async move {
+                    tokio::task::spawn_blocking(move || source_owner.client(&source_id))
+                        .await
+                        .map_err(string_error)?
+                },
+            )
+            .await?;
+            Ok((stream.with_download_buffer(buffer), playable))
+        }
+    }
+
+    fn resolve_stream(
+        &self,
+        playback: WeakPlayback,
+        run: RunId,
+        occurrence: Arc<playback::QueueRow>,
+        request: StreamRequest,
+    ) -> tokio::task::JoinHandle<()> {
+        let track = self.track_stream(occurrence.track.track_key, request);
         // A cast receiver shows the cover the cache holds.
         let cast_artwork = (!self.playback_output().is_local()).then(|| {
             (
@@ -754,35 +800,7 @@ impl PlaybackOwner {
                 });
                 return;
             }
-            let playable = match catalog.playable(occurrence.track.track_key).await {
-                Ok(Some(playable)) => Arc::new(playable),
-                Ok(None) => {
-                    let kind = playback::FailureKind::UnavailableMedia;
-                    let error = playback::BackendFailure::with_kind(kind, kind.summary());
-                    playback.post(move |player, sample| player.stream_failed(run, error, sample));
-                    return;
-                }
-                Err(error) => {
-                    let error = playback::BackendFailure::new(error.to_string());
-                    playback.post(move |player, sample| player.stream_failed(run, error, sample));
-                    return;
-                }
-            };
-            let downloads = source_owner.downloads().clone();
-            let result = prepare_stream(
-                &playable,
-                request,
-                local.as_ref(),
-                Some(&downloads),
-                move |source_id| async move {
-                    tokio::task::spawn_blocking(move || source_owner.client(&source_id))
-                        .await
-                        .map_err(string_error)?
-                },
-            )
-            .await
-            .map(|stream| {
-                let stream = stream.with_download_buffer(buffer);
+            let result = track.await.map(|(stream, playable)| {
                 let mut stream =
                     prepare_media_stream(stream, track_loudness(&playable), occurrence);
                 if let Some((artwork, policy)) = cast_artwork {

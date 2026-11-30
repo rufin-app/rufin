@@ -35,14 +35,16 @@ pub struct NowPlayingPresentation {
 }
 
 impl NowPlayingPresentation {
-    pub fn new(player: Option<&PlaybackView>) -> Self {
+    /// What now playing shows; while the last session is `restoring` nothing says it is empty.
+    pub fn new(player: Option<&PlaybackView>, restoring: bool) -> Self {
         let current = player.and_then(|player| player.transport.current.as_ref());
+        let empty = |text: &str| if restoring { String::new() } else { tr(text) };
         let title = current
             .map(|entry| entry.row.track.metadata.title.clone())
-            .unwrap_or_else(|| tr("Nothing playing"));
+            .unwrap_or_else(|| empty("Nothing playing"));
         let artist = current
             .map(|entry| entry.row.track.metadata.artist.clone())
-            .unwrap_or_else(|| tr("Queue a track to begin"));
+            .unwrap_or_else(|| empty("Queue a track to begin"));
         let album = current
             .map(|entry| entry.row.track.metadata.album.clone())
             .unwrap_or_default();

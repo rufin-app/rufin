@@ -110,7 +110,10 @@ pub(crate) fn install_product_event_receivers(shell: &Rc<Shell>, receivers: Prod
                 event_shell.player_ui.update_bottom_player();
                 event_shell
                     .player_ui
-                    .update_fullscreen_player_with(&NowPlayingPresentation::new(None));
+                    .update_fullscreen_player_with(&NowPlayingPresentation::new(
+                        None,
+                        event_shell.player_ui.controls.restoring.get(),
+                    ));
                 event_shell.player_ui.sync_visualizer_state();
                 event_shell.player_ui.cancel_scheduled_lyrics_highlight();
                 event_shell.player_ui.render_lyrics_panel();
@@ -545,7 +548,7 @@ fn finish_playback_projection(
     let fullscreen_refresh = fullscreen_playback_refresh(previous_player.as_ref(), &next_player);
     let static_playback_changed = matches!(fullscreen_refresh, FullscreenPlaybackRefresh::Static);
     let now_playing =
-        static_playback_changed.then(|| NowPlayingPresentation::new(Some(&next_player)));
+        static_playback_changed.then(|| NowPlayingPresentation::new(Some(&next_player), false));
     let position_only =
         bottom_player_can_update_position_only(previous_player.as_ref(), &next_player);
     let media_controls_static_changed =

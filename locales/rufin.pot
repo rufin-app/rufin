@@ -1374,16 +1374,16 @@ msgstr ""
 msgid "Date"
 msgstr ""
 
-msgid "Days after month ends"
+msgid "Days after"
 msgstr ""
 
-msgid "Days after year ends"
+msgid "Days before and after the month ends"
 msgstr ""
 
-msgid "Days before month ends"
+msgid "Days before and after the year ends"
 msgstr ""
 
-msgid "Days before year ends"
+msgid "Days before"
 msgstr ""
 
 msgid "Debug logging"
@@ -3180,6 +3180,9 @@ msgstr ""
 msgid "Open automatically"
 msgstr ""
 
+msgid "Open between"
+msgstr ""
+
 msgid "Open custom themes folder"
 msgstr ""
 
@@ -3578,9 +3581,6 @@ msgid "Purple"
 msgstr ""
 
 msgid "Q"
-msgstr ""
-
-msgid "Queue a track to begin"
 msgstr ""
 
 msgid "Queue tracks to show"

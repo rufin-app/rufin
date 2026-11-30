@@ -68,25 +68,6 @@ class RufinConnection(application: Application) : AndroidViewModel(application) 
     private val feed = MutableSharedFlow<Changed>(extraBufferCapacity = 64)
     /** Committed library changes; each page asks its query whether one touches it. */
     internal val changes = feed.asSharedFlow()
-    internal var overviewExportName by mutableStateOf<String?>(null)
-        private set
-    private var overviewExportBytes: ByteArray? = null
-    internal fun prepareOverviewExport(bytes: ByteArray, name: String) {
-        overviewExportBytes = bytes
-        overviewExportName = name
-    }
-    internal fun overviewExportLaunched() { overviewExportName = null }
-    internal fun saveOverview(uri: Uri?) {
-        val bytes = overviewExportBytes
-        overviewExportBytes = null
-        if (uri == null || bytes == null) return
-        runAction {
-            withContext(Dispatchers.IO) {
-                getApplication<Application>().contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
-                    ?: error(translate("This isn't available"))
-            }
-        }
-    }
     internal val browse: BrowseConnection
     internal val more: MoreConnection
     internal val connect: ConnectConnection

@@ -20,9 +20,6 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.media3.common.util.UnstableApi
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.repeatOnLifecycle
-import kotlinx.coroutines.flow.filterNotNull
 import app.rufin.rufin.diagnostics.FrameDiagnostics
 
 @androidx.annotation.OptIn(UnstableApi::class)
@@ -52,9 +49,6 @@ class RufinActivity : ComponentActivity() {
     }
     private val saveDiagnosticLog = registerForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
         if (uri != null) connection.saveDiagnosticLog(uri)
-    }
-    private val saveOverview = registerForActivityResult(ActivityResultContracts.CreateDocument("image/png")) { uri ->
-        connection.saveOverview(uri)
     }
 
     /** A room's invite link opened the app: the Rooms sheet offers to join it. */
@@ -87,14 +81,6 @@ class RufinActivity : ComponentActivity() {
                 val diagnostics = if (measureFrames)
                     FrameDiagnostics(window, (1_000_000_000.0 / androidx.core.content.ContextCompat.getDisplayOrDefault(this@RufinActivity).refreshRate).toLong()) else null
                 onDispose { diagnostics?.close() }
-            }
-            LaunchedEffect(connection) {
-                lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                    snapshotFlow { connection.overviewExportName }.filterNotNull().collect { name ->
-                        saveOverview.launch(name)
-                        connection.overviewExportLaunched()
-                    }
-                }
             }
             val preferences = remember { PreferencesConnection(connection, this@RufinActivity) }
             LaunchedEffect(preferences) {

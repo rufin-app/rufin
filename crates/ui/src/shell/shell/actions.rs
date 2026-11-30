@@ -32,7 +32,7 @@ pub(crate) fn install_window_actions(shell: &Rc<Shell>) {
     let overview_accels = &["<Control><Alt>o"][..];
     add_window_action(shell, "listening-overview", overview_accels, {
         let shell = Rc::clone(shell);
-        move || shell.open_activity(None)
+        move || shell.open_activity(None, None)
     });
     install_source_menu_actions(shell);
     add_window_action(shell, "import-playlist", &[], {

@@ -48,13 +48,19 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import app.rufin.rufin.core.*
-import app.rufin.rufin.sources.hasDocumentPicker
 import app.rufin.rufin.shared.rufin_core.ActivityOverviewSettings
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 internal fun ListeningOverviewPage(model: RufinConnection, more: MoreConnection, player: PlayerConnection) {
     val report = more.report
+    // The top track plays in the background while the page shows, outside the queue.
+    val playback = player.playbackOwner
+    LaunchedEffect(more.preview, playback) {
+        if (playback != null) more.takePreview()?.let { playback.preview(it.trackKey, it.mediaUri) }
+    }
+    // It has no notification of its own, so it ends with the page or when the app leaves the screen.
+    androidx.lifecycle.compose.LifecycleStartEffect(playback) { onStopOrDispose { playback?.stopPreview() } }
     var periods by remember { mutableStateOf(false) }
     var customize by remember { mutableStateOf(false) }
     val colors = MaterialTheme.colorScheme
@@ -85,13 +91,14 @@ internal fun ListeningOverviewPage(model: RufinConnection, more: MoreConnection,
                         }
                     }
                     ToolButton("rufin-sliders-2-symbolic", "Customize display") { customize = true }
-                    if (androidx.compose.ui.platform.LocalContext.current.hasDocumentPicker()) Box(contentAlignment = Alignment.Center) {
-                        ToolButton("rufin-image-x-generic-symbolic", "Export PNG",
-                            more.reportPeriod == more.selectedPeriod && more.reportError == null && !more.reportLoading && !more.exporting) {
-                            more.exportOverview(colors.surface.luminance() < .5f, colors.onSurface.toArgb(),
+                    val context = androidx.compose.ui.platform.LocalContext.current
+                    Box(contentAlignment = Alignment.Center) {
+                        ToolButton("rufin-share-symbolic", "Share",
+                            more.reportPeriod == more.selectedPeriod && more.reportError == null && !more.reportLoading && !more.sharing) {
+                            more.shareOverview(context, colors.surface.luminance() < .5f, colors.onSurface.toArgb(),
                                 colors.surface.toArgb(), colors.primary.toArgb())
                         }
-                        if (more.exporting) CircularProgressIndicator(Modifier.size(40.dp), strokeWidth = 2.dp)
+                        if (more.sharing) CircularProgressIndicator(Modifier.size(40.dp), strokeWidth = 2.dp)
                     }
                 }
                 SegmentedPill(listOf(false, true), more.yearly, more::chooseYearly,

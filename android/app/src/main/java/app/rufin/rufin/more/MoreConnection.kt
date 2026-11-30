@@ -31,7 +31,7 @@ internal class MoreConnection(private val connection: RufinConnection, scope: Co
         private set
     var releaseCheck by mutableStateOf(ReleaseCheck.Idle)
         private set
-    var exporting by mutableStateOf(false)
+    var sharing by mutableStateOf(false)
         private set
     var reportError by mutableStateOf<String?>(null)
         private set
@@ -53,12 +53,19 @@ internal class MoreConnection(private val connection: RufinConnection, scope: Co
         private set
     var overviewVisible by mutableStateOf(false)
     var selectedPeriod by mutableStateOf(currentMonth)
+    /** The overview startup loaded, ready to be shown whole. */
     var startupPeriod by mutableStateOf<OverviewPeriod?>(null)
         private set
+    /** Startup loads the report before the page opens, so it shows the overview whole. */
+    private var startupLoading by mutableStateOf(false)
     private var reportRevision by mutableIntStateOf(0)
     private var initializedPeriods = false
     private var overviewPrepared by mutableStateOf(false)
     private var autoplayPending = false
+    /** The top track the page plays in the background once it shows. */
+    var preview by mutableStateOf<app.rufin.rufin.shared.library.TrackRow?>(null)
+        private set
+    fun takePreview() = preview.also { preview = null }
     private val preferenceEdits = Mutex()
 
     init {
@@ -66,6 +73,7 @@ internal class MoreConnection(private val connection: RufinConnection, scope: Co
             snapshotFlow { connection.ready to connection.service }.collectLatest { (ready, service) ->
                 bridge = null
                 startupPeriod = null
+                startupLoading = false
                 if (!ready || service == null) return@collectLatest
                 val runtime = service.runtime.value?.getOrNull() ?: return@collectLatest
                 val owner = runtime.more()
@@ -78,11 +86,11 @@ internal class MoreConnection(private val connection: RufinConnection, scope: Co
                 try {
                     releaseCheck = ReleaseCheck.Idle
                     bridge = owner
-                    startupPeriod = when (val period = owner.startupActivityPeriod()) {
+                    when (val period = owner.startupActivityPeriod()) {
                         is CalendarActivityPeriod.Month -> OverviewPeriod(period.year, period.month.toInt())
                         is CalendarActivityPeriod.Year -> OverviewPeriod(period.v1, null)
                         else -> null
-                    }
+                    }?.let(::loadStartupOverview)
                     releaseOwner.check()
                     while (currentCoroutineContext().isActive) {
                         val next = withContext(Dispatchers.Default) { changes.next() }
@@ -106,7 +114,7 @@ internal class MoreConnection(private val connection: RufinConnection, scope: Co
             }
         }
         scope.launch {
-            snapshotFlow { Triple(bridge, selectedPeriod, reportRevision) to (overviewVisible && overviewPrepared) }.collectLatest { (request, visible) ->
+            snapshotFlow { Triple(bridge, selectedPeriod, reportRevision) to ((overviewVisible || startupLoading) && overviewPrepared) }.collectLatest { (request, visible) ->
                 val (owner, period) = request
                 if (owner == null || !visible) return@collectLatest
                 val autoplay = autoplayPending
@@ -118,7 +126,7 @@ internal class MoreConnection(private val connection: RufinConnection, scope: Co
                     report = loaded
                     reportPeriod = period
                     if (autoplay && preferences?.autoplayFirstTrack != false) {
-                        loaded.tracks.firstOrNull()?.let { connection.openOverview(it.mediaUri, it.title, "track", period.key) }
+                        preview = loaded.tracks.firstOrNull()
                     }
                 }
                 catch (cancelled: CancellationException) { throw cancelled }
@@ -127,6 +135,7 @@ internal class MoreConnection(private val connection: RufinConnection, scope: Co
                     connection.runAction { throw error }
                 }
                 finally { reportLoading = false }
+                if (startupLoading) startupPeriod = period
             }
         }
     }
@@ -163,13 +172,18 @@ internal class MoreConnection(private val connection: RufinConnection, scope: Co
         }
     }
 
-    fun openStartupOverview() {
-        val period = startupPeriod ?: return
-        startupPeriod = null
+    private fun loadStartupOverview(period: OverviewPeriod) {
         selectedPeriod = period
         yearly = period.month == null
         initializedPeriods = true
+        startupLoading = true
+        prepareOverview()
         connection.runAction { withContext(Dispatchers.IO) { settingsOwner?.markActivityOpened(period.native) } }
+    }
+
+    /** The page opened: it shows the report startup loaded, or loads one. */
+    fun showOverview() {
+        if (startupLoading) { startupLoading = false; startupPeriod = null } else prepareOverview()
     }
 
     fun retryOverview() { if (overviewPrepared) reportRevision++ else prepareOverview(autoplay = false) }
@@ -194,17 +208,19 @@ internal class MoreConnection(private val connection: RufinConnection, scope: Co
             catch (error: Exception) { releaseCheck = ReleaseCheck.Error; throw error }
         }
     }
-    fun exportOverview(dark: Boolean, foreground: Int, background: Int, accent: Int) {
-        if (exporting || reportLoading || reportError != null || reportPeriod != selectedPeriod) return
+    fun shareOverview(context: android.content.Context, dark: Boolean, foreground: Int, background: Int, accent: Int) {
+        if (sharing || reportLoading || reportError != null || reportPeriod != selectedPeriod) return
         val owner = bridge ?: return
         val period = selectedPeriod
-        exporting = true
+        sharing = true
         connection.runAction {
             try {
-                val png = owner.exportOverviewPng(period.year, period.month?.toUByte(), dark,
-                    foreground.toUInt(), background.toUInt(), accent.toUInt())
-                connection.prepareOverviewExport(png, "rufin-${period.key}.png")
-            } finally { exporting = false }
+                val png = withContext(Dispatchers.Default) {
+                    owner.exportOverviewPng(period.year, period.month?.toUByte(), dark,
+                        foreground.toUInt(), background.toUInt(), accent.toUInt())
+                }
+                app.rufin.rufin.player.sharePng(context, "rufin-${period.key}.png") { it.write(png) }
+            } finally { sharing = false }
         }
     }
 }

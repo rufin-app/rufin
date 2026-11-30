@@ -1101,7 +1101,7 @@ pub fn connect_fullscreen_player_controls(shell: &Rc<crate::player::PlayerUi>) {
         .connect_clicked(move |_| {
             if let Some(shell) = weak.upgrade() {
                 let presentation =
-                    NowPlayingPresentation::new(shell.selected_playback().as_deref());
+                    NowPlayingPresentation::new(shell.selected_playback().as_deref(), false);
                 shell.present_full_artwork(presentation.artwork);
             }
         });
@@ -1432,7 +1432,8 @@ impl crate::player::PlayerUi {
         self.animate_fullscreen_player(true, None, animated);
         self.apply_fullscreen_display_settings();
         let player = self.selected_playback().as_deref().cloned();
-        let presentation = NowPlayingPresentation::new(player.as_ref());
+        let presentation =
+            NowPlayingPresentation::new(player.as_ref(), self.controls.restoring.get());
         self.apply_fullscreen_now_playing_text(&presentation);
         self.apply_fullscreen_mode();
         self.apply_fullscreen_now_playing_cover(&presentation);
@@ -2120,7 +2121,7 @@ mod playback_refresh_tests {
             fullscreen_playback_refresh(Some(&previous), &current_change),
             FullscreenPlaybackRefresh::Static
         );
-        let presentation = NowPlayingPresentation::new(Some(&current_change));
+        let presentation = NowPlayingPresentation::new(Some(&current_change), false);
         assert!(presentation.current);
         assert_eq!(presentation.title, "Next");
         assert_eq!(presentation.artist, "Artist");
@@ -2139,7 +2140,7 @@ mod playback_refresh_tests {
             bitstream: false,
         });
         assert_eq!(
-            NowPlayingPresentation::new(Some(&streaming)).meta,
+            NowPlayingPresentation::new(Some(&streaming), false).meta,
             ["2026", "MP3 · 128 kbps", "Streaming"]
         );
         assert_eq!(
@@ -2162,13 +2163,13 @@ mod playback_refresh_tests {
             bitstream: false,
         });
         assert_eq!(
-            NowPlayingPresentation::new(Some(&streaming)).meta,
+            NowPlayingPresentation::new(Some(&streaming), false).meta,
             ["2026", "OPUS", "Local"]
         );
         let current = streaming.transport.current.as_mut().unwrap();
         Arc::make_mut(&mut current.row).track.metadata.source_format = Some("ogg".into());
         assert_eq!(
-            NowPlayingPresentation::new(Some(&streaming)).meta,
+            NowPlayingPresentation::new(Some(&streaming), false).meta,
             ["2026", "OPUS", "Local"]
         );
         let current = streaming.transport.current.as_mut().unwrap();
@@ -2178,7 +2179,7 @@ mod playback_refresh_tests {
         metadata.audio_properties.sample_rate_hz = Some(48_000);
         current.stream.as_mut().unwrap().format = Some("audio/ogg".into());
         assert_eq!(
-            NowPlayingPresentation::new(Some(&streaming)).meta,
+            NowPlayingPresentation::new(Some(&streaming), false).meta,
             ["2026", "OPUS · 48 kHz", "Local"]
         );
     }

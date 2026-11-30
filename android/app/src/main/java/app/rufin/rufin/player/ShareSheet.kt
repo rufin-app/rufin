@@ -365,13 +365,18 @@ private fun ShareMark() {
 
 /** Saves the card as a PNG and opens Android's share sheet with it. */
 private suspend fun shareImage(context: Context, layer: GraphicsLayer, name: String) {
+    val image = layer.toImageBitmap().asAndroidBitmap().let {
+        // A hardware bitmap cannot be compressed; a plain copy can.
+        if (it.config != Bitmap.Config.ARGB_8888) it.copy(Bitmap.Config.ARGB_8888, false) else it
+    }
+    sharePng(context, name) { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
+}
+
+/** Writes a PNG named `name` and opens Android's share sheet with it. */
+internal suspend fun sharePng(context: Context, name: String, write: (java.io.OutputStream) -> Unit) {
     val uri = withContext(Dispatchers.IO) {
-        val image = layer.toImageBitmap().asAndroidBitmap().let {
-            // A hardware bitmap cannot be compressed; a plain copy can.
-            if (it.config != Bitmap.Config.ARGB_8888) it.copy(Bitmap.Config.ARGB_8888, false) else it
-        }
         val file = File(File(context.cacheDir, "shared").apply { mkdirs() }, name)
-        file.outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        file.outputStream().use(write)
         FileProvider.getUriForFile(context, "${context.packageName}.share", file)
     }
     // The clip carries the read grant to the chooser's preview as well as to the app picked.

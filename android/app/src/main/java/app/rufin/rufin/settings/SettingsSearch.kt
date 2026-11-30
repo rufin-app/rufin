@@ -108,8 +108,8 @@ internal fun settingsSearchItems(model: RufinConnection, preferences: Preference
         rows("Behavior", "Prefer distinct track covers", "Use sort tags", "Group albums by folder", "Split featured artists", "Show whole covers", "Allow permanently deleting tracks")
     }
     page(MoreDestination.OverviewSettings) {
-        rows("Monthly", "Open automatically", "Days before month ends", "Days after month ends")
-        rows("Yearly", "Open automatically", "Days before year ends", "Days after year ends")
+        rows("Monthly", "Open automatically", "Open between")
+        rows("Yearly", "Open automatically", "Open between")
     }
     page(MoreDestination.Customization, CustomizationTab.Layout) {
         rows("Grids", "Show a badge for favorited items", "Show star ratings")

@@ -330,10 +330,7 @@ internal fun LibraryScreen(model: RufinConnection, preferences: PreferencesConne
         closeDrawer()
     }
     LaunchedEffect(model.more.startupPeriod) {
-        if (model.more.startupPeriod != null) {
-            model.more.openStartupOverview()
-            openMore(MoreDestination.Overview)
-        }
+        if (model.more.startupPeriod != null) openMore(MoreDestination.Overview)
     }
     val routeState = rememberSaveableStateHolder()
     val detailState = rememberSaveableStateHolder()

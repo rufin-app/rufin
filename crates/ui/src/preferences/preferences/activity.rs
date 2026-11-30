@@ -17,8 +17,7 @@ pub(super) fn wrap_general(
         monthly_enabled: adw::SwitchRow, yearly_enabled: adw::SwitchRow,
         monthly_before: gtk::SpinButton, monthly_after: gtk::SpinButton,
         yearly_before: gtk::SpinButton, yearly_after: gtk::SpinButton,
-        monthly_before_row: adw::ActionRow, monthly_after_row: adw::ActionRow,
-        yearly_before_row: adw::ActionRow, yearly_after_row: adw::ActionRow,
+        monthly_between_row: adw::ActionRow, yearly_between_row: adw::ActionRow,
     });
     root.set_child(Some(general));
     controls.set_navigation(&navigation);
@@ -41,32 +40,28 @@ pub(super) fn wrap_general(
         .application
         .activity_overview
         .clone();
-    for (toggle, rows, field) in [
+    for (toggle, between, field) in [
         (
             &monthly_enabled,
-            [&monthly_before_row, &monthly_after_row],
+            &monthly_between_row,
             (|s: &mut ActivityOverviewSettings| &mut s.monthly_enabled)
                 as fn(&mut ActivityOverviewSettings) -> &mut bool,
         ),
         (
             &yearly_enabled,
-            [&yearly_before_row, &yearly_after_row],
+            &yearly_between_row,
             (|s: &mut ActivityOverviewSettings| &mut s.yearly_enabled)
                 as fn(&mut ActivityOverviewSettings) -> &mut bool,
         ),
     ] {
         let active = *field(&mut settings);
         toggle.set_active(active);
-        for row in rows {
-            row.set_sensitive(active);
-        }
-        let rows = rows.map(|row| row.downgrade());
+        between.set_sensitive(active);
+        let between = between.downgrade();
         let weak = Rc::downgrade(shell);
         toggle.connect_active_notify(move |row| {
-            for target in &rows {
-                if let Some(target) = target.upgrade() {
-                    target.set_sensitive(row.is_active());
-                }
+            if let Some(between) = between.upgrade() {
+                between.set_sensitive(row.is_active());
             }
             if let Some(shell) = weak.upgrade() {
                 shell

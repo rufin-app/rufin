@@ -138,7 +138,7 @@ internal fun MoreContent(model: RufinConnection, preferences: PreferencesConnect
     val destinations = rememberSaveableStateHolder()
     LaunchedEffect(destination, more.bridge) {
         more.overviewVisible = destination == MoreDestination.Overview
-        if (more.overviewVisible && more.bridge != null) more.prepareOverview()
+        if (more.overviewVisible && more.bridge != null) more.showOverview()
     }
     DisposableEffect(more) { onDispose { more.overviewVisible = false } }
     // Settings' list: its pages, or what Search found in them. Beside a page it marks the one that is open.
