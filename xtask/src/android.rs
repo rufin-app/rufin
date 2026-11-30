@@ -796,7 +796,8 @@ fn copy_tree(source: &Path, destination: &Path) -> Result<()> {
 }
 
 /// Installs the Devel debug build on the connected device, or on the running emulator when asked:
-/// an emulator that happens to be up never takes the device's build.
+/// an emulator that happens to be up never takes the device's build. A device installs for its
+/// main user alone; an emulator for the user in front of it, the driver on Android Automotive.
 fn install(root: &Path, emulator: bool) -> Result<()> {
     let devices = command_stdout("adb", ["devices"])?;
     let online = devices
@@ -835,7 +836,14 @@ fn install(root: &Path, emulator: bool) -> Result<()> {
         .join(format!("Rufin.Devel-{abi}.apk"));
     execute(
         Command::new("adb")
-            .args(["-s", serial, "install", "--user", "0", "-r"])
+            .args([
+                "-s",
+                serial,
+                "install",
+                "--user",
+                if emulator { "current" } else { "0" },
+                "-r",
+            ])
             .arg(apk),
     )
 }

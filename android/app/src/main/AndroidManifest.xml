@@ -29,6 +29,11 @@
             android:exported="false" android:grantUriPermissions="true">
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/shared_files" />
         </provider>
+        <!-- The covers the media controls and the media browsers, such as Android Auto, show. -->
+        <provider android:name=".player.ArtworkProvider" android:authorities="${applicationId}.artwork"
+            android:exported="true" />
+        <!-- Android Auto lists the library RufinService browses. -->
+        <meta-data android:name="com.google.android.gms.car.application" android:resource="@xml/automotive_app_desc" />
         <!-- One instance: an invite link opened while the app runs comes to it, not to a second one. -->
         <activity android:name=".RufinActivity" android:exported="false" android:launchMode="singleTask"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode|density" />
@@ -74,13 +79,20 @@
                 <data android:path="/room/" />
             </intent-filter>
         </activity-alias>
+        <!-- A spoken "play … on Rufin" plays what a search for it finds first. -->
+        <activity-alias android:name=".PlayFromSearchActivity" android:targetActivity=".RufinActivity" android:exported="true">
+            <intent-filter>
+                <action android:name="android.media.action.MEDIA_PLAY_FROM_SEARCH" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity-alias>
         <activity android:name=".StorageRestartActivity" android:exported="false"
             android:process=":restart" android:excludeFromRecents="true"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
         <service android:name=".RufinService" android:exported="true"
             android:foregroundServiceType="mediaPlayback">
             <intent-filter>
-                <action android:name="androidx.media3.session.MediaSessionService" />
+                <action android:name="androidx.media3.session.MediaLibraryService" />
                 <action android:name="android.media.browse.MediaBrowserService" />
             </intent-filter>
         </service>

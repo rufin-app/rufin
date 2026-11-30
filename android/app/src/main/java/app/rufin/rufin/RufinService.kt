@@ -6,6 +6,8 @@ import app.rufin.rufin.platform.AndroidLibraryObserver
 import app.rufin.rufin.player.AndroidOutputRoutes
 import app.rufin.rufin.platform.AndroidPermissions
 import app.rufin.rufin.player.RufinPlayer
+import app.rufin.rufin.player.ArtworkProvider
+import app.rufin.rufin.player.MediaLibraryTree
 
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -30,16 +32,21 @@ import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
+import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.CommandButton
+import androidx.media3.session.LibraryResult
+import androidx.media3.session.MediaLibraryService
+import androidx.media3.session.MediaLibraryService.LibraryParams
+import androidx.media3.session.MediaLibraryService.MediaLibrarySession
 import androidx.media3.session.MediaSession
 import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionResult
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
-import androidx.media3.session.MediaSessionService
+import com.google.common.util.concurrent.SettableFuture
 import androidx.media3.session.MediaStyleNotificationHelper
 import app.rufin.rufin.core.AndroidPlaybackUpdate
 import app.rufin.rufin.core.translate
@@ -68,7 +75,7 @@ import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.channels.awaitClose
 
 @UnstableApi
-class RufinService : MediaSessionService() {
+class RufinService : MediaLibraryService() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var runtimeJob: Job? = null
     private val mutableRuntime = MutableStateFlow<Result<AndroidRuntime>?>(null)
@@ -84,7 +91,9 @@ class RufinService : MediaSessionService() {
     internal fun positionNow(): ULong = nativePlayer.positionNow()
     lateinit var outputs: AndroidOutputRoutes
         private set
-    private lateinit var session: MediaSession
+    private lateinit var session: MediaLibrarySession
+    /** What media browsers list and play; there once the runtime started. */
+    private var tree: MediaLibraryTree? = null
     private lateinit var audioFocus: AndroidAudioFocus
     private lateinit var wakeLock: PowerManager.WakeLock
     private var multicastLock: WifiManager.MulticastLock? = null
@@ -115,11 +124,43 @@ class RufinService : MediaSessionService() {
         }).setDisplayName(translate("Repeat")).setSessionCommand(repeatCommand).build(),
         CommandButton.Builder(CommandButton.ICON_UNDEFINED).setCustomIconResId(R.drawable.rufin_auto_dj_symbolic)
             .setDisplayName(translate("Auto DJ")).setSessionCommand(autoDjCommand).build()) }
-    private val sessionCallback = object : MediaSession.Callback {
+    private val sessionCallback = object : MediaLibrarySession.Callback {
         override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo): MediaSession.ConnectionResult =
             MediaSession.ConnectionResult.AcceptedResultBuilder(session).setAvailableSessionCommands(
-                MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon().add(favoriteCommand).add(shuffleCommand)
+                MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS.buildUpon().add(favoriteCommand).add(shuffleCommand)
                     .add(repeatCommand).add(autoDjCommand).build()).build()
+        override fun onGetLibraryRoot(session: MediaLibrarySession, browser: MediaSession.ControllerInfo,
+            params: LibraryParams?): ListenableFuture<LibraryResult<MediaItem>> =
+            Futures.immediateFuture(LibraryResult.ofItem(MediaLibraryTree.root(params), params))
+        override fun onGetChildren(session: MediaLibrarySession, browser: MediaSession.ControllerInfo, parentId: String,
+            page: Int, pageSize: Int, params: LibraryParams?) = future { tree().children(parentId, page, pageSize) }
+        override fun onSearch(session: MediaLibrarySession, browser: MediaSession.ControllerInfo, query: String,
+            params: LibraryParams?) = future {
+            val found = tree().search(query, again = true)
+            session.notifySearchResultChanged(browser, query, found.size, params)
+            LibraryResult.ofVoid()
+        }
+        override fun onGetSearchResult(session: MediaLibrarySession, browser: MediaSession.ControllerInfo, query: String,
+            page: Int, pageSize: Int, params: LibraryParams?) = future {
+            val found = tree().search(query)
+            LibraryResult.ofItemList(found.drop(page * pageSize).take(pageSize), params)
+        }
+        // A browser's item plays as its row's tap does, before the player takes it; a queue item plays its place there.
+        override fun onSetMediaItems(session: MediaSession, controller: MediaSession.ControllerInfo,
+            mediaItems: MutableList<MediaItem>, startIndex: Int, startPositionMs: Long) = future {
+            val item = mediaItems.firstOrNull()
+            if (item != null && !item.mediaId.startsWith(RufinPlayer.QUEUE)) {
+                val tree = tree()
+                playRequest { check(tree.play(item.mediaId, item.requestMetadata.searchQuery?.toString())) { translate("Nothing to play here") } }
+            }
+            MediaSession.MediaItemsWithStartPosition(mediaItems, startIndex, startPositionMs)
+        }
+        // A browser's resume plays the current track where it stopped.
+        override fun onPlaybackResumption(session: MediaSession, controller: MediaSession.ControllerInfo, isForPlayback: Boolean) = future {
+            tree()
+            MediaSession.MediaItemsWithStartPosition(listOf(checkNotNull(recentItem()) { "Nothing to resume" }), 0,
+                nativePlayer.positionNow().toLong())
+        }
         override fun onCustomCommand(session: MediaSession, controller: MediaSession.ControllerInfo, command: SessionCommand,
             args: Bundle): ListenableFuture<SessionResult> {
             val state = playback.value
@@ -151,6 +192,7 @@ class RufinService : MediaSessionService() {
 
     override fun onCreate() {
         super.onCreate()
+        running = this
         nativePlayer = RufinPlayer(this)
         outputs = AndroidOutputRoutes(this)
         libraryObserver = AndroidLibraryObserver(this) { libraryChanges.trySend(Unit) }
@@ -164,8 +206,8 @@ class RufinService : MediaSessionService() {
             .setChannelId(CHANNEL_PLAYBACK)
             .setChannelName(R.string.app_name)
             .build().apply { setSmallIcon(R.drawable.rufin_cover_fallback_symbolic) })
-        session = MediaSession.Builder(this, nativePlayer).setSessionActivity(activityIntent)
-            .setCallback(sessionCallback).setMediaButtonPreferences(mediaButtons(null)).build()
+        session = MediaLibrarySession.Builder(this, nativePlayer, sessionCallback).setSessionActivity(activityIntent)
+            .setMediaButtonPreferences(mediaButtons(null)).build()
         addSession(session)
         audioFocus = AndroidAudioFocus(this, ::playingLocally,
             pause = { playbackOwner?.pauseHere() },
@@ -201,34 +243,17 @@ class RufinService : MediaSessionService() {
             }
             val started = checkNotNull(core)
             playbackOwner = started.playbackOwner()
+            tree = MediaLibraryTree(this@RufinService, started)
             mutableRuntime.value = Result.success(started)
             launch {
-                val artworkPlayer = started.player()
-                try {
-                    playback.map { state -> state?.let { nativePlayer.artworkIdentity } }
-                        .distinctUntilChanged().collectLatest { key ->
-                        val identity = key ?: return@collectLatest
-                        try {
-                            val artwork = withContext(Dispatchers.Default) {
-                                artworkPlayer.artwork(identity.toByteArray(), 512u)?.let { image ->
-                                    app.rufin.rufin.ui.playerArtwork(image).bitmap.let { bitmap ->
-                                        try {
-                                            java.io.ByteArrayOutputStream().use { output ->
-                                                bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, output)
-                                                output.toByteArray()
-                                            }
-                                        } finally { bitmap.recycle() }
-                                    }
-                                }
-                            }
-                            nativePlayer.updateArtwork(identity, artwork)
-                        } catch (cancelled: CancellationException) {
-                            throw cancelled
-                        } catch (_: Exception) {
-                            Log.w("Rufin", "Could not load media notification artwork")
-                        }
+                // The queue from the current track on, which the browsers list; read again as it changes.
+                playback.filterNotNull().map { it.queue.revision to it.queue.currentIndex }.distinctUntilChanged()
+                    .collectLatest { (_, position) ->
+                        if (position == null) return@collectLatest
+                        try { nativePlayer.updateQueue(transport().queuePage(position, QUEUE_WINDOW, "")) }
+                        catch (cancelled: CancellationException) { throw cancelled }
+                        catch (error: Exception) { Log.w("Rufin", "Could not read the queue", error) }
                     }
-                } finally { artworkPlayer.destroy() }
             }
             launch {
                 val network = started.subscribeNetwork()
@@ -266,18 +291,31 @@ class RufinService : MediaSessionService() {
             }
             launch {
                 // Each server checks its local address again on another network, and none answers
-                // with no network. While the network is metered, as mobile data is, rule downloads
-                // wait and streams take the quality chosen for it.
+                // with no network, nor while Android blocks this app's use of it, as it does for a
+                // moment after a car or a media button starts it in the background. While the
+                // network is metered, as mobile data is, rule downloads wait and streams take the
+                // quality chosen for it.
                 val source = started.source()
                 val downloads = started.downloads()
                 val connectivity = getSystemService(ConnectivityManager::class.java)
                 try {
                     callbackFlow {
                         val callback = object : ConnectivityManager.NetworkCallback() {
+                            var current: Network? = null
+                            var metered = true
+                            var blocked = false
+                            fun send() { trySend(current?.takeUnless { blocked } to metered) }
                             override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
-                                trySend(network to !capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED))
+                                current = network
+                                metered = !capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
+                                send()
                             }
-                            override fun onLost(network: Network) { trySend(null to true) }
+                            override fun onBlockedStatusChanged(network: Network, blocked: Boolean) {
+                                current = network
+                                this.blocked = blocked
+                                send()
+                            }
+                            override fun onLost(network: Network) { current = null; metered = true; send() }
                         }
                         connectivity.registerDefaultNetworkCallback(callback)
                         awaitClose { connectivity.unregisterNetworkCallback(callback) }
@@ -361,6 +399,8 @@ class RufinService : MediaSessionService() {
                 subscription.destroy()
                 playbackOwner?.destroy()
                 playbackOwner = null
+                tree?.close()
+                tree = null
             }
         } catch (cancelled: CancellationException) {
             throw cancelled
@@ -462,7 +502,37 @@ class RufinService : MediaSessionService() {
         return if (intent?.action == ACTION_BIND_RUNTIME) Connection() else mediaBinder
     }
 
-    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession = session
+    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession = session
+
+    /** Runs a browser's request on the main thread once the runtime started. */
+    private fun <T> future(block: suspend () -> T): ListenableFuture<T> = SettableFuture.create<T>().also { result ->
+        scope.launch {
+            try { result.set(block()) }
+            catch (cancelled: CancellationException) { result.cancel(false); throw cancelled }
+            catch (error: Exception) { result.setException(error) }
+        }
+    }
+
+    private suspend fun tree(): MediaLibraryTree {
+        runtime.filterNotNull().first().getOrThrow()
+        return checkNotNull(tree)
+    }
+
+    /** The address of the cover `binding` shows, for the session and the browsers. */
+    internal fun artworkUri(binding: ByteArray) = tree?.artwork(binding)
+
+    /** Whether a source is selected, which the browsers' pages list. */
+    internal suspend fun hasSelectedSource(): Boolean = withContext(Dispatchers.IO) {
+        val source = core().source()
+        val sources = source.subscribe()
+        try { sources.next().selectedSourceId != null } finally { sources.destroy(); source.destroy() }
+    }
+
+    /** The current track as a browser's item, which its resume plays; None with nothing in the queue. */
+    internal fun recentItem(): MediaItem? = playback.value?.queue?.currentIndex?.let { position ->
+        MediaItem.Builder().setMediaId("${RufinPlayer.QUEUE}$position").setMediaMetadata(
+            nativePlayer.mediaMetadata.buildUpon().setIsBrowsable(false).setIsPlayable(true).build()).build()
+    }
 
     override fun onTaskRemoved(rootIntent: Intent?) {
         // Resolving or buffering a track still needs the playback service after the screen closes.
@@ -597,6 +667,13 @@ class RufinService : MediaSessionService() {
     fun pause() { audioFocus.abandon(); transport().pause() }
     fun stop() { audioFocus.abandon(); transport().stop() }
     fun next() { preparePlayback(); transport().next() }
+    /** Plays what a search for `query` finds first, as a spoken request asks; an empty one plays on. */
+    suspend fun playFromSearch(query: String) {
+        if (query.isBlank()) return play()
+        val tree = tree()
+        playRequest { check(tree.play("", query)) { translate("Nothing to play here") } }
+    }
+    fun activateQueue(position: ULong) { preparePlayback(); transport().activate(position) }
     fun previous() = transport().previous()
     fun seekMillis(millis: ULong) = transport().seekMillis(millis)
     fun setVolume(volume: Double) { transport().setVolume(volume); transport().persistVolume(volume) }
@@ -604,6 +681,7 @@ class RufinService : MediaSessionService() {
     fun setRepeat(mode: QueueRepeatMode) = transport().setRepeat(mode)
 
     override fun onDestroy() {
+        running = null
         scope.cancel()
         unregisterReceiver(noisyReceiver)
         audioFocus.close()
@@ -619,6 +697,11 @@ class RufinService : MediaSessionService() {
 
     companion object {
         const val ACTION_BIND_RUNTIME = "app.rufin.rufin.BIND_RUNTIME"
+        /** The tracks from the current one on that the browsers' queue lists. */
+        private const val QUEUE_WINDOW = 50u
+        /** The service while it runs, which [ArtworkProvider] reads covers through. */
+        @Volatile internal var running: RufinService? = null
+            private set
         private const val CHANNEL_PLAYBACK = "playback"
         private const val NOTIFICATION_PLAYBACK = 1001
     }

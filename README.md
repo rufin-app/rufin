@@ -94,7 +94,7 @@ rufin --headless --listen
 ## 🖥️ Interface
 
 - **Desktop**: adaptive layout with extra mini player, fullscreen player with visualizer and lyrics, themes including custom ones, and an extensive keyboard shortcuts catalog.
-- **Android**: built with Jetpack Compose, is also reliable in multiple layouts beyond the regular vertical screen: landscape mode, foldables, tablets, and TVs. 
+- **Android**: built with Jetpack Compose, is also reliable in multiple layouts beyond the regular vertical screen: landscape mode, foldables, tablets, and TVs. Android Auto browses, searches and plays your library, with the queue.
 
 # Screenshots
 
@@ -235,6 +235,9 @@ You can also download `.dmg` files directly from
 
 Rufin for Android is installed and kept up to date with [Obtainium](https://obtainium.imranr.dev/). Open the badge on your
 phone, or add `https://github.com/rufin-app/rufin` in Obtainium yourself. Android 7.0 or newer is required.
+
+Android Auto lists apps from outside the Play Store once it allows them: in the Android Auto settings, tap **Version**
+ten times to turn on developer mode, then open **Developer settings** from the menu and check **Unknown sources**.
 
 ## Building locally
 

@@ -64,14 +64,22 @@ class RufinActivity : ComponentActivity() {
         connection.room.offer(link.toString())
     }
 
+    /** A spoken "play … on Rufin" opened the app. */
+    private fun playFromSearch(intent: Intent?) {
+        if (intent?.action != android.provider.MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH) return
+        val query = intent.getStringExtra(android.app.SearchManager.QUERY).orEmpty()
+        connection.runAction { connection.connectedService().playFromSearch(query) }
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         offerRoom(intent)
+        playFromSearch(intent)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (savedInstanceState == null) offerRoom(intent)
+        if (savedInstanceState == null) { offerRoom(intent); playFromSearch(intent) }
         val model = connection
         setContent {
             val measureFrames = BuildConfig.DEBUG || model.debugLogging
