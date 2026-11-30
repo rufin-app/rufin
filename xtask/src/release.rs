@@ -239,13 +239,7 @@ fn release_notes(base_tag: &str, version: &str, summary: &str, target: &str) -> 
         github_generated_release_notes(&repo_slug, base_tag, version, &target_commitish)?;
 
     release_notes_from_generated_body(
-        &repo_slug,
-        &repo_url,
-        base_tag,
-        version,
-        summary,
-        &generated,
-        |pr_number, pr_author| release_note_extra_authors_for_pr(&repo_slug, pr_number, pr_author),
+        &repo_slug, &repo_url, base_tag, version, summary, &generated,
     )
 }
 
@@ -348,19 +342,16 @@ fn release_note_extra_authors_for_pr(
     Ok(authors)
 }
 
-fn release_notes_from_generated_body<F>(
+fn release_notes_from_generated_body(
     repo_slug: &str,
     repo_url: &str,
     base_tag: &str,
     version: &str,
     summary: &str,
     generated_body: &str,
-    mut extra_authors_for_pr: F,
-) -> Result<String>
-where
-    F: FnMut(&str, &str) -> Result<Vec<String>>,
-{
+) -> Result<String> {
     let entries = generated_changelog_entries(repo_slug, generated_body)?;
+    let mut new_contributors = generated_new_contributors(generated_body);
     let mut notes = String::new();
     notes.push_str(summary);
     notes.push_str("\n\n## Changelog\n\n");
@@ -373,9 +364,19 @@ where
 
         let mut author_display = format_release_note_author(&entry.author);
         if is_release_note_bot_author(&entry.author) {
-            for extra_author in extra_authors_for_pr(&entry.number, &entry.author)? {
+            for extra_author in
+                release_note_extra_authors_for_pr(repo_slug, &entry.number, &entry.author)?
+            {
                 author_display.push_str(", ");
                 author_display.push_str(&format_release_note_author(&extra_author));
+                if !new_contributors
+                    .iter()
+                    .any(|(login, _)| *login == extra_author)
+                    && !has_commits_before(repo_slug, base_tag, &extra_author)?
+                {
+                    new_contributors
+                        .push((extra_author, format!("{repo_url}/pull/{}", entry.number)));
+                }
             }
         }
 
@@ -390,12 +391,14 @@ where
         return Err("release notes contain no public changelog entries".into());
     }
 
-    if let Some((_, contributors)) = generated_body.split_once("## New Contributors")
-        && let Some((contributors, _)) = contributors.split_once("**Full Changelog**")
-    {
-        notes.push_str("\n## New Contributors");
-        notes.push_str(contributors.trim_end());
-        notes.push('\n');
+    if !new_contributors.is_empty() {
+        notes.push_str("\n## New Contributors\n");
+        for (login, pr_url) in &new_contributors {
+            notes.push_str(&format!(
+                "* {} made their first contribution in {pr_url}\n",
+                format_release_note_author(login)
+            ));
+        }
     }
 
     notes.push_str(&format!(
@@ -403,6 +406,33 @@ where
     ));
     notes.push('\n');
     Ok(notes)
+}
+
+fn generated_new_contributors(generated_body: &str) -> Vec<(String, String)> {
+    let Some((_, section)) = generated_body.split_once("## New Contributors") else {
+        return Vec::new();
+    };
+    section
+        .lines()
+        .take_while(|line| !line.starts_with("**Full Changelog**"))
+        .filter_map(|line| {
+            let (author, pr_url) = line
+                .strip_prefix("* ")?
+                .split_once(" made their first contribution in ")?;
+            let login = parse_generated_author(author)?;
+            Some((login, pr_url.trim().to_owned()))
+        })
+        .collect()
+}
+
+fn has_commits_before(repo_slug: &str, base_tag: &str, login: &str) -> Result<bool> {
+    let endpoint = format!("repos/{repo_slug}/commits?sha={base_tag}&author={login}&per_page=1");
+    let output = capture_command("gh", ["api", endpoint.as_str(), "--jq", "length"])?;
+    if !output.status.success() {
+        eprint!("{}", output.stderr);
+        return Err(format!("failed to check earlier commits by {login}").into());
+    }
+    Ok(output.stdout.trim() != "0")
 }
 
 fn generated_changelog_entries(
