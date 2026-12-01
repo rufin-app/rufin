@@ -586,7 +586,9 @@ internal fun LibraryScreen(model: RufinConnection, preferences: PreferencesConne
             moreDestination.section == MoreDestination.Root
         SideEffect { splitShown = split; settingsPanes = settingsSplit }
         val listWidth = (paneWidth * .4f).coerceIn(236.dp, 360.dp)
-        CompositionLocalProvider(LocalPlayerBottomPadding provides dockHeight, LocalTinyScreen provides tiny,
+        // The dock stands on the system's navigation bar, and the pages run under both.
+        CompositionLocalProvider(LocalPlayerBottomPadding provides dockHeight + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(),
+            LocalTinyScreen provides tiny,
             LocalSelectMode provides select) {
         // The route roots carry this bar, so it moves with its page instead of shifting the page beside it.
         // In Settings it is the bar of `page`: the open one, or the list's own beside it.
@@ -1085,10 +1087,10 @@ private fun LibraryRoutes(routes: List<AndroidRouteDescriptor>, onSelect: (Strin
     val pins = rows.itemSnapshotList.items.mapNotNull { it.row.pin }
     val fill = MaterialTheme.colorScheme.onSurface.copy(alpha = .05f)
     // Home's Quick mix tiles, at their sizes; each keeps its gap under it, so the saved rows can join into
-    // one block. The page runs under the bottom bar and the system's.
+    // one block.
     LazyVerticalGrid(GridCells.Adaptive(156.dp), Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp,
-            bottom = 16.dp + LocalPlayerBottomPadding.current + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()),
+            bottom = 16.dp + LocalPlayerBottomPadding.current),
         horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         items(routes, key = { it.id }) { route ->
             GlyphTile(route.iconName, route.title, Modifier.fillMaxWidth().padding(bottom = 8.dp), { onSelect(route.id) })
