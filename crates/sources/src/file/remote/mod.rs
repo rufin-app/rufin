@@ -662,14 +662,16 @@ impl FileSource {
         file: &library::PlayableFile,
         media_uri: &str,
         window: Option<(u64, u64)>,
+        format: Option<&str>,
     ) -> SourceResult<audio_processing::ResolvedStream> {
         let relative = self.relative(&file.path)?;
         let input = self.input().await?;
         let stream = input
-            .playback_stream(
+            .decoder_stream(
                 &self.input_path(input.input(), &relative)?,
                 file.revision.as_deref().unwrap_or_default(),
                 media_uri,
+                format,
             )
             .await?;
         Ok(match window {

@@ -1621,12 +1621,15 @@ where
         .window
         .filter(|_| chosen.is_some() || cue.is_some())
     {
-        return Ok(direct_stream(chosen.unwrap_or_else(|| file_uri.to_owned()))
-            .await
-            .map_err(failure)?
-            .with_content_type(content_type)
-            .with_cached(cached)
-            .with_window(start, end));
+        return Ok(direct_stream(
+            chosen.unwrap_or_else(|| file_uri.to_owned()),
+            playable.format.as_deref(),
+        )
+        .await
+        .map_err(failure)?
+        .with_content_type(content_type)
+        .with_cached(cached)
+        .with_window(start, end));
     }
     if let Some(uri) = chosen.or_else(|| library::normalize_direct_media_uri(file_uri)) {
         // A copy's rate is what its size comes to over the track.
@@ -1635,7 +1638,7 @@ where
             .filter(|_| from_download && playable.duration_millis > 0)
             .and_then(|copy| copy.size)
             .and_then(|size| u32::try_from(size * 8 / playable.duration_millis).ok());
-        return Ok(direct_stream(uri)
+        return Ok(direct_stream(uri, playable.format.as_deref())
             .await
             .map_err(failure)?
             .with_content_type(content_type)
@@ -1768,12 +1771,15 @@ fn look(uri: &str, size: Option<u64>) -> Found {
     }
 }
 
-async fn direct_stream(uri: String) -> Result<audio_processing::ResolvedStream, String> {
+async fn direct_stream(
+    uri: String,
+    format: Option<&str>,
+) -> Result<audio_processing::ResolvedStream, String> {
     if library::document_media_id(&uri).is_some() {
         return Err(sources::SourceError::NotFound.to_string());
     }
     if url::Url::parse(&uri).is_ok_and(|uri| uri.scheme() == "content") {
-        sources::resolve_document_stream(&uri)
+        sources::resolve_document_stream(&uri, format)
             .await
             .map_err(string_error)
     } else {

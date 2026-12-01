@@ -1559,7 +1559,12 @@ impl Source {
                     let file = playable.file.as_ref().ok_or(SourceError::NotFound)?;
                     self.file_source(Some(&file.path))
                         .ok_or(SourceError::NotFound)?
-                        .stream(file, &playable.media_uri, playable.window)
+                        .stream(
+                            file,
+                            &playable.media_uri,
+                            playable.window,
+                            playable.format.as_deref(),
+                        )
                         .await
                 }
                 Implementation::JellyfinEmby(source) => {
@@ -1597,7 +1602,7 @@ impl Source {
         }
         if let Some(uri) = playable.local_uri() {
             let stream = if uri.starts_with("content:") {
-                crate::resolve_document_stream(&uri).await?
+                crate::resolve_document_stream(&uri, playable.format.as_deref()).await?
             } else {
                 ResolvedStream::new(uri)
             };

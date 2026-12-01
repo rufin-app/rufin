@@ -3889,6 +3889,32 @@
     {
         "type": "archive",
         "archive-type": "tar-gzip",
+        "url": "https://static.crates.io/crates/gstreamer-tag/gstreamer-tag-0.25.2.crate",
+        "sha256": "790d1c673da71c87e9648d98e96cdd785784ae948a9728b95b2c7c10f6f4ee61",
+        "dest": "cargo/vendor/gstreamer-tag-0.25.2"
+    },
+    {
+        "type": "inline",
+        "contents": "{\"package\": \"790d1c673da71c87e9648d98e96cdd785784ae948a9728b95b2c7c10f6f4ee61\", \"files\": {}}",
+        "dest": "cargo/vendor/gstreamer-tag-0.25.2",
+        "dest-filename": ".cargo-checksum.json"
+    },
+    {
+        "type": "archive",
+        "archive-type": "tar-gzip",
+        "url": "https://static.crates.io/crates/gstreamer-tag-sys/gstreamer-tag-sys-0.25.4.crate",
+        "sha256": "ae01f8c50fca5b69d7002337a4aefc81a3c5574da9232c80b5aaf2301b641647",
+        "dest": "cargo/vendor/gstreamer-tag-sys-0.25.4"
+    },
+    {
+        "type": "inline",
+        "contents": "{\"package\": \"ae01f8c50fca5b69d7002337a4aefc81a3c5574da9232c80b5aaf2301b641647\", \"files\": {}}",
+        "dest": "cargo/vendor/gstreamer-tag-sys-0.25.4",
+        "dest-filename": ".cargo-checksum.json"
+    },
+    {
+        "type": "archive",
+        "archive-type": "tar-gzip",
         "url": "https://static.crates.io/crates/gstreamer-video/gstreamer-video-0.25.3.crate",
         "sha256": "7907cb8a73edc98cf279e5de7370bb2c245b7bedf623ba8c7e59648cd4739133",
         "dest": "cargo/vendor/gstreamer-video-0.25.3"
