@@ -325,7 +325,50 @@
         }
       }
     },
-    "web_dav_smb": "{type: web_dav or smb, data: {name, settings: file_settings below, credentials: {secret,headers:[]}}}",
+    "web_dav": {
+      "type": "web_dav",
+      "data": {
+        "name": "WebDAV music",
+        "settings": {
+          "url": "https://your-server/music/",
+          "alternate_urls": [],
+          "folders": [],
+          "excluded_folders": [],
+          "username": "user",
+          "domain": "",
+          "authentication": "password",
+          "trust_invalid_certificate": false,
+          "certificate_pem": null,
+          "require_smb_encryption": false
+        },
+        "credentials": {
+          "secret": "password",
+          "headers": []
+        }
+      }
+    },
+    "smb": {
+      "type": "smb",
+      "data": {
+        "name": "SMB music",
+        "settings": {
+          "url": "smb://your-server/Music/",
+          "alternate_urls": [],
+          "folders": [],
+          "excluded_folders": [],
+          "username": "user",
+          "domain": "",
+          "authentication": "password",
+          "trust_invalid_certificate": false,
+          "certificate_pem": null,
+          "require_smb_encryption": false
+        },
+        "credentials": {
+          "secret": "password",
+          "headers": []
+        }
+      }
+    },
     "plex": "{type: plex, data: {name,login,profile_id,server,address_override:null,trust_invalid_cert:false}}",
     "emby_connect": "{type: emby_connect, data: {server: a server from the login result,source_name:null}}",
     "jellyfin_quick_connect": "{type: jellyfin_quick_connect, data: {login: the completed login result,source_name:null}}"
