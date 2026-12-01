@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -49,13 +50,14 @@ internal fun RufinSlider(value: Float, onValueChange: (Float) -> Unit, modifier:
     val stop = scheme.onSurface.copy(alpha = .7f)
     val filledStop = scheme.onPrimary
     val ground = scheme.surfaceContainer
-    Slider(value, if (marks.isEmpty()) onValueChange else { raw -> onValueChange(marks.firstOrNull { abs(it - raw) <= reach } ?: raw) }, modifier, enabled, onValueChangeFinished = onValueChangeFinished, interactionSource = interaction,
-        steps = steps, valueRange = valueRange,
+    val slider = remember(steps, valueRange) { SliderState(value, steps = steps, trackRange = valueRange) }
+    slider.value = value
+    Slider(slider, if (marks.isEmpty()) onValueChange else { raw -> onValueChange(marks.firstOrNull { abs(it - raw) <= reach } ?: raw) }, modifier, enabled, onValueChangeFinished = onValueChangeFinished, interactionSource = interaction,
         thumb = { Canvas(Modifier.size(20.dp)) { drawCircle(active, radius.toPx()) } },
         track = { state ->
             Canvas(Modifier.fillMaxWidth().height(20.dp)) {
-                val span = state.valueRange.endInclusive - state.valueRange.start
-                fun at(value: Float) = if (span <= 0f) 0f else ((value - state.valueRange.start) / span).coerceIn(0f, 1f)
+                val span = state.trackRange.endInclusive - state.trackRange.start
+                fun at(value: Float) = if (span <= 0f) 0f else ((value - state.trackRange.start) / span).coerceIn(0f, 1f)
                 // The thumb's centre travels between the insets, as the marks under the track do.
                 val inset = 10.dp.toPx()
                 fun x(fraction: Float) = (inset + (size.width - 2 * inset) * fraction).let { if (rtl) size.width - it else it }
