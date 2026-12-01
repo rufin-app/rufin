@@ -1930,7 +1930,7 @@ impl Write<'_> {
                 );
                 let mut json = old.clone();
                 merge_patch(&mut json, &patch);
-                let binding = track.binding.clone().or(artwork);
+                let binding = artwork.or_else(|| track.binding.clone());
                 if json == old && binding == track.binding {
                     return Ok(track.key);
                 }
