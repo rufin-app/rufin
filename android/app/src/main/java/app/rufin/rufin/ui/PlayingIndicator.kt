@@ -17,11 +17,14 @@ import kotlinx.coroutines.isActive
 import kotlin.math.PI
 import kotlin.math.cos
 
+/** The bars' heights while motion is reduced. */
+private val STILL = floatArrayOf(6f, 12f, 9f)
+
 @Composable
 internal fun PlayingIndicator() {
-    if (LocalReduceMotion.current) return
+    val still = LocalReduceMotion.current
     var seconds by remember { mutableDoubleStateOf(0.0) }
-    LaunchedEffect(Unit) {
+    if (!still) LaunchedEffect(Unit) {
         while (isActive) withFrameNanos { seconds = (it / 1_000_000L % 1_800L) / 1_000.0 }
     }
     val color = MaterialTheme.colorScheme.secondary
@@ -32,7 +35,7 @@ internal fun PlayingIndicator() {
             val progress = if (phase <= 1) phase else 2 - phase
             val first = progress <= .5
             val eased = (1 - cos((if (first) progress * 2 else (progress - .5) * 2) * PI)) * .5
-            val height = ((if (first) 4 else 12) + (if (first) 8 else -4) * eased).toFloat().dp.toPx()
+            val height = (if (still) STILL[index] else ((if (first) 4 else 12) + (if (first) 8 else -4) * eased).toFloat()).dp.toPx()
             val column = if (rtl) 2 - index else index
             drawRoundRect(color, Offset(column * 5.dp.toPx(), size.height - height), Size(3.dp.toPx(), height), CornerRadius(1.dp.toPx()))
         }

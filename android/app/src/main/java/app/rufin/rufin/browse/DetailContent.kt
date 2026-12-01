@@ -367,7 +367,7 @@ private fun DetailHeader(
                             { onOpenRoute(artist.route, artist.title) }), artist.start.toInt(), artist.end.toInt())
                     }
                 }
-                Text(credited, Modifier.rufinMarquee().padding(top = 2.dp), maxLines = 1, style = MaterialTheme.typography.bodyLarge,
+                Text(credited, Modifier.rufinMarquee().padding(top = 2.dp), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyLarge,
                     fontWeight = FontWeight.SemiBold, color = OnBand)
             }
         }
