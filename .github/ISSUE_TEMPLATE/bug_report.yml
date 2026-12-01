@@ -1,6 +1,5 @@
 name: Bug report
 description: Something in Rufin doesn't work as it should
-type: Bug
 body:
   - type: checkboxes
     id: checks

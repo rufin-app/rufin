@@ -20,8 +20,23 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           ISSUE_BODY: ${{ github.event.issue.body }}
+          ISSUE_ID: ${{ github.event.issue.node_id }}
           ISSUE_NUMBER: ${{ github.event.issue.number }}
         run: |
+          # GitHub leaves the form's issue type unset for outside authors
+          case "$ISSUE_BODY" in
+            *"### What happened?"*) type=Bug ;;
+            *"### What would you like?"*) type=Feature ;;
+            *) type= ;;
+          esac
+          if [[ -n "$type" ]]; then
+            type_id="$(gh api graphql -f owner="${GITHUB_REPOSITORY%/*}" -f name="${GITHUB_REPOSITORY#*/}" \
+              -f query='query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) { issueTypes(first: 20) { nodes { id name } } } }' \
+              --jq ".data.repository.issueTypes.nodes[] | select(.name == \"$type\") | .id")"
+            gh api graphql -f id="$ISSUE_ID" -f type="$type_id" \
+              -f query='mutation($id: ID!, $type: ID!) { updateIssueIssueType(input: { issueId: $id, issueTypeId: $type }) { issue { number } } }' >/dev/null
+          fi
+
           # Form field | chosen option | labels
           table='
           Platform|Linux|platform: linux
