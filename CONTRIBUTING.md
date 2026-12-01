@@ -12,25 +12,15 @@ Contributions are welcome for:
 
 For translations, you can visit [Weblate](https://hosted.weblate.org/projects/rufin/app/) instead.
 
-## Guidelines
+## For issues
 
-For commit names and PRs, we prefer [Scoped Commits](https://scopedcommits.com/).
-
-Please do not change strings without a strong motivation, since this means more work for translators. 
+Please make sure your issue falls within an existing category, or if it does not, it is still about the same problem. You are welcome and encouraged to create separate issues if not.
 
 ### Design
 
 Rufin runs on several platforms and has its own design, so looking different from GNOME or other apps is not a bug. Ideas to change the design are welcome as feature requests. Ignoring a system setting, like button layout or dark mode, is a bug.
 
-### Pull Requests
-
-Although I do not hate surprises, it is preferable that a prior conversation was done before the PR, or it closes an issue. You can open such an issue yourself as well, which would likely save a lot of time for the both sides if we reach an agreement on the scope. If the change is straightforward enough that a direct PR saves more time, this can be skipped. 
-
-Please keep your pull requests scoped. If it affects 2 unrelated areas, it is better to split PRs. We have a PR-centric workflow and usually most PRs have an issue they adress. Hence it might be to your benefit to use `git blame` and see if the code you are changing was adressing an issue, which helps to prevent a regression. 
-
-Try to attach screenshots or examples if applicable. Talk about your motivation and what you tested, what you did not test and if you are unsure whether this affects something else.
-
-### LLM Policy
+## LLM Policy
 
 AI-assisted development is welcome in this repository. This does not apply to autonomous agents. If I can tell that a PR was created without much human supervision, I will likely not want to engage with it. 
 
@@ -41,6 +31,19 @@ If you have encountered a bug, you are free (and encouraged) to open an issue; b
 If you use an LLM for contribution, then you are fully responsible of the code it generates, and you must make sure it fits these guidelines. LLMs should not edit any human facing part on its on own, absolutely not the translations. 
 
 You should definitely not do any LLM advertisement, neither in conversations or commits. LLMs can not be held accountable, hence they must not sign anything off.
+
+## Pull Requests
+
+
+For commit names and PRs, we prefer [Scoped Commits](https://scopedcommits.com/).
+
+Please do not change strings without a strong motivation, since this means more work for translators. 
+
+It is preferable that a prior conversation was done before the PR through a channel, or it closes an issue. You can open such an issue yourself as well, which would likely save a lot of time for the both sides if we reach an agreement on the scope. If the change is straightforward enough that a direct PR saves more time, this can be skipped. 
+
+Please keep your pull requests scoped. If it affects 2 unrelated areas, it is better to split PRs. We have a PR-centric workflow and usually most PRs have an issue they adress. Hence it might be to your benefit to use `git blame` and see if the code you are changing was adressing an issue, which helps to prevent a regression. 
+
+Try to attach screenshots or examples if applicable. Talk about your motivation and what you tested, what you did not test and if you are unsure whether this affects something else.
 
 ## Development environment
 
