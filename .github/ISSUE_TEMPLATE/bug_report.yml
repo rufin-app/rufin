@@ -5,13 +5,10 @@ body:
     id: checks
     attributes:
       label: Before you start
-      description: >-
-        Rufin has its own design, so looking different from GNOME or other apps is not a bug. You can suggest it as a
-        feature instead. Ignoring a system setting, like button layout or dark mode, is a bug.
       options:
         - label: I searched open and closed issues
           required: true
-        - label: This is not about Rufin looking different from other apps
+        - label: I have read the [contributing guidelines](https://github.com/rufin-app/rufin/blob/master/CONTRIBUTING.md)
           required: true
 
   - type: dropdown

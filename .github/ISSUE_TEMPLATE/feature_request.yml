@@ -8,6 +8,8 @@ body:
       options:
         - label: I searched open and closed issues
           required: true
+        - label: I have read the [contributing guidelines](https://github.com/rufin-app/rufin/blob/master/CONTRIBUTING.md)
+          required: true
 
   - type: dropdown
     id: area
