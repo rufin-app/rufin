@@ -62,7 +62,7 @@ internal fun MediaNavigationSheet(metadata: AndroidPlayerMetadata?, player: Play
     val context = LocalContext.current
     // The sheet opens once its links are read, at its full height, instead of growing from a spinner.
     val result = rememberMediaLinks(metadata, player, mediaUri, originRoute) ?: return
-    ModalBottomSheet(onDismissRequest = onDismiss,
+    RufinSheet(onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         val resolved = result.getOrNull()
         val links = resolved?.artistLinks.orEmpty().map { "Artist" to it } + resolved?.albumLinks.orEmpty().map { "Album" to it }

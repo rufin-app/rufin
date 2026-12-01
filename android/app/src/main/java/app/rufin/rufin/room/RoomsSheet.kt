@@ -33,6 +33,7 @@ import app.rufin.rufin.shared.rufin_core.RoomAction
 import app.rufin.rufin.shared.rufin_core.RoomStatus
 import app.rufin.rufin.shared.rufin_core.RoomView
 import app.rufin.rufin.ui.RufinIcon
+import app.rufin.rufin.ui.RufinSheet
 import kotlinx.coroutines.delay
 
 /** A listener's mark: the first letter of the name, on the accent. */
@@ -86,7 +87,7 @@ internal fun RoomsSheet(model: RufinConnection, onRelay: () -> Unit, onDismiss: 
     val status = rooms.state
     val room = status?.room
     val close = { rooms.dismissFailure(); onDismiss() }
-    ModalBottomSheet(onDismissRequest = close, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    RufinSheet(onDismissRequest = close, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (room == null) RoomsStart(rooms, status, onRelay) else RoomMembers(rooms, room, close)

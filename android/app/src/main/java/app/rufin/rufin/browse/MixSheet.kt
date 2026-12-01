@@ -5,6 +5,7 @@ import app.rufin.rufin.ui.ErrorRow
 import app.rufin.rufin.ui.ChoiceChip
 import app.rufin.rufin.ui.RufinIcon
 import app.rufin.rufin.ui.SegmentedPill
+import app.rufin.rufin.ui.RufinSheet
 import androidx.compose.ui.draw.clip
 import app.rufin.rufin.app.RufinConnection
 
@@ -113,7 +114,7 @@ internal fun MixSheet(model: RufinConnection, browse: BrowseConnection, onDismis
     }
     val loaded = settings != null
     val scheme = MaterialTheme.colorScheme
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    RufinSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         val inset = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -299,7 +300,7 @@ private fun MixGenreSheet(model: RufinConnection, browse: BrowseConnection, onDi
     LaunchedEffect(loadError) { loadError?.let { error -> model.runAction { throw error } } }
     // Fully open and of one height, so the list keeps its place while the search reads again
     // and stays above the keyboard.
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    RufinSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         // The rows are the sheet's color, as a plain list of names.
         val rowColors = ListItemDefaults.colors(containerColor = Color.Transparent)
         Column(Modifier.fillMaxWidth().fillMaxHeight(.9f).imePadding()) {

@@ -29,6 +29,7 @@ import app.rufin.rufin.sources.hasDocumentPicker
 import app.rufin.rufin.shared.rufin_connect.IrohRelay
 import app.rufin.rufin.ui.SourceIcon
 import app.rufin.rufin.ui.RufinIcon
+import app.rufin.rufin.ui.RufinSheet
 
 @Composable
 internal fun ConnectJoinDialog(connect: ConnectConnection, dismiss: () -> Unit, join: (String) -> Unit) {
@@ -66,7 +67,7 @@ internal fun ConnectEnableSheet(saved: IrohRelay, dismiss: () -> Unit, enable: (
     val custom = IrohRelay.Custom("")
     var mode by remember { mutableStateOf(if (saved is IrohRelay.Custom) custom else saved) }
     var address by rememberSaveable { mutableStateOf((saved as? IrohRelay.Custom)?.url.orEmpty()) }
-    ModalBottomSheet(onDismissRequest = dismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    RufinSheet(onDismissRequest = dismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {

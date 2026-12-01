@@ -29,6 +29,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import app.rufin.rufin.ui.LocalPlayerBottomPadding
+import app.rufin.rufin.ui.RufinSheet
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.lerp
@@ -98,7 +99,7 @@ internal fun VersionHistoryPage(more: MoreConnection) {
         })
     }
     LaunchedEffect(more.bridge) { if (more.bridge != null && history?.notes.isNullOrEmpty()) more.checkReleases() }
-    if (versions) ModalBottomSheet({ versions = false }) {
+    if (versions) RufinSheet({ versions = false }) {
         LazyColumn {
             items(history?.notes.orEmpty(), key = { it.version }) { version ->
                 ListItem(headlineContent = { Text("v${version.version}") }, supportingContent = { Text(version.date) },
