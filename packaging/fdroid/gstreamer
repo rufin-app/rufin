@@ -74,3 +74,7 @@ rm -rf "$sdk"
 mkdir -p "$sdk"
 tar -xf "$cerbero/sdk-output/gstreamer-1.0-android-$arch-$version.tar.xz" -C "$sdk"
 test -f "$sdk/lib/pkgconfig/gstreamer-1.0.pc"
+# F-Droid builds every ABI in one VM: keep only the clone and build tools the next ABI reuses.
+build=$cerbero/build
+rm -rf "$cerbero/sdk-output" "$build/sources/android_$arch" "$build/dist/android_$arch" \
+    "$build/logs/android_$arch" "$build/android_$arch.cache"

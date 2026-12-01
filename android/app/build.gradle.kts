@@ -14,17 +14,11 @@ val metadata = JsonSlurper().parseText(providers.exec {
     commandLine("cargo", "run", "--quiet", "-p", "xtask", "--", "android", "metadata")
 }.standardOutput.asText.get()) as Map<*, *>
 val version = metadata["version"] as String
-val verifier = file(metadata["verifierManifest"]!!).parentFile
 val abis = providers.gradleProperty("androidAbis").orElse(metadata["abis"] as String).get()
 
 repositories {
     google()
     mavenCentral()
-    maven {
-        url = uri(verifier.resolve("maven"))
-        metadataSources { mavenPom(); artifact() }
-        content { includeGroup("rustls") }
-    }
 }
 
 android {
@@ -165,5 +159,4 @@ dependencies {
     implementation("androidx.mediarouter:mediarouter:1.8.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
     implementation("net.java.dev.jna:jna:5.19.1@aar")
-    implementation("rustls:rustls-platform-verifier:${metadata["verifierVersion"]}")
 }

@@ -18,6 +18,10 @@ For commit names and PRs, we prefer [Scoped Commits](https://scopedcommits.com/)
 
 Please do not change strings without a strong motivation, since this means more work for translators. 
 
+### Design
+
+Rufin runs on several platforms and has its own design, so looking different from GNOME or other apps is not a bug. Ideas to change the design are welcome as feature requests. Ignoring a system setting, like button layout or dark mode, is a bug.
+
 ### Pull Requests
 
 Although I do not hate surprises, it is preferable that a prior conversation was done before the PR, or it closes an issue. You can open such an issue yourself as well, which would likely save a lot of time for the both sides if we reach an agreement on the scope. If the change is straightforward enough that a direct PR saves more time, this can be skipped. 

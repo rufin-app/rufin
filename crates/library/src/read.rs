@@ -835,9 +835,8 @@ impl<'a> Builder<'a> {
                             .collect()
                     })
                     .unwrap_or_default(),
-                genres: runs[2]
-                    .iter()
-                    .filter_map(|slot| snapshot.tags.live(*slot))
+                genres: (self.context.track_tags(record))
+                    .filter_map(|slot| snapshot.tags.live(slot))
                     .filter(|tag| tag.kind() == TagKind::Genre)
                     .map(|tag| TrackGenreLink {
                         genre_key: GenreKey::from_raw(i64::from(tag.key)),
@@ -1054,13 +1053,13 @@ impl<'a> Builder<'a> {
             let Some(track) = snapshot.tracks.live(entry.track) else {
                 continue;
             };
-            for tag in snapshot.track_runs(track)[2] {
+            for tag in self.context.track_tags(track) {
                 if snapshot
                     .tags
-                    .live(*tag)
+                    .live(tag)
                     .is_some_and(|tag| tag.kind() == TagKind::Genre)
                 {
-                    *genres.entry(*tag).or_default() += 1;
+                    *genres.entry(tag).or_default() += 1;
                 }
             }
         }

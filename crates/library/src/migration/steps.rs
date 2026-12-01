@@ -51,6 +51,9 @@ pub(crate) async fn upgrade(path: &Path) -> LibraryResult<Option<bool>> {
         if version < 67 {
             to_67(&mut *transaction).await?;
         }
+        if version < 68 {
+            to_68(&mut *transaction).await?;
+        }
         sqlx::query(sqlx::AssertSqlSafe(format!(
             "PRAGMA user_version={STORE_VERSION}"
         )))
@@ -289,6 +292,15 @@ async fn to_67(connection: &mut SqliteConnection) -> LibraryResult<()> {
     )
     .execute(connection)
     .await?;
+    Ok(())
+}
+
+/// A genre holds only the tracks tagged with it, or untagged on an album its source gave it,
+/// so its covers are picked again from those.
+async fn to_68(connection: &mut SqliteConnection) -> LibraryResult<()> {
+    sqlx::raw_sql("UPDATE tags SET mosaic=NULL WHERE kind=0;")
+        .execute(connection)
+        .await?;
     Ok(())
 }
 
