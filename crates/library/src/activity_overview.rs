@@ -129,19 +129,16 @@ impl Catalog {
                 .bind(limit as i64)
                 .fetch_all(&mut *connection)
                 .await?;
-        let genre_sql = format!(
-            "{PERIOD_ACTIVITY} SELECT genre.name,sum(plays) plays FROM period_activity listen
-             JOIN tracks track USING(media_uri) JOIN track_links credit ON credit.track_key=track.track_key AND credit.role={}
-             JOIN tags genre ON genre.tag_key=credit.target
-             GROUP BY genre.name ORDER BY plays DESC,genre.name LIMIT ?3",
-            crate::schema::LINK_GENRE
+        let played_sql = format!(
+            "{PERIOD_ACTIVITY} SELECT track.track_key,sum(plays) plays FROM period_activity JOIN tracks track USING(media_uri)
+             GROUP BY track.track_key"
         );
-        let genres = sqlx::query_as::<_, GenreActivity>(sqlx::AssertSqlSafe(genre_sql.as_str()))
+        let played = sqlx::query_as::<_, (i64, i64)>(sqlx::AssertSqlSafe(played_sql.as_str()))
             .bind(&from)
             .bind(&until)
-            .bind(limit as i64)
             .fetch_all(&mut *connection)
             .await?;
+        let genres = self.genre_plays(&played, limit);
         let items = tracks
             .iter()
             .map(|(key, _)| crate::Item::Track {
@@ -229,9 +226,38 @@ impl Catalog {
         .fetch_all(&mut *connection)
         .await?)
     }
+
+    /// The plays of each genre name the played tracks count toward, most played first.
+    fn genre_plays(&self, played: &[(i64, i64)], limit: usize) -> Vec<GenreActivity> {
+        let snapshot = self.snapshot();
+        let context = crate::catalog::views::Context::new(&snapshot);
+        let mut plays = std::collections::HashMap::<&str, i64>::new();
+        let mut tags = Vec::new();
+        for (track, count) in played {
+            let Some(record) = snapshot.tracks.get(*track) else {
+                continue;
+            };
+            context.tags_of(record, &mut tags);
+            for tag in tags.iter().filter_map(|slot| snapshot.tags.live(*slot)) {
+                if tag.kind() == crate::TagKind::Genre {
+                    *plays.entry(snapshot.text(tag.name)).or_default() += count;
+                }
+            }
+        }
+        let mut genres = plays
+            .into_iter()
+            .map(|(name, plays)| GenreActivity {
+                name: name.to_owned(),
+                plays,
+            })
+            .collect::<Vec<_>>();
+        genres.sort_by(|a, b| b.plays.cmp(&a.plays).then_with(|| a.name.cmp(&b.name)));
+        genres.truncate(limit);
+        genres
+    }
 }
 
-#[derive(Clone, Debug, sqlx::FromRow)]
+#[derive(Clone, Debug)]
 #[cfg_attr(feature = "bindings", derive(uniffi::Record))]
 pub struct GenreActivity {
     pub name: String,

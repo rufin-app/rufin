@@ -205,6 +205,12 @@ async fn track_sorts_keep_nulls_last_and_title_ties_in_both_directions() {
         .execute(&mut raw)
         .await
         .unwrap();
+    // Nor does its album lend it one.
+    sqlx::query("DELETE FROM album_links WHERE role=2 AND album_key=(SELECT album_key FROM tracks WHERE track_key=?1)")
+        .bind(fixture.tracks[0])
+        .execute(&mut raw)
+        .await
+        .unwrap();
     let empty_genre = sqlx::query_scalar::<_, i64>(
         "INSERT INTO tags(source_key,kind,object_id,media_uri,name,sort_text) VALUES (?1,0,'empty','genre:empty','','') RETURNING tag_key",
     ).bind(fixture.source).fetch_one(&mut raw).await.unwrap();
@@ -1326,7 +1332,9 @@ async fn album_genres_supply_browsing_and_playback_without_changing_track_tags()
         )
         .await;
         assert_eq!(tracks.len(), 2);
-        assert!(tracks.iter().any(|track| track.links.genres.is_empty()));
+        assert!(tracks.iter().all(|track| {
+            (track.links.genres.iter()).any(|genre| genre.genre_key == fixture.genre)
+        }));
         let home = fixture
             .catalog
             .home_page(
