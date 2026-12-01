@@ -37,6 +37,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import app.rufin.rufin.ui.LocalPlayerBottomPadding
+import app.rufin.rufin.ui.RufinSheet
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.lerp
@@ -184,7 +185,7 @@ internal fun ListeningOverviewPage(model: RufinConnection, more: MoreConnection,
         }
     }
     if (periods) ChoiceSheet(null, more.selectedPeriod, more.periods.map { it to it.key }, { periods = false }, select = more::choosePeriod)
-    if (customize) ModalBottomSheet({ customize = false }) {
+    if (customize) RufinSheet({ customize = false }) {
         Column(Modifier.fillMaxWidth().heightIn(max = 560.dp).verticalScroll(rememberScrollState()).navigationBarsPadding().padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(24.dp)) {
             Text(translate("Customize display"), style = MaterialTheme.typography.titleLarge)

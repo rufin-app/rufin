@@ -19,6 +19,7 @@ import app.rufin.rufin.shared.rufin_core.Control as ConnectControl
 import app.rufin.rufin.shared.rufin_core.DownloadDirectory
 
 import app.rufin.rufin.ui.RufinIcon
+import app.rufin.rufin.ui.RufinSheet
 import app.rufin.rufin.settings.SettingsRow
 
 @Composable
@@ -60,7 +61,7 @@ internal fun ConnectDeviceControls(device: Device, connect: ConnectConnection, d
     var volume by remember { mutableFloatStateOf(1f) }
     val current = connect.state?.devices?.firstOrNull { it.id == device.id }
     val enabled = current?.reachable == true && !connect.pending
-    ModalBottomSheet(onDismissRequest = dismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    RufinSheet(onDismissRequest = dismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.fillMaxWidth().fillMaxHeight(.65f).imePadding().padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {

@@ -744,10 +744,10 @@ private fun PlayerMetadata(player: PlayerConnection, modifier: Modifier, onRadio
                 indication = null, enabled = displayed.uri != null) { displayed.uri?.let(onGoTo) },
                 horizontalAlignment = Alignment.Start, verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(displayed.title, Modifier.fillMaxWidth().rufinMarquee(), style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
+                    fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 val subtitle = listOf(displayed.artist, displayed.album).filter(String::isNotBlank).joinToString(" · ")
                 if (displayed.station && displayed.album.isNotBlank()) StationLine(displayed.artist, displayed.album, onRadio)
-                else if (subtitle.isNotBlank()) Text(subtitle, Modifier.fillMaxWidth().rufinMarquee(), maxLines = 1,
+                else if (subtitle.isNotBlank()) Text(subtitle, Modifier.fillMaxWidth().rufinMarquee(), maxLines = 1, overflow = TextOverflow.Ellipsis,
                     style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             val favorite by remember(player) { derivedStateOf {
@@ -853,13 +853,16 @@ private fun PlayerProgress(player: PlayerConnection) {
     val thumbWidth = if (waveform.isEmpty()) 14.dp else 2.dp
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
+    val range = 0f..duration.coerceAtLeast(1f)
+    val slider = remember(range) { SliderState(trackRange = range) }
+    slider.value = displayedPosition.toFloat().coerceIn(range)
     Column(Modifier.fillMaxWidth()) {
-        Slider(value = displayedPosition.toFloat().coerceIn(0f, duration.coerceAtLeast(1f)),
+        Slider(slider,
             onValueChange = { dragging = true; seeking = it }, onValueChangeFinished = {
                 committed = current
                 dragging = false
                 seeking?.let { player.seek(it.toLong().toULong()) }
-            }, valueRange = 0f..duration.coerceAtLeast(1f), enabled = current.transport.canSeek && duration > 0f,
+            }, enabled = current.transport.canSeek && duration > 0f,
             thumb = {
                 val color = if (current.transport.canSeek && duration > 0f) MaterialTheme.colorScheme.primary
                     else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)

@@ -68,6 +68,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.rufin.rufin.ui.RufinIcon
 import app.rufin.rufin.ui.ToolButton
+import app.rufin.rufin.ui.RufinSheet
 import app.rufin.rufin.core.*
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -594,7 +595,7 @@ private fun LyricsSearchSheet(player: PlayerConnection, token: CurrentMediaId, o
     var title by rememberSaveable(token) { mutableStateOf(player.currentItem?.metadata?.title.orEmpty()) }
     val matchingSearch = player.lyricsSearch?.let { it.first == token && it.second.artistName == artist.trim() && it.second.trackName == title.trim() } == true
     val results = if (matchingSearch) player.lyricsResults else null
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    RufinSheet(onDismissRequest = onDismiss) {
         Column(Modifier.fillMaxWidth().imePadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(translate("Search Lyrics"), style = MaterialTheme.typography.titleLarge)
             // The track's other lyrics actions: its editor, Save Lyrics, and dropping what was fetched.
@@ -636,7 +637,7 @@ private fun LyricsEditSheet(player: PlayerConnection, token: CurrentMediaId, onD
         catch (cancelled: CancellationException) { throw cancelled }
         catch (error: Exception) { player.reportError(error) }
     }
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    RufinSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.fillMaxWidth().fillMaxHeight(.9f).imePadding().padding(horizontal = 20.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {

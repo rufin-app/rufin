@@ -122,12 +122,8 @@ impl FileInputServer {
             return Ok(self.stream(path, media_uri));
         };
         let key = (path.to_owned(), revision.to_owned());
-        {
-            let mut spooled = self.spooled.lock().unwrap_or_else(|p| p.into_inner());
-            spooled.retain(|_, file| file.strong_count() > 0);
-            if let Some(file) = spooled.get(&key).and_then(Weak::upgrade) {
-                return temporary_stream(file, media_uri);
-            }
+        if let Some(file) = self.spooled(&key) {
+            return temporary_stream(file, media_uri);
         }
         let url = client.resolve_href(client.root(), path)?;
         // Nextcloud treats a zero range end as open-ended; probe two bytes instead.
@@ -152,6 +148,54 @@ impl FileInputServer {
                 message: "WebDAV file could not be read".into(),
             });
         }
+        self.spool(key, response, media_uri).await
+    }
+
+    /// The stream a decoder reads of a file in `format`, as the scan found it. DSDIFF is whole
+    /// in a temporary file: its demuxer reads the chunks after the sound data, then seeks back
+    /// to it, which a stream cannot.
+    pub async fn decoder_stream(
+        self: &Arc<Self>,
+        path: &str,
+        revision: &str,
+        media_uri: &str,
+        format: Option<&str>,
+    ) -> SourceResult<audio_processing::ResolvedStream> {
+        let stream = self.playback_stream(path, revision, media_uri).await?;
+        if !format.is_some_and(|format| format.eq_ignore_ascii_case("dff"))
+            || !stream.uri().starts_with("http:")
+        {
+            return Ok(stream);
+        }
+        let key = (path.to_owned(), revision.to_owned());
+        if let Some(file) = self.spooled(&key) {
+            return temporary_stream(file, media_uri);
+        }
+        let response = reqwest::Client::builder()
+            .no_proxy()
+            .build()
+            .map_err(|e| SourceError::Network(e.to_string()))?
+            .get(stream.uri())
+            .send()
+            .await
+            .and_then(reqwest::Response::error_for_status)
+            .map_err(|e| SourceError::Network(e.without_url().to_string()))?;
+        self.spool(key, response, media_uri).await
+    }
+
+    fn spooled(&self, key: &(String, String)) -> Option<Arc<tempfile::TempPath>> {
+        let mut spooled = self.spooled.lock().unwrap_or_else(|p| p.into_inner());
+        spooled.retain(|_, file| file.strong_count() > 0);
+        spooled.get(key).and_then(Weak::upgrade)
+    }
+
+    /// Keeps a whole response in a temporary file while a stream of it is in use.
+    async fn spool(
+        &self,
+        key: (String, String),
+        response: reqwest::Response,
+        media_uri: &str,
+    ) -> SourceResult<audio_processing::ResolvedStream> {
         let temporary = tempfile::NamedTempFile::new().map_err(io_error)?;
         let (file, path) = temporary.into_parts();
         let mut file = tokio::fs::File::from_std(file);

@@ -11,6 +11,7 @@ use gstreamer_pbutils::{Discoverer, DiscovererInfo, DiscovererResult};
 
 use crate::{ImageBytes, SourceError, SourceResult};
 
+mod dsd;
 mod process;
 pub use process::DiscoveryWorker;
 pub use process::run_worker;
@@ -69,12 +70,23 @@ impl Reader {
         self.read_input(&mut file, uri.as_str()).ok().flatten()
     }
 
-    /// Discovers `uri` in the worker process; the caller keeps the input it serves open.
+    /// Reads a DSD file from `input`, and discovers any other at `uri` in the worker process;
+    /// the caller keeps the input it serves open.
     pub(crate) fn read_input(
         &mut self,
-        _input: &mut (impl Read + Seek),
+        input: &mut (impl Read + Seek),
         uri: &str,
     ) -> std::io::Result<Option<Metadata>> {
+        if let Some(dsd) = dsd::read(input)? {
+            let mut metadata = metadata_from_tags(
+                &ScopedTags::new(Some(dsd.tags), None),
+                dsd.duration_seconds,
+                false,
+            );
+            metadata.source_format = Some(dsd.format.into());
+            metadata.audio_properties = dsd.audio_properties;
+            return Ok(Some(metadata));
+        }
         match self.request(uri, None)? {
             process::Reply::Metadata(metadata) => Ok(metadata.map(|metadata| *metadata)),
             _ => Err(std::io::Error::other("Unexpected discovery response")),
@@ -101,10 +113,13 @@ impl Reader {
 
 pub(crate) fn read_image_input(
     reader: &mut Reader,
-    _input: &mut (impl Read + Seek),
+    input: &mut (impl Read + Seek),
     uri: &str,
     picture_index: u32,
 ) -> SourceResult<ImageBytes> {
+    if let Some(dsd) = dsd::read(input).map_err(|error| SourceError::Other(error.to_string()))? {
+        return image_from_tags(&ScopedTags::new(Some(dsd.tags), None), picture_index);
+    }
     match reader
         .request(uri, Some(picture_index))
         .map_err(|error| SourceError::Other(error.to_string()))?
@@ -124,7 +139,13 @@ pub(crate) fn read_image_input(
 
 fn image_from_info(info: &DiscovererInfo, picture_index: u32) -> SourceResult<ImageBytes> {
     let audio = admitted_audio_stream(info).ok_or(SourceError::NotFound)?;
-    let tags = ScopedTags::new(container_tags(&info), audio.tags());
+    image_from_tags(
+        &ScopedTags::new(container_tags(info), audio.tags()),
+        picture_index,
+    )
+}
+
+fn image_from_tags(tags: &ScopedTags, picture_index: u32) -> SourceResult<ImageBytes> {
     let sample = tags
         .images()
         .nth(usize::try_from(picture_index).map_err(|_| SourceError::NotFound)?)

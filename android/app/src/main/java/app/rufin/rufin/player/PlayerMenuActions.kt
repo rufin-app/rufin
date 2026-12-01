@@ -43,6 +43,7 @@ import app.rufin.rufin.shared.rufin_core.sleepTimerText
 import app.rufin.rufin.ui.ChoiceChip
 import app.rufin.rufin.ui.RufinIcon
 import app.rufin.rufin.ui.SegmentedPill
+import app.rufin.rufin.ui.RufinSheet
 import app.rufin.rufin.settings.settingsTextFieldColors
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
@@ -167,8 +168,7 @@ private fun QueueMode(icon: String, label: String, text: String?, modifier: Modi
 @Composable
 internal fun SleepTimerSheet(player: PlayerConnection, onDismiss: () -> Unit) {
     val (timer, text) = rememberSleepTimer(player)
-    // Below the status bar, as the More sheet.
-    ModalBottomSheet(onDismiss, Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top)),
+    RufinSheet(onDismiss,
         containerColor = Color.Transparent, contentColor = MaterialTheme.colorScheme.onSurface,
         contentWindowInsets = { WindowInsets(0, 0, 0, 0) }, dragHandle = null,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {

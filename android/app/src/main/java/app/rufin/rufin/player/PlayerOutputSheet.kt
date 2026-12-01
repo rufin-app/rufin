@@ -25,6 +25,7 @@ import app.rufin.rufin.shared.playback.RemoteOutputProtocol
 import app.rufin.rufin.core.translate
 import app.rufin.rufin.ui.RufinIcon
 import app.rufin.rufin.ui.RufinSlider
+import app.rufin.rufin.ui.RufinSheet
 import app.rufin.rufin.settings.LocalReduceMotion
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -70,7 +71,7 @@ internal fun PlayerOutputSheet(player: PlayerConnection, onDismiss: () -> Unit) 
             finally { if (pending == key) pending = null }
         }
     }
-    ModalBottomSheet(onDismissRequest = onDismiss,
+    RufinSheet(onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         LazyColumn(Modifier.fillMaxWidth().fillMaxHeight(0.65f), contentPadding = PaddingValues(bottom = 24.dp)) {
             item {

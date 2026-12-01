@@ -1,20 +1,21 @@
 name: Bug report
-description: Report a bug in Rufin
-title: "[Bug]: "
+description: Something in Rufin doesn't work as it should
 body:
   - type: checkboxes
-    id: duplicate-check
+    id: checks
     attributes:
-      label: Duplicate check
+      label: Before you start
       options:
-        - label: I have already searched through open/closed issues
+        - label: I searched open and closed issues
+          required: true
+        - label: I have read the [contributing guidelines](https://github.com/rufin-app/rufin/blob/master/CONTRIBUTING.md)
           required: true
 
   - type: dropdown
     id: rufin-version
     attributes:
       label: Rufin version
-      description: You can check which version you are running from Main Menu/About Rufin
+      description: Shown in About Rufin, in the main menu
       options:
         - 0.21.0 (latest release)
         - master (development)
@@ -28,22 +29,6 @@ body:
       required: true
 
   - type: dropdown
-    id: source
-    attributes:
-      label: Source
-      options:
-        - Local
-        - Jellyfin
-        - Navidrome
-        - OpenSubsonic
-        - Emby
-        - Plex
-        - WebDAV
-        - Samba
-    validations:
-      required: true
-
-  - type: dropdown
     id: install-method
     attributes:
       label: How did you install Rufin?
@@ -53,8 +38,9 @@ body:
         - Nix
         - Fedora RPM
         - Windows
-        - MacOS
-        - Android
+        - macOS
+        - F-Droid
+        - Android APK
         - Other
     validations:
       required: true
@@ -63,6 +49,7 @@ body:
     id: desktop
     attributes:
       label: Desktop environment/WM
+      description: Linux only
       options:
         - niri
         - GNOME
@@ -73,22 +60,47 @@ body:
         - Qtile
         - COSMIC
         - Other
-    validations:
-      required: false
 
-  - type: textarea
-    id: additional-information
+  - type: dropdown
+    id: source
     attributes:
-      label: Additional information
-      description: Please provide additional information if bug is server related and your music server is not up-to-date, or to add context that may be useful to know
+      label: Source
+      multiple: true
+      options:
+        - Local files
+        - Jellyfin
+        - Emby
+        - Plex
+        - Navidrome
+        - Other Subsonic server
+        - WebDAV
+        - SMB
+        - Internet radio
+        - Rufin Connect/Rooms
+        - Not source related
     validations:
-      required: false
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Playback
+        - Library and metadata
+        - Interface
+        - Accessibility
+        - System integration
+        - Web UI and API
+        - Other
+    validations:
+      required: true
 
   - type: textarea
     id: problem
     attributes:
       label: What happened?
-      description: Please describe the problem and what you expected to happen instead
+      description: What you expected instead. Screenshots help, and so does your server version if it's a server problem.
     validations:
       required: true
 
@@ -96,21 +108,15 @@ body:
     id: steps
     attributes:
       label: Steps to reproduce
-      description: List the exact steps needed to reproduce the problem
       placeholder: |
         1. Open ...
         2. Click ...
-        3. See ...
-    validations:
-      required: true
 
   - type: textarea
     id: logs
     attributes:
       label: Logs
       description: >-
-        Open **Troubleshooting** from the main menu, enable **Debug logging**, reproduce the problem, then either click `Copy` or `Save`. Crash logs also appear here on
-        the next launch. Logs have secrets and absolute folder paths redacted, but you may still want to review the logs before sharing them.
+        Open Troubleshooting from the main menu, turn on Debug logging, make the problem happen, then Copy or Save.
+        Secrets and folder paths are hidden, but have a look before you share.
       render: shell
-    validations:
-      required: false

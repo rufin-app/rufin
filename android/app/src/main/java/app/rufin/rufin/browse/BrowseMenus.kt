@@ -66,6 +66,7 @@ import androidx.compose.ui.unit.IntSize
 import app.rufin.rufin.settings.settingsTextFieldColors
 import androidx.compose.foundation.shape.RoundedCornerShape
 import app.rufin.rufin.ui.CoverShape
+import app.rufin.rufin.ui.RufinSheet
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
@@ -150,7 +151,7 @@ internal fun BrowseSortSheet(browse: BrowseConnection, onDismiss: () -> Unit, pa
     var shown by remember { mutableIntStateOf(0) }
     val reduceMotion = LocalReduceMotion.current
     val swipe = with(LocalDensity.current) { 48.dp.toPx() }
-    ModalBottomSheet(onDismissRequest = onDismiss,
+    RufinSheet(onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         // As Mihon's: the sheet is as tall as the tab it shows, up to most of the screen.
         Column(Modifier.fillMaxWidth().heightIn(max = LocalConfiguration.current.screenHeightDp.dp * .85f)) {
@@ -278,11 +279,9 @@ internal fun BrowseMenuSheet(
         MediaDetailsDialog(model, browse, item, player) { details = false }
         return
     }
-    // The sheet stays below the status bar: Material pads a sheet under it by the sheet's own offset, and that
-    // padding moves the sheet's expanded anchor, so a menu that nearly fills the screen chases its own top.
     // Short screens (a phone on its side) open the menu at full height.
     val rise = app.rufin.rufin.ui.rememberSheetRise(skipPartiallyExpanded = LocalConfiguration.current.screenHeightDp < 600)
-    ModalBottomSheet(onDismissRequest = onDismiss, Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top)).then(rise.place),
+    RufinSheet(onDismissRequest = onDismiss, rise.place,
         containerColor = Color.Transparent, scrimColor = rise.scrim(BottomSheetDefaults.ScrimColor),
         contentColor = MaterialTheme.colorScheme.onSurface, contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
         dragHandle = null, sheetState = rise.state,
@@ -511,7 +510,7 @@ internal fun BrowseMenuHeader(item: BrowseItem, player: PlayerConnection,
     places: @Composable () -> Unit = {}) {
     val subtitle = menuSubtitle(item)
     CompactMediaMenuHeader(item.row.artworkIdentity, subtitle, player, expanded, onToggle, places, onCover) {
-        Text(item.row.title, Modifier.fillMaxWidth().rufinMarquee(), maxLines = 1,
+        Text(item.row.title, Modifier.fillMaxWidth().rufinMarquee(), maxLines = 1, overflow = TextOverflow.Ellipsis,
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurface)
     }
@@ -535,7 +534,7 @@ internal fun CompactMediaMenuHeader(identity: ByteArray?, subtitle: String, play
         Artwork(artwork, Modifier.size(64.dp).onPlaced(onCover))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             title()
-            if (subtitle.isNotBlank()) Text(subtitle, Modifier.fillMaxWidth().rufinMarquee(), maxLines = 1,
+            if (subtitle.isNotBlank()) Text(subtitle, Modifier.fillMaxWidth().rufinMarquee(), maxLines = 1, overflow = TextOverflow.Ellipsis,
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (expanded != null) {
@@ -681,7 +680,7 @@ internal fun PlaylistPickerSheet(
     }.collectAsLazyPagingItems()
     val loadError = (pages.loadState.refresh as? LoadState.Error)?.error ?: (pages.loadState.append as? LoadState.Error)?.error
     LaunchedEffect(loadError) { loadError?.let { error -> model.runAction { throw error } } }
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.surface,
+    RufinSheet(onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.surface,
         dragHandle = null, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Text(translate(if (folderMembers == null) "Add to Playlist" else "Add to folder"),
             Modifier.padding(horizontal = 24.dp, vertical = 16.dp), style = MaterialTheme.typography.titleLarge)

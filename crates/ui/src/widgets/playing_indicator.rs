@@ -5,11 +5,37 @@ use gtk::{glib, prelude::*, subclass::prelude::*};
 /// A step redraws the whole window. The bars move under two pixels in this time.
 const STEP: Duration = Duration::from_millis(66);
 
+/// The bars' heights while animations are off.
+const STILL: [f32; 3] = [6.0, 12.0, 9.0];
+
 /// Mapped indicators share one timer so a step redraws all of them in one frame.
 #[derive(Default)]
 struct Animation {
     indicators: Vec<PlayingIndicator>,
     timer: Option<glib::SourceId>,
+    watching: bool,
+}
+
+impl Animation {
+    /// Runs the timer while an indicator is mapped and animations are on.
+    fn sync(&mut self) {
+        let animate = self
+            .indicators
+            .first()
+            .is_some_and(|indicator| indicator.settings().is_gtk_enable_animations());
+        if !animate {
+            if let Some(timer) = self.timer.take() {
+                timer.remove();
+            }
+        } else if self.timer.is_none() {
+            self.timer = Some(glib::timeout_add_local(STEP, || {
+                ANIMATION.with_borrow(|animation| {
+                    animation.indicators.iter().for_each(WidgetExt::queue_draw);
+                });
+                glib::ControlFlow::Continue
+            }));
+        }
+    }
 }
 
 thread_local! {
@@ -50,15 +76,16 @@ mod imp {
             self.parent_map();
             let obj = self.obj().clone();
             ANIMATION.with_borrow_mut(|animation| {
-                animation.indicators.push(obj);
-                animation.timer.get_or_insert_with(|| {
-                    glib::timeout_add_local(STEP, || {
-                        ANIMATION.with_borrow(|animation| {
+                if !std::mem::replace(&mut animation.watching, true) {
+                    obj.settings().connect_gtk_enable_animations_notify(|_| {
+                        ANIMATION.with_borrow_mut(|animation| {
+                            animation.sync();
                             animation.indicators.iter().for_each(WidgetExt::queue_draw);
                         });
-                        glib::ControlFlow::Continue
-                    })
-                });
+                    });
+                }
+                animation.indicators.push(obj);
+                animation.sync();
             });
         }
 
@@ -66,11 +93,7 @@ mod imp {
             let obj = self.obj();
             ANIMATION.with_borrow_mut(|animation| {
                 animation.indicators.retain(|indicator| indicator != &*obj);
-                if animation.indicators.is_empty()
-                    && let Some(timer) = animation.timer.take()
-                {
-                    timer.remove();
-                }
+                animation.sync();
             });
             self.parent_unmap();
         }
@@ -81,16 +104,13 @@ mod imp {
                 .frame_clock()
                 .map_or(0.0, |clock| clock.frame_time() as f64 / 1_000_000.0);
             let color = obj.color();
+            let animate = obj.settings().is_gtk_enable_animations();
             for index in 0..3 {
-                let phase = ((time + f64::from(index) * 0.3) / 0.9) % 2.0;
-                let progress = if phase <= 1.0 { phase } else { 2.0 - phase };
-                let (start, end, progress) = if progress <= 0.5 {
-                    (4.0, 12.0, progress * 2.0)
+                let height = if animate {
+                    animated_height(time, index)
                 } else {
-                    (12.0, 8.0, (progress - 0.5) * 2.0)
+                    STILL[index]
                 };
-                let eased = (1.0 - (progress * std::f64::consts::PI).cos()) * 0.5;
-                let height = (start + (end - start) * eased) as f32;
                 let column = if obj.direction() == gtk::TextDirection::Rtl {
                     2 - index
                 } else {
@@ -104,6 +124,18 @@ mod imp {
             }
         }
     }
+
+    fn animated_height(time: f64, index: usize) -> f32 {
+        let phase = ((time + index as f64 * 0.3) / 0.9) % 2.0;
+        let progress = if phase <= 1.0 { phase } else { 2.0 - phase };
+        let (start, end, progress) = if progress <= 0.5 {
+            (4.0, 12.0, progress * 2.0)
+        } else {
+            (12.0, 8.0, (progress - 0.5) * 2.0)
+        };
+        let eased = (1.0 - (progress * std::f64::consts::PI).cos()) * 0.5;
+        (start + (end - start) * eased) as f32
+    }
 }
 
 glib::wrapper! {
@@ -114,15 +146,9 @@ glib::wrapper! {
 
 impl PlayingIndicator {
     pub fn new() -> Self {
-        let indicator: Self = glib::Object::builder()
+        glib::Object::builder()
             .property("can-target", false)
             .property("valign", gtk::Align::Center)
-            .build();
-        indicator
-            .settings()
-            .bind_property("gtk-enable-animations", &indicator, "visible")
-            .sync_create()
-            .build();
-        indicator
+            .build()
     }
 }

@@ -73,6 +73,7 @@ import app.rufin.rufin.ui.Artwork
 import app.rufin.rufin.ui.CoverShape
 import app.rufin.rufin.ui.RufinIcon
 import app.rufin.rufin.ui.rememberArtwork
+import app.rufin.rufin.ui.RufinSheet
 
 /** Which rows a Select mode picked: some positions, or every row. */
 private data class Picked(val all: Boolean = false, val rows: Set<ULong> = emptySet()) {
@@ -237,7 +238,7 @@ internal fun PlaylistSelectMode(model: RufinConnection, browse: BrowseConnection
             }
         }
         // As the page's own sort sheet: the fields in one box, the picked one highlighted, and a switch.
-        if (sorting) ModalBottomSheet({ sorting = false }) {
+        if (sorting) RufinSheet({ sorting = false }) {
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(20.dp)) {
                 SettingsGroup(translate("Sort by")) {

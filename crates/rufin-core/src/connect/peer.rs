@@ -401,12 +401,14 @@ impl ConnectOwner {
         window: Option<(u64, Option<u64>)>,
     ) -> Result<PeerByteResponse, String> {
         self.local_source(source)?;
-        let location = self
+        let playable = self
             .catalog
             .playable_by_object(source, object)
             .await
-            .map_err(string_error)?
-            .and_then(|playable| playable.local_uri())
+            .map_err(string_error)?;
+        let location = playable
+            .as_ref()
+            .and_then(library::Playable::local_uri)
             .ok_or("The requested file is unavailable on this device")?;
         let path = library::file_media_path(&location);
         let mut metadata = PeerByteMetadata {
@@ -419,9 +421,14 @@ impl ConnectOwner {
             let mut stream = if path.is_some() {
                 audio_processing::ResolvedStream::new(location)
             } else {
-                sources::resolve_document_stream(&location)
-                    .await
-                    .map_err(string_error)?
+                sources::resolve_document_stream(
+                    &location,
+                    playable
+                        .as_ref()
+                        .and_then(|playable| playable.format.as_deref()),
+                )
+                .await
+                .map_err(string_error)?
             };
             if let Some((start, end)) = window {
                 // An empty interval must never widen into the whole recording.

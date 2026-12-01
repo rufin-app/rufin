@@ -576,7 +576,12 @@ async fn dav_inventory_reuses_tags_and_follows_native_file_identity() {
                 "a listing interrupted before completion must not retain the absent old path"
             );
             let stream = source
-                .stream(playable.file.as_ref().unwrap(), &first_uri, playable.window)
+                .stream(
+                    playable.file.as_ref().unwrap(),
+                    &first_uri,
+                    playable.window,
+                    playable.format.as_deref(),
+                )
                 .await
                 .unwrap();
             let response = reqwest::get(stream.uri()).await.unwrap();
@@ -769,6 +774,7 @@ async fn dav_cue_inventory_preserves_segments_and_refreshes_backing_audio() {
                         playable.file.as_ref().unwrap(),
                         &row.media_uri,
                         playable.window,
+                        playable.format.as_deref(),
                     )
                     .await
                     .unwrap();

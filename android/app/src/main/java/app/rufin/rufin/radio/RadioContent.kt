@@ -72,6 +72,7 @@ import app.rufin.rufin.ui.focusRing
 import app.rufin.rufin.ui.openMediaUri
 import app.rufin.rufin.ui.rememberArtwork
 import app.rufin.rufin.ui.rufinMarquee
+import app.rufin.rufin.ui.RufinSheet
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -251,7 +252,7 @@ internal fun RadioContent(model: RufinConnection, player: PlayerConnection, stat
     if (radio != null) {
         if (state.adding) AddStationSheet(model, player, radio, page.savedOn) { state.adding = false }
         // Customize display: each switch saves its choice and reads the page again.
-        if (state.customizing) ModalBottomSheet({ state.customizing = false }) {
+        if (state.customizing) RufinSheet({ state.customizing = false }) {
             Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
                 Text(translate("Customize display"), style = MaterialTheme.typography.titleLarge)
                 SettingsGroup(null) {
@@ -440,7 +441,7 @@ private fun OnAirHeader(onAir: OnAir, player: PlayerConnection, modifier: Modifi
                 }
                 Column(Modifier.weight(1f).heightIn(min = picture), verticalArrangement = Arrangement.Bottom) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(station.name, Modifier.weight(1f, fill = false).rufinMarquee(), maxLines = 1,
+                        Text(station.name, Modifier.weight(1f, fill = false).rufinMarquee(), maxLines = 1, overflow = TextOverflow.Ellipsis,
                             style = if (wide) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.ExtraBold)
                         onAir.channel?.let { channel ->

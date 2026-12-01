@@ -49,6 +49,7 @@ import app.rufin.rufin.ui.ChoiceChip
 import app.rufin.rufin.ui.RufinIcon
 import app.rufin.rufin.ui.SuggestedValues
 import app.rufin.rufin.ui.ValueMenu
+import app.rufin.rufin.ui.RufinSheet
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 
@@ -107,7 +108,7 @@ internal fun SmartPlaylistEditor(
     fun RuleCard(part: SmartRulePart, change: (SmartPlaylistRule) -> Unit, remove: () -> Unit) =
         SmartRuleCard(part.rule, library, edited.sourceId, change, { invalid[part.id] = !it }, { invalid.remove(part.id); remove() })
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    RufinSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 16.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(Modifier.weight(1f)) {

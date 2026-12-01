@@ -1,29 +1,28 @@
 name: Feature request
-description: Suggest a new feature or improvement for Rufin.
-title: "[Feature]: "
+description: Suggest something new, or a change to how Rufin looks or works
 body:
   - type: checkboxes
-    id: duplicate-check
+    id: checks
     attributes:
-      label: Duplicate check
+      label: Before you start
       options:
-        - label: I have already searched through open/closed issues
+        - label: I searched open and closed issues
+          required: true
+        - label: I have read the [contributing guidelines](https://github.com/rufin-app/rufin/blob/master/CONTRIBUTING.md)
           required: true
 
   - type: dropdown
-    id: source
+    id: area
     attributes:
-      label: Source
+      label: Area
       options:
-        - Local
-        - Jellyfin
-        - Navidrome
-        - OpenSubsonic
-        - Emby
-        - Plex
-        - WebDAV
-        - Samba
-        - Unrelated
+        - Playback
+        - Library and metadata
+        - Interface
+        - Accessibility
+        - System integration
+        - Web UI and API
+        - Other
     validations:
       required: true
 
@@ -31,17 +30,36 @@ body:
     id: platform
     attributes:
       label: Platform
+      description: Only if it's for some platforms, not all
+      multiple: true
       options:
-        - Desktop
+        - Linux
+        - Windows
+        - macOS
         - Android
-        - Unrelated
-    validations:
-      required: true
+
+  - type: dropdown
+    id: source
+    attributes:
+      label: Source
+      description: If it's about a specific source
+      multiple: true
+      options:
+        - Local files
+        - Jellyfin
+        - Emby
+        - Plex
+        - Navidrome
+        - Other Subsonic server
+        - WebDAV
+        - SMB
+        - Internet radio
+        - Rufin Connect/Rooms
 
   - type: textarea
     id: feature
     attributes:
-      label: Please describe the feature
-      description: Explain the requested behavior and what a good implementation should be like. Is this implemented in other apps?
+      label: What would you like?
+      description: What Rufin should do and why. If another app already does it, say which.
     validations:
       required: true

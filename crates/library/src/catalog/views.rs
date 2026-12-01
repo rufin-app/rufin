@@ -158,13 +158,24 @@ impl<'a> Context<'a> {
         }
     }
 
-    /// The tags a track counts toward: its own, and its album's genres.
+    /// The tags a track counts toward: its own, and when it has no genre, the genres its source
+    /// gave its album. An album whose genres Rufin gathered from its tracks lends none.
+    pub(crate) fn track_tags(&self, record: &TrackRec) -> impl Iterator<Item = u32> + use<'a> {
+        let own = self.snapshot.track_runs(record)[2];
+        let album = (!own
+            .iter()
+            .any(|slot| self.tag_kind(*slot) == Some(TagKind::Genre)))
+        .then(|| self.snapshot.albums.live(record.album))
+        .flatten()
+        .filter(|album| album.flags & INPUT != 0)
+        .map_or(&[][..], |album| self.snapshot.album_runs(album)[1]);
+        own.iter().chain(album).copied()
+    }
+
+    /// [`Self::track_tags`], each once.
     pub(crate) fn tags_of(&self, record: &TrackRec, into: &mut Vec<u32>) {
         into.clear();
-        into.extend_from_slice(self.snapshot.track_runs(record)[2]);
-        if let Some(album) = self.snapshot.albums.live(record.album) {
-            into.extend_from_slice(self.snapshot.album_runs(album)[1]);
-        }
+        into.extend(self.track_tags(record));
         into.sort_unstable();
         into.dedup();
     }
@@ -190,9 +201,7 @@ impl<'a> Context<'a> {
 
     /// The sort text of a track's first genre.
     fn genre_sort(&self, record: &TrackRec) -> Option<Cow<'a, str>> {
-        self.snapshot.track_runs(record)[2]
-            .iter()
-            .find_map(|slot| self.tag_sort(*slot))
+        self.track_tags(record).find_map(|slot| self.tag_sort(slot))
     }
 
     /// The sort text of the genre in tag slot `slot`; none for a mood.
@@ -746,9 +755,9 @@ impl Context<'_> {
                     .live(*slot)
                     .is_some_and(|artist| named(artist.name))
             })
-            || snapshot.track_runs(record)[2]
-                .iter()
-                .any(|slot| snapshot.tags.live(*slot).is_some_and(|tag| named(tag.name)))
+            || self
+                .track_tags(record)
+                .any(|slot| snapshot.tags.live(slot).is_some_and(|tag| named(tag.name)))
     }
 
     /// Whether an album's title and artist, its year, or a credited artist or tag holds a
@@ -1188,15 +1197,10 @@ impl Context<'_> {
                     add(album_artists.get(&artist));
                 }
             }
-            if !genres.is_empty() {
+            if !genres.is_empty() || !moods.is_empty() {
                 self.tags_of(record, &mut tags);
                 for tag in &tags {
-                    add(genres.get(tag));
-                }
-            }
-            if !moods.is_empty() {
-                for tag in dedup(snapshot.track_runs(record)[2]) {
-                    add(moods.get(&tag));
+                    add(genres.get(tag).or_else(|| moods.get(tag)));
                 }
             }
         }
@@ -2090,12 +2094,11 @@ impl Context<'_> {
                     } else {
                         TagKind::Mood
                     };
-                    snapshot.track_runs(record)[2]
-                        .iter()
-                        .filter(|slot| self.tag_kind(**slot) == Some(kind))
+                    self.track_tags(record)
+                        .filter(|slot| self.tag_kind(*slot) == Some(kind))
                         .map(|slot| {
                             snapshot
-                                .text(snapshot.tags.records[*slot as usize].name)
+                                .text(snapshot.tags.records[slot as usize].name)
                                 .to_lowercase()
                         })
                         .collect::<Vec<_>>()

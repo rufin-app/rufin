@@ -5,7 +5,7 @@ use std::collections::{HashMap, HashSet};
 
 use sqlx::{QueryBuilder, Sqlite};
 
-use crate::catalog::snapshot::{Packed, Snapshot, TrackRec};
+use crate::catalog::snapshot::{Packed, TrackRec};
 use crate::catalog::views::{Context, favorite, rating, year_of};
 use crate::{
     AlbumKey, ArtistKey, Catalog, GenreKey, LibraryError, LibraryResult, PlaylistKey,
@@ -321,9 +321,8 @@ impl Catalog {
         let mut genres = HashSet::new();
         let mut seed_year = None;
         if let Some(track) = seed_track {
-            let runs = snapshot.track_runs(track);
-            artists.extend(runs[0].iter().copied());
-            genres.extend(runs[2].iter().copied().filter(genre));
+            artists.extend(snapshot.track_runs(track)[0].iter().copied());
+            genres.extend(context.track_tags(track).filter(genre));
             seed_year = year_of(track.year);
         }
         if let Some(album) = seed_album.and_then(|album| snapshot.albums.live(album)) {
@@ -401,10 +400,10 @@ impl Catalog {
             total += 1;
             let runs = snapshot.track_runs(track);
             let seeds = genres.is_empty() && by_seed_artist(&runs);
-            for tag in genres_of(&snapshot, track, runs[2]) {
-                *carried.entry(*tag).or_default() += 1;
+            for tag in context.track_tags(track).filter(genre) {
+                *carried.entry(tag).or_default() += 1;
                 if seeds {
-                    *played_by_artist.entry(*tag).or_default() += 1;
+                    *played_by_artist.entry(tag).or_default() += 1;
                 }
             }
         }
@@ -437,7 +436,9 @@ impl Catalog {
                     * SIMILAR_ARTIST
             };
             let (mut first, mut second) = (0.0_f64, 0.0_f64);
-            for weight in genres_of(&snapshot, track, runs[2]).filter_map(|tag| rarity.get(tag)) {
+            for weight in
+                (context.track_tags(track).filter(genre)).filter_map(|tag| rarity.get(&tag))
+            {
                 if *weight > first {
                     (first, second) = (*weight, first);
                 } else if *weight > second {
@@ -567,27 +568,6 @@ impl Catalog {
             .map(|track| TrackKey::from_raw(i64::from(track.key)))
             .collect())
     }
-}
-
-/// A track's genres: its own, `own` among its tags, and its album's, as many servers tag
-/// only the album.
-fn genres_of<'a>(
-    snapshot: &'a Snapshot,
-    track: &TrackRec,
-    own: &'a [u32],
-) -> impl Iterator<Item = &'a u32> {
-    let album = snapshot
-        .albums
-        .live(track.album)
-        .map_or(&[][..], |album| snapshot.album_runs(album)[1]);
-    own.iter()
-        .filter(|tag| {
-            snapshot
-                .tags
-                .live(**tag)
-                .is_some_and(|tag| tag.kind() == crate::TagKind::Genre)
-        })
-        .chain(album.iter().filter(move |tag| !own.contains(tag)))
 }
 
 /// The `count` draws with the best keys, best first.

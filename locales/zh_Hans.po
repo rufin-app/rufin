@@ -7,8 +7,8 @@ msgstr ""
 "Project-Id-Version: Rufin\n"
 "Report-Msgid-Bugs-To: https://github.com/rufin-app/rufin/issues\n"
 "POT-Creation-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"PO-Revision-Date: 2026-11-29 01:22+0000\n"
-"Last-Translator: Jiahao Li <thejiahao@users.noreply.hosted.weblate.org>\n"
+"PO-Revision-Date: 2026-12-01 11:37+0000\n"
+"Last-Translator: HPCesia <me@hpcesia.com>\n"
 "Language-Team: Chinese (Simplified Han script) <https://hosted.weblate.org/"
 "projects/rufin/app/zh_Hans/>\n"
 "Language: zh_Hans\n"
@@ -527,10 +527,8 @@ msgstr "允许永久删除曲目"
 msgid "Allow remote connections"
 msgstr "允许远程连接"
 
-#, fuzzy
-#| msgid "Not in your library"
 msgid "Already in your library"
-msgstr "不在你的媒体库中"
+msgstr "已在你的媒体库中"
 
 msgid "Also album types and tag suggestions"
 msgstr "同时获取专辑类型和标签建议"
@@ -580,10 +578,8 @@ msgstr "应用"
 msgid "Approve sign-in in your browser"
 msgstr "请在浏览器中授权"
 
-#, fuzzy
-#| msgid "Disconnect this device?"
 msgid "Approve this device?"
-msgstr "断开此设备连接？"
+msgstr "授权此设备？"
 
 msgid "Approve"
 msgstr "授权"
@@ -708,10 +704,8 @@ msgstr "已重新加入房间"
 msgid "Back"
 msgstr "返回"
 
-#, fuzzy
-#| msgid "Background"
 msgid "Background blur"
-msgstr "后台服务"
+msgstr "背景模糊"
 
 msgid "Background"
 msgstr "后台服务"
@@ -1185,10 +1179,8 @@ msgstr "继续"
 msgid "Control notifications"
 msgstr "操作反馈"
 
-#, fuzzy
-#| msgid "Controller status"
 msgid "Controller is not running"
-msgstr "控制端地址"
+msgstr "控制端未运行"
 
 msgid "Controller status"
 msgstr "控制端地址"
@@ -1304,8 +1296,6 @@ msgstr "从播放队列创建播放列表"
 msgid "Create a playlist"
 msgstr "创建播放列表"
 
-#, fuzzy
-#| msgid "Create room"
 msgid "Create a room"
 msgstr "创建房间"
 
@@ -1479,10 +1469,8 @@ msgstr "详情"
 msgid "Developers"
 msgstr "开发者"
 
-#, fuzzy
-#| msgid "Device name"
 msgid "Device approved"
-msgstr "设备名称"
+msgstr "设备已授权"
 
 msgid "Device invitation"
 msgstr "设备邀请"
@@ -1768,7 +1756,7 @@ msgid "Enter a server address, username, and password"
 msgstr "输入服务器地址、用户名和密码"
 
 msgid "Enter the code shown on the new device."
-msgstr ""
+msgstr "输入新设备上显示的代码。"
 
 msgid "Enter this code in Rufin on a device that is already signed in."
 msgstr ""
@@ -2173,10 +2161,10 @@ msgid "Hide sidebar"
 msgstr "隐藏侧栏"
 
 msgid "High Contrast Dark"
-msgstr ""
+msgstr "高对比度深色模式"
 
 msgid "High Contrast Light"
-msgstr ""
+msgstr "高对比度浅色模式"
 
 msgid "High shelf"
 msgstr "高频搁架"
@@ -2590,15 +2578,11 @@ msgstr "响度标准化"
 msgid "Low shelf"
 msgstr "低频搁架"
 
-#, fuzzy
-#| msgid "Expand lyrics and visualizer"
 msgid "Lyrics and visualizer under the cover"
-msgstr "展开歌词和频谱"
+msgstr "在封面下的歌词和频谱"
 
-#, fuzzy
-#| msgid "Expand lyrics and visualizer"
 msgid "Lyrics and visualizer"
-msgstr "展开歌词和频谱"
+msgstr "歌词和频谱"
 
 msgid "Lyrics background opacity"
 msgstr "歌词背景不透明度"
@@ -2798,10 +2782,8 @@ msgstr "音乐文件夹"
 msgid "Music folders on the Rufin machine"
 msgstr "Rufin 设备上的音乐文件夹"
 
-#, fuzzy
-#| msgid "Music on this phone"
 msgid "Music on this device"
-msgstr "本机音乐"
+msgstr "本设备音乐"
 
 msgid "MusicBrainz album artist ID"
 msgstr "MusicBrainz 专辑艺人 ID"
@@ -3777,10 +3759,8 @@ msgstr "移除频段"
 msgid "Remove device"
 msgstr "移除设备"
 
-#, fuzzy
-#| msgid "Remove device"
 msgid "Remove device?"
-msgstr "移除设备"
+msgstr "移除设备？"
 
 msgid "Remove folder"
 msgstr "移除文件夹"
@@ -3875,18 +3855,14 @@ msgstr "强制 SMB 加密"
 msgid "Reset appearance"
 msgstr "重置外观"
 
-#, fuzzy
-#| msgid "Recently played"
 msgid "Reset lyrics display"
-msgstr "最近播放"
+msgstr "重置歌词显示"
 
 msgid "Reset to defaults"
 msgstr "恢复默认设置"
 
-#, fuzzy
-#| msgid "Reset to defaults"
 msgid "Reset to defaults?"
-msgstr "恢复默认设置"
+msgstr "恢复默认设置？"
 
 msgid "Reset"
 msgstr "重置"
@@ -4108,10 +4084,8 @@ msgstr "通过 AcoustID 搜索"
 msgid "Search current folder"
 msgstr "搜索当前文件夹"
 
-#, fuzzy
-#| msgid "No results for \"{query}\""
 msgid "Search for \"{query}\""
-msgstr "未找到与 “{query}” 相关的结果"
+msgstr "搜索 “{query}”"
 
 msgid "Search genres"
 msgstr "搜索流派"
@@ -4447,10 +4421,8 @@ msgstr "使用代码登录"
 msgid "Sign in"
 msgstr "登录"
 
-#, fuzzy
-#| msgid "Connecting devices"
 msgid "Signed-in devices"
-msgstr "正在连接设备"
+msgstr "已登录的设备"
 
 msgid "Signing in..."
 msgstr "正在登录…"
@@ -4795,7 +4767,7 @@ msgid "These emoji match"
 msgstr "表情符号一致"
 
 msgid "This browser"
-msgstr ""
+msgstr "此浏览器"
 
 msgid "This can be turned off after pairing if you want"
 msgstr "配对后可禁用"
@@ -4805,10 +4777,8 @@ msgstr "配对后可禁用"
 msgid "This code is not valid or has expired"
 msgstr "曲目不在此设备上"
 
-#, fuzzy
-#| msgid "This invite is no longer valid"
 msgid "This device is not signed in"
-msgstr "邀请已失效"
+msgstr "此设备未登录"
 
 msgid "This device was removed from the profile"
 msgstr "此设备已从配置文件中移除"
@@ -4994,7 +4964,7 @@ msgid "Unavailable"
 msgstr "不可用"
 
 msgid "Under the cover"
-msgstr ""
+msgstr "在封面下"
 
 msgid "Undo"
 msgstr "撤销"
@@ -5002,10 +4972,8 @@ msgstr "撤销"
 msgid "Unknown artist"
 msgstr "未知艺人"
 
-#, fuzzy
-#| msgid "Unknown artist"
 msgid "Unknown browser"
-msgstr "未知艺人"
+msgstr "未知浏览器"
 
 msgid "Unknown disc"
 msgstr "未知碟片"
@@ -5364,7 +5332,7 @@ msgid "{action} (Shuffle)"
 msgstr "{action} (随机播放)"
 
 msgid "{browser} on {system}"
-msgstr ""
+msgstr "{system} 上的 {browser}"
 
 msgid "{completed} of {total} ({cached} cached)"
 msgstr "{completed} / {total} (已缓存 {cached} 项)"

@@ -52,6 +52,7 @@ import app.rufin.rufin.shared.rufin_core.SettingsOwner
 import app.rufin.rufin.shared.rufin_core.SettingsSection
 import app.rufin.rufin.ui.RufinIcon
 import app.rufin.rufin.ui.SegmentedPill
+import app.rufin.rufin.ui.RufinSheet
 
 internal enum class CustomizationTab(override val title: String) : SettingsTab { Layout("Layout"), Home("Home"), Player("Player"), Menus("Menus") }
 
@@ -445,7 +446,7 @@ internal fun <T> PreferenceChoice(title: String, selected: T, options: List<Pair
 @Composable
 internal fun <T> ChoiceSheet(title: String?, selected: T, options: List<Pair<T, String>>, dismiss: () -> Unit,
     preview: (@Composable (T) -> Unit)? = null, enabled: (T) -> Boolean = { true }, select: (T) -> Unit) {
-    ModalBottomSheet(dismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    RufinSheet(dismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
             title?.let { Text(it, Modifier.padding(start = 24.dp, end = 24.dp, bottom = 12.dp), style = MaterialTheme.typography.titleLarge) }
             options.forEach { (id, name) ->

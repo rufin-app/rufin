@@ -38,6 +38,7 @@ import app.rufin.rufin.ui.ErrorNotice
 import app.rufin.rufin.ui.RufinIcon
 import app.rufin.rufin.ui.SearchField
 import app.rufin.rufin.ui.userMessage
+import app.rufin.rufin.ui.RufinSheet
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -82,7 +83,7 @@ internal fun AddStationSheet(model: RufinConnection, player: PlayerConnection, r
     }
     // Fully open and of one height, so the results keep their place while the search reads again and
     // stay above the keyboard.
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    RufinSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.fillMaxWidth().fillMaxHeight(.9f).imePadding().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Text(translate("Add Station"), Modifier.padding(horizontal = 4.dp), style = MaterialTheme.typography.titleLarge)
             SearchField(text, { text = it }, Modifier.fillMaxWidth().focusRequester(focus), translate("Name or stream address"),

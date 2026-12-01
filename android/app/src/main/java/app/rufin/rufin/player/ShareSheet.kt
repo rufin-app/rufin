@@ -72,6 +72,7 @@ import app.rufin.rufin.ui.SegmentedPill
 import app.rufin.rufin.ui.showPage
 import androidx.compose.animation.core.Animatable
 import app.rufin.rufin.ui.rememberArtwork
+import app.rufin.rufin.ui.RufinSheet
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -170,7 +171,7 @@ internal fun ShareSheet(player: PlayerConnection, subject: ShareSubject, initial
         CardColours.STATIC -> if (style.fixed.luminance() > .5f) Color.Black.copy(alpha = .87f) else Color.White
     }, tween(duration), label = "shareCardContent")
     val shown = kinds[pager.targetPage]
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    RufinSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).imePadding().padding(bottom = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally) {
             // The other card peeks in beside the one shown and grows as it comes in.
