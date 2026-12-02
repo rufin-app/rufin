@@ -2674,14 +2674,6 @@ scale.volume-slider.vertical trough fill {
 
 .lyrics-instrumental {
   opacity: 0.8;
-  text-shadow: 0 0 4px var(--window-bg-color);
-}
-
-.lyrics-line,
-.lyrics-line .lyrics-reading-surface,
-.lyrics-line .lyrics-furigana,
-.lyrics-line .lyrics-romanization {
-  text-shadow: 0 0 4px var(--window-bg-color);
 }
 
 .lyrics-row-active .lyrics-line {

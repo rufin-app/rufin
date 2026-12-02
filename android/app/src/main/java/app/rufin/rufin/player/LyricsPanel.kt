@@ -48,7 +48,6 @@ import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
@@ -299,8 +298,7 @@ internal fun CurrentLyricsPreview(player: PlayerConnection) {
     val normal = MaterialTheme.colorScheme.onSurface
     val selected = preferences?.lyricsHighlightColor?.let { playerLyricsColor(it) }
         ?: MaterialTheme.colorScheme.primary
-    val shadow = Shadow(MaterialTheme.colorScheme.background, Offset.Zero, 4f)
-    val style = lyricsStyle(shadow)
+    val style = lyricsStyle()
     // The preview sits with the player's title, at its start, wherever the lyrics pane aligns its lines.
     val placement = lyricsPlacement(LyricsAlignment.START)
     val fontSize = MaterialTheme.typography.bodyLarge.fontSize.value.toInt()
@@ -347,7 +345,7 @@ private fun lineRomanization(line: AndroidLyricsLine) =
 
 /** The lyrics' text style. A line is as tall as its font size needs, so the rows of a wrapped line never overlap. */
 @Composable
-private fun lyricsStyle(shadow: Shadow) = MaterialTheme.typography.bodyMedium.copy(shadow = shadow, lineHeight = TextUnit.Unspecified)
+private fun lyricsStyle() = MaterialTheme.typography.bodyMedium.copy(lineHeight = TextUnit.Unspecified)
 
 /** Where the lines sit across the pane, and the side they grow and shrink towards. */
 private class LyricsPlacement(val column: Alignment.Horizontal, val text: TextAlign, val origin: TransformOrigin)
@@ -486,8 +484,7 @@ private fun LyricsDocumentView(player: PlayerConnection, current: AndroidLyricsS
     val fallbackColor = MaterialTheme.colorScheme.primary
     val selectedColor = preferences?.lyricsHighlightColor?.let(::playerLyricsColor) ?: fallbackColor
     val normal = MaterialTheme.colorScheme.onSurfaceVariant
-    val shadow = Shadow(MaterialTheme.colorScheme.background, Offset.Zero, 4f)
-    val style = lyricsStyle(shadow)
+    val style = lyricsStyle()
     BoxWithConstraints(Modifier.fillMaxSize()) {
     LazyColumn(Modifier.fillMaxSize(), state = state, contentPadding = PaddingValues(horizontal = 24.dp, vertical = maxHeight / 2),
         verticalArrangement = Arrangement.spacedBy(spacing.dp)) {

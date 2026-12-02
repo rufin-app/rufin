@@ -210,15 +210,9 @@ mod karaoke_text {
                     }
                     snapshot.push_fill(&path.to_path(), gtk::gsk::FillRule::Winding);
                 }
-                // GTK's layout renderer preserves CSS text shadows while reusing
-                // the base label's shaping and wrapping for the highlighted pass.
-                #[allow(deprecated)]
-                snapshot.render_layout(
-                    &self.obj().style_context(),
-                    f64::from(x),
-                    f64::from(y),
-                    &layout,
-                );
+                // The base label's shaping and wrapping, in the sung color.
+                snapshot.translate(&gtk::graphene::Point::new(x as f32, y as f32));
+                snapshot.append_layout(&layout, &self.obj().color());
                 if !fully_sung {
                     snapshot.pop();
                 }
