@@ -300,14 +300,9 @@
                         <property name="margin-top">16</property>
                         <property name="margin-bottom">16</property>
                         <child>
-                          <object class="GtkButton" id="cover_button">
+                          <object class="GtkBox" id="cover_host">
                             <property name="halign">start</property>
                             <property name="valign">center</property>
-                            <property name="tooltip-text" translatable="yes">Show artwork</property>
-                            <style>
-                              <class name="flat" />
-                              <class name="detail-cover-button" />
-                            </style>
                           </object>
                         </child>
                         <child>

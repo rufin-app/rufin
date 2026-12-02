@@ -118,7 +118,7 @@ pub struct FullscreenPlayerParts {
     idle: RefCell<Option<glib::SourceId>>,
     pointer: Cell<(f64, f64)>,
     experience: gtk::Overlay,
-    cover_button: gtk::Button,
+    cover_host: gtk::Box,
     collapsed: Cell<bool>,
     pub pane_button: gtk::Button,
     customize_button: gtk::Button,
@@ -387,8 +387,8 @@ impl FullscreenPlayerParts {
         } else {
             gtk::Align::Center
         });
-        self.cover_button.set_halign(cover);
-        self.cover_button.set_valign(gtk::Align::Center);
+        self.cover_host.set_halign(cover);
+        self.cover_host.set_valign(gtk::Align::Center);
         self.details.set_halign(gtk::Align::Fill);
         self.details.set_valign(gtk::Align::Center);
         self.details_scroll.set_vexpand(beside);
@@ -441,7 +441,7 @@ pub fn build_fullscreen_player(
         focus_expand_label: gtk::Label,
         focus_restore_label: gtk::Label,
         body: gtk::Box,
-        cover_button: gtk::Button,
+        cover_host: gtk::Box,
         pane_button: gtk::Button,
         customize_button: gtk::Button,
         experience: gtk::Overlay,
@@ -484,7 +484,7 @@ pub fn build_fullscreen_player(
     let cover = ArtworkTile::new(FULLSCREEN_PLAYER_DEFAULT_COVER_SIZE);
     cover.area.add_css_class("fullscreen-player-cover");
     cover.widget().set_valign(gtk::Align::Start);
-    cover_button.set_child(Some(&cover.widget()));
+    cover_host.append(&cover.widget());
     let strip_cover = ArtworkTile::new(FULLSCREEN_PLAYER_STRIP_COVER_SIZE);
     strip_cover_host.append(&strip_cover.widget());
     let lyrics_enabled = Rc::new(Cell::new(true));
@@ -549,7 +549,7 @@ pub fn build_fullscreen_player(
         lyrics_enabled,
         visualizer_enabled,
         experience,
-        cover_button,
+        cover_host,
         collapsed: Cell::new(false),
         pane_button,
         customize_button,
@@ -1093,19 +1093,6 @@ pub fn connect_fullscreen_player_controls(shell: &Rc<crate::player::PlayerUi>) {
         });
         window.add_controller(motion);
     }
-    let weak = Rc::downgrade(shell);
-    shell
-        .views
-        .fullscreen_player
-        .cover_button
-        .connect_clicked(move |_| {
-            if let Some(shell) = weak.upgrade() {
-                let presentation =
-                    NowPlayingPresentation::new(shell.selected_playback().as_deref(), false);
-                shell.present_full_artwork(presentation.artwork);
-            }
-        });
-
     let key_shell = Rc::downgrade(shell);
     let key = gtk::EventControllerKey::new();
     key.connect_key_pressed(move |_, key, _, _| {
@@ -1718,7 +1705,7 @@ impl crate::player::PlayerUi {
         let lone_view = view_pane && !cover_pane;
         parts.topbar.set_visible(!mini && parts.visible.get());
         parts.details_scroll.set_visible(!tall);
-        parts.cover_button.set_can_target(!mini);
+        parts.cover_host.set_can_target(!mini);
         parts.pane_button.set_icon_name(layout.icon_name());
         parts.left_pane.set_visible(cover_pane);
         parts.right_pane.set_visible(view_pane);
