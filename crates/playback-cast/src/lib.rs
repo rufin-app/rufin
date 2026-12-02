@@ -385,9 +385,30 @@ fn run_controller(
     let mut last_frame = Instant::now();
     let mut visualizing = false;
     let mut initial_processing = true;
+    let mut held = None;
     loop {
-        let command =
-            commands.recv_timeout(Duration::from_millis(if visualizing { 33 } else { 100 }));
+        let mut command = held.take().map_or_else(
+            || commands.recv_timeout(Duration::from_millis(if visualizing { 33 } else { 100 })),
+            Ok,
+        );
+        // A dragged volume slider queues levels faster than a receiver confirms them; only the
+        // latest one is sent.
+        while let Ok(WorkerCommand::Backend(current)) = &command
+            && matches!(current.as_ref(), BackendCommand::SetOutputVolume { .. })
+        {
+            match commands.try_recv() {
+                Ok(WorkerCommand::Backend(next))
+                    if matches!(next.as_ref(), BackendCommand::SetOutputVolume { .. }) =>
+                {
+                    command = Ok(WorkerCommand::Backend(next));
+                }
+                Ok(other) => {
+                    held = Some(other);
+                    break;
+                }
+                Err(_) => break,
+            }
+        }
         if initial_processing || processing.has_changed().unwrap_or(false) {
             initial_processing = false;
             let request = processing.borrow_and_update().clone();

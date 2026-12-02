@@ -677,6 +677,7 @@ class RufinService : MediaLibraryService() {
     fun previous() = transport().previous()
     fun seekMillis(millis: ULong) = transport().seekMillis(millis)
     fun setVolume(volume: Double) { transport().setVolume(volume); transport().persistVolume(volume) }
+    fun setMuted(muted: Boolean) = transport().setMuted(muted)
     fun setShuffle(enabled: Boolean) = transport().setShuffle(enabled)
     fun setRepeat(mode: QueueRepeatMode) = transport().setRepeat(mode)
 
