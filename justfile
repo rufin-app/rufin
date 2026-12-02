@@ -418,7 +418,7 @@ _generate:
     @cargo run --locked -p xtask -- generate i18n-template
     @cargo run --locked -p xtask -- generate flatpak-sources
 
-# Check the commits since BASE: whitespace, dependency policy, formatting and Clippy for the crates they touch.
+# Check the commits since BASE: whitespace, dependency policy, formatting, the translation template and Clippy for the crates they touch.
 lint base="origin/master":
     @scripts/container run default none cargo run --locked -p xtask -- lint {{ base }}
 
