@@ -114,7 +114,9 @@ internal fun PlayerOutputSheet(player: PlayerConnection, onDismiss: () -> Unit) 
                 val key = "rufin:${output.protocol}:${output.id}"
                 val selected = selectedRemote?.let { it.protocol == output.protocol && it.id == output.id } == true
                 OutputRouteRow(output.name, "rufin-waves-and-screen-symbolic", selected, pending != key, pending == key,
-                    modifier = if (reduceMotion) Modifier else Modifier.animateItem()) { select(key) { player.selectOutput(PlaybackOutput.Remote(output)) } }
+                    modifier = if (reduceMotion) Modifier else Modifier.animateItem(), detail = protocolTitle(output.protocol)) {
+                    select(key) { player.selectOutput(PlaybackOutput.Remote(output)) }
+                }
             }
             val devices = connect?.devices.orEmpty()
             val connectOutputs = (devices.map { RemoteOutput(it.id, it.name, RemoteOutputProtocol.RUFIN_CONNECT) } +
@@ -150,14 +152,14 @@ internal fun PlayerOutputSheet(player: PlayerConnection, onDismiss: () -> Unit) 
 
 @Composable
 private fun OutputRouteRow(name: String, icon: String, selected: Boolean, enabled: Boolean, pending: Boolean,
-    modifier: Modifier = Modifier, select: () -> Unit) {
+    modifier: Modifier = Modifier, detail: String? = null, select: () -> Unit) {
     val motionMillis = if (LocalReduceMotion.current) 0 else 120
     val color by animateColorAsState(when {
         selected -> MaterialTheme.colorScheme.primary
         enabled -> MaterialTheme.colorScheme.onSurface
         else -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
     }, animationSpec = tween(motionMillis), label = "outputSelection")
-    OutputRow(name, icon, color, enabled, modifier, select) {
+    OutputRow(name, icon, color, enabled, modifier, select, detail) {
         Crossfade(if (pending) 2 else if (selected) 1 else 0, Modifier.size(24.dp), tween(motionMillis), label = "outputStatus") { state ->
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 if (state == 2) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
@@ -167,14 +169,26 @@ private fun OutputRouteRow(name: String, icon: String, selected: Boolean, enable
     }
 }
 
-/** A plain row of the sheet: its icon, its name, and what ends it. */
+/** A plain row of the sheet: its icon, its name over what it is, and what ends it. */
 @Composable
 private fun OutputRow(name: String, icon: String, color: Color, enabled: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit,
-    trailing: @Composable () -> Unit = {}) {
+    detail: String? = null, trailing: @Composable () -> Unit = {}) {
     Row(modifier.fillMaxWidth().clickable(enabled = enabled, onClick = onClick).heightIn(min = 56.dp).padding(horizontal = 24.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp)) {
         RufinIcon(icon, null, Modifier.size(24.dp), color)
-        Text(name, Modifier.weight(1f), color = color, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyLarge)
+        Column(Modifier.weight(1f)) {
+            Text(name, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyLarge)
+            if (detail != null) Text(detail, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = color.alpha),
+                maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
+        }
         trailing()
     }
+}
+
+/** How a network output is reached, as the desktop player names it. */
+private fun protocolTitle(protocol: RemoteOutputProtocol) = when (protocol) {
+    RemoteOutputProtocol.UPNP -> translate("UPnP")
+    RemoteOutputProtocol.GOOGLE_CAST -> translate("Google Cast")
+    RemoteOutputProtocol.PLEX_COMPANION -> "Plex Companion"
+    RemoteOutputProtocol.RUFIN_CONNECT -> translate("Rufin Connect")
 }

@@ -1523,7 +1523,8 @@ fn dlna_protocol_info(media: &PublishedResource) -> String {
         ("01", "1")
     };
     format!(
-        "{profile}DLNA.ORG_OP={operation};DLNA.ORG_CI={converted};DLNA.ORG_FLAGS=01500000000000000000000000000000"
+        "{profile}DLNA.ORG_OP={operation};DLNA.ORG_CI={converted};DLNA.ORG_FLAGS={}",
+        crate::relay::DLNA_FLAGS
     )
 }
 

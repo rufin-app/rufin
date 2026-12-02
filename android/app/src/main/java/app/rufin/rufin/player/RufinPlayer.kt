@@ -16,6 +16,7 @@ import androidx.media3.common.SimpleBasePlayer
 import androidx.media3.common.util.UnstableApi
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
+import kotlin.math.roundToInt
 import app.rufin.rufin.shared.playback.*
 import app.rufin.rufin.core.AndroidPlaybackUpdate
 import app.rufin.rufin.shared.library.TrackView
@@ -106,6 +107,7 @@ internal class RufinPlayer(private val service: RufinService) : SimpleBasePlayer
 
     override fun getState(): State {
         val current = playback
+        val remote = current?.controls?.playbackOutput is PlaybackOutput.Remote
         val commands = Player.Commands.Builder().add(Player.COMMAND_RELEASE)
         if (current != null) {
             commands.addAll(
@@ -119,6 +121,12 @@ internal class RufinPlayer(private val service: RufinService) : SimpleBasePlayer
                 Player.COMMAND_SET_VOLUME,
                 Player.COMMAND_SET_REPEAT_MODE,
                 Player.COMMAND_SET_SHUFFLE_MODE,
+            )
+            // A speaker's volume is Rufin's own, which the system's volume keys and panel change.
+            if (remote) commands.addAll(
+                Player.COMMAND_GET_DEVICE_VOLUME,
+                Player.COMMAND_SET_DEVICE_VOLUME_WITH_FLAGS,
+                Player.COMMAND_ADJUST_DEVICE_VOLUME_WITH_FLAGS,
             )
             if (current.transport.canSeek) commands.addAll(
                 Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM,
@@ -137,7 +145,10 @@ internal class RufinPlayer(private val service: RufinService) : SimpleBasePlayer
         val state = State.Builder()
             .setAvailableCommands(commands.build())
             .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build())
-            .setDeviceInfo(DeviceInfo.Builder(if (current?.controls?.playbackOutput is PlaybackOutput.Remote) DeviceInfo.PLAYBACK_TYPE_REMOTE else DeviceInfo.PLAYBACK_TYPE_LOCAL).build())
+            .setDeviceInfo(if (remote) DeviceInfo.Builder(DeviceInfo.PLAYBACK_TYPE_REMOTE).setMaxVolume(DEVICE_VOLUME_STEPS).build()
+                else DeviceInfo.Builder(DeviceInfo.PLAYBACK_TYPE_LOCAL).build())
+            .setDeviceVolume(deviceVolume())
+            .setIsDeviceMuted(remote && current?.controls?.muted == true)
             .setPlayWhenReady(current?.transport?.desiredPlaying == true, Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST)
             .setPlaybackState(if (error != null || current?.transport?.current?.id?.mediaUri == null) Player.STATE_IDLE else when {
                 current.transport.state == TransportStatus.STOPPED || current.transport.state == TransportStatus.FAILED -> Player.STATE_IDLE
@@ -207,6 +218,18 @@ internal class RufinPlayer(private val service: RufinService) : SimpleBasePlayer
 
     override fun handleSetVolume(volume: Float, volumeOperationType: Int) = command { service.setVolume(volume.toDouble()) }
 
+    private fun deviceVolume() = ((playback?.controls?.volume ?: 0.0).coerceIn(0.0, 1.0) * DEVICE_VOLUME_STEPS).roundToInt()
+
+    override fun handleSetDeviceVolume(deviceVolume: Int, flags: Int) = command {
+        service.setVolume(deviceVolume.coerceIn(0, DEVICE_VOLUME_STEPS).toDouble() / DEVICE_VOLUME_STEPS)
+    }
+
+    override fun handleIncreaseDeviceVolume(flags: Int) = handleSetDeviceVolume(deviceVolume() + 1, flags)
+
+    override fun handleDecreaseDeviceVolume(flags: Int) = handleSetDeviceVolume(deviceVolume() - 1, flags)
+
+    override fun handleSetDeviceMuted(muted: Boolean, flags: Int) = command { service.setMuted(muted) }
+
     override fun handleSetShuffleModeEnabled(shuffleModeEnabled: Boolean) = command { service.setShuffle(shuffleModeEnabled) }
 
     override fun handleSetRepeatMode(repeatMode: Int) = command {
@@ -218,6 +241,8 @@ internal class RufinPlayer(private val service: RufinService) : SimpleBasePlayer
     }
 
     companion object {
+        /** The system's volume steps for a speaker: Rufin's volume in fives. */
+        private const val DEVICE_VOLUME_STEPS = 20
         /** A queue item's id: its place in the queue. */
         const val QUEUE = "queue:"
     }

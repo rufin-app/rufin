@@ -1200,6 +1200,10 @@ fn parse_range(value: Option<&str>, total: u64) -> Result<Option<(u64, u64)>, St
     Ok(Some((start, end)))
 }
 
+/// DLNA 1.5 streaming and background transfer with connection stalling: a renderer pauses by
+/// holding the connection open, where some otherwise fetch the media again from its start.
+pub(crate) const DLNA_FLAGS: &str = "01700000000000000000000000000000";
+
 fn relay_headers(
     content_type: &str,
     content_range: Option<(u64, u64, u64)>,
@@ -1222,11 +1226,11 @@ fn relay_headers(
         header("transferMode.dlna.org", "Streaming")?,
         header(
             "contentFeatures.dlna.org",
-            &format!(
-                "{profile}DLNA.ORG_OP=01;DLNA.ORG_CI=0;DLNA.ORG_FLAGS=01500000000000000000000000000000"
-            ),
+            &format!("{profile}DLNA.ORG_OP=01;DLNA.ORG_CI=0;DLNA.ORG_FLAGS={DLNA_FLAGS}"),
         )?,
-    ].into_iter().collect();
+    ]
+    .into_iter()
+    .collect();
     if let Some((start, end, total)) = content_range {
         headers.insert(
             "content-range",
