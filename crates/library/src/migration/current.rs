@@ -929,13 +929,11 @@ async fn copy_native_playlists(connection: &mut SqliteConnection) -> LibraryResu
     };
     let writable = column("writable", "1");
     let metadata_writable = column("metadata_writable", &writable);
-    let provider_revision = column("provider_revision", "NULL");
-    let valid_until = column("valid_until", "NULL");
     sqlx::raw_sql(sqlx::AssertSqlSafe(format!("CREATE TEMP TABLE migration_playlist_keys AS SELECT old.playlist_key old_key,COALESCE(owned.playlist_key,(SELECT COALESCE(max(playlist_key),0) FROM playlists)+row_number() OVER(ORDER BY old.playlist_key)) playlist_key FROM old_catalog.native_playlists old JOIN migration_source_keys source ON source.old_key=old.source_key LEFT JOIN playlists owned ON owned.source_key=source.source_key AND owned.object_id=old.object_id;
-            INSERT INTO playlists(playlist_key,source_key,object_id,name,owner,artwork_binding,writable,metadata_writable,provider_revision,valid_until)
-            SELECT mapping.playlist_key,source.source_key,old.object_id,old.name,'source',old.artwork_binding,{writable},{metadata_writable},{provider_revision},{valid_until}
+            INSERT INTO playlists(playlist_key,source_key,object_id,name,owner,artwork_binding,writable,metadata_writable)
+            SELECT mapping.playlist_key,source.source_key,old.object_id,old.name,'source',old.artwork_binding,{writable},{metadata_writable}
             FROM old_catalog.native_playlists old JOIN migration_playlist_keys mapping ON mapping.old_key=old.playlist_key JOIN migration_source_keys source ON source.old_key=old.source_key WHERE true
-            ON CONFLICT(playlist_key) DO UPDATE SET owner='source',indexed=1,name=excluded.name,artwork_binding=COALESCE(playlists.artwork_binding,excluded.artwork_binding),writable=excluded.writable,metadata_writable=excluded.metadata_writable,provider_revision=excluded.provider_revision,valid_until=excluded.valid_until;")))
+            ON CONFLICT(playlist_key) DO UPDATE SET owner='source',indexed=1,name=excluded.name,artwork_binding=COALESCE(playlists.artwork_binding,excluded.artwork_binding),writable=excluded.writable,metadata_writable=excluded.metadata_writable;")))
             .execute(&mut *connection).await?;
     let rank = crate::rank::nth_sql(
         "row_number() OVER(PARTITION BY mapping.playlist_key ORDER BY old.position,old.playlist_entry_key)-1",

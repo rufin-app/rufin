@@ -78,17 +78,6 @@ impl Catalog {
         let mut connection = self.acquire_reader().await?;
         Ok(sqlx::query_scalar("SELECT artist.object_id FROM artists artist JOIN sources USING(source_key) WHERE sources.object_id=?1 AND artist.native_metadata=0 ORDER BY artist.object_id LIMIT 100").bind(source_id).fetch_all(&mut *connection).await?)
     }
-
-    pub async fn source_playlist_is_fresh(
-        &self,
-        source_id: &str,
-        id: &str,
-        revision: Option<&str>,
-        now: i64,
-    ) -> LibraryResult<bool> {
-        let mut connection = self.acquire_reader().await?;
-        Ok(sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM playlists JOIN sources USING(source_key) WHERE sources.object_id=?1 AND playlists.object_id=?2 AND provider_revision IS ?3 AND(?3 IS NOT NULL OR playlists.valid_until>=?4))").bind(source_id).bind(id).bind(revision).bind(now).fetch_one(&mut *connection).await?)
-    }
 }
 
 impl super::Observation<'_> {
@@ -253,19 +242,6 @@ impl super::Observation<'_> {
             _ => {}
         }
         self.commit(write).await?;
-        Ok(())
-    }
-    pub async fn write_source_playlist_freshness(
-        &mut self,
-        id: &str,
-        revision: Option<&str>,
-        valid_until: Option<i64>,
-    ) -> LibraryResult<()> {
-        let mut write = self.write().await?;
-        let source = self.source.raw();
-        sqlx::query("UPDATE playlists SET provider_revision=?3,valid_until=?4 WHERE source_key=?1 AND object_id=?2 AND(provider_revision,valid_until) IS NOT(?3,?4)").bind(source).bind(id).bind(revision).bind(valid_until).execute(write.connection().await?).await?;
-        // Freshness is read by key only, so clients hear nothing of it.
-        write.commit().await?;
         Ok(())
     }
     /// A playlist of the indexed tracks an import listed: files at or under `paths`.

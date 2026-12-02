@@ -1,4 +1,4 @@
-use super::item::{ItemResponse, rating, read_items, smart};
+use super::item::{ItemResponse, rating, read_items};
 use super::{PlexSource, plex_id};
 use crate::policy::raw_item_id;
 use crate::remote_json::{field, id, items};
@@ -350,30 +350,12 @@ impl PlexSource {
                 }
             };
 
-            // Entries are read again only when the playlist's revision changed; a smart
-            // playlist's entries change without it.
+            // Every playlist is read whole, as its date need not move when its items do.
             for item in playlists {
                 let Some(raw) = id(&item["ratingKey"]) else {
                     continue;
                 };
-                let playlist = plex_id("playlist", &raw);
-                let revision = format!(
-                    "{}:{}",
-                    field::<i64>(item, "updatedAt").unwrap_or_default(),
-                    field::<i64>(item, "leafCount").unwrap_or_default()
-                );
-                if !smart(item)
-                    && observation
-                        .catalog
-                        .source_playlist_is_fresh(source_id, &playlist, Some(&revision), 0)
-                        .await?
-                {
-                    continue;
-                }
-                self.acquire_playlist_entries(observation, &playlist, cancelled)
-                    .await?;
-                observation
-                    .write_source_playlist_freshness(&playlist, Some(&revision), None)
+                self.acquire_playlist_entries(observation, &plex_id("playlist", &raw), cancelled)
                     .await?;
             }
             offset += rows.len();

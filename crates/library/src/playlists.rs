@@ -705,10 +705,6 @@ impl Catalog {
                 remove_entries_on(&mut write, playlist, &entries).await?;
             }
         }
-        sqlx::query("UPDATE playlists SET provider_revision=NULL WHERE playlist_key=?1 AND provider_revision IS NOT NULL")
-            .bind(playlist)
-            .execute(write.connection().await?)
-            .await?;
         write.commit().await?;
         Ok(())
     }

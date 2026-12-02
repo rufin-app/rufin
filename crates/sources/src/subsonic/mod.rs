@@ -30,14 +30,8 @@ use crate::{NativeImageRef as ImageRef, SourceId};
 type PlaylistId = String;
 
 #[derive(Clone, Debug, PartialEq)]
-struct Playlist {
-    header: library::PlaylistObservation,
-    revision: Option<String>,
-    valid_until: Option<i64>,
-}
-#[derive(Clone, Debug, PartialEq)]
 struct PlaylistSnapshot {
-    playlist: Playlist,
+    playlist: library::PlaylistObservation,
     entries: Vec<library::PlaylistEntryObservation>,
 }
 

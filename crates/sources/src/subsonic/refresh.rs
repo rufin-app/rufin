@@ -157,7 +157,7 @@ impl SubsonicSource {
         observation: &mut library::Observation<'_>,
         snapshot: &PlaylistSnapshot,
     ) -> SourceResult<()> {
-        let header = &snapshot.playlist.header;
+        let header = &snapshot.playlist;
         observation
             .apply_catalog(
                 &library::CatalogBatch {
@@ -169,13 +169,6 @@ impl SubsonicSource {
             .await?;
         observation
             .write_source_playlist_page(&header.object_id, 0, &snapshot.entries, true)
-            .await?;
-        observation
-            .write_source_playlist_freshness(
-                &header.object_id,
-                snapshot.playlist.revision.as_deref(),
-                snapshot.playlist.valid_until,
-            )
             .await?;
         Ok(())
     }
@@ -578,52 +571,21 @@ impl SubsonicSource {
             .collect())
     }
 
+    /// Every playlist is read whole: Navidrome hides missing tracks from a playlist without
+    /// moving its `changed` date, so the date cannot tell when its entries changed.
     async fn acquire_playlists(
         &self,
         observation: &mut library::Observation<'_>,
         progress: &(dyn Fn(SourceProgress) + Send + Sync),
         cancelled: &(dyn Fn() -> bool + Send + Sync),
     ) -> SourceResult<()> {
-        let catalog = observation.catalog;
-        let source_id = observation.source_id;
-
         let body: Value = self.get_json("getPlaylists", &[]).await?;
         let playlists = json::items(&body["playlists"]["playlist"]);
         let total = playlists.len();
         for (position, playlist) in playlists.iter().enumerate() {
             check_cancelled(cancelled)?;
-            let Some(playlist) = playlist_from_json(self, source_id, playlist)? else {
-                continue;
-            };
-            let mut batch = library::CatalogBatch {
-                reference: true,
-                ..Default::default()
-            };
-            batch.playlists.push(playlist.header.clone());
-            check_cancelled(cancelled)?;
-            observation.apply_catalog(&batch, true).await?;
-            let now = std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .unwrap_or_default()
-                .as_secs() as i64;
-            // A playlist is read again when its revision changed or its validity ended; a
-            // server that sets no validity (gonic) leaves the revision alone to decide.
-            let retained = if let Some(revision) = playlist.revision.as_deref()
-                && playlist.valid_until.is_none_or(|deadline| deadline > now)
-            {
-                catalog
-                    .source_playlist_is_fresh(
-                        source_id,
-                        &playlist.header.object_id,
-                        Some(revision),
-                        now,
-                    )
-                    .await?
-            } else {
-                false
-            };
-            if !retained {
-                self.acquire_playlist_snapshot(observation, &playlist.header.object_id, cancelled)
+            if let Some(id) = json::id(&playlist["id"]) {
+                self.acquire_playlist_snapshot(observation, &self.id("playlist", &id), cancelled)
                     .await?;
             }
             progress(SourceProgress {
@@ -764,7 +726,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn playlist_expiry_controls_reuse_without_hiding_header_changes_or_removals() {
+    async fn playlist_entries_are_read_again_under_an_unchanged_date() {
         use std::sync::{
             Arc,
             atomic::{AtomicUsize, Ordering},
@@ -775,30 +737,33 @@ mod tests {
         let response_state = state.clone();
         Mock::given(method("GET")).and(path("/rest/getPlaylists.view"))
             .respond_with(move |_: &wiremock::Request| {
-                let state = response_state.load(Ordering::Relaxed);
-                let mut playlist = serde_json::json!({"id":"playlist","name":if state==1 {"Renamed"} else {"Playlist"},
-                    "changed":if state==4 {"revision-2"} else {"revision-1"},"validUntil":"2099-01-01T00:00:00Z"});
-                if state==2 { playlist["validUntil"] = "2000-01-01T00:00:00Z".into(); }
-                if state==0 { playlist["coverArt"] = "cover".into(); }
-                if state==3 || state==6 { playlist.as_object_mut().unwrap().remove("validUntil"); }
-                ResponseTemplate::new(200).set_body_json(serde_json::json!({"subsonic-response":{"status":"ok","playlists":{
-                    "playlist":if state==5 {vec![]} else {vec![playlist]}
-                }}}))
+                let listed = if response_state.load(Ordering::Relaxed) == 2 {
+                    vec![]
+                } else {
+                    vec![serde_json::json!({"id":"playlist","name":"Playlist","changed":"revision-1"})]
+                };
+                ResponseTemplate::new(200).set_body_json(serde_json::json!({"subsonic-response":{"status":"ok","playlists":{"playlist":listed}}}))
             }).mount(&server).await;
         let response_state = state.clone();
         let response_reads = reads.clone();
-        Mock::given(method("GET")).and(path("/rest/getPlaylist.view"))
+        // Navidrome hides a missing track's entry and shows it again once the file is fixed,
+        // leaving `changed` alone.
+        Mock::given(method("GET"))
+            .and(path("/rest/getPlaylist.view"))
             .respond_with(move |_: &wiremock::Request| {
-                response_reads.fetch_add(1,Ordering::Relaxed);
-                let state=response_state.load(Ordering::Relaxed);
-                if state==6 { return ResponseTemplate::new(500); }
-                let mut playlist=serde_json::json!({"id":"playlist","name":"Playlist","changed":if state==4 {"revision-2"} else {"revision-1"},
-                    "validUntil":"2099-01-01T00:00:00Z","entry":if state==4 {vec![]} else {vec![serde_json::json!({"id":"track"})]}});
-                if state==2 { playlist["validUntil"]="2000-01-01T00:00:00Z".into(); }
-                if state==0 { playlist["coverArt"] = "cover".into(); }
-                if state==3 { playlist.as_object_mut().unwrap().remove("validUntil"); }
-                ResponseTemplate::new(200).set_body_json(serde_json::json!({"subsonic-response":{"status":"ok","playlist":playlist}}))
-            }).mount(&server).await;
+                response_reads.fetch_add(1, Ordering::Relaxed);
+                let entries = if response_state.load(Ordering::Relaxed) == 0 {
+                    vec![]
+                } else {
+                    vec![serde_json::json!({"id":"track"})]
+                };
+                ResponseTemplate::new(200).set_body_json(
+                    serde_json::json!({"subsonic-response":{"status":"ok","playlist":
+                    {"id":"playlist","name":"Playlist","changed":"revision-1","entry":entries}}}),
+                )
+            })
+            .mount(&server)
+            .await;
         let source = SubsonicSource::open(
             SubsonicFlavor::Subsonic,
             SubsonicSourceConfig {
@@ -829,7 +794,7 @@ mod tests {
             .unwrap();
 
         let cancellation = library::ReadCancellation::new();
-        for (next, expected_reads) in [(0, 1), (1, 1), (2, 2), (3, 2), (6, 2), (4, 3), (5, 3)] {
+        for (next, expected_reads) in [(0, 1), (1, 2), (2, 2)] {
             state.store(next, Ordering::Relaxed);
             let catalog_source_id = ("source").to_string();
             let mut observation = catalog.observe(&catalog_source_id).await.unwrap();
@@ -863,36 +828,25 @@ mod tests {
                 },
             )
             .await;
-            if next == 5 {
+            if next == 2 {
                 assert!(rows.is_empty());
                 continue;
             }
             assert_eq!(rows.len(), 1);
-            let playlist = rows[0].playlist_key;
-            assert_eq!(rows[0].name, if next == 1 { "Renamed" } else { "Playlist" });
-            assert_eq!(
-                rows[0]
-                    .artwork_binding
-                    .as_deref()
-                    .map(library::authored_playlist_artwork)
-                    .transpose()
-                    .unwrap()
-                    .flatten()
-                    .is_some(),
-                next <= 1
-            );
             assert_eq!(
                 catalog
                     .selected_track_uris(
-                        &library::MemberRead::new(library::Collection::Playlist(playlist))
-                            .selection(),
+                        &library::MemberRead::new(library::Collection::Playlist(
+                            rows[0].playlist_key
+                        ))
+                        .selection(),
                         None,
                         &cancellation
                     )
                     .await
                     .unwrap()
                     .len(),
-                if next == 4 { 0 } else { 1 }
+                next
             );
         }
     }
