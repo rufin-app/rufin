@@ -273,18 +273,27 @@ async fn picture(
         key(&parameters, "id")?,
     ))
     .await?;
+    Ok(pictures(&products, &editing))
+}
+
+/// The pictures Edit shows: the one chosen for a playlist, the one it has without, and whether
+/// its picture can change.
+pub(super) fn pictures(
+    products: &ProductHandles,
+    editing: &rufin_core::playlists::PlaylistArtworkEditing,
+) -> Response<Body> {
     let shown = |binding: Option<&Vec<u8>>| {
         binding.map(|binding| {
             json!({
                 "picture":media::picture(binding),
-                "artwork_previews":artwork_previews(&products, [binding]),
+                "artwork_previews":artwork_previews(products, [binding]),
             })
         })
     };
-    Ok(json_response(
+    json_response(
         StatusCode::OK,
         json!({"chosen":shown(editing.binding.as_ref()),"automatic":shown(editing.automatic_binding.as_ref()),"writable":editing.writable}),
-    ))
+    )
 }
 
 /// A picture made anew from the playlist's tracks, as the image; nothing when it has none to
@@ -293,11 +302,19 @@ async fn regenerate_picture(
     State(products): State<ProductHandles>,
     Query(parameters): Query<HashMap<String, String>>,
 ) -> Result<Response<Body>, Error> {
-    let image = completion(rufin_core::playlists::regenerate_playlist_artwork(
-        &products.source,
-        key(&parameters, "id")?,
-    ))
-    .await?;
+    made_picture(
+        completion(rufin_core::playlists::regenerate_playlist_artwork(
+            &products.source,
+            key(&parameters, "id")?,
+        ))
+        .await?,
+    )
+}
+
+/// A picture Regenerate made, as the image, or 204 when there was nothing to make it from.
+pub(super) fn made_picture(
+    image: Option<Arc<sources::ImageBytes>>,
+) -> Result<Response<Body>, Error> {
     let Some(image) = image else {
         return Ok(Response::builder()
             .status(StatusCode::NO_CONTENT)

@@ -2,9 +2,9 @@
 // visibility and linked file; its tracks, in the playlist's order, are picked, moved and removed
 // in a draft core holds. Save applies all of it; Cancel lets it go, asking first when it changed
 // anything.
-import { $, calm, cover, el, icon, notice, openPopup, releaseCovers, run, tr } from "./ui.js";
-import { api, browserHeaders, session } from "./connection.js";
-import { readFile } from "./metadata.js";
+import { $, calm, el, icon, notice, openPopup, run, tr } from "./ui.js";
+import { api, session } from "./connection.js";
+import { pictureEditor } from "./picture-edit.js";
 import { loadView, navigate, opened, selection, showTrackMenu, shown } from "./library.js";
 
 // The edit open, or null: the playlist, its header, whether its tracks are edited, the order the
@@ -55,12 +55,9 @@ async function editPlaylist(row) {
     restore: { sort: opened.options?.sort, descending: opened.options?.descending },
     saved: { name: shown.name || row.name || row.title, public: file.can_link ? null : visibility.public },
     canLink: file.can_link,
-    pictures,
-    picked: null,
-    pickedUrl: null,
-    unchosen: false,
-    cover: [...showcase.querySelector(".detail-cover .cover").childNodes],
   };
+  const node = showcase.querySelector(".detail-cover .cover");
+  edit.picture = pictureEditor({ node, path: `/playlists/picture?id=${row.id}`, pictures, asIs: [...node.childNodes], signal });
   if (tracks) await api("/playlists/draft", "POST", { id: row.id });
   decorate();
   showFile(file);
@@ -103,41 +100,7 @@ function decorate() {
   heading.classList.add("naming");
   heading.append(name);
 
-  const artwork = el("div", "detail-cover-edit");
-  const add = el("label", "detail-osd");
-  const file = el("input");
-  file.type = "file";
-  file.accept = "image/*";
-  file.hidden = true;
-  file.addEventListener("change", () => {
-    const [chosen] = file.files;
-    file.value = "";
-    if (!chosen) return;
-    edit.picked = chosen;
-    edit.unchosen = false;
-    showPicture();
-  });
-  add.append(icon("rufin-document-open-symbolic"), file);
-  const osd = (label, iconName, action) => {
-    const node = el("button", "detail-osd");
-    node.type = "button";
-    node.append(icon(iconName));
-    node.addEventListener("click", () => run(action));
-    return node;
-  };
-  const remove = osd(tr("Delete image"), "rufin-user-trash-symbolic", () => {
-    // Without the image picked here the playlist shows its chosen picture again, so both go.
-    edit.picked = null;
-    edit.unchosen = !!edit.pictures.chosen;
-    showPicture();
-  });
-  remove.classList.add("detail-picture-remove");
-  remove.disabled = !edit.pictures.chosen;
-  artwork.append(add, osd(tr("Regenerate"), "rufin-view-refresh-symbolic", regenerate), remove);
-  for (const [node, label] of [[add, tr("Add image")], [artwork.children[1], tr("Regenerate")], [remove, tr("Delete image")]])
-    node.title = node.ariaLabel = label;
-  artwork.hidden = !edit.pictures.writable;
-  head.querySelector(".detail-cover").append(artwork);
+  head.querySelector(".detail-cover").append(edit.picture.controls);
 
   // The genres' row shows the linked file, or Public, instead.
   const row = el("div", "detail-meta detail-edit-row");
@@ -157,38 +120,6 @@ function decorate() {
     row.append(label);
   }
   head.querySelector(".detail-genres").after(row);
-}
-
-// The picture the header shows: one added or made here, the one the playlist has without its
-// chosen one, or the page's.
-function showPicture() {
-  const node = edit.showcase.querySelector(".detail-cover .cover");
-  if (edit.pickedUrl) URL.revokeObjectURL(edit.pickedUrl);
-  edit.pickedUrl = edit.picked ? URL.createObjectURL(edit.picked) : null;
-  const automatic = edit.pictures.automatic;
-  if (edit.pickedUrl) {
-    const image = el("img");
-    image.alt = "";
-    image.src = edit.pickedUrl;
-    node.classList.remove("cover-mosaic");
-    node.replaceChildren(image);
-  } else if (edit.unchosen && automatic) {
-    node.classList.remove("cover-mosaic");
-    node.replaceChildren(icon("rufin-symbolic"));
-    run(() => cover(node, { picture: automatic.picture }, signal(), automatic.artwork_previews?.[0]));
-  } else if (edit.unchosen) node.replaceChildren(icon("rufin-symbolic"));
-  else node.replaceChildren(...edit.cover);
-  releaseCovers();
-  edit.showcase.querySelector(".detail-picture-remove").disabled = !edit.picked && (edit.unchosen || !edit.pictures.chosen);
-}
-
-async function regenerate() {
-  const response = await fetch(`/api/playlists/picture?id=${edit.id}`, { method: "POST", headers: browserHeaders(), signal: signal() });
-  if (response.status === 204) return;
-  if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error || tr("Request failed ({status})", { status: response.status }));
-  edit.picked = await response.blob();
-  edit.unchosen = false;
-  showPicture();
 }
 
 // The linked file's options, and the pill that opens them.
@@ -220,11 +151,7 @@ async function saveDetails() {
   const visible = head.querySelector(".detail-public input")?.checked ?? null;
   const changedName = name !== edit.saved.name;
   const changedPublic = edit.saved.public != null && edit.saved.public !== visible;
-  const picture = edit.picked
-    ? { operation: "upload", data: await readFile(edit.picked) }
-    : edit.unchosen
-      ? { operation: "remove" }
-      : undefined;
+  const picture = await edit.picture.change();
   if (edit.canLink)
     await api("/playlists/file", "PATCH", {
       id: edit.id,
@@ -241,11 +168,7 @@ async function saveDetails() {
       picture,
     });
   edit.saved = { name, public: edit.saved.public == null ? null : visible };
-  if (picture) {
-    edit.picked = null;
-    edit.unchosen = false;
-    edit.pictures = await api(`/playlists/picture?id=${edit.id}`);
-  }
+  if (picture) edit.picture.saved(await api(`/playlists/picture?id=${edit.id}`));
   return true;
 }
 
@@ -263,7 +186,7 @@ async function changed() {
   const visible = head.querySelector(".detail-public input")?.checked ?? null;
   if (head.querySelector(".detail-name").value.trim() !== edit.saved.name) return true;
   if (edit.saved.public != null && edit.saved.public !== visible) return true;
-  if (edit.picked || edit.unchosen) return true;
+  if (edit.picture.changed()) return true;
   return edit.tracks && (await api(`/playlists/draft?id=${edit.id}`)).changed;
 }
 
@@ -307,10 +230,7 @@ function endEdit() {
     head.querySelector(".detail-heading").classList.remove("naming");
     head.draggable = true;
     // A picture Done saved stays shown until the page reads it.
-    if (!ended.kept) {
-      head.querySelector(".detail-cover .cover").replaceChildren(...ended.cover);
-      if (ended.pickedUrl) URL.revokeObjectURL(ended.pickedUrl);
-    }
+    if (!ended.kept) ended.picture.restore();
     for (const cell of $("content").querySelectorAll(".track-list :is(th, td):is(.pick, .handle)")) cell.remove();
     for (const row of trackRows()) row.draggable = true;
   });

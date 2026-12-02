@@ -1,5 +1,6 @@
-import { api, state } from "./connection.js";
+import { api, session, state } from "./connection.js";
 import { $, button, el, icon, run, setIcon, tr } from "./ui.js";
+import { pictureEditor } from "./picture-edit.js";
 import { bindSuggestions, hideSuggestions, showSuggestions, suggestingFrom } from "./suggestions.js";
 
 // The editor's choices from core, and the playlist it edits: its key, or none for a new one.
@@ -11,6 +12,9 @@ let countTimer = null;
 let countRequest = null;
 // The Playlist values the In playlist picker lists, read once per editor.
 let playlists = null;
+// An edited playlist's picture, beside its rules as GTK's, and what ends its reads.
+let picture = null;
+let lifetime = null;
 
 // The library the page shows, which values and counts read in.
 const scope = () => ({
@@ -23,13 +27,31 @@ const operatorOf = (field, name) => field.operators.find((operator) => operator.
 const copy = (value) => (value == null ? null : structuredClone(value));
 
 // Opens New Smart Playlist, in the playlist folder `folder` when one is given, or Edit Smart
-// Playlist for the playlist `key`.
+// Playlist for the playlist `key`, with its picture.
 async function openSmartPlaylist({ key = null, folder: into = null } = {}) {
-  choices = await api(`/smart-playlists/editor${key == null ? "" : `?key=${key}`}`);
+  const [opened, pictures] = await Promise.all([
+    api(`/smart-playlists/editor${key == null ? "" : `?key=${key}`}`),
+    key == null ? null : api(`/smart-playlists/picture?key=${key}`),
+  ]);
+  choices = opened;
   draft = copy(choices.definition);
   folder = choices.key == null ? into : null;
   playlists = null;
   const editing = choices.key != null;
+  lifetime = new AbortController();
+  const cover = $("smart-cover");
+  cover.querySelector(".detail-cover-edit")?.remove();
+  picture = editing
+    ? pictureEditor({
+        node: cover.querySelector(".cover"),
+        path: `/smart-playlists/picture?key=${choices.key}`,
+        pictures,
+        signal: () => AbortSignal.any([session.signal, lifetime.signal]),
+      })
+    : null;
+  if (picture) cover.append(picture.controls);
+  cover.hidden = !editing;
+  $("smart-dialog").classList.toggle("editing", editing);
   $("smart-title").textContent = editing ? tr("Edit Smart Playlist") : tr("New Smart Playlist");
   $("smart-save").textContent = editing ? tr("Save") : tr("Create");
   $("smart-name").value = choices.name;
@@ -356,6 +378,8 @@ function init() {
   $("smart-dialog").addEventListener("close", () => {
     clearTimeout(countTimer);
     countRequest?.abort();
+    lifetime?.abort();
+    picture?.restore();
   });
   $("smart-form").addEventListener("submit", (event) => {
     event.preventDefault();
@@ -368,6 +392,7 @@ function init() {
           name: $("smart-name").value.trim(),
           definition: { ...draft, limit: limitValue() },
           folder,
+          picture: await picture?.change(),
         });
         $("smart-dialog").close();
       } finally {

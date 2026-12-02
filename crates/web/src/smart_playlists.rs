@@ -16,6 +16,60 @@ pub(super) fn routes() -> Router<ProductHandles> {
         .route("/api/smart-playlists/editor", get(editor))
         .route("/api/smart-playlists/values", get(values))
         .route("/api/smart-playlists/count", post(count))
+        .route(
+            "/api/smart-playlists/picture",
+            get(picture).post(regenerate_picture),
+        )
+}
+
+/// The smart playlist `key` names, as its list row reads it; with `art`, with its pictures.
+async fn row(
+    products: &ProductHandles,
+    key: SmartPlaylistKey,
+    art: bool,
+) -> Result<library::SmartPlaylistRow, Error> {
+    let rows = products
+        .library
+        .rows_of(&[library::Item::Smart(key)], art, &ReadCancellation::new())
+        .await
+        .map_err(internal)?;
+    match rows.into_iter().next() {
+        Some(library::Row::Playlist(library::PlaylistListRow::SmartPlaylist(row))) => Ok(row),
+        _ => Err(error(StatusCode::NOT_FOUND, "Smart Playlist not found")),
+    }
+}
+
+/// The pictures Edit shows for a smart playlist, as for a playlist; its picture always changes.
+async fn picture(
+    State(products): State<ProductHandles>,
+    Query(parameters): Query<HashMap<String, String>>,
+) -> Result<Response<Body>, Error> {
+    let binding = row(&products, key(&parameters, "key")?, true)
+        .await?
+        .artwork_binding;
+    let part = |read: fn(&[u8]) -> library::LibraryResult<Option<Vec<u8>>>| {
+        binding.as_deref().map(read).transpose().map_err(internal)
+    };
+    let editing = rufin_core::playlists::PlaylistArtworkEditing {
+        binding: part(library::authored_playlist_artwork)?.flatten(),
+        automatic_binding: part(library::automatic_playlist_artwork)?.flatten(),
+        writable: true,
+    };
+    Ok(playlists::pictures(&products, &editing))
+}
+
+/// A picture made anew from the smart playlist's tracks, as Regenerate does.
+async fn regenerate_picture(
+    State(products): State<ProductHandles>,
+    Query(parameters): Query<HashMap<String, String>>,
+) -> Result<Response<Body>, Error> {
+    playlists::made_picture(
+        completion(rufin_core::playlists::regenerate_smart_playlist_artwork(
+            &products.source,
+            key(&parameters, "key")?,
+        ))
+        .await?,
+    )
 }
 
 /// What the editor offers, translated, and the name and definition of the playlist `key`
@@ -27,21 +81,8 @@ async fn editor(
     let (editing, name, definition) = match parameters.get("key") {
         Some(_) => {
             let smart: SmartPlaylistKey = key(&parameters, "key")?;
-            let rows = products
-                .library
-                .rows_of(
-                    &[library::Item::Smart(smart)],
-                    false,
-                    &ReadCancellation::new(),
-                )
-                .await
-                .map_err(internal)?;
-            match rows.into_iter().next() {
-                Some(library::Row::Playlist(library::PlaylistListRow::SmartPlaylist(row))) => {
-                    (Some(smart), row.name, row.definition)
-                }
-                _ => return Err(error(StatusCode::NOT_FOUND, "Smart Playlist not found")),
-            }
+            let row = row(&products, smart, false).await?;
+            (Some(smart), row.name, row.definition)
         }
         None => (None, String::new(), SmartPlaylistDefinition::default()),
     };
@@ -210,6 +251,7 @@ pub(super) async fn save(
         name: String,
         definition: SmartPlaylistDefinition,
         folder: Option<library::PlaylistFolderKey>,
+        picture: Option<media::PictureEdit>,
     }
     let input: Input = body(request).await?;
     let change = match input.key {
@@ -217,7 +259,10 @@ pub(super) async fn save(
             key,
             name: input.name,
             definition: input.definition,
-            artwork: None,
+            artwork: match input.picture {
+                Some(picture) => Some(picture.change(&products).await?),
+                None => None,
+            },
         },
         None => SmartPlaylistChange::Create {
             name: input.name,
