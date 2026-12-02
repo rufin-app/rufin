@@ -361,11 +361,7 @@ impl Catalog {
             .playlists
             .iter()
             .map(|(_, record)| record)
-            .filter(|record| {
-                record.source == owner
-                    && !snapshot.text(record.name).is_empty()
-                    && (record.flags & SOURCE_OWNED == 0 || record.indexed())
-            })
+            .filter(|record| record.source == owner && snapshot.listed_playlist(record))
             .map(|record| {
                 (
                     snapshot.text(record.name).to_ascii_lowercase(),
