@@ -845,8 +845,8 @@ async fn exercise_http_api(
     assert_eq!(
         api(
             reqwest::Method::DELETE,
-            "playlists",
-            json!({"id":playlist})
+            &format!("playlists?id={playlist}"),
+            Value::Null
         )
         .await["changed"],
         true
@@ -1014,7 +1014,7 @@ async fn exercise_http_api(
         let response = client
             .delete(format!("{base}/sources"))
             .bearer_auth(token)
-            .json(&json!({"id":id}))
+            .query(&[("id", id)])
             .send()
             .await
             .unwrap();
