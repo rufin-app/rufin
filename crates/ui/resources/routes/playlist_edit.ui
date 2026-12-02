@@ -90,11 +90,11 @@
                                 <child><object class="GtkButton" id="move_bottom"><property name="icon-name">rufin-go-bottom-symbolic</property><property name="tooltip-text" translatable="yes">Move to bottom</property></object></child>
                               </object></child>
                             <child><object class="GtkToggleButton" id="place_selection">
-                                <property name="tooltip-text" translatable="yes">Move to…</property>
-                                <accessibility><property name="label" translatable="yes">Move to…</property></accessibility>
+                                <property name="tooltip-text" translatable="yes">Move to...</property>
+                                <accessibility><property name="label" translatable="yes">Move to...</property></accessibility>
                                 <property name="child"><object class="GtkBox">
                                     <property name="halign">center</property>
-                                    <child><object class="GtkLabel" id="place_selection_label"><property name="label" translatable="yes">Move to…</property></object></child>
+                                    <child><object class="GtkLabel" id="place_selection_label"><property name="label" translatable="yes">Move to...</property></object></child>
                                     <child><object class="GtkImage" id="place_selection_icon"><property name="visible">false</property><property name="icon-name">rufin-reorder-symbolic</property></object></child>
                                   </object></property>
                               </object></child>

@@ -2804,7 +2804,7 @@ msgstr ""
 msgid "Move to top"
 msgstr ""
 
-msgid "Move to\342\200\246"
+msgid "Move to..."
 msgstr ""
 
 msgid "Move up"

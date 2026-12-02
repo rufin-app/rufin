@@ -853,7 +853,7 @@ internal fun PlaylistEditBar(edit: PlaylistEdit?, modifier: Modifier) {
                 SelectAction("rufin-go-up-symbolic", "Up", movable) { bar.move(bar.picked, PlaylistMove.Up) }
                 SelectAction("rufin-go-down-symbolic", "Down", movable) { bar.move(bar.picked, PlaylistMove.Down) }
                 SelectAction("rufin-go-bottom-symbolic", "Bottom", movable) { bar.move(bar.picked, PlaylistMove.End) }
-                SelectAction("rufin-reorder-symbolic", "Move to…", movable) { bar.placing = true }
+                SelectAction("rufin-reorder-symbolic", "Move to...", movable) { bar.placing = true }
                 SelectAction("rufin-list-remove-symbolic", "Remove", enabled) { bar.removePicked() }
                 SelectAction("rufin-view-more-symbolic", "More", enabled) { bar.more = true }
             }
