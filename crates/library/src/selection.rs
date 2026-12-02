@@ -39,6 +39,11 @@ impl MemberSelection {
     pub fn from_uris(uris: Vec<String>) -> Arc<Self> {
         Arc::new(Self::Uris(uris.into()))
     }
+
+    #[cfg_attr(feature = "bindings", uniffi::constructor)]
+    pub fn from_entries(entries: Vec<PlaylistEntryKey>) -> Arc<Self> {
+        Arc::new(Self::Entries(entries.into()))
+    }
 }
 
 /// The items of selected ranges of an order.

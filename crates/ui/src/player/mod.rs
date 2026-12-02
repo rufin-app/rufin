@@ -12,6 +12,7 @@ use rufin_core::runtime::WaveformProjection;
 use state::PlaybackState;
 use std::cell::{Cell, Ref, RefCell};
 use std::rc::{Rc, Weak};
+use std::sync::Arc;
 pub struct SelectedPlaybackState {
     player: PlaybackView,
     waveform: WaveformProjection,
@@ -186,7 +187,7 @@ impl PlayerUi {
     fn open_queue_menu(
         &self,
         target: &gtk::Widget,
-        row: &library::QueueRow,
+        row: Arc<library::QueueRow>,
         selection: Option<queue::QueueSelectionSnapshot>,
         position: Option<(f64, f64)>,
     ) {
@@ -195,12 +196,7 @@ impl PlayerUi {
             queue::present_queue_selection_context_menu(target, &shell, selection, position);
         } else {
             crate::menus::media_menus::present_track_menu(
-                target,
-                &shell,
-                row.track.clone(),
-                position,
-                None,
-                Some((row.position, row.occurrence_id)),
+                target, &shell, row, position, None, true,
             );
         }
     }

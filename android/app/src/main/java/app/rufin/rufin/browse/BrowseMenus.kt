@@ -248,8 +248,9 @@ internal class QuickMixMenu(val menu: Menu, val play: (QueuePlacement, Boolean) 
 internal fun BrowseMenuSheet(
     model: RufinConnection, browse: BrowseConnection, listed: BrowseItem, player: PlayerConnection,
     onDismiss: () -> Unit, onPlaylist: () -> Unit, onMetadata: () -> Unit, onRemove: (() -> Unit)? = null,
-    /** Removes the row from the playlist it is listed in, beside Add to Playlist as on every client. */
-    onRemoveFromPlaylist: (() -> Unit)? = null,
+    /** Removes the row from the playlist it is listed in or plays from, beside Add to Playlist as on every client:
+     *  its translated label and action. */
+    onRemoveFromPlaylist: Pair<String, () -> Unit>? = null,
     /** Opens a place the menu links to; the menu closes itself once it has faded over the page change. */
     onNavigate: (Route, String, String?) -> Unit,
     onPlayNow: ((Boolean) -> Unit)? = null,
@@ -381,7 +382,7 @@ internal fun BrowseMenuSheet(
                     }
                 }
                 if (offered.addToPlaylist) BrowseMenuAction("rufin-playlists-symbolic", "Add to Playlist", action = onPlaylist)
-                onRemoveFromPlaylist?.let { BrowseMenuAction("rufin-list-remove-symbolic", "Remove from Playlist", action = it) }
+                onRemoveFromPlaylist?.let { (label, remove) -> BrowseMenuAction("rufin-list-remove-symbolic", label, action = remove) }
                 if (offered.createPlaylist) BrowseMenuAction("rufin-playlists-compact-symbolic", "Create a playlist") { creating = true }
                 if (offered.favorite) BrowseMenuAction(if (item.row.favorite) "rufin-heart-filled-symbolic" else "rufin-heart-outline-symbolic",
                     if (item.row.favorite) "Remove from Favorites" else "Add to Favorites") { browse.favorite(item); onDismiss() }

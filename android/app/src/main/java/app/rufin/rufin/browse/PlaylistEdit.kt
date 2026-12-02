@@ -61,6 +61,7 @@ import app.rufin.rufin.settings.LocalReduceMotion
 import app.rufin.rufin.shared.library.MemberSelection
 import app.rufin.rufin.shared.library.PlaylistEntryKey
 import app.rufin.rufin.shared.library.PlaylistMove
+import app.rufin.rufin.shared.library.QueueRow
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -79,6 +80,7 @@ import app.rufin.rufin.shared.library.PlaylistPathMode
 import app.rufin.rufin.shared.rufin_core.PlaylistArtworkEditing
 import app.rufin.rufin.shared.rufin_core.PlaylistFileSettings
 import app.rufin.rufin.shared.rufin_core.SourceSummary
+import app.rufin.rufin.shared.rufin_core.queuedPlaylistEntry
 import app.rufin.rufin.shared.rufin_core.updatePlaylist
 import app.rufin.rufin.shared.sources.ArtworkChange
 import app.rufin.rufin.shared.sources.ImageBytes
@@ -274,6 +276,16 @@ internal suspend fun removeFromPlaylist(model: RufinConnection, library: Android
         action = RufinConnection.FeedbackAction(translate("Undo")) {
             model.runAction { library.restorePlaylistEntries(playlist, removed) }
         })
+}
+
+/** Remove from ‹name›, translated, and its action: the entry `row` plays of the writable playlist its play
+ *  started in. */
+internal fun queuedPlaylistRemoval(model: RufinConnection, row: QueueRow): Pair<String, () -> Unit>? {
+    val queued = queuedPlaylistEntry(model.sourceOwner ?: return null, row) ?: return null
+    return translate("Remove from {playlist}").replace("{playlist}", queued.name) to { model.runAction {
+        val library = model.browse.library ?: return@runAction
+        MemberSelection.fromEntries(listOf(queued.entry)).use { removeFromPlaylist(model, library, queued.playlist, queued.name, it) }
+    } }
 }
 
 /** A picture as its editor changes it, a playlist's or a radio station's: the image chosen for it, or

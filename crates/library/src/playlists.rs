@@ -119,6 +119,35 @@ impl Catalog {
         snapshot.tracks.key_of(slot).map(TrackKey::from_raw)
     }
 
+    /// A writable playlist's name and its entry that holds `track`, from its resident record:
+    /// the only one, or where it holds the track more than once, the one at `position`.
+    pub fn removable_entry(
+        &self,
+        playlist: PlaylistKey,
+        track: TrackKey,
+        position: usize,
+    ) -> Option<(String, PlaylistEntryKey)> {
+        let snapshot = self.snapshot();
+        let record = snapshot.playlists.get(playlist.raw())?;
+        if record.flags & WRITABLE == 0 {
+            return None;
+        }
+        let slot = snapshot.tracks.slot(track.raw())?;
+        let mut holding = record.entries.iter().filter(|entry| entry.track == slot);
+        let entry = match (holding.next(), holding.next()) {
+            (Some(entry), None) => entry,
+            (Some(_), Some(_)) => record
+                .entries
+                .get(position)
+                .filter(|entry| entry.track == slot)?,
+            _ => return None,
+        };
+        Some((
+            snapshot.text(record.name).to_owned(),
+            PlaylistEntryKey::from_raw(entry.key),
+        ))
+    }
+
     /// Whether a playlist holds a track its source no longer lists, from its resident entries.
     pub fn playlist_holds_hidden(&self, playlist: PlaylistKey) -> bool {
         let snapshot = self.snapshot();

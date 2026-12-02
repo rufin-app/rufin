@@ -5,7 +5,7 @@ use crate::widgets::media_drag::MediaDragSource;
 
 use adw::prelude::*;
 use gtk::glib;
-use library::{FavoriteTarget, PlaylistListRow, RadioSeed, Row, TrackRow, TrackView};
+use library::{FavoriteTarget, PlaylistListRow, RadioSeed, Row, TrackRow};
 use rufin_core::menu::{GoTo, Menu};
 use rufin_core::playback::{
     PlaybackOwner, QueuePlacement, QueueReorderTarget, QueueSelection, RadioPlayRequest,
@@ -19,7 +19,7 @@ use crate::widgets::interactions::{
 };
 use localization::msgid;
 use rufin_core::metadata::MetadataItemId;
-use rufin_core::playlists::SmartPlaylistChange;
+use rufin_core::playlists::{QueuedPlaylistEntry, SmartPlaylistChange};
 use rufin_core::settings::ContextMenuItem;
 use rufin_core::settings::SidebarPin;
 use rufin_core::sharing::{Share, ShareDialog, ShareExpiry, ShareOptions, ShareTarget};
@@ -122,8 +122,10 @@ pub(crate) fn download(shell: &Shell, payload: &MediaDragSource, remove: bool) {
 /// What a row menu adds for where the row is shown.
 enum Place {
     List,
-    /// A queue entry: its position and occurrence.
-    Queue(usize, Option<u64>),
+    /// A queue entry: its position and occurrence, and the playlist entry it plays.
+    Queue(usize, Option<u64>, Option<QueuedPlaylistEntry>),
+    /// The player's track, and the playlist entry it plays.
+    Player(Option<QueuedPlaylistEntry>),
     /// A playlist entry, with the removal its selection allows.
     Entry(Option<PlaylistEntrySelectionSnapshot>),
 }
@@ -192,21 +194,24 @@ fn present_menu(
     );
 }
 
-/// The menu of the player's or the queue's `track`; `queue_entry` is its queue position and
-/// occurrence.
+/// The menu of the player's or, with `in_queue`, the queue's `entry`. A track that plays from
+/// a writable playlist leaves it from here.
 pub fn present_track_menu(
     target: &gtk::Widget,
     shell: &Rc<Shell>,
-    track: TrackView,
+    entry: Arc<library::QueueRow>,
     position: Option<(f64, f64)>,
     popover_position: Option<gtk::PositionType>,
-    queue_entry: Option<(usize, Option<u64>)>,
+    in_queue: bool,
 ) {
-    let row = Row::Track(track.into());
+    let row = Row::Track(entry.track.clone().into());
     let menu = row_menu(shell, &row);
-    let place = match queue_entry {
-        Some((position, occurrence)) => Place::Queue(position, occurrence),
-        None => Place::List,
+    let (position_in_queue, occurrence) = (entry.position, entry.occurrence_id);
+    let queued = rufin_core::playlists::queued_playlist_entry(&shell.products.source, entry);
+    let place = if in_queue {
+        Place::Queue(position_in_queue, occurrence, queued)
+    } else {
+        Place::Player(queued)
     };
     let playback = PlayTarget::of_row(&row);
     if let Some(surface) = row_surface(target, shell, &row, playback, &menu, None, position, place)
@@ -289,6 +294,7 @@ fn row_surface(
 ) -> Option<ContextMenuSurface> {
     let group = match (&place, row) {
         (Place::Queue(..), _) => "queue",
+        (Place::Player(_), _) => "track",
         (Place::Entry(_), _) => "playlist-entry",
         (_, Row::Track(_) | Row::AlbumTrack { .. }) => "track",
         (_, Row::Album(_) | Row::AlbumHeading(_)) => "album",
@@ -315,7 +321,7 @@ fn row_surface(
         );
     }
     match (&place, &playback) {
-        (Place::Queue(position, occurrence), Some(PlayTarget::Track(track))) => {
+        (Place::Queue(position, occurrence, _), Some(PlayTarget::Track(track))) => {
             append_queue_entry_actions(&surface, shell, menu, *track, *position, *occurrence);
         }
         (_, Some(playback)) => {
@@ -334,12 +340,16 @@ fn row_surface(
     {
         crate::playlists::picker::append_to_menu(&surface, shell, payload.clone());
     }
-    if playback.is_some()
-        && let Place::Entry(Some(removal)) = place
-        && removal.writable
-        && removal.menu_removes
-    {
-        append_remove_from_playlist(&surface, shell, removal);
+    match place {
+        Place::Entry(Some(removal))
+            if playback.is_some() && removal.writable && removal.menu_removes =>
+        {
+            append_remove_from_playlist(&surface, shell, removal);
+        }
+        Place::Queue(_, _, Some(queued)) | Place::Player(Some(queued)) => {
+            append_remove_from_queued_playlist(&surface, shell, queued);
+        }
+        _ => {}
     }
     if menu.favorite
         && let Some(rated) = &rated
@@ -1327,6 +1337,29 @@ fn append_remove_from_playlist(
 ) {
     let shell = Rc::downgrade(shell);
     surface.append_collection_action(msgid("Remove from Playlist"), REMOVE_ICON, move || {
+        if let Some(shell) = shell.upgrade() {
+            remove_playlist_entry_selection(&shell, removal.clone());
+        }
+    });
+}
+
+/// Remove from ‹name›: the playing or queued track's entry in the playlist it plays from.
+fn append_remove_from_queued_playlist(
+    surface: &ContextMenuSurface,
+    shell: &Rc<Shell>,
+    queued: QueuedPlaylistEntry,
+) {
+    let label = localization::tr_with("Remove from {playlist}", &[("playlist", &queued.name)]);
+    let removal = PlaylistEntrySelectionSnapshot {
+        writable: true,
+        playlist: queued.playlist,
+        playlist_name: queued.name.into(),
+        input: library::MemberSelection::Entries([queued.entry].into()),
+        count: 1,
+        menu_removes: true,
+    };
+    let shell = Rc::downgrade(shell);
+    surface.append_collection_action(&label, REMOVE_ICON, move || {
         if let Some(shell) = shell.upgrade() {
             remove_playlist_entry_selection(&shell, removal.clone());
         }

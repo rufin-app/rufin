@@ -314,7 +314,8 @@ fn queue_json(
         let offset = rows.clone().next().map_or(0, |row| row.position);
         json!({
             "total": state.queue.total, "current_index": state.queue.current_index, "loading": state.queue_loading,
-            "offset": offset, "window": rows.map(|row| json!({"position": row.position, "track": track_json(products, &scope, &row.track, false)})).collect::<Vec<_>>()
+            "offset": offset, "window": rows.map(|row| json!({"position": row.position, "track": track_json(products, &scope, &row.track, false),
+                "playlist_entry": rufin_core::playlists::queued_playlist_entry(&products.source, Arc::clone(row))})).collect::<Vec<_>>()
         })
     }).unwrap_or(json!({"total": 0, "current_index": null, "loading": false, "offset": 0, "window": []}))
 }
@@ -840,7 +841,8 @@ fn playback_json(
                 playback::QueueProvenance::Context { context_id, .. } => rufin_core::collection_context::playing_contexts(context_id).collect::<Vec<_>>(),
                 _ => Vec::new(),
             },"run":current.id.run.map(playback::RunId::get),"track":track_json(products, &page::PageToken::selected(products), &current.row.track, include_preview),"labels":rufin_core::settings::presentation::now_playing_labels(Some(current), None),
-            "live":current.live.is_some(),"picture":live_picture(current)})),
+            "live":current.live.is_some(),"picture":live_picture(current),
+            "playlist_entry":rufin_core::playlists::queued_playlist_entry(&products.source, Arc::clone(&current.row))})),
         "volume":state.controls.volume,"muted":state.controls.muted,"shuffle":state.controls.shuffle_enabled,"auto_dj":state.controls.auto_dj_enabled,
         "repeat":match state.controls.repeat_mode {playback::QueueRepeatMode::Off=>"off",playback::QueueRepeatMode::One=>"one",playback::QueueRepeatMode::All=>"all"},
         "queue_total":state.queue.total,"queue_loading":state.queue_loading,"refilling":state.transport.refilling(),"error":state.transport.error,

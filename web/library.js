@@ -650,11 +650,11 @@ function playSelection(page, index, row) {
     : api("/queue", "POST", { page, index, anchor_uri: row.uri, anchor_entry: row.id, mode: "replace" });
 }
 
-// Takes `media` out of the playlist `id`, with Undo in the feedback, as GTK's.
-async function removeEntries(id, media) {
+// Takes `media` out of the playlist `id`, named `name`, with Undo in the feedback, as GTK's.
+async function removeEntries(id, name, media) {
   const result = await api("/playlists/entries", "DELETE", { id, ...media });
   if (!result.changed) return;
-  notice(`${tr("Removed from")} ${shown.name} · ${result.text}`, {
+  notice(`${tr("Removed from")} ${name} · ${result.text}`, {
     action: { label: tr("Undo"), run: () => api("/playlists/entries/restore", "POST", { id, removed: result.removed }) },
   });
 }
@@ -667,9 +667,9 @@ function showTrackMenu(page, index, row, anchor, event) {
   const play = (mode, shuffled = false) =>
     mode === "replace" && !shuffled && selection.count() < 2 ? playSelection(page, index, row) : queueMedia(media, mode, { shuffled });
   const entry = shown.writable === "true" && !editingTracks() &&
-    (() => removeEntries(page.route.PlaylistDetail, media));
+    (() => removeEntries(page.route.PlaylistDetail, shown.name, media));
   if (selection.count() < 2 && row) {
-    showMenu(rowMenu(row, "track", media, play, { entry }), anchor, event);
+    showMenu(rowMenu(row, "track", media, play, { entry: entry && [tr("Remove from Playlist"), entry] }), anchor, event);
     return;
   }
   const options = JSON.parse(shown.selectionMenu), menu = sections();
@@ -950,7 +950,7 @@ function rowMenu(row, kind, media, play, place = {}) {
   if (options.play) menu.add("playback", playMenu(play));
   if (options.radio) menu.add("playback", radioMenu(options.radio));
   if (options.add_to_playlist) menu.add("collection", playlistMenu(media));
-  if (place.entry) menu.add("collection", [tr("Remove from Playlist"), place.entry, "rufin-list-remove-symbolic"]);
+  if (place.entry) menu.add("collection", [...place.entry, "rufin-list-remove-symbolic"]);
   if (options.create_playlist)
     menu.add("collection", [tr("Create a playlist"), () => openName(media, row.title), "rufin-playlists-compact-symbolic"]);
   if (options.favorite)

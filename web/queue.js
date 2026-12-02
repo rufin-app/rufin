@@ -1,7 +1,7 @@
 import { tr } from "./ui.js";
 import { api, state } from "./connection.js";
 
-import { openLinks, rowMenu } from "./library.js";
+import { openLinks, removeEntries, rowMenu } from "./library.js";
 
 import { showMenu } from "./menus.js";
 
@@ -192,7 +192,13 @@ function showQueueMenu(row, anchor, event) {
     return api("/queue/activate", "POST", position);
   };
   const queue = () => api("/queue/item", "DELETE", position);
-  showMenu(rowMenu(row.track, "track", { uris: [row.track.uri] }, play, { queue }), anchor, event);
+  // A track that plays from a writable playlist leaves it, as GTK's.
+  const listed = row.playlist_entry;
+  const entry = listed && [
+    tr("Remove from {playlist}", { playlist: listed.name }),
+    () => removeEntries(listed.playlist, listed.name, { entries: [listed.entry] }),
+  ];
+  showMenu(rowMenu(row.track, "track", { uris: [row.track.uri] }, play, { queue, entry }), anchor, event);
 }
 
 function init() {

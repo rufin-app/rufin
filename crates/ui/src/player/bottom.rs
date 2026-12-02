@@ -3214,11 +3214,9 @@ fn install_current_track_context_menu(target: &impl IsA<gtk::Widget>, shell: &Rc
     crate::widgets::interactions::install_context_menu_openers(
         target,
         Rc::new(move |target, position| {
-            if let Some(track) = crate::player::state::current_playback_track(
-                shell.player_ui.selected_playback().as_deref(),
-            ) {
+            if let Some(entry) = current_entry(&shell) {
                 crate::menus::media_menus::present_track_menu(
-                    target, &shell, track, position, None, None,
+                    target, &shell, entry, position, None, false,
                 );
             }
         }),
@@ -3226,16 +3224,20 @@ fn install_current_track_context_menu(target: &impl IsA<gtk::Widget>, shell: &Rc
 }
 
 fn present_current_track_context_menu(target: &impl IsA<gtk::Widget>, shell: &Rc<Shell>) {
-    if let Some(track) =
-        crate::player::state::current_playback_track(shell.player_ui.selected_playback().as_deref())
-    {
+    if let Some(entry) = current_entry(shell) {
         crate::menus::media_menus::present_track_menu(
             target.as_ref(),
-            &shell,
-            track,
+            shell,
+            entry,
             None,
             Some(gtk::PositionType::Top),
-            None,
+            false,
         );
     }
+}
+
+/// The queue row the player plays.
+fn current_entry(shell: &Shell) -> Option<Arc<library::QueueRow>> {
+    let playback = shell.player_ui.selected_playback()?;
+    Some(Arc::clone(&playback.transport.current.as_ref()?.row))
 }

@@ -1071,6 +1071,46 @@ pub struct RemovedRun {
     pub tracks: Vec<library::TrackKey>,
 }
 
+/// The playlist entry a queue row plays, which its menu's Remove from ‹name› removes.
+#[derive(Clone, Debug, serde::Serialize)]
+#[cfg_attr(feature = "bindings", derive(uniffi::Record))]
+pub struct QueuedPlaylistEntry {
+    pub playlist: PlaylistKey,
+    pub name: String,
+    pub entry: PlaylistEntryKey,
+}
+
+/// The entry of a writable playlist that `row` plays from, when its play started there. A
+/// playlist holding the track more than once takes the entry at the row's rank, if it still
+/// holds the track there.
+#[cfg_attr(feature = "bindings", uniffi::export)]
+pub fn queued_playlist_entry(
+    owner: &SourceOwner,
+    row: Arc<library::QueueRow>,
+) -> Option<QueuedPlaylistEntry> {
+    let library::QueueProvenance::Context {
+        context_id,
+        source_rank,
+        ..
+    } = &row.provenance
+    else {
+        return None;
+    };
+    let playlist = crate::collection_context::playing_contexts(context_id)
+        .find_map(|context| context.strip_prefix("playlist:")?.parse().ok())
+        .map(PlaylistKey::from_raw)?;
+    let (name, entry) =
+        owner
+            .shared
+            .catalog
+            .removable_entry(playlist, row.track.track_key, *source_rank)?;
+    Some(QueuedPlaylistEntry {
+        playlist,
+        name,
+        entry,
+    })
+}
+
 pub fn remove_playlist_entries(
     owner: &SourceOwner,
     playlist: PlaylistKey,

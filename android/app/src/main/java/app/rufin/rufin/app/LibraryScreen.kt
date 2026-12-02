@@ -934,12 +934,15 @@ internal fun LibraryScreen(model: RufinConnection, preferences: PreferencesConne
             ?.takeIf { playerMenu == null && it.summary?.row?.playlist?.writable == true }
         val listedRoute = listedIn?.location?.route as? Route.PlaylistDetail
         BrowseMenuSheet(model, browse, item, player, close, { playlist = item; close() }, { metadata = item; close() },
-            onRemoveFromPlaylist = listedRoute?.let { route -> { model.runAction {
+            onRemoveFromPlaylist = listedRoute?.let { route -> translate("Remove from Playlist") to { model.runAction {
                 val library = browse.library ?: return@runAction
                 item.view?.rowsSelection(listOf(app.rufin.rufin.core.AndroidRowRange(item.index, item.index + 1UL)))?.use { selection ->
                     app.rufin.rufin.browse.removeFromPlaylist(model, library, route.v1, listedIn.summary?.row?.title ?: listedIn.location.title, selection)
                 }
-            }; close() } },
+            }; close() } } ?: playerMenu?.let { player.currentRow }?.let { row ->
+                remember(row) { app.rufin.rufin.browse.queuedPlaylistRemoval(model, row) }
+                    ?.let { (label, remove) -> label to { remove(); close() } }
+            },
             onNavigate = { route, title, _ -> fullPlayer = false; browse.section = AppSection.Browse; browse.openRoute(route, title) },
             top = if (playerMenu == null) null else { {
                 PlayerMenuActions(player, onMix = { close(); mix = true }, onSleepTimer = { close(); sleepTimer = true },
