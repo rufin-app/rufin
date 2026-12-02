@@ -215,7 +215,7 @@ function pin(station, anchor) {
 // A station of Rufin's list can be added again from Suggested; any other is asked about first.
 function remove(station) {
   if (!station.listed && !confirm(tr("Delete this station?"))) return undefined;
-  return api(`/stations?${new URLSearchParams({ key: station.key })}`, "DELETE");
+  return api("/stations", "DELETE", { key: station.key });
 }
 
 // The Add dialog's lookup: a search of the names typed, or the reading of a pasted address.

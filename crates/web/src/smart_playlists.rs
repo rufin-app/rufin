@@ -229,9 +229,14 @@ pub(super) async fn save(
 
 pub(super) async fn delete(
     State(products): State<ProductHandles>,
-    Query(parameters): Query<HashMap<String, String>>,
+    request: Request<Body>,
 ) -> Result<Response<Body>, Error> {
-    let change = SmartPlaylistChange::Delete(key(&parameters, "id")?);
+    #[derive(Deserialize)]
+    struct Input {
+        id: SmartPlaylistKey,
+    }
+    let input: Input = body(request).await?;
+    let change = SmartPlaylistChange::Delete(input.id);
     rufin_core::playlists::apply_smart_playlist_change(&products.source, change, None)
         .await
         .map_err(bad_request)?;
