@@ -604,9 +604,6 @@ impl Settings {
         metadata_lookup::LookupPolicy {
             covers: self.application.cover_providers.clone(),
             artist_images: self.application.artist_image_providers.clone(),
-            lastfm_api_key: crate::scrobbling::lastfm_application(&self.lastfm_api_key, "")
-                .0
-                .to_owned(),
             fanart_api_key: self.application.fanart_api_key.clone(),
         }
     }

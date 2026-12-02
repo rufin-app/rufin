@@ -172,6 +172,11 @@ msgid ""
 msgstr ""
 
 msgid ""
+"Required. Last.fm answers only keys whose owner has a Last.fm Pro "
+"subscription."
+msgstr ""
+
+msgid ""
 "Route server media through this device instead of sharing provider URLs with "
 "the renderer"
 msgstr ""
@@ -3292,9 +3297,6 @@ msgstr ""
 msgid "Optional. New images show up sooner with your own key."
 msgstr ""
 
-msgid "Optional. Rufin has its own."
-msgstr ""
-
 msgid "Options"
 msgstr ""
 
@@ -5328,6 +5330,9 @@ msgstr ""
 msgid "You"
 msgstr ""
 
+msgid "Your API key"
+msgstr ""
+
 msgid "Your library is ready"
 msgstr ""
 
@@ -5338,9 +5343,6 @@ msgid "Your music keeps playing"
 msgstr ""
 
 msgid "Your name"
-msgstr ""
-
-msgid "Your own API key"
 msgstr ""
 
 msgid "Your own relay"

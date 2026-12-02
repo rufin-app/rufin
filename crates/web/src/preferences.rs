@@ -264,7 +264,6 @@ fn quick_mix_choice(choice: rufin_core::settings::quick_mix::QuickMixChoice) -> 
 fn provider_json(key: Value, title: String) -> Value {
     let (name, subtitle) = match key.as_str().unwrap_or_default() {
         "musicbrainz" => ("MusicBrainz", String::new()),
-        "lastfm" => ("Last.fm", String::new()),
         "fanart" => ("fanart.tv", String::new()),
         "commons" => ("Wikimedia Commons", String::new()),
         "lrclib" | "simpmusic" => ("", localization::tr("Synced and plain lyrics")),

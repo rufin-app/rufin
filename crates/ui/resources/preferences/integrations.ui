@@ -187,8 +187,8 @@
                         </child>
                         <child>
                           <object class="AdwPreferencesGroup">
-                            <property name="title" translatable="yes">Your own API key</property>
-                            <property name="description" translatable="yes">Optional. Rufin has its own.</property>
+                            <property name="title" translatable="yes">Your API key</property>
+                            <property name="description" translatable="yes">Required. Last.fm answers only keys whose owner has a Last.fm Pro subscription.</property>
                             <child>
                               <object class="AdwPasswordEntryRow" id="lastfm_api_key">
                                 <property name="title" translatable="yes">API key</property>

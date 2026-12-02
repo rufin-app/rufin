@@ -729,13 +729,12 @@ impl Integrations {
         request: ScrobblingConnection,
         opening: String,
     ) {
-        let lastfm = matches!(request, ScrobblingConnection::LastFm { .. });
         account.action.set_sensitive(false);
         account.set_status(&opening);
         let state = Rc::clone(self);
         let account = account.clone();
         gtk::glib::spawn_future_local(async move {
-            let result = connect_scrobbling(&state.shell, request, lastfm).await;
+            let result = connect_scrobbling(&state.shell, request).await;
             account.action.set_sensitive(true);
             match result {
                 Ok(username) => account.show(true, &connection_subtitle(true, &username)),
@@ -1284,7 +1283,6 @@ fn bind_add_server(state: &Rc<Integrations>, builder: &gtk::Builder) {
 async fn connect_scrobbling(
     shell: &Rc<Shell>,
     request: ScrobblingConnection,
-    refresh_external_artwork: bool,
 ) -> Result<String, String> {
     let events = shell.products.scrobbling.connect(request);
     while let Ok(event) = events.next().await {
@@ -1303,12 +1301,7 @@ async fn connect_scrobbling(
                     }
                 }
             }
-            ScrobblingConnectionEvent::Connected { username } => {
-                if refresh_external_artwork {
-                    shell.retry_external_artwork("Last.fm connection setting");
-                }
-                return Ok(username);
-            }
+            ScrobblingConnectionEvent::Connected { username } => return Ok(username),
             ScrobblingConnectionEvent::TimedOut => break,
             ScrobblingConnectionEvent::Failed(error) => return Err(error),
         }
@@ -1437,7 +1430,6 @@ fn bind_metadata(shell: &Rc<Shell>, builder: &gtk::Builder) {
         |settings| &mut settings.cover_providers,
         |provider| match provider {
             CoverProvider::MusicBrainz => ("musicbrainz", "MusicBrainz"),
-            CoverProvider::LastFm => ("lastfm", "Last.fm"),
         },
     );
     let artists = artwork_providers(

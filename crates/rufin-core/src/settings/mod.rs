@@ -1320,6 +1320,9 @@ const LEGACY_MIX_KEY: &str = "random_play";
 /// The switch that showed lyrics translations in place of the lyrics, before they could also
 /// show under each line.
 const LEGACY_TRANSLATIONS_KEY: &str = "prefer_translations";
+/// The cover provider Last.fm was, before its API took a paid subscription. A saved list
+/// keeps it in the file and loses it on every read.
+const LEGACY_LASTFM_COVERS: &str = "lastfm";
 
 pub(crate) fn decode_settings(
     raw: &serde_json::Value,
@@ -1352,6 +1355,12 @@ pub(crate) fn decode_settings(
             "translations".into(),
             serde_json::to_value(choice).map_err(|e| e.to_string())?,
         );
+    }
+    if let Some(providers) = migrated
+        .get_mut("cover_providers")
+        .and_then(serde_json::Value::as_array_mut)
+    {
+        providers.retain(|provider| provider != LEGACY_LASTFM_COVERS);
     }
     let raw = &migrated;
     if let Ok(stored) = serde_json::from_value::<StoredSettings>(raw.clone()) {

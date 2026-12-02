@@ -4,18 +4,6 @@ use serde::{Deserialize, Serialize};
 /// user adds with.
 pub const RUFIN_API_KEY: &str = "rufin";
 pub const RUFIN_API_SECRET: &str = "rufin";
-/// Rufin's own Last.fm API account, used unless the user enters their own key.
-const LASTFM_API_KEY: &str = "f87d6ee922e02eb3cb2168ea0ad3319e";
-const LASTFM_API_SECRET: &str = "4bb5df4f3975ff9f27203cbd80e8a231";
-
-/// The Last.fm API account Rufin signs, connects and finds covers with: the user's own key and
-/// secret when they entered a key, Rufin's otherwise.
-pub fn lastfm_application<'a>(api_key: &'a str, api_secret: &'a str) -> (&'a str, &'a str) {
-    match api_key.trim() {
-        "" => (LASTFM_API_KEY, LASTFM_API_SECRET),
-        api_key => (api_key, api_secret.trim()),
-    }
-}
 
 const SECRET_NAMESPACE: &str = "scrobbling";
 

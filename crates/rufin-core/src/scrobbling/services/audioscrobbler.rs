@@ -7,9 +7,7 @@ use serde_json::Value;
 use tracing::debug;
 
 use crate::scrobbling::retry::{DeliveryError, Submission, SubmissionTrack};
-use crate::scrobbling::settings::{
-    AudioscrobblerSettings, RUFIN_API_KEY, RUFIN_API_SECRET, lastfm_application,
-};
+use crate::scrobbling::settings::{AudioscrobblerSettings, RUFIN_API_KEY, RUFIN_API_SECRET};
 
 const LASTFM_API_URL: &str = "https://ws.audioscrobbler.com/2.0/";
 const LIBREFM_API_URL: &str = "https://libre.fm/2.0/";
@@ -72,11 +70,12 @@ pub struct AudioscrobblerAuthorization {
 }
 
 impl AudioscrobblerAuthorization {
-    /// Signs in to Last.fm with the user's own API account, or Rufin's when they entered none.
+    /// Signs in to Last.fm with the user's own API account; Last.fm gives keys to Pro
+    /// subscribers only.
     pub fn lastfm(api_key: &str, api_secret: &str) -> Result<Self, String> {
-        let (api_key, api_secret) = lastfm_application(api_key, api_secret);
-        if api_secret.is_empty() {
-            return Err("Enter the shared secret of your API key, or clear the key.".to_string());
+        let (api_key, api_secret) = (api_key.trim(), api_secret.trim());
+        if api_key.is_empty() || api_secret.is_empty() {
+            return Err("Enter your Last.fm API key and shared secret.".to_string());
         }
         Self::start(Service::lastfm(), api_key, api_secret)
     }
@@ -282,7 +281,7 @@ fn delivery_result(
             return Ok(());
         }
         11 | 16 | 29 => DeliveryError::retry(error),
-        4 | 9 | 10 | 13 => DeliveryError::credential_blocked(error),
+        4 | 9 | 10 | 13 | 33 => DeliveryError::credential_blocked(error),
         _ => DeliveryError::stop(error),
     })
 }

@@ -15,7 +15,7 @@ use tracing::warn;
 use crate::scrobbling::services::{audioscrobbler, listenbrainz};
 use crate::scrobbling::settings::{
     LASTFM, LIBREFM, LISTENBRAINZ, RUFIN_API_KEY, RUFIN_API_SECRET, ScrobblingProtocol,
-    lastfm_application, server_account,
+    server_account,
 };
 use crate::scrobbling::{AudioscrobblerSettings, Settings};
 use crate::settings::{SettingsFile, StoredSettings};
@@ -781,15 +781,8 @@ fn accounts(settings: &Settings) -> Vec<DeliveryTarget> {
             },
         }
     };
-    let (api_key, api_secret) =
-        lastfm_application(&settings.lastfm.api_key, &settings.lastfm.api_secret);
-    let lastfm = AudioscrobblerSettings {
-        api_key: api_key.to_owned(),
-        api_secret: api_secret.to_owned(),
-        ..settings.lastfm.clone()
-    };
     let mut accounts = vec![
-        audioscrobbler(LASTFM, audioscrobbler::Service::lastfm(), &lastfm),
+        audioscrobbler(LASTFM, audioscrobbler::Service::lastfm(), &settings.lastfm),
         audioscrobbler(
             LIBREFM,
             audioscrobbler::Service::librefm(),
