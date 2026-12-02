@@ -64,7 +64,8 @@ internal class BrowsePage(
         private set
     override val header get() = summary?.row
     override val pageView get() = currentView
-    override fun showHeader(row: AndroidBrowseRow) { summary = summary?.copy(row = row) }
+    /** Shows `row` as the header, as a change committed to it does; edit mode's Done shows the saved name so. */
+    public override fun showHeader(row: AndroidBrowseRow) { summary = summary?.copy(row = row) }
     /** The fields the page's rows show, in its layout. */
     var fields by mutableStateOf<List<AndroidSortField>>(emptyList())
         private set
@@ -263,7 +264,10 @@ internal class BrowsePage(
             if (!active) null else PageContext(browse.library,
                 !needsSource || connection.sources?.selectedSourceId != null && !connection.sourceOperation.blocksLibrary(),
                 changes,
-                location.route, options.category, options.historySource, options.filter, options.sort, options.descending,
+                location.route, options.category, options.historySource, options.filter,
+                // Edit mode lists a playlist in its order.
+                if (options.edit?.reorders == true) LibraryField.ROW_INDEX else options.sort,
+                options.descending && options.edit?.reorders != true,
                 options.favoritesOnly, options.downloadedOnly,
                 revision, if (artistAlbums) browse.artistAlbumsRevision else 0)
         }.distinctUntilChanged(::sameContext).mapLatest { context ->

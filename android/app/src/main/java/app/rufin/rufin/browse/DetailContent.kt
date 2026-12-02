@@ -28,6 +28,7 @@ import app.rufin.rufin.player.PlayerIconButton
 import app.rufin.rufin.player.PlayerConnection
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -55,6 +56,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
@@ -142,20 +144,31 @@ internal fun DetailContent(
     val reading = rows.itemCount == 0 && rows.loadState.refresh is LoadState.Loading
     val arrival = app.rufin.rufin.ui.rememberArrival(reading)
     val headerItem = remember(summary, page.pageView, page.displaySettings) { BrowseItem(summary.row, 0UL, page.pageView, page.displaySettings) }
-    val select = LocalSelectMode.current
-    if (select.route == route) PlaylistSelectMode(player.model, player.model.browse, page, rows, player, headerItem) { select.route = null }
+    // A playlist page in edit mode; a writable one's tracks are edited on it.
+    val edit = page.options.edit
+    val writable = summary.row.playlist?.writable == true
+    val chooseImage = edit?.let { PlaylistEditHost(it, player.model, player, page, writable) } ?: {}
+    // The tracks follow the header, when it shows, and the line that counts the picks.
+    val drag = if (edit != null && writable) rememberTrackCarry(edit, state, if (finding) 1 else 2) else null
+    val barHeight = with(LocalDensity.current) { LocalOverlayBarHeight.current.toPx() }
+    // The picked tracks' bar takes room at the list's foot while it shows.
+    val barRoom by androidx.compose.animation.core.animateDpAsState(
+        if (drag != null && edit?.let { it.picked.isNotEmpty() || it.placing } == true) 92.dp else 0.dp, editMotion(), label = "barRoom")
     val artist = route is Route.ArtistDetail || route is Route.AlbumArtistDetail
+    // A saved playlist's rows move as its edit mode comes and goes.
+    val playlistPage = route is Route.PlaylistDetail
     val releasesVisible = route.showsReleases
     fun images(fields: List<AndroidSortField>) = fields.any { it.id == LibraryField.IMAGE || it.id == LibraryField.TITLE_MERGED }
-    BoxWithConstraints(Modifier.fillMaxSize()) {
+    BoxWithConstraints(Modifier.fillMaxSize().then(if (edit != null) Modifier.releasesNameFocus(edit) else Modifier)) {
         val width = maxWidth
         val findHeight = with(LocalDensity.current) { findOpen.toDp() }
         LazyColumn(Modifier.fillMaxSize().nestedScroll(reveal), state = state, contentPadding = PaddingValues(
-            top = if (finding) LocalOverlayBarHeight.current else 0.dp, bottom = 8.dp + LocalPlayerBottomPadding.current)) {
+            top = if (finding) LocalOverlayBarHeight.current else 0.dp,
+            bottom = 8.dp + LocalPlayerBottomPadding.current + barRoom)) {
             if (!finding) item("detail-header") { CompositionLocalProvider(LocalFindHeight provides findHeight) {
                 val quickMix = remember(summary, page.pageView) { page.quickMixMenu(header = true) }
                 DetailHeader(route, summary, favoriteItem(player.model, headerItem), player, onPlay, onFavorite, onOpenRoute, onMenu,
-                    onRadio, onDownload, if (rows.itemCount > 0) rows.peek(0) else null, quickMix)
+                    onRadio, onDownload, if (rows.itemCount > 0) rows.peek(0) else null, quickMix, edit, chooseImage)
             } }
             if (artist && page.favoriteCount > 0UL) item("detail-favorites") {
                 Column {
@@ -213,7 +226,24 @@ internal fun DetailContent(
                 }
             } else {
                 val display = page.options.displaySettings ?: page.displaySettings
-                if (display?.layout == LibraryLayout.GRID) {
+                // Edit mode keeps the page's rows, which take their picks and handles; Move to… lists its places
+                // between the tracks that stay.
+                val filtered = page.options.filter.isNotBlank()
+                val row: @Composable (BrowseItem, Modifier, RowPick?) -> Unit = { item, modifier, pick ->
+                    FieldRow(item.copy(displaySettings = display), player, images(page.fields), page.fields, onActivate, onMenu,
+                        onFavorite, onAddToPlaylist, allowSwipe = true, pick = pick, modifier = modifier)
+                }
+                if (writable && route is Route.PlaylistDetail) {
+                    // Once the count's line sticks, it stays under the bar.
+                    editLine(edit?.takeIf { drag != null }, player, listOf(trackCountText(summary.row.trackCount), summary.row.durationText)
+                        .filter(String::isNotBlank).joinToString(" · ")) {
+                        val layout = state.layoutInfo
+                        val line = layout.visibleItemsInfo.firstOrNull { it.key == "edit-line" }?.offset ?: 0
+                        (barHeight - (line - layout.viewportStartOffset)).coerceAtLeast(0f)
+                    }
+                }
+                if (edit != null && drag != null && edit.placing) placeTracks(edit) { item, modifier -> row(item, modifier, null) }
+                else if (display?.layout == LibraryLayout.GRID && drag == null) {
                     val cardSize = 128.dp * displayScale(display.size)
                     val gap = gridGap(display.gridSpacing)
                     val columns = ((width - 32.dp + gap) / (cardSize + gap)).toInt().coerceAtLeast(1)
@@ -230,14 +260,18 @@ internal fun DetailContent(
                         }
                     }
                 } else {
-                    if (display?.showHeader != false) item("detail-track-header") { FieldHeader(page.fields, display?.size) }
+                    if (display?.showHeader != false && drag == null) item("detail-track-header") {
+                        Column(if (playlistPage) editItem() else Modifier) { FieldHeader(page.fields, display?.size) }
+                    }
                     items(rows.itemCount, key = rows.itemKey { "${it.row.key}:${it.index}" }) { index ->
                         val item = rows[index]
-                        Column(Modifier.graphicsLayer { alpha = arrival() }) {
+                        Column((if (playlistPage) editItem() else Modifier).graphicsLayer { alpha = arrival() }) {
                             page.discHeadings[index]?.let { DiscHeading(it) }
                             if (item == null) Spacer(Modifier.height(48.dp))
-                            else FieldRow(item.copy(displaySettings = display), player,
-                                images(page.fields), page.fields, onActivate, onMenu, onFavorite, onAddToPlaylist, allowSwipe = true)
+                            else if (playlistPage) EditedTrack(edit, drag, item, index + (drag?.firstIndex ?: 0), !filtered) { modifier, pick ->
+                                row(item, modifier, pick)
+                            }
+                            else row(item, Modifier, null)
                         }
                     }
                 }
@@ -252,6 +286,18 @@ internal fun DetailContent(
                 }
             }
         }
+        if (drag != null) drag.carry.origin?.let { rows.peek(it - drag.firstIndex) }?.let { item ->
+            CarriedCopy(drag.carry) {
+                Box {
+                    FieldRow(item.copy(displaySettings = page.options.displaySettings ?: page.displaySettings), player, images(page.fields),
+                        page.fields, onActivate, onMenu, onFavorite, onAddToPlaylist, allowSwipe = false,
+                        pick = RowPick(edit?.picked?.contains(item.entry) == true, {}, true, null))
+                    if (drag.carried.size > 1) CarriedCount(drag.carried.size, start = 48.dp)
+                }
+            }
+        }
+        if (playlistPage) PlaylistEditBar(edit.takeIf { drag != null },
+            Modifier.align(Alignment.BottomCenter).padding(bottom = LocalPlayerBottomPadding.current))
         // Every page shows where it is, beside a list or alone.
         ListScrollbar(state, Modifier.align(Alignment.CenterEnd).padding(top = LocalOverlayBarHeight.current, bottom = LocalPlayerBottomPadding.current))
     }
@@ -312,6 +358,8 @@ private fun DetailHeader(
     onPlay: (BrowseItem, QueuePlacement, Boolean) -> Unit, onFavorite: (BrowseItem) -> Unit,
     onOpenRoute: (Route, String) -> Unit, onMenu: (BrowseItem) -> Unit,
     onRadio: (BrowseItem) -> Unit, onDownload: (BrowseItem) -> Unit, first: BrowseItem?, quickMix: QuickMixMenu?,
+    /** A playlist's edit mode: its name, picture and third row are entries, and the buttons give way. */
+    edit: PlaylistEdit?, chooseImage: () -> Unit,
 ) {
     val bar = LocalOverlayBarHeight.current
     // A Quick mix entry shows as a smart playlist that is none of the library's, with no Edit: its menu, core's Quick
@@ -332,32 +380,33 @@ private fun DetailHeader(
         }
         return
     }
-    // A playlist's Edit opens the editor its row menu's Edit opens, where that menu offers it.
+    // A playlist's Edit, where its menu offers it, turns the page editable; a smart playlist's opens its rules.
     val browse = player.model.browse
     val editable = remember(item.row, browse.library) { playlist && quickMix == null && browse.library?.menu(item.row)?.edit == true }
     var editing by remember { mutableStateOf(false) }
+    val edited = item.row.route as? Route.PlaylistDetail
+    // The edit mode last shown, which what leaves with it shows on its way out.
+    var leaving by remember { mutableStateOf<PlaylistEdit?>(null) }
+    if (edit != null) SideEffect { leaving = edit }
     var creating by remember { mutableStateOf(false) }
     if (creating && quickMix != null) PlaylistCreateSheet(player.model, { creating = false }, item.row.title) { name, sourceId, public ->
         val source = player.model.sourceOwner ?: return@PlaylistCreateSheet
         quickMix.tracks()?.use { selection -> createPlaylist(source, sourceId, name, selection, public)?.settingsError?.let { error(it) } }
         creating = false
     }
-    if (editing) {
-        val smartPlaylist = item.row.smartPlaylist
-        if (smartPlaylist != null) SmartPlaylistEditor(player.model, browse, { editing = false }, smartPlaylist)
-        else browse.library?.let { library ->
-            PlaylistEditor(player.model, library, player, (item.row.route as Route.PlaylistDetail).v1, item.row.title,
-                onDismiss = { editing = false })
-        }
-    }
+    if (editing) item.row.smartPlaylist?.let { SmartPlaylistEditor(player.model, browse, { editing = false }, it) }
     // An album's band names its artist under the title.
     val credits = item.row.albumRow != null && summary.artistText.isNotBlank()
     val names: @Composable (Boolean) -> Unit = { phone ->
         CompositionLocalProvider(LocalContentColor provides OnBand) {
             // A phone's title is never cut: it wraps, a long one in a smaller size.
-            if (phone) BrowseTitle(item, maxLines = Int.MAX_VALUE,
-                style = if (item.row.title.length > 40) title.copy(fontSize = 20.sp, lineHeight = 26.sp) else title)
-            else BrowseTitle(item, maxLines = 1, style = title, marquee = true)
+            val style = if (phone && (edit?.name ?: item.row.title).length > 40) title.copy(fontSize = 20.sp, lineHeight = 26.sp) else title
+            val shownTitle: @Composable () -> Unit = {
+                if (phone) BrowseTitle(item, maxLines = Int.MAX_VALUE, style = style)
+                else BrowseTitle(item, maxLines = 1, style = title, marquee = true)
+            }
+            // A saved playlist's name turns into its entry in edit mode.
+            if (item.row.playlist != null) PlaylistName(edit, style, singleLine = !phone, shownTitle) else shownTitle()
             if (credits) {
                 val credited = buildAnnotatedString {
                     append(summary.artistText)
@@ -372,10 +421,25 @@ private fun DetailHeader(
             }
         }
     }
-    // The facts and the genres are one line. An artist's counts are chips that open the albums and tracks;
-    // other pages' facts sit in the showcase's pill.
+    val facts: @Composable (Boolean) -> Unit = { onBand ->
+        FactsPill(listOfNotNull(item.row.yearText?.let { Triple("rufin-x-office-calendar-symbolic", "Year", it) },
+            Triple("rufin-tracks-symbolic", "Tracks", trackCountText(item.row.trackCount)),
+            Triple("rufin-preferences-system-time-symbolic", "Duration", item.row.durationText)
+                .takeIf { item.row.durationMillis > 0UL || playlist }), onBand = onBand)
+    }
+    val genres = summary.genres.map { it.title }
+    val openGenre = { index: Int -> summary.genres[index].let { onOpenRoute(it.route, it.title) } }
+    // A playlist's facts and genres are rows of their own; editing, its linked file or Public takes the genres'.
+    // Other pages' facts and genres are one line, where an artist's counts are chips that open the albums and
+    // tracks, and other pages' facts sit in the showcase's pill.
     val meta: @Composable (Boolean, Modifier) -> Unit = { onBand, place ->
-        MetaLine(summary.genres.map { it.title }, onBand, place, { index -> summary.genres[index].let { onOpenRoute(it.route, it.title) } }) {
+        if (playlist) Column(place.animateContentSize(editMotion()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            facts(onBand)
+            EditSwap(edit) { shown ->
+                if (shown != null) PlaylistEditRow(shown)
+                else if (genres.isNotEmpty()) MetaLine(genres, onBand, onOpen = openGenre) {}
+            }
+        } else MetaLine(genres, onBand, place, openGenre) {
             // The counts slide, as a pill's facts do, when they are wider than their room.
             if (route is Route.ArtistDetail || route is Route.AlbumArtistDetail) CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 32.dp) {
               Row(Modifier.rufinMarquee(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -388,10 +452,7 @@ private fun DetailHeader(
                     label = { Text(trackCountText(item.row.trackCount)) },
                     leadingIcon = { RufinIcon("rufin-tracks-symbolic", null, Modifier.size(16.dp)) }, onBand = onBand)
               }
-            } else FactsPill(listOfNotNull(item.row.yearText?.let { Triple("rufin-x-office-calendar-symbolic", "Year", it) },
-                Triple("rufin-tracks-symbolic", "Tracks", trackCountText(item.row.trackCount)),
-                Triple("rufin-preferences-system-time-symbolic", "Duration", item.row.durationText)
-                    .takeIf { item.row.durationMillis > 0UL || playlist }), onBand = onBand)
+            } else facts(onBand)
         }
     }
     val buttons: @Composable (Int) -> Unit = { labels ->
@@ -408,7 +469,9 @@ private fun DetailHeader(
             ShowcasePill("rufin-audio-only-symbolic", "Radio", false, { onRadio(first) }, labelled = labels >= 1)
         if (item.row.albumRow != null || item.row.artistRow != null)
             ShowcaseRound("rufin-heart-outline-symbolic", "Favorite", { onFavorite(item) }, favorite = item.row.favorite)
-        if (editable) ShowcaseRound("rufin-document-edit-symbolic", "Edit", { editing = true })
+        if (editable) ShowcaseRound("rufin-document-edit-symbolic", "Edit", {
+            if (edited != null) browse.editPlaylist(edited, item.row.title) else editing = true
+        })
         if (quickMix?.menu?.createPlaylist == true) ShowcaseRound("rufin-playlists-compact-symbolic", "Create a playlist", { creating = true })
         if (quickMix == null || quickMix.menu.download || quickMix.menu.removeDownload)
             ShowcaseRound("rufin-download-symbolic", if (item.row.downloaded) "Remove Downloads" else "Download", {
@@ -429,8 +492,28 @@ private fun DetailHeader(
         val coverBox: @Composable () -> Unit = {
             Box(Modifier.size(cover).arrivingCover(route).hugging(shown).travellingCover(route).shadow(14.dp, CoverShape, ambientColor = Color.Black.copy(alpha = .4f),
                 spotColor = Color.Black.copy(alpha = .4f))
-                .pointerInput(item.row.key) { detectTapGestures(onTap = { viewing = true }, onLongPress = { onMenu(item.copy(quickMix = quickMix)) }) }) {
-                DetailHeaderCover(summary, player, cover)
+                .then(if (edit != null) Modifier.clip(CoverShape) else Modifier.pointerInput(item.row.key) {
+                    detectTapGestures(onTap = { viewing = true }, onLongPress = { onMenu(item.copy(quickMix = quickMix)) })
+                })) {
+                if (item.row.playlist != null) PlaylistEditPicture(edit, player, cover) { DetailHeaderCover(summary, player, cover) }
+                else DetailHeaderCover(summary, player, cover)
+                // Editing, the picture's buttons fade in over its foot.
+                val buttons = edit ?: leaving
+                androidx.compose.animation.AnimatedVisibility(edit?.picture?.editing?.writable == true, Modifier.align(Alignment.BottomCenter),
+                    enter = androidx.compose.animation.fadeIn(editMotion()), exit = androidx.compose.animation.fadeOut(editMotion())) {
+                    buttons?.let { PlaylistCoverButtons(it, chooseImage, Modifier) }
+                }
+            }
+        }
+        // Editing, the buttons fold away under the band and what went wrong shows in their place.
+        val actions: @Composable () -> Unit = {
+            Column(Modifier.fillMaxWidth()) {
+                androidx.compose.animation.AnimatedVisibility(edit == null,
+                    enter = androidx.compose.animation.fadeIn(editMotion()) + androidx.compose.animation.expandVertically(editMotion()),
+                    exit = androidx.compose.animation.fadeOut(editMotion()) + androidx.compose.animation.shrinkVertically(editMotion())) {
+                    ButtonRow(buttons)
+                }
+                edit?.let { PlaylistEditStatus(it) }
             }
         }
         if (viewing) FullArtwork(summary, player) { viewing = false }
@@ -456,7 +539,7 @@ private fun DetailHeader(
             }
             Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (!metaOnBand) meta(false, Modifier)
-                ButtonRow(buttons)
+                actions()
             }
         } else {
             val textStart = 16.dp + cover + 24.dp
@@ -469,7 +552,7 @@ private fun DetailHeader(
                     meta(true, Modifier.padding(top = 6.dp))
                 }
                 // The buttons start under the band's edge, beside the cover.
-                Box(Modifier.padding(start = textStart, end = 16.dp, top = 24.dp)) { ButtonRow(buttons) }
+                Box(Modifier.padding(start = textStart, end = 16.dp, top = 24.dp)) { actions() }
             }
             Box(Modifier.padding(start = 16.dp, top = top, bottom = 8.dp)) { coverBox() }
         }
@@ -713,6 +796,9 @@ internal fun FieldRow(
     item: BrowseItem, player: PlayerConnection, showImage: Boolean, fields: List<AndroidSortField>,
     activate: (BrowseItem) -> Unit, menu: (BrowseItem) -> Unit,
     favorite: (BrowseItem) -> Unit, playlist: (BrowseItem) -> Unit, allowSwipe: Boolean = true,
+    /** An edited playlist's row: its pick in front and its handle at the end, which slide in, and a tap that picks it. */
+    pick: RowPick? = null,
+    modifier: Modifier = Modifier,
 ) {
     val projected = favoriteItem(player.model, item)
     val travels = item.row.route.takeIf { app.rufin.rufin.ui.LocalCoverTravel.current?.opened == item.tile() }
@@ -722,11 +808,23 @@ internal fun FieldRow(
     val rowPadding = 4.dp * scale
     val baseHeight = ((if (merged) 64.dp else 56.dp) * scale).coerceAtLeast(48.dp)
     val rowHeight = baseHeight * LocalDensity.current.fontScale.coerceAtLeast(1f)
-    BrowseSwipeActions(item, allowSwipe) {
-    Row(Modifier.fillMaxWidth().heightIn(min = rowHeight).pickedRow(item)
-        .combinedClickable(onClick = { activate(item) }, onLongClick = { menu(projected) })
+    val motion = editMotion<IntSize>()
+    val fade = editMotion<Float>()
+    val pickFill by androidx.compose.animation.animateColorAsState(
+        if (pick?.picked == true) MaterialTheme.colorScheme.primary.copy(alpha = .1f) else Color.Transparent, editMotion(), label = "pick")
+    // `modifier` holds the whole row, past the swipe's clip, so a carried row's neighbours can move aside.
+    Box(modifier) {
+    BrowseSwipeActions(item, allowSwipe && pick == null) {
+    Row(Modifier.fillMaxWidth().heightIn(min = rowHeight).pickedRow(item).background(pickFill)
+        .then(if (pick != null) Modifier.clickable(onClick = pick.onToggle).carries(pick.carrying, hold = true)
+            else Modifier.combinedClickable(onClick = { activate(item) }, onLongClick = { menu(projected) }))
         .padding(start = 8.dp, end = 4.dp, top = rowPadding, bottom = rowPadding),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        androidx.compose.animation.AnimatedVisibility(pick != null,
+            enter = androidx.compose.animation.fadeIn(fade) + androidx.compose.animation.expandHorizontally(motion),
+            exit = androidx.compose.animation.fadeOut(fade) + androidx.compose.animation.shrinkHorizontally(motion)) {
+            Checkbox(pick?.picked == true, null)
+        }
         fields.forEach { field ->
             val value = projected.row.fields.firstOrNull { it.id == field.id }?.text.orEmpty()
             when (field.id) {
@@ -734,7 +832,11 @@ internal fun FieldRow(
                 // Compact actions, so the title keeps the width.
                 LibraryField.TOOLS -> PlayerIconButton("rufin-view-more-symbolic", "More", { menu(projected) }, detailColumn(field.id).height(36.dp), iconSize = 20.dp)
                 // Only a favorite shows its heart; a row is made one by its swipe or menu.
-                LibraryField.FAVORITE -> if (!projected.row.favorite) Spacer(detailColumn(field.id)) else {
+                // Editing, the heart only shows: a tap on it picks the row as anywhere else on it.
+                LibraryField.FAVORITE -> if (!projected.row.favorite) Spacer(detailColumn(field.id))
+                else if (pick != null) Box(detailColumn(field.id).height(36.dp), contentAlignment = Alignment.Center) {
+                    FavoriteHeart(true, rememberFavoriteMotion(), translate("Favorite"), Modifier.size(20.dp))
+                } else {
                     val motion = rememberFavoriteMotion()
                     IconButton({ motion.clicked(true); favorite(projected) }, detailColumn(field.id).height(36.dp)) {
                         FavoriteHeart(true, motion, translate("Favorite"), Modifier.size(20.dp))
@@ -765,6 +867,15 @@ internal fun FieldRow(
                     style = if (field.id == LibraryField.TITLE) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodySmall)
             }
         }
+        // The handle drags at once; it stays away while the rows cannot move, as when Find filters them.
+        androidx.compose.animation.AnimatedVisibility(pick?.movable == true,
+            enter = androidx.compose.animation.fadeIn(fade) + androidx.compose.animation.expandHorizontally(motion),
+            exit = androidx.compose.animation.fadeOut(fade) + androidx.compose.animation.shrinkHorizontally(motion)) {
+            Box(Modifier.size(40.dp).carries(pick?.carrying, hold = false), contentAlignment = Alignment.Center) {
+                RufinIcon("rufin-list-drag-handle-symbolic", translate("Drag to reorder"), Modifier.size(18.dp), MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
     }
     }
 }

@@ -131,6 +131,7 @@ impl ArtworkEditor {
                 editor.set_busy(false);
                 editor.current.replace(&editor.artwork, &fallback);
                 editor.display.set_visible_child(&editor.current_host);
+                editor.display.set_visible(true);
                 editor.message("", false);
             }
         });
@@ -139,6 +140,12 @@ impl ArtworkEditor {
 
     pub fn change(&self) -> Option<ArtworkChange> {
         self.change.borrow().clone()
+    }
+
+    /// Over a cover that shows the picture already, the editor shows only its buttons until the
+    /// picture changes, so the cover never flashes while the editor's own copy loads.
+    pub fn over_cover(&self) {
+        self.display.set_visible(false);
     }
 
     pub fn saved(&self) {
@@ -235,6 +242,7 @@ async fn finish(editor: &Weak<ArtworkEditor>, result: Result<Option<Arc<ImageByt
             editor.has_image.set(true);
             editor.preview.set_paintable(Some(&texture));
             editor.display.set_visible_child(&editor.preview);
+            editor.display.set_visible(true);
             editor.message("", false);
         }
         Ok(None) => editor.message("", false),

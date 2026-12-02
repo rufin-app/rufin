@@ -482,6 +482,16 @@ impl Shell {
             .and_then(|entry| entry.view.search())
     }
 
+    /// What edits the page mounted for `route`, while that page is the mounted one.
+    pub(crate) fn mounted_route_edit(&self, route: &Route) -> Option<MountedRouteCommand> {
+        self.route_viewport
+            .mounted_route
+            .borrow()
+            .as_ref()
+            .filter(|entry| &entry.route == route)
+            .and_then(|entry| entry.view.edit.clone())
+    }
+
     pub(crate) fn cycle_current_route_layout(&self) {
         if let Some(entry) = self.route_viewport.mounted_route.borrow().as_ref() {
             entry.view.cycle_layout();

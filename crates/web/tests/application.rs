@@ -791,7 +791,7 @@ async fn exercise_http_api(
         api(
             reqwest::Method::PATCH,
             "playlists/entries",
-            json!({"id":playlist,"entry":entries[1]["id"],"position":0})
+            json!({"id":playlist,"entries":[entries[1]["id"]],"to":"start"})
         )
         .await["changed"],
         true

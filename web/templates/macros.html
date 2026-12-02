@@ -104,9 +104,12 @@
         {% if let Some(artist) = head.artist %}<button type="button" class="metadata-link detail-artist" data-action="link" data-field="artist">{{ artist }}</button>{% endif %}
         {% if let Some(section) = head.section %}<span class="detail-artist">{{ section }}</span>{% endif %}
       </div>
+      {% let playlist = head.kind == "playlist" || head.kind == "smart-playlist" %}
       <div class="detail-meta">
         <div class="detail-facts">{% for (icon, text) in head.facts %}<span>{% call icon(icon) %}{% endcall %}{{ text }}</span>{% endfor %}</div>
         {% for (icon, text, page) in head.counts %}<button type="button" class="detail-genre-chip" data-action="genre" data-page="{{ page }}">{% call icon(icon) %}{% endcall %}{{ text }}</button>{% endfor %}
+      {# A playlist's genres take a row of their own under its facts, kept without them for its edit. #}
+      {% if playlist %}</div><div class="detail-meta detail-genres">{% endif %}
         {% if !head.home && !head.genres.is_empty() %}{% for (name, page) in head.genres %}<button type="button" class="detail-genre-chip" data-action="genre" data-page="{{ page }}" title="{{ name }}">{{ name }}</button>{% endfor %}<button type="button" class="detail-genre-chip detail-genre-more" title="{{ localization::tr("Genres") }}" aria-label="{{ localization::tr("Genres") }}" hidden></button>{% endif %}
       </div>
       {% if head.section.is_none() %}<div class="detail-actions">

@@ -176,7 +176,6 @@ pub enum ArtworkOutcome {
     Ready(Arc<DecodedImage>),
     Missing,
     Failed(Arc<str>),
-    Invalidated,
 }
 
 pub struct PendingArtwork {
@@ -184,6 +183,8 @@ pub struct PendingArtwork {
     request_id: RequestId,
     completion: Option<oneshot::Receiver<pipeline::Resolution>>,
     pipeline: Arc<pipeline::Pipeline>,
+    /// What it asks for, asked again when the cache drops the image while it loads.
+    resubmit: Arc<pipeline::Resubmit>,
 }
 
 impl PendingArtwork {
@@ -194,18 +195,29 @@ impl PendingArtwork {
             } => ArtworkOutcome::Ready(image),
             pipeline::Resolution::Missing => ArtworkOutcome::Missing,
             pipeline::Resolution::Failed(error) => ArtworkOutcome::Failed(error),
-            pipeline::Resolution::Invalidated => ArtworkOutcome::Invalidated,
+            pipeline::Resolution::Invalidated => unreachable!("an invalidated load asks again"),
             pipeline::Resolution::Ready { image: None, .. } => {
                 unreachable!("foreground requests finish after decoding")
             }
         }
     }
 
+    /// Waits for the image. One the cache drops while it loads, as saving a new picture over
+    /// it does, is asked for again, so it arrives as it is now.
     async fn finish_resolution(mut self) -> pipeline::Resolution {
-        let completion = self.completion.take().expect("pending artwork receiver");
-        completion.await.unwrap_or_else(|_| {
-            pipeline::Resolution::Failed("artwork request ended unexpectedly".into())
-        })
+        loop {
+            let completion = self.completion.take().expect("pending artwork receiver");
+            let resolution = completion.await.unwrap_or_else(|_| {
+                pipeline::Resolution::Failed("artwork request ended unexpectedly".into())
+            });
+            if !matches!(resolution, pipeline::Resolution::Invalidated) {
+                return resolution;
+            }
+            match self.pipeline.resubmit(&self.resubmit) {
+                Some(again) => self = again,
+                None => return pipeline::Resolution::Missing,
+            }
+        }
     }
 }
 
@@ -229,8 +241,6 @@ pub enum ArtworkError {
     Decode(String),
     #[error("artwork fetch setup failed: {0}")]
     FetchSetup(String),
-    #[error("artwork request was cancelled")]
-    Cancelled,
     #[error("artwork source operation failed: {0}")]
     Source(#[from] sources::SourceError),
     #[error("artwork retention failed: {0}")]
@@ -376,7 +386,7 @@ impl Artwork {
             pipeline::Resolution::Ready { .. } => Ok(true),
             pipeline::Resolution::Missing => Ok(false),
             pipeline::Resolution::Failed(error) => Err(ArtworkError::FetchSetup(error.to_string())),
-            pipeline::Resolution::Invalidated => Err(ArtworkError::Cancelled),
+            pipeline::Resolution::Invalidated => unreachable!("an invalidated load asks again"),
         }
     }
 
@@ -388,7 +398,8 @@ impl Artwork {
     pub async fn image_bytes(&self, request: ArtworkRequest) -> Result<Option<Vec<u8>>, String> {
         let path = match self.pipeline.cache_image(request, false).await {
             pipeline::Resolution::Ready { path, .. } => path,
-            pipeline::Resolution::Missing | pipeline::Resolution::Invalidated => return Ok(None),
+            pipeline::Resolution::Missing => return Ok(None),
+            pipeline::Resolution::Invalidated => unreachable!("an invalidated load asks again"),
             pipeline::Resolution::Failed(error) => return Err(error.to_string()),
         };
         tokio::task::spawn_blocking(move || std::fs::read(path).map(Some))

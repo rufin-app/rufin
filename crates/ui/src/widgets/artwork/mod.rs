@@ -289,10 +289,6 @@ impl ArtworkState {
                 tile.set_fallback_if_current(generation);
                 false
             }
-            rufin_core::artwork::ArtworkOutcome::Invalidated => {
-                tile.set_fallback_if_current(generation);
-                false
-            }
         }
     }
 

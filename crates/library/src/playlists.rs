@@ -2,6 +2,7 @@
 //! Entries keep song references; song metadata belongs to the shared library.
 
 use sqlx::{Connection, FromRow, SqliteConnection};
+use std::collections::HashSet;
 
 use crate::catalog::snapshot::{Entry, METADATA_WRITABLE, Packed, SOURCE_OWNED, WRITABLE};
 use crate::catalog::write::{Scope, Write};
@@ -265,6 +266,21 @@ impl Catalog {
     }
 
     /// Each entry's index in its playlist's order.
+    /// The playlist's entries in its order.
+    pub fn playlist_entry_order(&self, playlist: PlaylistKey) -> Vec<PlaylistEntryKey> {
+        self.snapshot()
+            .playlists
+            .get(playlist.raw())
+            .map(|record| {
+                record
+                    .entries
+                    .iter()
+                    .map(|entry| PlaylistEntryKey::from_raw(entry.key))
+                    .collect()
+            })
+            .unwrap_or_default()
+    }
+
     fn entry_positions(&self, playlist: PlaylistKey) -> std::collections::HashMap<i64, usize> {
         self.snapshot()
             .playlists
@@ -315,9 +331,14 @@ impl Catalog {
                     .collect::<Vec<_>>()
             })
             .unwrap_or_default();
+        self.entry_track_ids(&keys).await
+    }
+
+    /// The object ids of these entries' tracks, in the entries' order.
+    async fn entry_track_ids(&self, entries: &[i64]) -> LibraryResult<Vec<String>> {
         let mut connection = self.acquire_reader().await?;
         Ok(sqlx::query_scalar("SELECT track.object_id FROM json_each(?1) requested JOIN playlist_entries entry ON entry.playlist_entry_key=requested.value JOIN tracks track USING(track_key) ORDER BY CAST(requested.key AS INTEGER)")
-            .bind(serde_json::to_string(&keys)?)
+            .bind(serde_json::to_string(entries)?)
             .fetch_all(&mut *connection)
             .await?)
     }
@@ -515,24 +536,119 @@ impl Catalog {
         Ok(count)
     }
 
-    /// Moves an entry to an index of the playlist's order. Only the moved entry is written: it
-    /// gets a rank between its new neighbours.
-    pub async fn move_playlist_entry(
+    /// Puts the playlist's entries in `order`; entries it leaves out keep their place after the
+    /// ordered ones. Only the entries that must move are written: they get ranks between their
+    /// new neighbours. Returns whether the order changed.
+    pub async fn reorder_playlist(
         &self,
         playlist: PlaylistKey,
-        entry: PlaylistEntryKey,
-        new_position: usize,
+        order: &[PlaylistEntryKey],
     ) -> LibraryResult<bool> {
         let mut write = self.write().await?;
         if !self.editable_playlist(playlist) {
             return Ok(false);
         }
-        if !move_entry_on(self, &mut write, playlist, entry, new_position).await? {
+        if !reorder_on(self, &mut write, playlist, order).await? {
             return Ok(false);
         }
         crate::playlist_links::mark_dirty_on(self, write.connection().await?, playlist).await?;
         write.commit().await?;
         Ok(true)
+    }
+
+    /// The moves one at a time that take a server playlist from its order to `order`: each
+    /// moved entry, the entry it then follows and its index then. Only entries outside the
+    /// longest run already in order move. Servers move one entry per call; Subsonic rewrites the
+    /// tail instead.
+    pub async fn playlist_reorder_plan(
+        &self,
+        playlist: PlaylistKey,
+        order: &[PlaylistEntryKey],
+    ) -> LibraryResult<PlaylistMovePlan> {
+        let current = self
+            .playlist_entry_order(playlist)
+            .into_iter()
+            .map(|entry| entry.raw())
+            .collect::<Vec<_>>();
+        let target = full_order(&current, order);
+        let picked = moved_entries(&current, &target);
+        let tail_from = current
+            .iter()
+            .zip(&target)
+            .position(|(old, new)| old != new)
+            .unwrap_or(current.len());
+        let mut steps = Vec::new();
+        let mut placed = current.clone();
+        for (index, key) in target.iter().enumerate() {
+            if !picked.contains(key) {
+                continue;
+            }
+            let from = placed
+                .iter()
+                .position(|other| other == key)
+                .expect("entry in order");
+            placed.remove(from);
+            let after = index.checked_sub(1).map(|before| target[before]);
+            let at = after.map_or(0, |after| {
+                placed
+                    .iter()
+                    .position(|other| *other == after)
+                    .expect("entry in order")
+                    + 1
+            });
+            placed.insert(at, *key);
+            if at != from {
+                steps.push((*key, after, at));
+            }
+        }
+        let keys = steps
+            .iter()
+            .flat_map(|(key, after, _)| [Some(*key), *after])
+            .flatten()
+            .map(PlaylistEntryKey::from_raw)
+            .collect::<Vec<_>>();
+        let found = self
+            .playlist_edit_entries(
+                playlist,
+                &MemberSelection::Entries(keys.into()),
+                &ReadCancellation::new(),
+            )
+            .await?
+            .into_iter()
+            .map(|entry| (entry.playlist_entry_key.raw(), entry))
+            .collect::<std::collections::HashMap<_, _>>();
+        let moves = steps
+            .into_iter()
+            .map(|(key, after, index)| {
+                Ok(PlaylistEntryMove {
+                    entry: found
+                        .get(&key)
+                        .cloned()
+                        .ok_or(LibraryError::InvalidRequest(
+                            "Playlist entry is no longer current".into(),
+                        ))?,
+                    after: after
+                        .map(|after| {
+                            found
+                                .get(&after)
+                                .cloned()
+                                .ok_or(LibraryError::InvalidRequest(
+                                    "Playlist entry is no longer current".into(),
+                                ))
+                        })
+                        .transpose()?,
+                    index,
+                })
+            })
+            .collect::<LibraryResult<Vec<_>>>()?;
+        let tracks = self.playlist_track_ids_from(playlist, 0).await?;
+        let tail_tracks = self.entry_track_ids(&target[tail_from..]).await?;
+        Ok(PlaylistMovePlan {
+            moves,
+            tracks,
+            tail_from,
+            tail_tracks,
+        })
     }
 
     /// Writes an entry edit the server has applied, from the resident entries, in one Write.
@@ -557,8 +673,8 @@ impl Catalog {
             SourceEntryEdit::Add { tracks } => {
                 insert_playlist_tracks(self, &mut write, playlist, &tracks, false).await?;
             }
-            SourceEntryEdit::Move { entry, position } => {
-                move_entry_on(self, &mut write, playlist, entry, position).await?;
+            SourceEntryEdit::Order { order } => {
+                reorder_on(self, &mut write, playlist, &order).await?;
             }
             SourceEntryEdit::Remove { entries } => {
                 remove_entries_on(&mut write, playlist, &entries).await?;
@@ -581,6 +697,160 @@ impl Catalog {
     }
 }
 
+/// Where moved playlist entries go: before or after an entry, to the start or the end, or one
+/// step up or down.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "bindings", derive(uniffi::Enum))]
+#[serde(rename_all = "snake_case")]
+pub enum PlaylistMove {
+    Before(PlaylistEntryKey),
+    After(PlaylistEntryKey),
+    Start,
+    End,
+    Up,
+    Down,
+}
+
+/// A server playlist's way to a new order; see `Catalog::playlist_move_plan`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct PlaylistMovePlan {
+    pub moves: Vec<PlaylistEntryMove>,
+    /// The tracks' object ids in the order the move starts from.
+    pub tracks: Vec<String>,
+    /// The first index whose entry changes, and the tracks' object ids from there in the new
+    /// order.
+    pub tail_from: usize,
+    pub tail_tracks: Vec<String>,
+}
+
+/// One entry moved to `index`, right after `after` (the start when None).
+#[derive(Clone, Debug, PartialEq)]
+pub struct PlaylistEntryMove {
+    pub entry: PlaylistEditEntry,
+    pub after: Option<PlaylistEditEntry>,
+    pub index: usize,
+}
+
+/// `order` once its `picked` entries move to `to`. The others keep their order; the picked
+/// land together in theirs, except Up and Down, which move each run of them one step.
+pub fn moved_order(order: &[i64], picked: &HashSet<i64>, to: PlaylistMove) -> Vec<i64> {
+    let mut order = order.to_vec();
+    let is_picked = |key: &i64| picked.contains(key);
+    match to {
+        PlaylistMove::Up => {
+            for index in 1..order.len() {
+                if is_picked(&order[index]) && !is_picked(&order[index - 1]) {
+                    order.swap(index - 1, index);
+                }
+            }
+            order
+        }
+        PlaylistMove::Down => {
+            for index in (0..order.len().saturating_sub(1)).rev() {
+                if is_picked(&order[index]) && !is_picked(&order[index + 1]) {
+                    order.swap(index, index + 1);
+                }
+            }
+            order
+        }
+        PlaylistMove::Before(target) => {
+            // A picked target gives its place to the first entry after it that stays.
+            let anchor = order
+                .iter()
+                .skip_while(|key| **key != target.raw())
+                .find(|key| !is_picked(key))
+                .copied();
+            let (moved, mut rest): (Vec<_>, Vec<_>) = order.into_iter().partition(is_picked);
+            let at = anchor
+                .and_then(|anchor| rest.iter().position(|key| *key == anchor))
+                .unwrap_or(rest.len());
+            rest.splice(at..at, moved);
+            rest
+        }
+        PlaylistMove::After(target) => {
+            // A picked target gives its place to the last entry before it that stays.
+            let end = order.iter().position(|key| *key == target.raw());
+            let anchor = end.and_then(|end| {
+                order[..=end]
+                    .iter()
+                    .rev()
+                    .find(|key| !is_picked(key))
+                    .copied()
+            });
+            let (moved, mut rest): (Vec<_>, Vec<_>) = order.into_iter().partition(is_picked);
+            let at = match (end, anchor) {
+                (None, _) => rest.len(),
+                (Some(_), None) => 0,
+                (Some(_), Some(anchor)) => rest
+                    .iter()
+                    .position(|key| *key == anchor)
+                    .map_or(rest.len(), |at| at + 1),
+            };
+            rest.splice(at..at, moved);
+            rest
+        }
+        PlaylistMove::Start => {
+            let (moved, rest): (Vec<_>, Vec<_>) = order.into_iter().partition(is_picked);
+            moved.into_iter().chain(rest).collect()
+        }
+        PlaylistMove::End => {
+            let (moved, mut rest): (Vec<_>, Vec<_>) = order.into_iter().partition(is_picked);
+            rest.extend(moved);
+            rest
+        }
+    }
+}
+
+/// `order` as a whole order of `current`: the entries it names that `current` holds, then the
+/// others in their places' order.
+fn full_order(current: &[i64], order: &[PlaylistEntryKey]) -> Vec<i64> {
+    let present = current.iter().copied().collect::<HashSet<_>>();
+    let mut seen = HashSet::new();
+    let mut target = order
+        .iter()
+        .map(|entry| entry.raw())
+        .filter(|key| present.contains(key) && seen.insert(*key))
+        .collect::<Vec<_>>();
+    target.extend(current.iter().filter(|key| !seen.contains(key)));
+    target
+}
+
+/// The entries that move from `current` to `target`: those outside the longest run that is
+/// already in `target`'s order.
+fn moved_entries(current: &[i64], target: &[i64]) -> HashSet<i64> {
+    let position = current
+        .iter()
+        .enumerate()
+        .map(|(index, key)| (*key, index))
+        .collect::<std::collections::HashMap<_, _>>();
+    let positions = target.iter().map(|key| position[key]).collect::<Vec<_>>();
+    // Patience sorting: `tails[n]` ends the best run of length n + 1 found so far.
+    let mut tails: Vec<usize> = Vec::new();
+    let mut previous = vec![usize::MAX; positions.len()];
+    for (index, value) in positions.iter().enumerate() {
+        let at = tails.partition_point(|tail| positions[*tail] < *value);
+        if at > 0 {
+            previous[index] = tails[at - 1];
+        }
+        if at == tails.len() {
+            tails.push(index);
+        } else {
+            tails[at] = index;
+        }
+    }
+    let mut kept = HashSet::new();
+    let mut at = tails.last().copied();
+    while let Some(index) = at {
+        kept.insert(target[index]);
+        at = (previous[index] != usize::MAX).then(|| previous[index]);
+    }
+    target
+        .iter()
+        .copied()
+        .filter(|key| !kept.contains(key))
+        .collect()
+}
+
 /// An entry edit of a server playlist, as the server applied it.
 #[derive(Clone, Debug, PartialEq)]
 pub enum SourceEntryEdit {
@@ -588,10 +858,9 @@ pub enum SourceEntryEdit {
     Add {
         tracks: Vec<TrackKey>,
     },
-    /// An entry moved to an index of the order.
-    Move {
-        entry: PlaylistEntryKey,
-        position: usize,
+    /// The entries put in an order, as `Catalog::reorder_playlist` puts them.
+    Order {
+        order: Vec<PlaylistEntryKey>,
     },
     Remove {
         entries: Vec<PlaylistEntryKey>,
@@ -620,51 +889,79 @@ async fn remove_entries_on(
     Ok(count)
 }
 
-/// Gives the entry a rank between its neighbours at the new index. Returns whether the
-/// playlist holds the entry.
-async fn move_entry_on(
+/// Gives the entries that must move to reach `order` ranks between their neighbours there.
+/// Returns whether the order changed.
+async fn reorder_on(
     catalog: &Catalog,
     write: &mut Write<'_>,
     playlist: PlaylistKey,
-    entry: PlaylistEntryKey,
-    new_position: usize,
+    order: &[PlaylistEntryKey],
 ) -> LibraryResult<bool> {
-    let (rank, track) = {
+    let written = {
         let snapshot = catalog.snapshot();
         let Some(record) = snapshot.playlists.get(playlist.raw()) else {
             return Ok(false);
         };
-        let mut order = record.entries.iter().collect::<Vec<_>>();
-        let Some(old_position) = order.iter().position(|other| other.key == entry.raw()) else {
+        let ranks = record
+            .entries
+            .iter()
+            .map(|entry| (entry.key, (entry.rank.to_vec(), entry.track)))
+            .collect::<std::collections::HashMap<_, _>>();
+        let current = record
+            .entries
+            .iter()
+            .map(|entry| entry.key)
+            .collect::<Vec<_>>();
+        let target = full_order(&current, order);
+        if target == current {
             return Ok(false);
-        };
-        let new_position = new_position.min(order.len() - 1);
-        if old_position == new_position {
-            return Ok(true);
         }
-        let moved = order.remove(old_position);
-        let low = new_position.checked_sub(1).map(|index| &*order[index].rank);
-        let high = order.get(new_position).map(|other| &*other.rank);
-        let Some(track) = snapshot.tracks.key_of(moved.track) else {
-            return Ok(false);
-        };
-        (
-            crate::rank::distinct(crate::rank::between(low, high), high),
-            TrackKey::from_raw(track),
-        )
+        let picked = moved_entries(&current, &target);
+        // Each run of moved entries takes ranks between the entries that stay around it.
+        let mut written = Vec::new();
+        let mut index = 0;
+        while index < target.len() {
+            if !picked.contains(&target[index]) {
+                index += 1;
+                continue;
+            }
+            let start = index;
+            while index < target.len() && picked.contains(&target[index]) {
+                index += 1;
+            }
+            let low = start
+                .checked_sub(1)
+                .map(|before| ranks[&target[before]].0.as_slice());
+            let high = target.get(index).map(|after| ranks[after].0.as_slice());
+            let keys = crate::rank::spread(low, high, index - start);
+            for (offset, key) in target[start..index].iter().enumerate() {
+                let next = keys.get(offset + 1).map(Vec::as_slice).or(high);
+                let rank = crate::rank::distinct(keys[offset].clone(), next);
+                let Some(track) = snapshot.tracks.key_of(ranks[key].1) else {
+                    return Ok(false);
+                };
+                written.push((*key, rank, TrackKey::from_raw(track)));
+            }
+        }
+        written
     };
-    sqlx::query("UPDATE playlist_entries SET rank=?2 WHERE playlist_entry_key=?1")
-        .bind(entry)
-        .bind(&rank)
-        .execute(write.connection().await?)
-        .await?;
+    for (key, rank, _) in &written {
+        sqlx::query("UPDATE playlist_entries SET rank=?2 WHERE playlist_entry_key=?1")
+            .bind(key)
+            .bind(rank)
+            .execute(write.connection().await?)
+            .await?;
+    }
     write.put_entries(
         playlist.raw(),
-        vec![Entry {
-            key: entry.raw(),
-            rank: rank.into(),
-            track,
-        }],
+        written
+            .into_iter()
+            .map(|(key, rank, track)| Entry {
+                key,
+                rank: rank.into(),
+                track,
+            })
+            .collect(),
     );
     Ok(true)
 }

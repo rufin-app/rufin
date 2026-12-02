@@ -241,6 +241,7 @@
           >
             {% call m::icon("rufin-sort-name-symbolic") %}{% endcall %}
           </button>
+          <span id="playlist-order" class="toolbar-note" hidden>{{ localization::tr("Playlist order") }}</span>
           <button type="button" class="primary" id="play-collection" {% if !page.play %}hidden{% endif %}>
             {% call m::icon("rufin-media-playback-start-symbolic") %}{% endcall %}{{ localization::tr("Play") }}</button>
           <button type="button" id="new-playlist" {% if !page.playlists %}hidden{% endif %}>
@@ -268,6 +269,31 @@
             {% if let Some(url) = page.next %}<a href="{{ url }}">{{ localization::tr("Next") }}</a>{% endif %}
           </nav></noscript>
         </div>
+        <!-- A playlist page's bar while it is edited, on one line: a pill of Select All, Cancel and
+             Save, which grows as wide as the page while tracks are picked to show them and what
+             moves or removes them, or where Move to… puts them. -->
+        <div id="edit-bar" class="edit-bar">
+          <div class="edit-middle">
+            <strong id="edit-picked" role="status"></strong>
+            <!-- Where the bar has no room for its words, Clear is the count with a cross. -->
+            <button type="button" id="edit-clear" class="edit-flat" title="{{ localization::tr("Clear selection") }}"><span>{{ localization::tr("Clear") }}</span><b></b>{% call m::icon("rufin-window-close-symbolic") %}{% endcall %}</button>
+            <button type="button" id="edit-select-all" class="edit-flat">{{ localization::tr("Select All") }}</button>
+            <div id="edit-picks" class="edit-picks" hidden>
+              <div class="edit-moves" role="group">
+                <button type="button" data-move="start" title="{{ localization::tr("Move to top") }}" aria-label="{{ localization::tr("Move to top") }}">{% call m::icon("rufin-go-top-symbolic") %}{% endcall %}</button>
+                <button type="button" data-move="up" title="{{ localization::tr("Move up") }}" aria-label="{{ localization::tr("Move up") }}">{% call m::icon("rufin-go-up-symbolic") %}{% endcall %}</button>
+                <button type="button" data-move="down" title="{{ localization::tr("Move down") }}" aria-label="{{ localization::tr("Move down") }}">{% call m::icon("rufin-go-down-symbolic") %}{% endcall %}</button>
+                <button type="button" data-move="end" title="{{ localization::tr("Move to bottom") }}" aria-label="{{ localization::tr("Move to bottom") }}">{% call m::icon("rufin-go-bottom-symbolic") %}{% endcall %}</button>
+              </div>
+              <button type="button" id="edit-place" aria-pressed="false" title="{{ localization::tr("Move to...") }}" aria-label="{{ localization::tr("Move to...") }}">{% call m::icon("rufin-reorder-symbolic") %}{% endcall %}<span>{{ localization::tr("Move to...") }}</span></button>
+              <button type="button" id="edit-remove" class="destructive" title="{{ localization::tr("Remove") }}" aria-label="{{ localization::tr("Remove") }}">{% call m::icon("rufin-list-remove-symbolic") %}{% endcall %}<span>{{ localization::tr("Remove") }}</span></button>
+              <button type="button" id="edit-menu" title="{{ localization::tr("More") }}" aria-label="{{ localization::tr("More") }}" aria-haspopup="menu">{% call m::icon("rufin-view-more-symbolic") %}{% endcall %}</button>
+            </div>
+          </div>
+          <button type="button" id="edit-cancel" title="{{ localization::tr("Cancel") }}" aria-label="{{ localization::tr("Cancel") }}">{% call m::icon("rufin-window-close-symbolic") %}{% endcall %}<span>{{ localization::tr("Cancel") }}</span></button>
+          <button type="button" id="edit-done" class="primary" title="{{ localization::tr("Save") }}" aria-label="{{ localization::tr("Save") }}">{% call m::icon("rufin-object-select-symbolic") %}{% endcall %}<span>{{ localization::tr("Save") }}</span></button>
+        </div>
+        <div id="edit-line" aria-hidden="true" hidden></div>
       </main>
 
       <aside id="right-panel" aria-label="{{ localization::tr("Queue") }}">
@@ -557,6 +583,38 @@
         <div id="playback-equalizer-page" hidden><button type="button" class="icon-button" id="eq-back" title="{{ localization::tr("Back") }}" aria-label="{{ localization::tr("Back") }}">{% call m::icon("rufin-go-previous-symbolic") %}{% endcall %}</button></div>
       </div>
       <div id="toast" role="status" hidden></div>
+      <!-- A Rufin playlist's linked file, from its page's pill while it is edited. -->
+      <div id="playlist-file" class="playlist-file" popover="auto" role="dialog" aria-label="{{ localization::tr("Linked file") }}">
+        <div class="pref-group">
+          <div class="pref-row playlist-link">
+            <span class="pref-label"><span>{{ localization::tr("Linked file") }}</span><small id="playlist-file-display" data-unlinked="{{ localization::tr("No file linked") }}"></small></span>
+            <div class="playlist-link-fields">
+              <input id="playlist-file-path" aria-label="{{ localization::tr("Path") }}" placeholder="{{ localization::tr("Path") }}" />
+              <select id="playlist-file-source" aria-label="{{ localization::tr("Source") }}"></select>
+            </div>
+            <div class="playlist-link-actions">
+              <button type="button" data-playlist-file="link">{{ localization::tr("Load file contents") }}</button>
+              <button type="button" data-playlist-file="link" data-force="true">{{ localization::tr("Replace file contents") }}</button>
+            </div>
+          </div>
+          <div class="pref-rows" data-linked>
+            <div class="pref-row"><label class="pref-label" for="playlist-file-name"><span>{{ localization::tr("Filename") }}</span></label>
+              <span class="playlist-filename-field"><input id="playlist-file-name" /><button type="button" data-playlist-file="rename">{{ localization::tr("Rename file") }}</button></span></div>
+            <label class="pref-row"><span class="pref-label"><span>{{ localization::tr("Refresh automatically") }}</span></span><input type="checkbox" role="switch" id="playlist-file-refresh" /></label>
+            <label class="pref-row"><span class="pref-label"><span>{{ localization::tr("Save changes automatically") }}</span></span>
+              <select id="playlist-file-save"><option value="inherit">{{ localization::tr("Use source setting") }}</option><option value="off">{{ localization::tr("Off") }}</option><option value="on">{{ localization::tr("On") }}</option></select></label>
+            <label class="pref-row"><span class="pref-label"><span>{{ localization::tr("Path format") }}</span></span>
+              <select id="playlist-file-mode"><option value="automatic">{{ localization::tr("Automatic") }}</option><option value="relative">{{ localization::tr("Relative") }}</option><option value="absolute">{{ localization::tr("Absolute") }}</option></select></label>
+          </div>
+        </div>
+        <p id="playlist-file-error" class="error" role="status"></p>
+        <div class="playlist-file-actions" data-linked>
+          <button type="button" data-playlist-file="save">{{ localization::tr("Save") }}</button>
+          <button type="button" data-playlist-file="reload">{{ localization::tr("Reload") }}</button>
+          <button type="button" data-playlist-file="unlink">{{ localization::tr("Unlink") }}</button>
+          <button type="button" data-playlist-file="delete" class="destructive">{{ localization::tr("Delete") }}</button>
+        </div>
+      </div>
       <div id="connect-progress" role="status" hidden><span id="connect-progress-text"></span><button id="connect-progress-open">{{ localization::tr("Open Rufin Connect") }}</button><button id="connect-progress-dismiss" class="icon-button" aria-label="{{ localization::tr("Close") }}">×</button></div>
     </div>
 
@@ -806,38 +864,9 @@
           <input id="playlist-name" required />
           <button type="button" id="playlist-owner" class="icon-button" aria-pressed="false"></button>
         </div>
-        <fieldset id="playlist-file-options" hidden>
-          <legend>{{ localization::tr("Linked file") }}</legend>
-          <div class="playlist-link-fields">
-            <label>{{ localization::tr("Path") }}<input id="playlist-file-path" /></label>
-            <label>{{ localization::tr("Source") }}<select id="playlist-file-source"></select></label>
-          </div>
-          <div class="playlist-link-actions">
-            <button type="button" data-playlist-file="link">{{ localization::tr("Load file contents") }}</button>
-            <button type="button" data-playlist-file="link" data-force="true">{{ localization::tr("Replace file contents") }}</button>
-          </div>
-          <div class="playlist-file-settings">
-          <label for="playlist-file-name">{{ localization::tr("Filename") }}</label>
-          <div class="playlist-filename-field"><input id="playlist-file-name" />
-          <button type="button" data-playlist-file="rename">{{ localization::tr("Rename file") }}</button>
-          </div>
-          <label for="playlist-file-refresh">{{ localization::tr("Refresh automatically") }}</label><input type="checkbox" id="playlist-file-refresh" />
-          <label for="playlist-file-save">{{ localization::tr("Save changes automatically") }}</label>
-          <select id="playlist-file-save"><option value="inherit">{{ localization::tr("Use source setting") }}</option><option value="off">{{ localization::tr("Off") }}</option><option value="on">{{ localization::tr("On") }}</option></select>
-          <label for="playlist-file-mode">{{ localization::tr("Path format") }}</label>
-          <select id="playlist-file-mode"><option value="automatic">{{ localization::tr("Automatic") }}</option><option value="relative">{{ localization::tr("Relative") }}</option><option value="absolute">{{ localization::tr("Absolute") }}</option></select>
-          </div>
-          <p id="playlist-file-error" class="error" role="status"></p>
-          <div class="playlist-file-actions">
-            <button type="button" data-playlist-file="save">{{ localization::tr("Save") }}</button>
-            <button type="button" data-playlist-file="reload">{{ localization::tr("Reload") }}</button>
-            <button type="button" data-playlist-file="unlink">{{ localization::tr("Unlink") }}</button>
-            <button type="button" data-playlist-file="delete">{{ localization::tr("Delete") }}</button>
-          </div>
-        </fieldset>
         <div class="dialog-actions">
           <label id="playlist-public-row" hidden><input type="checkbox" role="switch" id="playlist-public" />{{ localization::tr("Public") }}</label>
-          <button id="playlist-apply" class="primary">{{ localization::tr("Save") }}</button>
+          <button class="primary">{{ localization::tr("Save") }}</button>
         </div>
       </form>
     </dialog>

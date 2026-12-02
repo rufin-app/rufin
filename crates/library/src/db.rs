@@ -127,6 +127,8 @@ struct CatalogInner {
     deriving: std::sync::Mutex<()>,
     /// The saved folder mappings by source id.
     local_access: RwLock<HashMap<String, crate::LocalAccess>>,
+    /// Playlist orders an editor holds before it saves them, by playlist key.
+    drafts: std::sync::Mutex<HashMap<i64, Arc<[i64]>>>,
 }
 
 /// The one public handle: the Store's connections and the resident catalog loaded from it.
@@ -388,6 +390,10 @@ impl Catalog {
     /// when it changed the facts.
     pub(crate) fn committed(&self, facts: bool) {
         self.inner.changed(facts);
+    }
+
+    pub(crate) fn drafts_lock(&self) -> &std::sync::Mutex<HashMap<i64, Arc<[i64]>>> {
+        &self.inner.drafts
     }
 
     pub(crate) fn views_lock(&self) -> &std::sync::Mutex<crate::catalog::views::Views> {
@@ -654,6 +660,7 @@ impl Catalog {
             views: Default::default(),
             deriving: std::sync::Mutex::new(()),
             local_access: RwLock::new(HashMap::new()),
+            drafts: std::sync::Mutex::default(),
         });
         // The load reads on connections and threads of its own, beside the clients' first
         // frames. Writes wait for it, so nothing it reads changes under it.

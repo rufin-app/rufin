@@ -314,37 +314,32 @@ fn row_surface(
             },
         );
     }
-    match (place, &playback) {
+    match (&place, &playback) {
         (Place::Queue(position, occurrence), Some(PlayTarget::Track(track))) => {
-            append_queue_entry_actions(&surface, shell, menu, *track, position, occurrence);
+            append_queue_entry_actions(&surface, shell, menu, *track, *position, *occurrence);
         }
-        (place, Some(playback)) => {
+        (_, Some(playback)) => {
             append_loaded_play(&surface, shell, menu, playback.clone(), play);
-            if let Place::Entry(Some(removal)) = place
-                && removal.writable
-            {
-                let remove_shell = Rc::downgrade(shell);
-                surface.append_fixed_action(
-                    msgid("Remove from Playlist"),
-                    REMOVE_ICON,
-                    move || {
-                        if let Some(shell) = remove_shell.upgrade() {
-                            remove_playlist_entry_selection(&shell, removal.clone());
-                        }
-                    },
-                );
-            }
         }
         _ => {}
     }
     if let Some(seed) = &menu.radio {
         append_radio(&surface, shell, radio_label(seed), seed.clone());
     }
-    let payload = playback.map(MediaDragSource::capture_target);
+    let payload = playback
+        .as_ref()
+        .map(|playback| MediaDragSource::capture_target(playback.clone()));
     if menu.add_to_playlist
         && let Some(payload) = &payload
     {
         crate::playlists::picker::append_to_menu(&surface, shell, payload.clone());
+    }
+    if playback.is_some()
+        && let Place::Entry(Some(removal)) = place
+        && removal.writable
+        && removal.menu_removes
+    {
+        append_remove_from_playlist(&surface, shell, removal);
     }
     if menu.favorite
         && let Some(rated) = &rated
@@ -742,9 +737,8 @@ fn append_playlist_actions(
     }
     if menu.edit {
         let edit_shell = Rc::clone(shell);
-        let playlist_name = playlist.name.clone();
         surface.append_fixed_action(msgid("Edit"), EDIT_ICON, move || {
-            edit_shell.edit_playlist_dialog(playlist_key, playlist_name.clone());
+            edit_shell.edit_playlist(playlist_key);
         });
     }
     if menu.add_current {
@@ -1321,17 +1315,25 @@ pub fn present_playlist_entry_selection_menu(
     position: Option<(f64, f64)>,
 ) {
     let surface = ContextMenuSurface::new(target, "playlist-entry-selection", position);
-    if selection.writable {
-        let remove_shell = Rc::clone(shell);
-        let removal = selection.clone();
-        surface.append_fixed_action(msgid("Remove from Playlist"), REMOVE_ICON, move || {
-            remove_playlist_entry_selection(&remove_shell, removal.clone());
-        });
-    }
     append_playlist_entry_selection_actions(&surface, shell, selection);
     surface.popup();
 }
 
+/// Remove from Playlist, beside Add to Playlist.
+fn append_remove_from_playlist(
+    surface: &ContextMenuSurface,
+    shell: &Rc<Shell>,
+    removal: PlaylistEntrySelectionSnapshot,
+) {
+    let shell = Rc::downgrade(shell);
+    surface.append_collection_action(msgid("Remove from Playlist"), REMOVE_ICON, move || {
+        if let Some(shell) = shell.upgrade() {
+            remove_playlist_entry_selection(&shell, removal.clone());
+        }
+    });
+}
+
+/// Removes the entries `selection` names, with Undo on the operation feedback.
 pub fn remove_playlist_entry_selection(
     shell: &Rc<Shell>,
     selection: PlaylistEntrySelectionSnapshot,
@@ -1346,26 +1348,44 @@ pub fn remove_playlist_entry_selection(
     );
     let shell = Rc::downgrade(shell);
     gtk::glib::spawn_future_local(async move {
-        let Ok(Ok(tracks)) = result.recv().await else {
+        let Ok(Ok(runs)) = result.recv().await else {
             return;
         };
-        if tracks.is_empty() {
+        if runs.is_empty() {
             return;
         }
         let Some(shell) = shell.upgrade() else {
             return;
         };
+        let tracks = runs
+            .iter()
+            .flat_map(|run| run.tracks.iter().copied())
+            .collect::<Vec<_>>();
         let item_count = tracks.len();
-        let songs = library::MemberSelection::Keys {
+        let undo_shell = Rc::downgrade(&shell);
+        let playlist = selection.playlist;
+        let undo = move || {
+            let Some(shell) = undo_shell.upgrade() else {
+                return;
+            };
+            let source = shell.products.source.clone();
+            let task = shell.products.runtime.spawn(async move {
+                rufin_core::playlists::restore_playlist_entries(&source, playlist, runs).await
+            });
+            glib::spawn_future_local(async move {
+                if let Ok(Err(error)) = task.await {
+                    shell.control_feedback.show_feedback_toast(error);
+                }
+            });
+        };
+        let kind = OperationFeedbackKind::PlaylistRemoved {
+            destination: selection.playlist_name.to_string(),
+        };
+        let preview = library::MemberSelection::Keys {
             source: None,
-            keys: ((tracks).iter().map(|key| key.raw()).collect::<Vec<i64>>())
-                .into_iter()
-                .map(library::TrackKey::from_raw)
-                .collect::<Vec<_>>()
-                .into(),
+            keys: tracks.into(),
         };
         let catalog = shell.products.library.clone();
-        let preview = songs.clone();
         let artwork = shell
             .products
             .runtime
@@ -1382,20 +1402,9 @@ pub fn remove_playlist_entry_selection(
             title: localization::tr("Playlist"),
             artwork: OperationArtwork::MediaUris(artwork),
             item_count,
-            kind: OperationFeedbackKind::PlaylistRemoved {
-                destination: selection.playlist_name.to_string(),
-            },
+            kind,
         };
-        let source = shell.products.source.clone();
-        shell.show_undoable_operation_feedback(&feedback, move || {
-            crate::playlists::picker::add_media_to_playlist(
-                &source,
-                selection.playlist,
-                songs.clone(),
-                false,
-                Rc::new(|_| {}),
-            );
-        });
+        shell.show_undoable_operation_feedback(&feedback, undo);
     });
     true
 }
@@ -1420,6 +1429,9 @@ fn append_playlist_entry_selection_actions(
             shell,
             MediaDragSource::playlist_entries(selection.clone()),
         );
+    }
+    if selection.writable && selection.menu_removes {
+        append_remove_from_playlist(surface, shell, selection.clone());
     }
     append_metadata_selection_action(surface, shell, &menu, selection.input.clone());
     let payload = MediaDragSource::playlist_entries(selection);
