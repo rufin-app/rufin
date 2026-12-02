@@ -32,7 +32,7 @@
     "popover-shade-color": "rgb(0 0 0 / 60%)",
     "thumbnail-bg-color": "#1c1c1c",
     "thumbnail-fg-color": "#ffffff",
-    "shade-color": "rgb(0 0 0 / 60%)",
+    "shade-color": "rgb(0 0 0 / 36%)",
     "scrollbar-outline-color": "#000000",
     "active-toggle-bg-color": "#ffffff",
     "active-toggle-fg-color": "#000000",
