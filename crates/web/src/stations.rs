@@ -256,9 +256,14 @@ async fn reorder(
 
 async fn delete(
     State(products): State<ProductHandles>,
-    Query(parameters): Query<HashMap<String, String>>,
+    request: Request<Body>,
 ) -> Result<Response<Body>, Error> {
-    rufin_core::stations::delete(&products.source, key(&parameters, "key")?)
+    #[derive(Deserialize)]
+    struct Input {
+        key: i64,
+    }
+    let input: Input = body(request).await?;
+    rufin_core::stations::delete(&products.source, input.key)
         .await
         .map_err(bad_request)?;
     Ok(json_response(StatusCode::OK, json!({"changed":true})))

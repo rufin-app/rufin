@@ -72,7 +72,7 @@ impl PageToken {
 /// (tracks, albums, albums/tracks, artists, artists/tracks, genres/tracks, playlists,
 /// playlists/entries, smart-playlists, smart-playlists/tracks, quick-mix, home) or `page`, whose
 /// `page` parameter is a token. q, sort, descending, favorites, opened, source and folder apply on
-/// top.
+/// top; without a source, the request reads the selected library.
 pub(super) fn token(
     products: &ProductHandles,
     list: &str,
@@ -135,6 +135,12 @@ pub(super) fn token(
     }
     if let Some(folder) = parameters.get("folder") {
         token.folder = Some(folder.clone()).filter(|folder| !folder.is_empty());
+    }
+    // A request that names no source reads the selected library.
+    if token.source.is_none() {
+        let selected = PageToken::selected(products);
+        token.source = selected.source;
+        token.folder = token.folder.or(selected.folder);
     }
     let list = token.list();
     let options = &mut token.options;

@@ -569,7 +569,7 @@ function showSource(item) {
     action(tr("Server Settings"), () => openSource(item)),
     action(tr("Forget Source"), async () => {
       if (!confirm(tr("Remove everything Rufin keeps about {name}, including its favorites, ratings and lyrics?", { name: item.name }))) return;
-      await api(`/sources?${new URLSearchParams({ id: item.id })}`, "DELETE");
+      await api("/sources", "DELETE", { id: item.id });
       showPage("library");
     }, "destructive"),
   );

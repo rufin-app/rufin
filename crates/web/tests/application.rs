@@ -843,12 +843,7 @@ async fn exercise_http_api(
     .await
     .unwrap();
     assert_eq!(
-        api(
-            reqwest::Method::DELETE,
-            &format!("playlists?id={playlist}"),
-            Value::Null
-        )
-        .await["changed"],
+        api(reqwest::Method::DELETE, "playlists", json!({"id":playlist})).await["changed"],
         true
     );
     let mut wav = b"RIFF".to_vec();
@@ -1014,7 +1009,7 @@ async fn exercise_http_api(
         let response = client
             .delete(format!("{base}/sources"))
             .bearer_auth(token)
-            .query(&[("id", id)])
+            .json(&json!({"id":id}))
             .send()
             .await
             .unwrap();

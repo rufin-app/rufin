@@ -113,15 +113,15 @@ async fn remember(
 /// Forgets the result `kind` and `uri` name, or with neither all of them.
 async fn forget(
     State(products): State<ProductHandles>,
-    Query(parameters): Query<HashMap<String, String>>,
+    request: Request<Body>,
 ) -> Result<Response<Body>, Error> {
-    let one = match (parameters.get("kind"), parameters.get("uri")) {
-        (Some(kind), Some(uri)) => Some((
-            serde_json::from_value::<RecentSearchKind>(json!(kind)).map_err(bad_request)?,
-            uri.clone(),
-        )),
-        _ => None,
-    };
+    #[derive(Deserialize)]
+    struct Input {
+        kind: Option<RecentSearchKind>,
+        uri: Option<String>,
+    }
+    let input: Input = body(request).await?;
+    let one = input.kind.zip(input.uri);
     let settings = products.settings.clone();
     let changed = tokio::task::spawn_blocking(move || match one {
         Some((kind, uri)) => settings.remove_search_result(kind, &uri),

@@ -191,7 +191,7 @@ function showQueueMenu(row, anchor, event) {
     if (mode === "append") return api("/queue/reorder", "POST", { positions: [row.position], before: null });
     return api("/queue/activate", "POST", position);
   };
-  const queue = () => api(`/queue/item?${new URLSearchParams(position)}`, "DELETE");
+  const queue = () => api("/queue/item", "DELETE", position);
   showMenu(rowMenu(row.track, "track", { uris: [row.track.uri] }, play, { queue }), anchor, event);
 }
 

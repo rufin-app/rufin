@@ -295,7 +295,7 @@ function recentRow(recent) {
   remove.addEventListener("click", (event) => {
     event.stopPropagation();
     run(async () => {
-      await api(`/search/recent?${new URLSearchParams({ kind: recent.kind, uri: recent.uri })}`, "DELETE");
+      await api("/search/recent", "DELETE", { kind: recent.kind, uri: recent.uri });
       recents = recents.filter((other) => other !== recent);
       render();
     });
@@ -365,7 +365,7 @@ function render() {
         clear.type = "button";
         clear.addEventListener("click", () =>
           run(async () => {
-            await api("/search/recent", "DELETE");
+            await api("/search/recent", "DELETE", {});
             recents = [];
             render();
           }),

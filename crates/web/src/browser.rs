@@ -1917,11 +1917,6 @@ async fn index(
         }
         let reverse = parameters.remove("reverse").is_some();
         let mut token = page::token(&products, "page", &parameters)?;
-        if token.source.is_none() {
-            let selected = page::PageToken::selected(&products);
-            token.source = selected.source;
-            token.folder = selected.folder;
-        }
         let selected = products.source.selected_library();
         if reverse {
             let saved = products
