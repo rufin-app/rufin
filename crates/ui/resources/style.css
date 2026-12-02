@@ -220,7 +220,6 @@ button.playlist-edit-count:active {
 }
 
 toastoverlay toast label {
-  color: var(--window-fg-color);
   font-weight: 700;
 }
 
