@@ -552,6 +552,7 @@ jobs:
           install: >-
             base-devel
             git
+            mingw-w64-ucrt-x86_64-cargo-nextest
             mingw-w64-ucrt-x86_64-cmake
             mingw-w64-ucrt-x86_64-adwaita-icon-theme
             mingw-w64-ucrt-x86_64-gdk-pixbuf2
@@ -581,13 +582,6 @@ jobs:
           # Outside the checkout: rust-cache keeps only dependencies outside the workspace root.
           echo "CARGO_HOME=$(cygpath -m "$RUNNER_TEMP/cargo")" >> "$GITHUB_ENV"
           echo "CARGO_TARGET_DIR=$(cygpath -m "$GITHUB_WORKSPACE/.local/target")" >> "$GITHUB_ENV"
-
-      - name: Install nextest
-        shell: msys2 {0}
-        run: |
-          set -euo pipefail
-          curl -LsSf https://get.nexte.st/0.9.133/windows-tar | tar zxf - -C "$MINGW_PREFIX/bin"
-          cargo nextest --version
 
       - name: Prepare playback runtime
         shell: msys2 {0}
@@ -676,3 +670,28 @@ jobs:
               exit 1
             fi
           done < <(jq -r '.[]' <<< "$SELECTED_JOBS")
+
+  # A saved cache does not replace the entry it was restored from, so each lockfile or toolchain
+  # change leaves stale copies that push the repository past its 10 GB. Eviction then drops
+  # Android's GStreamer SDK, Gradle and Robolectric entries, and every run downloads them again.
+  prune_caches:
+    name: Prune caches
+    needs: required
+    if: always() && github.event_name == 'push' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+
+    steps:
+      - name: Keep the newest master entry of each cache
+        env:
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # Keys end in content hashes; the part before them names the cache.
+          gh cache list --ref refs/heads/master --limit 1000 --json id,key,createdAt |
+            jq -r 'group_by(.key | sub("(-[0-9a-f]{8,})+$"; "")) | .[] | sort_by(.createdAt) | .[:-1][] | .id' |
+            while read -r id; do
+              gh cache delete "$id"
+            done
