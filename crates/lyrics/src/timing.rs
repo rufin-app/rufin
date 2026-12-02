@@ -6,7 +6,8 @@ pub const LYRICS_USER_SCROLL_PAUSE_MS: u64 = 3_000;
 /// How often a word being sung moves its highlight: every step redraws the window.
 const KARAOKE_STEP_MILLIS: u64 = 33;
 
-#[derive(Clone, Debug)]
+/// Serialized for clients that draw the highlight themselves; `progress` is what they follow.
+#[derive(Clone, Debug, serde::Serialize)]
 pub struct KaraokeTiming {
     start_millis: u64,
     end_millis: Option<u64>,

@@ -1722,11 +1722,17 @@ impl crate::player::PlayerUi {
         parts.pane_button.set_icon_name(layout.icon_name());
         parts.left_pane.set_visible(cover_pane);
         parts.right_pane.set_visible(view_pane);
-        parts.right_pane.set_maximum_size(if lone_view {
-            FULLSCREEN_PLAYER_LONE_VIEW_WIDTH
-        } else {
-            FULLSCREEN_PLAYER_VIEW_WIDTH
-        });
+        // Lyrics take the whole pane and sit in it as their alignment says; the other views
+        // keep a width that reads well.
+        parts
+            .right_pane
+            .set_maximum_size(if parts.shown_view() == Some(FullscreenView::Lyrics) {
+                i32::MAX
+            } else if lone_view {
+                FULLSCREEN_PLAYER_LONE_VIEW_WIDTH
+            } else {
+                FULLSCREEN_PLAYER_VIEW_WIDTH
+            });
         parts.hero.set_visible(hero);
         parts.under_cover.set_visible(under_shown);
         // A lone view keeps the track named: in a strip above it, or in the header when the
@@ -1770,7 +1776,7 @@ impl crate::player::PlayerUi {
             parts.hero.set_vexpand(true);
             let max_w = (pane_width.saturating_sub(48) * 40) / 100;
             let max_h = pane_height.saturating_sub(32);
-            parts.cover.set_square_size(max_w.min(max_h).clamp(48, 340));
+            parts.cover.set_square_size(max_w.min(max_h).max(48));
         } else {
             parts.hero.set_vexpand(!under_shown);
             // Leave room for the details under the cover, which the mini player shows in the
@@ -1785,19 +1791,20 @@ impl crate::player::PlayerUi {
             let from_height =
                 height.saturating_sub(BOTTOM_PLAYER_HEIGHT + details_height + under_height);
             let from_width = pane_width.saturating_sub(48);
-            // The cover keeps its share of the window, so it does not grow when the view leaves.
+            // The cover keeps its share of the window, so it does not grow when the view leaves,
+            // and grows with the window as far as its height lets it.
             let share = if mini {
                 i32::MAX
             } else if collapsed {
                 width.saturating_sub(136).clamp(216, 300)
             } else {
-                (width * 27 / 100).clamp(216, 380)
+                (width * 35 / 100).max(216)
             };
             let cover_size = from_height
                 .min(from_width)
                 .min((height * height_share) / 100)
                 .min(share)
-                .clamp(smallest, 480);
+                .max(smallest);
             parts.cover.set_square_size(cover_size);
         }
         if changed {

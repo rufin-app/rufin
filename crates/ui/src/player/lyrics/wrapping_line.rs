@@ -1,4 +1,4 @@
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::ops::Range;
 
 use gtk::glib;
@@ -13,6 +13,7 @@ mod imp {
     #[derive(Default)]
     pub struct WrappingLine {
         pub children: RefCell<Vec<gtk::Widget>>,
+        pub alignment: Cell<rufin_core::lyrics::LyricsAlignment>,
     }
 
     #[glib::object_subclass]
@@ -93,7 +94,14 @@ mod imp {
                     .map(|index| children[index].measure(gtk::Orientation::Vertical, widths[index]))
                     .collect::<Vec<_>>();
                 let row = row_measure_from(&child_measures);
-                let mut x = (width.saturating_sub(row_width) / 2).max(0);
+                let space = width.saturating_sub(row_width).max(0);
+                let rtl = self.obj().direction() == gtk::TextDirection::Rtl;
+                let mut x = match (self.alignment.get(), rtl) {
+                    (rufin_core::lyrics::LyricsAlignment::Center, _) => space / 2,
+                    (rufin_core::lyrics::LyricsAlignment::Start, false)
+                    | (rufin_core::lyrics::LyricsAlignment::End, true) => 0,
+                    _ => space,
+                };
                 for (position, index) in range.enumerate() {
                     let child_width = widths[index];
                     let (_, child_height, _, child_baseline) = child_measures[position];
@@ -202,8 +210,11 @@ glib::wrapper! {
 }
 
 impl WrappingLine {
-    pub fn new() -> Self {
+    pub fn new(alignment: rufin_core::lyrics::LyricsAlignment) -> Self {
+        use gtk::subclass::prelude::ObjectSubclassIsExt;
+
         let line: Self = glib::Object::new();
+        line.imp().alignment.set(alignment);
         line.set_accessible_role(gtk::AccessibleRole::Generic);
         line
     }

@@ -76,6 +76,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.withContext
 import app.rufin.rufin.shared.lyrics.UserPreferences
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
+import app.rufin.rufin.shared.lyrics.LyricsAlignment
 import app.rufin.rufin.shared.lyrics.LyricsAgentRole
 import app.rufin.rufin.shared.lyrics.externalLyricsProviderTitle
 import app.rufin.rufin.shared.lyrics.lyricsOffsetForLineAt
@@ -293,38 +300,65 @@ internal fun CurrentLyricsPreview(player: PlayerConnection) {
     val selected = preferences?.lyricsHighlightColor?.let { playerLyricsColor(it) }
         ?: MaterialTheme.colorScheme.primary
     val shadow = Shadow(MaterialTheme.colorScheme.background, Offset.Zero, 4f)
+    val style = lyricsStyle(shadow)
+    // The preview sits with the player's title, at its start, wherever the lyrics pane aligns its lines.
+    val placement = lyricsPlacement(LyricsAlignment.START)
     val fontSize = MaterialTheme.typography.bodyLarge.fontSize.value.toInt()
     AnimatedContent(active, Modifier.fillMaxWidth(), transitionSpec = {
         (slideInVertically(tween(if (reduceMotion) 0 else 180)) { it / 2 } + fadeIn(tween(if (reduceMotion) 0 else 180))) togetherWith
             (slideOutVertically(tween(if (reduceMotion) 0 else 180)) { -it / 2 } + fadeOut(tween(if (reduceMotion) 0 else 120)))
     }, label = "currentLyricsLine") { index ->
         val line = index?.let { document?.lines?.getOrNull(it) }
-        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.Start) {
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = placement.column) {
             line?.let {
-                // The preview holds two rows: a long line wraps onto the second where no reading or second voice takes it.
-                val rows = if (preferences?.showRomanization == true || preferences?.showFurigana == true || it.cueLines.size > 1) 1 else 2
+                // The preview holds two rows: a long line wraps onto the second where no reading, translation or second
+                // voice takes it.
+                val rows = if (preferences?.showRomanization == true || preferences?.showFurigana == true || it.translation != null ||
+                    it.cueLines.size > 1) 1 else 2
                 if (it.cueLines.isNotEmpty()) it.cueLines.forEachIndexed { cueIndex, cueLine ->
                     val color = if (document?.agents?.firstOrNull { voice -> voice.id == cueLine.agentId }?.role == LyricsAgentRole.BACKGROUND)
                         MaterialTheme.colorScheme.secondary else selected
                     val cueHighlights = highlights[index.toUInt()]?.getOrNull(cueIndex)
                     LyricsText(cueLine.text, cueLine.reading, preferences,
-                        FontFamily.Default, fontSize, normal, false, shadow, cueHighlights, color, cueRanges(cueLine), centered = false, maxLines = rows)
+                        FontFamily.Default, fontSize, normal, false, style, placement, cueHighlights, color, cueRanges(cueLine), maxLines = rows)
                     if (karaoke && preferences.showRomanization) {
                         cueLine.reading?.takeIf { reading -> reading.romanization.isNotBlank() }?.let { reading ->
-                            HighlightedLyricsText(reading.romanization, romanizationRanges(reading), cueHighlights?.romanization.orEmpty(), color, maxLines = 1,
-                                fontSize = 12.sp, color = normal, style = MaterialTheme.typography.bodyMedium.copy(shadow = shadow))
+                            HighlightedLyricsText(reading.romanization, romanizationRanges(reading), cueHighlights?.romanization.orEmpty(), color,
+                                Modifier.fillMaxWidth(), maxLines = 1, fontSize = 12.sp, color = normal, style = style, textAlign = placement.text)
                         }
                     }
                 } else LyricsText(it.text, it.reading, preferences, FontFamily.Default, fontSize, normal,
-                    false, shadow, centered = false, maxLines = rows)
-                if (preferences?.showRomanization == true &&
-                    (!karaoke || it.cueLines.none { cue -> cue.reading?.romanization?.isNotBlank() == true })) {
-                    val romanization = it.pronunciation ?: it.reading?.romanization
-                    if (!romanization.isNullOrBlank()) Text(romanization, maxLines = 1, fontSize = 12.sp, color = normal,
-                        style = MaterialTheme.typography.bodyMedium.copy(shadow = shadow))
+                    false, style, placement, maxLines = rows)
+                val companion: @Composable (String) -> Unit = { text ->
+                    Text(text, Modifier.fillMaxWidth(), maxLines = 1, fontSize = 12.sp, color = normal, style = style, textAlign = placement.text)
                 }
+                if (preferences?.showRomanization == true &&
+                    (!karaoke || it.cueLines.none { cue -> cue.reading?.romanization?.isNotBlank() == true }))
+                    lineRomanization(it)?.let { romanization -> companion(romanization) }
+                it.translation?.let { translation -> companion(translation) }
             }
         }
+    }
+}
+
+/** The line's romaji: its reading's, else the lyrics' own for a line without a reading. */
+private fun lineRomanization(line: AndroidLyricsLine) =
+    line.reading?.romanization?.takeIf { it.isNotBlank() } ?: line.pronunciation?.takeIf { it.isNotBlank() }
+
+/** The lyrics' text style. A line is as tall as its font size needs, so the rows of a wrapped line never overlap. */
+@Composable
+private fun lyricsStyle(shadow: Shadow) = MaterialTheme.typography.bodyMedium.copy(shadow = shadow, lineHeight = TextUnit.Unspecified)
+
+/** Where the lines sit across the pane, and the side they grow and shrink towards. */
+private class LyricsPlacement(val column: Alignment.Horizontal, val text: TextAlign, val origin: TransformOrigin)
+
+@Composable
+private fun lyricsPlacement(alignment: LyricsAlignment?): LyricsPlacement {
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    return when (alignment ?: LyricsAlignment.CENTER) {
+        LyricsAlignment.START -> LyricsPlacement(Alignment.Start, TextAlign.Start, TransformOrigin(if (rtl) 1f else 0f, .5f))
+        LyricsAlignment.CENTER -> LyricsPlacement(Alignment.CenterHorizontally, TextAlign.Center, TransformOrigin.Center)
+        LyricsAlignment.END -> LyricsPlacement(Alignment.End, TextAlign.End, TransformOrigin(if (rtl) 0f else 1f, .5f))
     }
 }
 
@@ -443,71 +477,92 @@ private fun LyricsDocumentView(player: PlayerConnection, current: AndroidLyricsS
     }
     val fontName = preferences?.fullscreenLyricsFontFamily
     val family = remember(fontName) { fontName?.let { FontFamily(Typeface.create(it, Typeface.NORMAL)) } ?: FontFamily.Default }
-    val fontSize = preferences?.fullscreenLyricsFontSize?.toInt() ?: 19
+    val defaults = player.preferenceOptions?.defaultLyrics
+    val fontSize = (preferences?.fullscreenLyricsFontSize ?: player.preferenceOptions?.defaultLyricsFontSize)?.toInt() ?: 19
+    val inactiveOpacity = (preferences ?: defaults)?.inactiveLyricsOpacity?.toFloat() ?: .34f
+    val inactiveScale = (preferences ?: defaults)?.inactiveLyricsScale?.toFloat() ?: .92f
+    val spacing = (preferences ?: defaults)?.lyricsLineSpacing?.toInt() ?: 20
+    val placement = lyricsPlacement(preferences?.lyricsAlignment)
     val fallbackColor = MaterialTheme.colorScheme.primary
     val selectedColor = preferences?.lyricsHighlightColor?.let(::playerLyricsColor) ?: fallbackColor
     val normal = MaterialTheme.colorScheme.onSurfaceVariant
     val shadow = Shadow(MaterialTheme.colorScheme.background, Offset.Zero, 4f)
+    val style = lyricsStyle(shadow)
     BoxWithConstraints(Modifier.fillMaxSize()) {
     LazyColumn(Modifier.fillMaxSize(), state = state, contentPadding = PaddingValues(horizontal = 24.dp, vertical = maxHeight / 2),
-        verticalArrangement = Arrangement.spacedBy(18.dp)) {
+        verticalArrangement = Arrangement.spacedBy(spacing.dp)) {
         items(document.lines.size) { index ->
             val line = document.lines[index]
             val picked = selection?.contains(index) == true
             val lineActive = if (selection != null) picked else index == active || timing?.highlightAll == true
             val color = MaterialTheme.colorScheme.onSurface
-            val opacity by animateFloatAsState(if (lineActive) 1f else .34f,
+            val opacity by animateFloatAsState(if (lineActive) 1f else inactiveOpacity,
                 tween(if (reduceMotion) 0 else 180), label = "lyricsOpacity")
-            val scale = if (selection != null) 1f else if (lineActive) 1.04f else .96f
+            val scale = if (selection != null || lineActive) 1f else inactiveScale
             val pick by animateColorAsState(MaterialTheme.colorScheme.onSurface.copy(alpha = if (picked) .12f else 0f),
                 tween(if (reduceMotion) 0 else 180), label = "lyricsPick")
+            // A tap on a sung word seeks to the word, elsewhere on the line to the line.
+            val pressedWord = remember { PressedWord() }
+            val wordSeek = karaoke && selection == null && line.startMillis != null
             Column(Modifier.fillMaxWidth().graphicsLayer {
                 alpha = opacity
                 scaleX = scale
                 scaleY = scale
+                transformOrigin = placement.origin
             }.clip(RoundedCornerShape(14.dp)).background(pick).then(if (selection != null) Modifier.clickable {
                 onSelect(lyricsSelectionAfterTap(shareLines, selection, index))
-            }.padding(vertical = 6.dp) else if (line.startMillis == null) Modifier else Modifier.clickable {
+            }.padding(vertical = 6.dp) else if (line.startMillis == null) Modifier else Modifier.pointerInput(Unit) {
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    pressedWord.startMillis = null
+                }
+            }.clickable {
                 // In the sync mode a tap says this line starts now; the offset follows it.
                 if (tools?.syncing == true) {
                     player.lyricsOffset = lyricsOffsetForLineAt(line.startMillis!!, player.positionNow())
                     tools.picked = true
                     return@clickable
                 }
+                val millis = pressedWord.startMillis ?: line.startMillis!!
                 hadDrag = false
                 pausedUntil = 0L
                 scope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
                     state.stopScroll()
                     if (index == scroll) followRevision++
-                    current.currentMediaId?.let { player.seekFromLyrics(it, line.startMillis!!) }
+                    current.currentMediaId?.let { player.seekFromLyrics(it, millis) }
                 }
-            }), horizontalAlignment = Alignment.CenterHorizontally) {
+            }), horizontalAlignment = placement.column) {
+                val companion: @Composable (String, Modifier) -> Unit = { text, modifier ->
+                    Text(text, modifier.fillMaxWidth(), fontFamily = family, fontSize = (fontSize * .7f).sp, color = color,
+                        textAlign = placement.text, style = style)
+                }
                 if (line.cueLines.isNotEmpty()) line.cueLines.forEachIndexed { cueIndex, cueLine ->
                     val voice = document.agents.firstOrNull { it.id == cueLine.agentId }
                     val voiceColor = if (voice?.role == LyricsAgentRole.BACKGROUND) MaterialTheme.colorScheme.secondary else selectedColor
                     voice?.name?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = normal) }
                     val cueHighlights = highlights[index.toUInt()]?.getOrNull(cueIndex)
-                    LyricsText(cueLine.text, cueLine.reading, preferences, family, fontSize, color, lineActive, shadow, cueHighlights, voiceColor, cueRanges(cueLine))
+                    LyricsText(cueLine.text, cueLine.reading, preferences, family, fontSize, color, lineActive, style, placement,
+                        cueHighlights, voiceColor, cueRanges(cueLine),
+                        onPress = if (wordSeek) { cue -> pressedWord.startMillis = cueLine.cues[cue].startMillis } else null)
                     if (karaoke && preferences.showRomanization) {
                         cueLine.reading?.takeIf { it.romanization.isNotBlank() }?.let { reading ->
                             HighlightedLyricsText(reading.romanization, romanizationRanges(reading), cueHighlights?.romanization.orEmpty(), voiceColor, Modifier.fillMaxWidth().padding(top = 6.dp),
-                                fontFamily = family, fontSize = (fontSize * .7f).sp, color = color, textAlign = TextAlign.Center,
-                                style = MaterialTheme.typography.bodyMedium.copy(shadow = shadow))
+                                fontFamily = family, fontSize = (fontSize * .7f).sp, color = color, textAlign = placement.text, style = style)
                         }
                     }
-                } else LyricsText(line.text, line.reading, preferences, family, fontSize, color, lineActive, shadow)
+                } else LyricsText(line.text, line.reading, preferences, family, fontSize, color, lineActive, style, placement)
                 if (preferences?.showRomanization == true &&
-                    (!karaoke || line.cueLines.none { it.reading?.romanization?.isNotBlank() == true })) {
-                    val romanization = line.pronunciation ?: line.reading?.romanization
-                    if (!romanization.isNullOrBlank()) Text(romanization, Modifier.padding(top = 6.dp), fontFamily = family,
-                        fontSize = (fontSize * .7f).sp, color = color, textAlign = TextAlign.Center,
-                        style = MaterialTheme.typography.bodyMedium.copy(shadow = shadow))
-                }
+                    (!karaoke || line.cueLines.none { it.reading?.romanization?.isNotBlank() == true }))
+                    lineRomanization(line)?.let { companion(it, Modifier.padding(top = 6.dp)) }
+                line.translation?.let { companion(it, Modifier.padding(top = 6.dp)) }
             }
         }
     }
     }
 }
+
+/** The start of the sung word a press on a line landed on, for the tap that follows it. */
+private class PressedWord { var startMillis: ULong? = null }
 
 private data class LyricsTextRange(val start: Int, val end: Int, val index: Int)
 
@@ -525,14 +580,29 @@ private fun romanizationRanges(reading: AndroidJapaneseReading): List<LyricsText
     reading.romanizationSpans.mapIndexed { index, span -> LyricsTextRange(span.start.toInt(), span.end.toInt(), index) }
 }
 
+/** `onPress` takes the index of the range a press lands on. */
 @Composable
 private fun HighlightedLyricsText(text: String, ranges: List<LyricsTextRange>, progress: List<Double>, highlightColor: Color,
     modifier: Modifier = Modifier, color: Color, style: TextStyle, fontFamily: FontFamily? = null,
     fontSize: TextUnit, fontWeight: FontWeight? = null, textAlign: TextAlign? = null, maxLines: Int = Int.MAX_VALUE,
+    onPress: ((Int) -> Unit)? = null,
 ) {
     var layout by remember(text) { mutableStateOf<TextLayoutResult?>(null) }
     val paths = remember(layout, ranges) { layout?.let { result -> ranges.map { result.getPathForRange(it.start, it.end) } }.orEmpty() }
-    Text(text, modifier.drawWithContent {
+    val press by rememberUpdatedState(onPress)
+    // Only watched: the line's own tap follows, and seeks to what the press found.
+    val pressed = if (onPress == null) Modifier else Modifier.pointerInput(text, ranges) {
+        awaitEachGesture {
+            val position = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial).position
+            val result = layout ?: return@awaitEachGesture
+            val caret = result.getOffsetForPosition(position)
+            val character = listOf(caret, caret - 1).firstOrNull {
+                it in text.indices && result.getBoundingBox(it).contains(position)
+            } ?: return@awaitEachGesture
+            ranges.firstOrNull { character >= it.start && character < it.end }?.let { press?.invoke(it.index) }
+        }
+    }
+    Text(text, modifier.then(pressed).drawWithContent {
         drawContent()
         layout?.let { result ->
             ranges.forEachIndexed { index, range ->
@@ -546,14 +616,14 @@ private fun HighlightedLyricsText(text: String, ranges: List<LyricsTextRange>, p
         fontWeight = fontWeight, textAlign = textAlign, maxLines = maxLines, onTextLayout = { layout = it })
 }
 
+/** `onPress` takes the index of the cue a press lands on. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun LyricsText(text: String, reading: AndroidJapaneseReading?, preferences: UserPreferences?,
-    family: FontFamily, size: Int, color: Color, active: Boolean, shadow: Shadow,
+    family: FontFamily, size: Int, color: Color, active: Boolean, style: TextStyle, placement: LyricsPlacement,
     highlights: AndroidLyricsHighlight? = null, highlightColor: Color = color,
-    ranges: List<LyricsTextRange> = emptyList(), centered: Boolean = true, maxLines: Int = Int.MAX_VALUE,
+    ranges: List<LyricsTextRange> = emptyList(), maxLines: Int = Int.MAX_VALUE, onPress: ((Int) -> Unit)? = null,
 ) {
-    val style = MaterialTheme.typography.bodyMedium.copy(shadow = shadow)
     val weight = if (active) FontWeight.ExtraBold else FontWeight.SemiBold
     if (preferences?.showFurigana == true && reading?.segments?.isNotEmpty() == true) {
         val segmentRanges = remember(reading, ranges) {
@@ -568,22 +638,20 @@ private fun LyricsText(text: String, reading: AndroidJapaneseReading?, preferenc
                 }
             }
         }
-        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(1.dp,
-            if (centered) Alignment.CenterHorizontally else Alignment.Start), maxLines = maxLines) {
+        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(1.dp, placement.column), maxLines = maxLines) {
             reading.segments.forEachIndexed { index, segment ->
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     val progress = highlights?.furigana?.getOrNull(index)
                     Text(segment.furigana.orEmpty(), fontFamily = family, fontSize = (size * .5f).sp,
                         color = progress?.let { lerp(color, highlightColor, it.toFloat()) } ?: color, style = style)
                     HighlightedLyricsText(segment.surface, segmentRanges[index], highlights?.cues.orEmpty(), highlightColor,
-                        fontFamily = family, fontSize = size.sp, color = color, style = style, fontWeight = weight)
+                        fontFamily = family, fontSize = size.sp, color = color, style = style, fontWeight = weight, onPress = onPress)
                 }
             }
         }
     } else HighlightedLyricsText(text, ranges, highlights?.cues.orEmpty(), highlightColor,
         Modifier.fillMaxWidth(), fontFamily = family, fontSize = size.sp, color = color,
-        textAlign = if (centered) TextAlign.Center else TextAlign.Start, maxLines = maxLines,
-        style = style, fontWeight = weight)
+        textAlign = placement.text, maxLines = maxLines, style = style, fontWeight = weight, onPress = onPress)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

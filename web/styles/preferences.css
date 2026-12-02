@@ -749,3 +749,43 @@ a.pref-row:hover {
 .segmented + p.pref-note + p.pref-note {
   margin-top: 8px;
 }
+
+/* The lyrics settings keep the lines they change in sight above them, as GTK's stage. */
+#lyrics-settings-dialog[open] {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+#lyrics-stage {
+  flex: none;
+  height: 150px;
+  overflow: hidden;
+  padding: 0 8px;
+  border-radius: 12px;
+  background: var(--card-bg-color, var(--surface));
+  box-shadow: 0 0 0 1px var(--border-color, var(--line));
+}
+.lyrics-settings-body {
+  min-height: 0;
+  overflow-y: auto;
+  margin: 0 -20px;
+  padding: 0 20px;
+}
+.pref-group:has([data-reset-section="lyrics_display"][hidden]) {
+  display: none;
+}
+#lyrics-font-family {
+  width: min(240px, 50%);
+}
+#lyrics-highlight-color {
+  width: 36px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+#lyrics-highlight-reset {
+  width: 28px;
+  height: 28px;
+  padding: 6px;
+}

@@ -442,26 +442,106 @@ pub(super) fn lyrics_json(
         CurrentLyrics::Loading { .. } => json!({"state":"loading"}),
         CurrentLyrics::Ready { content, .. } => match content {
             Some(CurrentLyricsContent::Instrumental) => json!({"state":"instrumental"}),
-            Some(CurrentLyricsContent::Document {
-                document,
-                pronunciation,
-                ..
-            }) => {
-                let readings = document.lines.iter().map(|line| {
-                    let supplied = rufin_core::lyrics::pronunciation_line_for(line, pronunciation.as_deref());
-                    let reading = if settings.preferences.show_furigana { supplied.and_then(|supplied|rufin_core::lyrics::japanese_reading_from_romanization(&line.text,&supplied.text)) } else { None };
-                    json!({"segments":reading.map(|reading|reading.segments.into_iter().map(|segment|json!({"surface":segment.surface,"furigana":segment.furigana})).collect::<Vec<_>>()),"romanization":if settings.preferences.show_romanization { supplied.map(|line|&line.text) } else { None }})
-                }).collect::<Vec<_>>();
-                json!({"state":"ready","document":document,"pronunciation":pronunciation,"readings":readings,"show_romanization":settings.preferences.show_romanization,"font_size":settings.preferences.lyrics_font_size.unwrap_or(rufin_core::lyrics::DEFAULT_LYRICS_FONT_SIZE)})
-            }
+            Some(CurrentLyricsContent::Document { document, prepared }) => json!({
+                "state": "ready",
+                "document": {
+                    "role": document.role,
+                    "offset_millis": document.offset_millis,
+                    "agents": document.agents,
+                    "lines": document
+                        .lines
+                        .iter()
+                        .zip(&prepared.lines)
+                        .map(|(line, prepared)| lyrics_line_json(line, prepared))
+                        .collect::<Vec<_>>(),
+                },
+            }),
             None => json!({"state":"empty"}),
         },
     };
+    value["display"] = lyrics_display_json(&settings.preferences);
     if let CurrentLyrics::Loading { media_id } | CurrentLyrics::Ready { media_id, .. } = current {
         value["media_uri"] = json!(media_id.media_uri);
         value["run"] = json!(media_id.run.map(playback::RunId::get));
     }
     value
+}
+
+/// How the lyrics show, as the lyrics settings say.
+pub(super) fn lyrics_display_json(preferences: &rufin_core::lyrics::UserPreferences) -> Value {
+    let size = |size: Option<u16>| size.unwrap_or(rufin_core::lyrics::DEFAULT_LYRICS_FONT_SIZE);
+    json!({
+        "alignment": preferences.lyrics_alignment,
+        "show_furigana": preferences.show_furigana,
+        "show_romanization": preferences.show_romanization,
+        "karaoke": preferences.karaoke_mode,
+        "highlight_color": preferences.lyrics_highlight_color,
+        "inactive_opacity": preferences.inactive_lyrics_opacity,
+        "inactive_scale": preferences.inactive_lyrics_scale,
+        "line_spacing": preferences.lyrics_line_spacing,
+        "sidebar": {"font_family": preferences.lyrics_font_family, "font_size": size(preferences.lyrics_font_size)},
+        "fullscreen": {"font_family": preferences.fullscreen_lyrics_font_family, "font_size": size(preferences.fullscreen_lyrics_font_size)},
+    })
+}
+
+/// A line as the browser draws it: text positions are UTF-16 offsets into the text they
+/// belong to, and each timing is a `KaraokeTiming` whose progress the browser follows.
+fn lyrics_line_json(
+    line: &rufin_core::lyrics::LyricsLine,
+    prepared: &rufin_core::lyrics::PreparedLyricsLine,
+) -> Value {
+    json!({
+        "text": line.text,
+        "start_millis": line.start_millis,
+        "reading": prepared.reading.as_deref().map(|reading| reading_json(&line.text, reading, None)),
+        "pronunciation": prepared.pronunciation,
+        "translation": prepared.translation,
+        "cue_lines": line.cue_lines.iter().zip(&prepared.cue_lines).map(|(cue_line, prepared)| {
+            let utf16 = |byte: usize| cue_line.text.get(..byte).map_or(0, |text| text.encode_utf16().count());
+            json!({
+                "text": cue_line.text,
+                "agent_id": cue_line.agent_id,
+                "cues": cue_line.cues.iter().map(|cue| json!({
+                    "start": utf16(cue.byte_start),
+                    "start_millis": cue.start_millis,
+                })).collect::<Vec<_>>(),
+                // The text in pieces that each highlight as one: split where cues and reading
+                // segments start.
+                "surface": prepared.surface.iter().map(|span| json!({
+                    "start": utf16(span.range.start),
+                    "end": utf16(span.range.end),
+                    "timings": span.timings,
+                })).collect::<Vec<_>>(),
+                "reading": prepared.reading.as_deref().map(|reading| reading_json(&cue_line.text, reading, Some(prepared))),
+            })
+        }).collect::<Vec<_>>(),
+    })
+}
+
+fn reading_json(
+    text: &str,
+    reading: &rufin_core::lyrics::JapaneseReading,
+    timed: Option<&rufin_core::lyrics::PreparedCueLine>,
+) -> Value {
+    let utf16 = |byte: usize| {
+        text.get(..byte)
+            .map_or(0, |text| text.encode_utf16().count())
+    };
+    json!({
+        "segments": reading.segments.iter().enumerate().map(|(index, segment)| json!({
+            "surface": segment.surface,
+            "furigana": segment.furigana,
+            "timings": timed.and_then(|timed| timed.furigana.get(index)),
+        })).collect::<Vec<_>>(),
+        "romanization": reading.romanization,
+        "words": reading.romanization_spans.iter().enumerate().map(|(index, word)| json!({
+            "start": utf16(word.range.start),
+            "end": utf16(word.range.end),
+            "text": word.text,
+            "spaced": word.spaced,
+            "timings": timed.and_then(|timed| timed.romanization.get(index)),
+        })).collect::<Vec<_>>(),
+    })
 }
 
 pub(super) async fn reorder(

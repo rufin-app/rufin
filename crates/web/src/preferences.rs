@@ -50,6 +50,19 @@ const SETTINGS: &[&str] = &[
     "/prefer_server_lyrics",
     "/karaoke_mode",
     "/external_lyrics_providers",
+    "/translations",
+    "/preferred_translation_language",
+    "/show_furigana",
+    "/show_romanization",
+    "/lyrics_highlight_color",
+    "/lyrics_font_family",
+    "/lyrics_font_size",
+    "/fullscreen_lyrics_font_family",
+    "/fullscreen_lyrics_font_size",
+    "/lyrics_alignment",
+    "/inactive_lyrics_opacity",
+    "/inactive_lyrics_scale",
+    "/lyrics_line_spacing",
     "/reduce_motion",
     "/home/size",
     "/home/spacing",
@@ -124,6 +137,7 @@ const SETTINGS: &[&str] = &[
 /// The sections whose Reset the browser's Preferences show.
 const SECTIONS: &[SettingsSection] = &[
     SettingsSection::FullscreenLayout,
+    SettingsSection::LyricsDisplay,
     SettingsSection::SidebarItems,
     SettingsSection::HomeBlocks,
     SettingsSection::ItemMenus,
@@ -181,6 +195,27 @@ async fn values(products: &ProductHandles) -> Result<Value, Error> {
         "text": rufin_core::settings::layout::display_text_scale(queue_size),
     });
     let stream_quality = super::source::quality_view(settings.playback.stream_quality);
+    // The languages a translation can be in, as GTK's lyrics settings list them, and the one
+    // they show for the stored language.
+    let translation_languages = localization::language_options()
+        .into_iter()
+        .filter(|option| option.id != localization::default_language_preference())
+        .collect::<Vec<_>>();
+    let translation_language = translation_languages
+        .get(localization::language_option_index(
+            &translation_languages,
+            &settings.lyrics.preferences.preferred_translation_language,
+        ) as usize)
+        .map(|option| option.id.clone());
+    let lyrics = json!({
+        "translation_languages": translation_languages.iter().map(|option| json!({"id": option.id, "title": option.title})).collect::<Vec<_>>(),
+        "translation_language": translation_language,
+        "default_font_size": rufin_core::lyrics::DEFAULT_LYRICS_FONT_SIZE,
+        // What the size, other lines' size and spacing controls range over, as they show them.
+        "font_sizes": [*rufin_core::lyrics::LYRICS_FONT_SIZES.start(), *rufin_core::lyrics::LYRICS_FONT_SIZES.end()],
+        "inactive_scales": [rufin_core::lyrics::INACTIVE_LYRICS_SCALES.start() * 100.0, rufin_core::lyrics::INACTIVE_LYRICS_SCALES.end() * 100.0],
+        "line_spacings": [*rufin_core::lyrics::LYRICS_LINE_SPACINGS.start(), *rufin_core::lyrics::LYRICS_LINE_SPACINGS.end()],
+    });
     drop(settings);
     let blocks = products
         .settings
@@ -188,14 +223,14 @@ async fn values(products: &ProductHandles) -> Result<Value, Error> {
         .into_iter()
         .map(|row| json!({"block": row.block, "title": localization::tr(&row.title), "visible": row.visible, "can_toggle": row.can_toggle, "has_options": row.has_options, "items": row.items, "rows": row.rows}))
         .collect::<Vec<_>>();
-    let lyrics = rufin_core::settings::ExternalLyricsProvider::all()
+    let lyrics_providers = rufin_core::settings::ExternalLyricsProvider::all()
         .into_iter()
         .map(|provider| provider_json(json!(provider.key()), localization::tr(provider.title())))
         .collect::<Vec<_>>();
     let providers = json!({
         "/cover_providers": rufin_core::settings::CoverProvider::all().into_iter().map(|provider| provider_json(json!(provider), String::new())).collect::<Vec<_>>(),
         "/artist_image_providers": rufin_core::settings::ArtistImageProvider::all().into_iter().map(|provider| provider_json(json!(provider), String::new())).collect::<Vec<_>>(),
-        "/external_lyrics_providers": lyrics,
+        "/external_lyrics_providers": lyrics_providers,
     });
     let server_recommendations_shown = rufin_core::runtime::source::shows_server_recommendations(
         products.source.list_sources().sources,
@@ -205,7 +240,7 @@ async fn values(products: &ProductHandles) -> Result<Value, Error> {
         "playlists": quick_mix.playlists.into_iter().map(quick_mix_choice).collect::<Vec<_>>(),
     });
     Ok(
-        json!({"values": values, "defaults": defaults, "sections": sections, "iroh_relay": products.settings.iroh_relay(), "stream_quality": stream_quality, "routes": routes, "home_blocks": blocks, "quick_mix": quick_mix, "providers": providers, "themes": themes, "theme_preview": rufin_core::themes::preview(), "theme_errors": theme_errors, "server_recommendations_shown": server_recommendations_shown, "page_size": page_size, "queue_size": queue_size}),
+        json!({"values": values, "defaults": defaults, "sections": sections, "iroh_relay": products.settings.iroh_relay(), "stream_quality": stream_quality, "routes": routes, "home_blocks": blocks, "quick_mix": quick_mix, "providers": providers, "themes": themes, "theme_preview": rufin_core::themes::preview(), "theme_errors": theme_errors, "server_recommendations_shown": server_recommendations_shown, "page_size": page_size, "queue_size": queue_size, "lyrics": lyrics}),
     )
 }
 

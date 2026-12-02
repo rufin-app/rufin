@@ -756,7 +756,10 @@ pub struct AndroidLyricsLine {
     pub start_millis: Option<u64>,
     pub end_millis: Option<u64>,
     pub cue_lines: Vec<AndroidLyricsCueLine>,
+    /// The lyrics' own romanization, for a line with no reading.
     pub pronunciation: Option<String>,
+    /// The translation shown under the line.
+    pub translation: Option<String>,
     pub reading: Option<AndroidJapaneseReading>,
 }
 
@@ -806,7 +809,8 @@ impl From<&rufin_core::lyrics::JapaneseReading> for AndroidJapaneseReading {
         let romanization_spans = reading
             .romanization_spans
             .iter()
-            .map(|(_, text)| {
+            .map(|word| {
+                let text = &word.text;
                 let (before, after) = remaining
                     .split_once(text.as_str())
                     .expect("Shared romanization text span");
@@ -860,6 +864,7 @@ impl AndroidLyricsDocument {
                     start_millis: line.start_millis,
                     end_millis: line.end_millis,
                     pronunciation: prepared.pronunciation.clone(),
+                    translation: prepared.translation.clone(),
                     reading: prepared.reading.as_deref().map(Into::into),
                     cue_lines: line
                         .cue_lines

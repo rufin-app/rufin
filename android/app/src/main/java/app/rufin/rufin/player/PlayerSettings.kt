@@ -59,6 +59,8 @@ import app.rufin.rufin.shared.rufin_core.VisualizerWeighting
 import app.rufin.rufin.settings.SettingsNumber
 import app.rufin.rufin.core.translate
 import app.rufin.rufin.shared.lyrics.JapaneseDictionaryStatus
+import app.rufin.rufin.shared.lyrics.LyricsAlignment
+import app.rufin.rufin.shared.lyrics.LyricsTranslations
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
@@ -339,13 +341,18 @@ internal fun KaraokeModeSwitch(player: PlayerConnection, summary: String? = null
 private fun LyricsSettings(player: PlayerConnection) {
     val settings = player.settings ?: return
     val lyrics = settings.lyrics
-    val fontSize = (player.preferenceOptions ?: return).defaultLyricsFontSize.toDouble()
+    val options = player.preferenceOptions ?: return
+    val defaults = options.defaultLyrics
+    val fontSize = options.defaultLyricsFontSize.toDouble()
     var highlightEdit by remember { mutableStateOf(false) }
     val accent = MaterialTheme.colorScheme.primary
     fun change(edit: SettingsOwner.() -> Unit) { player.lyricsPreference(edit) }
     SettingsGroup(translate("Language and readings")) {
-    PreferenceSwitch("Prefer translations", lyrics.preferTranslations) { change { setPreferTranslations(it) } }
-    SettingsText(translate("Translation language"), lyrics.preferredTranslationLanguage, lyrics.preferredTranslationLanguage.ifBlank { translate("System default") }) { change { setPreferredTranslationLanguage(it) } }
+    PreferenceChoice(translate("Translations"), lyrics.translations, listOf(LyricsTranslations.OFF to translate("Off"),
+        LyricsTranslations.INSTEAD to translate("In place of the lyrics"), LyricsTranslations.BELOW to translate("Below each line")),
+        select = { change { setTranslations(it) } })
+    SettingsText(translate("Translation language"), lyrics.preferredTranslationLanguage, lyrics.preferredTranslationLanguage.ifBlank { translate("System default") },
+        enabled = lyrics.translations != LyricsTranslations.OFF) { change { setPreferredTranslationLanguage(it) } }
     PreferenceSwitch("Furigana", lyrics.showFurigana) { change { setShowFurigana(it) } }
     PreferenceSwitch("Romaji", lyrics.showRomanization) { change { setShowRomanization(it) } }
     }
@@ -365,13 +372,24 @@ private fun LyricsSettings(player: PlayerConnection) {
     SettingsText(translate("Font family"), lyrics.fullscreenLyricsFontFamily.orEmpty(), lyrics.fullscreenLyricsFontFamily.orEmpty().ifBlank { translate("System default") }) {
         change { setFullscreenLyricsFontFamily(it.ifBlank { null }) }
     }
-    PreferenceSlider("Font size (px)", lyrics.fullscreenLyricsFontSize?.toDouble() ?: fontSize, 12.0..28.0, 1.0, fontSize, listOf(12.0, 16.0, 20.0, 24.0, 28.0)) {
+    val sizes = options.minLyricsFontSize.toDouble()..options.maxLyricsFontSize.toDouble()
+    PreferenceSlider("Font size (px)", lyrics.fullscreenLyricsFontSize?.toDouble() ?: fontSize, sizes, 1.0, fontSize,
+        listOf(sizes.start, 24.0, 36.0, 48.0, sizes.endInclusive).filter { it in sizes }.distinct()) {
         change { setFullscreenLyricsFontSize(it.toInt().toUShort()) }
     }
     }
-    SettingsGroup(translate("Sidebar")) {
-    SettingsText(translate("Font family"), lyrics.lyricsFontFamily.orEmpty(), lyrics.lyricsFontFamily.orEmpty().ifBlank { translate("System default") }) { change { setLyricsFontFamily(it.ifBlank { null }) } }
-    PreferenceSlider("Font size (px)", lyrics.lyricsFontSize?.toDouble() ?: fontSize, 12.0..28.0, 1.0, fontSize, listOf(12.0, 16.0, 20.0, 24.0, 28.0)) { change { setLyricsFontSize(it.toInt().toUShort()) } }
+    SettingsGroup(translate("Layout")) {
+    PreferenceChoice(translate("Alignment"), lyrics.lyricsAlignment, listOf(LyricsAlignment.START to translate("Start"),
+        LyricsAlignment.CENTER to translate("Center"), LyricsAlignment.END to translate("End")),
+        select = { change { setLyricsAlignment(it) } })
+    PreferenceSlider("Other lines opacity (%)", lyrics.inactiveLyricsOpacity * 100, 0.0..100.0, 1.0, defaults.inactiveLyricsOpacity * 100,
+        listOf(0.0, 50.0, 100.0)) { change { setInactiveLyricsOpacity(it / 100.0) } }
+    val scales = options.minInactiveLyricsScale * 100..options.maxInactiveLyricsScale * 100
+    PreferenceSlider("Other lines size (%)", lyrics.inactiveLyricsScale * 100, scales, 1.0, defaults.inactiveLyricsScale * 100,
+        listOf(scales.start, (scales.start + scales.endInclusive) / 2, scales.endInclusive)) { change { setInactiveLyricsScale(it / 100.0) } }
+    val spacings = options.minLyricsLineSpacing.toDouble()..options.maxLyricsLineSpacing.toDouble()
+    PreferenceSlider("Line spacing (px)", lyrics.lyricsLineSpacing.toDouble(), spacings, 1.0, defaults.lyricsLineSpacing.toDouble(),
+        listOf(spacings.start, (spacings.start + spacings.endInclusive) / 2, spacings.endInclusive)) { change { setLyricsLineSpacing(it.toInt().toUShort()) } }
     }
     SettingsGroup(translate("Lyrics storage")) {
     PreferenceSwitch("Save lyrics automatically", lyrics.saveLyricsAutomatically) { change { setSaveLyricsAutomatically(it) } }
@@ -534,10 +552,7 @@ private fun VisualizerSettings(player: PlayerConnection) {
     PreferenceSlider("Peak hold (seconds)", appearance.peakHold, 0.0..5.0, .1, defaults.peakHold, listOf(0.0, 2.5, 5.0)) { change { setVisualizerPeakHold(it) } }
     PreferenceSlider("Peak fall speed (% per second)", appearance.peakFall * 100, 1.0..200.0, 1.0, defaults.peakFall * 100, listOf(1.0, 100.0, 200.0)) { change { setVisualizerPeakFall(it / 100.0) } }
     }
-    SettingsGroup(translate("Lyrics background opacity")) {
-        PreferenceSlider("Fullscreen", appearance.fullscreenLyricsOpacity * 100, 0.0..100.0, 1.0, defaults.fullscreenLyricsOpacity * 100, listOf(0.0, 50.0, 100.0)) { change { setVisualizerFullscreenLyricsOpacity(it / 100.0) } }
-        PreferenceSlider("Sidebar", appearance.sidebarLyricsOpacity * 100, 0.0..100.0, 1.0, defaults.sidebarLyricsOpacity * 100, listOf(0.0, 50.0, 100.0)) { change { setVisualizerSidebarLyricsOpacity(it / 100.0) } }
-    }
+    SettingsGroup { PreferenceSlider("Lyrics background opacity", appearance.fullscreenLyricsOpacity * 100, 0.0..100.0, 1.0, defaults.fullscreenLyricsOpacity * 100, listOf(0.0, 50.0, 100.0)) { change { setVisualizerFullscreenLyricsOpacity(it / 100.0) } } }
     SectionResetRow("Reset appearance", SettingsSection.VISUALIZER_APPEARANCE)
     nameAction?.let { action ->
         PresetNameDialog(action, presetName, { presetName = it }, { nameAction = null }) {

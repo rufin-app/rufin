@@ -485,9 +485,10 @@ function applyFullscreen(width, height) {
   section.toggleAttribute("data-without-meta", single && stageHeight < 140);
   const clamp = (value, low, high) => Math.max(low, Math.min(high, Math.floor(value)));
   let size;
-  if (single) size = clamp(Math.min((stageWidth - 48) * 0.4, stageHeight - 32), 48, 340);
-  else if (lyricsBelow) size = clamp(Math.min(stageWidth - 48, (height - 90) * 0.42 - 150), 96, 340);
-  else size = clamp(Math.min(height - 90 - 228, stageWidth - 48, height * 0.5), 96, 480);
+  // The cover grows with the window, as far as its height and column let it.
+  if (single) size = clamp(Math.min((stageWidth - 48) * 0.4, stageHeight - 32), 48, Infinity);
+  else if (lyricsBelow) size = clamp(Math.min(stageWidth - 48, (height - 90) * 0.42 - 150), 96, Infinity);
+  else size = clamp(Math.min(height - 90 - 228, stageWidth - 48, height * 0.5), 96, Infinity);
   section.style.setProperty("--cover-size", `${size}px`);
   showEqualizer(pane.view === "equalizer" && layout !== "cover");
   if (pane.view === "related" && layout !== "cover") void import("./related.js").then(({ showRelated }) => showRelated());

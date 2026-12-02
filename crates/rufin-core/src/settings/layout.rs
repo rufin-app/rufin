@@ -1,7 +1,7 @@
 pub use library::LibraryField;
 use serde::{Deserialize, Serialize};
 
-pub const LIBRARY_LIST_LAYOUT_VERSION: u8 = 19;
+pub const LIBRARY_LIST_LAYOUT_VERSION: u8 = 20;
 pub const DEFAULT_WINDOW_WIDTH: i32 = 1_500;
 pub const DEFAULT_WINDOW_HEIGHT: i32 = 900;
 /// A window as small as the mini player reopens at its size.
@@ -385,7 +385,7 @@ pub struct LibraryListSettingsEntry {
 impl LibraryListSettings {
     pub fn for_key(key: LibraryListKey) -> Self {
         Self {
-            display: DisplaySettings::default(),
+            display: default_display(key),
             layout: key.default_layout(),
             layout_chosen: false,
             row_fields: default_row_fields(key),
@@ -718,6 +718,19 @@ impl LibraryListSettings {
                 self.row_fields = defaults;
             }
         }
+        // The fullscreen player's lists left their header and numbers: one still on those
+        // defaults takes the new ones.
+        if self.layout_version < 20 && key == LibraryListKey::FullscreenTracks {
+            let defaults = default_row_fields(key);
+            if self.row_fields.first() == Some(&LibraryField::RowIndex)
+                && self.row_fields[1..] == defaults[..]
+            {
+                self.row_fields = defaults;
+            }
+            if self.display == DisplaySettings::default() {
+                self.display = default_display(key);
+            }
+        }
         // An album's tracks keep their numbers: a list that step 18 took them from has them back.
         if cfg!(target_os = "android")
             && self.layout_version < 19
@@ -730,6 +743,14 @@ impl LibraryListSettings {
         }
     }
 }
+/// The fullscreen player's lists stand beside the cover without a header.
+fn default_display(key: LibraryListKey) -> DisplaySettings {
+    DisplaySettings {
+        show_header: key != LibraryListKey::FullscreenTracks,
+        ..DisplaySettings::default()
+    }
+}
+
 pub fn default_library_list_settings() -> Vec<LibraryListSettingsEntry> {
     LibraryListKey::all()
         .into_iter()
@@ -1047,7 +1068,6 @@ fn combined_row_fields(key: LibraryListKey) -> Vec<LibraryField> {
     match key {
         LibraryListKey::Queue => vec![LibraryField::TitleMerged, LibraryField::Year],
         LibraryListKey::FullscreenTracks => vec![
-            LibraryField::RowIndex,
             LibraryField::TitleMerged,
             LibraryField::Duration,
             LibraryField::Tools,

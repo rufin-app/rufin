@@ -7,7 +7,6 @@ import {
   switchPane,
   toggleView,
   $,
-  button,
   el,
   icon,
   notice,
@@ -23,7 +22,7 @@ import { api, session, state } from "./connection.js";
 
 import { markCurrent, navigate, openLinks, setFavorite } from "./library.js";
 import { showQueueMenu } from "./queue.js";
-import { showSettings } from "./preferences.js";
+import { openLyricsSettings, showSettings } from "./preferences.js";
 
 let receivedAt = 0;
 
@@ -32,8 +31,6 @@ let seeking = false;
 let seekPreview = null;
 
 let lyricsDocument = null;
-
-let activeLine = -1;
 
 // The offset the person set for the lyrics on show, in the core's sense: a positive one
 // shows the lines earlier. It goes with those lyrics.
@@ -158,8 +155,6 @@ function showPlayback(value) {
   if (mediaChanged || state.currentRun !== (value?.current?.run ?? null)) {
     state.currentMediaUri = value?.current?.media_uri ?? null;
     state.currentRun = value?.current?.run ?? null;
-    lyricsDocument = null;
-    activeLine = -1;
     showLyrics({ state: "empty" });
     if (track)
       run(async () => {
@@ -220,81 +215,253 @@ function showPlayback(value) {
   updatePosition();
 }
 
+// The lyrics on show with how they show, as core prepared them, and the panes that draw them:
+// the panel's and, while the lyrics settings are open, their stage.
+let lyricsValue = null;
+const lyricsPanes = [];
+
 function showLyrics(value) {
   if (
     value.media_uri &&
     (value.media_uri !== state.currentMediaUri || value.run !== state.currentRun)
   )
     return;
+  lyricsValue = value;
   lyricsDocument = value.document || null;
-  activeLine = -1;
-  $("lyrics").replaceChildren();
-  const key = lyricsDocument ? `${value.media_uri}\n${JSON.stringify(lyricsDocument)}` : null;
+  // The same lyrics keep their offset while how they show changes.
+  const key = lyricsDocument
+    ? `${value.media_uri}\n${JSON.stringify([lyricsDocument.offset_millis, lyricsDocument.lines.map((line) => [line.start_millis, line.text])])}`
+    : null;
   if (key !== lyricsKey) {
     lyricsKey = key;
     setSyncing(null);
     setLyricsOffset(0);
-    activeLine = -1;
   }
   $("lyrics-controls").hidden = !lyricsDocument || syncStart != null;
-  if (lyricsDocument) {
-    $("lyrics").style.setProperty(
-      "--lyrics-font-size",
-      `${value.font_size || 19}px`,
-    );
-    const rendered = [];
-    for (const [index, line] of lyricsDocument.lines.entries()) {
-      if (!line.text.trim()) continue;
-      rendered.push(line);
-      const start =
-        line.start_millis ??
-        line.cue_lines?.find((cue) => cue.start_millis != null)?.start_millis;
-      // The line's own time, with the offset its file declares taken off.
-      const lineStart = Math.max(
-        0,
-        (start || 0) - (lyricsDocument.offset_millis || 0),
-      );
-      const position = Math.max(0, lineStart - lyricsOffset);
-      const row =
-        start == null
-          ? el("p", "lyric-line", line.text)
-          : button(line.text, () => activateLine(lineStart), null, "lyric-line");
-      const reading = value.readings?.[index];
-      if (reading?.segments) {
-        row.replaceChildren();
-        for (const segment of reading.segments) {
-          if (segment.furigana) {
-            const ruby = el("ruby", "", segment.surface);
-            ruby.append(el("rt", "", segment.furigana));
-            row.append(ruby);
-          } else row.append(document.createTextNode(segment.surface));
-        }
-      }
-      if (reading?.romanization)
-        row.append(el("small", "romanization", reading.romanization));
-      if (start != null)
-        row.title = tr("Seek to {time}", { time: time(position) });
-      $("lyrics").append(row);
-    }
-    lyricsDocument = { ...lyricsDocument, lines: rendered };
-    if (value.show_romanization && value.pronunciation)
-      for (const line of value.pronunciation.lines)
-        if (line.start_millis == null && line.text.trim())
-          $("lyrics").append(el("p", "lyric-line romanization", line.text));
-    updatePosition();
-  } else
-    $("lyrics").append(
+  for (const pane of lyricsPanes) renderLyrics(pane);
+  updatePosition();
+}
+
+function lyricsPane(container) {
+  let pane = lyricsPanes.find((pane) => pane.container === container);
+  if (!pane) lyricsPanes.push((pane = { container, rows: [], active: -1 }));
+  return pane;
+}
+
+// How the lyrics show, on the pane's own element: a pane in the fullscreen player takes the
+// fullscreen font, and every other the sidebar's.
+function applyLyricsDisplay(container, display) {
+  const style = container.style;
+  style.setProperty("--lyrics-inactive-opacity", display.inactive_opacity);
+  style.setProperty("--lyrics-inactive-scale", display.inactive_scale);
+  style.setProperty("--lyrics-spacing", `${display.line_spacing / 2}px`);
+  for (const scope of ["sidebar", "fullscreen"]) {
+    const { font_family: family, font_size: size } = display[scope];
+    style.setProperty(`--lyrics-${scope}-size`, `${size}px`);
+    if (family) style.setProperty(`--lyrics-${scope}-family`, `"${family.replace(/["\\]/g, "\\$&")}", sans-serif`);
+    else style.removeProperty(`--lyrics-${scope}-family`);
+  }
+  if (display.highlight_color) style.setProperty("--lyrics-highlight", display.highlight_color);
+  else style.removeProperty("--lyrics-highlight");
+  container.dataset.alignment = display.alignment;
+}
+
+// A setting being dragged shows on the lines before it is stored.
+function previewLyricsDisplay(change) {
+  if (!lyricsValue?.display) return;
+  for (const pane of lyricsPanes) applyLyricsDisplay(pane.container, { ...lyricsValue.display, ...change });
+}
+
+// The lines as GTK's lyrics pane draws them: each cue line of a karaoke line with its singer,
+// its text highlighting as it is sung, furigana over it and romaji under it; any other line with
+// its readings; then the line's translation.
+function renderLyrics(pane) {
+  const { container } = pane;
+  pane.rows = [];
+  pane.active = -1;
+  pane.synced = false;
+  container.replaceChildren();
+  if (lyricsValue?.display) applyLyricsDisplay(container, lyricsValue.display);
+  if (!lyricsDocument) {
+    container.append(
       el(
         "p",
         "empty-note",
-        value.state === "loading"
+        lyricsValue?.state === "loading"
           ? tr("Finding lyrics...")
-          : value.state === "instrumental"
+          : lyricsValue?.state === "instrumental"
             ? tr("Instrumental")
             : tr("No lyrics available."),
       ),
     );
+    return;
+  }
+  const display = lyricsValue.display;
+  const documentOffset = lyricsDocument.offset_millis || 0;
+  // A line or a word is played from its own time, with the offset its file declares taken off.
+  const seekTo = (start) => run(() => activateLine(Math.max(0, start - documentOffset)));
+  for (const [lineIndex, line] of lyricsDocument.lines.entries()) {
+    if (!line.text.trim()) continue;
+    const highlights = [];
+    const karaoke = display.karaoke && line.cue_lines.length > 0;
+    const row = el(line.start_millis == null ? "div" : "button", "lyric-row");
+    if (karaoke)
+      for (const cueLine of line.cue_lines)
+        row.append(cuePart(cueLine, line, display, highlights, seekTo));
+    else if (display.show_furigana && line.reading?.segments.length) {
+      const surface = el("span", "lyric-line lyric-ruby-line");
+      for (const segment of line.reading.segments)
+        surface.append(rubySegment(segment, el("span", "lyric-reading-surface", segment.surface), null));
+      row.append(surface);
+    } else row.append(el("span", "lyric-line", line.text));
+    if (display.show_romanization && !karaoke) {
+      const romanization = line.reading?.romanization || line.pronunciation;
+      if (romanization) row.append(el("span", "lyric-line lyric-romanization", romanization));
+    }
+    if (line.translation) row.append(el("span", "lyric-line lyric-translation", line.translation));
+    if (line.start_millis != null) {
+      row.type = "button";
+      row.title = tr("Seek to {time}", {
+        time: time(Math.max(0, line.start_millis - documentOffset - lyricsOffset)),
+      });
+      row.addEventListener("click", () => seekTo(line.start_millis));
+    }
+    container.append(row);
+    pane.rows.push({ lineIndex, row, highlights });
+  }
 }
+
+// One singer's part of a karaoke line.
+function cuePart(cueLine, line, display, highlights, seekTo) {
+  const part = el("span", "lyric-cue-part");
+  const agent = lyricsDocument.agents?.find((agent) => agent.id === cueLine.agent_id);
+  if (agent) {
+    part.classList.add(`lyric-agent-${agent.role.toLowerCase()}`);
+    if (agent.name) part.append(el("span", "lyric-agent-name", agent.name));
+  }
+  // A click on a sung word plays from that word rather than from its line.
+  const seekable = (node, at) => {
+    const cue = cueLine.cues.findLast((cue) => cue.start <= at);
+    if (!cue) return;
+    node.addEventListener("click", (event) => {
+      event.stopPropagation();
+      seekTo(cue.start_millis);
+    });
+  };
+  const surface = (start, end) => {
+    const node = el("span", "lyric-reading-surface");
+    for (const span of cueLine.surface.filter((span) => span.start >= start && span.start < end)) {
+      const piece = el("span", "", cueLine.text.slice(span.start, span.end));
+      karaokeText(piece, span.timings, highlights);
+      seekable(piece, span.start);
+      node.append(piece);
+    }
+    return node;
+  };
+  const reading = cueLine.reading;
+  const sung = el("span", "lyric-line");
+  if (display.show_furigana && reading?.segments.length) {
+    sung.classList.add("lyric-ruby-line");
+    let cursor = 0;
+    for (const segment of reading.segments) {
+      const start = cursor;
+      cursor += segment.surface.length;
+      sung.append(rubySegment(segment, surface(start, cursor), highlights));
+    }
+  } else if (cueLine.text) sung.append(surface(0, cueLine.text.length));
+  part.append(sung);
+  if (display.show_romanization) {
+    const romanization = el("span", "lyric-line lyric-romanization");
+    if (reading) {
+      for (const word of reading.words) {
+        if (word.spaced) romanization.append(" ");
+        const node = el("span", "", word.text);
+        karaokeText(node, word.timings, highlights);
+        seekable(node, word.start);
+        romanization.append(node);
+      }
+    } else if (line.cue_lines.length === 1 && line.pronunciation) romanization.append(line.pronunciation);
+    if (romanization.childNodes.length) part.append(romanization);
+  }
+  return part;
+}
+
+// A word with its reading over it; a word without one keeps the reading's room, so the words
+// of a line stand on one baseline.
+function rubySegment(segment, surface, highlights) {
+  const node = el("span", "lyric-ruby");
+  const furigana = el("span", "lyric-furigana", segment.furigana || "\u00a0");
+  if (segment.furigana && highlights) karaokeText(furigana, segment.timings, highlights);
+  node.append(furigana, surface);
+  return node;
+}
+
+function karaokeText(node, timings, highlights) {
+  if (!timings?.length) return;
+  node.classList.add("lyric-karaoke");
+  highlights.push({ node, timings, progress: 0 });
+}
+
+// KaraokeTiming::progress: how much of its text a timing has sung at `position`.
+function timingProgress(timing, position) {
+  const { start_millis: start, end_millis: end } = timing;
+  const sung =
+    position <= start ? 0 : end != null && end > start ? Math.min(1, Math.max(0, (position - start) / (end - start))) : 1;
+  return Math.min(1, Math.max(0, (sung - timing.from) / (timing.to - timing.from))) * timing.weight;
+}
+
+function setHighlights(row, position) {
+  for (const highlight of row.highlights) {
+    const progress = Math.min(1, Math.max(0, highlight.timings.reduce((sum, timing) => sum + timingProgress(timing, position), 0)));
+    if (progress === highlight.progress) continue;
+    highlight.progress = progress;
+    highlight.node.style.setProperty("--sung", `${progress * 100}%`);
+  }
+}
+
+// active_lyrics_line_index: the last line to have started, unless it is a blank one.
+function activeLyricsLine(lines, position) {
+  let active = -1;
+  for (const [index, line] of lines.entries())
+    if (line.start_millis != null && line.start_millis <= position && (active < 0 || line.start_millis >= lines[active].start_millis))
+      active = index;
+  return active >= 0 && lines[active].text.trim() ? active : -1;
+}
+
+function updateLyrics(position) {
+  if (!lyricsDocument) return;
+  const lines = lyricsDocument.lines;
+  // Untimed lyrics show every line as current.
+  const all = lines.length > 0 && lines.every((line) => line.start_millis == null);
+  const active = activeLyricsLine(lines, position);
+  for (const pane of lyricsPanes) {
+    const previous = pane.active;
+    pane.active = active;
+    // A jump sets every line's highlight; playing on only moves the lines it leaves and reaches.
+    const full = !pane.synced || (previous !== active && (active < previous || active > previous + 1));
+    pane.synced = true;
+    for (const row of pane.rows) {
+      if (!full && row.lineIndex !== previous && row.lineIndex !== active) continue;
+      row.row.classList.toggle("active", all || row.lineIndex === active);
+      setHighlights(row, position);
+    }
+    if (previous !== active && active >= 0) scrollLyrics(pane);
+  }
+}
+
+// While a line is being sung its highlight moves every frame.
+let lyricsFrame = null;
+function followLyrics() {
+  if (lyricsFrame != null) return;
+  lyricsFrame = requestAnimationFrame(() => {
+    lyricsFrame = null;
+    updateLyrics(lyricsPosition());
+    const row = lyricsPanes[0]?.rows.find((row) => row.lineIndex === lyricsPanes[0].active);
+    if (state.playback?.state === "playing" && !document.hidden && seekPreview == null && row?.highlights.length) followLyrics();
+  });
+}
+
+const lyricsPosition = () => currentPosition() + (lyricsDocument?.offset_millis || 0) + lyricsOffset;
 
 async function seek(position) {
   seekPreview = position;
@@ -353,6 +520,7 @@ function setSyncing(start) {
   const open = start != null;
   $("lyrics-panel").toggleAttribute("data-syncing", open);
   $("lyrics-sync-dock").hidden = !open;
+  $("lyrics-top-controls").hidden = open;
   $("lyrics-controls").hidden = open || !lyricsDocument;
   if (open) {
     showSyncHint(false);
@@ -453,30 +621,13 @@ function updatePosition() {
     "--seek-fill",
     `${(Number($("seek").value) / Number($("seek").max)) * 100}%`,
   );
-  if (!lyricsDocument) return;
-  let active = -1;
-  for (let i = 0; i < lyricsDocument.lines.length; i++) {
-    const start = lyricsDocument.lines[i].start_millis;
-    if (
-      start != null &&
-      start <= position + (lyricsDocument.offset_millis || 0) + lyricsOffset
-    )
-      active = i;
-  }
-  if (active === activeLine) return;
-  if (activeLine >= 0)
-    $("lyrics").children[activeLine]?.classList.remove("active");
-  activeLine = active;
-  if (active >= 0) {
-    const line = $("lyrics").children[active];
-    line?.classList.add("active");
-    scrollLyrics();
-  }
+  updateLyrics(lyricsPosition());
+  followLyrics();
 }
 
-function scrollLyrics() {
-  const scroller = $("lyrics"),
-    line = scroller.children[activeLine];
+function scrollLyrics(pane) {
+  const scroller = pane.container,
+    line = pane.rows.find((row) => row.lineIndex === pane.active)?.row;
   if (!line) return;
   scroller.scrollTo({
     top:
@@ -487,6 +638,17 @@ function scrollLyrics() {
       line.offsetHeight / 2,
     behavior: calm() ? "instant" : "smooth",
   });
+}
+
+// The lyrics settings show the lines above them, as the pane they were opened from draws them.
+function showLyricsStage(container) {
+  renderLyrics(lyricsPane(container));
+  updatePosition();
+}
+
+function hideLyricsStage(container) {
+  lyricsPanes.splice(lyricsPanes.findIndex((pane) => pane.container === container), 1);
+  container.replaceChildren();
 }
 
 function updateVolumeIcon() {
@@ -553,7 +715,10 @@ function init() {
     if (state.playback?.current)
       run(() => showQueueMenu(state.playback.current, $("player-menu")));
   });
-  new ResizeObserver(scrollLyrics).observe($("lyrics"));
+  const panel = lyricsPane($("lyrics"));
+  new ResizeObserver(() => scrollLyrics(panel)).observe($("lyrics"));
+  $("lyrics-settings").addEventListener("click", () =>
+    run(() => openLyricsSettings(!!$("lyrics-panel").closest("#fullscreen-player"))));
   initLyricsOffset();
   for (const [id, field] of [
     ["player-artist", "artist"],
@@ -781,4 +946,4 @@ function initSleepTimer() {
   showSleepPresets();
 }
 
-export { coverRequest, showLyrics, showModes, showPlayback, init };
+export { coverRequest, hideLyricsStage, previewLyricsDisplay, showLyrics, showLyricsStage, showModes, showPlayback, init };

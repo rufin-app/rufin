@@ -254,6 +254,22 @@ fn appearance_override_css(settings: &Settings, themes: &[Theme]) -> String {
         css.push_str(";\n");
     }
     css.push_str("}\n");
+    let preferences = &lyrics.preferences;
+    // The current line is drawn at the chosen size, the others smaller and fainter, each from
+    // the side the lines are aligned to.
+    css.push_str(&format!(
+        ".lyrics-line {{ opacity: {}; transform: scale({}); transform-origin: {} center; }}\n\
+         .lyrics-row-active .lyrics-line {{ opacity: 1; transform: none; }}\n\
+         .lyrics-row {{ padding-top: {spacing}px; padding-bottom: {spacing}px; }}\n",
+        preferences.inactive_lyrics_opacity,
+        preferences.inactive_lyrics_scale,
+        match preferences.lyrics_alignment {
+            rufin_core::lyrics::LyricsAlignment::Start => "left",
+            rufin_core::lyrics::LyricsAlignment::Center => "center",
+            rufin_core::lyrics::LyricsAlignment::End => "right",
+        },
+        spacing = f64::from(preferences.lyrics_line_spacing) / 2.0,
+    ));
     for (scope, family, size) in [
         (
             ".lyrics-sidebar",
@@ -273,6 +289,7 @@ fn appearance_override_css(settings: &Settings, themes: &[Theme]) -> String {
             ".lyrics-romanization",
             ".lyrics-reading-surface",
             ".lyrics-cue",
+            ".lyrics-translation",
         ]
         .map(|class| format!("{scope} {class}"))
         .join(", ");
@@ -285,13 +302,20 @@ fn appearance_override_css(settings: &Settings, themes: &[Theme]) -> String {
         if let Some(size) = size {
             // The setting is in pixels at the default text scale; points follow the text scale.
             let points = f64::from(size) * 0.75;
+            // Romaji and translations keep their share of the lyrics' size.
+            let companion = points * LYRICS_COMPANION_SCALE;
             css.push_str(&format!(
-                "{scope} .lyrics-line, {scope} .lyrics-instrumental {{ font-size: {points}pt; }}\n"
+                "{scope} .lyrics-line, {scope} .lyrics-instrumental {{ font-size: {points}pt; }}\n\
+                 {scope} .lyrics-romanization, {scope} .lyrics-translation {{ font-size: {companion}pt; }}\n"
             ));
         }
     }
     css
 }
+
+/// The size of a line's romaji and translation, as a share of the line's: the stylesheet's
+/// 11.25pt under 14.25pt.
+const LYRICS_COMPANION_SCALE: f64 = 11.25 / 14.25;
 
 #[cfg(test)]
 mod tests {

@@ -3,6 +3,7 @@ import { qualityControls } from "./audio-quality.js";
 import { init as initController, refreshSessions } from "./controller.js";
 import { closeIntegration, init as initIntegrations, integrationOpen, loadIntegrations, showIntegrations } from "./integrations.js";
 import { openSource, sourceIcon, sources, updateSources } from "./sources.js";
+import { hideLyricsStage, previewLyricsDisplay, showLyricsStage } from "./player.js";
 import { $, applyGrids, applyMotion, calm, el, icon, notice, openPopup, run, tr, setLayoutSettings } from "./ui.js";
 
 let values = {};
@@ -89,6 +90,7 @@ function show(preferences) {
   $("queue").style.setProperty("--display-text", preferences.queue_size.text);
   showCustomization(preferences);
   showIntegrations(preferences);
+  showLyricsSettings(preferences.lyrics);
   // The sidebar follows its entries' order and visibility, as GTK's does.
   const nav = document.querySelector("#navigation nav");
   for (const entry of preferences.routes) {
@@ -116,6 +118,77 @@ function show(preferences) {
   player.style.setProperty("--pane-box-opacity", values["/fullscreen_pane_box_opacity"]);
   $("right-panel").classList.toggle("without-queue", values["/right_panel/queue_visible"] === false);
   $("right-panel").classList.toggle("without-lyrics", values["/lyrics_panel_visible"] === false);
+}
+
+// The lyrics settings set the font of the pane they were opened from, as GTK's.
+let lyricsFullscreen = false;
+const lyricsFont = () => lyricsFullscreen
+  ? { family: "/fullscreen_lyrics_font_family", size: "/fullscreen_lyrics_font_size" }
+  : { family: "/lyrics_font_family", size: "/lyrics_font_size" };
+
+function showLyricsSettings(lyrics) {
+  const language = $("lyrics-translation-language");
+  if (language.options.length !== lyrics.translation_languages.length)
+    language.replaceChildren(...lyrics.translation_languages.map((option) => new Option(option.title, JSON.stringify(option.id))));
+  language.value = JSON.stringify(lyrics.translation_language);
+  setSensitive(language.closest(".pref-row"), values["/translations"] !== "off");
+  const font = lyricsFont();
+  $("lyrics-font-family").value = values[font.family] || "";
+  for (const [input, [min, max]] of [
+    [$("lyrics-font-size"), lyrics.font_sizes],
+    [document.querySelector('[data-setting="/inactive_lyrics_scale"]'), lyrics.inactive_scales],
+    [document.querySelector('[data-setting="/lyrics_line_spacing"]'), lyrics.line_spacings],
+  ]) {
+    input.min = min;
+    input.max = max;
+  }
+  $("lyrics-font-size").value = values[font.size] ?? lyrics.default_font_size;
+  $("lyrics-font-size").dataset.default = lyrics.default_font_size;
+  // The default color is the accent.
+  const color = values["/lyrics_highlight_color"];
+  $("lyrics-highlight-reset").style.visibility = color ? "" : "hidden";
+  const probe = el("span");
+  probe.style.color = "var(--accent)";
+  document.body.append(probe);
+  // A canvas writes the color as the hex the color field takes.
+  const canvas = document.createElement("canvas").getContext("2d");
+  canvas.fillStyle = getComputedStyle(probe).color;
+  probe.remove();
+  $("lyrics-highlight-color").value = color || canvas.fillStyle;
+}
+
+async function openLyricsSettings(fullscreen) {
+  lyricsFullscreen = fullscreen;
+  $("lyrics-stage").dataset.scope = fullscreen ? "fullscreen" : "sidebar";
+  show(await api("/preferences"));
+  const dialog = $("lyrics-settings-dialog");
+  if (!dialog.open) dialog.showModal();
+  showLyricsStage($("lyrics-stage"));
+}
+
+function initLyricsSettings() {
+  $("lyrics-settings-dialog").addEventListener("close", () => hideLyricsStage($("lyrics-stage")));
+  $("lyrics-highlight-color").addEventListener("change", (event) => set("/lyrics_highlight_color", event.target.value));
+  $("lyrics-highlight-reset").addEventListener("click", () => set("/lyrics_highlight_color", null));
+  $("lyrics-font-family").addEventListener("change", (event) => set(lyricsFont().family, event.target.value.trim() || null));
+  // The default size is stored as none, so it follows the default.
+  $("lyrics-font-size").addEventListener("change", (event) => {
+    const size = Math.min(64, Math.max(12, Math.round(Number(event.target.value) || Number(event.target.dataset.default))));
+    set(lyricsFont().size, size === Number(event.target.dataset.default) ? null : size);
+  });
+  // The browser lists the fonts it has once it is allowed to.
+  $("lyrics-font-family").addEventListener("focus", () => {
+    const list = $("lyrics-font-families");
+    if (list.childElementCount || !window.queryLocalFonts) return;
+    // Without the permission the family is typed.
+    queryLocalFonts().then((fonts) => {
+      const families = [...new Set(fonts.map((font) => font.family))].sort();
+      list.replaceChildren(...families.map((family) => new Option(family)));
+    }, () => {});
+  }, { once: true });
+  // A slider moves the lines while it is dragged, and stores where it is let go.
+  for (const range of $("lyrics-settings-dialog").querySelectorAll("[data-preview]"))
+    range.addEventListener("input", () => previewLyricsDisplay({ [range.dataset.preview]: controlValue(range) }));
 }
 
 // Theme: every theme as a preview tile, in the shapes GTK's Theme page draws; tiles with a
@@ -652,6 +725,7 @@ function init() {
     set("/context_menu/rating_visible", event.currentTarget.getAttribute("aria-pressed") !== "true"));
   initIntegrations();
   initController();
+  initLyricsSettings();
   for (const node of document.querySelectorAll(".pref-range input")) rangeReset(node);
   for (const button of document.querySelectorAll("[data-reset-section]"))
     button.addEventListener("click", () => {
@@ -719,4 +793,4 @@ function init() {
 // Shows the stored settings on every control that names one, outside Preferences too.
 const showSettings = async () => show(await api("/preferences"));
 
-export { init, listRows, openPreferences, save, set, showRatingWrites, showSettings };
+export { init, listRows, openLyricsSettings, openPreferences, save, set, showRatingWrites, showSettings };

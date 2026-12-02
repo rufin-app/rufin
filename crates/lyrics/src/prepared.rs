@@ -6,14 +6,16 @@ use crate::{JapaneseReading, KaraokeTiming, LyricsDocument, LyricsTiming, UserPr
 #[derive(Debug)]
 pub struct PreparedLyrics {
     pub lines: Vec<PreparedLyricsLine>,
-    pub pronunciation: Vec<PreparedLyricsLine>,
     pub timing: LyricsTiming,
 }
 
 #[derive(Debug)]
 pub struct PreparedLyricsLine {
     pub reading: Option<Arc<JapaneseReading>>,
+    /// The romanization the lyrics give a line Rufin has no reading of, while romaji show.
     pub pronunciation: Option<String>,
+    /// The translation shown under the line.
+    pub translation: Option<String>,
     pub cue_lines: Vec<PreparedCueLine>,
 }
 
@@ -36,6 +38,7 @@ impl PreparedLyrics {
     pub fn prepare(
         document: &LyricsDocument,
         pronunciation: Option<&LyricsDocument>,
+        translation: Option<&LyricsDocument>,
         preferences: &UserPreferences,
         dictionary: Option<&std::path::Path>,
         current: impl FnOnce() -> bool,
@@ -64,10 +67,7 @@ impl PreparedLyrics {
             _ => None,
         });
         Some(Self {
-            lines: prepare_lines(document, pronunciation, preferences, tokenizer),
-            pronunciation: pronunciation
-                .map(|document| prepare_lines(document, None, &UserPreferences::default(), None))
-                .unwrap_or_default(),
+            lines: prepare_lines(document, pronunciation, translation, preferences, tokenizer),
             timing: LyricsTiming::new(&document.lines),
         })
     }
@@ -76,41 +76,53 @@ impl PreparedLyrics {
 fn prepare_lines(
     document: &LyricsDocument,
     pronunciation: Option<&LyricsDocument>,
+    translation: Option<&LyricsDocument>,
     preferences: &UserPreferences,
     tokenizer: Option<&lindera::segmenter::Segmenter>,
 ) -> Vec<PreparedLyricsLine> {
     let japanese = document.is_japanese_for_readings();
     let read = |text: &str, supplied: Option<&str>| {
-        if !japanese || !preferences.show_furigana && !preferences.show_romanization {
-            return None;
-        }
-        let supplied = preferences
-            .show_furigana
+        japanese
             .then(|| {
-                supplied
-                    .and_then(|supplied| crate::japanese_reading_from_romanization(text, supplied))
-            })
-            .flatten();
-        supplied
-            .or_else(|| {
-                crate::japanese_reading_for_language_options(
+                crate::japanese_reading(
                     text,
                     Some("ja"),
                     preferences.show_furigana,
                     preferences.show_romanization,
+                    supplied,
                     tokenizer,
                 )
             })
+            .flatten()
             .map(Arc::new)
     };
+    // A companion line that only repeats the line says nothing more.
+    let adds_to = |line: &str, companion: &str| {
+        let companion = companion.trim();
+        !companion.is_empty() && companion != line.trim()
+    };
+    let pronunciations = crate::companion_lines(document, pronunciation);
+    let translations = crate::companion_lines(document, translation);
     document
         .lines
         .iter()
         .enumerate()
         .map(|(line_index, line)| {
-            let supplied =
-                crate::pronunciation_line_for(line, pronunciation).map(|line| line.text.as_str());
+            let supplied = pronunciations[line_index].map(|line| line.text.as_str());
             let reading = read(&line.text, supplied);
+            let pronunciation = supplied
+                .filter(|supplied| {
+                    preferences.show_romanization
+                        && reading
+                            .as_ref()
+                            .is_none_or(|reading| reading.romanization.is_empty())
+                        && adds_to(&line.text, supplied)
+                })
+                .map(str::to_owned);
+            let translation = translations[line_index]
+                .map(|translation| translation.text.as_str())
+                .filter(|translation| adds_to(&line.text, translation))
+                .map(str::to_owned);
             let cue_lines = line
                 .cue_lines
                 .iter()
@@ -176,7 +188,7 @@ fn prepare_lines(
                         romanization = reading
                             .romanization_spans
                             .iter()
-                            .map(|(range, _)| timings(range.clone()))
+                            .map(|word| timings(word.range.clone()))
                             .collect();
                     }
                     boundaries.sort_unstable();
@@ -211,7 +223,8 @@ fn prepare_lines(
                 .collect();
             PreparedLyricsLine {
                 reading,
-                pronunciation: supplied.map(str::to_owned),
+                pronunciation,
+                translation,
                 cue_lines,
             }
         })

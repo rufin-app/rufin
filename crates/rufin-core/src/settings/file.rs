@@ -193,6 +193,8 @@ pub(super) const CHOICES: &[(&str, &str)] = &[
     ("lyrics.karaoke_mode", "/karaoke_mode"),
     ("lyrics.show_romanization", "/show_romanization"),
     ("lyrics.show_furigana", "/show_furigana"),
+    ("lyrics.translations", "/translations"),
+    // Read once from before translations had a place to show; the next save drops it.
     ("lyrics.prefer_translations", "/prefer_translations"),
     (
         "lyrics.preferred_translation_language",
@@ -209,6 +211,10 @@ pub(super) const CHOICES: &[(&str, &str)] = &[
         "lyrics.fullscreen_font_size",
         "/fullscreen_lyrics_font_size",
     ),
+    ("lyrics.alignment", "/lyrics_alignment"),
+    ("lyrics.inactive_opacity", "/inactive_lyrics_opacity"),
+    ("lyrics.inactive_scale", "/inactive_lyrics_scale"),
+    ("lyrics.line_spacing", "/lyrics_line_spacing"),
     ("metadata.external_lookups", "/external_metadata_enabled"),
     ("metadata.cover_providers", "/cover_providers"),
     ("metadata.artist_image_providers", "/artist_image_providers"),

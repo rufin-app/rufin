@@ -338,8 +338,11 @@
         </ol>
         <div id="queue-lyrics-divider" role="separator" tabindex="0" aria-orientation="horizontal" aria-label="{{ localization::tr("Queue") }}" aria-valuemin="10" aria-valuemax="90" aria-valuenow="50"></div>
         <section id="lyrics-panel">
-          <div id="lyrics" aria-label="{{ localization::tr("Lyrics") }}">
+          <div id="lyrics" class="lyrics-view" aria-label="{{ localization::tr("Lyrics") }}">
             <p class="empty-note">{{ localization::tr("Lyrics will appear here.") }}</p>
+          </div>
+          <div id="lyrics-top-controls">
+            <button type="button" id="lyrics-settings" class="icon-button" title="{{ localization::tr("Settings") }}" aria-label="{{ localization::tr("Settings") }}">{% call m::icon("rufin-applications-system-symbolic") %}{% endcall %}</button>
           </div>
           <div id="lyrics-controls" hidden>
             <button type="button" id="lyrics-offset" title="{{ localization::tr("Lyrics offset (ms)") }}" aria-label="{{ localization::tr("Lyrics offset (ms)") }}">{% call m::icon("rufin-preferences-system-time-symbolic") %}{% endcall %}<span id="lyrics-offset-value">0 ms</span></button>
@@ -854,6 +857,39 @@
         </div>
         <div id="details-summary"></div>
         <div id="details-sections"></div>
+      </div>
+    </dialog>
+    <dialog id="lyrics-settings-dialog" class="pref-dialog" aria-labelledby="lyrics-settings-title">
+      <header class="pref-header"><span></span><h3 id="lyrics-settings-title">{{ localization::tr("Settings") }}</h3><button type="button" class="icon-button" data-close="lyrics-settings-dialog" aria-label="{{ localization::tr("Close") }}">{% call m::icon("rufin-window-close-symbolic") %}{% endcall %}</button></header>
+      <div id="lyrics-stage" class="lyrics-view" aria-hidden="true"></div>
+      <div class="lyrics-settings-body">
+        <div class="pref-group-header"><span><h4>{{ localization::tr("Language and readings") }}</h4><span title="{{ localization::tr("A Japanese dictionary is downloaded for furigana and romaji readings. This setting also increases resource usage.") }}">{% call m::icon("rufin-help-about-symbolic") %}{% endcall %}</span></span></div>
+        <div class="pref-group">
+          <label class="pref-row"><span class="pref-label"><span>{{ localization::tr("Translations") }}</span></span><select data-setting="/translations"><option value='"off"'>{{ localization::tr("Off") }}</option><option value='"instead"'>{{ localization::tr("In place of the lyrics") }}</option><option value='"below"'>{{ localization::tr("Below each line") }}</option></select></label>
+          <label class="pref-row"><span class="pref-label"><span>{{ localization::tr("Translation language") }}</span></span><select id="lyrics-translation-language" data-setting="/preferred_translation_language"></select></label>
+          {% call m::switch("/show_furigana", localization::tr("Furigana"), "") %}{% endcall %}
+          {% call m::switch("/show_romanization", localization::tr("Romaji"), "") %}{% endcall %}
+        </div>
+        <h4>{{ localization::tr("Karaoke Playback") }}</h4>
+        <div class="pref-group">
+          {% call m::switch("/karaoke_mode", localization::tr("Karaoke mode"), localization::tr("Uses available karaoke lyrics or fetches them from the internet")) %}{% endcall %}
+          <div class="pref-row"><span class="pref-label"><span>{{ localization::tr("Karaoke highlight color") }}</span><small>{{ localization::tr("Color for the active word during playback") }}</small></span><button type="button" id="lyrics-highlight-reset" class="icon-button pref-reset" title="{{ localization::tr("Reset") }}" aria-label="{{ localization::tr("Reset") }}">{% call m::icon("rufin-view-refresh-symbolic") %}{% endcall %}</button><input type="color" id="lyrics-highlight-color" aria-label="{{ localization::tr("Karaoke highlight color") }}" /></div>
+        </div>
+        <div class="pref-group-header"><span><h4>{{ localization::tr("Typography") }}</h4><span title="{{ localization::tr("Applies to sidebar and fullscreen separately") }}">{% call m::icon("rufin-help-about-symbolic") %}{% endcall %}</span></span></div>
+        <div class="pref-group">
+          <label class="pref-row"><span class="pref-label"><span>{{ localization::tr("Font family") }}</span></span><input id="lyrics-font-family" list="lyrics-font-families" placeholder="{{ localization::tr("Default") }}" autocomplete="off" /><datalist id="lyrics-font-families"></datalist></label>
+          <label class="pref-row"><span class="pref-label"><span>{{ localization::tr("Font size (px)") }}</span></span><input type="number" id="lyrics-font-size" step="1" /></label>
+        </div>
+        <h4>{{ localization::tr("Layout") }}</h4>
+        <div class="pref-group">
+          <div class="pref-row"><span class="pref-label"><span>{{ localization::tr("Alignment") }}</span></span><div class="segmented" role="radiogroup" aria-label="{{ localization::tr("Alignment") }}">{% for (value, title) in [("start", "Start"), ("center", "Center"), ("end", "End")] %}<label><input type="radio" name="/lyrics_alignment" value='"{{ value }}"' data-setting="/lyrics_alignment" />{{ localization::tr(title) }}</label>{% endfor %}</div></div>
+          <label class="pref-row"><span class="pref-label"><span>{{ localization::tr("Other lines opacity (%)") }}</span></span><span class="pref-range"><input type="range" min="0" max="100" step="1" data-factor="100" data-setting="/inactive_lyrics_opacity" data-preview="inactive_opacity" /><output></output></span></label>
+          <label class="pref-row"><span class="pref-label"><span>{{ localization::tr("Other lines size (%)") }}</span></span><span class="pref-range"><input type="range" step="1" data-factor="100" data-setting="/inactive_lyrics_scale" data-preview="inactive_scale" /><output></output></span></label>
+          <label class="pref-row"><span class="pref-label"><span>{{ localization::tr("Line spacing (px)") }}</span></span><span class="pref-range"><input type="range" step="1" data-setting="/lyrics_line_spacing" data-preview="line_spacing" /><output></output></span></label>
+        </div>
+        <div class="pref-group">
+          <div class="pref-row"><span class="pref-label"><span>{{ localization::tr("Reset lyrics display") }}</span><small>{{ localization::tr("Restore readings, karaoke, fonts and layout; storage stays") }}</small></span><button type="button" data-reset-section="lyrics_display" hidden>{{ localization::tr("Reset") }}</button></div>
+        </div>
       </div>
     </dialog>
     <dialog id="name-dialog" aria-labelledby="name-title">

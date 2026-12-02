@@ -202,7 +202,6 @@
   box-shadow: inset 0 1px var(--border-color, var(--line));
 }
 #lyrics {
-  /* Room for the active line, which is drawn 4% larger, at any width. */
   padding: 0 max(8px, 2%);
   overflow: auto;
   flex: 1;
@@ -211,26 +210,105 @@
   scrollbar-color: #666 transparent;
 }
 
-#lyrics .lyric-line {
-  line-height: 1.55;
-  font-size: var(--lyrics-font-size, 19px);
-  font-weight: 650;
-  color: var(--text);
-  opacity: 0.34;
-  transform: scale(0.96);
+/* The lines as the lyrics settings say: the current one whole, the others fainter and smaller
+   from the side the lines are aligned to, in the sidebar's font or the fullscreen player's. */
+.lyrics-view {
+  --lyrics-size: var(--lyrics-sidebar-size);
+  --lyrics-family: var(--lyrics-sidebar-family, Inter, Cantarell, system-ui, sans-serif);
+  --lyrics-origin: center;
+  text-align: center;
+}
+#fullscreen-player .lyrics-view,
+.lyrics-view[data-scope="fullscreen"] {
+  --lyrics-size: var(--lyrics-fullscreen-size);
+  --lyrics-family: var(--lyrics-fullscreen-family, Inter, Cantarell, system-ui, sans-serif);
+}
+.lyrics-view[data-alignment="start"] {
+  --lyrics-origin: left;
+  text-align: left;
+}
+.lyrics-view[data-alignment="end"] {
+  --lyrics-origin: right;
+  text-align: right;
+}
+.lyric-row {
+  display: block;
+  width: 100%;
+  padding: var(--lyrics-spacing) 8px;
   border-radius: 8px;
-  padding: 10px 8px;
+  background: transparent;
+  text-align: inherit;
+  white-space: normal;
+}
+button.lyric-row:hover {
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+.lyric-line {
+  --lyric-base: var(--text);
+  display: block;
+  font-family: var(--lyrics-family);
+  font-size: var(--lyrics-size);
+  font-weight: 650;
+  /* The lines keep apart at any size. */
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  color: var(--text);
+  opacity: var(--lyrics-inactive-opacity);
+  transform: scale(var(--lyrics-inactive-scale));
+  transform-origin: var(--lyrics-origin) center;
   transition:
     color 180ms ease,
     opacity 360ms cubic-bezier(0.16, 1, 0.3, 1);
-  text-align: center;
 }
-
-#lyrics .lyric-line.active {
-  color: var(--text);
+.lyric-row.active .lyric-line {
   font-weight: 800;
   opacity: 1;
-  transform: scale(1.04);
+  transform: none;
+}
+/* Romaji and translations keep their share of the line's size: GTK's 11.25pt under 14.25pt. */
+.lyric-romanization,
+.lyric-translation {
+  margin-top: 2px;
+  font-size: calc(var(--lyrics-size) * 11.25 / 14.25);
+}
+.lyric-translation {
+  font-weight: 600;
+}
+.lyric-cue-part {
+  display: block;
+}
+.lyric-agent-name {
+  display: block;
+  font-size: 0.85em;
+  color: var(--muted);
+}
+.lyric-agent-background,
+.lyric-agent-group {
+  opacity: 0.82;
+}
+/* A word stands over its reading, and the line wraps between words, as GTK's. */
+.lyric-ruby {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  max-width: 100%;
+}
+.lyric-reading-surface {
+  white-space: pre-wrap;
+}
+.lyric-furigana {
+  --lyric-base: var(--muted);
+  font-size: 0.68em;
+  line-height: 1.2;
+  color: var(--muted);
+}
+/* What is sung takes the highlight color, across the lines a word wraps over. */
+.lyric-karaoke {
+  --sung: 0%;
+  color: transparent;
+  background: linear-gradient(to right, var(--lyrics-highlight, var(--accent)) var(--sung), var(--lyric-base) var(--sung));
+  -webkit-background-clip: text;
+  background-clip: text;
 }
 
 #right-panel {
@@ -620,11 +698,9 @@
 #fullscreen-player[data-background="image"] #fullscreen-backdrop img + img {
   display: block;
 }
+/* Paled under the light style's dark text, keeping as much of the cover's color as GTK's. */
 :root[data-theme="light"] #fullscreen-backdrop img:first-child {
-  opacity: 0.15;
-}
-:root[data-theme="light"] #fullscreen-backdrop img + img {
-  opacity: 0.12;
+  opacity: 0.45;
 }
 .fullscreen-topbar {
   position: relative;
@@ -905,20 +981,6 @@
   box-shadow: 0 8px 30px #0004;
 }
 
-.lyric-line {
-  display: block;
-  width: 100%;
-  white-space: normal;
-  text-align: left;
-  background: transparent;
-  border: 0;
-  line-height: 1.5;
-}
-
-button.lyric-line:hover {
-  background: color-mix(in srgb, var(--blue) 8%, transparent);
-}
-
 .queue-track:hover {
   background: transparent;
 }
@@ -938,7 +1000,25 @@ button.lyric-line:hover {
 #lyrics-panel {
   position: relative;
 }
-/* The pane's tools show while it is pointed at, as GTK's. */
+/* The pane's tools show while it is pointed at, as GTK's: Settings at the top, the offset at
+   the bottom. */
+#lyrics-top-controls {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  opacity: 0;
+  transition: opacity 160ms ease-out;
+}
+#lyrics-settings {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border-radius: 50%;
+  background: transparent;
+}
+#lyrics-settings:hover {
+  background: var(--hover);
+}
 #lyrics-controls {
   position: absolute;
   left: 0;
@@ -949,16 +1029,18 @@ button.lyric-line:hover {
   opacity: 0;
   transition: opacity 160ms ease-out;
 }
+#lyrics-top-controls[hidden],
 #lyrics-controls[hidden],
 #lyrics-sync-dock[hidden] {
   display: none;
 }
-#lyrics-panel:hover #lyrics-controls,
-#lyrics-controls:focus-within {
+#lyrics-panel:hover :is(#lyrics-controls, #lyrics-top-controls),
+:is(#lyrics-controls, #lyrics-top-controls):focus-within {
   opacity: 1;
 }
 @media (hover: none) {
-  #lyrics-controls {
+  #lyrics-controls,
+  #lyrics-top-controls {
     opacity: 1;
   }
 }
@@ -1061,17 +1143,6 @@ button.lyric-line:hover {
   display: flex;
   justify-content: space-between;
   gap: 8px;
-}
-
-#lyrics rt {
-  font-size: 0.5em;
-}
-
-#lyrics .romanization {
-  display: block;
-  font-size: 0.7em;
-  font-weight: 400;
-  margin-top: 4px;
 }
 
 #right-panel {

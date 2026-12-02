@@ -16,13 +16,15 @@ use tracing::{debug, warn};
 use crate::settings::{SettingsFile, StoredSettings};
 
 pub use ::lyrics::{
-    DEFAULT_LYRICS_FONT_SIZE, JapaneseDictionaryStatus, JapaneseReading, JapaneseReadingSegment,
-    KaraokeTiming, LYRICS_USER_SCROLL_PAUSE_MS, LyricsAgent, LyricsAgentRole, LyricsDocument,
-    LyricsLine, LyricsQuery, LyricsRole, LyricsSearchContent, LyricsSearchResult, PreparedCueLine,
-    PreparedLyrics, PreparedLyricsLine, Settings, UserPreferences, active_lyrics_line_index,
-    intro_lyrics_line_index, japanese_reading_from_romanization, lyric_line_has_text,
-    lyrics_offset_for_line_at, lyrics_to_lrc_text, playback_position_for_lyrics_position,
-    pronunciation_line_for, shift_lrc_text_timestamps, should_highlight_all_lyrics_lines,
+    DEFAULT_LYRICS_FONT_SIZE, INACTIVE_LYRICS_SCALES, JapaneseDictionaryStatus, JapaneseReading,
+    JapaneseReadingSegment, KaraokeTiming, LYRICS_FONT_SIZES, LYRICS_LINE_SPACINGS,
+    LYRICS_USER_SCROLL_PAUSE_MS, LyricsAgent, LyricsAgentRole, LyricsAlignment, LyricsCueLine,
+    LyricsDocument, LyricsLine, LyricsQuery, LyricsRole, LyricsSearchContent, LyricsSearchResult,
+    LyricsTranslations, PreparedCueLine, PreparedLyrics, PreparedLyricsLine, Settings,
+    UserPreferences, active_lyrics_line_index, companion_lines, intro_lyrics_line_index,
+    lyric_line_has_text, lyrics_offset_for_line_at, lyrics_to_lrc_text,
+    playback_position_for_lyrics_position, shift_lrc_text_timestamps,
+    should_highlight_all_lyrics_lines,
 };
 use ::lyrics::{
     LyricsBundle, LyricsOrigin, lyrics_from_search_result, save_current_lyrics, search_lyrics,
@@ -679,22 +681,31 @@ impl LyricsService {
         request: &LyricsRequest,
         fallback: &mut LyricsFallback,
     ) -> bool {
-        let (role, language, script) = cache_key(&request.plan);
         let authority = "external";
-        let Some(cached) = self
-            .catalog
-            .lyrics_cache_for_role(
-                request.media_uri(),
-                &role,
-                &language,
-                &script,
-                authority,
-                &ReadCancellation::new(),
-            )
-            .await
-            .ok()
-            .flatten()
-        else {
+        // Lyrics kept while translations were off may already carry the one wanted now.
+        let mut cached = None;
+        for (role, language, script) in [
+            cache_key(&request.plan),
+            cache_key_for(LyricsRole::Original, ""),
+        ] {
+            cached = self
+                .catalog
+                .lyrics_cache_for_role(
+                    request.media_uri(),
+                    &role,
+                    &language,
+                    &script,
+                    authority,
+                    &ReadCancellation::new(),
+                )
+                .await
+                .ok()
+                .flatten();
+            if cached.is_some() {
+                break;
+            }
+        }
+        let Some(cached) = cached else {
             return false;
         };
         let candidate = LyricsBundle::from_cache_payload(&cached.lyrics)
@@ -812,7 +823,7 @@ impl LyricsService {
             &lookup,
             request.plan.external_providers(),
             request.plan.requires_word_timing(),
-            request.plan.prefers_translations(),
+            request.plan.translations(),
             request.plan.preferred_translation_language(),
             fallback.document.is_some(),
         )
@@ -1044,10 +1055,10 @@ impl LyricsService {
                 let content = if bundle.is_instrumental() {
                     Some(CurrentLyricsContent::Instrumental)
                 } else if let Some(document) = document {
-                    let pronunciation = bundle.pronunciation_for(&document).cloned().map(Arc::new);
                     let Some(prepared) = ::lyrics::PreparedLyrics::prepare(
                         &document,
-                        pronunciation.as_deref(),
+                        bundle.pronunciation_for(&document),
+                        bundle.translation_for(&document, &preferences),
                         &preferences,
                         match &dictionary {
                             ::lyrics::JapaneseDictionaryStatus::Ready(path) => Some(path.as_path()),
@@ -1064,7 +1075,6 @@ impl LyricsService {
                     };
                     Some(CurrentLyricsContent::Document {
                         document,
-                        pronunciation,
                         prepared: Arc::new(prepared),
                     })
                 } else {
@@ -1074,7 +1084,7 @@ impl LyricsService {
                 let mut state = service.state.lock().unwrap_or_else(|p| p.into_inner());
                 let current_preferences = &settings.ui.lyrics.preferences;
                 if reading_preferences(current_preferences) != reading_preferences(&preferences)
-                    || current_preferences.prefer_translations != preferences.prefer_translations
+                    || current_preferences.translations != preferences.translations
                     || current_preferences.preferred_translation_language
                         != preferences.preferred_translation_language
                     || current_preferences.karaoke_mode != preferences.karaoke_mode
@@ -1252,7 +1262,7 @@ impl LyricsService {
             let save_plan = request.plan.clone();
             let saved = tokio::task::spawn_blocking(move || {
                 let selection = lyrics::UserPreferences {
-                    prefer_translations: save_plan.prefers_translations(),
+                    translations: save_plan.translations(),
                     preferred_translation_language: save_plan
                         .preferred_translation_language()
                         .to_string(),
@@ -1791,7 +1801,7 @@ fn reading_preferences(preferences: &::lyrics::UserPreferences) -> (bool, bool) 
 
 fn selection_settings(plan: &LyricsPlan) -> lyrics::UserPreferences {
     lyrics::UserPreferences {
-        prefer_translations: plan.prefers_translations(),
+        translations: plan.translations(),
         preferred_translation_language: plan.preferred_translation_language().to_string(),
         karaoke_mode: plan.requires_word_timing(),
         ..lyrics::UserPreferences::default()
@@ -1822,12 +1832,12 @@ fn prefer_fallback(
 
 fn cache_key(plan: &LyricsPlan) -> (String, String, String) {
     cache_key_for(
-        if plan.prefers_translations() {
+        if plan.translations().wanted() {
             LyricsRole::Translation
         } else {
             LyricsRole::Original
         },
-        if plan.prefers_translations() {
+        if plan.translations().wanted() {
             plan.preferred_translation_language()
         } else {
             ""
@@ -1848,7 +1858,7 @@ fn cache_key_for(role: LyricsRole, language: &str) -> (String, String, String) {
 }
 
 fn lyrics_selection_changed(previous: &Settings, current: &Settings) -> bool {
-    previous.preferences.prefer_translations != current.preferences.prefer_translations
+    previous.preferences.translations != current.preferences.translations
         || previous.preferences.preferred_translation_language
             != current.preferences.preferred_translation_language
 }
@@ -1886,7 +1896,7 @@ fn cache_write(
 ) -> Result<(String, String, String, String, String, i64), serde_json::Error> {
     let authority = cache_authority(document.origin);
     let (role, language, script) = if matches!(document.origin, LyricsOrigin::External(_))
-        && plan.prefers_translations()
+        && plan.translations().wanted()
         && document.has_preferred_translation(&selection_settings(plan))
     {
         cache_key(plan)

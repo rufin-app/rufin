@@ -2662,13 +2662,12 @@ scale.volume-slider.vertical trough fill {
   padding: 0;
 }
 
+/* Their opacity, size and spacing follow the lyrics settings. */
 .lyrics-line,
 .lyrics-instrumental {
   color: var(--window-fg-color);
   font-size: 14.25pt;
   font-weight: 650;
-  opacity: 0.34;
-  transform: scale(0.96);
   transition:
     color 180ms ease,
     opacity 360ms cubic-bezier(0.16, 1, 0.3, 1);
@@ -2689,13 +2688,12 @@ scale.volume-slider.vertical trough fill {
 .lyrics-row-active .lyrics-line {
   color: var(--window-fg-color);
   font-weight: 800;
-  opacity: 1;
-  transform: scale(1.04);
 }
 
 .lyrics-row {
   border-radius: 8px;
-  padding: 10px 8px;
+  padding-left: 8px;
+  padding-right: 8px;
   background: transparent;
 }
 
@@ -3290,13 +3288,6 @@ offset-ruler:focus-visible {
   border-radius: 2px;
 }
 
-.lyrics-track-heading {
-  margin-top: 14px;
-  font-size: 0.85em;
-  font-weight: 700;
-  color: var(--dim-label-color);
-}
-
 .lyrics-furigana {
   font-size: 0.68em;
   color: var(--dim-label-color);
@@ -3306,9 +3297,14 @@ offset-ruler:focus-visible {
   transform: translateY(-1px);
 }
 
-.lyrics-romanization {
+.lyrics-romanization,
+.lyrics-translation {
   margin-top: 2px;
   font-size: 11.25pt;
+}
+
+.lyrics-translation {
+  font-weight: 600;
 }
 
 .lyrics-highlight-swatch {

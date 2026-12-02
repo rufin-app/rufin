@@ -283,7 +283,9 @@ impl Shell {
             self.rebuild_sidebar_navigation();
             self.refresh_mounted_radio();
         }
+        let lyrics_shown = previous.lyrics.preferences != current.lyrics.preferences;
         if previous.appearance != current.appearance
+            || lyrics_shown
             || previous.application.reduce_motion != current.application.reduce_motion
             || previous.application.grid_favorite_badges != current.application.grid_favorite_badges
             || previous.application.grid_star_ratings != current.application.grid_star_ratings
@@ -306,6 +308,9 @@ impl Shell {
             || previous.application.quick_mix != current.application.quick_mix
         {
             self.refresh_mounted_home();
+        }
+        if lyrics_shown {
+            self.player_ui.render_lyrics_presentation();
         }
         // Private mode, or the first run's setup ending.
         if previous.private() != current.private() {

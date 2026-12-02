@@ -1173,6 +1173,7 @@ async fn events(
         rufin_core::settings::SidebarSettings::default(),
         stream,
         authorization.sessions(),
+        Value::Null,
     );
     let stream = futures_util::stream::unfold(
         receivers,
@@ -1190,6 +1191,7 @@ async fn events(
             mut pins,
             stream,
             mut signed_in,
+            mut lyrics_display,
         )| async move {
             let values = if first {
                 let publication = playback.recv().await.ok()?;
@@ -1202,6 +1204,7 @@ async fn events(
                 );
                 value["appearance"] = json!(*appearance.borrow_and_update());
                 pins = sidebar.borrow_and_update().ui.sidebar.clone();
+                lyrics_display = value["lyrics"]["display"].clone();
                 value["pins_changed"] = json!(true);
                 vec![value]
             } else {
@@ -1234,6 +1237,12 @@ async fn events(
                         };
                         let mut values = if reread { vec![json!({"page_refresh":"reread"})] } else { Vec::new() };
                         if pinned { pins = now.ui.sidebar.clone(); values.push(json!({"pins_changed":true})) }
+                        // How the lyrics show changes without new lyrics.
+                        let display = media::lyrics_display_json(&now.ui.lyrics.preferences);
+                        if display != lyrics_display {
+                            lyrics_display = display;
+                            values.push(json!({"lyrics":media::lyrics_json(&lyrics.borrow(), &now.ui.lyrics)}));
+                        }
                         values
                     },
                     changed = catalog.next() => vec![changed_json(&products, stream.pages.page(stream.id).as_ref(), &changed?)],
@@ -1245,7 +1254,7 @@ async fn events(
                 values,
                 (
                     playback, source, sources, lyrics, appearance, sidebar, catalog, products,
-                    false, previous, pins, stream, signed_in,
+                    false, previous, pins, stream, signed_in, lyrics_display,
                 ),
             ))
         },

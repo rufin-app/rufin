@@ -63,7 +63,7 @@ impl Settings {
             SettingsSection::LyricsDisplay => restore!(
                 self,
                 defaults,
-                lyrics.preferences.prefer_translations,
+                lyrics.preferences.translations,
                 lyrics.preferences.preferred_translation_language,
                 lyrics.preferences.show_furigana,
                 lyrics.preferences.show_romanization,
@@ -73,6 +73,10 @@ impl Settings {
                 lyrics.preferences.lyrics_font_size,
                 lyrics.preferences.fullscreen_lyrics_font_family,
                 lyrics.preferences.fullscreen_lyrics_font_size,
+                lyrics.preferences.lyrics_alignment,
+                lyrics.preferences.inactive_lyrics_opacity,
+                lyrics.preferences.inactive_lyrics_scale,
+                lyrics.preferences.lyrics_line_spacing,
             ),
             SettingsSection::VisualizerAppearance => restore!(
                 self,

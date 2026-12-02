@@ -11,8 +11,8 @@ use gtk::glib;
 use gtk::prelude::*;
 use localization::{msgid, tr};
 use rufin_core::lyrics::{
-    JapaneseReadingSegment, LyricsAgentRole, LyricsDocument, LyricsLine, PreparedCueLine,
-    PreparedLyrics, PreparedLyricsLine,
+    JapaneseReadingSegment, LyricsAgentRole, LyricsAlignment, LyricsDocument, LyricsLine,
+    PreparedCueLine, PreparedLyrics, PreparedLyricsLine,
 };
 
 use super::wrapping_line::WrappingLine;
@@ -234,9 +234,9 @@ mod karaoke_text {
     }
 
     impl KaraokeText {
-        pub fn new(text: &str) -> Self {
+        pub fn new(text: &str, alignment: rufin_core::lyrics::LyricsAlignment) -> Self {
             let widget: Self = glib::Object::new();
-            let base = Self::text_label(text);
+            let base = Self::text_label(text, alignment);
             base.add_css_class("lyrics-cue-base");
             base.set_parent(&widget);
             widget.imp().label.replace(Some(base));
@@ -245,13 +245,25 @@ mod karaoke_text {
             widget
         }
 
-        fn text_label(text: &str) -> gtk::Label {
+        fn text_label(text: &str, alignment: rufin_core::lyrics::LyricsAlignment) -> gtk::Label {
             let label = gtk::Label::new(Some(text));
             label.set_wrap(true);
             label.set_wrap_mode(gtk::pango::WrapMode::WordChar);
-            label.set_xalign(0.5);
-            label.set_justify(gtk::Justification::Center);
+            super::align_label(&label, alignment);
             label
+        }
+
+        /// The byte of the text drawn at `x`, `y` in this widget.
+        pub fn index_at(&self, x: f64, y: f64) -> Option<usize> {
+            let label = self.imp().label.borrow();
+            let label = label.as_ref()?;
+            let (offset_x, offset_y) = label.layout_offsets();
+            let scale = f64::from(gtk::pango::SCALE);
+            let (_, index, _) = label.layout().xy_to_index(
+                ((x - f64::from(offset_x)) * scale) as i32,
+                ((y - f64::from(offset_y)) * scale) as i32,
+            );
+            usize::try_from(index).ok()
         }
 
         pub fn add_text_class(&self, class: &str) {
@@ -346,13 +358,12 @@ impl LyricsPane {
         }
         let content = if let Some(CurrentLyricsContent::Document {
             document: lyrics,
-            pronunciation,
             prepared,
         }) = document
         {
             LyricsPaneContent::Document {
                 lyrics: Arc::clone(lyrics),
-                pronunciation: pronunciation.clone(),
+                alignment: settings.lyrics.preferences.lyrics_alignment,
                 show_furigana: settings.lyrics.preferences.show_furigana,
                 show_romanization: settings.lyrics.preferences.show_romanization,
                 word_by_word_highlighting: settings.lyrics.preferences.karaoke_mode,
@@ -474,16 +485,9 @@ fn lyrics_offset_text(offset_millis: i64) -> String {
 
 #[derive(Clone)]
 struct LyricsRow {
-    track: LyricsRowTrack,
     line_index: usize,
     row: gtk::Widget,
     cues: Vec<KaraokeText>,
-}
-
-#[derive(Clone, Copy, Eq, PartialEq)]
-enum LyricsRowTrack {
-    Primary,
-    Pronunciation,
 }
 
 struct LyricsCueHighlight {
@@ -502,7 +506,7 @@ pub enum LyricsFollowScrollPause {
 pub enum LyricsPaneContent {
     Document {
         lyrics: Arc<LyricsDocument>,
-        pronunciation: Option<Arc<LyricsDocument>>,
+        alignment: LyricsAlignment,
         show_furigana: bool,
         show_romanization: bool,
         word_by_word_highlighting: bool,
@@ -519,7 +523,7 @@ impl PartialEq for LyricsPaneContent {
             (
                 Self::Document {
                     lyrics,
-                    pronunciation,
+                    alignment,
                     show_furigana,
                     show_romanization,
                     word_by_word_highlighting,
@@ -527,7 +531,7 @@ impl PartialEq for LyricsPaneContent {
                 },
                 Self::Document {
                     lyrics: next,
-                    pronunciation: next_pronunciation,
+                    alignment: next_alignment,
                     show_furigana: next_furigana,
                     show_romanization: next_romanization,
                     word_by_word_highlighting: next_highlighting,
@@ -535,11 +539,7 @@ impl PartialEq for LyricsPaneContent {
                 },
             ) => {
                 Arc::ptr_eq(lyrics, next)
-                    && match (pronunciation, next_pronunciation) {
-                        (Some(previous), Some(next)) => Arc::ptr_eq(previous, next),
-                        (None, None) => true,
-                        _ => false,
-                    }
+                    && alignment == next_alignment
                     && show_furigana == next_furigana
                     && show_romanization == next_romanization
                     && word_by_word_highlighting == next_highlighting
@@ -720,9 +720,7 @@ impl LyricsPane {
             let row = rows
                 .borrow()
                 .iter()
-                .find(|row| {
-                    row.track == LyricsRowTrack::Primary && Some(row.line_index) == index.get()
-                })
+                .find(|row| Some(row.line_index) == index.get())
                 .map(|row| row.row.clone());
             if let Some(row) = row {
                 let next = generation.get().saturating_add(1);
@@ -888,7 +886,7 @@ impl LyricsPane {
 
         if let LyricsPaneContent::Document {
             lyrics: current_lyrics,
-            pronunciation,
+            alignment,
             show_furigana,
             show_romanization,
             word_by_word_highlighting,
@@ -897,27 +895,13 @@ impl LyricsPane {
         {
             self.append_document_rows(
                 current_lyrics,
-                LyricsRowTrack::Primary,
                 &prepared.lines,
+                *alignment,
                 *show_furigana,
-                *show_romanization && pronunciation.is_none(),
+                *show_romanization,
                 *word_by_word_highlighting,
-                Rc::clone(&seek),
+                seek,
             );
-            if *show_romanization && let Some(pronunciation) = pronunciation {
-                let heading = gtk::Label::new(Some(&tr(msgid("Pronunciation"))));
-                heading.add_css_class("lyrics-track-heading");
-                self.body.append(&heading);
-                self.append_document_rows(
-                    pronunciation,
-                    LyricsRowTrack::Pronunciation,
-                    &prepared.pronunciation,
-                    false,
-                    false,
-                    *word_by_word_highlighting,
-                    seek,
-                );
-            }
         } else if matches!(&content, LyricsPaneContent::Instrumental) {
             let indicator = gtk::Box::new(gtk::Orientation::Vertical, 20);
             indicator.set_halign(gtk::Align::Center);
@@ -960,20 +944,17 @@ impl LyricsPane {
         self.layout.queue_allocate();
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn append_document_rows(
         &self,
         document: &LyricsDocument,
-        track: LyricsRowTrack,
         prepared: &[PreparedLyricsLine],
+        alignment: LyricsAlignment,
         show_furigana: bool,
         show_romanization: bool,
         word_by_word_highlighting: bool,
         seek: Rc<dyn Fn(u64)>,
     ) {
-        let local_japanese_readings =
-            track == LyricsRowTrack::Primary && document.is_japanese_for_readings();
-        let show_furigana = show_furigana && local_japanese_readings;
-        let show_romanization = show_romanization && local_japanese_readings;
         for (line_index, line) in document.lines.iter().enumerate() {
             if !lyric_line_has_text(line) {
                 continue;
@@ -982,11 +963,11 @@ impl LyricsPane {
             content.set_hexpand(true);
             content.set_halign(gtk::Align::Fill);
             let mut cue_highlights = Vec::new();
-            let prepared = &prepared[line_index];
+            let line_prepared = &prepared[line_index];
             let karaoke_line = word_by_word_highlighting && !line.cue_lines.is_empty();
-            let reading = prepared.reading.as_deref();
+            let reading = line_prepared.reading.as_deref();
             if karaoke_line {
-                for (cue_line, prepared) in line.cue_lines.iter().zip(&prepared.cue_lines) {
+                for (cue_line, prepared) in line.cue_lines.iter().zip(&line_prepared.cue_lines) {
                     let reading = prepared.reading.as_deref();
                     let cue_part = gtk::Box::new(gtk::Orientation::Vertical, 0);
                     if let Some(agent) = cue_line
@@ -1002,14 +983,15 @@ impl LyricsPane {
                         });
                         if let Some(name) = agent.name.as_deref() {
                             let agent_label = gtk::Label::new(Some(name));
+                            agent_label.set_xalign(alignment_xalign(alignment));
                             agent_label.add_css_class("lyrics-agent-name");
                             cue_part.append(&agent_label);
                         }
                     }
-                    let cue_line_widget = WrappingLine::new();
+                    let cue_line_widget = WrappingLine::new(alignment);
                     cue_line_widget.add_css_class("lyrics-line");
                     let romanization_line = show_romanization.then(|| {
-                        let line = WrappingLine::new();
+                        let line = WrappingLine::new(alignment);
                         line.add_css_class("lyrics-line");
                         line.add_css_class("lyrics-romanization");
                         line
@@ -1027,7 +1009,9 @@ impl LyricsPane {
                                 range.clone(),
                                 prepared,
                                 &mut cue_highlights,
+                                alignment,
                             );
+                            seek_to_sung_word(&base, cue_line, range.start, &seek);
                             let (ruby, annotation) = ruby_segment(segment, base.upcast_ref());
                             if segment.furigana.is_some() {
                                 register_karaoke_text(
@@ -1039,29 +1023,24 @@ impl LyricsPane {
                             cue_line_widget.append(&ruby);
                         }
                     } else if !cue_line.text.is_empty() {
-                        cue_line_widget.append(&karaoke_surface(
+                        let surface = karaoke_surface(
                             &cue_line.text,
                             0..cue_line.text.len(),
                             prepared,
                             &mut cue_highlights,
-                        ));
+                            alignment,
+                        );
+                        seek_to_sung_word(&surface, cue_line, 0, &seek);
+                        cue_line_widget.append(&surface);
                     }
                     if let Some(romanization_line) = romanization_line.as_ref() {
                         if let Some(reading) = reading {
-                            let mut previous_was_word = false;
-                            for (index, (range, romanization)) in
-                                reading.romanization_spans.iter().enumerate()
-                            {
-                                let surface = cue_line
-                                    .text
-                                    .get(range.clone())
-                                    .expect("token source range");
-                                let is_word = surface.chars().any(char::is_alphanumeric);
-                                if previous_was_word && is_word {
+                            for (index, word) in reading.romanization_spans.iter().enumerate() {
+                                if word.spaced {
                                     romanization_line.append(&gtk::Label::new(Some(" ")));
                                 }
-                                previous_was_word = is_word;
-                                let label = KaraokeText::new(romanization);
+                                let label = KaraokeText::new(&word.text, alignment);
+                                seek_to_sung_word(&label, cue_line, word.range.start, &seek);
                                 register_karaoke_text(
                                     &label,
                                     &prepared.romanization[index],
@@ -1069,17 +1048,16 @@ impl LyricsPane {
                                 );
                                 romanization_line.append(&label);
                             }
-                        } else if !cue_line.text.is_empty() {
-                            romanization_line.append(&karaoke_surface(
-                                &cue_line.text,
-                                0..cue_line.text.len(),
-                                prepared,
-                                &mut cue_highlights,
-                            ));
+                        } else if line.cue_lines.len() == 1
+                            && let Some(pronunciation) = line_prepared.pronunciation.as_deref()
+                        {
+                            romanization_line.append(&KaraokeText::new(pronunciation, alignment));
                         }
                     }
                     cue_part.append(&cue_line_widget);
-                    if let Some(line) = romanization_line {
+                    if let Some(line) =
+                        romanization_line.filter(|line| line.first_child().is_some())
+                    {
                         cue_part.append(&line);
                     }
                     content.append(&cue_part);
@@ -1087,19 +1065,27 @@ impl LyricsPane {
             } else if show_furigana
                 && let Some(reading) = reading.filter(|reading| !reading.segments.is_empty())
             {
-                content.append(&ruby_line(&reading.segments));
+                content.append(&ruby_line(&reading.segments, alignment));
             } else {
-                let label = lyrics_label(&line.text);
+                let label = lyrics_label(&line.text, alignment);
                 label.add_css_class("lyrics-scroll-anchor");
                 content.append(&label);
             }
 
-            if show_romanization
-                && cue_highlights.is_empty()
-                && let Some(reading) = reading
-            {
-                let label = lyrics_label(&reading.romanization);
-                label.add_css_class("lyrics-romanization");
+            if show_romanization && !karaoke_line {
+                let romanization = reading
+                    .map(|reading| reading.romanization.as_str())
+                    .filter(|romanization| !romanization.is_empty())
+                    .or(line_prepared.pronunciation.as_deref());
+                if let Some(romanization) = romanization {
+                    let label = lyrics_label(romanization, alignment);
+                    label.add_css_class("lyrics-romanization");
+                    content.append(&label);
+                }
+            }
+            if let Some(translation) = line_prepared.translation.as_deref() {
+                let label = lyrics_label(translation, alignment);
+                label.add_css_class("lyrics-translation");
                 content.append(&label);
             }
 
@@ -1120,7 +1106,6 @@ impl LyricsPane {
             row.add_css_class("lyrics-row");
             self.body.append(&row);
             self.rows.borrow_mut().push(LyricsRow {
-                track,
                 line_index,
                 row,
                 cues: cue_highlights,
@@ -1159,8 +1144,7 @@ impl LyricsPane {
                     || Some(row.line_index) == previous_index
                     || Some(row.line_index) == active_index
                 {
-                    let active = row.track == LyricsRowTrack::Primary
-                        && (highlight_all_lines || Some(row.line_index) == active_index);
+                    let active = highlight_all_lines || Some(row.line_index) == active_index;
                     if active {
                         row.row.add_css_class("lyrics-row-active");
                         if Some(row.line_index) == active_index {
@@ -1177,13 +1161,7 @@ impl LyricsPane {
 
             lyrics_follow_scroll_target(scroll_index, previous_scroll_index, follow_pause).and_then(
                 |index| {
-                    let row = rows
-                        .iter()
-                        .find(|row| {
-                            row.track == LyricsRowTrack::Primary && row.line_index == index
-                        })?
-                        .row
-                        .clone();
+                    let row = rows.iter().find(|row| row.line_index == index)?.row.clone();
                     let duration = scroll_duration.unwrap_or_else(|| {
                         lyrics
                             .map(|lyrics| {
@@ -1339,25 +1317,76 @@ fn karaoke_rows_need_full_sync(previous: Option<usize>, current: Option<usize>) 
     }
 }
 
-fn lyrics_label(text: &str) -> gtk::Label {
+fn lyrics_label(text: &str, alignment: LyricsAlignment) -> gtk::Label {
     let label = gtk::Label::new(Some(text));
     label.set_wrap(true);
     label.set_wrap_mode(gtk::pango::WrapMode::WordChar);
-    label.set_xalign(0.5);
-    label.set_justify(gtk::Justification::Center);
+    align_label(&label, alignment);
     label.set_hexpand(true);
     label.add_css_class("lyrics-line");
     label
 }
 
-fn ruby_line(segments: &[JapaneseReadingSegment]) -> WrappingLine {
-    let line = WrappingLine::new();
+pub(super) fn align_label(label: &gtk::Label, alignment: LyricsAlignment) {
+    label.set_xalign(alignment_xalign(alignment));
+    label.set_justify(match alignment {
+        LyricsAlignment::Start => gtk::Justification::Left,
+        LyricsAlignment::Center => gtk::Justification::Center,
+        LyricsAlignment::End => gtk::Justification::Right,
+    });
+}
+
+fn alignment_xalign(alignment: LyricsAlignment) -> f32 {
+    match alignment {
+        LyricsAlignment::Start => 0.0,
+        LyricsAlignment::Center => 0.5,
+        LyricsAlignment::End => 1.0,
+    }
+}
+
+fn ruby_line(segments: &[JapaneseReadingSegment], alignment: LyricsAlignment) -> WrappingLine {
+    let line = WrappingLine::new(alignment);
     line.add_css_class("lyrics-line");
     for segment in segments {
-        let surface = reading_surface_label(&segment.surface);
+        let surface = reading_surface_label(&segment.surface, alignment);
         line.append(&ruby_segment(segment, surface.upcast_ref()).0);
     }
     line
+}
+
+/// A click on a sung word seeks to that word rather than to its line: `text` shows the cue
+/// line's text from byte `start`.
+fn seek_to_sung_word(
+    text: &KaraokeText,
+    cue_line: &rufin_core::lyrics::LyricsCueLine,
+    start: usize,
+    seek: &Rc<dyn Fn(u64)>,
+) {
+    if cue_line.cues.is_empty() {
+        return;
+    }
+    let cues = cue_line
+        .cues
+        .iter()
+        .map(|cue| (cue.byte_start, cue.start_millis))
+        .collect::<Vec<_>>();
+    let click = gtk::GestureClick::new();
+    let seek = Rc::clone(seek);
+    let target = text.downgrade();
+    click.connect_released(move |gesture, _, x, y| {
+        let Some(index) = target.upgrade().and_then(|text| text.index_at(x, y)) else {
+            return;
+        };
+        let at = start + index;
+        let Some((_, start_millis)) = cues.iter().rev().find(|(byte_start, _)| *byte_start <= at)
+        else {
+            return;
+        };
+        // The word answers the click, and its line's own seek stays out of it.
+        gesture.set_state(gtk::EventSequenceState::Claimed);
+        seek(*start_millis);
+    });
+    text.add_controller(click);
 }
 
 fn register_karaoke_text(
@@ -1380,10 +1409,12 @@ fn karaoke_surface(
     range: std::ops::Range<usize>,
     prepared: &PreparedCueLine,
     highlights: &mut Vec<KaraokeText>,
+    alignment: LyricsAlignment,
 ) -> KaraokeText {
     let surface = reading_surface_label(
         text.get(range.clone())
             .expect("reading segment belongs to its lyric line"),
+        alignment,
     );
     surface.add_css_class("lyrics-cue");
     let mut timed = false;
@@ -1417,7 +1448,10 @@ fn ruby_segment(
         segment_box.add_css_class("lyrics-ruby-annotated");
     }
 
-    let furigana = KaraokeText::new(segment.furigana.as_deref().unwrap_or(" "));
+    let furigana = KaraokeText::new(
+        segment.furigana.as_deref().unwrap_or(" "),
+        LyricsAlignment::Center,
+    );
     furigana.add_text_class("lyrics-furigana");
     furigana.set_halign(gtk::Align::Center);
     segment_box.append(&furigana);
@@ -1425,8 +1459,8 @@ fn ruby_segment(
     (segment_box, furigana)
 }
 
-fn reading_surface_label(text: &str) -> KaraokeText {
-    let label = KaraokeText::new(text);
+fn reading_surface_label(text: &str, alignment: LyricsAlignment) -> KaraokeText {
+    let label = KaraokeText::new(text, alignment);
     label.add_text_class("lyrics-reading-surface");
     label.add_text_class("lyrics-scroll-anchor");
     label.set_halign(gtk::Align::Center);

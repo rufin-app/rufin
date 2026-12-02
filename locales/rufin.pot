@@ -498,6 +498,9 @@ msgstr ""
 msgid "Albums"
 msgstr ""
 
+msgid "Alignment"
+msgstr ""
+
 msgid "All Music"
 msgstr ""
 
@@ -763,6 +766,9 @@ msgstr ""
 msgid "Behavior"
 msgstr ""
 
+msgid "Below each line"
+msgstr ""
+
 msgid "Beside the cover"
 msgstr ""
 
@@ -845,6 +851,9 @@ msgid "Casting network"
 msgstr ""
 
 msgid "Casting"
+msgstr ""
+
+msgid "Center"
 msgstr ""
 
 msgid "Centered bars"
@@ -1764,6 +1773,9 @@ msgstr ""
 msgid "End the room?"
 msgstr ""
 
+msgid "End"
+msgstr ""
+
 #, rust-format
 msgid "Ends around {time}"
 msgstr ""
@@ -2276,6 +2288,9 @@ msgstr[1] ""
 msgid "Imports files into the library, and watches added folders for changes."
 msgstr ""
 
+msgid "In place of the lyrics"
+msgstr ""
+
 msgid "In playlist"
 msgstr ""
 
@@ -2473,6 +2488,9 @@ msgid "Light"
 msgstr ""
 
 msgid "Limit"
+msgstr ""
+
+msgid "Line spacing (px)"
 msgstr ""
 
 msgid "Linear"
@@ -3293,6 +3311,12 @@ msgstr ""
 msgid "Original: {value}"
 msgstr ""
 
+msgid "Other lines opacity (%)"
+msgstr ""
+
+msgid "Other lines size (%)"
+msgstr ""
+
 msgid "Other releases"
 msgstr ""
 
@@ -3524,9 +3548,6 @@ msgstr ""
 msgid "Prefer server lyrics"
 msgstr ""
 
-msgid "Prefer translations"
-msgstr ""
-
 msgid "Preferences"
 msgstr ""
 
@@ -3594,9 +3615,6 @@ msgid "Profile PIN"
 msgstr ""
 
 msgid "Profile up to date"
-msgstr ""
-
-msgid "Pronunciation"
 msgstr ""
 
 msgid "Protocol"
@@ -3937,7 +3955,7 @@ msgstr ""
 msgid "Restore player layout"
 msgstr ""
 
-msgid "Restore readings, karaoke and fonts; storage stays"
+msgid "Restore readings, karaoke, fonts and layout; storage stays"
 msgstr ""
 
 msgid "Restore"
@@ -4983,6 +5001,9 @@ msgid "Translate"
 msgstr ""
 
 msgid "Translation language"
+msgstr ""
+
+msgid "Translations"
 msgstr ""
 
 msgid "Translators"
