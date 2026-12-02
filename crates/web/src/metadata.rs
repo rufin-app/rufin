@@ -95,6 +95,7 @@ fn snapshot(id: u64, session: &Session) -> Value {
             "writable": field.field.writable,
             "mixed": field.field.mixed,
             "options": field.field.options,
+            "separators": field.field.separators,
             "changed": field.identified,
             "original": field.original_value,
             "mixed_label": field.mixed_label,

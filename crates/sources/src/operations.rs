@@ -34,6 +34,9 @@ pub struct MetadataField {
     /// ratings it takes: every half star, or the even ones where its source rates in whole
     /// stars.
     pub options: Vec<String>,
+    /// What ends one value of a List field, as it is typed and as it is written: `;`, and a
+    /// comma too where its source splits there. Empty for other kinds.
+    pub separators: Vec<String>,
 }
 
 pub type MetadataChanges = std::collections::BTreeMap<String, String>;
@@ -160,6 +163,16 @@ impl MetadataField {
             mixed: false,
             suggestion: None,
             options: Vec::new(),
+            separators: Self::separators_of(kind),
+        }
+    }
+
+    /// The separators a field of `kind` takes when its source splits only at `;`.
+    pub(crate) fn separators_of(kind: MetadataFieldKind) -> Vec<String> {
+        if kind == MetadataFieldKind::List {
+            vec![";".into()]
+        } else {
+            Vec::new()
         }
     }
 

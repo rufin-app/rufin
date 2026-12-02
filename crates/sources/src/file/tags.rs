@@ -1,6 +1,6 @@
 //! The tags a scan reads. A file's values are kept under its format's own keys, lowercase; one
 //! alias table says which keys name which tag and how its values split. The tags and their
-//! aliases are Navidrome's `resources/mappings.yaml`; genres and moods split as names do. A
+//! aliases are Navidrome's `resources/mappings.yaml`; genres and moods also split at commas. A
 //! cleaned tag holds each value once, trimmed, bounded and in its type.
 
 use std::collections::BTreeMap;
@@ -22,6 +22,10 @@ pub(crate) fn push(raw: &mut RawTags, key: &str, value: &str) {
 /// What parts the names of one credit value: `;`, and a spaced ` / ` so that a name keeps its
 /// own slash, as AC/DC does.
 pub(crate) const NAME_SEPARATORS: [&str; 2] = [";", " / "];
+
+/// [`NAME_SEPARATORS`] and a comma, as Navidrome splits genres and moods: a genre holds no comma,
+/// so a list of them reads back as it shows.
+pub(crate) const GENRE_SEPARATORS: [&str; 3] = [";", " / ", ","];
 
 /// [`NAME_SEPARATORS`] and the words that introduce a featured artist.
 pub(crate) const ARTIST_SEPARATORS: [&str; 6] = [";", " / ", " feat. ", " feat ", " ft. ", " ft "];
@@ -85,8 +89,8 @@ struct Mapping {
 }
 
 /// Navidrome's tags and aliases: its main tags, then its additional ones, with the few keys
-/// the editor writes that it lacks. Genres and moods split as names do, so that one keeps its
-/// own slash, as Pop/Rock does; a bare year is its own tag, the last a date is read from.
+/// the editor writes that it lacks. Genres and moods split at commas and as names do, so that one
+/// keeps its own slash, as Pop/Rock does; a bare year is its own tag, the last a date is read from.
 /// Lyrics are read by `lyrics`, so they have no row.
 #[rustfmt::skip]
 const MAPPINGS: &[Mapping] = &[
@@ -115,8 +119,8 @@ const MAPPINGS: &[Mapping] = &[
     Mapping { name: "album", aliases: &["talb", "album", "©alb", "wm/albumtitle", "iprd"], split: &[], kind: Kind::Text, max_length: 1024 },
     Mapping { name: "albumsort", aliases: &["tsoa", "albumsort", "soal", "wm/albumsortorder"], split: &[], kind: Kind::Text, max_length: 1024 },
     Mapping { name: "albumversion", aliases: &["albumversion", "musicbrainz_albumcomment", "musicbrainz album comment"], split: &[], kind: Kind::Text, max_length: 1024 },
-    Mapping { name: "genre", aliases: &["tcon", "genre", "©gen", "wm/genre", "ignr"], split: &NAME_SEPARATORS, kind: Kind::Text, max_length: 1024 },
-    Mapping { name: "mood", aliases: &["tmoo", "mood", "----:com.apple.itunes:mood", "wm/mood"], split: &NAME_SEPARATORS, kind: Kind::Text, max_length: 1024 },
+    Mapping { name: "genre", aliases: &["tcon", "genre", "©gen", "wm/genre", "ignr"], split: &GENRE_SEPARATORS, kind: Kind::Text, max_length: 1024 },
+    Mapping { name: "mood", aliases: &["tmoo", "mood", "----:com.apple.itunes:mood", "wm/mood"], split: &GENRE_SEPARATORS, kind: Kind::Text, max_length: 1024 },
     Mapping { name: "compilation", aliases: &["tcmp", "compilation", "cpil", "wm/iscompilation"], split: &[], kind: Kind::Text, max_length: 1024 },
     Mapping { name: "track", aliases: &["track", "trck", "tracknumber", "trkn", "wm/tracknumber", "itrk", "iprt"], split: &[], kind: Kind::Text, max_length: 1024 },
     Mapping { name: "tracktotal", aliases: &["tracktotal", "totaltracks", "ifrm"], split: &[], kind: Kind::Text, max_length: 1024 },

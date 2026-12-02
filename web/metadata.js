@@ -80,9 +80,17 @@ function choices(field, set) {
   return picker;
 }
 
+// The values `text` holds between its field's separators.
+function listValues(field, text) {
+  return field.separators
+    .reduce((values, separator) => values.flatMap((value) => value.split(separator)), [text])
+    .map((value) => value.trim())
+    .filter(Boolean);
+}
+
 // A list's values as chips, each removed on its own, and an input that adds one.
 function values(field, value, set) {
-  const chips = value.split(";").map((chip) => chip.trim()).filter(Boolean);
+  const chips = listValues(field, value);
   const host = el("span", "metadata-values");
   chips.forEach((chip, index) => {
     const node = el("span", "metadata-chip", chip);
@@ -101,7 +109,11 @@ function values(field, value, set) {
       set([...chips, choice.value].join("; "));
     });
   add.addEventListener("change", () => {
-    if (add.value.trim()) set([...chips, add.value].join("; "));
+    if (add.value.trim()) set([...chips, ...listValues(field, add.value)].join("; "));
+  });
+  // A separator typed ends the value before it, as Enter does.
+  add.addEventListener("input", () => {
+    if (field.separators.some((separator) => add.value.includes(separator))) add.dispatchEvent(new Event("change"));
   });
   // Enter adds the value; it does not save the dialog.
   add.addEventListener("keydown", (event) => {

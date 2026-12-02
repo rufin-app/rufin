@@ -63,7 +63,7 @@ impl Control {
                     values: adw::WrapBox,
                     add: gtk::Text,
                 });
-                Self::List(Values::new(row, values, add))
+                Self::List(Values::new(row, values, add, field.separators.clone()))
             }
         };
         Some((control, clear, undo))
@@ -136,10 +136,16 @@ impl Control {
     }
 }
 
-fn split(text: &str) -> impl Iterator<Item = &str> {
-    text.split(';')
-        .map(str::trim)
-        .filter(|value| !value.is_empty())
+/// The values `text` holds between its field's separators.
+fn split<'a>(text: &'a str, separators: &[String]) -> Vec<&'a str> {
+    let mut values = vec![text];
+    for separator in separators {
+        values = (values.into_iter())
+            .flat_map(|value| value.split(separator.as_str()))
+            .collect();
+    }
+    values.retain(|value| !value.trim().is_empty());
+    values.into_iter().map(str::trim).collect()
 }
 
 /// A list's values, each a chip with its own remove button, and the text that adds one.
@@ -149,26 +155,37 @@ pub(super) struct Values {
     add: gtk::Text,
     chips: RefCell<Vec<(String, gtk::Box)>>,
     changed: RefCell<Vec<Rc<dyn Fn(&str)>>>,
+    /// What ends a value as it is typed.
+    separators: Vec<String>,
 }
 
 impl Values {
-    fn new(row: adw::PreferencesRow, values: adw::WrapBox, add: gtk::Text) -> Rc<Self> {
+    fn new(
+        row: adw::PreferencesRow,
+        values: adw::WrapBox,
+        add: gtk::Text,
+        separators: Vec<String>,
+    ) -> Rc<Self> {
         let list = Rc::new(Self {
             row,
             values,
             add,
             chips: RefCell::default(),
             changed: RefCell::default(),
+            separators,
         });
         // The text being typed counts as a value already, so a save never drops it.
         let weak = Rc::downgrade(&list);
         list.add.connect_changed(move |add| {
             let Some(list) = weak.upgrade() else { return };
             let text = add.text();
-            match text.rsplit_once(';') {
-                Some((done, rest)) => {
-                    list.push(done);
-                    add.set_text(rest.trim_start());
+            let last = (list.separators.iter())
+                .filter_map(|separator| Some((text.rfind(separator.as_str())?, separator.len())))
+                .max();
+            match last {
+                Some((at, length)) => {
+                    list.push(text.get(..at).unwrap_or_default());
+                    add.set_text(text.get(at + length..).unwrap_or_default().trim_start());
                 }
                 None => list.emit(),
             }
@@ -196,13 +213,13 @@ impl Values {
             .borrow()
             .iter()
             .map(|(value, _)| value.as_str())
-            .chain(split(&add))
+            .chain(split(&add, &self.separators))
             .collect::<Vec<_>>()
             .join("; ")
     }
 
     fn set_text(self: &Rc<Self>, text: &str) {
-        if self.text() == split(text).collect::<Vec<_>>().join("; ") {
+        if self.text() == split(text, &self.separators).join("; ") {
             return;
         }
         for (_, chip) in self.chips.take() {
@@ -220,7 +237,7 @@ impl Values {
     }
 
     fn push(self: &Rc<Self>, text: &str) {
-        for value in split(text) {
+        for value in split(text, &self.separators) {
             let chip = gtk::Box::new(gtk::Orientation::Horizontal, 0);
             chip.add_css_class("metadata-chip");
             let label = gtk::Label::new(Some(value));

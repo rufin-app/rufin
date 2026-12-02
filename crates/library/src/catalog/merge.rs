@@ -384,6 +384,53 @@ async fn credit_runs(
     Ok((dedupe(artists), dedupe(album_artists), tags))
 }
 
+/// A file source's genres and moods that differ only in case are one: a reference takes the
+/// object of the tag that already has its name in any case, the oldest when several do, so a
+/// pin or queue that names the tag keeps it. Servers name their own tags.
+async fn fold_tag_case(
+    write: &mut Write<'_>,
+    source: SourceKey,
+    tracks: &mut [(Track, TrackMetadata)],
+) -> LibraryResult<()> {
+    if !(write.get::<Source>(source.raw()).await?).is_some_and(|source| source.file_source()) {
+        return Ok(());
+    }
+    for kind in [TagKind::Genre, TagKind::Mood] {
+        fn references(kind: TagKind, metadata: &mut TrackMetadata) -> &mut Vec<TagReference> {
+            match kind {
+                TagKind::Genre => &mut metadata.genres,
+                TagKind::Mood => &mut metadata.moods,
+            }
+        }
+        if !tracks
+            .iter_mut()
+            .any(|(_, metadata)| !references(kind, metadata).is_empty())
+        {
+            continue;
+        }
+        let rows: Vec<(String, String)> = sqlx::query_as(
+            "SELECT object_id,name FROM tags WHERE source_key=?1 AND kind=?2 ORDER BY tag_key",
+        )
+        .bind(source)
+        .bind(kind as i64)
+        .fetch_all(write.connection().await?)
+        .await?;
+        let mut objects = HashMap::<String, String>::new();
+        for (object, name) in rows {
+            objects.entry(name.to_lowercase()).or_insert(object);
+        }
+        for (_, metadata) in tracks.iter_mut() {
+            for tag in references(kind, metadata) {
+                let object = objects
+                    .entry(tag.name.to_lowercase())
+                    .or_insert_with(|| tag.object_id.clone());
+                tag.object_id.clone_from(object);
+            }
+        }
+    }
+    Ok(())
+}
+
 /// Indexes the credits and tags of these tracks, then sets their runs.
 async fn index_track_credits(
     write: &mut Write<'_>,
@@ -399,6 +446,7 @@ async fn index_track_credits(
         .flat_map(|(_, metadata)| metadata.artists.iter().chain(&metadata.album_artists))
         .collect::<Vec<_>>();
     index_credits(write, source, source_id, &credits).await?;
+    fold_tag_case(write, source, tracks).await?;
     for table in &TAG_TABLES {
         let tags = tracks
             .iter()

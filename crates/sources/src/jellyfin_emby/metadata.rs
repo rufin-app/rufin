@@ -343,6 +343,7 @@ fn extra_fields(
                 mixed: false,
                 suggestion: None,
                 options: Vec::new(),
+                separators: crate::MetadataField::separators_of(kind),
             }
         })
         .collect::<Vec<_>>();
@@ -383,6 +384,7 @@ fn extra_fields(
             mixed: false,
             suggestion: None,
             options: Vec::new(),
+            separators: Vec::new(),
         });
     }
     fields

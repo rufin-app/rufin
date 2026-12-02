@@ -54,6 +54,11 @@ fn part_values(tag: &Tag, field: &Field) -> Vec<String> {
         .collect()
 }
 
+/// What ends one value of a list field: a genre also ends at a comma, where a scan splits it.
+fn separators(key: &str) -> &'static [&'static str] {
+    if key == "genre" { &[";", ","] } else { &[";"] }
+}
+
 /// Whether two fields edit the same values of a tag.
 fn same(a: &Field, b: &Field) -> bool {
     a.item == b.item && a.part == b.part
@@ -238,6 +243,11 @@ pub(super) fn read(
                     metadata.label = label.into();
                 }
                 metadata.kind = field.kind;
+                if field.kind == MetadataFieldKind::List {
+                    metadata.separators = (separators(field.key).iter())
+                        .map(|separator| (*separator).to_owned())
+                        .collect();
+                }
                 metadata.with_options(if flag {
                     FLAG
                 } else {
@@ -313,11 +323,7 @@ pub(super) fn apply(
             item(field, writer.file_type().primary_tag_type())
         };
         let list = |tag: &mut Tag, item| {
-            for value in value
-                .split(';')
-                .map(str::trim)
-                .filter(|value| !value.is_empty())
-            {
+            for value in super::super::tags::split(value, separators(key)) {
                 // ID3 credits use TIPL instead of ordinary key mappings.
                 tag.push_unchecked(lofty::tag::TagItem::new(
                     item,
