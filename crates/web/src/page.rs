@@ -69,8 +69,9 @@ impl PageToken {
 }
 
 /// The page the documented parameters of `list` name; `list` is an endpoint under /api
-/// (tracks, albums, albums/tracks, artists, artists/tracks, genres/tracks, playlists,
-/// playlists/entries, smart-playlists, smart-playlists/tracks, quick-mix, home) or `page`, whose
+/// (tracks, albums, albums/tracks, artists, artists/albums, artists/tracks, genres,
+/// genres/tracks, moods, moods/tracks, history, playlists, playlists/entries, smart-playlists,
+/// smart-playlists/tracks, quick-mix, home) or `page`, whose
 /// `page` parameter is a token. q, sort, descending, favorites, opened, source and folder apply on
 /// top; without a source, the request reads the selected library.
 pub(super) fn token(
@@ -91,6 +92,17 @@ pub(super) fn token(
         "albums/tracks" => Some(Route::AlbumDetail(uri(Item::Album(key(parameters, "id")?)))),
         "artists" if album_artists => Some(Route::AlbumArtists),
         "artists" => Some(Route::Artists),
+        "artists/albums" => {
+            let artist = uri(Item::Artist {
+                key: key(parameters, "id")?,
+                album_artist: album_artists,
+            });
+            Some(if album_artists {
+                Route::AlbumArtistDetail(artist)
+            } else {
+                Route::ArtistDetail(artist)
+            })
+        }
         "artists/tracks" => {
             let artist = uri(Item::Artist {
                 key: key(parameters, "id")?,
@@ -102,7 +114,11 @@ pub(super) fn token(
                 Route::ArtistTracks(artist)
             })
         }
+        "genres" => Some(Route::Genres),
         "genres/tracks" => Some(Route::GenreDetail(key(parameters, "id")?)),
+        "moods" => Some(Route::Moods),
+        "moods/tracks" => Some(Route::MoodDetail(key(parameters, "id")?)),
+        "history" => Some(Route::History),
         "playlists" | "smart-playlists" => Some(match parameters.get("playlist_folder") {
             Some(_) => Route::PlaylistFolder {
                 key: key(parameters, "playlist_folder")?,
@@ -136,12 +152,7 @@ pub(super) fn token(
     if let Some(folder) = parameters.get("folder") {
         token.folder = Some(folder.clone()).filter(|folder| !folder.is_empty());
     }
-    // A request that names no source reads the selected library.
-    if token.source.is_none() {
-        let selected = PageToken::selected(products);
-        token.source = selected.source;
-        token.folder = token.folder.or(selected.folder);
-    }
+    (token.source, token.folder) = library(products, token.source.take(), token.folder.take());
     let list = token.list();
     let options = &mut token.options;
     if let Some(filter) = parameters.get("q") {
@@ -162,6 +173,40 @@ pub(super) fn token(
         );
     }
     Ok(token)
+}
+
+/// The source and music folder a request names; one that names no source reads the selected
+/// library and its music folder.
+pub(super) fn library(
+    products: &ProductHandles,
+    source: Option<sources::SourceId>,
+    folder: Option<String>,
+) -> (Option<sources::SourceId>, Option<String>) {
+    if source.is_some() {
+        return (source, folder);
+    }
+    let selected = PageToken::selected(products);
+    (selected.source, folder.or(selected.folder))
+}
+
+/// The `source` and `folder` parameters, as [`library`] reads them.
+pub(super) fn requested(
+    products: &ProductHandles,
+    parameters: &HashMap<String, String>,
+) -> Result<(sources::SourceId, Option<String>), Error> {
+    let named = |name| {
+        parameters
+            .get(name)
+            .filter(|value: &&String| !value.is_empty())
+    };
+    match library(
+        products,
+        named("source").map(sources::SourceId::new),
+        named("folder").cloned(),
+    ) {
+        (Some(source), folder) => Ok((source, folder)),
+        (None, _) => Err(bad_request("No source selected")),
+    }
 }
 
 /// The source and music folder a page or request shows, as a selection of its own.
@@ -392,6 +437,8 @@ fn rows_name(route: &Route) -> &'static str {
         Route::Albums => "albums",
         route if releases(route) => "albums",
         Route::Artists | Route::AlbumArtists => "artists",
+        Route::Genres => "genres",
+        Route::Moods => "moods",
         Route::Playlists | Route::PlaylistFolder { smart: false, .. } => "playlists",
         Route::SmartPlaylists | Route::PlaylistFolder { smart: true, .. } => "smart_playlists",
         Route::PlaylistDetail(_) => "entries",

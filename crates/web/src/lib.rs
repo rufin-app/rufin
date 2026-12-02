@@ -174,7 +174,15 @@ fn routes() -> Router<ProductHandles> {
             "/api/artists/tracks",
             list_route("artists/tracks", (48, 256)),
         )
+        .route(
+            "/api/artists/albums",
+            list_route("artists/albums", (48, 128)),
+        )
+        .route("/api/genres", list_route("genres", (48, 128)))
         .route("/api/genres/tracks", list_route("genres/tracks", (48, 256)))
+        .route("/api/moods", list_route("moods", (48, 128)))
+        .route("/api/moods/tracks", list_route("moods/tracks", (48, 256)))
+        .route("/api/history", list_route("history", (100, 256)))
         .route(
             "/api/playlists",
             list_route("playlists", (100, 128))
@@ -208,6 +216,7 @@ fn routes() -> Router<ProductHandles> {
         .route("/api/queue/playlist", post(queue_play))
         .route("/api/queue/artist", post(queue_play))
         .route("/api/queue/genre", post(queue_play))
+        .route("/api/queue/mood", post(queue_play))
         .route("/api/queue/smart-playlist", post(queue_play))
         .route("/api/queue/source", post(queue_play))
         .route("/api/queue/activate", post(queue_activate))
@@ -392,6 +401,7 @@ async fn queue_play(
         Some("album") => Some("albums/tracks"),
         Some("artist") => Some("artists/tracks"),
         Some("genre") => Some("genres/tracks"),
+        Some("mood") => Some("moods/tracks"),
         Some("playlist") => Some("playlists/entries"),
         Some("smart-playlist") => Some("smart-playlists/tracks"),
         Some("source") => Some("tracks"),

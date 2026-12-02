@@ -211,24 +211,21 @@ async fn radio(
 /// The source and music folder a Mix request names, as a selection of its own.
 async fn mix_library(
     products: &ProductHandles,
-    source: &str,
-    folder: Option<&str>,
+    source: Option<sources::SourceId>,
+    folder: Option<String>,
 ) -> Result<rufin_core::runtime::SelectedLibrary, Error> {
-    page::scope(products, Some(&sources::SourceId::new(source)), folder)
+    let (source, folder) = page::library(products, source, folder);
+    page::scope(products, source.as_ref(), folder.as_deref())
         .await?
-        .ok_or_else(|| bad_request("source is required"))
+        .ok_or_else(|| bad_request("No source selected"))
 }
 
 async fn mix_settings(
     State(products): State<ProductHandles>,
     Query(parameters): Query<HashMap<String, String>>,
 ) -> Result<Response<Body>, Error> {
-    let selected = mix_library(
-        &products,
-        required(&parameters, "source")?,
-        parameters.get("folder").map(String::as_str),
-    )
-    .await?;
+    let (source, folder) = page::requested(&products, &parameters)?;
+    let selected = mix_library(&products, Some(source), folder).await?;
     let offset = number(&parameters, "offset", 0)?;
     let (total, rows) = rufin_core::mix::mix_genres(
         &products.library,
@@ -261,7 +258,7 @@ async fn mix(
 ) -> Result<Response<Body>, Error> {
     #[derive(Deserialize)]
     struct Input {
-        source: String,
+        source: Option<sources::SourceId>,
         folder: Option<String>,
         count: usize,
         min_year: Option<u16>,
@@ -276,7 +273,7 @@ async fn mix(
         mode: String,
     }
     let input: Input = body(request).await?;
-    let selected = mix_library(&products, &input.source, input.folder.as_deref()).await?;
+    let selected = mix_library(&products, input.source, input.folder.clone()).await?;
     let placement = mix_placement(&input.mode)?;
     // The selection is saved as the dialogs of the other clients save theirs; the count of the
     // unit it does not play stays as saved.
@@ -498,7 +495,8 @@ async fn artwork(
     let binding = if let Some(picture) = parameters.get("picture") {
         Some(picture_binding(picture)?)
     } else if parameters.contains_key("genre") {
-        let (source, _) = catalog::scope(&products, required(&parameters, "source")?, None).await?;
+        let (source, _) = page::requested(&products, &parameters)?;
+        let (source, _) = catalog::scope(&products, source.as_str(), None).await?;
         products
             .library
             .rows_of(

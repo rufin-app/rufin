@@ -126,8 +126,13 @@ async fn selected(
     source: Option<&str>,
     folder: Option<&str>,
 ) -> Result<Option<rufin_core::runtime::SelectedLibrary>, Error> {
-    let source = source.map(sources::SourceId::new);
-    page::scope(products, source.as_ref(), folder).await
+    let source = source.filter(|source| !source.is_empty());
+    let (source, folder) = page::library(
+        products,
+        source.map(sources::SourceId::new),
+        folder.map(str::to_owned),
+    );
+    page::scope(products, source.as_ref(), folder.as_deref()).await
 }
 
 /// The values of `field` whose names hold `q`, from the playlist's source `from`.
