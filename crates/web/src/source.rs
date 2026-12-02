@@ -473,13 +473,16 @@ async fn clear_lyrics_cache(
 
 async fn forget(
     State(products): State<ProductHandles>,
-    Query(parameters): Query<HashMap<String, String>>,
+    request: Request<Body>,
 ) -> Result<Response<Body>, Error> {
-    let products = &products;
-    let parameters = &parameters;
-    let source = &products.source;
-    source
-        .forget_source(sources::SourceId::new(required(parameters, "id")?))
+    #[derive(Deserialize)]
+    struct Input {
+        id: sources::SourceId,
+    }
+    let input: Input = body(request).await?;
+    products
+        .source
+        .forget_source(input.id)
         .await
         .map_err(bad_request)?;
     Ok(json_response(StatusCode::OK, json!({"removed":true})))

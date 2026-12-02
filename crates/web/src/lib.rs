@@ -546,18 +546,9 @@ async fn queue_activate(
 
 async fn queue_remove(
     State(products): State<ProductHandles>,
-    Query(parameters): Query<HashMap<String, String>>,
     request: Request<Body>,
 ) -> Result<Response<Body>, Error> {
-    let products = &products;
-    let parameters = &parameters;
-    let position = if request.method() == hyper::Method::POST {
-        body::<QueuePosition>(request).await?.position
-    } else {
-        required(&parameters, "position")?
-            .parse::<usize>()
-            .map_err(bad_request)?
-    };
+    let position = body::<QueuePosition>(request).await?.position;
     let queue = products.playback.clone();
     tokio::task::spawn_blocking(move || queue.remove(position))
         .await

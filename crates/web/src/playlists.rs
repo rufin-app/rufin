@@ -137,9 +137,14 @@ async fn rename_folder(
 
 async fn delete_folder(
     State(products): State<ProductHandles>,
-    Query(parameters): Query<HashMap<String, String>>,
+    request: Request<Body>,
 ) -> Result<Response<Body>, Error> {
-    rufin_core::playlists::delete_playlist_folder(&products.source, key(&parameters, "key")?)
+    #[derive(Deserialize)]
+    struct Input {
+        key: library::PlaylistFolderKey,
+    }
+    let input: Input = body(request).await?;
+    rufin_core::playlists::delete_playlist_folder(&products.source, input.key)
         .await
         .map_err(bad_request)?;
     Ok(json_response(StatusCode::OK, json!({})))
@@ -549,12 +554,10 @@ pub(super) async fn rename(
 
 pub(super) async fn delete(
     State(products): State<ProductHandles>,
-    Query(parameters): Query<HashMap<String, String>>,
+    request: Request<Body>,
 ) -> Result<Response<Body>, Error> {
-    let products = &products;
-    let parameters = &parameters;
-
-    let changed = rufin_core::playlists::delete_playlist(&products.source, key(parameters, "id")?)
+    let input: DraftInput = body(request).await?;
+    let changed = rufin_core::playlists::delete_playlist(&products.source, input.id)
         .await
         .map_err(bad_request)?;
     Ok(json_response(StatusCode::OK, json!({"changed":changed})))

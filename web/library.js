@@ -992,7 +992,7 @@ function playlistActions(row, kind, options) {
   const actions = [];
   const name = row.title || row.name;
   const remove = (path) => async () => {
-    if (confirm(`${tr("Delete Playlist")}\n${tr('Delete "{name}"?', { name })}`)) await api(path, "DELETE");
+    if (confirm(`${tr("Delete Playlist")}\n${tr('Delete "{name}"?', { name })}`)) await api(path, "DELETE", { id: row.id });
   };
   if (kind === "playlist-folder") {
     if (options.edit)
@@ -1001,7 +1001,7 @@ function playlistActions(row, kind, options) {
         if (renamed) await api("/playlist-folders", "PATCH", { key: row.id, name: renamed });
       }, "rufin-document-edit-symbolic"]);
     if (options.delete)
-      actions.push([tr("Delete folder"), () => api(`/playlist-folders?key=${row.id}`, "DELETE"), "rufin-process-stop-symbolic"]);
+      actions.push([tr("Delete folder"), () => api("/playlist-folders", "DELETE", { key: row.id }), "rufin-process-stop-symbolic"]);
     return actions;
   }
   if (kind !== "playlist" && kind !== "smart-playlist") return actions;
@@ -1031,7 +1031,7 @@ function playlistActions(row, kind, options) {
   if (options.remove_unavailable)
     actions.push([tr("Remove unavailable tracks"), () => api(`/playlists/remove-unavailable?id=${row.id}`, "POST"), "rufin-user-trash-symbolic"]);
   if (options.delete)
-    actions.push([tr("Delete"), remove(smart ? `/smart-playlists?id=${row.id}` : `/playlists?id=${row.id}`), "rufin-process-stop-symbolic"]);
+    actions.push([tr("Delete"), remove(smart ? "/smart-playlists" : "/playlists"), "rufin-process-stop-symbolic"]);
   return actions;
 }
 
