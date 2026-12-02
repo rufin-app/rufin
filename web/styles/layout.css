@@ -2,7 +2,7 @@
    sidebars as GTK does and sets data-left (full, compact, hidden), data-right (visible, hidden),
    data-bar, data-narrow and data-mini; the widths come from the same settings. */
 #app {
-  --pane: var(--sidebar);
+  --pane: var(--bg);
   --pane-header-top: 12px;
   --left-w: 230px;
   --right-w: 300px;
@@ -210,12 +210,46 @@
 main,
 #right-panel {
   margin-bottom: 8px;
-  border-radius: var(--radius);
+}
+
+/* The panes have no frame: a line marks an edge only while content is scrolled past it, as on
+   GTK. ui.js names the edges with content beyond them in data-more. */
+:is(#navigation, main)::before,
+:is(#navigation, main)::after {
+  content: "";
+  position: sticky;
+  z-index: 4;
+  display: block;
+  flex: none;
+  height: 1px;
+}
+:is(#navigation, main)::before {
+  top: 0;
+  margin-bottom: -1px;
+}
+:is(#navigation, main)::after {
+  bottom: 0;
+  margin-top: -1px;
+}
+/* Sticky lines stop at a pane's padding: they reach on to its edges. */
+#navigation::before,
+#navigation::after {
+  margin-inline: -8px;
+}
+#navigation::before {
+  top: -8px;
+}
+#navigation::after {
+  bottom: -14px;
+}
+:is(#navigation, main)[data-more~="top"]::before,
+:is(#navigation, main)[data-more~="bottom"]::after {
+  background: color-mix(in srgb, var(--text) 10%, transparent);
 }
 
 #navigation {
   grid-area: left;
-  background: var(--sidebar);
+  background: var(--pane);
   display: flex;
   flex-direction: column;
   padding: 8px 8px 14px;
@@ -354,7 +388,7 @@ nav .icon {
   bottom: 0;
   width: 102px;
   border-radius: inherit;
-  background: color-mix(in srgb, currentColor 8%, var(--row-surface, var(--sidebar)));
+  background: color-mix(in srgb, currentColor 8%, var(--row-surface, var(--pane)));
   visibility: hidden;
 }
 

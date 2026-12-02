@@ -1,6 +1,5 @@
 #right-panel {
-  background: var(--sidebar);
-  border-left: 1px solid var(--border-color, var(--line));
+  background: var(--pane);
   display: flex;
   flex-direction: column;
   min-height: 0;
@@ -361,7 +360,7 @@ button.lyric-row:hover {
   column-gap: 0;
   padding: 0 8px;
   color: var(--window-fg-color, var(--text));
-  background: var(--player);
+  background: var(--bg);
   z-index: 3;
 }
 
@@ -1153,10 +1152,6 @@ button.lyric-row:hover {
   display: flex;
   justify-content: space-between;
   gap: 8px;
-}
-
-#right-panel {
-  background: var(--right-sidebar, var(--sidebar));
 }
 
 .player-title-row {

@@ -717,6 +717,20 @@ function initLayout() {
   applyLayout();
 }
 
+// A pane names the edges with content scrolled beyond them, which its lines mark, as the home
+// shelves name theirs.
+function markScrollEdges(scroller) {
+  const ends = () => {
+    const top = scroller.scrollTop > 0;
+    const bottom = scroller.scrollTop + scroller.clientHeight < scroller.scrollHeight - 1;
+    scroller.dataset.more = [top && "top", bottom && "bottom"].filter(Boolean).join(" ");
+  };
+  scroller.addEventListener("scroll", ends, { passive: true });
+  new ResizeObserver(ends).observe(scroller);
+  new MutationObserver(ends).observe(scroller, { childList: true, subtree: true });
+  ends();
+}
+
 function init() {
   document.addEventListener("pointerdown", (event) => {
     for (const row of document.querySelectorAll(".controls-visible")) {
@@ -726,6 +740,7 @@ function init() {
   initDialogs();
   initAppearance();
   initLayout();
+  for (const id of ["navigation", "main"]) markScrollEdges($(id));
 }
 
 // GTK's text slide: text wider than its room slides to its end and back once, pausing two
