@@ -80,6 +80,13 @@ impl Catalog {
         if message.is_empty() {
             return Ok(());
         }
+        // Source messages are written with "...": translations choose their own ellipsis.
+        if let Some(text) = std::iter::once(&message)
+            .chain(plural.as_ref())
+            .find(|text| text.contains('…'))
+        {
+            return Err(format!("gettext message uses \"…\"; write \"...\": {text}").into());
+        }
         let key = (context.unwrap_or_default().to_owned(), message.clone());
         let entry = self.messages.entry(key).or_default();
         if entry.plural.is_some() && plural.is_some() && entry.plural != plural {
