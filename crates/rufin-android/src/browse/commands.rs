@@ -24,6 +24,11 @@ impl AndroidLibrary {
         }
     }
 
+    /// The menu of picked tracks, as core offers it under the saved menu settings.
+    pub fn selection_menu(&self) -> rufin_core::menu::Menu {
+        rufin_core::menu::selection(&self.settings.load())
+    }
+
     /// A Quick mix entry's menu, as core offers it under the saved menu settings: its radio
     /// starts from `first_track`, and `downloaded` is whether its page counted all it lists
     /// downloaded, unknown on its Home tile.

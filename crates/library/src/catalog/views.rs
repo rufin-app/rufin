@@ -701,6 +701,8 @@ pub(crate) struct Inputs {
     pub(crate) history: Vec<Listen>,
     /// The time smart playlists are evaluated at, in unix seconds.
     pub(crate) now: i64,
+    /// A playlist's order as its editor's draft holds it, entry keys first to last.
+    pub(crate) draft: Option<Arc<[i64]>>,
 }
 
 /// Whether `parts` and `year`, joined by spaces and folded, hold the folded `text`; a `word`
@@ -1092,11 +1094,29 @@ impl Context<'_> {
                 let Some(playlist) = snapshot.playlists.get(key.raw()) else {
                     return Vec::new();
                 };
+                let live = |entry: &crate::catalog::snapshot::Entry<u32>| {
+                    snapshot.tracks.live(entry.track).is_some()
+                };
+                // While the playlist edits, its page shows the draft's order.
+                if let Some(draft) = &inputs.draft {
+                    let entries = playlist
+                        .entries
+                        .iter()
+                        .map(|entry| (entry.key, entry))
+                        .collect::<HashMap<_, _>>();
+                    return draft
+                        .iter()
+                        .filter_map(|key| entries.get(key).copied())
+                        .zip(0..)
+                        .filter(|(entry, _)| live(entry))
+                        .map(|(entry, position)| (entry.track, entry.key as u32, position))
+                        .collect();
+                }
                 playlist
                     .entries
                     .iter()
                     .zip(0..)
-                    .filter(|(entry, _)| snapshot.tracks.live(entry.track).is_some())
+                    .filter(|(entry, _)| live(entry))
                     .map(|(entry, position)| (entry.track, entry.key as u32, position))
                     .collect()
             }
@@ -2372,6 +2392,11 @@ pub(crate) struct Views {
 }
 
 impl Views {
+    /// Lets go of the kept orders, after a playlist draft changed what one of them shows.
+    pub(crate) fn forget_orders(&mut self) {
+        self.orders.clear();
+    }
+
     /// The kept order of the read `is` names at `stamp`, now the most recently used.
     fn kept(&mut self, stamp: [u64; 5], is: impl Fn(&Read) -> bool) -> Option<Order> {
         let index = self
@@ -2510,7 +2535,7 @@ fn masked(stamps: [u64; 5], depends: Depends) -> [u64; 5] {
 }
 
 impl Catalog {
-    fn views(&self) -> std::sync::MutexGuard<'_, Views> {
+    pub(crate) fn views(&self) -> std::sync::MutexGuard<'_, Views> {
         self.views_lock()
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
@@ -2652,7 +2677,20 @@ impl Catalog {
             let mut connection = self.acquire_cancellable(cancellation).await?;
             return self.order_on(&mut connection, read).await;
         }
-        Ok(self.build(read, &Inputs::default(), stamps))
+        Ok(self.build(read, &self.resident_inputs(read), stamps))
+    }
+
+    /// The inputs a read takes from memory alone: a playlist editor's draft.
+    fn resident_inputs(&self, read: &Read) -> Inputs {
+        let mut inputs = Inputs::default();
+        if let Read::Members(MemberRead {
+            collection: Collection::Playlist(key),
+            ..
+        }) = read
+        {
+            inputs.draft = self.playlist_draft_keys(*key);
+        }
+        inputs
     }
 
     /// An order read on a caller's connection, so a Write's selection sees the rows it staged.
@@ -2912,7 +2950,7 @@ impl Catalog {
         connection: &mut SqliteConnection,
         read: &Read,
     ) -> LibraryResult<Inputs> {
-        let mut inputs = Inputs::default();
+        let mut inputs = self.resident_inputs(read);
         match read {
             Read::Members(read) => match &read.collection {
                 Collection::Objects { source, ids } => {
@@ -3389,7 +3427,7 @@ impl Catalog {
                             | Collection::Smart { .. }
                     ) =>
                 {
-                    let mut inputs = Inputs::default();
+                    let mut inputs = self.resident_inputs(&Read::Members(member.clone()));
                     if let Collection::Smart { key, now } = member.collection
                         && let Some(smart) = self.snapshot().smart_playlists.get(&key.raw())
                     {

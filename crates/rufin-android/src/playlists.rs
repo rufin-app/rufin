@@ -7,6 +7,18 @@ use crate::{
 use library::{PlaylistKey, PlaylistPathMode, SourceId};
 use rufin_core::{playlist_files, playlists, settings::presentation};
 
+/// The tracks a removal took out of a playlist, which Undo puts back.
+#[derive(uniffi::Object)]
+pub struct AndroidRemovedEntries(Vec<playlists::RemovedRun>);
+
+#[uniffi::export]
+impl AndroidRemovedEntries {
+    /// How many tracks went.
+    pub fn count(&self) -> u64 {
+        self.0.iter().map(|run| run.tracks.len() as u64).sum()
+    }
+}
+
 #[derive(uniffi::Record)]
 pub struct AndroidPlaylistChoices {
     pub count: u64,
@@ -115,33 +127,96 @@ impl AndroidLibrary {
             .map_err(error)
     }
 
-    /// Removes the entries of `selection` from `playlist`.
+    /// Removes the entries of `selection` from `playlist`; what went, for Undo.
     pub async fn remove_playlist_entries(
         &self,
         playlist: PlaylistKey,
         selection: Arc<library::MemberSelection>,
-    ) -> Result<(), AndroidError> {
+    ) -> Result<Arc<AndroidRemovedEntries>, AndroidError> {
         playlists::remove_playlist_entries(&self.source, playlist, Arc::unwrap_or_clone(selection))
             .recv()
             .await
             .map_err(error)?
-            .map(|_| ())
+            .map(|runs| Arc::new(AndroidRemovedEntries(runs)))
             .map_err(error)
     }
 
-    /// Moves `entry` to `position` in `playlist`.
-    pub async fn move_playlist_entry(
+    /// Puts what a removal took out of `playlist` back where it was.
+    pub async fn restore_playlist_entries(
         &self,
         playlist: PlaylistKey,
-        entry: library::PlaylistEntryKey,
-        position: u64,
+        removed: Arc<AndroidRemovedEntries>,
     ) -> Result<(), AndroidError> {
-        let position = usize::try_from(position).map_err(error)?;
-        playlists::move_playlist_entry(&self.source, playlist, entry, position)
-            .recv()
+        let source = self.source.clone();
+        let runs = removed.0.clone();
+        self.runtime
+            .spawn(
+                async move { playlists::restore_playlist_entries(&source, playlist, runs).await },
+            )
             .await
             .map_err(error)?
-            .map(|_| ())
+            .map_err(error)
+    }
+
+    /// Starts staging `playlist`'s track edits: the page reads its tracks from the draft
+    /// until it closes.
+    pub fn open_playlist_draft(&self, playlist: PlaylistKey) {
+        playlists::open_playlist_draft(&self.source, playlist);
+    }
+
+    /// Drops `playlist`'s draft and what it changed.
+    pub fn close_playlist_draft(&self, playlist: PlaylistKey) {
+        playlists::close_playlist_draft(&self.source, playlist);
+    }
+
+    /// Whether `playlist`'s draft moved or removed anything.
+    pub fn playlist_draft_changed(&self, playlist: PlaylistKey) -> bool {
+        playlists::playlist_draft_changed(&self.source, playlist)
+    }
+
+    /// Moves the entries `selection` names in `playlist`'s draft to `to`, together.
+    pub async fn move_in_playlist_draft(
+        &self,
+        playlist: PlaylistKey,
+        selection: Arc<library::MemberSelection>,
+        to: library::PlaylistMove,
+    ) -> Result<bool, AndroidError> {
+        let source = self.source.clone();
+        let selection = Arc::unwrap_or_clone(selection);
+        self.runtime
+            .spawn(async move {
+                playlists::move_in_playlist_draft(&source, playlist, selection, to).await
+            })
+            .await
+            .map_err(error)?
+            .map_err(error)
+    }
+
+    /// Takes the entries `selection` names out of `playlist`'s draft; how many went.
+    pub async fn remove_from_playlist_draft(
+        &self,
+        playlist: PlaylistKey,
+        selection: Arc<library::MemberSelection>,
+    ) -> Result<u64, AndroidError> {
+        let source = self.source.clone();
+        let selection = Arc::unwrap_or_clone(selection);
+        self.runtime
+            .spawn(async move {
+                playlists::remove_from_playlist_draft(&source, playlist, selection).await
+            })
+            .await
+            .map_err(error)?
+            .map(|count| count as u64)
+            .map_err(error)
+    }
+
+    /// Saves `playlist`'s draft, removals then order, and closes it.
+    pub async fn save_playlist_draft(&self, playlist: PlaylistKey) -> Result<(), AndroidError> {
+        let source = self.source.clone();
+        self.runtime
+            .spawn(async move { playlists::save_playlist_draft(&source, playlist).await })
+            .await
+            .map_err(error)?
             .map_err(error)
     }
 

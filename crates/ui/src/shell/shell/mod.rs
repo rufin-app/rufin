@@ -41,6 +41,8 @@ pub(crate) struct Shell {
     /// committed changes as the route's rows do.
     pub(crate) shown_rows:
         std::cell::RefCell<Vec<gtk::glib::WeakRef<crate::widgets::view_model::RowList>>>,
+    /// The playlist whose page edits it once it opens.
+    pub(crate) playlist_edit_request: Cell<Option<library::PlaylistKey>>,
     activity: std::cell::RefCell<Option<Rc<activity::ActivityView>>>,
     pub(crate) quitting: Rc<Cell<bool>>,
     pub(crate) storage_reset: crate::shell::application::StorageResetResult,

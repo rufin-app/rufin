@@ -62,6 +62,13 @@ struct Work {
     decode: bool,
 }
 
+/// A load's request as it was made, to ask again with.
+pub(crate) struct Resubmit {
+    request: ArtworkRequest,
+    priority: JobPriority,
+    decode: bool,
+}
+
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 enum JobPriority {
     Background,
@@ -168,6 +175,11 @@ impl Pipeline {
         if request.binding.candidates.is_empty() {
             return None;
         }
+        let resubmit = Arc::new(Resubmit {
+            request: request.clone(),
+            priority,
+            decode,
+        });
         let request_id = RequestId(state.next_request);
         state.next_request = state.next_request.wrapping_add(1).max(1);
         let (completion, receiver) = oneshot::channel();
@@ -188,7 +200,14 @@ impl Pipeline {
             request_id,
             completion: Some(receiver),
             pipeline: Arc::clone(self),
+            resubmit,
         })
+    }
+
+    /// Asks again for what a load asked for, once the cache dropped it while it loaded.
+    pub(crate) fn resubmit(self: &Arc<Self>, again: &Resubmit) -> Option<PendingArtwork> {
+        let state = lock_state(&self.shared);
+        self.submit(again.request.clone(), again.priority, again.decode, state)
     }
 
     pub(crate) async fn cache_image(

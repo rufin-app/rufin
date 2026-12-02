@@ -388,6 +388,7 @@ pub async fn build(
                 products.runtime.clone(),
             ),
             shown_rows: Default::default(),
+            playlist_edit_request: Default::default(),
             web_controller,
             quitting,
             storage_reset,

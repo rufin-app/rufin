@@ -102,6 +102,36 @@ fn drop_item(widget: &gtk::Widget) -> (gtk::Widget, bool) {
     (widget.clone(), false)
 }
 
+/// The classes that draw drop feedback on a row or card.
+const DROP_FEEDBACK: &[&str] = &[
+    "drop-feedback",
+    "media-drop-row",
+    "order-drop-before",
+    "order-drop-after",
+    "order-drop-left",
+    "order-drop-right",
+];
+
+/// Draws the line a list row shows where an order drop at `x`, `y` on `widget` lands, and
+/// answers the row that draws it.
+pub fn show_order_line(widget: &gtk::Widget, x: f64, y: f64) -> gtk::Widget {
+    let (row, _) = drop_item(widget);
+    clear_drop_feedback(&row);
+    row.add_css_class("drop-feedback");
+    row.add_css_class(if order_drop_after(widget, x, y) {
+        "order-drop-after"
+    } else {
+        "order-drop-before"
+    });
+    row
+}
+
+pub fn clear_drop_feedback(row: &gtk::Widget) {
+    for class in DROP_FEEDBACK {
+        row.remove_css_class(class);
+    }
+}
+
 pub fn order_drop_after(widget: &gtk::Widget, x: f64, y: f64) -> bool {
     if drop_item(widget).1 {
         let right = x >= f64::from(widget.width()) / 2.0;
@@ -116,14 +146,6 @@ pub fn style_order_drop_target(
     split: bool,
     is_order: impl Fn(&gtk::DropTarget) -> bool + 'static,
 ) {
-    const CLASSES: &[&str] = &[
-        "drop-feedback",
-        "media-drop-row",
-        "order-drop-before",
-        "order-drop-after",
-        "order-drop-left",
-        "order-drop-right",
-    ];
     let current = Rc::new(RefCell::new(None::<gtk::glib::WeakRef<gtk::Widget>>));
     let motion_current = Rc::clone(&current);
     let position = Rc::new(std::cell::Cell::new((0.0, 0.0)));
@@ -135,9 +157,7 @@ pub fn style_order_drop_target(
             .take()
             .and_then(|weak| weak.upgrade())
         {
-            for class in CLASSES {
-                previous.remove_css_class(class);
-            }
+            clear_drop_feedback(&previous);
         }
         let Some(widget) = drop.widget() else {
             return gtk::gdk::DragAction::empty();
@@ -184,9 +204,7 @@ pub fn style_order_drop_target(
     drop.connect_motion(move |drop, x, y| motion(drop, x, y));
     drop.connect_leave(move |_| {
         if let Some(row) = current.borrow_mut().take().and_then(|weak| weak.upgrade()) {
-            for class in CLASSES {
-                row.remove_css_class(class);
-            }
+            clear_drop_feedback(&row);
         }
     });
 }

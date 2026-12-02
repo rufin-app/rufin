@@ -227,7 +227,7 @@ impl CatalogUi {
         }) as Rc<dyn Fn(&LibraryListSettings)>;
         let search = tracks.search();
         let layout_cycle = toolbar.layout_cycle();
-        self.shared_playlist_detail_route(
+        let (mounted, _, _) = self.shared_playlist_detail_route(
             owner,
             rows,
             tracks_widget,
@@ -238,7 +238,8 @@ impl CatalogUi {
             search,
             layout_cycle,
             play,
-        )
+        );
+        mounted
     }
 
     pub fn playlist_detail_route(
@@ -254,6 +255,7 @@ impl CatalogUi {
                 msgid("This isn't available"),
             ));
         };
+        let writable = summary.writable;
         let owner = PlaylistDetailOwner::Saved {
             key,
             summary: *summary,
@@ -262,7 +264,7 @@ impl CatalogUi {
         let entries = Rc::new(self.playlist_entries_view(
             key,
             owner.name().to_string(),
-            matches!(&owner, PlaylistDetailOwner::Saved { summary, .. } if summary.writable),
+            writable,
             rows.clone(),
         ));
         let item_navigation = entries.item_navigation();
@@ -276,12 +278,13 @@ impl CatalogUi {
         let layout_cycle = entries.layout_cycle();
         let play_queue = self.products.playback.clone();
         let reread_entries = Rc::clone(&entries);
+        let play_entries = Rc::clone(&entries);
         let play: CollectionPlay = Rc::new(move |placement, shuffled| {
-            entries.play(&play_queue, placement, shuffled);
+            play_entries.play(&play_queue, placement, shuffled);
         });
         let reread_search = search.clone();
         let reread_rows = rows.clone();
-        self.shared_playlist_detail_route(
+        let (mounted, showcase, reads) = self.shared_playlist_detail_route(
             owner,
             rows,
             tracks_widget,
@@ -289,14 +292,13 @@ impl CatalogUi {
             item_navigation,
             apply,
             move |apply_owner| {
-                let reads = PageReads::new(
-                    &reread_rows,
-                    crate::library::routes::list_inputs(&reread_search),
+                let reads = PageReads::new(&reread_rows, reread_entries.wanted(), {
+                    let entries = Rc::clone(&reread_entries);
                     move |mut read| {
-                        reread_entries.show_empty();
+                        entries.show_read();
                         apply_owner(read.header.take());
-                    },
-                );
+                    }
+                });
                 let requested = RefCell::new(
                     reread_rows
                         .view()
@@ -317,9 +319,26 @@ impl CatalogUi {
             search,
             layout_cycle,
             play,
-        )
+        );
+        // The page edits the playlist in place: its header always, its tracks when they change.
+        let (page, edit) = crate::playlists::edit::PlaylistPageEdit::install(
+            self.shell(),
+            key,
+            writable,
+            &showcase,
+            &entries,
+            &reads,
+            &mounted.widget,
+        );
+        if self.shell().playlist_edit_request.take() == Some(key) {
+            edit.enter();
+        }
+        let mut mounted = mounted.with_edit(Rc::new(move || edit.enter()));
+        mounted.widget = page;
+        mounted
     }
 
+    /// A playlist page, with its header `DetailShowcaseView` and its reads.
     fn shared_playlist_detail_route(
         self: &Rc<Self>,
         owner: PlaylistDetailOwner,
@@ -332,7 +351,7 @@ impl CatalogUi {
         search: gtk::SearchEntry,
         layout_cycle: crate::widgets::mounted_route::MountedRouteCommand,
         play: CollectionPlay,
-    ) -> MountedRoute {
+    ) -> (MountedRoute, DetailShowcaseView, PageReads) {
         let key = owner.key();
         let owner_state = Rc::new(RefCell::new(owner.clone()));
         let wrapper = gtk::Box::new(
@@ -358,6 +377,7 @@ impl CatalogUi {
         );
         cover.add_css_class("playlist-detail-cover");
         let showcase_view = DetailShowcaseView::new(owner.name());
+        showcase_view.give_genres_own_row();
         showcase_view.replace_summary(&owner.summary());
         showcase_view.replace_external_links(Some(owner.source(self)));
         showcase_view.set_genres(self, owner.genres());
@@ -371,9 +391,10 @@ impl CatalogUi {
             let drop_owner = Rc::clone(&owner_state);
             let playlist = summary.playlist_key;
             drop.set_preload(true);
+            // The playlist's own entries, dragged, move between its rows; they are not added.
             drop.connect_notify_local(Some("value"), move |drop, _| {
                 let Some(value) = drop.value() else { return };
-                if matches!(crate::widgets::media_drag::media_drag_source(&value), Some(crate::widgets::media_drag::MediaDragSource::PlaylistEntries(selection)) if selection.playlist == playlist && selection.writable && selection.count == 1) {
+                if matches!(crate::widgets::media_drag::media_drag_source(&value), Some(crate::widgets::media_drag::MediaDragSource::PlaylistEntries(selection)) if selection.playlist == playlist && selection.writable) {
                     drop.reject();
                 }
             });
@@ -473,6 +494,7 @@ impl CatalogUi {
             }) as Rc<dyn Fn(Option<library::Header>)>
         };
         let reads = reads(Rc::clone(&apply_owner));
+        let page_reads = reads.clone();
         let resume = {
             let shell = Rc::downgrade(self);
             let reads = reads.clone();
@@ -485,17 +507,19 @@ impl CatalogUi {
                 reads.resume(&shell.settings.current.borrow());
             })
         };
-        MountedRoute::new(showcase_view.scrolling_page(&wrapper, scroll_parts), resume)
-            .with_search(search)
-            .with_layout_cycle(layout_cycle)
-            .with_item_navigation(item_navigation)
-            .with_initial_demand({
-                let rows = rows.clone();
-                Rc::new(move || rows.resume_initial_demand())
-            })
-            .with_catalog_refresh(Rc::new(move || reads.refresh()))
-            .with_rows(&rows)
-            .with_header(move || Some(owner_state.borrow().header()), apply_owner)
+        let mounted =
+            MountedRoute::new(showcase_view.scrolling_page(&wrapper, scroll_parts), resume)
+                .with_search(search)
+                .with_layout_cycle(layout_cycle)
+                .with_item_navigation(item_navigation)
+                .with_initial_demand({
+                    let rows = rows.clone();
+                    Rc::new(move || rows.resume_initial_demand())
+                })
+                .with_catalog_refresh(Rc::new(move || reads.refresh()))
+                .with_rows(&rows)
+                .with_header(move || Some(owner_state.borrow().header()), apply_owner);
+        (mounted, showcase_view, page_reads)
     }
 }
 

@@ -166,8 +166,9 @@ popover.control-feedback-toast > contents {
   border-radius: 999px;
 }
 
-.operation-feedback {
-  min-width: 270px;
+/* The picked tracks' bar floats over a playlist page as the operation feedback does. */
+.operation-feedback,
+.playlist-edit-bar {
   padding: 8px;
   background: color-mix(in srgb, var(--window-bg-color) 92%, var(--card-bg-color) 8%);
   color: var(--window-fg-color);
@@ -176,6 +177,28 @@ popover.control-feedback-toast > contents {
   box-shadow:
     0 12px 30px rgba(0, 0, 0, 0.34),
     inset 0 1px color-mix(in srgb, white 12%, transparent);
+}
+
+/* The picked count where the bar has no room for its words: a filled badge. */
+button.playlist-edit-count {
+  min-width: 0;
+  min-height: 0;
+  padding: 4px 8px 4px 10px;
+  border-radius: 999px;
+  background: var(--accent-bg-color);
+  color: var(--accent-fg-color);
+  font-weight: bold;
+  font-feature-settings: "tnum";
+}
+button.playlist-edit-count:hover {
+  background: color-mix(in srgb, var(--accent-bg-color) 88%, var(--accent-fg-color));
+}
+button.playlist-edit-count:active {
+  background: color-mix(in srgb, var(--accent-bg-color) 76%, var(--accent-fg-color));
+}
+
+.operation-feedback {
+  min-width: 270px;
 }
 
 .operation-feedback:hover {
@@ -1171,6 +1194,19 @@ columnview > listview > row:hover .track-row-play,
 }
 
 .track-row-index-cell.track-row-playing:not(.track-row-paused) .track-row-play {
+  opacity: 0;
+}
+
+/* While a playlist edits, a press on a row picks it: the row keeps its number, or the playing
+   one its indicator, without play. */
+columnview.playlist-editing > listview > row .track-row-index-cell .track-row-index-number,
+columnview.playlist-editing .track-row-index-cell:hover playing-indicator,
+columnview.playlist-editing .track-row-index-cell.track-row-keyboard-focus playing-indicator {
+  opacity: 1;
+}
+columnview.playlist-editing > listview > row .track-row-index-cell .track-row-play,
+columnview.playlist-editing .track-row-index-cell.track-row-playing:not(.track-row-paused):hover .track-row-play,
+columnview.playlist-editing .track-row-index-cell.track-row-playing:not(.track-row-paused).track-row-keyboard-focus .track-row-play {
   opacity: 0;
 }
 
@@ -2829,6 +2865,51 @@ button.download-queue-pause image {
   color: rgba(255, 255, 255, 0.92);
 }
 
+/* Public, in the genres' row while a playlist page edits, keeps a genre chip's height. */
+box.detail-facts-boxed.detail-edit-chip {
+  min-height: 26px;
+  padding: 0 4px 0 12px;
+}
+
+.detail-edit-chip switch {
+  padding: 2px;
+}
+
+.detail-edit-chip switch > slider {
+  min-width: 16px;
+  min-height: 16px;
+}
+
+/* A playlist's name while its page edits it, on the band in the title's size. */
+/* The title's row grows a field behind the text while a playlist page edits its name; the text
+   stays in place, the field reaching past it into the gap. */
+.detail-title-field {
+  margin-left: -10px;
+  padding-left: 10px;
+  border-radius: 10px;
+  background-color: transparent;
+  transition: background-color 220ms ease-out;
+}
+
+.detail-title-field.editing {
+  background-color: rgba(255, 255, 255, 0.14);
+}
+
+.detail-title-field.editing:focus-within {
+  outline: 2px solid var(--accent-color);
+  outline-offset: -2px;
+}
+
+entry.detail-title-entry {
+  min-height: 0;
+  padding: 0;
+  outline: none;
+  box-shadow: none;
+  background: none;
+  color: rgba(255, 255, 255, 0.95);
+  caret-color: white;
+}
+
 /* The facts sit in a pill, divided by |: on the page a light tint of its text, on the band a dark
    one so they read on any cover. */
 .detail-summary-row.detail-facts-boxed {
@@ -2851,12 +2932,14 @@ button.download-queue-pause image {
 
 /* What opens something from the band takes a light fill: a genre, an artist's counts. */
 .detail-meta-on-band button.detail-genre-chip,
+.detail-meta-on-band menubutton.detail-genre-chip > button,
 .detail-meta-on-band .detail-pill {
   color: rgba(255, 255, 255, 0.92);
   background: rgba(255, 255, 255, 0.17);
 }
 
 .detail-meta-on-band button.detail-genre-chip:hover,
+.detail-meta-on-band menubutton.detail-genre-chip > button:hover,
 .detail-meta-on-band .detail-pill:hover {
   background: rgba(255, 255, 255, 0.26);
 }

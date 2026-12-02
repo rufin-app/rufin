@@ -301,7 +301,7 @@ function renderPlaylistSubmenu(menu, target, signal) {
       tr("New Playlist"),
       () => {
         closeMenus();
-        return openName(null, target);
+        return openName(target);
       },
       "rufin-list-add-symbolic",
       "menu-item",
@@ -491,7 +491,6 @@ async function openDetails(item) {
   dialog.querySelector(".details-body").scrollTop = 0;
 }
 
-let editingPlaylist = null;
 let transferPlaylist = null;
 
 async function openPlaylistTransfer(playlist = null) {
@@ -512,66 +511,27 @@ async function openPlaylistTransfer(playlist = null) {
 
 let newPlaylistUris = { uris: [] };
 let playlistSource = null;
-let playlistPublic = null;
 
-// Edits `playlist`, or makes a new one of `uris` (or a {page}), its name starting as `name`.
-async function openName(playlist = null, uris = [], name = "") {
-  editingPlaylist = playlist;
-  $("name-dialog").classList.toggle("playlist-edit", !!playlist);
-  $("playlist-apply").textContent = playlist ? tr("Apply") : tr("Save");
+// Makes a new playlist of `uris` (or a {page}), its name starting as `name`.
+async function openName(uris = [], name = "") {
   newPlaylistUris = Array.isArray(uris) ? { uris } : uris;
-  $("name-title").textContent = playlist
-    ? tr("Edit Playlist")
-    : tr("New Playlist");
-  $("playlist-name").value = playlist?.name || name;
-  $("playlist-owner").hidden = !!playlist;
-  $("playlist-file-options").hidden = !playlist;
+  $("playlist-name").value = name;
   $("playlist-public-row").hidden = true;
   $("playlist-public").checked = false;
-  playlistPublic = null;
-  if (playlist) {
-    try {
-      const visibility = await api(`/playlists/public?id=${playlist.id}`);
-      playlistPublic = visibility.public;
-      $("playlist-public-row").hidden = playlistPublic == null;
-      $("playlist-public").checked = playlistPublic === true;
-    } catch (error) {
-      notice(error.message);
-    }
-  }
-  if (playlist) await loadPlaylistFile();
-  if (!playlist) {
-    const configured = await api("/sources");
-    // A playlist made for a source that cannot own one is a Rufin playlist, with no choice.
-    playlistSource =
-      configured.sources.find(
-        (source) => source.id === state.source && source.owns_playlists,
-      ) || null;
-    $("playlist-owner").hidden = !playlistSource;
-    $("playlist-owner").setAttribute(
-      "aria-pressed",
-      String(!!playlistSource),
-    );
-    if (playlistSource) showPlaylistOwner();
-  }
+  const configured = await api("/sources");
+  // A playlist made for a source that cannot own one is a Rufin playlist, with no choice.
+  playlistSource =
+    configured.sources.find(
+      (source) => source.id === state.source && source.owns_playlists,
+    ) || null;
+  $("playlist-owner").hidden = !playlistSource;
+  $("playlist-owner").setAttribute(
+    "aria-pressed",
+    String(!!playlistSource),
+  );
+  if (playlistSource) showPlaylistOwner();
   $("name-dialog").showModal();
   $("playlist-name").focus();
-}
-
-async function loadPlaylistFile() {
-  const settings = await api(`/playlists/file?id=${editingPlaylist.id}`);
-  const link = settings.link;
-  $("playlist-file-options").hidden = !settings.can_link;
-  $("playlist-file-path").value = link?.path || "";
-  $("playlist-file-name").value = (link?.path || "").split(/[\\/]/).pop();
-  $("playlist-file-refresh").checked = link?.auto_refresh ?? true;
-  $("playlist-file-save").value = link?.auto_save == null ? "inherit" : link.auto_save ? "on" : "off";
-  $("playlist-file-mode").value = link?.path_mode || "automatic";
-  $("playlist-file-error").textContent = link?.error || "";
-  const sources = await api("/sources");
-  $("playlist-file-source").replaceChildren(new Option(tr("Rufin host"), ""), ...sources.sources.filter(source => ["local", "smb", "webdav"].includes(source.kind)).map(source => new Option(source.name, source.id)));
-  $("playlist-file-source").value = link?.source_id || "";
-  for (const button of document.querySelectorAll("[data-playlist-file]")) button.disabled = button.dataset.playlistFile !== "link" && !link;
 }
 
 function showPlaylistOwner() {
@@ -592,10 +552,6 @@ function showPlaylistOwner() {
         "This is owned by Rufin. It can include entries from all configured sources but it is not synced to remotes.",
       );
   owner.setAttribute("aria-label", owner.title);
-}
-
-function playlistEditInput() {
-  return { id: editingPlaylist.id, name: $("playlist-name").value.trim(), auto_refresh: $("playlist-file-refresh").checked, auto_save: $("playlist-file-save").value === "inherit" ? null : $("playlist-file-save").value === "on", path_mode: $("playlist-file-mode").value };
 }
 
 function init() {
@@ -625,25 +581,6 @@ function init() {
       await loadView();
     });
   });
-  for (const button of document.querySelectorAll("[data-playlist-file]")) {
-    button.addEventListener("click", () => run(async () => {
-      const action = button.dataset.playlistFile;
-      const force = button.dataset.force === "true";
-      if ((action === "delete" || force) && !confirm(button.textContent.trim())) return;
-      const edit = playlistEditInput();
-      if (!edit.name) return;
-      await api("/playlists/file", "PATCH", edit);
-      const input = { id: editingPlaylist.id, action, force, path: action === "rename" ? $("playlist-file-name").value : $("playlist-file-path").value, source: $("playlist-file-source").value || null };
-      try { await api("/playlists/file", "POST", input); }
-      catch (error) {
-        $("playlist-file-error").textContent = error.message;
-        const resolution = action === "save" ? tr("Replace file contents") : tr("Reload from file");
-        if (!error.conflict || !["save", "reload"].includes(action) || !confirm(`${error.message}\n${resolution}?`)) return;
-        await api("/playlists/file", "POST", { ...input, force: true });
-      }
-      await loadPlaylistFile();
-    }));
-  }
   $("track-menu").setAttribute("popover", "manual");
   $("playlist-owner").addEventListener("click", () => {
     const owner = $("playlist-owner");
@@ -690,30 +627,15 @@ function init() {
     run(async () => {
       const name = $("playlist-name").value.trim();
       if (!name) return;
-      const remoteEdit = editingPlaylist && $("playlist-file-options").hidden;
-      const changedName = editingPlaylist && name !== editingPlaylist.name;
-      const changedPublic = playlistPublic != null && playlistPublic !== $("playlist-public").checked;
-      if (remoteEdit && !changedName && !changedPublic) {
-        $("name-dialog").close();
-        return;
-      }
-      const result = await api(
-        editingPlaylist && !remoteEdit ? "/playlists/file" : "/playlists",
-        editingPlaylist ? "PATCH" : "POST",
-        editingPlaylist
-          ? remoteEdit
-            ? { id: editingPlaylist.id, name: changedName ? name : null, public: changedPublic ? $("playlist-public").checked : null }
-            : playlistEditInput()
-          : {
-              name,
-              ...newPlaylistUris,
-              source:
-                $("playlist-owner").getAttribute("aria-pressed") === "true"
-                  ? playlistSource.id
-                  : null,
-              public: $("playlist-public-row").hidden ? null : $("playlist-public").checked,
-            },
-      );
+      const result = await api("/playlists", "POST", {
+        name,
+        ...newPlaylistUris,
+        source:
+          $("playlist-owner").getAttribute("aria-pressed") === "true"
+            ? playlistSource.id
+            : null,
+        public: $("playlist-public-row").hidden ? null : $("playlist-public").checked,
+      });
       $("name-dialog").close();
       if (result.settings_error) notice(result.settings_error);
     });

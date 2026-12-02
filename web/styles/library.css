@@ -1154,6 +1154,36 @@ button.detail-genre-chip:hover {
   background: rgba(255, 255, 255, 0.26);
 }
 
+/* A playlist's header has three rows on its band: the name, the facts, and the genres on a row
+   of their own, which its edit mode gives to the linked file or Public. */
+.detail-showcase:is([data-kind="playlist"], [data-kind="smart-playlist"]) .detail-body {
+  grid-template-rows: 1fr auto auto auto;
+}
+.detail-showcase:is([data-kind="playlist"], [data-kind="smart-playlist"]) .detail-band {
+  grid-area: 1 / 1 / 4 / -1;
+}
+.detail-showcase:is([data-kind="playlist"], [data-kind="smart-playlist"]) .detail-actions {
+  grid-area: 4 / 2;
+  height: 36px;
+}
+.detail-meta.detail-genres {
+  grid-area: 3 / 2;
+}
+/* The row keeps a chip's height without genres, so the edit's chips take it as it is; outside
+   the edit a playlist without genres has no third row, as on GTK. */
+.detail-genres::before {
+  content: "";
+  flex: none;
+  height: 26px;
+}
+.detail-showcase:not(.editing) .detail-genres:not(:has(.detail-genre-chip)) {
+  display: none;
+}
+.detail-meta:has(+ .detail-genres .detail-genre-chip),
+.detail-showcase.editing .detail-meta:has(+ .detail-genres) {
+  padding-bottom: 0;
+}
+
 /* One row at every width: Play gives up its label when the row does not fit (library.js). */
 .detail-actions {
   grid-area: 3 / 2;
@@ -1445,4 +1475,606 @@ button.detail-genre-chip:hover {
 .column-row b + span {
   font-size: 12.5px;
   color: var(--muted);
+}
+
+/* A playlist page in edit mode, as GTK's. Nothing on the page moves as it starts or ends: the
+   name's entry fills in behind the title's text, the genres give their row to the linked file or
+   Public, the picture's buttons and the tracks' pick and handle columns come in, the buttons'
+   row gives way to the bar, which rises over the page's foot. */
+.detail-heading.naming {
+  position: relative;
+}
+.detail-heading.naming > .detail-title:not(.detail-name) {
+  visibility: hidden;
+}
+/* Over the title, its text where the title's is. */
+.detail-title.detail-name {
+  position: absolute;
+  inset: auto -12px -4px;
+  width: auto;
+  min-width: 0;
+  height: auto;
+  margin: 0;
+  padding: 2px 10px;
+  border: 2px solid transparent;
+  border-radius: 10px;
+  outline: none;
+  color: inherit;
+  background: transparent;
+  font-family: inherit;
+  font-weight: 800;
+  line-height: 1.1;
+  transition: background-color 220ms ease, border-color 220ms ease;
+}
+.editing .detail-title.detail-name {
+  background: rgba(255, 255, 255, 0.12);
+}
+.editing .detail-title.detail-name:focus-visible {
+  border-color: var(--blue);
+}
+.detail-genres,
+.detail-edit-row,
+.detail-cover-edit,
+.detail-showcase .detail-actions {
+  transition: opacity 220ms ease, translate 220ms ease, visibility 220ms, height 220ms ease, margin-top 220ms ease;
+}
+.editing .detail-genres {
+  opacity: 0;
+  visibility: hidden;
+}
+.detail-edit-row {
+  grid-area: 3 / 2;
+  opacity: 0;
+  visibility: hidden;
+}
+.editing .detail-edit-row {
+  opacity: 1;
+  visibility: visible;
+}
+/* The buttons' row folds away; where the cover reaches lower, nothing under it moves. */
+.detail-showcase.editing .detail-actions {
+  height: 0;
+  margin-top: 0;
+  opacity: 0;
+  translate: 0 -6px;
+  visibility: hidden;
+}
+.detail-cover-edit {
+  position: absolute;
+  inset: auto 0 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 56px;
+  border-radius: 0 0 var(--radius) var(--radius);
+  background: rgba(0, 0, 0, 0.35);
+  opacity: 0;
+  translate: 0 8px;
+  visibility: hidden;
+}
+.editing .detail-cover-edit {
+  opacity: 1;
+  translate: 0;
+  visibility: visible;
+}
+/* GTK's circular OSD buttons over a picture. */
+.detail-osd {
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  margin: 0;
+  padding: 0;
+  border-radius: 50%;
+  color: white;
+  background: rgba(0, 0, 0, 0.6);
+  cursor: pointer;
+}
+.detail-osd:hover {
+  background: rgba(0, 0, 0, 0.8);
+}
+.detail-osd:disabled {
+  opacity: 0.5;
+}
+.detail-osd .icon {
+  width: 16px;
+  height: 16px;
+}
+.detail-genre-chip.detail-file {
+  max-width: 100%;
+  gap: 8px;
+  padding: 0 8px 0 12px;
+  background: rgba(0, 0, 0, 0.35);
+  font-weight: 500;
+}
+.detail-file > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.detail-file > .icon:last-child {
+  width: 12px;
+  height: 12px;
+}
+.detail-file:hover {
+  background: rgba(0, 0, 0, 0.5);
+}
+.detail-genre-chip.detail-public {
+  margin: 0;
+  gap: 8px;
+  padding: 0 4px 0 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+/* A chip's height holds the switch. */
+.detail-public input[role="switch"] {
+  flex-basis: 32px;
+  width: 32px;
+  height: 18px;
+  padding: 2px;
+}
+.detail-public input[role="switch"]::before {
+  width: 14px;
+  height: 14px;
+}
+.detail-public input[role="switch"]:checked::before {
+  transform: translateX(14px);
+}
+
+/* The order a playlist is edited in stands for the sort, and Select All beside it. */
+.toolbar-note {
+  padding: 0 12px;
+  color: var(--muted);
+  font-weight: 600;
+}
+.tracks-editing :is(#sort, #descending) {
+  display: none;
+}
+
+/* Its tracks: a pick circle before each, a handle after it, both columns widening in; a click
+   picks, the handle drags. Their own buttons give way in their place, and their links pick. */
+.track-list th:is(.pick, .handle) {
+  width: 0;
+  padding: 0;
+  transition: width 220ms ease;
+}
+.tracks-editing .track-list th.pick {
+  width: 40px;
+}
+.tracks-editing .track-list th.handle {
+  width: 44px;
+}
+.track-list td:is(.pick, .handle) {
+  padding: 0;
+  text-align: center;
+  opacity: 0;
+  transition: opacity 220ms ease;
+}
+.tracks-editing .track-list td:is(.pick, .handle) {
+  opacity: 1;
+}
+/* The tracks' own buttons narrow away as the edit's columns widen in. */
+.track-list th.actions {
+  transition: width 220ms ease, padding 220ms ease;
+}
+.tracks-editing .track-list th.actions {
+  width: 0;
+  padding: 0;
+}
+.track-list td.actions > form {
+  transition: opacity 220ms ease, visibility 220ms;
+}
+.tracks-editing .track-list td.actions > form {
+  opacity: 0;
+  visibility: hidden;
+}
+.tracks-editing .track-list :is(.metadata-link, td.favorite button) {
+  pointer-events: none;
+}
+.pick-circle {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  margin: 0 auto;
+  box-sizing: border-box;
+  border: 2px solid color-mix(in srgb, var(--text) 40%, transparent);
+  border-radius: 50%;
+  color: white;
+}
+.pick-circle .icon {
+  width: 14px;
+  height: 14px;
+  visibility: hidden;
+}
+.selected .pick-circle {
+  border: 0;
+  background: var(--blue);
+}
+.selected .pick-circle .icon {
+  visibility: visible;
+}
+.track-list td.handle {
+  color: var(--muted);
+  cursor: grab;
+  touch-action: none;
+}
+.track-list td.handle .icon {
+  width: 16px;
+  height: 16px;
+  vertical-align: middle;
+}
+/* Rows move only in the playlist's whole order: a filtered list keeps its handles away. */
+.edit-filtered .track-list td.handle .icon {
+  visibility: hidden;
+}
+.track-list tr.carried td {
+  opacity: 0.35;
+}
+#content.placing tbody tr {
+  cursor: copy;
+}
+/* Where a drag or Move to… puts the picked tracks. */
+#edit-line {
+  position: fixed;
+  z-index: 20;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--blue);
+  box-shadow: 0 0 0 1px var(--bg);
+  pointer-events: none;
+}
+.edit-stack {
+  position: fixed;
+  z-index: 21;
+  width: min(360px, calc(100vw - 48px));
+  height: 48px;
+  pointer-events: none;
+}
+.edit-stack-layer,
+.edit-stack-card {
+  position: absolute;
+  inset: 0;
+  border-radius: 10px;
+  /* The surface's wash on the window's color, so no row shows through; deeper layers darker. */
+  background:
+    linear-gradient(rgb(0 0 0 / calc(var(--layer, 0) * 6%)), rgb(0 0 0 / calc(var(--layer, 0) * 6%))),
+    linear-gradient(var(--surface), var(--surface)),
+    var(--sidebar);
+  box-shadow: 0 2px 6px rgb(0 0 0 / 25%);
+}
+.edit-stack-layer {
+  translate: calc(var(--layer) * 6px) calc(var(--layer) * 6px);
+}
+.edit-stack-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 14px;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 40%);
+}
+.edit-stack-card > .icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--muted);
+}
+.edit-stack-text {
+  display: grid;
+  min-width: 0;
+}
+.edit-stack-text > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.edit-stack-text small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.edit-stack-count {
+  position: absolute;
+  top: -10px;
+  right: -12px;
+  display: grid;
+  place-items: center;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 6px;
+  border-radius: 12px;
+  color: white;
+  background: var(--blue);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+/* The edit's bar floats over the page's foot, which keeps room for it under the last track. */
+.tracks-editing #content {
+  padding-bottom: 80px;
+}
+.edit-bar {
+  position: fixed;
+  z-index: 15;
+  translate: -50% 16px;
+  /* As wide as the page (set as it shows), so it never changes width; always one line. */
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  box-sizing: border-box;
+  padding: 6px;
+  border-radius: 14px;
+  background: var(--popover, var(--sidebar));
+  box-shadow: 0 0 0 1px var(--line), 0 8px 24px rgb(0 0 0 / 22%);
+  white-space: nowrap;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 220ms ease, translate 220ms ease, visibility 220ms, width 200ms cubic-bezier(0.33, 1, 0.68, 1);
+}
+/* While it grows from the pill, the picks wait; then they fade in. */
+.edit-bar.growing :is(#edit-picked, #edit-clear, #edit-picks) {
+  display: none;
+}
+.edit-bar.wide :is(#edit-picked, #edit-clear, #edit-picks) {
+  animation: edit-picks-in 150ms ease;
+}
+@keyframes edit-picks-in {
+  from { opacity: 0; }
+}
+/* Beside Clear only while the whole bar fits; the pill keeps it at every width. */
+.edit-bar.wide.icons #edit-select-all {
+  display: none;
+}
+.edit-bar.shown {
+  translate: -50% 0;
+  opacity: 1;
+  visibility: visible;
+}
+.edit-bar.placing :is(#edit-clear, #edit-remove, #edit-menu) {
+  display: none;
+}
+/* Its figures keep their width, so Clear stays where it is as the count changes. */
+#edit-picked {
+  font-variant-numeric: tabular-nums;
+}
+.edit-bar.placing #edit-picked {
+  color: var(--accent);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#edit-place[aria-pressed="true"] {
+  background: var(--active, color-mix(in srgb, currentColor 22%, transparent));
+}
+/* What the bar says at its start, what it does at its end, room between. */
+.edit-middle {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 6px;
+  min-width: 0;
+  padding: 0 6px;
+}
+.edit-picks {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.edit-picks > .edit-moves {
+  margin-inline-start: auto;
+}
+.edit-bar button {
+  flex: none;
+  height: 34px;
+}
+.edit-bar .edit-flat {
+  background: transparent;
+}
+#edit-clear > :is(b, .icon) {
+  display: none;
+}
+#edit-cancel > .icon,
+#edit-place > .icon,
+#edit-done > .icon {
+  display: none;
+}
+.edit-moves {
+  display: flex;
+  gap: 2px;
+}
+.edit-moves button,
+#edit-menu {
+  width: 36px;
+  padding: 0;
+}
+.edit-moves button {
+  border-radius: 0;
+}
+.edit-moves button:first-child {
+  border-radius: 7px 0 0 7px;
+}
+.edit-moves button:last-child {
+  border-radius: 0 7px 7px 0;
+}
+.edit-bar .icon {
+  width: 16px;
+  height: 16px;
+}
+#edit-remove {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--destructive, #e01b24);
+}
+
+/* Where the line does not fit, the bar gives up room in steps, each only where the one before
+   does not fit: Cancel, Move to…, Remove and Save keep to their icons (icons); the count with
+   a cross is Clear (badge); Up and Down stand for the four moves (two-moves). */
+.edit-bar.icons {
+  gap: 2px;
+  padding: 6px 4px;
+}
+.edit-bar.icons :is(.edit-middle, .edit-picks) {
+  gap: 2px;
+  padding: 0 2px;
+}
+.edit-bar.icons :is(#edit-cancel, #edit-place, #edit-remove, #edit-done) > span:not(.icon),
+.edit-bar.badge #edit-clear > span {
+  display: none;
+}
+.edit-bar.icons :is(#edit-cancel, #edit-place, #edit-done) > .icon {
+  display: inline-block;
+}
+.edit-bar.icons :is(.edit-moves button, #edit-cancel, #edit-place, #edit-remove, #edit-menu) {
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 34px;
+  padding: 0;
+}
+.edit-bar.icons :is(#edit-cancel, #edit-place, #edit-remove, #edit-menu) {
+  border-radius: 7px;
+}
+/* Up and Down show, or while Move to… waits, Top and Bottom. */
+#edit-bar.two-moves:not(.placing) .edit-moves :is([data-move="start"], [data-move="end"]),
+#edit-bar.two-moves.placing .edit-moves :is([data-move="up"], [data-move="down"]) {
+  display: none;
+}
+.edit-bar.two-moves:not(.placing) .edit-moves [data-move="up"],
+.edit-bar.two-moves.placing .edit-moves [data-move="start"] {
+  border-radius: 7px 0 0 7px;
+}
+.edit-bar.two-moves:not(.placing) .edit-moves [data-move="down"],
+.edit-bar.two-moves.placing .edit-moves [data-move="end"] {
+  border-radius: 0 7px 7px 0;
+}
+.edit-bar.icons > strong,
+.edit-bar.icons #edit-picked {
+  margin: 0 2px;
+}
+.edit-bar.badge:not(.placing) #edit-clear:not([hidden]) {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  margin: 0 2px;
+  padding: 0 8px 0 10px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-foreground, white);
+  font-variant-numeric: tabular-nums;
+}
+.edit-bar.badge #edit-clear:hover {
+  background: color-mix(in srgb, var(--accent) 88%, var(--accent-foreground, white));
+}
+.edit-bar.badge #edit-clear > :is(b, .icon) {
+  display: inline-block;
+}
+.edit-bar.badge #edit-clear > .icon {
+  width: 12px;
+  height: 12px;
+}
+.edit-bar.icons #edit-done {
+  width: 34px;
+  padding: 0;
+}
+
+.reduce-motion :is(.detail-title.detail-name, .detail-genres, .detail-edit-row, .detail-cover-edit, .detail-showcase .detail-actions, .track-list th:is(.pick, .handle, .actions), .track-list td:is(.pick, .handle), .track-list td.actions > form, .edit-bar) {
+  transition: none;
+}
+.reduce-motion .edit-bar :is(#edit-picked, #edit-clear, #edit-picks) {
+  animation: none;
+}
+
+/* The linked file's options, from the pill. */
+#playlist-file {
+  position: fixed;
+  margin: 0;
+  padding: 12px;
+  width: min(400px, calc(100vw - 24px));
+  max-height: calc(100dvh - 16px);
+  overflow-y: auto;
+  box-sizing: border-box;
+  color: var(--text);
+  background: var(--popover, var(--sidebar));
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: 0 8px 30px #0004;
+}
+#playlist-file:popover-open {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+#playlist-file .pref-group {
+  margin: 0;
+}
+.playlist-link {
+  flex-wrap: wrap;
+}
+.playlist-link > .pref-label small {
+  overflow-wrap: anywhere;
+}
+.playlist-link-fields {
+  display: grid;
+  gap: 8px;
+  width: 100%;
+}
+.playlist-link-fields select {
+  max-width: none;
+  border-color: var(--line);
+  background-color: var(--surface);
+  text-align: start;
+}
+.playlist-link-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  width: 100%;
+}
+#playlist-file button {
+  white-space: normal;
+}
+.playlist-filename-field {
+  display: flex;
+  flex: 1 1 60%;
+  gap: 8px;
+  min-width: 0;
+}
+.playlist-filename-field input {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+}
+.playlist-file-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+#playlist-file .destructive {
+  color: var(--destructive, #e01b24);
+}
+#playlist-file-error {
+  margin: 0;
+}
+#playlist-file-error:empty {
+  display: none;
+}
+
+@container (max-width: 559px) {
+  .detail-cover-edit {
+    height: 44px;
+    gap: 6px;
+  }
+  .detail-osd {
+    width: 32px;
+    height: 32px;
+  }
+}
+
+@media (max-width: 640px) {
+  .tracks-editing .track-list th.handle {
+    width: 48px;
+  }
 }

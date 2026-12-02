@@ -200,6 +200,8 @@ pub struct MountedRoute {
     /// The committed changes the header shows.
     header_changes: rufin_core::shown::ShownChanges,
     pub home_page_apply: Option<MountedHomePageApply>,
+    /// Edits what the page shows: a saved playlist's page.
+    pub edit: Option<MountedRouteCommand>,
 }
 
 impl MountedRoute {
@@ -220,6 +222,7 @@ impl MountedRoute {
             header: None,
             header_changes: Default::default(),
             home_page_apply: None,
+            edit: None,
         }
     }
 
@@ -307,6 +310,11 @@ impl MountedRoute {
         show: MountedHeader,
     ) -> Self {
         self.header = Some((Rc::new(current), show));
+        self
+    }
+
+    pub fn with_edit(mut self, edit: MountedRouteCommand) -> Self {
+        self.edit = Some(edit);
         self
     }
 

@@ -7,6 +7,7 @@ use async_channel::Receiver;
 use futures_util::{StreamExt, TryStreamExt};
 use library::{Catalog, PlaylistEntryKey, PlaylistKey, ReadCancellation, SourceKey};
 use sources::{Source, SourceConfiguration, SourceError, SourceId};
+use std::collections::HashSet;
 use std::{
     future::Future,
     path::PathBuf,
@@ -1062,11 +1063,19 @@ pub async fn add_playlist_tracks(
         .map_err(SourceError::Other)
 }
 
+/// Tracks a removal took out of a playlist in a row, and the entry that stayed before them:
+/// what Undo puts back where it was.
+#[derive(Clone, Debug)]
+pub struct RemovedRun {
+    pub after: Option<PlaylistEntryKey>,
+    pub tracks: Vec<library::TrackKey>,
+}
+
 pub fn remove_playlist_entries(
     owner: &SourceOwner,
     playlist: PlaylistKey,
     selection: library::MemberSelection,
-) -> Receiver<Result<Vec<library::TrackKey>, String>> {
+) -> Receiver<Result<Vec<RemovedRun>, String>> {
     crate::playlist_files::run(owner, move |owner| async move {
         let _edit = owner.edit_playlist(playlist).await;
         let (target, id) = playlist_source(&owner, playlist, Some(true)).await?;
@@ -1085,10 +1094,25 @@ pub fn remove_playlist_entries(
         if entries.is_empty() {
             return Ok(Vec::new());
         }
-        let songs = entries
-            .iter()
-            .map(|entry| entry.track_key)
-            .collect::<Vec<_>>();
+        // Each run of removed entries, with the entry that stays before it.
+        let order = catalog.playlist_entry_order(playlist);
+        let mut runs: Vec<RemovedRun> = Vec::new();
+        let mut last = None;
+        for entry in &entries {
+            match runs.last_mut() {
+                Some(run) if last.is_some_and(|last: usize| last + 1 == entry.position) => {
+                    run.tracks.push(entry.track_key);
+                }
+                _ => runs.push(RemovedRun {
+                    after: entry
+                        .position
+                        .checked_sub(1)
+                        .and_then(|before| order.get(before).copied()),
+                    tracks: vec![entry.track_key],
+                }),
+            }
+            last = Some(entry.position);
+        }
         match target {
             PlaylistOwner::Local => {
                 let keys = entries
@@ -1105,8 +1129,12 @@ pub fn remove_playlist_entries(
                 }
             }
             PlaylistOwner::Server(source, _) => {
+                let tracks = catalog
+                    .playlist_track_ids_from(playlist, 0)
+                    .await
+                    .map_err(string_error)?;
                 source
-                    .remove_playlist_entries(&id, &entries)
+                    .remove_playlist_entries(&id, &entries, &tracks)
                     .await
                     .map_err(string_error)?;
                 catalog
@@ -1123,8 +1151,45 @@ pub fn remove_playlist_entries(
                     .map_err(string_error)?;
             }
         }
-        Ok(songs)
+        Ok(runs)
     })
+}
+
+/// Puts the tracks a removal took out back where they were: each run is added, then moved after
+/// the entry that stayed before it.
+pub async fn restore_playlist_entries(
+    owner: &SourceOwner,
+    playlist: PlaylistKey,
+    runs: Vec<RemovedRun>,
+) -> Result<(), String> {
+    for run in runs {
+        let count = run.tracks.len();
+        let songs = library::MemberSelection::Keys {
+            source: None,
+            keys: run.tracks.into(),
+        };
+        let added = add_playlist_tracks(owner, playlist, Arc::new(songs), false)
+            .await
+            .map_err(string_error)?;
+        if added != count {
+            return Err("Playlist entry is no longer current".into());
+        }
+        let order = owner.shared.catalog.playlist_entry_order(playlist);
+        let entries = order[order.len().saturating_sub(count)..].to_vec();
+        let to = run
+            .after
+            .map_or(library::PlaylistMove::Start, library::PlaylistMove::After);
+        move_playlist_entries(
+            owner,
+            playlist,
+            library::MemberSelection::Entries(entries.into()),
+            to,
+        )
+        .recv()
+        .await
+        .map_err(string_error)??;
+    }
+    Ok(())
 }
 
 /// Whether Remove unavailable tracks applies: a writable Rufin playlist that holds a track its
@@ -1191,52 +1256,176 @@ pub fn remove_unavailable_tracks(
     receiver
 }
 
-pub fn move_playlist_entry(
+/// Moves the entries `selection` names in `playlist` to `to`, together and in the order they
+/// had, on the playlist's owner. Answers whether the order changed.
+pub fn move_playlist_entries(
     owner: &SourceOwner,
     playlist: PlaylistKey,
-    entry: PlaylistEntryKey,
-    position: usize,
+    selection: library::MemberSelection,
+    to: library::PlaylistMove,
 ) -> Receiver<Result<bool, String>> {
     playlist_change(
-        &owner,
+        owner,
         playlist,
         true,
         move |target, id, catalog| async move {
-            match target {
-                PlaylistOwner::Local => catalog
-                    .move_playlist_entry(playlist, entry, position)
-                    .await
-                    .map_err(SourceError::from),
-                PlaylistOwner::Server(source, _) => {
-                    let entry = catalog
-                        .playlist_edit_entries(
-                            playlist,
-                            &library::MemberSelection::Entries(vec![entry].into()),
-                            &ReadCancellation::new(),
-                        )
-                        .await?
-                        .pop()
-                        .ok_or(SourceError::NotFound)?;
-                    if entry.position == position {
-                        return Ok(false);
-                    }
-                    source
-                        .move_playlist_entry(&catalog, playlist, &id, &entry, position)
-                        .await?;
-                    catalog
-                        .edit_source_playlist(
-                            playlist,
-                            library::SourceEntryEdit::Move {
-                                entry: entry.playlist_entry_key,
-                                position,
-                            },
-                        )
-                        .await?;
-                    Ok(true)
-                }
+            let picked = picked_entries(&catalog, playlist, &selection).await?;
+            if picked.is_empty() {
+                return Ok(false);
             }
+            let current = catalog
+                .playlist_entry_order(playlist)
+                .into_iter()
+                .map(|entry| entry.raw())
+                .collect::<Vec<_>>();
+            let picked = picked.iter().map(|entry| entry.raw()).collect();
+            let order = library::moved_order(&current, &picked, to)
+                .into_iter()
+                .map(PlaylistEntryKey::from_raw)
+                .collect();
+            reorder_on(target, &id, &catalog, playlist, order).await
         },
     )
+}
+
+/// The entry keys `selection` names in `playlist`.
+async fn picked_entries(
+    catalog: &Catalog,
+    playlist: PlaylistKey,
+    selection: &library::MemberSelection,
+) -> Result<Vec<PlaylistEntryKey>, SourceError> {
+    Ok(catalog
+        .playlist_edit_entries(playlist, selection, &ReadCancellation::new())
+        .await?
+        .into_iter()
+        .map(|entry| entry.playlist_entry_key)
+        .collect())
+}
+
+/// Puts the playlist in `order` on its owner: a Rufin playlist in one Store write, a server's
+/// by the fewest moves its API allows.
+async fn reorder_on(
+    target: PlaylistOwner,
+    id: &str,
+    catalog: &Catalog,
+    playlist: PlaylistKey,
+    order: Vec<PlaylistEntryKey>,
+) -> Result<bool, SourceError> {
+    match target {
+        PlaylistOwner::Local => catalog
+            .reorder_playlist(playlist, &order)
+            .await
+            .map_err(SourceError::from),
+        PlaylistOwner::Server(source, _) => {
+            let plan = catalog.playlist_reorder_plan(playlist, &order).await?;
+            if plan.moves.is_empty() {
+                return Ok(false);
+            }
+            source.move_playlist_entries(id, &plan).await?;
+            catalog
+                .edit_source_playlist(playlist, library::SourceEntryEdit::Order { order })
+                .await?;
+            Ok(true)
+        }
+    }
+}
+
+/// Opens an editor's draft of the playlist's order: until it is saved or closed, the
+/// playlist's page lists the draft, and moves and removals change only the draft.
+pub fn open_playlist_draft(owner: &SourceOwner, playlist: PlaylistKey) {
+    owner.shared.catalog.open_playlist_draft(playlist);
+    owner.notice(crate::source::feed::Notice::Playlist(playlist));
+}
+
+/// Lets go of the playlist's draft, and what it changed.
+pub fn close_playlist_draft(owner: &SourceOwner, playlist: PlaylistKey) {
+    owner.shared.catalog.close_playlist_draft(playlist);
+    owner.notice(crate::source::feed::Notice::Playlist(playlist));
+}
+
+/// Whether the playlist's draft moved or removed anything.
+pub fn playlist_draft_changed(owner: &SourceOwner, playlist: PlaylistKey) -> bool {
+    owner.shared.catalog.playlist_draft_changed(playlist)
+}
+
+/// Moves the entries `selection` names to `to` in the playlist's draft. Answers whether the
+/// draft changed.
+pub async fn move_in_playlist_draft(
+    owner: &SourceOwner,
+    playlist: PlaylistKey,
+    selection: library::MemberSelection,
+    to: library::PlaylistMove,
+) -> Result<bool, String> {
+    let catalog = &owner.shared.catalog;
+    let picked = picked_entries(catalog, playlist, &selection)
+        .await
+        .map_err(string_error)?;
+    let changed = catalog.move_in_playlist_draft(playlist, &picked, to);
+    if changed {
+        owner.notice(crate::source::feed::Notice::Playlist(playlist));
+    }
+    Ok(changed)
+}
+
+/// Takes the entries `selection` names out of the playlist's draft. Answers how many it took.
+pub async fn remove_from_playlist_draft(
+    owner: &SourceOwner,
+    playlist: PlaylistKey,
+    selection: library::MemberSelection,
+) -> Result<usize, String> {
+    let catalog = &owner.shared.catalog;
+    let picked = picked_entries(catalog, playlist, &selection)
+        .await
+        .map_err(string_error)?;
+    let count = picked.len();
+    if catalog.remove_from_playlist_draft(playlist, &picked) {
+        owner.notice(crate::source::feed::Notice::Playlist(playlist));
+        Ok(count)
+    } else {
+        Ok(0)
+    }
+}
+
+/// Saves the playlist's draft on its owner, removals first and then the order, and closes it.
+/// An unchanged draft only closes.
+pub async fn save_playlist_draft(owner: &SourceOwner, playlist: PlaylistKey) -> Result<(), String> {
+    let catalog = Arc::clone(&owner.shared.catalog);
+    let Some(draft) = catalog.playlist_draft(playlist) else {
+        return Ok(());
+    };
+    if !catalog.playlist_draft_changed(playlist) {
+        close_playlist_draft(owner, playlist);
+        return Ok(());
+    }
+    let kept = draft.iter().copied().collect::<HashSet<_>>();
+    let removed = catalog
+        .playlist_entry_order(playlist)
+        .into_iter()
+        .filter(|entry| !kept.contains(entry))
+        .collect::<Vec<_>>();
+    if !removed.is_empty() {
+        remove_playlist_entries(
+            owner,
+            playlist,
+            library::MemberSelection::Entries(removed.into()),
+        )
+        .recv()
+        .await
+        .map_err(string_error)??;
+    }
+    playlist_change(
+        owner,
+        playlist,
+        true,
+        move |target, id, catalog| async move {
+            reorder_on(target, &id, &catalog, playlist, draft).await
+        },
+    )
+    .recv()
+    .await
+    .map_err(string_error)??;
+    close_playlist_draft(owner, playlist);
+    Ok(())
 }
 
 enum PlaylistOwner {

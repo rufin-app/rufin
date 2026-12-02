@@ -556,8 +556,7 @@ impl AndroidPlayer {
             .spawn(async move {
                 let image = match artwork.load(request).finish().await {
                     rufin_core::artwork::ArtworkOutcome::Ready(image) => image,
-                    rufin_core::artwork::ArtworkOutcome::Missing
-                    | rufin_core::artwork::ArtworkOutcome::Invalidated => {
+                    rufin_core::artwork::ArtworkOutcome::Missing => {
                         return Ok(None);
                     }
                     rufin_core::artwork::ArtworkOutcome::Failed(message) => {
@@ -587,8 +586,7 @@ impl AndroidPlayer {
             .spawn(async move {
                 let image = match artwork.load(request).finish().await {
                     rufin_core::artwork::ArtworkOutcome::Ready(image) => image,
-                    rufin_core::artwork::ArtworkOutcome::Missing
-                    | rufin_core::artwork::ArtworkOutcome::Invalidated => {
+                    rufin_core::artwork::ArtworkOutcome::Missing => {
                         return Ok(None);
                     }
                     rufin_core::artwork::ArtworkOutcome::Failed(message) => {

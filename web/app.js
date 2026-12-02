@@ -15,6 +15,7 @@ import { init as preferences } from "./preferences.js";
 import { init as metadata } from "./metadata.js";
 import { init as smartPlaylists } from "./smart-playlists.js";
 import { init as radio } from "./radio.js";
+import { init as playlistEdit } from "./playlist-edit.js";
 import { init as command } from "./command.js";
 
 ui();
@@ -34,4 +35,5 @@ preferences();
 metadata();
 smartPlaylists();
 radio();
+playlistEdit();
 command();

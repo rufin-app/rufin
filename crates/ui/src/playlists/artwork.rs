@@ -31,7 +31,7 @@ impl Shell {
     pub(crate) fn edit_row_artwork(self: &Rc<Self>, row: Row) {
         match row {
             Row::Playlist(PlaylistListRow::Playlist(playlist)) => {
-                self.edit_playlist_dialog(playlist.playlist_key, playlist.name)
+                self.edit_playlist(playlist.playlist_key)
             }
             Row::Playlist(PlaylistListRow::SmartPlaylist(playlist)) => {
                 self.edit_smart_playlist_dialog(playlist)

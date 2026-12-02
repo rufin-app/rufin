@@ -697,7 +697,7 @@ async fn playlist_edits_preserve_uri_occurrences_order_and_duplicates() {
     assert!(
         fixture
             .catalog
-            .move_playlist_entry(playlist, added[4], 0)
+            .reorder_playlist(playlist, &[added[4]])
             .await
             .expect("move entry")
     );

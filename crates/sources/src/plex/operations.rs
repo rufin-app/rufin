@@ -143,38 +143,14 @@ impl PlexSource {
         }
         Ok(())
     }
+    /// Moves the playlist item `occurrence` right after the item `after`, or to the start.
     pub async fn move_playlist_entry(
         &self,
         playlist: &str,
         occurrence: &str,
-        previous_position: usize,
-        position: usize,
+        after: Option<&str>,
     ) -> SourceResult<()> {
-        if previous_position == position {
-            return Ok(());
-        }
-        let previous = if position == 0 {
-            "0".into()
-        } else {
-            let offset = if previous_position < position {
-                position
-            } else {
-                position - 1
-            };
-            let page = self
-                .get(
-                    &format!("/playlists/{}/items", raw_item_id(playlist)),
-                    &[
-                        ("X-Plex-Container-Start", offset.to_string()),
-                        ("X-Plex-Container-Size", "1".into()),
-                    ],
-                )
-                .await?;
-            items(&page["MediaContainer"]["Metadata"])
-                .first()
-                .and_then(|entry| id(&entry["playlistItemID"]))
-                .ok_or(SourceError::NotFound)?
-        };
+        let after = after.map_or_else(|| "0".to_owned(), |after| raw_item_id(after).to_string());
         self.unit(
             Method::PUT,
             &format!(
@@ -182,7 +158,7 @@ impl PlexSource {
                 raw_item_id(playlist),
                 raw_item_id(occurrence)
             ),
-            &[("after", previous)],
+            &[("after", after)],
         )
         .await
     }
@@ -469,16 +445,6 @@ mod tests {
             .expect(1)
             .mount(&server)
             .await;
-        Mock::given(method("GET"))
-            .and(path("/playlists/mix/items"))
-            .and(query_param("X-Plex-Container-Start", "7"))
-            .and(query_param("X-Plex-Container-Size", "1"))
-            .respond_with(ResponseTemplate::new(200).set_body_json(
-                serde_json::json!({"MediaContainer":{"Metadata":[{"playlistItemID":"preceding"}]}}),
-            ))
-            .expect(1)
-            .mount(&server)
-            .await;
         Mock::given(method("PUT"))
             .and(path("/playlists/mix/items/occurrence-three/move"))
             .and(query_param("after", "preceding"))
@@ -498,7 +464,7 @@ mod tests {
             .await
             .unwrap();
         source
-            .move_playlist_entry(&playlist, "occurrence-three", 2, 7)
+            .move_playlist_entry(&playlist, "occurrence-three", Some("preceding"))
             .await
             .unwrap();
     }

@@ -29,6 +29,19 @@ pub(super) fn routes() -> Router<ProductHandles> {
             post(remove_unavailable),
         )
         .route("/api/playlists/public", get(public))
+        .route("/api/playlists/entries/restore", post(restore_entries))
+        .route(
+            "/api/playlists/draft",
+            get(draft_changed)
+                .post(open_draft)
+                .patch(change_draft)
+                .put(save_draft)
+                .delete(discard_draft),
+        )
+        .route(
+            "/api/playlists/picture",
+            get(picture).post(regenerate_picture),
+        )
         .route("/api/playlists/destinations", get(destinations))
         .route(
             "/api/playlist-folders",
@@ -241,6 +254,61 @@ async fn public(
     ))
     .await?;
     Ok(json_response(StatusCode::OK, json!({"public": public})))
+}
+
+/// The pictures Edit shows for a playlist: `chosen`, the one a person chose for it, and
+/// `automatic`, the one it has without, each as a station lists its picture, or null; and
+/// whether its picture can change.
+async fn picture(
+    State(products): State<ProductHandles>,
+    Query(parameters): Query<HashMap<String, String>>,
+) -> Result<Response<Body>, Error> {
+    let editing = completion(rufin_core::playlists::playlist_artwork_editing(
+        &products.source,
+        key(&parameters, "id")?,
+    ))
+    .await?;
+    let shown = |binding: Option<&Vec<u8>>| {
+        binding.map(|binding| {
+            json!({
+                "picture":media::picture(binding),
+                "artwork_previews":artwork_previews(&products, [binding]),
+            })
+        })
+    };
+    Ok(json_response(
+        StatusCode::OK,
+        json!({"chosen":shown(editing.binding.as_ref()),"automatic":shown(editing.automatic_binding.as_ref()),"writable":editing.writable}),
+    ))
+}
+
+/// A picture made anew from the playlist's tracks, as the image; nothing when it has none to
+/// make it from.
+async fn regenerate_picture(
+    State(products): State<ProductHandles>,
+    Query(parameters): Query<HashMap<String, String>>,
+) -> Result<Response<Body>, Error> {
+    let image = completion(rufin_core::playlists::regenerate_playlist_artwork(
+        &products.source,
+        key(&parameters, "id")?,
+    ))
+    .await?;
+    let Some(image) = image else {
+        return Ok(Response::builder()
+            .status(StatusCode::NO_CONTENT)
+            .body(Body::empty())
+            .expect("empty response"));
+    };
+    Ok(Response::builder()
+        .header(
+            "content-type",
+            image
+                .content_type
+                .as_deref()
+                .unwrap_or("application/octet-stream"),
+        )
+        .body(Body::from(image.bytes.clone()))
+        .expect("image headers"))
 }
 
 async fn file_settings(
@@ -460,14 +528,19 @@ pub(super) async fn rename(
         id: PlaylistKey,
         name: Option<String>,
         public: Option<bool>,
+        picture: Option<media::PictureEdit>,
     }
     let input: Input = body(request).await?;
+    let picture = match input.picture {
+        Some(picture) => Some(picture.change(products).await?),
+        None => None,
+    };
     let changed = rufin_core::playlists::update_playlist(
         &products.source,
         input.id,
         input.name,
         input.public,
-        None,
+        picture,
     )
     .await
     .map_err(bad_request)?;
@@ -536,16 +609,136 @@ pub(super) async fn remove_entries(
         None => Some(library::MemberSelection::Entries(input.entries.into())),
     };
     let selection = selection.ok_or_else(|| bad_request("Nothing to remove here"))?;
-    let changed = completion(rufin_core::playlists::remove_playlist_entries(
+    let removed = completion(rufin_core::playlists::remove_playlist_entries(
         &products.source,
         input.id,
         selection,
     ))
     .await?;
+    let count = removed.iter().map(|run| run.tracks.len() as u64).sum();
+    let removed = removed
+        .into_iter()
+        .map(|run| json!({"after":run.after,"tracks":run.tracks}))
+        .collect::<Vec<_>>();
     Ok(json_response(
         StatusCode::OK,
-        json!({"changed":!changed.is_empty()}),
+        json!({"changed":count > 0,"removed":removed,"text":localization::track_count_text(count)}),
     ))
+}
+
+/// Undo of a removal: puts the runs DELETE answered back where they were.
+pub(super) async fn restore_entries(
+    State(products): State<ProductHandles>,
+    request: Request<Body>,
+) -> Result<Response<Body>, Error> {
+    #[derive(Deserialize)]
+    struct Run {
+        after: Option<PlaylistEntryKey>,
+        tracks: Vec<library::TrackKey>,
+    }
+    #[derive(Deserialize)]
+    struct Input {
+        id: PlaylistKey,
+        removed: Vec<Run>,
+    }
+    let input: Input = body(request).await?;
+    let runs = input
+        .removed
+        .into_iter()
+        .map(|run| rufin_core::playlists::RemovedRun {
+            after: run.after,
+            tracks: run.tracks,
+        })
+        .collect();
+    rufin_core::playlists::restore_playlist_entries(&products.source, input.id, runs)
+        .await
+        .map_err(bad_request)?;
+    Ok(json_response(StatusCode::OK, json!({"restored":true})))
+}
+
+/// A playlist editor's draft: POST opens it, PATCH moves or removes entries in it, PUT saves
+/// it on the playlist's owner and DELETE lets it go; GET answers whether it changed anything.
+#[derive(Deserialize)]
+struct DraftInput {
+    id: PlaylistKey,
+}
+
+async fn open_draft(
+    State(products): State<ProductHandles>,
+    request: Request<Body>,
+) -> Result<Response<Body>, Error> {
+    let input: DraftInput = body(request).await?;
+    rufin_core::playlists::open_playlist_draft(&products.source, input.id);
+    Ok(json_response(StatusCode::OK, json!({})))
+}
+
+async fn discard_draft(
+    State(products): State<ProductHandles>,
+    request: Request<Body>,
+) -> Result<Response<Body>, Error> {
+    let input: DraftInput = body(request).await?;
+    rufin_core::playlists::close_playlist_draft(&products.source, input.id);
+    Ok(json_response(StatusCode::OK, json!({})))
+}
+
+async fn draft_changed(
+    State(products): State<ProductHandles>,
+    Query(input): Query<DraftInput>,
+) -> Result<Response<Body>, Error> {
+    let changed = rufin_core::playlists::playlist_draft_changed(&products.source, input.id);
+    Ok(json_response(StatusCode::OK, json!({"changed":changed})))
+}
+
+async fn change_draft(
+    State(products): State<ProductHandles>,
+    request: Request<Body>,
+) -> Result<Response<Body>, Error> {
+    let products = &products;
+
+    /// Moves the entries `to` a place, or with `remove` takes them out.
+    #[derive(Deserialize)]
+    struct Input {
+        id: PlaylistKey,
+        #[serde(default)]
+        entries: Vec<PlaylistEntryKey>,
+        page: Option<page::PageToken>,
+        ranges: Option<Vec<std::ops::Range<usize>>>,
+        to: Option<library::PlaylistMove>,
+        #[serde(default)]
+        remove: bool,
+    }
+    let input: Input = body(request).await?;
+    let selection = match input.page {
+        Some(page) => page::selection(products, page, input.ranges).await?,
+        None => Some(library::MemberSelection::Entries(input.entries.into())),
+    };
+    let selection = selection.ok_or_else(|| bad_request("Nothing to change here"))?;
+    let changed = match (input.remove, input.to) {
+        (true, _) => {
+            rufin_core::playlists::remove_from_playlist_draft(&products.source, input.id, selection)
+                .await
+                .map_err(bad_request)?
+                > 0
+        }
+        (false, Some(to)) => {
+            rufin_core::playlists::move_in_playlist_draft(&products.source, input.id, selection, to)
+                .await
+                .map_err(bad_request)?
+        }
+        (false, None) => return Err(bad_request("Say where the entries go")),
+    };
+    Ok(json_response(StatusCode::OK, json!({"changed":changed})))
+}
+
+async fn save_draft(
+    State(products): State<ProductHandles>,
+    request: Request<Body>,
+) -> Result<Response<Body>, Error> {
+    let input: DraftInput = body(request).await?;
+    rufin_core::playlists::save_playlist_draft(&products.source, input.id)
+        .await
+        .map_err(bad_request)?;
+    Ok(json_response(StatusCode::OK, json!({})))
 }
 
 pub(super) async fn move_entry(
@@ -557,15 +750,23 @@ pub(super) async fn move_entry(
     #[derive(Deserialize)]
     struct Input {
         id: PlaylistKey,
-        entry: PlaylistEntryKey,
-        position: usize,
+        #[serde(default)]
+        entries: Vec<PlaylistEntryKey>,
+        page: Option<page::PageToken>,
+        ranges: Option<Vec<std::ops::Range<usize>>>,
+        to: library::PlaylistMove,
     }
     let input: Input = body(request).await?;
-    let changed = completion(rufin_core::playlists::move_playlist_entry(
+    let selection = match input.page {
+        Some(page) => page::selection(products, page, input.ranges).await?,
+        None => Some(library::MemberSelection::Entries(input.entries.into())),
+    };
+    let selection = selection.ok_or_else(|| bad_request("Nothing to move here"))?;
+    let changed = completion(rufin_core::playlists::move_playlist_entries(
         &products.source,
         input.id,
-        input.entry,
-        input.position,
+        selection,
+        input.to,
     ))
     .await?;
     Ok(json_response(StatusCode::OK, json!({"changed":changed})))

@@ -248,6 +248,8 @@ internal class QuickMixMenu(val menu: Menu, val play: (QueuePlacement, Boolean) 
 internal fun BrowseMenuSheet(
     model: RufinConnection, browse: BrowseConnection, listed: BrowseItem, player: PlayerConnection,
     onDismiss: () -> Unit, onPlaylist: () -> Unit, onMetadata: () -> Unit, onRemove: (() -> Unit)? = null,
+    /** Removes the row from the playlist it is listed in, beside Add to Playlist as on every client. */
+    onRemoveFromPlaylist: (() -> Unit)? = null,
     /** Opens a place the menu links to; the menu closes itself once it has faded over the page change. */
     onNavigate: (Route, String, String?) -> Unit,
     onPlayNow: ((Boolean) -> Unit)? = null,
@@ -335,10 +337,7 @@ internal fun BrowseMenuSheet(
                     }
                 }
                 // The radio row lifts above the big buttons and takes them over: while it is there, they start the radio.
-                val plays = if (radio || offered.play) listOf(
-                    Triple("rufin-media-playback-start-symbolic", "Play", QueuePlacement.Replace(0UL)),
-                    Triple("rufin-mail-forward-symbolic", "Play Next", QueuePlacement.AfterCurrent),
-                    Triple("rufin-go-last-symbolic", "Play Later", QueuePlacement.End)) else emptyList()
+                val plays = if (radio || offered.play) menuPlays else emptyList()
                 val duration = if (LocalReduceMotion.current) 0 else 380
                 val motion = tween<IntSize>(duration, easing = FastOutSlowInEasing)
                 SharedTransitionLayout {
@@ -382,6 +381,7 @@ internal fun BrowseMenuSheet(
                     }
                 }
                 if (offered.addToPlaylist) BrowseMenuAction("rufin-playlists-symbolic", "Add to Playlist", action = onPlaylist)
+                onRemoveFromPlaylist?.let { BrowseMenuAction("rufin-list-remove-symbolic", "Remove from Playlist", action = it) }
                 if (offered.createPlaylist) BrowseMenuAction("rufin-playlists-compact-symbolic", "Create a playlist") { creating = true }
                 if (offered.favorite) BrowseMenuAction(if (item.row.favorite) "rufin-heart-filled-symbolic" else "rufin-heart-outline-symbolic",
                     if (item.row.favorite) "Remove from Favorites" else "Add to Favorites") { browse.favorite(item); onDismiss() }
@@ -419,7 +419,11 @@ internal fun BrowseMenuSheet(
                 }
                 if (item.row.playlist != null && (offered.edit || offered.delete)) {
                     MediaMenuDivider()
-                    if (offered.edit) BrowseMenuAction("rufin-document-edit-symbolic", "Edit Playlist") { rename = true }
+                    // A playlist's Edit turns its page editable.
+                    if (offered.edit) BrowseMenuAction("rufin-document-edit-symbolic", "Edit Playlist") {
+                        (item.row.route as? Route.PlaylistDetail)?.let { browse.editPlaylist(it, item.row.title) }
+                        onDismiss()
+                    }
                     if (offered.delete) BrowseMenuAction("rufin-user-trash-symbolic", "Delete Playlist") { delete = true }
                 }
                 if (offered.deletePermanently)
@@ -452,10 +456,6 @@ internal fun BrowseMenuSheet(
         if (playlistFolder != null) PlaylistFolderNameDialog(model,
             { rename = false; onDismiss() }, playlistFolder)
         else if (smartPlaylist != null) SmartPlaylistEditor(model, browse, { rename = false; onDismiss() }, smartPlaylist)
-        else browse.library?.let { library ->
-            PlaylistEditor(model, library, player, (item.row.route as Route.PlaylistDetail).v1, item.row.title,
-                onDismiss = { rename = false; onDismiss() })
-        }
     }
     sharing?.let { share -> BrowseShareSheet(player, item, share) { sharing = null; onDismiss() } }
     if (delete) AlertDialog(onDismissRequest = { delete = false },
@@ -479,6 +479,82 @@ internal fun BrowseMenuSheet(
         confirmButton = { TextButton({ deletePermanently = false; browse.delete(item); onDismiss() },
             colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) { Text(translate("Delete")) } },
         dismissButton = { TextButton({ deletePermanently = false }) { Text(translate("Cancel")) } })
+}
+
+/** A menu's big buttons: icon, label and where they queue. */
+private val menuPlays = listOf(
+    Triple("rufin-media-playback-start-symbolic", "Play", QueuePlacement.Replace(0UL)),
+    Triple("rufin-mail-forward-symbolic", "Play Next", QueuePlacement.AfterCurrent),
+    Triple("rufin-go-last-symbolic", "Play Later", QueuePlacement.End))
+
+/** The menu of picked tracks, as a row's menu looks, offering what core's selection menu does: the big
+ *  Play buttons, Add to Playlist, Download, Remove Downloads, Edit metadata and Delete permanently; an edited
+ *  playlist's bar removes them from it. `selection` reads the picked tracks for each action; `onDeleted` follows
+ *  their permanent deletion. */
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun SelectionMenuSheet(model: RufinConnection, browse: BrowseConnection, player: PlayerConnection,
+    title: String, subtitle: String, artwork: ByteArray?, selection: () -> MemberSelection?,
+    onDeleted: () -> Unit, onDismiss: () -> Unit,
+) {
+    val library = browse.library
+    val offered = remember(library) { library?.selectionMenu() }
+    var adding by remember { mutableStateOf(false) }
+    var editing by remember { mutableStateOf(false) }
+    var deleting by remember { mutableStateOf(false) }
+    fun act(action: suspend (MemberSelection) -> Unit) {
+        model.runAction { selection()?.use { action(it) } }
+        onDismiss()
+    }
+    when {
+        adding -> PlaylistPickerSheet(model, browse, null, player, selectionOf = selection, onDismiss = onDismiss)
+        editing -> app.rufin.rufin.metadata.MetadataEditorScreen(model, null,
+            selection = { selection() ?: MemberSelection.fromUris(emptyList()) }, onDismiss = onDismiss)
+        deleting -> AlertDialog(onDismissRequest = onDismiss,
+            title = { Text(translate("Delete Permanently?")) },
+            text = { Text(translate("The files are deleted where they are stored. This cannot be undone.")) },
+            confirmButton = { TextButton({ act { library?.deleteSelection(it) }; onDeleted() },
+                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) { Text(translate("Delete")) } },
+            dismissButton = { TextButton(onDismiss) { Text(translate("Cancel")) } })
+        else -> {
+            val rise = app.rufin.rufin.ui.rememberSheetRise(skipPartiallyExpanded = LocalConfiguration.current.screenHeightDp < 600)
+            RufinSheet(onDismissRequest = onDismiss, rise.place,
+                containerColor = Color.Transparent, scrimColor = rise.scrim(BottomSheetDefaults.ScrimColor),
+                contentColor = MaterialTheme.colorScheme.onSurface, contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
+                dragHandle = null, sheetState = rise.state) {
+                MediaMenuBackdrop(artwork, player) {
+                    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).windowInsetsPadding(WindowInsets.safeDrawing)
+                        .padding(top = 8.dp, bottom = 16.dp)) {
+                        BottomSheetDefaults.DragHandle(Modifier.align(Alignment.CenterHorizontally))
+                        CompactMediaMenuHeader(artwork, subtitle, player) {
+                            Text(title, Modifier.fillMaxWidth(), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
+                        }
+                        if (offered?.play == true) Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally) {
+                            fun play(placement: QueuePlacement, shuffled: Boolean) =
+                                act { picked -> model.connectedService().playRequest { library?.playSelection(picked, placement, shuffled) } }
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                menuPlays.forEach { (icon, label, placement) ->
+                                    BrowsePrimaryAction(icon, label, Modifier.weight(1f), shuffle = { play(placement, true) }) { play(placement, false) }
+                                }
+                            }
+                            Text(translate("Hold any of these to shuffle"), style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
+                        }
+                        if (offered?.addToPlaylist == true) BrowseMenuAction("rufin-playlists-symbolic", "Add to Playlist") { adding = true }
+                        if (offered?.download == true) BrowseMenuAction("rufin-download-symbolic", "Download") { act { library?.downloadSelection(it, false) } }
+                        if (offered?.removeDownload == true)
+                            BrowseMenuAction("rufin-user-trash-symbolic", "Remove Downloads") { act { library?.downloadSelection(it, true) } }
+                        if (offered?.editMetadata == true) BrowseMenuAction("rufin-document-edit-symbolic", "Edit metadata") { editing = true }
+                        if (offered?.deletePermanently == true)
+                            BrowseMenuAction("rufin-user-trash-symbolic", "Delete permanently", destructive = true) { deleting = true }
+                    }
+                }
+            }
+        }
+    }
 }
 
 /** The share sheet of a row, as its menu's Share and a Share swipe open it. */

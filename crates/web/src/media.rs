@@ -19,6 +19,40 @@ pub(super) fn routes() -> Router<ProductHandles> {
         .route("/api/delete", post(delete))
 }
 
+/// What Edit does with the picture chosen for a station or a playlist.
+#[derive(Deserialize)]
+#[serde(tag = "operation", rename_all = "snake_case")]
+pub(super) enum PictureEdit {
+    /// An uploaded image, base64 encoded.
+    Upload {
+        data: String,
+    },
+    Remove,
+}
+
+impl PictureEdit {
+    /// The artwork change it asks for, an upload prepared as artwork.
+    pub(super) async fn change(
+        self,
+        products: &ProductHandles,
+    ) -> Result<sources::ArtworkChange, Error> {
+        Ok(match self {
+            Self::Upload { data } => {
+                let bytes =
+                    <_ as base64::Engine>::decode(&base64::engine::general_purpose::STANDARD, data)
+                        .map_err(bad_request)?;
+                let image = completion(rufin_core::metadata::prepare_artwork(
+                    &products.source,
+                    bytes,
+                ))
+                .await?;
+                sources::ArtworkChange::Replace(image)
+            }
+            Self::Remove => sources::ArtworkChange::Remove,
+        })
+    }
+}
+
 /// Names a picture no library URI names, a radio station's logo or the cover of the song it
 /// plays, for `/api/artwork?picture=`: its binding, signed so that the endpoint loads only
 /// pictures this server named.
@@ -565,8 +599,7 @@ async fn artwork(
     } else {
         let image = match products.artwork.load(request).finish().await {
             rufin_core::artwork::ArtworkOutcome::Ready(image) => image,
-            rufin_core::artwork::ArtworkOutcome::Missing
-            | rufin_core::artwork::ArtworkOutcome::Invalidated => {
+            rufin_core::artwork::ArtworkOutcome::Missing => {
                 return Err(error(StatusCode::NOT_FOUND, "No cover image"));
             }
             rufin_core::artwork::ArtworkOutcome::Failed(message) => return Err(internal(message)),

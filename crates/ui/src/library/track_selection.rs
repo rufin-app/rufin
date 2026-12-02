@@ -3,6 +3,7 @@
 //! Selected positions are resolved when an action needs them. Selecting off-screen rows does not
 //! hydrate their widgets or prepare a complete collection order.
 
+use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -99,6 +100,15 @@ pub struct PlaylistEntrySelection {
     selection: PositionSelectionModel,
     playlist_name: Arc<str>,
     writable: bool,
+    /// Where a click on a row puts the picked entries, while the page's Move to… waits for
+    /// one.
+    placing: Rc<RefCell<Option<Rc<dyn Fn(library::PlaylistMove)>>>>,
+    /// While the page edits the playlist, its move, which a drop on a row makes so the picks
+    /// stay on their tracks. A click on a row then picks it or leaves it, and the menus leave
+    /// Remove from Playlist to the page.
+    editing: Rc<RefCell<Option<Rc<dyn Fn(PlaylistEntrySelectionSnapshot, library::PlaylistMove)>>>>,
+    /// The positions the picked tracks move to, picked again once the list shows them there.
+    landing: Rc<RefCell<Option<gtk::Bitset>>>,
 }
 
 impl PlaylistEntrySelection {
@@ -115,11 +125,78 @@ impl PlaylistEntrySelection {
             selection,
             playlist_name: playlist_name.into(),
             writable,
+            placing: Rc::default(),
+            editing: Rc::default(),
+            landing: Rc::default(),
         }
     }
 
     pub fn selection_model(&self) -> gtk::SelectionModel {
         self.selection.clone().upcast()
+    }
+
+    pub fn set_placing(&self, place: Option<Rc<dyn Fn(library::PlaylistMove)>>) {
+        self.placing.replace(place);
+    }
+
+    pub fn placing(&self) -> Option<Rc<dyn Fn(library::PlaylistMove)>> {
+        self.placing.borrow().clone()
+    }
+
+    pub fn set_editing(
+        &self,
+        moving: Option<Rc<dyn Fn(PlaylistEntrySelectionSnapshot, library::PlaylistMove)>>,
+    ) {
+        self.selection.set_pick(if moving.is_some() {
+            Pick::Keep
+        } else {
+            Pick::Replace
+        });
+        self.editing.replace(moving);
+    }
+
+    /// While the page edits, a click on a row picks it or leaves it, and the keyboard moving
+    /// along the rows keeps the picks: `pointer` is whether the input now is a click.
+    pub fn note_input(&self, pointer: bool) {
+        if self.is_editing() {
+            self.selection
+                .set_pick(if pointer { Pick::Toggle } else { Pick::Keep });
+        }
+    }
+
+    pub fn editing(
+        &self,
+    ) -> Option<Rc<dyn Fn(PlaylistEntrySelectionSnapshot, library::PlaylistMove)>> {
+        self.editing.borrow().clone()
+    }
+
+    pub fn is_editing(&self) -> bool {
+        self.editing.borrow().is_some()
+    }
+
+    /// Whether a search filters the rows, which then do not show the playlist's order.
+    pub fn filtered(&self) -> bool {
+        self.rows
+            .view()
+            .is_some_and(|view| !view.options().filter.is_empty())
+    }
+
+    /// The picked positions.
+    pub fn positions(&self) -> gtk::Bitset {
+        self.selection.selection()
+    }
+
+    /// Picks `positions` once the rows are read again, where the picked tracks land.
+    pub fn set_landing(&self, positions: Option<gtk::Bitset>) {
+        self.landing.replace(positions);
+    }
+
+    /// Picks the moved tracks again where the rows read now show them.
+    pub fn pick_landed(&self) {
+        if let Some(positions) = self.landing.take() {
+            let mask = gtk::Bitset::new_range(0, self.selection.n_items());
+            self.selection.set_selection(&positions, &mask);
+        }
     }
 
     pub fn selected_entries_for(
@@ -145,7 +222,7 @@ impl PlaylistEntrySelection {
             playlist_name: Arc::clone(&self.playlist_name),
             count: 1,
             input: library::MemberSelection::Entries(vec![entry.key].into()),
-            entry: Some(entry),
+            menu_removes: !self.is_editing(),
         }
     }
 
@@ -156,13 +233,13 @@ impl PlaylistEntrySelection {
             playlist_name: Arc::clone(&self.playlist_name),
             input: self.rows.selection(positions),
             count: positions.size() as usize,
-            entry: None,
+            menu_removes: !self.is_editing(),
         }
     }
 }
 
 use crate::widgets::selection::{
-    PlaylistEntrySelectionSnapshot, PositionSelectionModel, TrackSelectionSnapshot,
+    Pick, PlaylistEntrySelectionSnapshot, PositionSelectionModel, TrackSelectionSnapshot,
 };
 
 use crate::widgets::media_drag::{

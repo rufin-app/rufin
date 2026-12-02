@@ -39,6 +39,8 @@ internal class BrowseOptions {
     var sort by mutableStateOf<app.rufin.rufin.shared.library.LibraryField?>(null)
     var descending by mutableStateOf(false)
     var displaySettings by mutableStateOf<AndroidBrowseDisplay?>(null)
+    /** A playlist page's edit mode while it is on: the page lists the playlist's order. */
+    var edit by mutableStateOf<PlaylistEdit?>(null)
 }
 
 /** What a page shows of itself before it is read: its name, its picture and whether it is an album. */
@@ -82,8 +84,14 @@ internal class BrowseConnection(private val connection: RufinConnection, private
     var categories by mutableStateOf<List<AndroidCollectionCategory>>(emptyList())
         private set
     var rootId by mutableStateOf("Home")
-    var details by mutableStateOf<List<BrowseLocation>>(emptyList())
-        private set
+    private var shownDetails by mutableStateOf<List<BrowseLocation>>(emptyList())
+    /** The pages open over the root; a page that goes while it edits lets its edit, and draft, go. */
+    var details: List<BrowseLocation>
+        get() = shownDetails
+        private set(value) {
+            shownDetails.filter { gone -> value.none { it === gone } }.forEach { it.options.edit?.leave() }
+            shownDetails = value
+        }
     var searchText by mutableStateOf("")
     var searchMode by mutableStateOf(SearchMode.TITLE)
     private var searchSubmission by mutableIntStateOf(0)
@@ -293,6 +301,17 @@ internal class BrowseConnection(private val connection: RufinConnection, private
         val opening = from?.let { PageOpening(it.title, it.artworkIdentity, it.albumRow != null) }
             ?: arrival?.takeIf { it.route == route }?.let { PageOpening(title, it.identity, route is Route.AlbumDetail) }
         details = details + BrowseLocation(route, title, options, playbackTitle, opening)
+    }
+    /** Turns the open playlist page editable, or else opens the playlist's page so. */
+    fun editPlaylist(route: Route.PlaylistDetail, title: String) {
+        val library = library ?: return
+        if (details.lastOrNull()?.route != route) openRoute(route, title)
+        val options = details.last().options
+        // A page that lists the playlist in its order already keeps its rows; any other reads them in it.
+        val shown = shownPages.lastOrNull { it.options === options }?.sortSelection
+        val ordered = options.sort?.let { it == app.rufin.rufin.shared.library.LibraryField.ROW_INDEX && !options.descending }
+            ?: (shown?.sortKey == app.rufin.rufin.shared.library.LibraryField.ROW_INDEX && !shown.descending)
+        if (options.edit == null) options.edit = PlaylistEdit(connection, library, route.v1, title, options, reorders = !ordered)
     }
     /** The tile the open page was opened from: its cover travels to the page's header and back. */
     var openedFrom by mutableStateOf<Any?>(null)

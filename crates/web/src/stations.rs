@@ -187,17 +187,6 @@ async fn add_listed(
     Ok(json_response(StatusCode::OK, json!({"changed":true})))
 }
 
-/// What Edit does with the picture chosen for a station.
-#[derive(Deserialize)]
-#[serde(tag = "operation", rename_all = "snake_case")]
-enum PictureEdit {
-    /// An uploaded image, base64 encoded.
-    Upload {
-        data: String,
-    },
-    Remove,
-}
-
 async fn edit(
     State(products): State<ProductHandles>,
     request: Request<Body>,
@@ -208,22 +197,11 @@ async fn edit(
         #[serde(flatten)]
         entered: Entered,
         channel: Option<String>,
-        picture: Option<PictureEdit>,
+        picture: Option<media::PictureEdit>,
     }
     let input: Input = body(request).await?;
     let picture = match input.picture {
-        Some(PictureEdit::Upload { data }) => {
-            let bytes =
-                <_ as base64::Engine>::decode(&base64::engine::general_purpose::STANDARD, data)
-                    .map_err(bad_request)?;
-            let image = completion(rufin_core::metadata::prepare_artwork(
-                &products.source,
-                bytes,
-            ))
-            .await?;
-            Some(sources::ArtworkChange::Replace(image))
-        }
-        Some(PictureEdit::Remove) => Some(sources::ArtworkChange::Remove),
+        Some(picture) => Some(picture.change(&products).await?),
         None => None,
     };
     rufin_core::stations::edit(

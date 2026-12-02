@@ -647,6 +647,37 @@ impl SubsonicSource {
         )
         .await
     }
+    /// Fails unless the server's playlist holds `tracks` in this order. Edits name entries by
+    /// index, so they apply only to the order Rufin read.
+    pub async fn ensure_playlist_tracks(
+        &self,
+        playlist_id: &str,
+        tracks: &[String],
+    ) -> SourceResult<()> {
+        let body: Value = self
+            .get_json(
+                "getPlaylist",
+                &[("id", raw_item_id(playlist_id).to_string())],
+            )
+            .await?;
+        let entries = body["playlist"]["entry"]
+            .as_array()
+            .map(Vec::as_slice)
+            .unwrap_or_default();
+        let same = entries.len() == tracks.len()
+            && entries
+                .iter()
+                .zip(tracks)
+                .all(|(entry, track)| entry["id"].as_str() == Some(raw_item_id(track)));
+        if same {
+            Ok(())
+        } else {
+            Err(SourceError::Other(
+                "The playlist changed on the server. Refresh it and try again.".into(),
+            ))
+        }
+    }
+
     /// Removes the entries at these indexes of the server's order, then appends these tracks.
     /// A move removes the tail from its lower index and appends it again. With formPost it is
     /// one updatePlaylist; without, the fields go in the URL, so they go in calls of 256,

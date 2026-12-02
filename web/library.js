@@ -1,5 +1,6 @@
 import { openMetadata } from "./metadata.js";
 import { openSmartPlaylist } from "./smart-playlists.js";
+import { editColumns, editKey, editingTracks, editPlaylist, endEdit, keepEdited, pickRow, readEdit, showBar, shownEdit } from "./playlist-edit.js";
 import { tr } from "./ui.js";
 import {
   calm,
@@ -171,6 +172,7 @@ async function loadLibrary(token, extra, signal, initialPage, at) {
         header = table.cloneNode(false);
         header.classList.add("library-header");
         header.append(table.querySelector("thead").cloneNode(true));
+        if (editingTracks()) editColumns(header);
         content.prepend(header);
       }
       if (header) content.setAttribute("aria-rowcount", total + 1);
@@ -180,10 +182,13 @@ async function loadLibrary(token, extra, signal, initialPage, at) {
       if (lifted) {
         showcase?.remove();
         favorites?.remove();
-        showcase = lifted;
+        // A header being edited stays, with the facts read now.
+        const edited = keepEdited(lifted);
+        if (edited) lifted.remove();
+        showcase = edited || lifted;
         favorites = favorite;
         content.prepend(showcase);
-        bindCard(showcase);
+        if (!edited) bindCard(showcase);
         if (favorites) {
           showcase.after(favorites);
           bindFavorites(favorites, signal);
@@ -339,6 +344,7 @@ function showHistory() {
 // opened from history leaves the history as it is.
 function navigate(target, record = true) {
   closeFullscreen();
+  endEdit();
   if (record && opened) {
     backStack.push(opened);
     if (backStack.length > 50) backStack.shift();
@@ -352,7 +358,7 @@ function navigate(target, record = true) {
   showOrder($("sort").value, false);
   $("navigation").classList.remove("open");
   showHistory();
-  run(() => loadView());
+  return run(() => loadView());
 }
 
 // The page opened again in the selected source and music folder, searching what it searched,
@@ -397,8 +403,11 @@ async function loadView(initial = false, extra = {}, at = null) {
   revealEntry = async () => {};
   listPosition = () => at ?? 0;
   libraryTotal = null;
-  selection = [];
-  selectionAnchor = 0;
+  // While a playlist's tracks are edited, its picks follow their tracks through every read.
+  if (!editingTracks()) {
+    selection.ranges = [];
+    selection.anchor = 0;
+  }
   disposeHome();
   closeMenus();
   viewRequest?.abort();
@@ -435,7 +444,15 @@ async function loadView(initial = false, extra = {}, at = null) {
       const radio = await loadRadio(initial ? null : path, signal, at === null);
       showPage(radio);
       if (radio.missed) showChanged(JSON.parse(radio.missed));
-    } else await loadLibrary(opened, extra, signal, initial ? $("content").querySelector("[data-page]") : null, at ?? 0);
+    } else {
+      // A playlist's tracks are edited in its order.
+      if (editingTracks()) {
+        extra = { ...extra, sort: "position", descending: "false" };
+        await readEdit(anew(opened), signal);
+      }
+      await loadLibrary(opened, extra, signal, initial ? $("content").querySelector("[data-page]") : null, at ?? 0);
+      shownEdit();
+    }
   } catch (error) {
     if (!signal.aborted) {
       if (state.source) empty(tr("Could not load this page"), error.message);
@@ -589,60 +606,76 @@ function openLinks(row, field, anchor) {
   else notice(field === "album" ? tr("Album unavailable") : tr("Artist unavailable"));
 }
 
-// The selected rows as ordered [start, end) ranges, and the row Shift selects from.
-let selection = [];
-let selectionAnchor = 0;
-const selected = (index) => selection.some(({ start, end }) => start <= index && index < end);
-const selectedMany = () => selection.reduce((count, { start, end }) => count + end - start, 0) > 1;
-
-// Adds rows [start, end) to the selection, or takes them out of it.
-function mark(start, end, add) {
-  selection = selection.flatMap((range) => range.end <= start || range.start >= end ? [range] : [
-    ...(range.start < start ? [{ start: range.start, end: start }] : []),
-    ...(range.end > end ? [{ start: end, end: range.end }] : []),
-  ]);
-  if (add) selection.push({ start, end });
-  selection.sort((a, b) => a.start - b.start);
-}
-
-function selectTrack(index, event = {}) {
-  if (event.shiftKey) {
-    if (!event.ctrlKey && !event.metaKey) selection = [];
-    mark(Math.min(index, selectionAnchor), Math.max(index, selectionAnchor) + 1, true);
-  } else {
-    if (event.ctrlKey || event.metaKey) mark(index, index + 1, !selected(index));
-    else selection = [{ start: index, end: index + 1 }];
-    selectionAnchor = index;
-  }
-  for (const node of $("content").querySelectorAll("tr[data-index]")) {
-    const on = selected(Number(node.dataset.index));
-    node.classList.toggle("selected", on);
-    node.setAttribute("aria-selected", String(on));
-  }
-}
+// The selected rows as ordered [start, end) ranges, and the row Shift selects from; an edited
+// playlist's picks, which its bar shows.
+const selection = {
+  ranges: [],
+  anchor: 0,
+  has: (index) => selection.ranges.some(({ start, end }) => start <= index && index < end),
+  count: () => selection.ranges.reduce((count, { start, end }) => count + end - start, 0),
+  // Adds rows [start, end) to the selection, or takes them out of it.
+  mark(start, end, add) {
+    selection.ranges = selection.ranges.flatMap((range) => range.end <= start || range.start >= end ? [range] : [
+      ...(range.start < start ? [{ start: range.start, end: start }] : []),
+      ...(range.end > end ? [{ start: end, end: range.end }] : []),
+    ]);
+    if (add) selection.ranges.push({ start, end });
+    selection.ranges.sort((a, b) => a.start - b.start);
+  },
+  select(index, event = {}) {
+    if (event.shiftKey) {
+      if (!event.ctrlKey && !event.metaKey) selection.ranges = [];
+      selection.mark(Math.min(index, selection.anchor), Math.max(index, selection.anchor) + 1, true);
+    } else {
+      if (event.ctrlKey || event.metaKey) selection.mark(index, index + 1, !selection.has(index));
+      else selection.ranges = [{ start: index, end: index + 1 }];
+      selection.anchor = index;
+    }
+    selection.show();
+  },
+  show() {
+    for (const node of $("content").querySelectorAll("tr[data-index]")) {
+      const on = selection.has(Number(node.dataset.index));
+      node.classList.toggle("selected", on);
+      node.setAttribute("aria-selected", String(on));
+    }
+    showBar();
+  },
+};
 
 // Plays `page` from its track `row` at `index`, or the rows selected with it.
 function playSelection(page, index, row) {
-  return selectedMany()
-    ? api("/queue", "POST", { page, ranges: selection, mode: "replace" })
+  return selection.count() > 1
+    ? api("/queue", "POST", { page, ranges: selection.ranges, mode: "replace" })
     : api("/queue", "POST", { page, index, anchor_uri: row.uri, anchor_entry: row.id, mode: "replace" });
 }
 
-// A track row's menu: its own as GTK's, or with several selected, the menu of the selection.
+// Takes `media` out of the playlist `id`, with Undo in the feedback, as GTK's.
+async function removeEntries(id, media) {
+  const result = await api("/playlists/entries", "DELETE", { id, ...media });
+  if (!result.changed) return;
+  notice(`${tr("Removed from")} ${shown.name} · ${result.text}`, {
+    action: { label: tr("Undo"), run: () => api("/playlists/entries/restore", "POST", { id, removed: result.removed }) },
+  });
+}
+
+// A track row's menu: its own as GTK's, or with several selected (or a `row` not read), the
+// menu of the selection. An edited playlist's bar owns removing its tracks.
 function showTrackMenu(page, index, row, anchor, event) {
-  if (!selected(index)) selectTrack(index);
-  const media = { page, ranges: selection };
+  if (!selection.has(index)) selection.select(index);
+  const media = { page, ranges: selection.ranges };
   const play = (mode, shuffled = false) =>
-    mode === "replace" && !shuffled && !selectedMany() ? playSelection(page, index, row) : queueMedia(media, mode, { shuffled });
-  const entry = shown.writable === "true" && (() => api("/playlists/entries", "DELETE", { id: page.route.PlaylistDetail, ...media }));
-  if (!selectedMany()) {
+    mode === "replace" && !shuffled && selection.count() < 2 ? playSelection(page, index, row) : queueMedia(media, mode, { shuffled });
+  const entry = shown.writable === "true" && !editingTracks() &&
+    (() => removeEntries(page.route.PlaylistDetail, media));
+  if (selection.count() < 2 && row) {
     showMenu(rowMenu(row, "track", media, play, { entry }), anchor, event);
     return;
   }
   const options = JSON.parse(shown.selectionMenu), menu = sections();
-  if (entry) menu.add("fixed", [tr("Remove from Playlist"), entry, "rufin-list-remove-symbolic"]);
   if (options.play) menu.add("playback", playMenu(play));
   if (options.add_to_playlist) menu.add("collection", playlistMenu(media));
+  if (entry) menu.add("collection", [tr("Remove from Playlist"), entry, "rufin-list-remove-symbolic"]);
   if (options.edit_metadata) menu.add("details", [tr("Edit metadata"), () => openMetadata(media), "rufin-document-edit-symbolic"]);
   if (options.download) menu.add("downloads", [tr("Download"), () => api("/downloads", "POST", media), "rufin-download-symbolic"]);
   if (options.remove_download) menu.add("downloads", [tr("Remove Downloads"), () => api("/downloads", "DELETE", media), "rufin-user-trash-symbolic"]);
@@ -655,15 +688,18 @@ function showTrackMenu(page, index, row, anchor, event) {
 function bindTracks(host, signal, own) {
   const nodes = [...host.querySelectorAll("tbody tr[data-row]")];
   const page = () => own || opened, total = () => own ? nodes.length : libraryTotal;
+  // A playlist's edited tracks are picked by a click and dragged within it; its rows stay as
+  // the edit starts and ends.
+  const editing = () => !own && editingTracks();
   for (const tr of nodes) {
     const index = Number(tr.dataset.index),
       row = mediaRow(tr);
     tr.setAttribute("aria-rowindex", index + 2);
-    bindDrag(tr, () => selected(index)
-      ? { kind: "track", row, page: page(), ranges: selection }
+    bindDrag(tr, () => selection.has(index)
+      ? { kind: "track", row, page: page(), ranges: selection.ranges }
       : mediaSelection("track", row));
-    tr.classList.toggle("selected", selected(index));
-    tr.setAttribute("aria-selected", String(selected(index)));
+    tr.classList.toggle("selected", selection.has(index));
+    tr.setAttribute("aria-selected", String(selection.has(index)));
     tr.addEventListener(
       "click",
       (event) => {
@@ -678,14 +714,15 @@ function bindTracks(host, signal, own) {
             if (action === "menu") return showTrackMenu(page(), index, row, button);
             return openLinks(row, button.dataset.field, button);
           });
-        } else if (event.detail < 2) selectTrack(index, event);
+        } else if (editing()) pickRow(index, event);
+        else if (event.detail < 2) selection.select(index, event);
       },
       { signal },
     );
     tr.addEventListener(
       "dblclick",
       (event) => {
-        if (!event.target.closest("button")) run(() => playSelection(page(), index, row));
+        if (!editing() && !event.target.closest("button")) run(() => playSelection(page(), index, row));
       },
       { signal },
     );
@@ -700,11 +737,11 @@ function bindTracks(host, signal, own) {
     tr.addEventListener(
       "keydown",
       (event) => {
-        if (event.target !== tr) return;
+        if (event.target !== tr || (editing() && editKey(event, index, tr))) return;
         if (event.key === "Enter" || event.key === " ") {
           event.preventDefault();
           if (event.key === "Enter") run(() => playSelection(page(), index, row));
-          else selectTrack(index, event);
+          else selection.select(index, editing() ? { ctrlKey: true } : event);
         } else if (["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) {
           event.preventDefault();
           run(async () => {
@@ -716,14 +753,16 @@ function bindTracks(host, signal, own) {
               next = await revealEntry(destination);
             }
             if (next) {
-              selectTrack(destination, event);
+              // An edited playlist's picks change only with Shift.
+              if (!editing()) selection.select(destination, event);
+              else if (event.shiftKey) selection.select(destination, { shiftKey: true, ctrlKey: true });
               next.focus();
             }
           });
         } else if ((event.ctrlKey || event.metaKey) && event.key === "a") {
           event.preventDefault();
-          selectionAnchor = 0;
-          selectTrack(total() - 1, { shiftKey: true });
+          selection.anchor = 0;
+          selection.select(total() - 1, { shiftKey: true });
         } else if (event.key === "F10" && event.shiftKey) {
           event.preventDefault();
           run(() => showTrackMenu(page(), index, row, tr));
@@ -732,6 +771,7 @@ function bindTracks(host, signal, own) {
       { signal },
     );
   }
+  if (editing()) editColumns(host);
   markCurrent();
 }
 
@@ -908,11 +948,11 @@ function rowMenu(row, kind, media, play, place = {}) {
     });
   if (place.queue) menu.add("fixed", [tr("Remove from Queue"), place.queue, "rufin-list-remove-symbolic"]);
   if (options.play) menu.add("playback", playMenu(play));
-  if (place.entry) menu.add("fixed", [tr("Remove from Playlist"), place.entry, "rufin-list-remove-symbolic"]);
   if (options.radio) menu.add("playback", radioMenu(options.radio));
   if (options.add_to_playlist) menu.add("collection", playlistMenu(media));
+  if (place.entry) menu.add("collection", [tr("Remove from Playlist"), place.entry, "rufin-list-remove-symbolic"]);
   if (options.create_playlist)
-    menu.add("collection", [tr("Create a playlist"), () => openName(null, media, row.title), "rufin-playlists-compact-symbolic"]);
+    menu.add("collection", [tr("Create a playlist"), () => openName(media, row.title), "rufin-playlists-compact-symbolic"]);
   if (options.favorite)
     menu.add("collection", row.favorite
       ? [tr("Remove from Favorites"), () => setFavorite(row, kind), "rufin-heart-filled-symbolic"]
@@ -968,7 +1008,7 @@ function playlistActions(row, kind, options) {
   const smart = kind === "smart-playlist";
   if (options.export) actions.push([tr("Export playlist"), () => openPlaylistTransfer(row), "rufin-document-send-symbolic"]);
   if (options.edit)
-    actions.push([tr("Edit"), () => (smart ? openSmartPlaylist({ key: row.id }) : openName(row)), "rufin-document-edit-symbolic"]);
+    actions.push([tr("Edit"), () => (smart ? openSmartPlaylist({ key: row.id }) : editPlaylist(row)), "rufin-document-edit-symbolic"]);
   if (options.add_current) {
     const current = state.playback?.current?.track?.uri;
     actions.push([
@@ -1036,9 +1076,9 @@ function bindCard(card) {
         if (action === "favorite") return setFavorite(row, kind);
         if (action === "rate")
           return setRating(button.closest("[data-rating-chip]"), button, event.detail ? event.clientX : Infinity, kind, row.uri);
-        if (action === "edit") return kind === "playlist" ? openName(row) : openSmartPlaylist({ key: row.id });
+        if (action === "edit") return kind === "playlist" ? editPlaylist(row) : openSmartPlaylist({ key: row.id });
         if (action === "radio") return playRadio(row.menu.radio);
-        if (action === "create-playlist") return openName(null, media, row.title);
+        if (action === "create-playlist") return openName(media, row.title);
         if (action === "download") return api("/downloads", "POST", media);
         if (action === "remove-download") return api("/downloads", "DELETE", media);
         if (action === "menu") return menu(button);
@@ -1065,11 +1105,13 @@ function bindCard(card) {
       });
     }
     card.addEventListener("contextmenu", (event) => {
+      // An edited header's fields keep their own menu.
+      if (event.target.closest("input")) return;
       event.preventDefault();
       run(() => menu(card, event));
     });
-    const meta = card.querySelector(".detail-meta");
-    if (meta) bindGenres(meta);
+    const genres = card.querySelector(".detail-genre-more")?.parentElement;
+    if (genres) bindGenres(genres);
   }
 }
 
@@ -1224,6 +1266,10 @@ function disposeHome() {
 
 export {
   bindRatingChip,
+  removeEntries,
+  selection,
+  shown,
+  showTrackMenu,
   cardCover,
   init,
   openLinks,

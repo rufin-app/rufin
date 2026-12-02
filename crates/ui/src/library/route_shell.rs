@@ -63,6 +63,7 @@ crate::composite_box!(
     "/app/rufin/rufin/ui/routes/library_toolbar.ui",
     {
         search_host: gtk::Box,
+        end_area: gtk::Box,
         controls: gtk::Box,
         command_button: gtk::MenuButton,
         import_button: gtk::Button,
@@ -146,6 +147,8 @@ impl LibraryPageShell {
 pub struct LibraryToolbarProjection {
     state: Rc<RefCell<LibraryToolbarState>>,
     widget: gtk::Widget,
+    end_area: gtk::Box,
+    controls: gtk::Box,
     sort_dropdown: gtk::DropDown,
     direction: gtk::Button,
     layout: gtk::Button,
@@ -163,6 +166,16 @@ struct LibraryToolbarState {
 impl LibraryToolbarProjection {
     pub fn widget(&self) -> gtk::Widget {
         self.widget.clone()
+    }
+
+    /// Puts `controls` at the toolbar's end, after the sort, layout and column controls.
+    pub fn append_end(&self, controls: &impl IsA<gtk::Widget>) {
+        self.end_area.append(controls);
+    }
+
+    /// Shows or hides the sort, layout and column controls.
+    pub fn set_controls_visible(&self, visible: bool) {
+        self.controls.set_visible(visible);
     }
 
     pub fn set_layout_control_visible(&self, visible: bool) {
@@ -477,6 +490,8 @@ impl CatalogUi {
         let projection = LibraryToolbarProjection {
             state: toolbar_state,
             widget,
+            end_area: toolbar.imp().end_area.get(),
+            controls: toolbar.imp().controls.get(),
             sort_dropdown,
             direction,
             layout,

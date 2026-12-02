@@ -51,6 +51,12 @@ mod showcase_imp {
         #[template_child]
         pub names: TemplateChild<gtk::Box>,
         #[template_child]
+        pub title_stack: TemplateChild<gtk::Stack>,
+        #[template_child]
+        pub title_fade: TemplateChild<crate::widgets::edge_fade::TextFade>,
+        #[template_child]
+        pub title_entry: TemplateChild<gtk::Entry>,
+        #[template_child]
         pub title_slide: TemplateChild<gtk::ScrolledWindow>,
         #[template_child]
         pub title_viewport: TemplateChild<gtk::Viewport>,
@@ -64,6 +70,10 @@ mod showcase_imp {
         pub detail_viewport: TemplateChild<gtk::Viewport>,
         #[template_child]
         pub detail: TemplateChild<gtk::Label>,
+        #[template_child]
+        pub facts_row: TemplateChild<gtk::Box>,
+        #[template_child]
+        pub row_stack: TemplateChild<gtk::Stack>,
         #[template_child]
         pub meta: TemplateChild<AllocationOwner>,
         #[template_child]
@@ -97,7 +107,11 @@ mod showcase_imp {
         #[template_child]
         pub summary_label_2: TemplateChild<gtk::Label>,
         #[template_child]
+        pub edit_row: TemplateChild<gtk::Box>,
+        #[template_child]
         pub external_links: TemplateChild<gtk::Box>,
+        #[template_child]
+        pub actions_revealer: TemplateChild<gtk::Revealer>,
         #[template_child]
         pub actions: TemplateChild<gtk::Box>,
         #[template_child]
@@ -142,6 +156,12 @@ mod showcase_imp {
         pub(crate) meta_fit: std::cell::OnceCell<Rc<MetaLine>>,
         /// The header as a strip, on a page that scrolls the header away.
         pub(crate) strip: RefCell<Option<DetailStrip>>,
+        /// Whether the facts take a row of their own, above the genres'.
+        pub facts_own_row: Cell<bool>,
+        /// The cover's overlay, which shows the picture editor while the page edits.
+        pub cover_overlay: RefCell<Option<gtk::Overlay>>,
+        /// The picture editor over the cover while the page edits; None while it does not.
+        pub edit_artwork: RefCell<Option<gtk::Widget>>,
     }
 
     #[glib::object_subclass]
@@ -261,7 +281,8 @@ pub(crate) fn place_on_band(layers: &gtk::Overlay, body: &gtk::Box) {
 pub(crate) struct MetaLine {
     owner: AllocationOwner,
     line: adw::WrapBox,
-    lead: gtk::Widget,
+    /// What starts the line before the genres, unless they have the line to themselves.
+    lead: RefCell<Option<gtk::Widget>>,
     more: gtk::Button,
     /// Each chip with the width it last showed with: a hidden chip measures nothing.
     chips: RefCell<Vec<(gtk::Widget, i32)>>,
@@ -287,7 +308,7 @@ impl MetaLine {
         let meta = Rc::new(Self {
             owner: owner.clone(),
             line: line.clone(),
-            lead: lead.clone().upcast(),
+            lead: RefCell::new(Some(lead.clone().upcast())),
             more: more.clone(),
             chips: RefCell::new(Vec::new()),
             face: RefCell::new(String::new()),
@@ -317,18 +338,26 @@ impl MetaLine {
         for (chip, _) in self.chips.take() {
             self.line.remove(&chip);
         }
-        let mut previous = self.lead.clone();
+        let mut previous = self.lead.borrow().clone();
         let chips = chips
             .into_iter()
             .map(|chip| {
-                self.line.insert_child_after(&chip, Some(&previous));
-                previous = chip.clone();
+                self.line.insert_child_after(&chip, previous.as_ref());
+                previous = Some(chip.clone());
                 (chip, 0)
             })
             .collect();
         self.chips.replace(chips);
         self.open.set(false);
         self.owner.queue_resize();
+    }
+
+    /// Gives the genres the line to themselves: the lead moves to a row of its own.
+    fn release_lead(&self) -> Option<gtk::Widget> {
+        let lead = self.lead.take()?;
+        self.line.remove(&lead);
+        self.owner.queue_resize();
+        Some(lead)
     }
 
     pub(crate) fn has_chips(&self) -> bool {
@@ -344,10 +373,9 @@ impl MetaLine {
                 *shown = natural(chip);
             }
         }
-        let lead = if self.lead.is_visible() {
-            natural(&self.lead).min(width) + spacing
-        } else {
-            0
+        let lead = match self.lead.borrow().as_ref() {
+            Some(lead) if lead.is_visible() => natural(lead).min(width) + spacing,
+            _ => 0,
         };
         let fits = |count: usize, reserve: i32| {
             let chips: i32 = chips[..count]
@@ -520,6 +548,12 @@ pub(crate) fn quick_mix_menu(
     } else {
         rufin_core::menu::quick_mix(&shell.settings.current.borrow(), first, Some(downloaded))
     }
+}
+
+/// The parts of a header its page edits.
+pub(crate) struct ShowcaseEditParts {
+    pub(crate) name: gtk::Entry,
+    pub(crate) options: gtk::Box,
 }
 
 /// What a mounted header shows and does.
@@ -750,6 +784,84 @@ impl DetailShowcaseView {
         self.refit();
     }
 
+    /// Puts the facts on a row of their own, above the genres': a playlist page's three rows.
+    pub(crate) fn give_genres_own_row(&self) {
+        let imp = self.imp();
+        if let Some(facts) = imp.meta_fit.get().and_then(|meta| meta.release_lead()) {
+            imp.facts_row.append(&facts);
+            imp.facts_own_row.set(true);
+        }
+        self.refit();
+    }
+
+    /// The name the title shows.
+    pub(crate) fn title_text(&self) -> String {
+        self.imp().title.text().to_string()
+    }
+
+    /// What a playlist page edits in its header: the name's entry, and the row its options
+    /// take in the genres' place. They take their places beside the title and the genres, which
+    /// keep their rows' heights for them.
+    pub(crate) fn edit_parts(&self) -> ShowcaseEditParts {
+        let imp = self.imp();
+        imp.title_entry.set_visible(true);
+        imp.edit_row.set_visible(true);
+        ShowcaseEditParts {
+            name: imp.title_entry.get(),
+            options: imp.edit_row.get(),
+        }
+    }
+
+    /// Shows the header as its page edits it, with `artwork` (the picture editor) over the
+    /// cover and without its buttons, which the page's bar takes over; `None` shows it as it
+    /// was.
+    pub(crate) fn set_editing(&self, artwork: Option<&gtk::Widget>) {
+        let imp = self.imp();
+        let editing = artwork.is_some();
+        let overlay = imp.cover_overlay.borrow().clone();
+        // The picture editor fades in over the cover, and out before it goes.
+        if let (Some(previous), Some(overlay)) = (imp.edit_artwork.take(), overlay.as_ref()) {
+            let fade = previous
+                .downcast::<gtk::Revealer>()
+                .expect("edit artwork fade");
+            let gone = overlay.downgrade();
+            fade.connect_child_revealed_notify(move |fade| {
+                if let Some(overlay) = gone.upgrade().filter(|_| !fade.is_child_revealed()) {
+                    overlay.remove_overlay(fade);
+                }
+            });
+            fade.set_reveal_child(false);
+            if !fade.is_child_revealed() && fade.parent().is_some() {
+                overlay.remove_overlay(&fade);
+            }
+        }
+        if let (Some(artwork), Some(overlay)) = (artwork, overlay.as_ref()) {
+            let fade = gtk::Revealer::builder()
+                .transition_type(gtk::RevealerTransitionType::Crossfade)
+                .transition_duration(220)
+                .child(artwork)
+                .build();
+            overlay.add_overlay(&fade);
+            fade.set_reveal_child(true);
+            imp.edit_artwork.replace(Some(fade.upcast()));
+        }
+        if editing {
+            imp.title_stack.add_css_class("editing");
+            imp.title_stack.set_visible_child(&*imp.title_entry);
+            imp.row_stack.set_visible_child(&*imp.edit_row);
+        } else {
+            imp.title_stack.remove_css_class("editing");
+            imp.title_stack.set_visible_child(&*imp.title_fade);
+            imp.row_stack.set_visible_child(&*imp.meta);
+        }
+        imp.actions_revealer.set_reveal_child(!editing);
+        self.refit();
+    }
+
+    fn is_editing(&self) -> bool {
+        self.imp().edit_artwork.borrow().is_some()
+    }
+
     /// Mounts the header for `subject`: its cover, with a playlist's picture buttons on hover,
     /// its buttons, and its shape at each width.
     pub(crate) fn mount(
@@ -792,6 +904,7 @@ impl DetailShowcaseView {
             overlay.clone().upcast()
         });
         install_context_menu_openers(&overlay, Rc::clone(&menu));
+        self.imp().cover_overlay.replace(Some(overlay.clone()));
         // Home's showcase steps through albums; a row's own cover changes its picture.
         if shape != ShowcaseShape::Home && subject.row().is_some() {
             self.install_artwork_button(&overlay);
@@ -982,9 +1095,9 @@ impl DetailShowcaseView {
                 return;
             };
             match playlist_row(&row) {
-                Some(PlaylistListRow::Playlist(playlist)) => shell
-                    .shell()
-                    .edit_playlist_dialog(playlist.playlist_key, playlist.name.clone()),
+                Some(PlaylistListRow::Playlist(playlist)) => {
+                    shell.shell().edit_playlist(playlist.playlist_key)
+                }
                 Some(PlaylistListRow::SmartPlaylist(playlist)) => {
                     shell.shell().edit_smart_playlist_dialog(playlist.clone())
                 }
@@ -1128,8 +1241,16 @@ impl DetailShowcaseView {
         let has_facts = imp.has_facts.get();
         let has_genres = imp.meta_fit.get().is_some_and(|meta| meta.has_chips());
         imp.facts_fade.set_visible(has_facts);
-        imp.meta
-            .set_visible(shape != ShowcaseShape::Plain && (has_facts || has_genres));
+        let plain = shape == ShowcaseShape::Plain;
+        // While the page edits, its options take the genres' row.
+        let editing = self.is_editing();
+        if imp.facts_own_row.get() {
+            imp.facts_row.set_visible(!plain && has_facts);
+            imp.row_stack.set_visible(!plain && (has_genres || editing));
+        } else {
+            imp.row_stack
+                .set_visible(!plain && (has_facts || has_genres));
+        }
         imp.cover_host.set_margin_top(layout.cover_top);
         // The names end just above the band's edge, and the buttons start just under it.
         imp.heading.set_height_request(layout.band - 12);

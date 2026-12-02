@@ -47,6 +47,7 @@ pub use lyrics_search::LyricsFound;
 mod lyrics_tokenizer;
 mod migration;
 mod mosaics;
+mod playlist_drafts;
 mod playlist_folders;
 mod playlist_format;
 mod playlist_links;
@@ -142,8 +143,9 @@ pub use playlist_format::{
 };
 pub use playlist_links::{ObservedPlaylistFile, PlaylistFileLink};
 pub use playlists::{
-    PlaylistAccess, PlaylistCopy, PlaylistEditEntry, PlaylistEntryCopy, PlaylistEntryWrite,
-    PlaylistGenreLink, PlaylistIdentity, PlaylistImage, PlaylistRow, SourceEntryEdit,
+    PlaylistAccess, PlaylistCopy, PlaylistEditEntry, PlaylistEntryCopy, PlaylistEntryMove,
+    PlaylistEntryWrite, PlaylistGenreLink, PlaylistIdentity, PlaylistImage, PlaylistMove,
+    PlaylistMovePlan, PlaylistRow, SourceEntryEdit, moved_order,
 };
 pub use queue::{
     QUEUE_CONTEXT_LEAD, QUEUE_CONTEXT_LIMIT, QueueContextTitle, QueueEntries, QueueEntry,

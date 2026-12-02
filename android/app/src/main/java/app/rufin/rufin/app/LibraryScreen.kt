@@ -929,7 +929,17 @@ internal fun LibraryScreen(model: RufinConnection, preferences: PreferencesConne
     if (sleepTimer) SleepTimerSheet(player) { sleepTimer = false }
     (playerMenu ?: menu)?.let { item ->
         val close = { menu = null; playerMenu = null }
+        // A track listed on a writable playlist's page leaves it from its menu.
+        val listedIn = item.row.track?.entry?.let { browse.shownPages.lastOrNull { page -> item.view != null && page.pageView === item.view } }
+            ?.takeIf { playerMenu == null && it.summary?.row?.playlist?.writable == true }
+        val listedRoute = listedIn?.location?.route as? Route.PlaylistDetail
         BrowseMenuSheet(model, browse, item, player, close, { playlist = item; close() }, { metadata = item; close() },
+            onRemoveFromPlaylist = listedRoute?.let { route -> { model.runAction {
+                val library = browse.library ?: return@runAction
+                item.view?.rowsSelection(listOf(app.rufin.rufin.core.AndroidRowRange(item.index, item.index + 1UL)))?.use { selection ->
+                    app.rufin.rufin.browse.removeFromPlaylist(model, library, route.v1, listedIn.summary?.row?.title ?: listedIn.location.title, selection)
+                }
+            }; close() } },
             onNavigate = { route, title, _ -> fullPlayer = false; browse.section = AppSection.Browse; browse.openRoute(route, title) },
             top = if (playerMenu == null) null else { {
                 PlayerMenuActions(player, onMix = { close(); mix = true }, onSleepTimer = { close(); sleepTimer = true },
@@ -1181,48 +1191,58 @@ private fun DetailPane(model: RufinConnection, browse: BrowseConnection, player:
             label = "detailBar")
         val closeFind = { browse.filter = ""; state.finding = false }
         if (state.finding) BackHandler(onBack = closeFind)
-        OverlayBar(color, inset = barHeight > 56.dp, onBand = !state.finding && !plain && (!past || bandColor.value != null)) {
-            if (!beside || depth > 1 || state.finding) PlayerIconButton("rufin-go-previous-symbolic", "Back", if (state.finding) closeFind else browse::back)
-            // A playlist and a smart playlist open their Select mode from beside Back.
-            if (!state.finding && (location.route is Route.PlaylistDetail && summary?.row?.playlist != null || location.route is Route.SmartPlaylistDetail))
-                LocalSelectMode.current.let { select -> PlayerIconButton("rufin-selection-mode-symbolic", "Select", { select.route = location.route }) }
-            Box(Modifier.weight(1f)) {
-                if (state.finding) BasicTextField(browse.filter, { browse.filter = it }, Modifier.fillMaxWidth().focusRequester(focus),
-                    singleLine = true, textStyle = MaterialTheme.typography.titleMedium.copy(color = LocalContentColor.current),
-                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                    decorationBox = { input -> Box(Modifier.padding(horizontal = 4.dp, vertical = 8.dp)) {
-                        if (browse.filter.isBlank()) Text(translate("Find in {name}").replace("{name}", summary?.row?.title ?: location.title),
-                            maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium,
-                            color = LocalContentColor.current.copy(alpha = .7f))
-                        input()
-                    } })
-                else androidx.compose.animation.AnimatedVisibility(past || plain, enter = fadeIn(), exit = fadeOut()) {
-                    Text(summary?.row?.title ?: location.title, Modifier.padding(start = 4.dp), maxLines = 1,
-                        overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
+        // A playlist in edit mode: Cancel, what it is, and Save take the bar, with its work along the bar's foot.
+        app.rufin.rufin.browse.EditSwap(location.options.edit.takeIf { !state.finding }) { edit ->
+            if (edit != null) Box {
+                OverlayBar(color, inset = barHeight > 56.dp, onBand = !past || bandColor.value != null) {
+                    PlayerIconButton("rufin-window-close-symbolic", "Cancel", edit::cancel)
+                    Text(translate("Editing"), Modifier.weight(1f).padding(start = 4.dp), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        style = MaterialTheme.typography.titleMedium)
+                    Button(edit::done, Modifier.padding(end = 8.dp), enabled = !edit.busy && edit.files != null && edit.name.isNotBlank()) {
+                        Text(translate("Save"))
+                    }
                 }
-            }
-            // The page's links ride in the bar's row and leave with its header.
-            if (!state.finding && !past && summary != null) LocalContext.current.let { context ->
-                DetailLinks(location.route, summary, player, { link -> model.runAction {
-                    openMediaUri(context, link.url ?: page.sourceUri() ?: return@runAction)
-                } }, Modifier.graphicsLayer { translationY = -state.offset })
-            }
-            if (state.finding) { if (browse.filter.isNotEmpty()) PlayerIconButton("rufin-window-close-symbolic", "Clear", { browse.filter = "" }) }
-            else if (past && !plain && page != null) PlayerIconButton("rufin-media-playback-start-symbolic", "Play",
-                { page.play(QueuePlacement.Replace(0UL), false, summary?.row?.title ?: location.title) })
-            // Customize as on other routes, and ⋯ opens the page's item menu; Find opens on a pull down.
-            if (!state.finding) {
-                if (beside) PlayerIconButton("rufin-search-symbolic", "Search", { state.finding = true })
-                // A folder's Select sits with its list tools, as on the playlist lists.
-                if (location.route is Route.PlaylistFolder) LocalSelectMode.current.let { select ->
-                    PlayerIconButton("rufin-selection-mode-symbolic", "Select", { select.route = location.route })
+                if (edit.busy) LinearProgressIndicator(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(2.dp))
+            } else OverlayBar(color, inset = barHeight > 56.dp, onBand = !state.finding && !plain && (!past || bandColor.value != null)) {
+                if (!beside || depth > 1 || state.finding) PlayerIconButton("rufin-go-previous-symbolic", "Back", if (state.finding) closeFind else browse::back)
+                Box(Modifier.weight(1f)) {
+                    if (state.finding) BasicTextField(browse.filter, { browse.filter = it }, Modifier.fillMaxWidth().focusRequester(focus),
+                        singleLine = true, textStyle = MaterialTheme.typography.titleMedium.copy(color = LocalContentColor.current),
+                        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                        decorationBox = { input -> Box(Modifier.padding(horizontal = 4.dp, vertical = 8.dp)) {
+                            if (browse.filter.isBlank()) Text(translate("Find in {name}").replace("{name}", summary?.row?.title ?: location.title),
+                                maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium,
+                                color = LocalContentColor.current.copy(alpha = .7f))
+                            input()
+                        } })
+                    else androidx.compose.animation.AnimatedVisibility(past || plain, enter = fadeIn(), exit = fadeOut()) {
+                        Text(summary?.row?.title ?: location.title, Modifier.padding(start = 4.dp), maxLines = 1,
+                            overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
+                    }
                 }
-                if (page != null) PlayerIconButton("rufin-filter-symbolic", "Customize", { onCustomize(page) })
-                // A Quick mix entry's menu is core's Quick mix menu of what its page lists.
-                summary?.let { shown -> PlayerIconButton("rufin-view-more-symbolic", "More actions", {
-                    onMenu(BrowseItem(shown.row, 0UL, null, quickMix = page.quickMixMenu()))
-                }) }
-                trailing()
+                // The page's links ride in the bar's row and leave with its header.
+                if (!state.finding && !past && summary != null) LocalContext.current.let { context ->
+                    DetailLinks(location.route, summary, player, { link -> model.runAction {
+                        openMediaUri(context, link.url ?: page.sourceUri() ?: return@runAction)
+                    } }, Modifier.graphicsLayer { translationY = -state.offset })
+                }
+                if (state.finding) { if (browse.filter.isNotEmpty()) PlayerIconButton("rufin-window-close-symbolic", "Clear", { browse.filter = "" }) }
+                else if (past && !plain && page != null) PlayerIconButton("rufin-media-playback-start-symbolic", "Play",
+                    { page.play(QueuePlacement.Replace(0UL), false, summary?.row?.title ?: location.title) })
+                // Customize as on other routes, and ⋯ opens the page's item menu; Find opens on a pull down.
+                if (!state.finding) {
+                    if (beside) PlayerIconButton("rufin-search-symbolic", "Search", { state.finding = true })
+                    // A folder's Select sits with its list tools, as on the playlist lists.
+                    if (location.route is Route.PlaylistFolder) LocalSelectMode.current.let { select ->
+                        PlayerIconButton("rufin-selection-mode-symbolic", "Select", { select.route = location.route })
+                    }
+                    if (page != null) PlayerIconButton("rufin-filter-symbolic", "Customize", { onCustomize(page) })
+                    // A Quick mix entry's menu is core's Quick mix menu of what its page lists.
+                    summary?.let { shown -> PlayerIconButton("rufin-view-more-symbolic", "More actions", {
+                        onMenu(BrowseItem(shown.row, 0UL, null, quickMix = page.quickMixMenu()))
+                    }) }
+                    trailing()
+                }
             }
         }
     }
