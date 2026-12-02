@@ -944,6 +944,16 @@ button.lyric-row:hover {
 #app[data-fullscreen] .player-track > :not(#fullscreen-views, #close-fullscreen) {
   display: none;
 }
+/* A resting pointer fades the header and the bar, as GTK's fullscreen-idle. */
+#app[data-fullscreen] .player,
+#app[data-fullscreen] .fullscreen-topbar {
+  transition: opacity 200ms ease;
+}
+#app[data-fullscreen-idle]:not([data-mini]) .player,
+#app[data-fullscreen-idle]:not([data-mini]) .fullscreen-topbar {
+  opacity: 0;
+  transition: opacity 500ms ease;
+}
 /* Close leads the views' toggles, where the bar's cover opened the player. */
 #close-fullscreen {
   margin-inline-end: 6px;

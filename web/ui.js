@@ -529,7 +529,21 @@ function openFullscreen() {
   applyLayout();
   if (!calm()) section.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 240, easing: "ease-out" });
   fly($("fullscreen-cover"), bar);
+  wakeFullscreen();
 }
+
+// GTK's wake_fullscreen_player: the header and the bar fade once the pointer and the keys have
+// rested for the chosen time, and any movement, press, scroll or key brings them back.
+let idleTimer = 0;
+function wakeFullscreen() {
+  clearTimeout(idleTimer);
+  const app = $("app"), seconds = Number($("fullscreen-player").dataset.autoHide);
+  app.removeAttribute("data-fullscreen-idle");
+  if (!seconds || !app.hasAttribute("data-fullscreen") || app.dataset.mini) return;
+  idleTimer = setTimeout(() => app.toggleAttribute("data-fullscreen-idle", true), seconds * 1000);
+}
+for (const type of ["pointermove", "pointerdown", "wheel", "keydown"])
+  addEventListener(type, wakeFullscreen, { capture: true, passive: true });
 
 function closeFullscreen() {
   const section = $("fullscreen-player");
@@ -547,6 +561,7 @@ function closeFullscreen() {
   $("fullscreen-views").hidden = true;
   $("close-fullscreen").hidden = true;
   $("app").removeAttribute("data-fullscreen");
+  wakeFullscreen();
   const flight = section.dataset.layout === "view" ? null : fly($("fullscreen-cover"), $("mini-cover").getBoundingClientRect(), true);
   if (!flight) return done();
   section.dataset.closing = "true";
@@ -875,6 +890,7 @@ export {
   setLayoutSettings,
   openFullscreen,
   closeFullscreen,
+  wakeFullscreen,
   switchPane,
   toggleView,
   slideText,

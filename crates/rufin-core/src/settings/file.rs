@@ -88,6 +88,11 @@ pub(super) const CHOICES: &[(&str, &str)] = &[
         "fullscreen.pane_box_opacity",
         "/fullscreen_pane_box_opacity",
     ),
+    ("fullscreen.auto_hide", "/fullscreen_auto_hide"),
+    (
+        "fullscreen.auto_hide_seconds",
+        "/fullscreen_auto_hide_seconds",
+    ),
     ("fullscreen.lyrics", "/fullscreen_lyrics_visible"),
     (
         "fullscreen.current_lyrics_line",

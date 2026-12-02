@@ -4,7 +4,7 @@ import { init as initController, refreshSessions } from "./controller.js";
 import { closeIntegration, init as initIntegrations, integrationOpen, loadIntegrations, showIntegrations } from "./integrations.js";
 import { openSource, sourceIcon, sources, updateSources } from "./sources.js";
 import { hideLyricsStage, previewLyricsDisplay, showLyricsStage } from "./player.js";
-import { $, applyGrids, applyMotion, calm, el, icon, notice, openPopup, run, tr, setLayoutSettings } from "./ui.js";
+import { $, applyGrids, applyMotion, calm, el, icon, notice, openPopup, run, tr, setLayoutSettings, wakeFullscreen } from "./ui.js";
 
 let values = {};
 // Each setting's default, by its path.
@@ -23,6 +23,7 @@ const dependencies = {
   "/fullscreen_background_image": "/fullscreen_dynamic_background",
   "/fullscreen_background_blur": ["/fullscreen_dynamic_background", "/fullscreen_background_image"],
   "/fullscreen_pane_box_opacity": "/fullscreen_pane_boxes",
+  "/fullscreen_auto_hide_seconds": "/fullscreen_auto_hide",
   "/prefer_server_lyrics": "/external_lyrics_enabled",
   "/external_site_links/lastfm": "/external_site_links/enabled",
   "/external_site_links/musicbrainz": "/external_site_links/enabled",
@@ -116,6 +117,8 @@ function show(preferences) {
   player.style.setProperty("--background-blur", values["/fullscreen_background_blur"]);
   player.toggleAttribute("data-pane-boxes", values["/fullscreen_pane_boxes"] === true);
   player.style.setProperty("--pane-box-opacity", values["/fullscreen_pane_box_opacity"]);
+  player.dataset.autoHide = values["/fullscreen_auto_hide"] === false ? "" : values["/fullscreen_auto_hide_seconds"];
+  wakeFullscreen();
   $("right-panel").classList.toggle("without-queue", values["/right_panel/queue_visible"] === false);
   $("right-panel").classList.toggle("without-lyrics", values["/lyrics_panel_visible"] === false);
 }

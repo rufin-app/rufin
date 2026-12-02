@@ -127,6 +127,8 @@ const SETTINGS: &[&str] = &[
     "/fullscreen_background_blur",
     "/fullscreen_pane_boxes",
     "/fullscreen_pane_box_opacity",
+    "/fullscreen_auto_hide",
+    "/fullscreen_auto_hide_seconds",
     "/show_downloaded_badges",
     "/download_artwork_automatically",
     "/download_lyrics_automatically",

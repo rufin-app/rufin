@@ -357,6 +357,12 @@ preference_group!(#[cfg_attr(feature = "bindings", derive(uniffi::Record))] Play
     /// The boxes' opacity: a shade away from the text's colour, darker under light text.
     #[serde(default = "default_fullscreen_pane_box_opacity")]
     fullscreen_pane_box_opacity: f64 = default_fullscreen_pane_box_opacity() => set_fullscreen_pane_box_opacity;
+    /// The fullscreen player fades its header and bar once the pointer and keys have rested for
+    /// `fullscreen_auto_hide_seconds`.
+    #[serde(default = "default_true")]
+    fullscreen_auto_hide: bool = true;
+    #[serde(default = "default_fullscreen_auto_hide_seconds")]
+    fullscreen_auto_hide_seconds: f64 = default_fullscreen_auto_hide_seconds();
     #[serde(default = "default_lyrics_panel_visible")]
     fullscreen_lyrics_visible: bool = true => set_fullscreen_lyrics_visible;
     #[serde(default = "default_lyrics_panel_visible")]
@@ -835,6 +841,10 @@ fn default_fullscreen_background_blur() -> f64 {
 
 fn default_fullscreen_pane_box_opacity() -> f64 {
     0.24
+}
+
+fn default_fullscreen_auto_hide_seconds() -> f64 {
+    4.0
 }
 
 fn default_lyrics_panel_visible() -> bool {

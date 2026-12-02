@@ -55,6 +55,8 @@ impl Settings {
                 player_display.fullscreen_background_blur,
                 player_display.fullscreen_pane_boxes,
                 player_display.fullscreen_pane_box_opacity,
+                player_display.fullscreen_auto_hide,
+                player_display.fullscreen_auto_hide_seconds,
                 player_display.fullscreen_lyrics_visible,
                 player_display.fullscreen_current_lyrics_line_visible,
                 player_display.fullscreen_visualizer_visible,

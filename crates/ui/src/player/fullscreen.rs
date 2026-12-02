@@ -19,7 +19,6 @@ const FULLSCREEN_PLAYER_FADE_OUT_MS: u32 = 380;
 /// How long a view takes to leave before the next one arrives.
 const FULLSCREEN_PLAYER_VIEW_LEAVE_MS: u64 = 140;
 /// How long the pointer rests before the header and the bar fade out.
-const FULLSCREEN_PLAYER_IDLE_SECONDS: u32 = 4;
 pub const FULLSCREEN_PLAYER_DEFAULT_COVER_SIZE: i32 = 96;
 /// How far the fullscreen player is dragged down before letting go closes it.
 const FULLSCREEN_PLAYER_DRAG_CLOSE_DISTANCE: f64 = 120.0;
@@ -591,22 +590,24 @@ use crate::player::{
 };
 use gtk::glib;
 
-/// The fullscreen player's background rows, as Preferences and the player's own settings show
-/// them.
-pub(crate) struct BackgroundRows {
+/// The fullscreen player's background and auto-hide rows, as Preferences and the player's own
+/// settings show them.
+pub(crate) struct DisplayRows {
     pub dynamic: adw::SwitchRow,
     pub image: adw::SwitchRow,
     pub blur: (adw::ActionRow, gtk::Scale),
     pub boxes: adw::SwitchRow,
     pub box_opacity: (adw::ActionRow, gtk::Scale),
+    pub auto_hide: adw::SwitchRow,
+    pub auto_hide_delay: (adw::ActionRow, gtk::Scale),
 }
 
-/// Shows and saves the background rows. The cover's blur only applies while the background shows
-/// the cover, and the boxes' opacity while there are boxes.
-pub(crate) fn bind_background_rows(
+/// Shows and saves the display rows. The cover's blur only applies while the background shows
+/// the cover, the boxes' opacity while there are boxes, and the delay while controls hide.
+pub(crate) fn bind_display_rows(
     settings: &Rc<crate::widgets::settings::SettingsState>,
     player: &Rc<crate::player::PlayerUi>,
-    rows: BackgroundRows,
+    rows: DisplayRows,
 ) {
     use crate::widgets::scale::{
         install_scale_scroll_forwarding, install_sliding_value_bubble, install_value_reset,
@@ -620,7 +621,7 @@ pub(crate) fn bind_background_rows(
         }
     };
     type Field = fn(&mut rufin_core::settings::Settings) -> &mut bool;
-    let switches: [(&adw::SwitchRow, Field); 3] = [
+    let switches: [(&adw::SwitchRow, Field); 4] = [
         (&rows.dynamic, |settings| {
             &mut settings.player_display.fullscreen_dynamic_background
         }),
@@ -630,32 +631,61 @@ pub(crate) fn bind_background_rows(
         (&rows.boxes, |settings| {
             &mut settings.player_display.fullscreen_pane_boxes
         }),
+        (&rows.auto_hide, |settings| {
+            &mut settings.player_display.fullscreen_auto_hide
+        }),
     ];
     for (row, field) in switches {
         settings.bind_switch(row, "fullscreen display", field, saved.clone());
     }
     type Number = fn(&mut rufin_core::settings::Settings) -> &mut f64;
-    let scales: [(&(adw::ActionRow, gtk::Scale), f64, &[f64], Number); 2] = [
-        (&rows.blur, 20.0, &[0.0, 10.0, 20.0], |settings| {
-            &mut settings.player_display.fullscreen_background_blur
-        }),
-        (&rows.box_opacity, 100.0, &[0.0, 50.0, 100.0], |settings| {
-            &mut settings.player_display.fullscreen_pane_box_opacity
-        }),
+    type Scale<'a> = (
+        &'a (adw::ActionRow, gtk::Scale),
+        (f64, f64),
+        &'a [f64],
+        f64,
+        fn(f64) -> String,
+        Number,
+    );
+    let scales: [Scale; 3] = [
+        (
+            &rows.blur,
+            (0.0, 20.0),
+            &[0.0, 10.0, 20.0],
+            100.0,
+            |value| format!("{value:.0}%"),
+            |settings| &mut settings.player_display.fullscreen_background_blur,
+        ),
+        (
+            &rows.box_opacity,
+            (0.0, 100.0),
+            &[0.0, 50.0, 100.0],
+            100.0,
+            |value| format!("{value:.0}%"),
+            |settings| &mut settings.player_display.fullscreen_pane_box_opacity,
+        ),
+        (
+            &rows.auto_hide_delay,
+            (1.0, 30.0),
+            &[1.0, 10.0, 20.0, 30.0],
+            1.0,
+            |value| format!("{value:.0} s"),
+            |settings| &mut settings.player_display.fullscreen_auto_hide_seconds,
+        ),
     ];
-    for ((row, scale), upper, marks, field) in scales {
-        scale.set_range(0.0, upper);
+    for ((row, scale), (lower, upper), marks, factor, bubble, field) in scales {
+        scale.set_range(lower, upper);
         scale.set_increments(1.0, 5.0);
         for &mark in marks {
             scale.add_mark(mark, gtk::PositionType::Bottom, None);
         }
         install_scale_scroll_forwarding(scale);
-        install_sliding_value_bubble(scale, |value| format!("{value:.0}%"));
-        settings.bind_scale(scale, "fullscreen display", 100.0, field, saved.clone());
+        install_sliding_value_bubble(scale, bubble);
+        settings.bind_scale(scale, "fullscreen display", factor, field, saved.clone());
         install_value_reset(
             scale,
             &scale.adjustment(),
-            *field(&mut rufin_core::settings::Settings::default()) * 100.0,
+            *field(&mut rufin_core::settings::Settings::default()) * factor,
         );
         row.set_activatable_widget(Some(scale));
     }
@@ -687,6 +717,10 @@ pub(crate) fn bind_background_rows(
         let sync = sync.clone();
         row.connect_active_notify(move |_| sync());
     }
+    rows.auto_hide
+        .bind_property("active", &rows.auto_hide_delay.0, "sensitive")
+        .sync_create()
+        .build();
 }
 
 fn present_fullscreen_settings(shell: &Rc<crate::player::PlayerUi>) {
@@ -714,6 +748,9 @@ fn present_fullscreen_settings(shell: &Rc<crate::player::PlayerUi>) {
         pane_boxes: adw::SwitchRow,
         pane_box_opacity_row: adw::ActionRow,
         pane_box_opacity: gtk::Scale,
+        auto_hide: adw::SwitchRow,
+        auto_hide_delay_row: adw::ActionRow,
+        auto_hide_delay: gtk::Scale,
     });
     // The player's switches of Preferences, where the player is.
     type Field = fn(&mut rufin_core::settings::Settings) -> &mut bool;
@@ -734,15 +771,17 @@ fn present_fullscreen_settings(shell: &Rc<crate::player::PlayerUi>) {
                 }
             });
     }
-    bind_background_rows(
+    bind_display_rows(
         &app.settings,
         shell,
-        BackgroundRows {
+        DisplayRows {
             dynamic: dynamic_background,
             image: background_image,
             blur: (background_blur_row, background_blur),
             boxes: pane_boxes,
             box_opacity: (pane_box_opacity_row, pane_box_opacity),
+            auto_hide,
+            auto_hide_delay: (auto_hide_delay_row, auto_hide_delay),
         },
     );
     lyrics_placement.set_active(u32::from(
@@ -1080,7 +1119,29 @@ pub fn connect_fullscreen_player_controls(shell: &Rc<crate::player::PlayerUi>) {
                 shell.apply_pane_boxes();
             }
         });
-        // Any pointer movement brings back the header and the bar an idle player faded out.
+        // Any pointer movement, press or scroll brings back the header and the bar an idle
+        // player faded out, and keeps them while the user is using them.
+        let press = gtk::GestureClick::builder()
+            .button(0)
+            .propagation_phase(gtk::PropagationPhase::Capture)
+            .build();
+        let weak = Rc::downgrade(shell);
+        press.connect_pressed(move |_, _, _, _| {
+            if let Some(shell) = weak.upgrade() {
+                shell.wake_fullscreen_player();
+            }
+        });
+        window.add_controller(press);
+        let scroll = gtk::EventControllerScroll::new(gtk::EventControllerScrollFlags::BOTH_AXES);
+        scroll.set_propagation_phase(gtk::PropagationPhase::Capture);
+        let weak = Rc::downgrade(shell);
+        scroll.connect_scroll(move |_, _, _| {
+            if let Some(shell) = weak.upgrade() {
+                shell.wake_fullscreen_player();
+            }
+            glib::Propagation::Proceed
+        });
+        window.add_controller(scroll);
         let motion = gtk::EventControllerMotion::new();
         motion.set_propagation_phase(gtk::PropagationPhase::Capture);
         let weak = Rc::downgrade(shell);
@@ -1614,20 +1675,29 @@ impl crate::player::PlayerUi {
 
     /// Shows the header and the bar again, and lets them fade once the pointer has rested.
     fn wake_fullscreen_player(self: &Rc<Self>) {
-        if self.shell().is_none() {
+        let Some(shell) = self.shell() else {
             return;
-        }
+        };
         let parts = &self.views.fullscreen_player;
         if let Some(idle) = parts.idle.borrow_mut().take() {
             idle.remove();
         }
         self.set_fullscreen_bars_class("fullscreen-idle", false);
-        if !parts.visible.get() || self.mini.get() != super::MiniPlayer::Off {
+        let (auto_hide, seconds) = {
+            let settings = shell.settings.current.borrow();
+            let display = &settings.player_display;
+            (
+                display.fullscreen_auto_hide,
+                display.fullscreen_auto_hide_seconds,
+            )
+        };
+        if !auto_hide || !parts.visible.get() || self.mini.get() != super::MiniPlayer::Off {
             return;
         }
         let weak = Rc::downgrade(self);
-        let idle =
-            glib::timeout_add_seconds_local_once(FULLSCREEN_PLAYER_IDLE_SECONDS, move || {
+        let idle = glib::timeout_add_local_once(
+            std::time::Duration::from_secs_f64(seconds.max(1.0)),
+            move || {
                 let Some(player) = weak.upgrade() else {
                     return;
                 };
@@ -1635,7 +1705,8 @@ impl crate::player::PlayerUi {
                 if player.views.fullscreen_player.visible.get() {
                     player.set_fullscreen_bars_class("fullscreen-idle", true);
                 }
-            });
+            },
+        );
         parts.idle.replace(Some(idle));
     }
 

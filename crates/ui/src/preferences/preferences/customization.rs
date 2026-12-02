@@ -122,6 +122,9 @@ pub(super) fn page(shell: &Rc<Shell>) -> gtk::Widget {
         pane_boxes: adw::SwitchRow,
         pane_box_opacity_row: adw::ActionRow,
         pane_box_opacity: gtk::Scale,
+        auto_hide: adw::SwitchRow,
+        auto_hide_delay_row: adw::ActionRow,
+        auto_hide_delay: gtk::Scale,
         menu_group: adw::PreferencesGroup,
         menu_reset: gtk::Button,
         menu_preview: gtk::Box,
@@ -358,15 +361,17 @@ pub(super) fn page(shell: &Rc<Shell>) -> gtk::Widget {
             }
         },
     );
-    crate::player::fullscreen::bind_background_rows(
+    crate::player::fullscreen::bind_display_rows(
         &shell.settings,
         &shell.player_ui,
-        crate::player::fullscreen::BackgroundRows {
+        crate::player::fullscreen::DisplayRows {
             dynamic: dynamic_background,
             image: background_image,
             blur: (background_blur_row, background_blur),
             boxes: pane_boxes,
             box_opacity: (pane_box_opacity_row, pane_box_opacity),
+            auto_hide,
+            auto_hide_delay: (auto_hide_delay_row, auto_hide_delay),
         },
     );
 
