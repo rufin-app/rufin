@@ -16,6 +16,7 @@ use crate::library::{
     LibraryField, LibraryLayout, LibraryListKey, LibraryListSettings, available_sort_fields,
     presentation::library_sort_title,
 };
+use crate::widgets::controls::sort_order_icon;
 use crate::widgets::layout::{
     configure_fill_width_clip, large_popup_content_height, large_popup_content_width,
     width_allocation_owner,
@@ -68,6 +69,7 @@ crate::composite_box!(
         command_button: gtk::MenuButton,
         import_button: gtk::Button,
         sort_dropdown: gtk::DropDown,
+        direction: gtk::Button,
         layout: gtk::Button,
         configure: gtk::Button,
     }
@@ -154,6 +156,7 @@ pub struct LibraryToolbarProjection {
     end_area: gtk::Box,
     controls: gtk::Box,
     sort_dropdown: gtk::DropDown,
+    direction: gtk::Button,
     layout: gtk::Button,
     layout_mode: Rc<Cell<LibraryLayout>>,
     syncing: Rc<Cell<bool>>,
@@ -218,6 +221,8 @@ impl LibraryToolbarProjection {
                     .unwrap_or(0) as u32,
             );
         }
+        self.direction
+            .set_icon_name(sort_order_icon(settings.descending));
         let layout = toolbar_layout(settings.layout, state.include_detail);
         self.layout.set_icon_name(layout_icon(layout));
         self.layout_mode.set(layout);
@@ -411,6 +416,26 @@ impl CatalogUi {
                 });
             });
         }
+        // The order's own button, which a page that offers no filter shows in place of Filter.
+        let direction = toolbar.imp().direction.get();
+        direction.set_icon_name(sort_order_icon(settings.descending));
+        configure_library_toolbar_icon_button(&direction, "Change sort order");
+        {
+            let shell = Rc::clone(self);
+            let syncing = Rc::clone(&syncing);
+            let state = Rc::clone(&toolbar_state);
+            direction.connect_clicked(move |direction| {
+                if syncing.get() {
+                    return;
+                }
+                let mut descending = false;
+                shell.update_library_list_settings(state.borrow().key, |settings| {
+                    settings.descending = !settings.descending;
+                    descending = settings.descending;
+                });
+                direction.set_icon_name(sort_order_icon(descending));
+            });
+        }
         let current_layout = toolbar_layout(settings.layout, include_detail);
         let layout = toolbar.imp().layout.get();
         layout.set_icon_name(layout_icon(current_layout));
@@ -476,7 +501,7 @@ impl CatalogUi {
         });
         let filter = toolbar.imp().filter.get();
         configure_library_toolbar_icon_button(&filter, "Filter");
-        // The popover turns the order round too, where the list has one.
+        // Where the page offers filters, their popover turns the order round too.
         let order = (!sort_fields.is_empty()).then(|| {
             let (shell, state) = (Rc::clone(self), Rc::clone(&toolbar_state));
             let (set_shell, set_state) = (Rc::clone(self), Rc::clone(&toolbar_state));
@@ -493,7 +518,7 @@ impl CatalogUi {
                 }),
             }
         });
-        let filters = super::filters::ToolbarFilters::new(self, filter, order);
+        let filters = super::filters::ToolbarFilters::new(self, filter, direction.clone(), order);
         // The chips of the filters that are on take a row of their own under the toolbar's.
         let column = gtk::Box::new(gtk::Orientation::Vertical, 0);
         column.set_hexpand(true);
@@ -507,6 +532,7 @@ impl CatalogUi {
             end_area: toolbar.imp().end_area.get(),
             controls: toolbar.imp().controls.get(),
             sort_dropdown,
+            direction,
             layout,
             layout_mode,
             syncing,

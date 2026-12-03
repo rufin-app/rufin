@@ -43,6 +43,14 @@
               </object>
             </child>
             <child>
+              <object class="GtkButton" id="direction">
+                <property name="visible">false</property>
+                <style>
+                  <class name="library-toolbar-icon-button"/>
+                </style>
+              </object>
+            </child>
+            <child>
               <object class="GtkButton" id="filter">
                 <property name="visible">false</property>
                 <property name="icon-name">rufin-filter-symbolic</property>

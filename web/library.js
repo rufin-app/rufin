@@ -373,7 +373,9 @@ function reopen() {
 function showOrder(sort, descending) {
   $("sort").value = sort;
   document.querySelector(`input[name="filter-descending"][value="${descending}"]`).checked = true;
-  $("filter-order").hidden = sort === "definition";
+  $("filter-order").hidden = $("descending").hidden = sort === "definition";
+  $("descending").setAttribute("aria-pressed", String(descending));
+  setIcon($("descending").firstElementChild, descending ? "rufin-sort-name-descending-symbolic" : "rufin-sort-name-symbolic");
 }
 
 function empty(title, description, action) {
@@ -869,6 +871,10 @@ function init() {
   );
   initSaved();
   $("filter-descending").addEventListener("change", order);
+  $("descending").addEventListener("click", () => {
+    showOrder($("sort").value, $("descending").getAttribute("aria-pressed") !== "true");
+    order();
+  });
   // A column header sorts the list by its column, or the other way round when it already does.
   document.addEventListener("click", (event) => {
     const header = event.target.closest?.(".track-list th[data-sort]");
