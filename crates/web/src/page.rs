@@ -164,7 +164,7 @@ pub(super) fn token(
     if parameters.contains_key("descending") {
         options.descending = Some(boolean(parameters, "descending")?);
     }
-    options.favorites_only |= favorites && token.route != Route::Favorites;
+    options.filters.favorites |= favorites && token.route != Route::Favorites;
     if let Some(opened) = parameters.get("opened") {
         options.smart_opened = Some(
             opened

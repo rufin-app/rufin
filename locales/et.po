@@ -222,6 +222,11 @@ msgstr ""
 "õigused võivad vajada uuesti valimist."
 
 msgid ""
+"Required. Last.fm answers only keys whose owner has a Last.fm Pro "
+"subscription."
+msgstr ""
+
+msgid ""
 "Route server media through this device instead of sharing provider URLs with "
 "the renderer"
 msgstr ""
@@ -428,6 +433,11 @@ msgid "Actions"
 msgstr "Tegevused"
 
 #, fuzzy
+#| msgid "Activity"
+msgid "Active filters"
+msgstr "Tegevus"
+
+#, fuzzy
 #| msgid "Active"
 msgid "Active {when}"
 msgstr "Aktiivne"
@@ -573,6 +583,9 @@ msgstr "Album"
 msgid "Albums"
 msgstr "Albumid"
 
+msgid "Alignment"
+msgstr ""
+
 msgid "All Music"
 msgstr "Kogu muusika"
 
@@ -613,6 +626,11 @@ msgstr "Anonüümne (WebDAV / SMB)"
 
 msgid "Anonymous"
 msgstr "Anonüümne"
+
+#, fuzzy
+#| msgid "All time"
+msgid "Any time"
+msgstr "Läbi aegade"
 
 msgid "Any"
 msgstr "Ükspuha milline"
@@ -749,9 +767,6 @@ msgstr "Automaatse diskori muusika täiendamise lävend"
 msgid "Auto DJ"
 msgstr "Automaatne diskor"
 
-msgid "Auto"
-msgstr "Automaatne"
-
 msgid "AutoEQ / APO"
 msgstr "AutoEQ / APO"
 
@@ -822,12 +837,6 @@ msgstr "Sagedusribade paigutus"
 msgid "Band"
 msgstr "Sagedusriba"
 
-msgid "Bands"
-msgstr "Sagedusribad"
-
-msgid "Bandwidth"
-msgstr "Ribalaius"
-
 msgid "Bar count"
 msgstr "Ribade arv"
 
@@ -844,6 +853,9 @@ msgid "Bearer token"
 msgstr "Esitaja tunnusluba (Bearer token)"
 
 msgid "Behavior"
+msgstr ""
+
+msgid "Below each line"
 msgstr ""
 
 msgid "Beside the cover"
@@ -933,6 +945,11 @@ msgstr "Meediumilevivõrk"
 
 msgid "Casting"
 msgstr "Meediumilevi"
+
+#, fuzzy
+#| msgid "Centered bars"
+msgid "Center"
+msgstr "Keskele joondatud ribad"
 
 msgid "Centered bars"
 msgstr "Keskele joondatud ribad"
@@ -1268,6 +1285,11 @@ msgstr "Ühendus"
 
 #, fuzzy
 #| msgid "Contents"
+msgid "Content only"
+msgstr "Sisu"
+
+#, fuzzy
+#| msgid "Contents"
 msgid "Content size"
 msgstr "Sisu"
 
@@ -1313,9 +1335,6 @@ msgstr "Kopeeri kutse"
 
 msgid "Copy link"
 msgstr "Kopeeri link"
-
-msgid "Copy of {name}"
-msgstr "Koopia: {name}"
 
 msgid "Copy"
 msgstr "Kopeeri"
@@ -1809,6 +1828,9 @@ msgstr "Muuda laulusõnu"
 msgid "Edit metadata"
 msgstr "Muuda metateavet"
 
+msgid "Edit saved filter"
+msgstr ""
+
 msgid "Edit theme"
 msgstr "Muuda kujundust"
 
@@ -1856,9 +1878,6 @@ msgstr "Lülita privaatne režiim sisse"
 msgid "Enable"
 msgstr "Lülita sisse"
 
-msgid "Enabled"
-msgstr "Kasutusel"
-
 msgid "Encoding peak"
 msgstr "Kodeerimise tipp"
 
@@ -1878,6 +1897,11 @@ msgstr ""
 #| msgid "Edit theme"
 msgid "End the room?"
 msgstr "Muuda kujundust"
+
+#, fuzzy
+#| msgid "Enabled"
+msgid "End"
+msgstr "Kasutusel"
 
 msgid "Ends around {time}"
 msgstr "Lõppeb umbes {time}"
@@ -2101,6 +2125,11 @@ msgstr "Täidetud spekter"
 msgid "Filter type"
 msgstr "Filtri tüüp"
 
+#, fuzzy
+#| msgid "Filter type"
+msgid "Filter"
+msgstr "Filtri tüüp"
+
 msgid "Find in {name}"
 msgstr ""
 
@@ -2195,6 +2224,11 @@ msgstr "Sagedus"
 
 msgid "Friday"
 msgstr "Reede"
+
+#, fuzzy
+#| msgid "April {year}"
+msgid "From {year}"
+msgstr "Aprill {year}"
 
 msgid "Full Bass & Treble"
 msgstr "Täisbass ja -kõrged"
@@ -2309,8 +2343,19 @@ msgstr "Kõrgus (%)"
 msgid "Help"
 msgstr "Abiteave"
 
+msgid "Hi-res"
+msgstr ""
+
 msgid "Hidden"
 msgstr "Peidetud"
+
+#, fuzzy
+#| msgid "after"
+msgid "Hide after"
+msgstr "pärast"
+
+msgid "Hide controls when idle"
+msgstr ""
 
 msgid "Hide sidebar"
 msgstr "Peida külgriba"
@@ -2405,6 +2450,11 @@ msgstr[1] "{count} kuulamist on imporditud."
 msgid "Imports files into the library, and watches added folders for changes."
 msgstr ""
 "Impordib failid meediumikogusse ja jälgib kaustades tekkivaid muudatusi."
+
+#, fuzzy
+#| msgid "Remote lyrics"
+msgid "In place of the lyrics"
+msgstr "Laulusõnad kaugserverist"
 
 msgid "In playlist"
 msgstr "Esitusloendis"
@@ -2549,6 +2599,11 @@ msgstr "Sülearvuti/kõrvaklapid"
 msgid "Large"
 msgstr "Suur"
 
+#, fuzzy
+#| msgid "Last 30 days"
+msgid "Last 3 months"
+msgstr "Viimase 30 päeva jooksul"
+
 msgid "Last 30 days"
 msgstr "Viimase 30 päeva jooksul"
 
@@ -2560,6 +2615,19 @@ msgstr "Viimase 7 päeva jooksul"
 
 msgid "Last played"
 msgstr "Viimati esitatud"
+
+#, fuzzy
+#| msgid "Last played"
+msgid "Last year"
+msgstr "Viimati esitatud"
+
+#, fuzzy
+#| msgid "{count} play"
+#| msgid_plural "{count} plays"
+msgid "Last {count} day"
+msgid_plural "Last {count} days"
+msgstr[0] "{count} esitamine"
+msgstr[1] "{count} esitamist"
 
 msgid "Last.fm"
 msgstr "Last.fm"
@@ -2622,6 +2690,11 @@ msgstr "Hele kujundus"
 
 msgid "Limit"
 msgstr "Piirang"
+
+#, fuzzy
+#| msgid "Bar spacing (px)"
+msgid "Line spacing (px)"
+msgstr "Ruum riba ümber (pikslites)"
 
 msgid "Linear"
 msgstr "Lineaarne"
@@ -2767,6 +2840,9 @@ msgstr "Tuvastus"
 #| msgid "Lookup"
 msgid "Lookups"
 msgstr "Tuvastus"
+
+msgid "Lossless"
+msgstr ""
 
 #, fuzzy
 #| msgid "Connection lost. Reconnecting..."
@@ -3481,9 +3557,6 @@ msgstr "Avan Libre.fm-i autentimisvaadet…"
 msgid "Optional. New images show up sooner with your own key."
 msgstr ""
 
-msgid "Optional. Rufin has its own."
-msgstr ""
-
 msgid "Options"
 msgstr "Valikud"
 
@@ -3504,6 +3577,14 @@ msgstr "Algne"
 
 msgid "Original: {value}"
 msgstr "Algne: {value}"
+
+#, fuzzy
+#| msgid "Opacity (%)"
+msgid "Other lines opacity (%)"
+msgstr "Läbipaistmatus (%)"
+
+msgid "Other lines size (%)"
+msgstr ""
 
 msgid "Other releases"
 msgstr "Muud versioonid"
@@ -3749,9 +3830,6 @@ msgstr "Eelista lugude eraldi kaanepilte"
 msgid "Prefer server lyrics"
 msgstr "Eelista laulusõnu serverist"
 
-msgid "Prefer translations"
-msgstr "Eelista tõlkeid"
-
 msgid "Preferences"
 msgstr "Eelistused"
 
@@ -3768,9 +3846,6 @@ msgstr "Säilita kanalid"
 
 msgid "Preserve pitch"
 msgstr "Säilita helikõrgus"
-
-msgid "Preset name"
-msgstr "Eelseadistuse nimi"
 
 msgid "Preset text"
 msgstr "Eelseadistuse tekst"
@@ -3827,9 +3902,6 @@ msgstr "Profiili PIN-kood"
 msgid "Profile up to date"
 msgstr "Profiil on ajakohane"
 
-msgid "Pronunciation"
-msgstr "Hääldus"
-
 msgid "Protocol"
 msgstr ""
 
@@ -3854,6 +3926,9 @@ msgstr "Purpurpunane"
 
 msgid "Q"
 msgstr "Q"
+
+msgid "Quality"
+msgstr ""
 
 msgid "Queue tracks to show"
 msgstr "Lisa näidatavad lood esitusjärjekorda"
@@ -3883,6 +3958,15 @@ msgstr "Välju"
 
 msgid "Radio"
 msgstr "Raadio"
+
+msgid "Raised panes in Dark"
+msgstr ""
+
+msgid "Raised panes in Light"
+msgstr ""
+
+msgid "Raised panes"
+msgstr ""
 
 msgid "Random"
 msgstr ""
@@ -4092,6 +4176,11 @@ msgid "Remove from room"
 msgstr "Eemaldatud asukohast"
 
 #, fuzzy
+#| msgid "Remove from playlist"
+msgid "Remove from {playlist}"
+msgstr "Eemalda esitusloendist"
+
+#, fuzzy
 #| msgid "Remove rule"
 msgid "Remove group"
 msgstr "Eemalda reegel"
@@ -4200,7 +4289,7 @@ msgstr "Lähtesta vaikimisi väärtused ilma eelseadistusi kustutamata"
 msgid "Restore player layout"
 msgstr "Taasta pleieri paigutus"
 
-msgid "Restore readings, karaoke and fonts; storage stays"
+msgid "Restore readings, karaoke, fonts and layout; storage stays"
 msgstr ""
 
 msgid "Restore"
@@ -4322,6 +4411,11 @@ msgstr "Salvesta serveri seadistused"
 
 msgid "Save changes automatically"
 msgstr "Salvesta muudatused automaatselt"
+
+#, fuzzy
+#| msgid "Play filter"
+msgid "Save filter"
+msgstr "Esituste filter"
 
 msgid "Save in folder"
 msgstr "Salvesta kausta"
@@ -4891,6 +4985,11 @@ msgstr "Järjestus"
 msgid "Sort name"
 msgstr "Järjesta nime"
 
+#, fuzzy
+#| msgid "Change sort order"
+msgid "Sort order"
+msgstr "Muuda järjestust"
+
 msgid "Sort title"
 msgstr "Järjesta pealkirja alusel"
 
@@ -5263,9 +5362,6 @@ msgstr "Pealkiri"
 msgid "Toggle Fullscreen"
 msgstr "Lülita täisekraanivaade sisse/välja"
 
-msgid "Tone and channels"
-msgstr "Toon ja kanalid"
-
 msgid "Tools"
 msgstr "Tarvikud"
 
@@ -5348,6 +5444,11 @@ msgstr "Kodeeritud"
 
 msgid "Translation language"
 msgstr "Tõlke keel"
+
+#, fuzzy
+#| msgid "Prefer translations"
+msgid "Translations"
+msgstr "Eelista tõlkeid"
 
 #, fuzzy
 #| msgid "Prefer translations"
@@ -5434,8 +5535,10 @@ msgstr "Summutamine on lõpetatud"
 msgid "Unplayed"
 msgstr "Esitatud"
 
-msgid "Unsaved"
-msgstr "Salvestamata"
+#, fuzzy
+#| msgid "April {year}"
+msgid "Until {year}"
+msgstr "Aprill {year}"
 
 msgid "Untitled"
 msgstr "Ilma pealkirjata"
@@ -5696,6 +5799,11 @@ msgid "You"
 msgstr ""
 
 #, fuzzy
+#| msgid "API key"
+msgid "Your API key"
+msgstr "API võti"
+
+#, fuzzy
 #| msgid "Cached library ready"
 msgid "Your library is ready"
 msgstr "Puhverdatud meediakogu on valmis"
@@ -5715,11 +5823,6 @@ msgstr "Järjesta nime"
 
 #, fuzzy
 #| msgid "API key"
-msgid "Your own API key"
-msgstr "API võti"
-
-#, fuzzy
-#| msgid "API key"
 msgid "Your own relay"
 msgstr "API võti"
 
@@ -5731,6 +5834,9 @@ msgstr "Sinu {period} Rufinis"
 
 msgid "Your {period}"
 msgstr "Sinu {period}"
+
+msgid "above {rating}"
+msgstr ""
 
 msgid "above"
 msgstr "suurem, kui"
@@ -5756,6 +5862,9 @@ msgstr "Ükspuha milline"
 
 msgid "before"
 msgstr "enne"
+
+msgid "below {rating}"
+msgstr ""
 
 msgid "below"
 msgstr "väiksem, kui"
@@ -5848,6 +5957,14 @@ msgid_plural "{count} entries"
 msgstr[0] "{count} kirje"
 msgstr[1] "{count} kirjet"
 
+#, fuzzy
+#| msgid "{count} folder"
+#| msgid_plural "{count} folders"
+msgid "{count} filter"
+msgid_plural "{count} filters"
+msgstr[0] "{count} kaust"
+msgstr[1] "{count} kausta"
+
 msgid "{count} folder selected"
 msgid_plural "{count} folders selected"
 msgstr[0] "Oled valinud {count} kausta"
@@ -5931,6 +6048,11 @@ msgid_plural "{field} · Different across {count} tracks"
 msgstr[0] "{field} · {count} loo puhul erinev"
 msgstr[1] "{field} · {count} loo puhul erinev"
 
+#, fuzzy
+#| msgid "Original: {value}"
+msgid "{filter}: {value}"
+msgstr "Algne: {value}"
+
 msgid "{minutes} min"
 msgstr ""
 
@@ -5965,6 +6087,11 @@ msgstr "{stage}: {completed}"
 
 msgid "{title} and {count} more"
 msgstr ""
+
+#, fuzzy
+#| msgid "May {year}"
+msgid "{year}s"
+msgstr "Mai {year}"
 
 #. Windows installer: FinishText.
 msgctxt "Windows installer"
@@ -6049,6 +6176,36 @@ msgstr "Rakenduse automaatse uuenduse seadistus on vigane: {app_name}."
 msgctxt "Windows installer"
 msgid "Welcome to Rufin Setup"
 msgstr "Tere tulemast, see on Rufini paigaldusprogramm"
+
+#~ msgid "Auto"
+#~ msgstr "Automaatne"
+
+#~ msgid "Bands"
+#~ msgstr "Sagedusribad"
+
+#~ msgid "Bandwidth"
+#~ msgstr "Ribalaius"
+
+#~ msgid "Copy of {name}"
+#~ msgstr "Koopia: {name}"
+
+#~ msgid "Enabled"
+#~ msgstr "Kasutusel"
+
+#~ msgid "Preset name"
+#~ msgstr "Eelseadistuse nimi"
+
+#~ msgid "Tone and channels"
+#~ msgstr "Toon ja kanalid"
+
+#~ msgid "Unsaved"
+#~ msgstr "Salvestamata"
+
+#~ msgid "Prefer translations"
+#~ msgstr "Eelista tõlkeid"
+
+#~ msgid "Pronunciation"
+#~ msgstr "Hääldus"
 
 #~ msgid "Edit Playlist"
 #~ msgstr "Muuda esitusloendit"
@@ -6155,9 +6312,6 @@ msgstr "Tere tulemast, see on Rufini paigaldusprogramm"
 
 #~ msgid "Only unplayed tracks"
 #~ msgstr "Vaid esitamata lood"
-
-#~ msgid "Play filter"
-#~ msgstr "Esituste filter"
 
 #~ msgid "Play random (play next)"
 #~ msgstr "Esita (kohe) juhuslikult"
@@ -6701,9 +6855,6 @@ msgstr "Tere tulemast, see on Rufini paigaldusprogramm"
 
 #~ msgid "Play smart playlist"
 #~ msgstr "Kuula nutikat esitusloendit"
-
-#~ msgid "Remove from playlist"
-#~ msgstr "Eemalda esitusloendist"
 
 #~ msgid "ALSA"
 #~ msgstr "ALSA"

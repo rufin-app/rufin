@@ -137,17 +137,22 @@ internal fun PinRow(model: RufinConnection, browse: BrowseConnection, player: Pl
     clear: Boolean = false,
 ) {
     val pin = item.row.pin
+    val saved = item.row.saved
+    // A saved filter's menu is its editor, which renames it, changes its picture and removes it.
+    var editing by remember { mutableStateOf(false) }
+    if (editing && saved != null) SavedFilterSheet(browse, saved, pin, saved.list, saved.chips) { editing = false }
     if (picked != null && pin != null) PinSelectRow(item, player, pin in picked,
         { onPicked(if (pin in picked) picked - pin else picked + pin) }) { rowsMoved ->
         val target = (index + rowsMoved).coerceIn(0, pins.lastIndex)
         if (target != index) browse.movePins(listOf(pin), pins[target])
     }
-    // A station has no page: a tap plays it, and no swipe acts on it.
-    else BrowseSwipeActions(item, item.row.station == null) {
+    // A station has no page: a tap plays it, and no swipe acts on it. Nor on a saved filter.
+    else BrowseSwipeActions(item, item.row.station == null && saved == null) {
         ListItem(supportingContent = { app.rufin.rufin.ui.DownloadedLine(item) { PinFacts(item, model) } },
             leadingContent = { PinCover(item, player, 50.dp) },
             colors = if (clear) ListItemDefaults.colors(containerColor = Color.Transparent) else ListItemDefaults.colors(),
-            modifier = Modifier.combinedClickable(onClick = { browse.open(item) }, onLongClick = { onMenu(item) }),
+            modifier = Modifier.combinedClickable(onClick = { browse.open(item) },
+                onLongClick = { if (saved != null) editing = true else onMenu(item) }),
         ) { BrowseTitle(page.shown(item), player = player) }
     }
 }
@@ -156,7 +161,9 @@ internal fun PinRow(model: RufinConnection, browse: BrowseConnection, player: Pl
 @Composable
 internal fun PinCover(item: BrowseItem, player: PlayerConnection, size: Dp) {
     val station = item.row.station
-    if (station != null) StationLogo(station.artworkBinding, player, size, animated = true)
+    val saved = item.row.saved
+    if (saved != null) SavedCover(player.model.browse.library, saved, size)
+    else if (station != null) StationLogo(station.artworkBinding, player, size, animated = true)
     else Artwork(rememberArtwork(item.row.artworkIdentity, player, with(LocalDensity.current) { size.roundToPx() }, animated = true),
         Modifier.size(size))
 }
@@ -167,6 +174,11 @@ internal fun PinCover(item: BrowseItem, player: PlayerConnection, size: Dp) {
 internal fun PinFacts(item: BrowseItem, model: RufinConnection) {
     item.row.station?.let { station ->
         StationGenres(station.genres)
+        return
+    }
+    // A saved filter shows the list it opens and how many filters it has on.
+    item.row.saved?.let { saved ->
+        SummaryFact("rufin-filter-symbolic", "Filter", saved.summary)
         return
     }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {

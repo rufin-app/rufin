@@ -42,9 +42,10 @@ pub use layout::{
     MAX_LEFT_SIDEBAR_WIDTH, MAX_NARROW_LAYOUT_THRESHOLD, MAX_RESTORED_WINDOW_HEIGHT,
     MAX_RESTORED_WINDOW_WIDTH, MAX_RIGHT_SIDEBAR_WIDTH, MAX_TABLE_COLUMN_WIDTH,
     MIN_LEFT_SIDEBAR_WIDTH, MIN_NARROW_LAYOUT_THRESHOLD, MIN_RIGHT_SIDEBAR_WIDTH,
-    MIN_TABLE_COLUMN_WIDTH, RightSidebarMode, ThemePreference, available_detail_track_fields,
-    available_grid_fields, available_row_fields, available_sort_fields,
-    default_library_list_settings, library_column_sort, sanitized_window_size,
+    MIN_TABLE_COLUMN_WIDTH, PaneStyle, RightSidebarMode, ThemePreference,
+    available_detail_track_fields, available_grid_fields, available_row_fields,
+    available_sort_fields, default_library_list_settings, library_column_sort,
+    sanitized_window_size,
 };
 pub use sidebar::{
     HomeBlockOptions, HomeBlockRow, HomeSettings, MAX_HOME_BLOCK_ITEMS, MAX_HOME_BLOCK_ROWS,
@@ -714,6 +715,11 @@ impl SettingsOwner {
     pub fn set_pinned(&self, pin: SidebarPin, pinned: bool) -> Result<bool, String> {
         self.file
             .update(|stored| Ok(stored.ui.sidebar.set_pinned(pin, pinned)))
+    }
+
+    pub fn save_view(&self, saved: SidebarPin) -> Result<bool, String> {
+        self.file
+            .update(|stored| Ok(stored.ui.sidebar.save_view(saved)))
     }
 
     pub fn pin_first(&self, pin: SidebarPin) -> Result<bool, String> {

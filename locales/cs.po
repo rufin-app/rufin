@@ -180,6 +180,11 @@ msgid ""
 msgstr ""
 
 msgid ""
+"Required. Last.fm answers only keys whose owner has a Last.fm Pro "
+"subscription."
+msgstr ""
+
+msgid ""
 "Route server media through this device instead of sharing provider URLs with "
 "the renderer"
 msgstr ""
@@ -382,6 +387,11 @@ msgstr "Akce serveru"
 
 #, fuzzy
 #| msgid "Server Actions"
+msgid "Active filters"
+msgstr "Akce serveru"
+
+#, fuzzy
+#| msgid "Server Actions"
 msgid "Active {when}"
 msgstr "Akce serveru"
 
@@ -574,6 +584,9 @@ msgstr "Album"
 msgid "Albums"
 msgstr "Alba"
 
+msgid "Alignment"
+msgstr ""
+
 msgid "All Music"
 msgstr "Všechna hudba"
 
@@ -619,6 +632,9 @@ msgid "Anonymous (WebDAV / SMB)"
 msgstr ""
 
 msgid "Anonymous"
+msgstr ""
+
+msgid "Any time"
 msgstr ""
 
 msgid "Any"
@@ -776,11 +792,6 @@ msgstr "Práh doplňování Auto DJ"
 msgid "Auto DJ"
 msgstr "Auto DJ"
 
-#, fuzzy
-#| msgid "Auto DJ"
-msgid "Auto"
-msgstr "Auto DJ"
-
 msgid "AutoEQ / APO"
 msgstr ""
 
@@ -869,12 +880,6 @@ msgstr ""
 msgid "Band"
 msgstr ""
 
-msgid "Bands"
-msgstr ""
-
-msgid "Bandwidth"
-msgstr ""
-
 #, fuzzy
 #| msgid "Play count"
 msgid "Bar count"
@@ -899,6 +904,9 @@ msgid "Bearer token"
 msgstr "Uživatelský token"
 
 msgid "Behavior"
+msgstr ""
+
+msgid "Below each line"
 msgstr ""
 
 msgid "Beside the cover"
@@ -1003,6 +1011,11 @@ msgstr "Přenos"
 
 msgid "Casting"
 msgstr "Přenos"
+
+#, fuzzy
+#| msgid "Select Music Folder"
+msgid "Center"
+msgstr "Vybrat složku s hudbou"
 
 #, fuzzy
 #| msgid "Select Music Folder"
@@ -1433,6 +1446,11 @@ msgstr "Spojení"
 
 #, fuzzy
 #| msgid "Context Menus"
+msgid "Content only"
+msgstr "Kontextové menu"
+
+#, fuzzy
+#| msgid "Context Menus"
 msgid "Content size"
 msgstr "Kontextové menu"
 
@@ -1486,9 +1504,6 @@ msgstr "Kopírovat"
 #| msgid "Copy"
 msgid "Copy link"
 msgstr "Kopírovat"
-
-msgid "Copy of {name}"
-msgstr ""
 
 msgid "Copy"
 msgstr "Kopírovat"
@@ -2094,6 +2109,9 @@ msgstr "Skrýt text skladby"
 msgid "Edit metadata"
 msgstr "Upravit metadata"
 
+msgid "Edit saved filter"
+msgstr ""
+
 #, fuzzy
 #| msgid "Edit metadata"
 msgid "Edit theme"
@@ -2153,9 +2171,6 @@ msgstr "Zapnout soukromý režim"
 msgid "Enable"
 msgstr ""
 
-msgid "Enabled"
-msgstr ""
-
 msgid "Encoding peak"
 msgstr ""
 
@@ -2179,6 +2194,9 @@ msgstr ""
 #| msgid "Edit metadata"
 msgid "End the room?"
 msgstr "Upravit metadata"
+
+msgid "End"
+msgstr ""
 
 msgid "Ends around {time}"
 msgstr ""
@@ -2446,6 +2464,9 @@ msgstr ""
 msgid "Filter type"
 msgstr ""
 
+msgid "Filter"
+msgstr ""
+
 msgid "Find in {name}"
 msgstr ""
 
@@ -2554,6 +2575,11 @@ msgstr ""
 
 msgid "Friday"
 msgstr ""
+
+#, fuzzy
+#| msgid "Maximum year"
+msgid "From {year}"
+msgstr "Maximální rok"
 
 #, fuzzy
 #| msgid "Full Treble"
@@ -2678,8 +2704,19 @@ msgstr ""
 msgid "Help"
 msgstr "Nápověda"
 
+msgid "Hi-res"
+msgstr ""
+
 msgid "Hidden"
 msgstr "Skryté"
+
+#, fuzzy
+#| msgid "after"
+msgid "Hide after"
+msgstr "po"
+
+msgid "Hide controls when idle"
+msgstr ""
 
 msgid "Hide sidebar"
 msgstr "Skrýt postranní panel"
@@ -2794,6 +2831,11 @@ msgstr[2] "Smazat playlist"
 
 msgid "Imports files into the library, and watches added folders for changes."
 msgstr ""
+
+#, fuzzy
+#| msgid "Remote lyrics"
+msgid "In place of the lyrics"
+msgstr "Vzdálené texty skladeb"
 
 #, fuzzy
 #| msgid "New Playlist"
@@ -2948,6 +2990,11 @@ msgstr ""
 
 #, fuzzy
 #| msgid "Last played"
+msgid "Last 3 months"
+msgstr "Naposledy hrálo"
+
+#, fuzzy
+#| msgid "Last played"
 msgid "Last 30 days"
 msgstr "Naposledy hrálo"
 
@@ -2961,6 +3008,20 @@ msgstr "Naposledy hrálo"
 
 msgid "Last played"
 msgstr "Naposledy hrálo"
+
+#, fuzzy
+#| msgid "Last played"
+msgid "Last year"
+msgstr "Naposledy hrálo"
+
+#, fuzzy
+#| msgid "{count} day ago"
+#| msgid_plural "{count} days ago"
+msgid "Last {count} day"
+msgid_plural "Last {count} days"
+msgstr[0] "{count} dnem"
+msgstr[1] "{count} dny"
+msgstr[2] "{count} dny"
 
 msgid "Last.fm"
 msgstr "Last.fm"
@@ -3027,6 +3088,9 @@ msgstr "Světlé"
 
 msgid "Limit"
 msgstr "Omezení"
+
+msgid "Line spacing (px)"
+msgstr ""
 
 msgid "Linear"
 msgstr "Lineární"
@@ -3188,6 +3252,9 @@ msgid "Lookup"
 msgstr ""
 
 msgid "Lookups"
+msgstr ""
+
+msgid "Lossless"
 msgstr ""
 
 #, fuzzy
@@ -4000,9 +4067,6 @@ msgstr "Zahájení autorizace na Libre.fm..."
 msgid "Optional. New images show up sooner with your own key."
 msgstr ""
 
-msgid "Optional. Rufin has its own."
-msgstr ""
-
 #, fuzzy
 #| msgid "Server Actions"
 msgid "Options"
@@ -4031,6 +4095,12 @@ msgstr "Originál"
 #| msgid "Original"
 msgid "Original: {value}"
 msgstr "Originál"
+
+msgid "Other lines opacity (%)"
+msgstr ""
+
+msgid "Other lines size (%)"
+msgstr ""
 
 #, fuzzy
 #| msgid "Open release notes"
@@ -4308,9 +4378,6 @@ msgstr ""
 msgid "Prefer server lyrics"
 msgstr "Upřednostnit texty skladeb ze serveru"
 
-msgid "Prefer translations"
-msgstr "Upřednostnit překlady"
-
 msgid "Preferences"
 msgstr "Nastavení"
 
@@ -4329,11 +4396,6 @@ msgstr "Zachovat výšku tónu"
 
 msgid "Preserve pitch"
 msgstr "Zachovat výšku tónu"
-
-#, fuzzy
-#| msgid "Preset"
-msgid "Preset name"
-msgstr "Předvolba"
 
 #, fuzzy
 #| msgid "Preset"
@@ -4400,9 +4462,6 @@ msgstr ""
 msgid "Profile up to date"
 msgstr ""
 
-msgid "Pronunciation"
-msgstr "Výslovnost"
-
 msgid "Protocol"
 msgstr ""
 
@@ -4424,6 +4483,9 @@ msgid "Purple"
 msgstr "Fialová"
 
 msgid "Q"
+msgstr ""
+
+msgid "Quality"
 msgstr ""
 
 #, fuzzy
@@ -4457,6 +4519,15 @@ msgid "Quit"
 msgstr "Ukončit"
 
 msgid "Radio"
+msgstr ""
+
+msgid "Raised panes in Dark"
+msgstr ""
+
+msgid "Raised panes in Light"
+msgstr ""
+
+msgid "Raised panes"
 msgstr ""
 
 msgid "Random"
@@ -4703,6 +4774,11 @@ msgid "Remove from room"
 msgstr "Odepnout"
 
 #, fuzzy
+#| msgid "Remove from playlist"
+msgid "Remove from {playlist}"
+msgstr "Odebrat z playlistu"
+
+#, fuzzy
 #| msgid "Remove rule"
 msgid "Remove group"
 msgstr "Odebrat pravidlo"
@@ -4829,7 +4905,7 @@ msgstr ""
 msgid "Restore player layout"
 msgstr ""
 
-msgid "Restore readings, karaoke and fonts; storage stays"
+msgid "Restore readings, karaoke, fonts and layout; storage stays"
 msgstr ""
 
 msgid "Restore"
@@ -4957,6 +5033,11 @@ msgstr "Uložit nastavení serveru"
 #| msgid "Searching will start automatically"
 msgid "Save changes automatically"
 msgstr "Vyhledávání se spustí automaticky"
+
+#, fuzzy
+#| msgid "Play filter"
+msgid "Save filter"
+msgstr "Filtr přehrání"
 
 #, fuzzy
 #| msgid "Remove folder"
@@ -5617,6 +5698,11 @@ msgstr "Seřadit"
 msgid "Sort name"
 msgstr "Jméno interpreta"
 
+#, fuzzy
+#| msgid "Change Secret Storage"
+msgid "Sort order"
+msgstr "Změnit tajné úložiště"
+
 msgid "Sort title"
 msgstr "Seřadit podle názvu"
 
@@ -6013,9 +6099,6 @@ msgstr "Název"
 msgid "Toggle Fullscreen"
 msgstr "Přepnout do režimu celé obrazovky"
 
-msgid "Tone and channels"
-msgstr ""
-
 msgid "Tools"
 msgstr ""
 
@@ -6121,6 +6204,11 @@ msgstr "Jazyk překladu"
 
 #, fuzzy
 #| msgid "Prefer translations"
+msgid "Translations"
+msgstr "Upřednostnit překlady"
+
+#, fuzzy
+#| msgid "Prefer translations"
 msgid "Translators"
 msgstr "Upřednostnit překlady"
 
@@ -6213,9 +6301,9 @@ msgid "Unplayed"
 msgstr "Nikdy nepřehráno"
 
 #, fuzzy
-#| msgid "Saved"
-msgid "Unsaved"
-msgstr "Uloženo"
+#| msgid "Maximum year"
+msgid "Until {year}"
+msgstr "Maximální rok"
 
 #, fuzzy
 #| msgid "Song title"
@@ -6496,6 +6584,11 @@ msgstr "Nejsou nakonfigurovány žádné zdroje"
 msgid "You"
 msgstr ""
 
+#, fuzzy
+#| msgid "API key"
+msgid "Your API key"
+msgstr "API klíč"
+
 msgid "Your library is ready"
 msgstr ""
 
@@ -6512,11 +6605,6 @@ msgstr "Jméno interpreta"
 
 #, fuzzy
 #| msgid "API key"
-msgid "Your own API key"
-msgstr "API klíč"
-
-#, fuzzy
-#| msgid "API key"
 msgid "Your own relay"
 msgstr "API klíč"
 
@@ -6527,6 +6615,9 @@ msgid "Your {period} in Rufin"
 msgstr ""
 
 msgid "Your {period}"
+msgstr ""
+
+msgid "above {rating}"
 msgstr ""
 
 msgid "above"
@@ -6549,6 +6640,9 @@ msgstr ""
 
 msgid "before"
 msgstr "před"
+
+msgid "below {rating}"
+msgstr ""
 
 msgid "below"
 msgstr "pod"
@@ -6649,6 +6743,15 @@ msgid_plural "{count} entries"
 msgstr[0] "{count} skladba"
 msgstr[1] "{count} skladby"
 msgstr[2] "{count} skladeb"
+
+#, fuzzy
+#| msgid "{count} folder selected"
+#| msgid_plural "{count} folders selected"
+msgid "{count} filter"
+msgid_plural "{count} filters"
+msgstr[0] "{count} složka vybrána"
+msgstr[1] "{count} složky vybrány"
+msgstr[2] "{count} složek vybráno"
 
 msgid "{count} folder selected"
 msgid_plural "{count} folders selected"
@@ -6751,6 +6854,11 @@ msgstr[0] ""
 msgstr[1] ""
 msgstr[2] ""
 
+#, fuzzy
+#| msgid "Original"
+msgid "{filter}: {value}"
+msgstr "Originál"
+
 msgid "{minutes} min"
 msgstr ""
 
@@ -6785,6 +6893,11 @@ msgstr ""
 
 msgid "{title} and {count} more"
 msgstr ""
+
+#, fuzzy
+#| msgid "Maximum year"
+msgid "{year}s"
+msgstr "Maximální rok"
 
 #. Windows installer: FinishText.
 msgctxt "Windows installer"
@@ -6860,6 +6973,27 @@ msgid "Welcome to Rufin Setup"
 msgstr ""
 
 #, fuzzy
+#~| msgid "Auto DJ"
+#~ msgid "Auto"
+#~ msgstr "Auto DJ"
+
+#, fuzzy
+#~| msgid "Preset"
+#~ msgid "Preset name"
+#~ msgstr "Předvolba"
+
+#, fuzzy
+#~| msgid "Saved"
+#~ msgid "Unsaved"
+#~ msgstr "Uloženo"
+
+#~ msgid "Prefer translations"
+#~ msgstr "Upřednostnit překlady"
+
+#~ msgid "Pronunciation"
+#~ msgstr "Výslovnost"
+
+#, fuzzy
 #~| msgid "Smart Playlist"
 #~ msgid "Edit Playlist"
 #~ msgstr "Chytrý Playlist"
@@ -6931,9 +7065,6 @@ msgstr ""
 
 #~ msgid "Only unplayed tracks"
 #~ msgstr "Pouze nepřehrané skladby"
-
-#~ msgid "Play filter"
-#~ msgstr "Filtr přehrání"
 
 #~ msgid "Play random"
 #~ msgstr "Přehrát náhodně"
@@ -7450,9 +7581,6 @@ msgstr ""
 
 #~ msgid "Play smart playlist"
 #~ msgstr "Přehrát chytrý playlist"
-
-#~ msgid "Remove from playlist"
-#~ msgstr "Odebrat z playlistu"
 
 #~ msgid "ALSA"
 #~ msgstr "ALSA"

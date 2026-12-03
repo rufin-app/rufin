@@ -541,7 +541,44 @@ impl AndroidLibrary {
     }
 
     pub fn set_pin(&self, pin: SidebarPin, pinned: bool) -> Result<bool, AndroidError> {
+        if !pinned {
+            self.source.forget_saved(&pin);
+        }
         self.settings.set_pinned(pin, pinned).map_err(error)
+    }
+
+    /// Keeps a list as it is filtered among the pins under `name`, with the picture chosen
+    /// for it: the saved filter `id` again, or a new one first.
+    pub fn save_filter(
+        &self,
+        id: Option<String>,
+        name: String,
+        list: rufin_core::saved::SavedList,
+        picture: Option<sources::ArtworkChange>,
+    ) -> Result<(), AndroidError> {
+        let pin = list.pin(id, name);
+        if let (Some(change), SidebarPin::View { id, .. }) = (&picture, &pin) {
+            self.source.set_saved_picture(id, change).map_err(error)?;
+        }
+        self.settings.save_view(pin).map_err(error)?;
+        Ok(())
+    }
+
+    /// The picture kept for a saved filter.
+    pub fn saved_picture(&self, id: String) -> Option<Vec<u8>> {
+        self.source.saved_picture(&id)
+    }
+
+    /// A picture made from the tracks `list` lists now.
+    pub async fn regenerate_saved_artwork(
+        &self,
+        list: rufin_core::saved::SavedList,
+    ) -> Result<Option<std::sync::Arc<sources::ImageBytes>>, AndroidError> {
+        rufin_core::playlists::regenerate_saved_artwork(&self.source, list)
+            .recv()
+            .await
+            .map_err(error)?
+            .map_err(error)
     }
 
     /// Moves a pin next to `target`: after it from above, before it from below, as GTK's drop does.
@@ -594,6 +631,10 @@ impl AndroidLibrary {
                         Pinned::Station(station) => AndroidBrowseRow {
                             pin: Some(pin),
                             ..AndroidBrowseRow::station(*station)
+                        },
+                        Pinned::View(view) => AndroidBrowseRow {
+                            pin: Some(pin),
+                            ..AndroidBrowseRow::saved(*view)
                         },
                     })
                     .collect();

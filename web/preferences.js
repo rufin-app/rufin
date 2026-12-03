@@ -83,9 +83,8 @@ function show(preferences) {
       setSensitive(node.closest(".pref-row"), [owners].flat().every((owner) => values[owner] !== false));
   applyGrids(values["/grid_favorite_badges"] !== false, values["/grid_star_ratings"] === true, values["/fit_covers"] === true);
   applyMotion(values["/reduce_motion"] === true);
-  // Content size checks the size every page shares; with none, a page has its own.
-  for (const radio of document.querySelectorAll('input[name="page-size"]'))
-    radio.checked = radio.value === JSON.stringify(preferences.page_size);
+  // Content size shows the size every page shares; with none, a page has its own.
+  $("page-size").value = preferences.page_size ? JSON.stringify(preferences.page_size) : "";
   $("page-size-note").textContent = preferences.page_size ? tr("Covers, rows and text on every page") : tr("Custom");
   $("queue").style.setProperty("--display-scale", preferences.queue_size.scale);
   $("queue").style.setProperty("--display-text", preferences.queue_size.text);
@@ -100,7 +99,7 @@ function show(preferences) {
     link.hidden = !entry.visible;
     nav.append(link);
   }
-  if (preferences.themes) renderThemes(preferences.themes, preferences.theme_preview, preferences.theme_errors);
+  if (preferences.themes) renderThemes(preferences.themes, preferences.theme_preview, preferences.theme_errors, preferences.pane_styles);
   $("volume").dataset.step = values["/volume_step"];
   $("private-mode").lastElementChild.textContent = tr(values["/private_mode"] ? "Turn off private mode" : "Turn on private mode");
   setLayoutSettings({
@@ -215,7 +214,7 @@ function themePreview(shapes, schemes) {
 }
 
 // Every theme picker shows them: the Theme page's and the first run's.
-function renderThemes(themes, shapes, errors) {
+function renderThemes(themes, shapes, errors, paneStyles) {
   const current = JSON.stringify(values["/theme_preference"]);
   for (const grid of document.querySelectorAll(".theme-grid")) grid.replaceChildren(
     ...themes.map((theme) => {
@@ -230,6 +229,14 @@ function renderThemes(themes, shapes, errors) {
       select.addEventListener("click", () => save({ operation: "theme", theme: theme.preference }));
       const footer = el("div", "theme-footer");
       footer.append(el("span", "theme-name", theme.name));
+      const panes = el("button", "theme-panes icon-button");
+      panes.type = "button";
+      panes.title = tr("Raised panes");
+      panes.setAttribute("aria-label", tr("Raised panes"));
+      panes.setAttribute("aria-haspopup", "menu");
+      panes.append(icon("rufin-sliders-2-symbolic"));
+      panes.addEventListener("click", () => panesMenu(theme, paneStyles, panes));
+      footer.append(panes);
       if (theme.accents.length) {
         const chosen = theme.accents.find((accent) => accent.name === theme.accent) || theme.accents[0];
         const button = el("button", "theme-accent");
@@ -275,6 +282,31 @@ function accentMenu(theme, anchor) {
       });
       return item;
     }),
+  );
+  openPopup(menu, anchor, "end");
+}
+
+// A tile's pane styles, which leave the theme as chosen, as GTK's tile menu does; System's
+// sets Light's and Dark's, which it follows.
+function panesMenu(theme, styles, anchor) {
+  const menu = $("theme-panes-menu");
+  anchor.closest("dialog").append(menu);
+  menu.replaceChildren(
+    ...theme.panes.flatMap((target) => [
+      el("div", "menu-heading", target.title || tr("Raised panes")),
+      ...styles.map((choice) => {
+        const item = el("button", "menu-item", choice.title);
+        item.type = "button";
+        item.role = "menuitemradio";
+        item.setAttribute("aria-checked", String(choice.style === target.style));
+        if (choice.style === target.style) item.append(icon("rufin-object-select-symbolic"));
+        item.addEventListener("click", () => {
+          menu.hidePopover();
+          save({ operation: "theme_panes", theme: target.theme, style: choice.style });
+        });
+        return item;
+      }),
+    ]),
   );
   openPopup(menu, anchor, "end");
 }
@@ -713,7 +745,7 @@ function init() {
       }
       set(path, value);
     }
-    if (event.target.name === "page-size") save({ operation: "page_size", size: JSON.parse(event.target.value) });
+    if (event.target.name === "page-size" && event.target.value) save({ operation: "page_size", size: JSON.parse(event.target.value) });
     // A page's tabs: the radios named for them show the part each names.
     for (const tab of document.querySelectorAll(`[data-tabs="${event.target.name}"]`)) tab.hidden = tab.dataset.tab !== event.target.value;
   });

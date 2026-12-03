@@ -65,6 +65,7 @@ crate::composite_box!(
         search_host: gtk::Box,
         end_area: gtk::Box,
         controls: gtk::Box,
+        filter: gtk::Button,
         command_button: gtk::MenuButton,
         import_button: gtk::Button,
         sort_dropdown: gtk::DropDown,
@@ -116,6 +117,11 @@ impl LibraryPageShell {
     pub fn apply_library_list_settings(&self, key: LibraryListKey, settings: &LibraryListSettings) {
         self.toolbar.apply(key, settings);
     }
+    /// Has the toolbar's filters read with the page's reads.
+    pub fn connect_filters(&self, reads: &super::routes::PageReads) {
+        self.toolbar
+            .connect_filters(reads, self.widget.imp().contents.upcast_ref());
+    }
     pub fn set_empty(&self, empty: bool) {
         self.source_empty.set(empty);
         show_library_page_child(
@@ -154,6 +160,7 @@ pub struct LibraryToolbarProjection {
     layout: gtk::Button,
     layout_mode: Rc<Cell<LibraryLayout>>,
     syncing: Rc<Cell<bool>>,
+    filters: Rc<super::filters::ToolbarFilters>,
 }
 
 #[derive(Clone, Copy)]
@@ -166,6 +173,12 @@ struct LibraryToolbarState {
 impl LibraryToolbarProjection {
     pub fn widget(&self) -> gtk::Widget {
         self.widget.clone()
+    }
+
+    /// Has the Filter button and its chips filter the page `reads` reads, whose rows
+    /// `content` shows.
+    pub fn connect_filters(&self, reads: &super::routes::PageReads, content: &gtk::Widget) {
+        self.filters.connect(reads, content);
     }
 
     /// Puts `controls` at the toolbar's end, after the sort, layout and column controls.
@@ -403,9 +416,9 @@ impl CatalogUi {
                 });
             });
         }
+        // The order's own button, which a page that offers no filter shows in place of Filter.
         let direction = toolbar.imp().direction.get();
         direction.set_icon_name(sort_order_icon(settings.descending));
-        direction.set_visible(!sort_fields.is_empty());
         configure_library_toolbar_icon_button(&direction, "Change sort order");
         {
             let shell = Rc::clone(self);
@@ -486,9 +499,35 @@ impl CatalogUi {
                 sort_dropdown_for_width.set_width_request(sort_width);
             }
         });
-        let widget = owner.upcast();
+        let filter = toolbar.imp().filter.get();
+        configure_library_toolbar_icon_button(&filter, "Filter");
+        // Where the page offers filters, their popover turns the order round too.
+        let order = (!sort_fields.is_empty()).then(|| {
+            let (shell, state) = (Rc::clone(self), Rc::clone(&toolbar_state));
+            let (set_shell, set_state) = (Rc::clone(self), Rc::clone(&toolbar_state));
+            super::filters::SortOrder {
+                descending: Box::new(move || {
+                    let key = state.borrow().key;
+                    shell.settings.current.borrow().library_list(key).descending
+                }),
+                set: Box::new(move |descending| {
+                    let key = set_state.borrow().key;
+                    set_shell.update_library_list_settings(key, |settings| {
+                        settings.descending = descending;
+                    });
+                }),
+            }
+        });
+        let filters = super::filters::ToolbarFilters::new(self, filter, direction.clone(), order);
+        // The chips of the filters that are on take a row of their own under the toolbar's.
+        let column = gtk::Box::new(gtk::Orientation::Vertical, 0);
+        column.set_hexpand(true);
+        column.append(&owner);
+        column.append(&filters.row());
+        let widget = column.upcast();
         let projection = LibraryToolbarProjection {
             state: toolbar_state,
+            filters,
             widget,
             end_area: toolbar.imp().end_area.get(),
             controls: toolbar.imp().controls.get(),

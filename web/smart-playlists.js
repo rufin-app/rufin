@@ -1,6 +1,7 @@
 import { api, session, state } from "./connection.js";
 import { $, button, el, icon, run, setIcon, tr } from "./ui.js";
 import { pictureEditor } from "./picture-edit.js";
+import { ratingRow } from "./menus.js";
 import { bindSuggestions, hideSuggestions, showSuggestions, suggestingFrom } from "./suggestions.js";
 
 // The editor's choices from core, and the playlist it edits: its key, or none for a new one.
@@ -281,11 +282,19 @@ function valueControls(rule, field, operator) {
     }
     case "Number":
     case "Days": {
+      // A rating is picked as stars, as everywhere a rating is.
+      if (rule.field === "Rating") return [ratingRow({ rating: rule.value.Number, half: true, set: (count) => set({ Number: count }) })];
       const input = number(rule.value.Number, field.title, (count) => set({ Number: count }));
       return operator.kind === "Days" ? [input, el("span", "smart-unit", tr("days"))] : [input];
     }
     case "NumberRange": {
       const range = rule.value.NumberRange;
+      if (rule.field === "Rating")
+        return [
+          ratingRow({ rating: range.min, half: true, set: (min) => set({ NumberRange: { ...rule.value.NumberRange, min } }) }),
+          el("span", "smart-unit", tr("to")),
+          ratingRow({ rating: range.max, half: true, set: (max) => set({ NumberRange: { ...rule.value.NumberRange, max } }) }),
+        ];
       return [
         number(range.min, tr("Minimum"), (min) => set({ NumberRange: { ...rule.value.NumberRange, min } })),
         el("span", "smart-unit", tr("to")),

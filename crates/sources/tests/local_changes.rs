@@ -214,7 +214,7 @@ async fn local_image_change_updates_artwork_without_changing_metadata() {
             folder: None,
             filter: ("").to_string(),
             descending: false,
-            favorites_only: false,
+            filters: Default::default(),
             activity: false,
         },
     )
@@ -685,7 +685,7 @@ async fn cue_catch_up_advances_a_shared_backing_media_observation() {
             folder: None,
             filter: ("").to_string(),
             descending: false,
-            favorites_only: false,
+            filters: Default::default(),
             activity: false,
         },
     )
@@ -1045,7 +1045,7 @@ async fn local_artist_cover_keeps_album_order_across_point_updates() {
             folder: None,
             filter: ("").to_string(),
             descending: false,
-            favorites_only: false,
+            filters: Default::default(),
             activity: false,
         },
     )
@@ -1809,7 +1809,7 @@ async fn local_metadata_save_publishes_album_identity_changes() {
                     folder: None,
                     filter: ("").to_string(),
                     descending: descending,
-                    favorites_only: false,
+                    filters: Default::default(),
                     activity: false,
                 },
             )
@@ -1946,7 +1946,7 @@ async fn exact_track_change_rebuilds_relations_from_the_complete_album() {
             folder: None,
             filter: ("").to_string(),
             descending: false,
-            favorites_only: false,
+            filters: Default::default(),
             activity: false,
         },
     )

@@ -376,6 +376,8 @@ internal fun LibraryScreen(model: RufinConnection, preferences: PreferencesConne
     // The Library tab opens a page that lists the routes; one opens over it, and Back returns to the page.
     val libraryRoutes = sidebarRoutes(browse).filter { !hasOwnTab(it.id) }
     var libraryOpen by rememberSaveable { mutableStateOf(false) }
+    // A saved filter opens its list, which the library page would cover.
+    LaunchedEffect(browse.savedOpens) { if (browse.savedOpens > 0) libraryOpen = false }
     val libraryPage = tabs && libraryOpen && browse.section == AppSection.Browse && !browse.detail
     // Select ends with the page it was opened on.
     LaunchedEffect(browse.section, libraryPage) { pinSelection = null }
@@ -1405,6 +1407,7 @@ private fun BrowsePageContent(model: RufinConnection, browse: BrowseConnection, 
             Modifier.padding(start = 12.dp, end = 12.dp, bottom = 4.dp), scroll = rememberScrollState()) { category, _ ->
             Text(choices.first { it.category == category }.title, style = MaterialTheme.typography.titleSmall, maxLines = 1)
         }
+        FilterChipRow(browse, page, options)
         Box(Modifier.weight(1f).then(if (pages) Modifier.categorySwipe(choices, options.category, pick) else Modifier)) {
             BrowseContent(rows, page.homeSections, player, location.route is Route.Home, location in browse.details, covers,
                 onOpen, onMenu, browse::favorite, onPlaylist, { if (active) onScrolled(it) }, page.scrollSections,

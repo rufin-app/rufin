@@ -101,6 +101,7 @@ impl CatalogUi {
             apply,
         );
         crate::library::routes::connect_list_search(&search, &reads);
+        page.connect_filters(&reads);
         let resume = {
             let shell = Rc::downgrade(self);
             let content = content.clone();

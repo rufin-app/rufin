@@ -446,15 +446,16 @@ impl AndroidView {
         .await
     }
 
-    pub fn supports_downloaded_filter(&self) -> bool {
-        rufin_core::view::supports_downloaded_filter(
-            self.view.route(),
-            self.view.options().category,
-        )
-    }
-
-    pub fn supports_favorite_filter(&self) -> bool {
-        rufin_core::view::supports_favorite_filter(self.view.route(), self.view.options().category)
+    /// The filters the page offers, the ones it has on and their chips.
+    pub fn filters(&self) -> AndroidFilters {
+        let (route, options) = (self.view.route(), self.view.options());
+        let set = options.filters.offered(route, options.category);
+        AndroidFilters {
+            support: rufin_core::filters::filter_support(route, options.category),
+            chips: set.chips(),
+            set,
+            saved: rufin_core::saved::SavedList::of(route, options),
+        }
     }
 
     pub fn breadcrumbs(&self) -> Vec<AndroidBreadcrumb> {
@@ -568,8 +569,7 @@ impl AndroidLibrary {
         filter: String,
         sort: Option<LibraryField>,
         descending: bool,
-        favorites_only: bool,
-        downloaded_only: bool,
+        filters: rufin_core::filters::ListFilters,
         history_source: Option<library::SourceId>,
         previous: Option<Arc<AndroidView>>,
         embedded: bool,
@@ -579,8 +579,7 @@ impl AndroidLibrary {
             filter,
             sort,
             descending: sort.map(|_| descending),
-            favorites_only,
-            downloaded_only,
+            filters,
             history_source,
             ..Default::default()
         };
@@ -746,4 +745,73 @@ fn home_album_card(album: library::HomeAlbumRow) -> AndroidBrowseRow {
             0,
         )
     }
+}
+
+/// A page's filters: the ones it offers, the ones it has on and a chip for each of those.
+#[derive(uniffi::Record)]
+pub struct AndroidFilters {
+    pub support: rufin_core::filters::FilterSupport,
+    pub set: rufin_core::filters::ListFilters,
+    pub chips: Vec<rufin_core::filters::FilterChip>,
+    /// The list the page is saved as, where it is one a pin can keep.
+    pub saved: Option<rufin_core::saved::SavedList>,
+}
+
+/// The filters with one turned off.
+#[uniffi::export]
+pub fn filters_without(
+    filters: rufin_core::filters::ListFilters,
+    kind: rufin_core::filters::ListFilter,
+) -> rufin_core::filters::ListFilters {
+    filters.without(kind)
+}
+
+/// What a filter shows as its value.
+#[uniffi::export]
+pub fn filter_value(
+    filters: rufin_core::filters::ListFilters,
+    kind: rufin_core::filters::ListFilter,
+) -> String {
+    filters.value(kind)
+}
+
+/// The days the Added filter offers.
+#[uniffi::export]
+pub fn filter_added_days() -> Vec<u32> {
+    rufin_core::filters::ADDED_DAYS.to_vec()
+}
+
+#[uniffi::export]
+pub fn filter_added_title(days: Option<u32>) -> String {
+    rufin_core::filters::added_title(days)
+}
+
+/// The ways the Rating filter compares, any rating first.
+#[uniffi::export]
+pub fn filter_rating_operators() -> Vec<String> {
+    rufin_core::filters::rating_operator_titles().into()
+}
+
+/// The Rating filter compared the way `operator` of [`filter_rating_operators`] does.
+#[uniffi::export]
+pub fn filter_rating_compared(
+    rating: Option<rufin_core::filters::RatingFilter>,
+    operator: u32,
+) -> Option<rufin_core::filters::RatingFilter> {
+    rufin_core::filters::RatingFilter::compared(rating, operator as usize)
+}
+
+/// The Rating filter with its rating, or the second one of a range, set.
+#[uniffi::export]
+pub fn filter_rating_rated(
+    rating: rufin_core::filters::RatingFilter,
+    halves: u8,
+    second: bool,
+) -> rufin_core::filters::RatingFilter {
+    rating.rated(halves, second)
+}
+
+#[uniffi::export]
+pub fn filter_fidelity_title(fidelity: Option<library::Fidelity>) -> String {
+    rufin_core::filters::fidelity_title(fidelity)
 }

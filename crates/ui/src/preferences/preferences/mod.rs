@@ -1009,18 +1009,17 @@ fn build_preferences_page(
     }
 }
 /// Content size gives every page one size at once; a page sized on its own afterwards shows Custom.
-fn page_size_controls(shell: &Rc<Shell>, row: &adw::ActionRow, toggles: &adw::ToggleGroup) {
+fn page_size_controls(shell: &Rc<Shell>, row: &adw::ComboRow) {
     use rufin_core::settings::layout::DisplaySize;
     let syncing = Rc::new(std::cell::Cell::new(false));
-    let (shown_row, shown_toggles, shown_syncing) =
-        (row.downgrade(), toggles.downgrade(), Rc::clone(&syncing));
+    let (shown_row, shown_syncing) = (row.downgrade(), Rc::clone(&syncing));
     shell.settings.refresh_while_mapped(row, move |settings| {
-        let (Some(row), Some(toggles)) = (shown_row.upgrade(), shown_toggles.upgrade()) else {
+        let Some(row) = shown_row.upgrade() else {
             return;
         };
         let size = settings.page_size();
         shown_syncing.set(true);
-        toggles.set_active(size.map_or(
+        row.set_selected(size.map_or(
             gtk::INVALID_LIST_POSITION,
             crate::widgets::display::size_index,
         ));
@@ -1032,11 +1031,11 @@ fn page_size_controls(shell: &Rc<Shell>, row: &adw::ActionRow, toggles: &adw::To
         });
     });
     let shell = Rc::clone(shell);
-    toggles.connect_active_notify(move |toggles| {
+    row.connect_selected_notify(move |row| {
         if syncing.get() {
             return;
         }
-        let Some(size) = DisplaySize::ALL.get(toggles.active() as usize).copied() else {
+        let Some(size) = DisplaySize::ALL.get(row.selected() as usize).copied() else {
             return;
         };
         match shell.settings.persistence.set_page_size(size) {
@@ -1065,8 +1064,7 @@ fn general_page(
         fit_covers_row: adw::SwitchRow,
         language_row: adw::ComboRow,
         reduce_motion: adw::SwitchRow,
-        page_size_row: adw::ActionRow,
-        page_size: adw::ToggleGroup,
+        page_size: adw::ComboRow,
         starting_page_row: adw::ComboRow,
         window_group: adw::PreferencesGroup,
         activity_overview_row: adw::ActionRow,
@@ -1124,7 +1122,7 @@ fn general_page(
         |settings| &mut settings.application.reduce_motion,
         move |settings| motion_shell.appearance.apply(settings),
     );
-    page_size_controls(shell, &page_size_row, &page_size);
+    page_size_controls(shell, &page_size);
     let fit_covers_shell = Rc::clone(shell);
     shell.settings.bind_switch(
         &fit_covers_row,

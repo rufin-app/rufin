@@ -643,6 +643,7 @@ function init() {
 }
 
 export {
+  ratingRow,
   deleteAction,
   folderMenu,
   openDetails,

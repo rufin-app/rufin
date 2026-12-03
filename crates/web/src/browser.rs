@@ -869,6 +869,8 @@ struct Library<'a> {
     playlists: bool,
     /// The menu of selected tracks, as JSON.
     selection_menu: String,
+    /// The filters the page offers, the ones it has on and their chips, as JSON.
+    filters: String,
     /// What committed while the page read, as JSON; empty when nothing did.
     missed: String,
 }
@@ -994,6 +996,18 @@ pub(super) fn library(
         writable: matches!(header, Some(library::Header::Playlist(playlist)) if playlist.writable),
         playlists: token.route == rufin_core::route::Route::Playlists,
         selection_menu: json!(rufin_core::menu::selection(&settings)).to_string(),
+        filters: {
+            let category = token.options.category;
+            let set = token.options.filters.offered(&token.route, category);
+            json!({
+                "support": rufin_core::filters::filter_support(&token.route, category),
+                "savable": rufin_core::saved::SavedList::of(&token.route, &token.options).is_some(),
+                "chips": set.chips(),
+                "comparisons": rufin_core::filters::rating_operator_titles(),
+                "set": set,
+            })
+            .to_string()
+        },
         missed: missed_text(opened),
     }
     .render()
@@ -1907,24 +1921,15 @@ async fn index(
             .as_str()
             .unwrap_or_default()
             .into();
-        // Without a page, Home of the selected source; a reversed order flips the current one.
+        // Without a page, Home of the selected source.
         if !parameters.contains_key("page") {
             parameters.insert(
                 "page".into(),
                 json!({"route":rufin_core::route::Route::Home}).to_string(),
             );
         }
-        let reverse = parameters.remove("reverse").is_some();
-        let mut token = page::token(&products, "page", &parameters)?;
+        let token = page::token(&products, "page", &parameters)?;
         let selected = products.source.selected_library();
-        if reverse {
-            let saved = products
-                .settings
-                .load()
-                .library_list(token.list())
-                .descending;
-            token.options.descending = Some(!token.options.descending.unwrap_or(saved));
-        }
         page.source = token
             .source
             .as_ref()

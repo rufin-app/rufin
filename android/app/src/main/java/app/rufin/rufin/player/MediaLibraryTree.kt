@@ -88,7 +88,7 @@ internal class MediaLibraryTree(private val service: RufinService, private val c
     private suspend fun pageChildren(route: Route, offset: Long, limit: Int): List<MediaItem> {
         val key = routeMediaId(route)
         val opened = library.open(route, if (route.showsReleases) CollectionCategory.ALBUMS else CollectionCategory.TRACKS,
-            "", null, false, false, false, null, null, false)
+            "", null, false, app.rufin.rufin.browse.noFilters, null, null, false)
         synchronized(views) { views[key] = opened.view }
         if (route is Route.Home) {
             val titles = opened.view.homeTitles()
@@ -209,7 +209,7 @@ internal class MediaLibraryTree(private val service: RufinService, private val c
     /** The page `route` as the browser read it last, or read again. */
     private suspend fun view(route: Route): AndroidView = synchronized(views) { views[routeMediaId(route)] }
         ?: library.open(route, if (route.showsReleases) CollectionCategory.ALBUMS else CollectionCategory.TRACKS,
-            "", null, false, false, false, null, null, false).view.also { synchronized(views) { views[routeMediaId(route)] = it } }
+            "", null, false, app.rufin.rufin.browse.noFilters, null, null, false).view.also { synchronized(views) { views[routeMediaId(route)] = it } }
 
     fun artwork(binding: ByteArray): Uri = ArtworkProvider.uri(service, player, binding)
 

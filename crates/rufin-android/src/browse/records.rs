@@ -354,6 +354,8 @@ pub struct AndroidBrowseRow {
     /// The radio station a Saved entry pins. Its `row` is the item the station plays as, no
     /// track of the library.
     pub station: Option<rufin_core::stations::Station>,
+    /// The saved filter a Saved entry pins. Its `row` only names it: it opens its list.
+    pub saved: Option<rufin_core::saved::SavedView>,
 }
 
 impl AndroidBrowseRow {
@@ -393,6 +395,7 @@ impl AndroidBrowseRow {
             context_id: None,
             downloaded: false,
             station: None,
+            saved: None,
         }
     }
 
@@ -401,6 +404,31 @@ impl AndroidBrowseRow {
         let row = station.row();
         Self {
             station: Some(station),
+            ..Self::new(row)
+        }
+    }
+
+    pub(crate) fn saved(view: rufin_core::saved::SavedView) -> Self {
+        let row = Row::Track(
+            library::TrackView {
+                track_key: library::TrackKey::from_raw(0),
+                source_key: None,
+                source_id: None,
+                object_id: None,
+                media_uri: format!("rufin:saved:{}", view.id),
+                metadata: library::TrackMetadata {
+                    title: view.name.clone(),
+                    ..Default::default()
+                },
+                state: Default::default(),
+                access: Default::default(),
+                links: Default::default(),
+                artwork_binding: None,
+            }
+            .into(),
+        );
+        Self {
+            saved: Some(view),
             ..Self::new(row)
         }
     }

@@ -795,6 +795,24 @@ pub fn regenerate_smart_playlist_artwork(
     })
 }
 
+/// A picture for a saved list: a collage of covers from the tracks it lists now.
+pub fn regenerate_saved_artwork(
+    owner: &SourceOwner,
+    list: crate::saved::SavedList,
+) -> Receiver<Result<Option<Arc<sources::ImageBytes>>, String>> {
+    owner.reply(move |owner, catalog| async move {
+        let Some(selected) = owner.selected_library() else {
+            return Ok(None);
+        };
+        let read = list.cover_read(selected.source_key, selected.music_folder_key);
+        let bindings = catalog
+            .random_member_artwork(read)
+            .await
+            .map_err(string_error)?;
+        generate_artwork(&owner, bindings).await
+    })
+}
+
 async fn generate_artwork(
     owner: &SourceOwner,
     bindings: Vec<Vec<u8>>,

@@ -24,6 +24,7 @@ pub struct ArtworkEditor {
     actions: gtk::Box,
     content: gtk::Box,
     remove: gtk::Button,
+    regenerate: gtk::Button,
     apply: gtk::Button,
     writable: bool,
     has_image: Cell<bool>,
@@ -73,6 +74,7 @@ impl ArtworkEditor {
             actions: artwork_actions,
             content: content.clone(),
             remove: delete_image,
+            regenerate: regenerate_image.clone(),
             apply: apply.clone(),
             writable: editing.writable,
             has_image: Cell::new(editing.binding.is_some()),
@@ -136,6 +138,31 @@ impl ArtworkEditor {
             }
         });
         editor
+    }
+
+    /// Makes a picture anew, as the Regenerate button does.
+    pub fn regenerate(&self) {
+        self.regenerate.emit_clicked();
+    }
+
+    /// Shows `image` as the picture the edited thing has, where that is no artwork of the
+    /// library's: it stays until one is picked or it is deleted.
+    pub fn show_image(self: &Rc<Self>, image: Arc<ImageBytes>) {
+        let weak = Rc::downgrade(self);
+        gtk::glib::spawn_future_local(async move {
+            let Ok(texture) = crate::widgets::artwork::texture_from_image(image, 512).await else {
+                return;
+            };
+            if let Some(editor) = weak.upgrade()
+                && editor.change.borrow().is_none()
+            {
+                editor.has_image.set(true);
+                editor.preview.set_paintable(Some(&texture));
+                editor.display.set_visible_child(&editor.preview);
+                editor.display.set_visible(true);
+                editor.remove.set_sensitive(true);
+            }
+        });
     }
 
     pub fn change(&self) -> Option<ArtworkChange> {

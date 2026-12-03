@@ -581,9 +581,20 @@ impl Editor {
                     Some(V::Number(value)) => value,
                     _ => first,
                 };
-                let spin = number_spin(value, min, max, scale);
-                spin.connect_value_changed(move |spin| set(V::Number(spin_value(spin, scale))));
-                host.append(&spin);
+                // A rating is picked as stars, as everywhere a rating is.
+                if rule.field == library::SmartPlaylistRuleField::Rating {
+                    let stars = rating_stars(value);
+                    stars.connect_commit(move |rating| {
+                        set(V::Number(i64::from(rating.unwrap_or(0))));
+                    });
+                    host.append(stars.widget());
+                } else {
+                    let spin = number_spin(value, min, max, scale);
+                    spin.connect_value_changed(move |spin| {
+                        set(V::Number(spin_value(spin, scale)));
+                    });
+                    host.append(&spin);
+                }
                 if kind == K::Days {
                     host.append(&gtk::Label::new(Some(&tr("days"))));
                 }
@@ -593,6 +604,27 @@ impl Editor {
                     Some(V::NumberRange { min, max }) => (min, max),
                     _ => (first, first),
                 };
+                if rule.field == library::SmartPlaylistRuleField::Rating {
+                    let range = Rc::new(Cell::new((low, high)));
+                    let (fewest, most) = (rating_stars(low), rating_stars(high));
+                    fewest.connect_commit({
+                        let (range, set) = (Rc::clone(&range), Rc::clone(&set));
+                        move |rating| {
+                            range.set((i64::from(rating.unwrap_or(0)), range.get().1));
+                            let (min, max) = range.get();
+                            set(V::NumberRange { min, max });
+                        }
+                    });
+                    most.connect_commit(move |rating| {
+                        range.set((range.get().0, i64::from(rating.unwrap_or(0))));
+                        let (min, max) = range.get();
+                        set(V::NumberRange { min, max });
+                    });
+                    host.append(fewest.widget());
+                    host.append(&gtk::Label::new(Some(&tr("to"))));
+                    host.append(most.widget());
+                    return;
+                }
                 let low = number_spin(low, min, max, scale);
                 let high = number_spin(high, min, max, scale);
                 let update: Rc<dyn Fn()> = {
@@ -803,6 +835,16 @@ fn sort_index(sort: SmartPlaylistSort) -> usize {
         .iter()
         .position(|field| *field == sort)
         .unwrap_or(0)
+}
+
+/// The stars of a rating rule: its stored number counts half stars.
+fn rating_stars(value: i64) -> crate::ratings::RatingControl {
+    let stars = crate::ratings::RatingControl::new(Some(value.clamp(0, 10) as u8), true);
+    stars.widget().set_valign(gtk::Align::Center);
+    // Its stars would spread over the rule's row.
+    stars.widget().set_hexpand(false);
+    stars.widget().set_halign(gtk::Align::Start);
+    stars
 }
 
 /// A spin button showing a stored number divided by `scale`.

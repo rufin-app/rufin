@@ -1,6 +1,8 @@
 import { openMetadata } from "./metadata.js";
 import { openSmartPlaylist } from "./smart-playlists.js";
 import { editColumns, editKey, editingTracks, editPlaylist, endEdit, keepEdited, pickRow, readEdit, showBar, shownEdit } from "./playlist-edit.js";
+import { initFilters, showFilters } from "./filters.js";
+import { initSaved, openSaved } from "./saved.js";
 import { tr } from "./ui.js";
 import {
   calm,
@@ -320,6 +322,7 @@ function showPage(data) {
     );
     showOrder(data.sort, data.descending === "true");
   }
+  if (data.filters) showFilters(JSON.parse(data.filters));
   markSection(data.section);
   markPins();
 }
@@ -369,9 +372,10 @@ function reopen() {
 
 function showOrder(sort, descending) {
   $("sort").value = sort;
+  document.querySelector(`input[name="filter-descending"][value="${descending}"]`).checked = true;
+  $("filter-order").hidden = $("descending").hidden = sort === "definition";
   $("descending").setAttribute("aria-pressed", String(descending));
   setIcon($("descending").firstElementChild, descending ? "rufin-sort-name-descending-symbolic" : "rufin-sort-name-symbolic");
-  $("descending").hidden = sort === "definition";
 }
 
 function empty(title, description, action) {
@@ -849,7 +853,7 @@ function init() {
   const order = () => {
     clearTimeout(searchTimer);
     opened.options = { ...opened.options, filter: $("search").value };
-    const sort = $("sort").value, descending = $("descending").getAttribute("aria-pressed");
+    const sort = $("sort").value, descending = document.querySelector('input[name="filter-descending"]:checked').value;
     run(() => loadView(false, sort ? { sort, descending } : {}));
   };
   $("search").addEventListener("input", () => {
@@ -857,6 +861,16 @@ function init() {
     searchTimer = setTimeout(order, 200);
   });
   $("sort").addEventListener("change", order);
+  // A filter reads the page with the filters the popover and the chips now show.
+  initFilters(
+    (filters) => {
+      opened.options = { ...opened.options, filters };
+      order();
+    },
+    (info) => openSaved({ page: opened, title: $("title").textContent, chips: info.chips }),
+  );
+  initSaved();
+  $("filter-descending").addEventListener("change", order);
   $("descending").addEventListener("click", () => {
     showOrder($("sort").value, $("descending").getAttribute("aria-pressed") !== "true");
     order();
