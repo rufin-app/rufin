@@ -37,6 +37,7 @@ pub fn connect_confirmed_reset(
         dialog.set_default_response(Some("cancel"));
         dialog.set_close_response("cancel");
         let reset = Rc::clone(&reset);
+        crate::widgets::popup::hide_popover_while_open(&dialog, button);
         dialog.choose(
             Some(button),
             None::<&gtk::gio::Cancellable>,

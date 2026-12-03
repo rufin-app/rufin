@@ -579,6 +579,7 @@
         <hr />
         <label class="menu-switch">{{ localization::tr("Show playback queue") }}<input type="checkbox" role="switch" data-setting="/right_panel/queue_visible" /></label>
         <label class="menu-switch">{{ localization::tr("Show lyrics") }}<input type="checkbox" role="switch" data-setting="/lyrics_panel_visible" /></label>
+        <label class="menu-switch">{{ localization::tr("Audio output") }}<select class="audio-output" data-setting="/playback/audio_output" aria-label="{{ localization::tr("Audio output") }}"></select></label>
         <hr />
         <div class="menu-heading">{{ localization::tr("Transition mode") }}</div>
         {% call m::transition_mode("transition-mode") %}{% endcall %}

@@ -1516,6 +1516,7 @@ impl Editor {
         let weak = Rc::downgrade(self);
         glib::spawn_future_local(async move {
             let Some(root) = root.upgrade() else { return };
+            crate::widgets::popup::hide_popover_while_open(&confirm, &root);
             if confirm.choose_future(Some(&root)).await != "accept" {
                 return;
             }
