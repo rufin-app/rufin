@@ -144,11 +144,11 @@ internal fun PinRow(model: RufinConnection, browse: BrowseConnection, player: Pl
     }
     // A station has no page: a tap plays it, and no swipe acts on it.
     else BrowseSwipeActions(item, item.row.station == null) {
-        ListItem(headlineContent = { BrowseTitle(page.shown(item), player = player) },
-            supportingContent = { app.rufin.rufin.ui.DownloadedLine(item) { PinFacts(item, model) } },
+        ListItem(supportingContent = { app.rufin.rufin.ui.DownloadedLine(item) { PinFacts(item, model) } },
             leadingContent = { PinCover(item, player, 50.dp) },
             colors = if (clear) ListItemDefaults.colors(containerColor = Color.Transparent) else ListItemDefaults.colors(),
-            modifier = Modifier.combinedClickable(onClick = { browse.open(item) }, onLongClick = { onMenu(item) }))
+            modifier = Modifier.combinedClickable(onClick = { browse.open(item) }, onLongClick = { onMenu(item) }),
+        ) { BrowseTitle(page.shown(item), player = player) }
     }
 }
 

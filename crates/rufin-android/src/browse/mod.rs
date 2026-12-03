@@ -561,7 +561,6 @@ impl AndroidLibrary {
     /// route in the same library, so an open Smart Playlist keeps its members. History lists
     /// `history_source`'s plays, or every source's. What committed while it read comes with it,
     /// for the page to handle once it shows the rows.
-    #[allow(clippy::too_many_arguments)]
     pub async fn open(
         self: Arc<Self>,
         route: Route,
@@ -653,7 +652,6 @@ impl AndroidLibrary {
     /// is one rule"): shown at `index` on `view`'s page, among its artist's favorite tracks
     /// when `favorite`, or outside a page when `view` is None. A play of the page is captioned
     /// `page_title`.
-    #[allow(clippy::too_many_arguments)]
     pub async fn play(
         &self,
         row: AndroidBrowseRow,

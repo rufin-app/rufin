@@ -1,5 +1,6 @@
 package app.rufin.rufin
 
+import android.annotation.SuppressLint
 import app.rufin.rufin.player.AndroidAudioFocus
 import app.rufin.rufin.platform.AndroidAudioTrack
 import app.rufin.rufin.platform.AndroidLibraryObserver
@@ -151,7 +152,7 @@ class RufinService : MediaLibraryService() {
             val item = mediaItems.firstOrNull()
             if (item != null && !item.mediaId.startsWith(RufinPlayer.QUEUE)) {
                 val tree = tree()
-                playRequest { check(tree.play(item.mediaId, item.requestMetadata.searchQuery?.toString())) { translate("Nothing to play here") } }
+                playRequest { check(tree.play(item.mediaId, item.requestMetadata.searchQuery)) { translate("Nothing to play here") } }
             }
             MediaSession.MediaItemsWithStartPosition(mediaItems, startIndex, startPositionMs)
         }
@@ -225,6 +226,8 @@ class RufinService : MediaLibraryService() {
         runtimeJob = scope.launch { runRuntime() }
     }
 
+    // Playback holds the wake lock for as long as it plays and releases it when it stops.
+    @SuppressLint("WakelockTimeout")
     private suspend fun runRuntime() = coroutineScope {
         var core: AndroidRuntime? = null
         try {
@@ -372,9 +375,9 @@ class RufinService : MediaLibraryService() {
                     val previous = mutablePlayback.value
                     nativePlayer.update(state)
                     mutablePlayback.value = state
-                    if (previous?.favorite != state.favorite || previous?.controls?.shuffleEnabled != state.controls.shuffleEnabled ||
-                        previous?.controls?.repeatMode != state.controls.repeatMode ||
-                        (previous?.transport?.current?.live == null) != (state.transport.current?.live == null))
+                    if (previous?.favorite != state.favorite || previous.controls.shuffleEnabled != state.controls.shuffleEnabled ||
+                        previous.controls.repeatMode != state.controls.repeatMode ||
+                        (previous.transport.current?.live == null) != (state.transport.current?.live == null))
                         session.setMediaButtonPreferences(mediaButtons(state))
                     if (state.controls.playbackOutput !is PlaybackOutput.Local || state.transport.state == TransportStatus.STOPPED || state.transport.state == TransportStatus.FAILED) {
                         audioFocus.abandon()

@@ -2,6 +2,7 @@ package app.rufin.rufin.sources
 
 import app.rufin.rufin.shared.rufin_core.*
 
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.*
 import app.rufin.rufin.shared.rufin_core.EditableSource
 import app.rufin.rufin.core.translate
@@ -14,7 +15,7 @@ internal class SourceForm {
     var url by mutableStateOf("")
     var localUrl by mutableStateOf("")
     var username by mutableStateOf("")
-    var secret by mutableStateOf("")
+    val secret = TextFieldState()
     var verification by mutableStateOf("")
     var trustInvalidCertificate by mutableStateOf(false)
     var halfStars by mutableStateOf(false)
@@ -75,12 +76,12 @@ internal class SourceForm {
         FileHeader(line.substring(0, separator).trim(), line.substring(separator + 1).trim())
     }.toList()
 
-    fun fileCredentials() = FileCredentials(secret, fileHeaders())
+    fun fileCredentials() = FileCredentials(secret.text.toString(), fileHeaders())
     fun fileCredentialsEdit(editing: Boolean = true) = FileCredentialsEdit(
-        secret.takeUnless { editing && it.isEmpty() }, if (!editing || replaceHeaders) fileHeaders() else null)
+        secret.text.toString().takeUnless { editing && it.isEmpty() }, if (!editing || replaceHeaders) fileHeaders() else null)
 
     suspend fun submit(setup: SourceOwner, sourceId: String?) {
-        val credentials = CredentialInput(optional(name), url.trim(), optional(localUrl), username.trim(), secret, trustInvalidCertificate)
+        val credentials = CredentialInput(optional(name), url.trim(), optional(localUrl), username.trim(), secret.text.toString(), trustInvalidCertificate)
         when (kind) {
             "jellyfin", "emby" -> setup.saveJellyfinEmby(sourceId,
                 if (kind == "emby") ServerKind.EMBY else ServerKind.JELLYFIN,

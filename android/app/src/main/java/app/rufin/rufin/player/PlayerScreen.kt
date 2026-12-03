@@ -151,13 +151,13 @@ internal fun PlayerScreen(player: PlayerConnection, preferences: PreferencesConn
     val combined = lyricsEnabled && visualizerEnabled && application.rightPanel.combined
     // Foldables, tablets and TVs: the player keeps to the left, and a pane beside it holds the lyrics, the
     // visualizer or the queue, so the cover is never stretched to fill a wide screen.
-    val configuration = androidx.compose.ui.platform.LocalConfiguration.current
-    val wide = !tiny && configuration.screenWidthDp >= 600 && configuration.screenHeightDp >= 480
+    val window = androidx.compose.ui.platform.LocalWindowInfo.current.containerDpSize
+    val wide = !tiny && window.width >= 600.dp && window.height >= 480.dp
     val panes = listOfNotNull(PlayerPane.LYRICS.takeIf { lyricsEnabled }, PlayerPane.VISUALIZER.takeIf { visualizerEnabled && !combined },
         PlayerPane.QUEUE)
     var pickedPane by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(PlayerPane.LYRICS) }
     val pane = pickedPane.takeIf { it in panes } ?: panes.first()
-    val short = tiny || configuration.screenHeightDp < 560
+    val short = tiny || window.height < 560.dp
     SideEffect { lift.short = short; lift.reduceMotion = reduceMotion }
     // A wide player shows the queue in its pane; a short one has no stop under a squeezed player.
     LaunchedEffect(wide, short) { if (wide) lift.stage.snapTo(0f) else if (short && lift.stage.value == 1f) lift.stage.snapTo(2f) }

@@ -72,7 +72,7 @@ internal fun PlayerOutputSheet(player: PlayerConnection, onDismiss: () -> Unit) 
         }
     }
     RufinSheet(onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))) {
         LazyColumn(Modifier.fillMaxWidth().fillMaxHeight(0.65f), contentPadding = PaddingValues(bottom = 24.dp)) {
             item {
                 Text(translate("Audio output"), Modifier.fillMaxWidth().padding(horizontal = 16.dp),

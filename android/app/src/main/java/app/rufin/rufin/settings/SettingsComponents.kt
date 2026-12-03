@@ -49,8 +49,9 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.ui.text.style.TextOverflow
 import app.rufin.rufin.ui.LocalPlayerBottomPadding
 import app.rufin.rufin.core.translate
@@ -184,12 +185,14 @@ internal fun SettingsText(title: String, value: String, summary: String, secret:
     /** Whether the dialog is open, for a page that opens it from elsewhere too. */
     editing: MutableState<Boolean> = remember { mutableStateOf(false) }, save: (String) -> Unit) {
     var open by editing
-    var draft by remember(value) { mutableStateOf(value) }
-    SettingsRow(title, summary = summary, modifier = Modifier.clickable(enabled = enabled) { draft = value; open = true })
+    val draft = remember(value) { TextFieldState(value) }
+    SettingsRow(title, summary = summary, modifier = Modifier.clickable(enabled = enabled) { draft.setTextAndPlaceCursorAtEnd(value); open = true })
     if (open) AlertDialog(onDismissRequest = { open = false }, title = { Text(title) },
-        text = { OutlinedTextField(draft, { draft = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, colors = settingsTextFieldColors(),
-            visualTransformation = if (secret) PasswordVisualTransformation() else VisualTransformation.None) },
-        confirmButton = { TextButton({ save(draft); open = false }) { Text(translate("Save")) } },
+        text = {
+            if (secret) OutlinedSecureTextField(draft, Modifier.fillMaxWidth(), colors = settingsTextFieldColors())
+            else OutlinedTextField(draft, Modifier.fillMaxWidth(), lineLimits = TextFieldLineLimits.SingleLine, colors = settingsTextFieldColors())
+        },
+        confirmButton = { TextButton({ save(draft.text.toString()); open = false }) { Text(translate("Save")) } },
         dismissButton = { TextButton({ open = false }) { Text(translate("Cancel")) } })
 }
 

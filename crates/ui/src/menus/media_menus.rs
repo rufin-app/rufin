@@ -252,7 +252,6 @@ fn row_menu(shell: &Shell, row: &Row) -> Menu {
     )
 }
 
-#[allow(clippy::too_many_arguments)]
 /// What `row`'s menu offers, as rows for a surface that lists them itself.
 pub(crate) fn row_actions(
     target: &gtk::Widget,
@@ -281,7 +280,6 @@ fn present_row_surface(
     }
 }
 
-#[allow(clippy::too_many_arguments)]
 fn row_surface(
     target: &gtk::Widget,
     shell: &Rc<Shell>,

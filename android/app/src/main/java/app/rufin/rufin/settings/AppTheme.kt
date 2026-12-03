@@ -72,15 +72,12 @@ internal fun AppTheme(preferences: PreferencesConnection, content: @Composable (
         LocalSettingsSections provides preferences) {
         // Menus and small surfaces take a mobile rounding, not the 4 dp default.
         MaterialTheme(colorScheme = scheme, shapes = Shapes(extraSmall = RoundedCornerShape(12.dp)), typography = RufinTypography) {
-            CompositionLocalProvider(androidx.compose.material3.LocalRippleConfiguration provides KeyFocusRipple, content = content)
+            // Focus as Material's inset ring, which a D-pad's user sees from across a room; its opacity fill is a tenth.
+            CompositionLocalProvider(androidx.compose.material3.LocalRippleThemeConfiguration provides
+                androidx.compose.material3.RippleDefaults.InsetFocusRingThemeConfiguration, content = content)
         }
     }
 }
-
-/** Material's ripple with a focus fill a D-pad's user sees from across a room; its own is a tenth. */
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
-private val KeyFocusRipple = androidx.compose.material3.RippleConfiguration(rippleAlpha = androidx.compose.material.ripple.RippleAlpha(
-    draggedAlpha = .16f, focusedAlpha = .24f, hoveredAlpha = .08f, pressedAlpha = .1f))
 
 /** GTK's Adwaita Sans, one variable file for every weight, as the desktop and the web set their text. */
 private val AdwaitaSans = FontFamily(listOf(FontWeight.Light, FontWeight.Normal, FontWeight.Medium, FontWeight.SemiBold,

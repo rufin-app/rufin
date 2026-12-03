@@ -19,6 +19,8 @@ import android.content.Context
 import android.content.Intent
 import app.rufin.rufin.app.RufinConnection
 
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
 import androidx.compose.runtime.*
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.paging.*
@@ -33,7 +35,7 @@ internal class BrowseOptions {
     /** The source whose plays History lists, the one selected when it was picked; every
      * source's when null. */
     var historySource by mutableStateOf<String?>(null)
-    var filter by mutableStateOf("")
+    val filter = TextFieldState()
     var favoritesOnly by mutableStateOf(false)
     var downloadedOnly by mutableStateOf(false)
     var sort by mutableStateOf<app.rufin.rufin.shared.library.LibraryField?>(null)
@@ -92,7 +94,7 @@ internal class BrowseConnection(private val connection: RufinConnection, private
             shownDetails.filter { gone -> value.none { it === gone } }.forEach { it.options.edit?.leave() }
             shownDetails = value
         }
-    var searchText by mutableStateOf("")
+    val searchQuery = TextFieldState()
     var searchMode by mutableStateOf(SearchMode.TITLE)
     private var searchSubmission by mutableIntStateOf(0)
     private var searchChanges by mutableIntStateOf(0)
@@ -136,9 +138,7 @@ internal class BrowseConnection(private val connection: RufinConnection, private
     var category: CollectionCategory
         get() = currentOptions.category
         set(value) { currentOptions.category = value }
-    var filter: String
-        get() = currentOptions.filter
-        set(value) { currentOptions.filter = value }
+    val filter get() = currentOptions.filter
     val scrollSections get() = visiblePage?.scrollSections.orEmpty()
     val loading get() = if (section == AppSection.Search) searchLoading else visiblePage?.loading == true
     val detail get() = details.isNotEmpty()
@@ -217,7 +217,7 @@ internal class BrowseConnection(private val connection: RufinConnection, private
             // The last submission and its text, which searches again whatever its length.
             var submitted = 0 to ""
             var searched: SearchContext? = null
-            snapshotFlow { SearchContext(section, searchText, searchMode, library, searchChanges, searchSubmission, searchRereads) }
+            snapshotFlow { SearchContext(section, searchQuery.text.toString(), searchMode, library, searchChanges, searchSubmission, searchRereads) }
                 .debounce { if (it.submission != submitted.first) 0L else 250L }.collectLatest { context ->
                     if (context.submission != submitted.first) submitted = context.submission to context.text
                     // Only a reread asked: the Search page reads its results again.

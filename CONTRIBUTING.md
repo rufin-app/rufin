@@ -156,10 +156,10 @@ The packaged executable also supports `rufin --headless [--listen]`.
 On Windows, use `start /wait "" rufin.exe --headless` in Command Prompt to wait
 for it to exit. `just debug headless` runs the separate GTK-free executable.
 
-To run the broader testing suite:
+To run the full check suite:
 
 ```bash
-just check
+just ci
 ```
 
 Before running tests on macOS or Windows, prepare and verify the playback plugins

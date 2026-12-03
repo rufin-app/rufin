@@ -15,7 +15,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.ui.unit.dp
 import app.rufin.rufin.app.RufinConnection
 import app.rufin.rufin.core.*
@@ -109,20 +109,19 @@ internal fun BackupsPage(model: RufinConnection, preferences: PreferencesConnect
 @Composable
 internal fun BackupPasswordDialog(importing: Boolean, contents: BackupContents = defaultBackupContents(),
     changeContents: (BackupContents) -> Unit = {}, dismiss: () -> Unit, continueAction: (String?) -> Unit) {
-    var password by remember { mutableStateOf("") }
+    val password = remember { TextFieldState() }
     var unencrypted by remember { mutableStateOf(false) }
     AlertDialog(onDismissRequest = dismiss, title = { Text(translate("Backup Password")) }, text = {
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            OutlinedTextField(password, { password = it }, Modifier.fillMaxWidth(), label = { Text(translate("Password")) },
-                singleLine = true, enabled = importing || !unencrypted, visualTransformation = PasswordVisualTransformation(),
-                colors = settingsTextFieldColors())
+            OutlinedSecureTextField(password, Modifier.fillMaxWidth(), enabled = importing || !unencrypted,
+                label = { Text(translate("Password")) }, colors = settingsTextFieldColors())
             if (importing) {
                 Text(translate("Leave empty for an unencrypted archive."), style = MaterialTheme.typography.bodySmall)
                 BackupContentsControls(contents, changeContents)
             } else SettingsSwitch(translate("Do not encrypt"), unencrypted) { unencrypted = it }
         }
-    }, confirmButton = { TextButton({ continueAction(password.takeIf { it.isNotEmpty() && (importing || !unencrypted) }) },
-        enabled = importing || unencrypted || password.isNotEmpty()) { Text(translate("Continue")) } },
+    }, confirmButton = { TextButton({ continueAction(password.text.toString().takeIf { it.isNotEmpty() && (importing || !unencrypted) }) },
+        enabled = importing || unencrypted || password.text.isNotEmpty()) { Text(translate("Continue")) } },
         dismissButton = { TextButton(dismiss) { Text(translate("Cancel")) } })
 }
 

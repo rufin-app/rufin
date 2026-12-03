@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -62,13 +63,13 @@ private fun SheetNote(text: String) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun AddStationSheet(model: RufinConnection, player: PlayerConnection, radio: AndroidRadio, savedOn: String?, onDismiss: () -> Unit) {
-    var text by remember { mutableStateOf("") }
+    val text = remember { TextFieldState() }
     var found by remember { mutableStateOf<Found?>(null) }
     var reading by remember { mutableStateOf(false) }
     // The streams added from this sheet, which core's results listed as not added.
     val added = remember { mutableStateListOf<String>() }
     val focus = remember { FocusRequester() }
-    val query = text.trim()
+    val query = text.text.toString().trim()
     val address = query.startsWith("http://", ignoreCase = true) || query.startsWith("https://", ignoreCase = true)
     LaunchedEffect(Unit) { focus.requestFocus() }
     LaunchedEffect(query) {
@@ -83,10 +84,10 @@ internal fun AddStationSheet(model: RufinConnection, player: PlayerConnection, r
     }
     // Fully open and of one height, so the results keep their place while the search reads again and
     // stay above the keyboard.
-    RufinSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    RufinSheet(onDismissRequest = onDismiss, sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))) {
         Column(Modifier.fillMaxWidth().fillMaxHeight(.9f).imePadding().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Text(translate("Add Station"), Modifier.padding(horizontal = 4.dp), style = MaterialTheme.typography.titleLarge)
-            SearchField(text, { text = it }, Modifier.fillMaxWidth().focusRequester(focus), translate("Name or stream address"),
+            SearchField(text, Modifier.fillMaxWidth().focusRequester(focus), translate("Name or stream address"),
                 KeyboardOptions(autoCorrectEnabled = false, keyboardType = if (address) KeyboardType.Uri else KeyboardType.Text))
             if (reading) LinearProgressIndicator(Modifier.fillMaxWidth())
             Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 24.dp),
@@ -135,11 +136,11 @@ internal fun AddStationSheet(model: RufinConnection, player: PlayerConnection, r
 /** A row of the sheet's group: a station's picture, its name and a detail line, and what ends it. */
 @Composable
 private fun StationRow(name: String, detail: String, binding: ByteArray?, player: PlayerConnection, trailing: (@Composable () -> Unit)? = null) {
-    ListItem(headlineContent = { Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        supportingContent = if (detail.isBlank()) null else ({ Text(detail, maxLines = 1, overflow = TextOverflow.Ellipsis) }),
+    ListItem(supportingContent = if (detail.isBlank()) null else ({ Text(detail, maxLines = 1, overflow = TextOverflow.Ellipsis) }),
         leadingContent = { StationLogo(binding, player, 40.dp) }, trailingContent = trailing,
         colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
-        modifier = Modifier.clip(RoundedCornerShape(5.dp)))
+        modifier = Modifier.clip(RoundedCornerShape(5.dp)),
+    ) { Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis) }
 }
 
 /** A station a search found, ending with Add, or with Added once it is. */

@@ -21,6 +21,10 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.animateContentSize
@@ -112,7 +116,7 @@ internal class PlaylistEdit(
     /** Whether the page reads its rows again in playlist order, which it did not list them in. */
     val reorders: Boolean,
 ) {
-    var name by mutableStateOf(initialName)
+    val name = TextFieldState(initialName)
     /** The name as saved, which the header shows once edit mode is left. */
     var savedName = initialName
         private set
@@ -188,10 +192,10 @@ internal class PlaylistEdit(
         val source = model.sourceOwner ?: error(translate("The connection no longer exists"))
         library.savePlaylistDraft(playlist)
         if (files?.link != null) library.updatePlaylistFileOptions(playlist, autoRefresh, autoSave, pathMode)
-        updatePlaylist(source, playlist, name.trim().takeIf { it != savedName }, public?.takeIf { it != savedPublic }, picture.change)
+        updatePlaylist(source, playlist, name.text.toString().trim().takeIf { it != savedName }, public?.takeIf { it != savedPublic }, picture.change)
         picture.clear()
-        savedName = name.trim()
-        name = savedName
+        savedName = name.text.toString().trim()
+        name.setTextAndPlaceCursorAtEnd(savedName)
     }
 
     /** Reads the saved playlist again, after a save or a file's action, with a new draft of its tracks. */
@@ -199,8 +203,8 @@ internal class PlaylistEdit(
         library.closePlaylistDraft(playlist)
         library.openPlaylistDraft(playlist)
         picture.clear()
-        name = library.playlistName(playlist)
-        savedName = name
+        name.setTextAndPlaceCursorAtEnd(library.playlistName(playlist))
+        savedName = name.text.toString()
         load()
     }
 
@@ -251,7 +255,7 @@ internal class PlaylistEdit(
     fun done() = action { save(); renamed(savedName); leave() }
 
     /** Whether leaving now would drop anything: the header's fields or the draft. */
-    private fun changed() = name.trim() != savedName || public != savedPublic || picture.change != null ||
+    private fun changed() = name.text.toString().trim() != savedName || public != savedPublic || picture.change != null ||
         library.playlistDraftChanged(playlist)
 
     /** Cancel: leaves edit mode, asking first when that drops changes. */
@@ -440,7 +444,7 @@ internal fun PlaylistEditHost(edit: PlaylistEdit, model: RufinConnection, player
             addCategory(Intent.CATEGORY_OPENABLE)
             type = if (create) "audio/x-mpegurl" else "*/*"
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
-            if (create) putExtra(Intent.EXTRA_TITLE, edit.name.trim().ifEmpty { "playlist" }.replace('/', '_').replace('\\', '_') + ".m3u8")
+            if (create) putExtra(Intent.EXTRA_TITLE, edit.name.text.toString().trim().ifEmpty { "playlist" }.replace('/', '_').replace('\\', '_') + ".m3u8")
         }
         chooseFile.launch(intent)
     }
@@ -464,7 +468,7 @@ internal fun PlaylistEditHost(edit: PlaylistEdit, model: RufinConnection, player
 
     if (edit.fileSheet) PlaylistFileSheet(edit, linkable, { linkChoice = true }, ::actOnFile, { confirmDelete = true })
     if (edit.more) SelectionMenuSheet(model, model.browse, player,
-        trackCountText(edit.picked.size.toULong()), edit.name, edit.tracks.firstOrNull { it.entry in edit.picked }?.row?.artworkIdentity,
+        trackCountText(edit.picked.size.toULong()), edit.name.text.toString(), edit.tracks.firstOrNull { it.entry in edit.picked }?.row?.artworkIdentity,
         selection = { edit.selectionOf(edit.picked) }, onDeleted = { edit.picked = emptySet() }) { edit.more = false }
     if (linkChoice) AlertDialog(onDismissRequest = { linkChoice = false }, title = { Text(translate("Link to file...")) },
         confirmButton = { TextButton({ chooseLink(false) }) { Text(translate("Load file contents")) } },
@@ -511,8 +515,8 @@ internal fun PlaylistEditHost(edit: PlaylistEdit, model: RufinConnection, player
 @Composable
 private fun PlaylistFileSheet(edit: PlaylistEdit, linkable: Boolean, onLink: () -> Unit, onFile: (String) -> Unit, onDeleteFile: () -> Unit) {
     val files = edit.files ?: return
-    val enabled = !edit.busy && edit.name.isNotBlank()
-    RufinSheet({ edit.fileSheet = false }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    val enabled = !edit.busy && edit.name.text.isNotBlank()
+    RufinSheet({ edit.fileSheet = false }, sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, bottom = 20.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Text(translate("Linked file"), style = MaterialTheme.typography.headlineSmall)
@@ -585,11 +589,17 @@ internal fun PlaylistName(edit: PlaylistEdit?, style: TextStyle, singleLine: Boo
             strokeWidth = (if (focused) 2.dp else 1.dp).toPx())
     }) {
         if (edit == null) title()
-        else BasicTextField(edit.name, { edit.name = it.replace('\n', ' ') },
+        else BasicTextField(edit.name,
             Modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused }
                 .onGloballyPositioned { edit.nameBounds = it.boundsInRoot() }.semantics { contentDescription = translate("Playlist name") },
-            enabled = !edit.busy, textStyle = style.copy(color = OnBand), singleLine = singleLine,
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }),
+            enabled = !edit.busy, textStyle = style.copy(color = OnBand),
+            lineLimits = if (singleLine) TextFieldLineLimits.SingleLine else TextFieldLineLimits.MultiLine(),
+            // A name is one line, wrapped or not.
+            inputTransformation = InputTransformation {
+                val typed = asCharSequence()
+                for (index in typed.indices.reversed()) if (typed[index] == '\n') replace(index, index + 1, " ")
+            },
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done), onKeyboardAction = { focus.clearFocus() },
             cursorBrush = SolidColor(OnBand))
     }
 }
@@ -847,8 +857,8 @@ internal fun PlaylistEditBar(edit: PlaylistEdit?, modifier: Modifier) {
     val shown = edit != null && (placing || edit.picked.isNotEmpty())
     // On its way out it keeps what it showed.
     var last by remember { mutableStateOf<Pair<PlaylistEdit, Boolean>?>(null) }
-    if (shown) SideEffect { last = edit!! to placing }
-    val (bar, place) = (if (shown) edit!! to placing else last) ?: return
+    if (shown) SideEffect { last = edit to placing }
+    val (bar, place) = (if (shown) edit to placing else last) ?: return
     androidx.compose.animation.AnimatedVisibility(shown, modifier,
         enter = androidx.compose.animation.slideInVertically(editMotion()) { it } + androidx.compose.animation.fadeIn(editMotion()),
         exit = androidx.compose.animation.slideOutVertically(editMotion()) { it } + androidx.compose.animation.fadeOut(editMotion())) {

@@ -60,7 +60,6 @@ impl Catalog {
         servers: &RoomServers,
     ) -> LibraryResult<Vec<Option<(RoomSong, String)>>> {
         let mut connection = self.acquire_reader().await?;
-        #[allow(clippy::type_complexity)]
         let rows: Vec<(
             TrackKey,
             String,
@@ -120,7 +119,6 @@ impl Catalog {
     /// of the library serves a whole room.
     pub async fn own_songs(&self, servers: &RoomServers) -> LibraryResult<OwnSongs> {
         let mut connection = self.acquire_reader().await?;
-        #[allow(clippy::type_complexity)]
         let rows: Vec<(
             String,
             String,

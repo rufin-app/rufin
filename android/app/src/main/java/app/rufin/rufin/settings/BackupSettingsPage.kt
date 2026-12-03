@@ -14,7 +14,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
 import androidx.compose.ui.unit.dp
 import app.rufin.rufin.app.RufinConnection
 import app.rufin.rufin.sources.hasDocumentPicker
@@ -30,7 +31,7 @@ internal fun BackupSettingsPage(model: RufinConnection, preferences: Preferences
         return
     }
     var enable by remember { mutableStateOf(false) }
-    var password by remember { mutableStateOf("") }
+    val password = remember { TextFieldState() }
     val context = LocalContext.current
     val picker = remember(context) { context.hasDocumentPicker() }
     val schedule = settings.schedule
@@ -77,13 +78,13 @@ internal fun BackupSettingsPage(model: RufinConnection, preferences: Preferences
             SettingsSwitch(translate("Encrypt backups"), settings.encrypt) { preferences.changePreference { setBackupPreferences(settings.copy(encrypt = it)) } }
             if (settings.encrypt) {
                 Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(password, { password = it }, Modifier.fillMaxWidth(), label = { Text(translate("Password")) },
-                        singleLine = true, visualTransformation = PasswordVisualTransformation(), colors = settingsTextFieldColors())
+                    OutlinedSecureTextField(password, Modifier.fillMaxWidth(), label = { Text(translate("Password")) },
+                        colors = settingsTextFieldColors())
                     OutlinedButton({ model.runAction {
-                        model.connectedService().runtime.value!!.getOrThrow().backups().use { it.saveSchedulePassword(password) }
-                        password = ""
+                        model.connectedService().runtime.value!!.getOrThrow().backups().use { it.saveSchedulePassword(password.text.toString()) }
+                        password.clearText()
                         model.showFeedback(translate("Scheduled backup password saved"))
-                    } }, enabled = password.isNotEmpty(), colors = settingsButtonColors()) { Text(translate("Save")) }
+                    } }, enabled = password.text.isNotEmpty(), colors = settingsButtonColors()) { Text(translate("Save")) }
                 }
             }
         }

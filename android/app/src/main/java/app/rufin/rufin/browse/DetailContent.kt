@@ -180,7 +180,7 @@ internal fun DetailContent(
                     val baseHeight = (64.dp * displayScale(display?.size ?: DisplaySize.DEFAULT)).coerceAtLeast(48.dp)
                     val rowHeight = baseHeight * LocalDensity.current.fontScale.coerceAtLeast(1f)
                     if (favorites.itemCount == 0 && favorites.loadState.refresh is LoadState.NotLoading) {
-                        BrowseEmptyState(page.options.filter.isNotBlank(), resetFilters = page::resetFilters)
+                        BrowseEmptyState(page.options.filter.text.isNotBlank(), resetFilters = page::resetFilters)
                     } else LazyColumn(Modifier.fillMaxWidth().height(rowHeight * visibleRows.coerceAtLeast(1))) {
                         items(favorites.itemCount, key = favorites.itemKey { "${it.row.key}:${it.index}" }) { index ->
                             val item = favorites[index]
@@ -228,7 +228,7 @@ internal fun DetailContent(
                 val display = page.options.displaySettings ?: page.displaySettings
                 // Edit mode keeps the page's rows, which take their picks and handles; Move to… lists its places
                 // between the tracks that stay.
-                val filtered = page.options.filter.isNotBlank()
+                val filtered = page.options.filter.text.isNotBlank()
                 val row: @Composable (BrowseItem, Modifier, RowPick?) -> Unit = { item, modifier, pick ->
                     FieldRow(item.copy(displaySettings = display), player, images(page.fields), page.fields, onActivate, onMenu,
                         onFavorite, onAddToPlaylist, allowSwipe = true, pick = pick, modifier = modifier)
@@ -400,7 +400,7 @@ private fun DetailHeader(
     val names: @Composable (Boolean) -> Unit = { phone ->
         CompositionLocalProvider(LocalContentColor provides OnBand) {
             // A phone's title is never cut: it wraps, a long one in a smaller size.
-            val style = if (phone && (edit?.name ?: item.row.title).length > 40) title.copy(fontSize = 20.sp, lineHeight = 26.sp) else title
+            val style = if (phone && (edit?.name?.text ?: item.row.title).length > 40) title.copy(fontSize = 20.sp, lineHeight = 26.sp) else title
             val shownTitle: @Composable () -> Unit = {
                 if (phone) BrowseTitle(item, maxLines = Int.MAX_VALUE, style = style)
                 else BrowseTitle(item, maxLines = 1, style = title, marquee = true)

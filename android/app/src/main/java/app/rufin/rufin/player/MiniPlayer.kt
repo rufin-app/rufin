@@ -119,7 +119,7 @@ internal fun MiniPlayer(player: PlayerConnection, onOpen: () -> Unit, onOutput: 
     val current = media ?: return
     // On foldable and tablet widths the bar holds the transport: output, previous, Play in the accent, next, favorite.
     val tablet = floating
-    val foldable = !compact && androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600
+    val foldable = !compact && androidx.compose.ui.platform.LocalWindowInfo.current.containerDpSize.width >= 600.dp
     val reduceMotion = LocalReduceMotion.current
     val artwork = rememberArtwork(player.currentItem?.artworkBinding, player, with(LocalDensity.current) { 48.dp.roundToPx() }, animated = true)
     val background by animateColorAsState(playerBarColor(artwork),

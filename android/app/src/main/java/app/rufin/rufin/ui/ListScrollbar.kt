@@ -15,6 +15,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -34,7 +35,7 @@ import androidx.compose.ui.unit.dp
 internal fun ListScrollbar(state: LazyListState, modifier: Modifier = Modifier) {
     // The list is its first item (a page's header, any height) and then rows of one height: the middle
     // one of those in view stands for all, loaded or not.
-    var head by remember(state) { mutableStateOf(0) }
+    var head by remember(state) { mutableIntStateOf(0) }
     val metrics by remember(state) { derivedStateOf {
         val info = state.layoutInfo
         val shown = info.visibleItemsInfo

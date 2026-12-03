@@ -1071,7 +1071,6 @@ impl<T: library::ShowsState + Clone + PartialEq + Send + Sync + 'static> Rows<T>
 }
 
 /// The read of rows `range` from `source`.
-#[allow(clippy::type_complexity)]
 fn read_window<T: Send + 'static>(
     source: &Source<T>,
 ) -> Box<

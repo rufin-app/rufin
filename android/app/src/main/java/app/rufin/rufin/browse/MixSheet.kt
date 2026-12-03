@@ -16,6 +16,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.maxLengthTrim
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.compose.foundation.text.input.then
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -114,7 +120,7 @@ internal fun MixSheet(model: RufinConnection, browse: BrowseConnection, onDismis
     }
     val loaded = settings != null
     val scheme = MaterialTheme.colorScheme
-    RufinSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    RufinSheet(onDismissRequest = onDismiss, sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))) {
         val inset = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -251,17 +257,21 @@ private fun MixStep(icon: String, label: String, enabled: Boolean, action: () ->
 private fun MixCount(count: ULong, enabled: Boolean, set: (ULong) -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val focus = LocalFocusManager.current
-    var text by remember { mutableStateOf(count.toString()) }
+    val text = remember { TextFieldState(count.toString()) }
+    val shown by rememberUpdatedState(count)
+    val change by rememberUpdatedState(set)
     // A step, or the other unit's count, replaces what is typed.
-    LaunchedEffect(count) { if (text.toULongOrNull() != count) text = count.toString() }
-    BasicTextField(text, { typed ->
-        text = typed.filter(Char::isDigit).take(mixCounts.last.toString().length)
-        text.toULongOrNull()?.takeIf { it in mixCounts }?.let(set)
-    }, Modifier.width(56.dp).onFocusChanged { if (!it.isFocused) text = count.toString() }, enabled,
+    LaunchedEffect(count) { if (text.text.toString().toULongOrNull() != count) text.setTextAndPlaceCursorAtEnd(count.toString()) }
+    LaunchedEffect(text) {
+        snapshotFlow { text.text.toString().toULongOrNull() }.collect { typed -> if (typed != null && typed != shown && typed in mixCounts) change(typed) }
+    }
+    BasicTextField(text, Modifier.width(56.dp).onFocusChanged { if (!it.isFocused) text.setTextAndPlaceCursorAtEnd(count.toString()) }, enabled,
+        inputTransformation = InputTransformation.maxLengthTrim(mixCounts.last.toString().length)
+            .then { if (!asCharSequence().all(Char::isDigit)) revertAllChanges() },
         textStyle = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold, color = scheme.onSurface,
             textAlign = TextAlign.Center),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
-        keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }), singleLine = true,
+        onKeyboardAction = { focus.clearFocus() }, lineLimits = TextFieldLineLimits.SingleLine,
         cursorBrush = SolidColor(scheme.primary))
 }
 
@@ -300,7 +310,7 @@ private fun MixGenreSheet(model: RufinConnection, browse: BrowseConnection, onDi
     LaunchedEffect(loadError) { loadError?.let { error -> model.runAction { throw error } } }
     // Fully open and of one height, so the list keeps its place while the search reads again
     // and stays above the keyboard.
-    RufinSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    RufinSheet(onDismissRequest = onDismiss, sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))) {
         // The rows are the sheet's color, as a plain list of names.
         val rowColors = ListItemDefaults.colors(containerColor = Color.Transparent)
         Column(Modifier.fillMaxWidth().fillMaxHeight(.9f).imePadding()) {
@@ -310,12 +320,12 @@ private fun MixGenreSheet(model: RufinConnection, browse: BrowseConnection, onDi
             LazyColumn(Modifier.fillMaxWidth().weight(1f), contentPadding = PaddingValues(bottom = 24.dp)) {
                 // Any genre leads the list as a row like the genres under it.
                 if (filter.isBlank()) item(key = "any") {
-                    ListItem(headlineContent = { Text(translate("Any")) }, colors = rowColors, modifier = Modifier.clickable { select(null) })
+                    ListItem(colors = rowColors, modifier = Modifier.clickable { select(null) }) { Text(translate("Any")) }
                 }
                 items(rows.itemCount, key = rows.itemKey { it.row.key }) { index ->
                     val row = rows[index]?.row
                     if (row == null) Spacer(Modifier.height(56.dp))
-                    else ListItem(headlineContent = { Text(row.title) }, colors = rowColors, modifier = Modifier.clickable { select(row.route) })
+                    else ListItem(colors = rowColors, modifier = Modifier.clickable { select(row.route) }) { Text(row.title) }
                 }
                 if (rows.loadState.refresh is LoadState.Loading || rows.loadState.append is LoadState.Loading) item {
                     Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }

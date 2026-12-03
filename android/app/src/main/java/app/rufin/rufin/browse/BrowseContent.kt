@@ -187,7 +187,7 @@ internal fun BrowseContent(
                 }
             }
             BrowseLoadOverlay(refresh, items.itemCount, items::retry, filtered, onResetFilters, emptyIcon, app.rufin.rufin.ui.PageShape.Grid)
-            if (indexed) BrowseFastScroll(letters, labels, state.firstVisibleItemIndex,
+            if (indexed) BrowseFastScroll(letters, labels, { state.firstVisibleItemIndex },
                 Modifier.align(Alignment.CenterEnd)) { letter -> scope.launch {
                     val position = labels.firstOrNull { it.title == letter }?.index ?: onLetterPosition(letter)
                     position?.let { state.scrollToItem(it.toInt()) }
@@ -224,7 +224,7 @@ internal fun BrowseContent(
             }
             }
             BrowseLoadOverlay(refresh, items.itemCount, items::retry, filtered, onResetFilters, emptyIcon, app.rufin.rufin.ui.PageShape.Rows)
-            if (indexed) BrowseFastScroll(letters, labels, state.firstVisibleItemIndex,
+            if (indexed) BrowseFastScroll(letters, labels, { state.firstVisibleItemIndex },
                 Modifier.align(Alignment.CenterEnd)) { letter -> scope.launch {
                     val position = labels.firstOrNull { it.title == letter }?.index ?: onLetterPosition(letter)
                     position?.let { state.scrollToItem(it.toInt()) }
@@ -283,13 +283,13 @@ internal fun BrowseEmptyState(filtered: Boolean = false, icon: String? = null, r
 /** The fast scroller: a track the pane's height with the list's letters, a thumb where the list is
  *  that widens while held, and the held letter in a bubble beside it. */
 @Composable
-private fun BrowseFastScroll(letters: List<String>, sections: List<AndroidScrollSection>, firstVisible: Int,
+private fun BrowseFastScroll(letters: List<String>, sections: List<AndroidScrollSection>, firstVisible: () -> Int,
     modifier: Modifier, onRelease: (String) -> Unit,
 ) {
     val release by rememberUpdatedState(onRelease)
     var touched by remember(letters) { mutableStateOf<Int?>(null) }
     var height by remember { mutableIntStateOf(0) }
-    val current = sections.lastOrNull { it.index <= firstVisible.toULong() }?.title
+    val current by remember(sections, firstVisible) { derivedStateOf { sections.lastOrNull { it.index <= firstVisible().toULong() }?.title } }
     val active = touched ?: current?.let { letters.indexOf(it) } ?: -1
     val density = LocalDensity.current
     val style = MaterialTheme.typography.labelSmall

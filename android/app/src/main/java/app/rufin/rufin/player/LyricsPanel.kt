@@ -679,8 +679,9 @@ private fun LyricsSearchSheet(player: PlayerConnection, token: CurrentMediaId, o
             if (matchingSearch && player.lyricsSearching) CircularProgressIndicator()
             LazyColumn(Modifier.fillMaxWidth().heightIn(max = 360.dp)) {
                 items(results.orEmpty(), key = { "${it.provider}:${it.id}" }) { hit ->
-                    ListItem(headlineContent = { Text(hit.trackName) }, supportingContent = { Text("${hit.artistName} · ${hit.albumName}\n${externalLyricsProviderTitle(hit.provider)}") },
-                        modifier = Modifier.clickable { player.previewLyrics(token, hit); onDismiss() })
+                    ListItem(supportingContent = { Text("${hit.artistName} · ${hit.albumName}\n${externalLyricsProviderTitle(hit.provider)}") },
+                        modifier = Modifier.clickable { player.previewLyrics(token, hit); onDismiss() },
+                    ) { Text(hit.trackName) }
                 }
                 if (matchingSearch && !player.lyricsSearching && results?.isEmpty() == true) item {
                     Text(translate("No results"), Modifier.padding(16.dp))
@@ -702,7 +703,7 @@ private fun LyricsEditSheet(player: PlayerConnection, token: CurrentMediaId, onD
         catch (cancelled: CancellationException) { throw cancelled }
         catch (error: Exception) { player.reportError(error) }
     }
-    RufinSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    RufinSheet(onDismissRequest = onDismiss, sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))) {
         Column(Modifier.fillMaxWidth().fillMaxHeight(.9f).imePadding().padding(horizontal = 20.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {

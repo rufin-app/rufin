@@ -1,5 +1,7 @@
 package app.rufin.rufin.sources
 
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
 import androidx.compose.runtime.*
 import androidx.lifecycle.viewModelScope
 import app.rufin.rufin.app.RufinConnection
@@ -45,7 +47,7 @@ internal class SourceSetupConnection(private val model: RufinConnection, val sou
         private set
     var selectedServer by mutableStateOf(0u)
     var selectedProfile by mutableStateOf(0u)
-    var homePin by mutableStateOf("")
+    val homePin = TextFieldState()
     var code by mutableStateOf<String?>(null)
         private set
     var browserUrl by mutableStateOf<String?>(null)
@@ -153,7 +155,7 @@ internal class SourceSetupConnection(private val model: RufinConnection, val sou
                     profiles = session.plexProfiles(null); choosingProfiles = true
                 } else {
                     choices = withContext(Dispatchers.IO) { session.choices() }
-                    session.fileSettings()?.let { form.loadFileSettings(it); form.secret = "" }
+                    session.fileSettings()?.let { form.loadFileSettings(it); form.secret.clearText() }
                     authorized = true
                 }
                 break
@@ -161,9 +163,9 @@ internal class SourceSetupConnection(private val model: RufinConnection, val sou
         }
     }
     fun quickConnect(openBrowser: (String) -> Unit) = authorize(SourceAuthorizationMethod.Jellyfin(form.url, form.trustInvalidCertificate), openBrowser)
-    fun embyLogin(pin: Boolean, openBrowser: (String) -> Unit) = authorize(SourceAuthorizationMethod.Emby(if (pin) EmbyConnectLoginMethod.Pin else EmbyConnectLoginMethod.Password(form.username, form.secret)), openBrowser)
+    fun embyLogin(pin: Boolean, openBrowser: (String) -> Unit) = authorize(SourceAuthorizationMethod.Emby(if (pin) EmbyConnectLoginMethod.Pin else EmbyConnectLoginMethod.Password(form.username, form.secret.text.toString())), openBrowser)
     fun plexLogin(browser: Boolean, openBrowser: (String) -> Unit) = authorize(SourceAuthorizationMethod.Plex(
-        if (browser) PlexLoginMethod.Browser else PlexLoginMethod.Password(form.username, form.secret,
+        if (browser) PlexLoginMethod.Browser else PlexLoginMethod.Password(form.username, form.secret.text.toString(),
             form.verification.trim().takeIf(String::isNotEmpty))), openBrowser)
     fun nextcloud(openBrowser: (String) -> Unit) {
         val settings: FileSourceSettings
@@ -184,7 +186,7 @@ internal class SourceSetupConnection(private val model: RufinConnection, val sou
         profiles = session.plexProfiles(index); choosingProfiles = true
     }
     fun choosePlexProfile() = run {
-        choices = auth?.plexServers(selectedProfile, homePin.takeIf(String::isNotBlank), plexLan).orEmpty()
+        choices = auth?.plexServers(selectedProfile, homePin.text.toString().takeIf(String::isNotBlank), plexLan).orEmpty()
         choosingProfiles = false; authorized = true; selectedServer = 0u
     }
     fun changePlexProfile() { authorized = false; choosingProfiles = true; choices = emptyList() }
@@ -215,7 +217,7 @@ internal class SourceSetupConnection(private val model: RufinConnection, val sou
             session.finish(form.name, sourceId, form.integration, input)
         } else form.submit(bridge ?: error(translate("Source setup is unavailable")), sourceId)
         if (sourceId != null) {
-            form.secret = ""
+            form.secret.clearText()
             auth?.destroy(); auth = null; authorized = false
         }
         onSuccess()

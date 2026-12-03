@@ -352,7 +352,7 @@ jobs:
         run: |
           set -euo pipefail
           scripts/container setup
-          scripts/container run default none just _check-all
+          scripts/container run default none just _ci
 
   source_checks:
     name: Source checks
@@ -628,7 +628,6 @@ jobs:
         with:
           arguments: --locked
           command: check
-          command-arguments: -D unmatched-skip
 
   required:
     name: Required

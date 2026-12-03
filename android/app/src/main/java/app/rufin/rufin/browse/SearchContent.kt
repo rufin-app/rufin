@@ -57,20 +57,20 @@ internal fun SearchContent(
     LaunchedEffect(model.sourceOperation) {
         val downloading = model.sourceOperation is SourceOperation.Downloading
         if (wasDownloadingAssets && !downloading && browse.section == AppSection.Search &&
-            browse.searchMode == SearchMode.LYRICS && browse.searchText.isNotBlank()) {
+            browse.searchMode == SearchMode.LYRICS && browse.searchQuery.text.isNotBlank()) {
             browse.submitSearch()
         }
         wasDownloadingAssets = downloading
     }
     Column(Modifier.fillMaxSize()) {
-        if (browse.searchText.isNotBlank()) {
+        if (browse.searchQuery.text.isNotBlank()) {
             app.rufin.rufin.ui.SegmentedPill(listOf(SearchMode.TITLE, SearchMode.LYRICS), browse.searchMode, { browse.searchMode = it },
                 Modifier.padding(horizontal = 12.dp)) { mode, _ ->
                 Text(translate(if (mode == SearchMode.TITLE) "By Title" else "By Lyrics"), style = MaterialTheme.typography.titleSmall, maxLines = 1)
             }
         }
         val settings = preferences.applicationSettings
-        val showLyricsCachePrompt = browse.searchText.isNotBlank() &&
+        val showLyricsCachePrompt = browse.searchQuery.text.isNotBlank() &&
             browse.searchMode == SearchMode.LYRICS &&
             settings != null && showsLyricsCachePrompt(settings, model.sources?.sources.orEmpty())
         if (showLyricsCachePrompt) {
@@ -125,10 +125,10 @@ private fun SearchResults(
     onPlaylist: (BrowseItem) -> Unit,
     onScrolled: (Boolean) -> Unit,
 ) {
-    if (browse.searchText.isNotBlank()) {
+    if (browse.searchQuery.text.isNotBlank()) {
         // Typing shows a few results of each kind under its heading, as the desktop's quick results do; Enter,
         // or a heading, shows one kind in full under tabs.
-        LaunchedEffect(browse.searchText) { browse.searchSubmitted = false }
+        LaunchedEffect(browse.searchQuery.text.toString()) { browse.searchSubmitted = false }
         val found = browse.searchKinds
         val kinds = remember(found, browse.categories) {
             browse.categories.mapNotNull { kind ->
@@ -212,8 +212,6 @@ private fun SearchResults(
             val artwork = rememberArtwork(result.artworkBinding, player, pixels)
             val row = @Composable {
             ListItem(
-                headlineContent = { if (item != null) BrowseTitle(favoriteItem(player.model, item), player = player, title = result.title)
-                    else Text(result.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 supportingContent = {
                     val line = listOf(result.subtitle, translate(when (result.kind) {
                         RecentSearchKind.ALBUM -> "Album"
@@ -228,7 +226,8 @@ private fun SearchResults(
                     { PlayerIconButton("rufin-user-trash-symbolic", "Remove", { browse.removeRecentSearch(result) }) }
                 },
                 modifier = Modifier.combinedClickable(onClick = { browse.openRecent(recent) }, onLongClick = { selected = recent }),
-            )
+            ) { if (item != null) BrowseTitle(favoriteItem(player.model, item), player = player, title = result.title)
+                    else Text(result.title, maxLines = 1, overflow = TextOverflow.Ellipsis) }
             }
             if (item != null) BrowseSwipeActions(item, true, row) else row()
         }

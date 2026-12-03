@@ -148,7 +148,7 @@ internal class RufinPlayer(private val service: RufinService) : SimpleBasePlayer
             .setDeviceInfo(if (remote) DeviceInfo.Builder(DeviceInfo.PLAYBACK_TYPE_REMOTE).setMaxVolume(DEVICE_VOLUME_STEPS).build()
                 else DeviceInfo.Builder(DeviceInfo.PLAYBACK_TYPE_LOCAL).build())
             .setDeviceVolume(deviceVolume())
-            .setIsDeviceMuted(remote && current?.controls?.muted == true)
+            .setIsDeviceMuted(remote && current.controls.muted)
             .setPlayWhenReady(current?.transport?.desiredPlaying == true, Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST)
             .setPlaybackState(if (error != null || current?.transport?.current?.id?.mediaUri == null) Player.STATE_IDLE else when {
                 current.transport.state == TransportStatus.STOPPED || current.transport.state == TransportStatus.FAILED -> Player.STATE_IDLE

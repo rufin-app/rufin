@@ -938,7 +938,6 @@ impl LyricsPane {
         self.layout.queue_allocate();
     }
 
-    #[allow(clippy::too_many_arguments)]
     fn append_document_rows(
         &self,
         document: &LyricsDocument,

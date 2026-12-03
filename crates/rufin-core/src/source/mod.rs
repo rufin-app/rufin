@@ -422,7 +422,6 @@ impl Shared {
 }
 
 impl SourceOwner {
-    #[allow(clippy::too_many_arguments)]
     pub(crate) fn open_dormant(
         artwork_dir: std::path::PathBuf,
         catalog: Arc<Catalog>,

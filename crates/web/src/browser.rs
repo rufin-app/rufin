@@ -204,7 +204,6 @@ pub(super) fn menu_parts(products: &ProductHandles, row: &Row, value: &mut Value
 }
 
 impl<'a> Shown<'a> {
-    #[allow(clippy::too_many_arguments)]
     fn new(
         products: &ProductHandles,
         settings: &rufin_core::settings::app::Settings,

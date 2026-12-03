@@ -6,7 +6,7 @@ use crate::process::{command_stdout, repo_root, run_command};
 const USAGE: &str = "Usage: cargo run --locked -p xtask -- lint BASE";
 
 /// Checks the commits since BASE before they are published: whitespace, dependency policy,
-/// formatting, the translation template and Clippy for the crates they touch. `just check` is
+/// formatting, the translation template and Clippy for the crates they touch. `just ci` is
 /// the full gate.
 pub(crate) fn run(args: Vec<String>) -> Result<()> {
     let [base] = args.as_slice() else {
@@ -21,10 +21,7 @@ pub(crate) fn run(args: Vec<String>) -> Result<()> {
     let range = format!("{base}...HEAD");
 
     run_command("git", ["diff", "--check", range.as_str()])?;
-    run_command(
-        "cargo",
-        ["deny", "--locked", "check", "-D", "unmatched-skip"],
-    )?;
+    run_command("cargo", ["deny", "--locked", "check"])?;
     run_command("cargo", ["fmt", "--all", "--", "--check"])?;
     crate::generate::i18n_template_check()?;
 

@@ -102,9 +102,10 @@ internal fun VersionHistoryPage(more: MoreConnection) {
     if (versions) RufinSheet({ versions = false }) {
         LazyColumn {
             items(history?.notes.orEmpty(), key = { it.version }) { version ->
-                ListItem(headlineContent = { Text("v${version.version}") }, supportingContent = { Text(version.date) },
+                ListItem(supportingContent = { Text(version.date) },
                     trailingContent = { if (version.version == history?.installedVersion) Text(translate("Installed"), style = MaterialTheme.typography.labelSmall) },
-                    modifier = Modifier.clickable { selected = version.version; versions = false })
+                    modifier = Modifier.clickable { selected = version.version; versions = false },
+                ) { Text("v${version.version}") }
             }
         }
     }

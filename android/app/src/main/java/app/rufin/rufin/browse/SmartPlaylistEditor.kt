@@ -108,7 +108,7 @@ internal fun SmartPlaylistEditor(
     fun RuleCard(part: SmartRulePart, change: (SmartPlaylistRule) -> Unit, remove: () -> Unit) =
         SmartRuleCard(part.rule, library, edited.sourceId, change, { invalid[part.id] = !it }, { invalid.remove(part.id); remove() })
 
-    RufinSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    RufinSheet(onDismissRequest = onDismiss, sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))) {
         Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 16.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(Modifier.weight(1f)) {

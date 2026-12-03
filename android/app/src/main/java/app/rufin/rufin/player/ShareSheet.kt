@@ -171,14 +171,14 @@ internal fun ShareSheet(player: PlayerConnection, subject: ShareSubject, initial
         CardColours.STATIC -> if (style.fixed.luminance() > .5f) Color.Black.copy(alpha = .87f) else Color.White
     }, tween(duration), label = "shareCardContent")
     val shown = kinds[pager.targetPage]
-    RufinSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    RufinSheet(onDismissRequest = onDismiss, sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).imePadding().padding(bottom = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally) {
             // The other card peeks in beside the one shown and grows as it comes in.
             HorizontalPager(pager, Modifier.fillMaxWidth().widthIn(max = 480.dp).graphicsLayer { alpha = fade.value }, contentPadding = PaddingValues(horizontal = 44.dp),
                 pageSpacing = 12.dp, verticalAlignment = Alignment.CenterVertically) { page ->
-                val away = ((pager.currentPage - page) + pager.currentPageOffsetFraction).absoluteValue.coerceIn(0f, 1f)
                 val scaled = Modifier.graphicsLayer {
+                    val away = ((pager.currentPage - page) + pager.currentPageOffsetFraction).absoluteValue.coerceIn(0f, 1f)
                     val scale = 1f - .08f * away
                     scaleX = scale
                     scaleY = scale

@@ -361,12 +361,12 @@ private fun MetadataArtwork(connection: MetadataConnection, state: MetadataEdito
                     catch (cancelled: CancellationException) { throw cancelled }
                     catch (_: Exception) { }
                 }
-                ListItem(headlineContent = { Text(result.title, maxLines = 2, overflow = TextOverflow.Ellipsis) },
-                    supportingContent = { Text(result.detail, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+                ListItem(supportingContent = { Text(result.detail, maxLines = 2, overflow = TextOverflow.Ellipsis) },
                     leadingContent = { Artwork(app.rufin.rufin.ui.Cover(image), Modifier.size(64.dp)) },
                     trailingContent = { IconButton({ context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(result.sourceUrl))) }) {
                         RufinIcon("rufin-external-link-symbolic", translate("Open"), Modifier.size(20.dp)) } },
-                    modifier = Modifier.clickable(enabled = editable) { connection.chooseArtwork(result.imageUrl) })
+                    modifier = Modifier.clickable(enabled = editable) { connection.chooseArtwork(result.imageUrl) },
+                ) { Text(result.title, maxLines = 2, overflow = TextOverflow.Ellipsis) }
             }
         }
     }

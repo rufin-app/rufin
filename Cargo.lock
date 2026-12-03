@@ -7248,7 +7248,6 @@ dependencies = [
 name = "rufin-android"
 version = "0.21.0"
 dependencies = [
- "app-identity",
  "async-channel",
  "glib",
  "gstreamer",

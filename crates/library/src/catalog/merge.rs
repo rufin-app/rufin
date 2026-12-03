@@ -473,7 +473,6 @@ async fn keeps_file_pictures(write: &mut Write<'_>, tracks: &[i64]) -> LibraryRe
 
 /// Merges source track observations. Authoritative rows replace the observed facts; reference
 /// rows patch tracks no source observed natively.
-#[allow(clippy::too_many_arguments)]
 pub(crate) async fn tracks(
     write: &mut Write<'_>,
     source: SourceKey,
@@ -507,7 +506,6 @@ struct Candidate<'r> {
     details: Option<Value>,
 }
 
-#[allow(clippy::too_many_arguments)]
 async fn track_page(
     write: &mut Write<'_>,
     source: SourceKey,
@@ -884,7 +882,6 @@ pub(crate) struct Header<'r, M> {
 
 /// Merges observed headers of one family and their pictures. A native header replaces the
 /// stored one; a reference header patches records no source observed natively.
-#[allow(clippy::too_many_arguments)]
 async fn headers<R: Owned>(
     write: &mut Write<'_>,
     source: SourceKey,

@@ -13,6 +13,8 @@ import app.rufin.rufin.shared.rufin_core.routeRequiresSelectedSource
 import app.rufin.rufin.shared.library.SearchMode
 import app.rufin.rufin.app.RufinConnection
 
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
 import androidx.compose.runtime.*
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.paging.*
@@ -89,11 +91,11 @@ internal class BrowsePage(
     val favoritePages: Flow<PagingData<BrowseItem>> = favoriteData.cachedIn(scope)
 
     val covers get() = displaySettings?.layout == LibraryLayout.GRID
-    val hasActiveFilters get() = options.filter.isNotBlank() ||
+    val hasActiveFilters get() = options.filter.text.isNotBlank() ||
         (supportsFavoriteFilter && options.favoritesOnly) || (supportsDownloadedFilter && options.downloadedOnly)
     fun resetFilters() {
         Snapshot.withMutableSnapshot {
-            options.filter = ""
+            options.filter.clearText()
             options.favoritesOnly = false
             options.downloadedOnly = false
         }
@@ -264,7 +266,7 @@ internal class BrowsePage(
             if (!active) null else PageContext(browse.library,
                 !needsSource || connection.sources?.selectedSourceId != null && !connection.sourceOperation.blocksLibrary(),
                 changes,
-                location.route, options.category, options.historySource, options.filter,
+                location.route, options.category, options.historySource, options.filter.text.toString(),
                 // Edit mode lists a playlist in its order.
                 if (options.edit?.reorders == true) LibraryField.ROW_INDEX else options.sort,
                 options.descending && options.edit?.reorders != true,

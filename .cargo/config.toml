@@ -1,3 +1,7 @@
+[build]
+# Lint warnings, Cargo's own included, fail the build; packagers can set CARGO_BUILD_WARNINGS=warn.
+warnings = "deny"
+
 [target.'cfg(target_os = "macos")']
 # The Swift bridges in apple-cf and mediaplayer need the Swift runtime. Their auto-link request
 # does not reach the linker in thin-LTO release links, so link it by name; ld looks for

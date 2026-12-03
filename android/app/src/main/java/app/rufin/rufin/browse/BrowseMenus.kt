@@ -76,7 +76,7 @@ import app.rufin.rufin.player.ShareKind
 import app.rufin.rufin.player.ShareSheet
 import app.rufin.rufin.player.ShareSubject
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalWindowInfo
 import app.rufin.rufin.app.RufinConnection
 
 import androidx.compose.foundation.clickable
@@ -152,9 +152,9 @@ internal fun BrowseSortSheet(browse: BrowseConnection, onDismiss: () -> Unit, pa
     val reduceMotion = LocalReduceMotion.current
     val swipe = with(LocalDensity.current) { 48.dp.toPx() }
     RufinSheet(onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))) {
         // As Mihon's: the sheet is as tall as the tab it shows, up to most of the screen.
-        Column(Modifier.fillMaxWidth().heightIn(max = LocalConfiguration.current.screenHeightDp.dp * .85f)) {
+        Column(Modifier.fillMaxWidth().heightIn(max = LocalWindowInfo.current.containerDpSize.height * .85f)) {
             SegmentedPill(tabs, tabs[shown], { shown = tabs.indexOf(it) },
                 Modifier.fillMaxWidth().padding(horizontal = 24.dp), equal = true) { tab, _ ->
                 Text(translate(tab), style = MaterialTheme.typography.titleSmall)
@@ -283,7 +283,7 @@ internal fun BrowseMenuSheet(
         return
     }
     // Short screens (a phone on its side) open the menu at full height.
-    val rise = app.rufin.rufin.ui.rememberSheetRise(skipPartiallyExpanded = LocalConfiguration.current.screenHeightDp < 600)
+    val rise = app.rufin.rufin.ui.rememberSheetRise(skipPartiallyExpanded = LocalWindowInfo.current.containerDpSize.height < 600.dp)
     RufinSheet(onDismissRequest = onDismiss, rise.place,
         containerColor = Color.Transparent, scrimColor = rise.scrim(BottomSheetDefaults.ScrimColor),
         contentColor = MaterialTheme.colorScheme.onSurface, contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
@@ -519,7 +519,7 @@ internal fun SelectionMenuSheet(model: RufinConnection, browse: BrowseConnection
                 colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) { Text(translate("Delete")) } },
             dismissButton = { TextButton(onDismiss) { Text(translate("Cancel")) } })
         else -> {
-            val rise = app.rufin.rufin.ui.rememberSheetRise(skipPartiallyExpanded = LocalConfiguration.current.screenHeightDp < 600)
+            val rise = app.rufin.rufin.ui.rememberSheetRise(skipPartiallyExpanded = LocalWindowInfo.current.containerDpSize.height < 600.dp)
             RufinSheet(onDismissRequest = onDismiss, rise.place,
                 containerColor = Color.Transparent, scrimColor = rise.scrim(BottomSheetDefaults.ScrimColor),
                 contentColor = MaterialTheme.colorScheme.onSurface, contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
@@ -731,10 +731,10 @@ internal fun BrowsePrimaryAction(icon: String, label: String, modifier: Modifier
 @Composable
 internal fun BrowseMenuAction(icon: String, label: String, destructive: Boolean = false, action: () -> Unit) {
     val color = if (destructive) MaterialTheme.colorScheme.error else LocalContentColor.current
-    ListItem(headlineContent = { Text(translate(label), color = color) },
-        leadingContent = { RufinIcon(icon, null, Modifier.size(24.dp), tint = color) },
+    ListItem(leadingContent = { RufinIcon(icon, null, Modifier.size(24.dp), tint = color) },
         colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
-        modifier = Modifier.clickable(onClick = action))
+        modifier = Modifier.clickable(onClick = action),
+    ) { Text(translate(label), color = color) }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -758,14 +758,13 @@ internal fun PlaylistPickerSheet(
     val loadError = (pages.loadState.refresh as? LoadState.Error)?.error ?: (pages.loadState.append as? LoadState.Error)?.error
     LaunchedEffect(loadError) { loadError?.let { error -> model.runAction { throw error } } }
     RufinSheet(onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.surface,
-        dragHandle = null, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        dragHandle = null, sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))) {
         Text(translate(if (folderMembers == null) "Add to Playlist" else "Add to folder"),
             Modifier.padding(horizontal = 24.dp, vertical = 16.dp), style = MaterialTheme.typography.titleLarge)
         item?.let { BrowseMenuHeader(it, player) }
         OutlinedTextField(filter, { filter = it }, label = { Text(translate(if (folderMembers == null) "Search playlists" else "Search")) }, singleLine = true,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp))
-        if (folderMembers == null) ListItem(headlineContent = { Text(translate("Don't duplicate")) },
-            trailingContent = { Switch(skipDuplicates, { skipDuplicates = it }) })
+        if (folderMembers == null) ListItem(trailingContent = { Switch(skipDuplicates, { skipDuplicates = it }) }) { Text(translate("Don't duplicate")) }
         BrowseMenuAction("rufin-list-add-symbolic", if (folderMembers == null) "New Playlist" else "New folder") { create = true }
         LazyColumn(Modifier.fillMaxWidth().heightIn(max = 440.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
             if (pages.itemCount == 0 && pages.loadState.refresh is LoadState.NotLoading) item {
@@ -777,8 +776,7 @@ internal fun PlaylistPickerSheet(
                 else {
                     val playlist = choice.row
                     val artwork = rememberArtwork(playlist.artworkIdentity, player, with(LocalDensity.current) { 50.dp.roundToPx() })
-                    ListItem(headlineContent = { BrowseTitle(favoriteItem(model, choice), player = player) },
-                        supportingContent = { app.rufin.rufin.ui.DownloadedLine(choice) { Text(playlist.subtitle, maxLines = 1) } },
+                    ListItem(supportingContent = { app.rufin.rufin.ui.DownloadedLine(choice) { Text(playlist.subtitle, maxLines = 1) } },
                         leadingContent = { Artwork(artwork, Modifier.size(50.dp)) },
                         modifier = Modifier.clickable {
                         model.runAction {
@@ -796,7 +794,8 @@ internal fun PlaylistPickerSheet(
                             }
                             onDismiss()
                         }
-                    })
+                    },
+                    ) { BrowseTitle(favoriteItem(model, choice), player = player) }
                 }
             }
             if (pages.loadState.refresh is LoadState.Loading || pages.loadState.append is LoadState.Loading) item {

@@ -171,7 +171,7 @@ internal fun SleepTimerSheet(player: PlayerConnection, onDismiss: () -> Unit) {
     RufinSheet(onDismiss,
         containerColor = Color.Transparent, contentColor = MaterialTheme.colorScheme.onSurface,
         contentWindowInsets = { WindowInsets(0, 0, 0, 0) }, dragHandle = null,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))) {
         MediaMenuBackdrop(player.currentItem?.artworkBinding, player) {
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).windowInsetsPadding(WindowInsets.safeDrawing)
                 .padding(top = 8.dp, bottom = 16.dp)) {

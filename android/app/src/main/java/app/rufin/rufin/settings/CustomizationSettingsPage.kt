@@ -446,7 +446,7 @@ internal fun <T> PreferenceChoice(title: String, selected: T, options: List<Pair
 @Composable
 internal fun <T> ChoiceSheet(title: String?, selected: T, options: List<Pair<T, String>>, dismiss: () -> Unit,
     preview: (@Composable (T) -> Unit)? = null, enabled: (T) -> Boolean = { true }, select: (T) -> Unit) {
-    RufinSheet(dismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    RufinSheet(dismiss, sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
             title?.let { Text(it, Modifier.padding(start = 24.dp, end = 24.dp, bottom = 12.dp), style = MaterialTheme.typography.titleLarge) }
             options.forEach { (id, name) ->

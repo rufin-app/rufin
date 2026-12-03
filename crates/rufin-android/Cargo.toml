@@ -16,10 +16,9 @@ required-features = ["bindgen"]
 
 [features]
 bindgen = ["uniffi/cli"]
-development = ["app-identity/development"]
+development = ["rufin-core/development"]
 
 [dependencies]
-app-identity.workspace = true
 uniffi.workspace = true
 
 [target.'cfg(target_os = "android")'.dependencies]
