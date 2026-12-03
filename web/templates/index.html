@@ -235,6 +235,17 @@
           <button class="icon-button" type="button" id="filter-button" title="{{ localization::tr("Filter") }}" aria-label="{{ localization::tr("Filter") }}" aria-haspopup="dialog" aria-expanded="false">
             {% call m::icon("rufin-filter-symbolic") %}{% endcall %}
           </button>
+          <!-- The order's own button stands in for Filter where the page offers no filter. -->
+          <button
+            class="icon-button"
+            type="button" id="descending"
+            title="{{ localization::tr("Change sort order") }}"
+            aria-label="{{ localization::tr("Change sort order") }}"
+            aria-pressed="{{ page.descending }}"
+            {% if page.sort == "definition" %}hidden{% endif %}
+          >
+            {% call m::icon("rufin-sort-name-symbolic") %}{% endcall %}
+          </button>
           <span id="playlist-order" class="toolbar-note" hidden>{{ localization::tr("Playlist order") }}</span>
           <button type="button" class="primary" id="play-collection" {% if !page.play %}hidden{% endif %}>
             {% call m::icon("rufin-media-playback-start-symbolic") %}{% endcall %}{{ localization::tr("Play") }}</button>

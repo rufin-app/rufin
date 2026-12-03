@@ -33,6 +33,8 @@ type Change = Rc<dyn Fn(&dyn Fn(&mut ListFilters))>;
 pub(crate) struct ToolbarFilters {
     shell: Weak<CatalogUi>,
     button: gtk::Button,
+    /// The order's own button, shown in place of Filter where the page offers no filter.
+    direction: gtk::Button,
     order: Option<SortOrder>,
     /// The chips and Reset, in a row of their own that opens under the toolbar's.
     revealer: gtk::Revealer,
@@ -50,8 +52,16 @@ pub(crate) struct ToolbarFilters {
 }
 
 impl ToolbarFilters {
-    pub fn new(shell: &Rc<CatalogUi>, button: gtk::Button, order: Option<SortOrder>) -> Rc<Self> {
-        button.set_visible(order.is_some());
+    /// `direction` is the order's own button, which stands in for `button` on a page that
+    /// offers no filter: Filter's popover would hold the order alone.
+    pub fn new(
+        shell: &Rc<CatalogUi>,
+        button: gtk::Button,
+        direction: gtk::Button,
+        order: Option<SortOrder>,
+    ) -> Rc<Self> {
+        button.set_visible(false);
+        direction.set_visible(order.is_some());
         let row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
         row.set_margin_top(10);
         let revealer = gtk::Revealer::new();
@@ -70,6 +80,7 @@ impl ToolbarFilters {
         let filters = Rc::new(Self {
             shell: Rc::downgrade(shell),
             button,
+            direction,
             order,
             revealer,
             row,
@@ -171,8 +182,9 @@ impl ToolbarFilters {
     fn show(self: &Rc<Self>) {
         let (support, set) = self.shown().unwrap_or_default();
         let chips = set.chips();
-        self.button
-            .set_visible(support.any() || self.order.is_some());
+        self.button.set_visible(support.any());
+        self.direction
+            .set_visible(!support.any() && self.order.is_some());
         if chips.is_empty() {
             self.button.remove_css_class("filter-on");
         } else {

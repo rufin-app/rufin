@@ -257,6 +257,8 @@ function showFilters(info) {
   const before = shown.chips.map((chip) => chip.kind);
   shown = info;
   const { support, set, chips } = info;
+  // Filter shows where the page offers a filter; the order's own button stands in elsewhere.
+  $("filter-button").hidden = !Object.values(support).some(Boolean);
   $("filter-button").classList.toggle("on", chips.length > 0);
   for (const row of document.querySelectorAll("#filter-popover [data-filter]")) row.hidden = !support[offers[row.dataset.filter]];
   for (const group of [$("filter-switches"), $("filter-values")]) group.hidden = !group.querySelector("[data-filter]:not([hidden])");
