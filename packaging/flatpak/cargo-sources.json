@@ -249,14 +249,14 @@
     {
         "type": "archive",
         "archive-type": "tar-gzip",
-        "url": "https://static.crates.io/crates/apple-native-keyring-store/apple-native-keyring-store-1.0.2.crate",
-        "sha256": "2b350bfd03649e07aa05c0a81b3e15934374e585c98204a57e20b9d49f49bb9a",
-        "dest": "cargo/vendor/apple-native-keyring-store-1.0.2"
+        "url": "https://static.crates.io/crates/apple-native-keyring-store/apple-native-keyring-store-1.0.3.crate",
+        "sha256": "02e465454e78fda6f7cd9dab7eb47518ca28c59b1bc392ca865af61452741dd3",
+        "dest": "cargo/vendor/apple-native-keyring-store-1.0.3"
     },
     {
         "type": "inline",
-        "contents": "{\"package\": \"2b350bfd03649e07aa05c0a81b3e15934374e585c98204a57e20b9d49f49bb9a\", \"files\": {}}",
-        "dest": "cargo/vendor/apple-native-keyring-store-1.0.2",
+        "contents": "{\"package\": \"02e465454e78fda6f7cd9dab7eb47518ca28c59b1bc392ca865af61452741dd3\", \"files\": {}}",
+        "dest": "cargo/vendor/apple-native-keyring-store-1.0.3",
         "dest-filename": ".cargo-checksum.json"
     },
     {
@@ -5085,14 +5085,14 @@
     {
         "type": "archive",
         "archive-type": "tar-gzip",
-        "url": "https://static.crates.io/crates/keyring-core/keyring-core-1.0.1.crate",
-        "sha256": "29fbf4b551298c67925f38cf341a1ada797a75f1837bdf8ae1fc8e2ebc6efb59",
-        "dest": "cargo/vendor/keyring-core-1.0.1"
+        "url": "https://static.crates.io/crates/keyring-core/keyring-core-1.1.0.crate",
+        "sha256": "281c851dbae0de36d405299dd463126df4826dc32665c1314e931696b8cdee77",
+        "dest": "cargo/vendor/keyring-core-1.1.0"
     },
     {
         "type": "inline",
-        "contents": "{\"package\": \"29fbf4b551298c67925f38cf341a1ada797a75f1837bdf8ae1fc8e2ebc6efb59\", \"files\": {}}",
-        "dest": "cargo/vendor/keyring-core-1.0.1",
+        "contents": "{\"package\": \"281c851dbae0de36d405299dd463126df4826dc32665c1314e931696b8cdee77\", \"files\": {}}",
+        "dest": "cargo/vendor/keyring-core-1.1.0",
         "dest-filename": ".cargo-checksum.json"
     },
     {
