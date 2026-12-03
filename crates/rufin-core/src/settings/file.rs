@@ -50,6 +50,7 @@ pub(super) const CHOICES: &[(&str, &str)] = &[
     ("appearance.theme", "/theme_preference"),
     ("appearance.accent", "/accent_preference"),
     ("appearance.theme_accents", "/theme_accents"),
+    ("appearance.theme_panes", "/theme_panes"),
     ("appearance.reduce_motion", "/reduce_motion"),
     (
         "appearance.show_downloaded_badges",

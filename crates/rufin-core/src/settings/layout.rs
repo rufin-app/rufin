@@ -129,6 +129,32 @@ impl ThemePreference {
         themes.iter().find(|theme| theme.id == id)
     }
 }
+/// Which of the shell's panes stand out from the frame around them, chosen per theme.
+#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PaneStyle {
+    /// The sidebars and the content.
+    #[default]
+    All,
+    /// The content alone; the sidebars share the frame.
+    ContentOnly,
+    /// None: every pane shares the frame.
+    Flat,
+}
+
+impl PaneStyle {
+    pub const ALL: [Self; 3] = [Self::All, Self::ContentOnly, Self::Flat];
+
+    /// Its name, untranslated.
+    pub const fn title(self) -> &'static str {
+        match self {
+            Self::All => localization::msgid("All"),
+            Self::ContentOnly => localization::msgid("Content only"),
+            Self::Flat => localization::msgid("None"),
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
 #[cfg_attr(feature = "bindings", derive(uniffi::Enum))]
 pub enum AccentPreference {
