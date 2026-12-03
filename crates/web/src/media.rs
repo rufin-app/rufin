@@ -11,6 +11,7 @@ pub(super) fn routes() -> Router<ProductHandles> {
         .route("/api/queue/reorder", post(reorder))
         .route("/api/queue/next", post(play_next))
         .route("/api/mix", get(mix_settings))
+        .route("/api/genre-names", get(genre_names))
         .route("/api/queue/mix", post(mix))
         .route("/api/favorite", post(favorite))
         .route("/api/rating", post(rating))
@@ -218,6 +219,28 @@ async fn mix_library(
     page::scope(products, source.as_ref(), folder.as_deref())
         .await?
         .ok_or_else(|| bad_request("No source selected"))
+}
+
+/// The names of the selected library's genres that hold `q`, for a list's Genre filter.
+async fn genre_names(
+    State(products): State<ProductHandles>,
+    Query(parameters): Query<HashMap<String, String>>,
+) -> Result<Response<Body>, Error> {
+    let (source, folder) = page::requested(&products, &parameters)?;
+    let selected = mix_library(&products, Some(source), folder).await?;
+    let (_, rows) = rufin_core::mix::mix_genres(
+        &products.library,
+        &selected,
+        parameters.get("q").map(String::as_str).unwrap_or(""),
+        0..500,
+        &library::ReadCancellation::new(),
+    )
+    .await
+    .map_err(internal)?;
+    Ok(json_response(
+        StatusCode::OK,
+        json!({"genres": rows.into_iter().map(|row| row.name).collect::<Vec<_>>()}),
+    ))
 }
 
 async fn mix_settings(

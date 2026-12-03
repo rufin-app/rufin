@@ -1688,6 +1688,75 @@ row.metadata-list > box {
   padding: 0;
 }
 
+/* A list filter that is on: the chip opens it, and its end removes it. */
+.filter-chip {
+  border-radius: 999px;
+  color: var(--accent-color);
+  background: color-mix(in srgb, var(--accent-bg-color) 16%, transparent);
+}
+
+.filter-chip button {
+  min-height: 28px;
+  padding: 0 4px 0 12px;
+  border-radius: 999px 0 0 999px;
+  color: inherit;
+  background: none;
+  box-shadow: none;
+  font-weight: 600;
+}
+
+.filter-chip label.filter-chip-label {
+  padding: 0 4px 0 12px;
+  font-weight: 600;
+}
+
+.sidebar-pin-view-cover {
+  border-radius: 6px;
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+
+label.saved-filter-chip {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+
+.filter-stars image {
+  -gtk-icon-size: 13px;
+}
+
+.filter-chip.arriving {
+  animation: filter-chip-arrive 200ms ease-out;
+}
+
+.filter-chip.leaving {
+  opacity: 0;
+  transition: opacity 110ms ease-in;
+}
+
+@keyframes filter-chip-arrive {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+}
+
+.filter-chip button.filter-chip-remove {
+  min-width: 28px;
+  padding: 0;
+  border-radius: 0 999px 999px 0;
+  -gtk-icon-size: 12px;
+}
+
+.filter-chip button:hover {
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}
+
+.track-toolbar button.library-toolbar-icon-button.filter-on {
+  color: var(--accent-color);
+  background: color-mix(in srgb, var(--accent-bg-color) 16%, transparent);
+}
+
 row.metadata-identified-change,
 entry.metadata-identified-change {
   background: color-mix(in srgb, var(--accent-bg-color) 10%, var(--card-bg-color));

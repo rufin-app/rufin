@@ -44,9 +44,8 @@ internal class BrowsePage(
         private set
     var releaseGroups by mutableStateOf<List<AndroidArtistReleaseGroup>>(emptyList())
         private set
-    var supportsFavoriteFilter by mutableStateOf(false)
-        private set
-    var supportsDownloadedFilter by mutableStateOf(false)
+    /** The filters the page offers, the ones it has on and their chips. */
+    var filters by mutableStateOf<AndroidFilters?>(null)
         private set
     var homeSections by mutableStateOf<List<HomeSectionItems>>(emptyList())
         private set
@@ -91,13 +90,11 @@ internal class BrowsePage(
     val favoritePages: Flow<PagingData<BrowseItem>> = favoriteData.cachedIn(scope)
 
     val covers get() = displaySettings?.layout == LibraryLayout.GRID
-    val hasActiveFilters get() = options.filter.text.isNotBlank() ||
-        (supportsFavoriteFilter && options.favoritesOnly) || (supportsDownloadedFilter && options.downloadedOnly)
+    val hasActiveFilters get() = options.filter.text.isNotBlank() || filters?.chips?.isNotEmpty() == true
     fun resetFilters() {
         Snapshot.withMutableSnapshot {
             options.filter.clearText()
-            options.favoritesOnly = false
-            options.downloadedOnly = false
+            options.filters = noFilters
         }
     }
     var supportsLetterIndex by mutableStateOf(false)
@@ -117,7 +114,7 @@ internal class BrowsePage(
     private data class PageContext(
         val library: AndroidLibrary?, val opens: Boolean, val changes: Int,
         val route: Route, val category: CollectionCategory, val historySource: String?, val filter: String,
-        val sort: LibraryField?, val descending: Boolean, val favoritesOnly: Boolean, val downloadedOnly: Boolean,
+        val sort: LibraryField?, val descending: Boolean, val filters: app.rufin.rufin.shared.rufin_core.ListFilters,
         val revision: Int, val artistAlbumsRevision: Int,
     )
 
@@ -270,7 +267,7 @@ internal class BrowsePage(
                 // Edit mode lists a playlist in its order.
                 if (options.edit?.reorders == true) LibraryField.ROW_INDEX else options.sort,
                 options.descending && options.edit?.reorders != true,
-                options.favoritesOnly, options.downloadedOnly,
+                options.filters,
                 revision, if (artistAlbums) browse.artistAlbumsRevision else 0)
         }.distinctUntilChanged(::sameContext).mapLatest { context ->
             val library = context?.library ?: return@mapLatest null
@@ -283,7 +280,7 @@ internal class BrowsePage(
                 // The rows it reads show the changes heard so far; later ones reach them as patches.
                 val opening = downloads
                 val opened = if (pins) null else library.open(route, context.category, context.filter, context.sort,
-                    context.descending, context.favoritesOnly, context.downloadedOnly, context.historySource,
+                    context.descending, context.filters, context.historySource,
                     currentView, false)
                 val view = opened?.view
                 val display = view?.displaySettings()
@@ -313,8 +310,7 @@ internal class BrowsePage(
                         scrollSections = emptyList()
                         supportsLetterIndex = view?.hasLetterSections() == true
                         discHeadings = discs
-                        supportsFavoriteFilter = view?.supportsFavoriteFilter() == true
-                        supportsDownloadedFilter = view?.supportsDownloadedFilter() == true
+                        filters = view?.filters()
                         sortFields = sorts
                         capturedDisplay = display
                         summary = detail

@@ -15,7 +15,10 @@ fn artwork_revision<'a>(bindings: impl IntoIterator<Item = &'a [u8]>) -> String 
 }
 
 pub(super) fn routes() -> Router<ProductHandles> {
-    Router::new().route("/api/pins", get(list).post(set).patch(reorder))
+    Router::new()
+        .route("/api/pins", get(list).post(set).patch(reorder))
+        .route("/api/saved", post(save))
+        .route("/api/saved/picture", get(picture).post(regenerate_picture))
 }
 
 async fn list(State(products): State<ProductHandles>) -> Result<Response<Body>, Error> {
@@ -40,6 +43,28 @@ async fn list(State(products): State<ProductHandles>) -> Result<Response<Body>, 
                 item["menu"] = json!(rufin_core::menu::pinned_station(&settings, &pin));
                 item["pin"] = json!(pin);
                 items.push(item);
+                continue;
+            }
+            // A saved list is no row either: it opens its list in the selection.
+            Pinned::View(view) => {
+                let page = page::PageToken {
+                    route: view.list.route.clone(),
+                    options: view.list.options(),
+                    ..scope.clone()
+                };
+                let picture = view
+                    .picture
+                    .map(|written| format!("/api/saved/picture?id={}&v={written}", view.id));
+                items.push(json!({
+                    "kind": "view",
+                    "id": view.id,
+                    "name": view.name,
+                    "summary": view.summary,
+                    "chips": view.chips,
+                    "picture": picture,
+                    "page": page,
+                    "pin": pin,
+                }));
                 continue;
             }
         };
@@ -95,6 +120,9 @@ async fn set(
         first: bool,
     }
     let input: Input = body(request).await?;
+    if !input.pinned {
+        products.source.forget_saved(&input.pin);
+    }
     let settings = products.settings.clone();
     let changed = tokio::task::spawn_blocking(move || match input.first && input.pinned {
         true => settings.pin_first(input.pin),
@@ -123,4 +151,75 @@ async fn reorder(
             .map_err(internal)?
             .map_err(internal)?;
     Ok(json_response(StatusCode::OK, json!({"changed":changed})))
+}
+
+/// Keeps a page's list, as it is filtered, among the pins under a name, with the picture
+/// chosen for it: the saved list `id` again, or a new one first.
+async fn save(
+    State(products): State<ProductHandles>,
+    request: Request<Body>,
+) -> Result<Response<Body>, Error> {
+    #[derive(Deserialize)]
+    struct Input {
+        id: Option<String>,
+        name: String,
+        page: page::PageToken,
+        picture: Option<media::PictureEdit>,
+    }
+    let input: Input = body(request).await?;
+    let name = input.name.trim();
+    if name.is_empty() {
+        return Err(bad_request("A saved filter needs a name"));
+    }
+    let list = rufin_core::saved::SavedList::of(&input.page.route, &input.page.options)
+        .ok_or_else(|| bad_request("This list has no filter to save"))?;
+    let pin = list.pin(input.id, name.to_owned());
+    if let (Some(picture), SidebarPin::View { id, .. }) = (input.picture, &pin) {
+        let change = picture.change(&products).await?;
+        products
+            .source
+            .set_saved_picture(id, &change)
+            .map_err(internal)?;
+    }
+    let settings = products.settings.clone();
+    tokio::task::spawn_blocking(move || settings.save_view(pin))
+        .await
+        .map_err(internal)?
+        .map_err(internal)?;
+    Ok(json_response(StatusCode::OK, json!({})))
+}
+
+/// The picture kept for a saved list.
+async fn picture(
+    State(products): State<ProductHandles>,
+    Query(parameters): Query<HashMap<String, String>>,
+) -> Result<Response<Body>, Error> {
+    let bytes = products
+        .source
+        .saved_picture(required(&parameters, "id")?)
+        .ok_or_else(|| error(StatusCode::NOT_FOUND, "No picture"))?;
+    Ok(Response::builder()
+        .header("content-type", "image/png")
+        .header("cache-control", "private, max-age=31536000, immutable")
+        .body(Body::from(bytes))
+        .expect("picture response"))
+}
+
+/// A picture made from the tracks the page `page` lists now, as the image, or nothing when it
+/// lists none with a cover.
+async fn regenerate_picture(
+    State(products): State<ProductHandles>,
+    Query(parameters): Query<HashMap<String, String>>,
+) -> Result<Response<Body>, Error> {
+    let page: page::PageToken =
+        serde_json::from_str(required(&parameters, "page")?).map_err(bad_request)?;
+    let list = rufin_core::saved::SavedList::of(&page.route, &page.options)
+        .ok_or_else(|| bad_request("This list has no filter to save"))?;
+    playlists::made_picture(
+        completion(rufin_core::playlists::regenerate_saved_artwork(
+            &products.source,
+            list,
+        ))
+        .await?,
+    )
 }

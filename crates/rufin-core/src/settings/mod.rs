@@ -717,6 +717,11 @@ impl SettingsOwner {
             .update(|stored| Ok(stored.ui.sidebar.set_pinned(pin, pinned)))
     }
 
+    pub fn save_view(&self, saved: SidebarPin) -> Result<bool, String> {
+        self.file
+            .update(|stored| Ok(stored.ui.sidebar.save_view(saved)))
+    }
+
     pub fn pin_first(&self, pin: SidebarPin) -> Result<bool, String> {
         self.file
             .update(|stored| Ok(stored.ui.sidebar.pin_first(pin)))

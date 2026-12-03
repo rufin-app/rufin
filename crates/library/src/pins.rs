@@ -40,6 +40,13 @@ pub enum SidebarPin {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         channel: Option<String>,
     },
+    /// A list as it was filtered, saved under a name: `page` is core's description of the
+    /// list, which opens in whichever library is selected.
+    View {
+        id: String,
+        name: String,
+        page: String,
+    },
 }
 
 fn is_false(value: &bool) -> bool {
@@ -288,8 +295,9 @@ impl Catalog {
                 SidebarPin::PlaylistFolder { folder_id, .. } => {
                     (Kind::PlaylistFolder, None, folder_id)
                 }
-                // Stations are no rows of the Catalog; `pinned_stations` reads them.
-                SidebarPin::Station { .. } => return None,
+                // Stations are no rows of the Catalog; `pinned_stations` reads them. A saved
+                // list is core's.
+                SidebarPin::Station { .. } | SidebarPin::View { .. } => return None,
             };
             Some((kind, slot(source)?, object.as_str()))
         });

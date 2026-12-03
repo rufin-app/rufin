@@ -1,0 +1,303 @@
+/* A list's filters: the toolbar button that is lit while any is on, its popover of GTK's
+   rows, and the chips of the ones that are on. */
+#filter-button.on {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+}
+
+#filter-popover {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  padding: 10px 10px 0;
+  width: min(340px, calc(100vw - 16px));
+  max-height: calc(100dvh - 16px);
+  overflow: auto;
+  background: var(--popover, var(--sidebar));
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: 0 8px 30px #0004;
+}
+#filter-popover .pref-group {
+  margin-bottom: 10px;
+}
+#filter-popover .pref-unit input {
+  width: 64px;
+  text-align: center;
+}
+#filter-genre,
+#filter-rating {
+  max-width: 55%;
+  background: none;
+  justify-content: flex-end;
+}
+#filter-rating {
+  max-width: none;
+}
+#filter-rating .filter-stars {
+  color: var(--accent);
+}
+#filter-genre > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#filter-genre:hover,
+#filter-rating:hover {
+  background: color-mix(in srgb, currentColor 8%, transparent);
+}
+
+#filter-genre-menu,
+#filter-chip-menu {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  width: min(280px, calc(100vw - 16px));
+  padding: 8px;
+  background: var(--popover, var(--sidebar));
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: 0 8px 30px #0004;
+}
+#filter-chip-menu {
+  width: auto;
+  min-width: 200px;
+}
+#filter-genre-search {
+  width: 100%;
+}
+#filter-genre-options {
+  max-height: min(360px, 50dvh);
+  margin-top: 6px;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.filter-genre-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 36px;
+  padding: 6px 10px;
+  border-radius: 7px;
+  font-size: 13px;
+  cursor: pointer;
+}
+.filter-genre-option:hover {
+  background: var(--hover);
+}
+.filter-genre-option input {
+  accent-color: var(--blue);
+}
+
+/* A chip's own picker: the years with a button a decade, or a filter's choices. */
+.filter-years {
+  display: grid;
+  gap: 8px;
+  width: 248px;
+}
+.filter-year-range {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.filter-year-range input {
+  flex: 1;
+  width: 0;
+  text-align: center;
+}
+.filter-decades {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+.filter-decade {
+  height: 30px;
+  padding: 0;
+  font-size: 12px;
+}
+.filter-choice {
+  width: 100%;
+  height: 36px;
+  padding: 8px 10px;
+  background: none;
+  justify-content: space-between;
+  text-align: left;
+  font-size: 13px;
+}
+.filter-choice:hover {
+  background: var(--hover);
+}
+
+/* The chips wrap under the toolbar, with Reset at the row's end. Their row opens and closes
+   over them, so the list below slides rather than jumps. */
+#filter-chips {
+  display: grid;
+  grid-template-rows: 0fr;
+  flex-shrink: 0;
+  transition: grid-template-rows 180ms cubic-bezier(0.2, 0, 0, 1);
+}
+#filter-chips.open {
+  grid-template-rows: 1fr;
+}
+#filter-chip-list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-height: 0;
+  padding: 0 20px;
+  overflow: hidden;
+  opacity: 0;
+  transition: opacity 180ms ease-out, padding-bottom 180ms cubic-bezier(0.2, 0, 0, 1);
+}
+#filter-chips.open #filter-chip-list {
+  padding-bottom: 14px;
+  opacity: 1;
+}
+#app[data-narrow] #filter-chip-list {
+  padding-inline: 10px;
+  gap: 5px;
+}
+.filter-chip {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  height: 30px;
+  border-radius: 999px;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  font-size: 13px;
+  font-weight: 600;
+  transition: opacity 110ms ease-in, scale 110ms ease-in;
+}
+.filter-chip.arriving {
+  animation: filter-chip-arrive 200ms cubic-bezier(0.2, 0, 0, 1);
+}
+.filter-chip.leaving {
+  opacity: 0;
+  scale: 0.9;
+}
+@keyframes filter-chip-arrive {
+  from {
+    opacity: 0;
+    scale: 0.9;
+  }
+}
+.filter-chip-label {
+  min-width: 0;
+  height: 30px;
+  padding: 0 2px 0 12px;
+  border-radius: 999px 0 0 999px;
+  background: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+span.filter-chip-label {
+  line-height: 30px;
+}
+.filter-chip .icon-button {
+  width: 28px;
+  height: 30px;
+  padding: 0;
+  border-radius: 0 999px 999px 0;
+}
+.filter-chip .icon-button .icon {
+  width: 12px;
+  height: 12px;
+}
+.filter-chip button:hover {
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}
+.filter-reset {
+  height: 30px;
+  margin-left: auto;
+  padding: 0 11px;
+  font-size: 13px;
+}
+
+/* The rows of a read a filter changed arrive in place of the ones before. */
+#content.filtered {
+  animation: filter-rows-arrive 220ms cubic-bezier(0.2, 0, 0, 1);
+}
+@keyframes filter-rows-arrive {
+  from {
+    opacity: 0;
+    translate: 0 6px;
+  }
+}
+.reduce-motion :is(#filter-chips, #filter-chip-list, .filter-chip) {
+  transition: none;
+}
+.reduce-motion :is(.filter-chip.arriving, #content.filtered) {
+  animation: none;
+}
+
+/* A rating: small stars after how it is compared in its chip, and the menu's stars to pick it
+   under its row in the popover and in the chip's picker. */
+.filter-rating-label,
+.filter-stars {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.filter-stars {
+  gap: 2px;
+}
+.filter-stars .icon {
+  width: 13px;
+  height: 13px;
+}
+.filter-rating-fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.filter-rating-fields .menu-rating {
+  padding: 0;
+}
+.filter-rating-fields .menu-rating button {
+  width: 22px;
+  height: 28px;
+}
+.filter-rating-picker {
+  display: grid;
+  gap: 8px;
+}
+
+/* Add to Saved keeps the list among the pins, from the popover's foot; its dialog is the
+   smart playlist editor's, with the picture beside the name. */
+#filter-save {
+  width: 100%;
+  margin-bottom: 10px;
+}
+/* The order's two directions, side by side as the equalizer's two modes. */
+.filter-order {
+  margin: 0;
+  flex: none;
+}
+.filter-order label {
+  padding: 6px 10px;
+}
+.filter-order .icon {
+  width: 16px;
+  height: 16px;
+}
+#saved-dialog {
+  width: min(620px, calc(100vw - 32px));
+  max-width: none;
+  padding: 0;
+  overflow: hidden;
+}
+#saved-dialog .smart-cover {
+  flex: 0 1 220px;
+  min-width: 160px;
+}
+#saved-dialog .smart-main {
+  flex-basis: 260px;
+}
+#saved-name {
+  font-size: 16px;
+}

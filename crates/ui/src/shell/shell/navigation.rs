@@ -48,6 +48,8 @@ const PRIMARY_MENU_CLASS: &str = "rufin-primary-menu";
 pub(crate) struct NavigationState {
     pub(crate) routes: RefCell<RouteStack>,
     pub(crate) favorite_category: Cell<CollectionCategory>,
+    /// The filters a saved pin opens its route with, until the route has opened with them.
+    pub(crate) route_filters: RefCell<Option<(Route, rufin_core::filters::ListFilters)>>,
     pin_generation: Cell<u64>,
     pin_identity: RefCell<Option<Vec<SidebarPin>>>,
     pin_items: RefCell<Vec<SidebarPinItem>>,
@@ -63,6 +65,7 @@ impl NavigationState {
         Self {
             routes: RefCell::new(RouteStack::new(initial_route)),
             favorite_category: Cell::new(CollectionCategory::Tracks),
+            route_filters: RefCell::new(None),
             pin_generation: Cell::new(0),
             pin_identity: RefCell::new(None),
             pin_items: RefCell::new(Vec::new()),
@@ -326,8 +329,34 @@ impl Shell {
         self.update_layout();
     }
 
+    /// Keeps a saved filter among the pins and shows it: its picture may be all that changed.
+    pub(crate) fn save_sidebar_view(self: &Rc<Self>, saved: SidebarPin) {
+        self.settings
+            .update_app_settings("Saved filter", |settings| settings.sidebar.save_view(saved));
+        self.navigation.pin_identity.replace(None);
+        request_sidebar_pins(self);
+    }
+
+    /// Opens a saved filter's list with its filters on.
+    pub(crate) fn open_saved(self: &Rc<Self>, list: &rufin_core::saved::SavedList) {
+        if list.route == Route::Favorites {
+            self.navigation.favorite_category.set(list.category);
+        }
+        self.navigation
+            .route_filters
+            .replace(Some((list.route.clone(), list.filters.clone())));
+        if self.navigation.routes.borrow().current() == &list.route {
+            self.replace_current_route_when_ready();
+        } else {
+            self.navigate(list.route.clone());
+        }
+    }
+
     pub(crate) fn set_sidebar_pin(self: &Rc<Self>, pin: SidebarPin, pinned: bool) {
         let station = matches!(pin, SidebarPin::Station { .. });
+        if !pinned {
+            self.products.source.forget_saved(&pin);
+        }
         if self
             .settings
             .update_app_settings("Pins setting", |settings| {
@@ -712,13 +741,14 @@ impl SidebarPinItem {
     fn row(&self) -> Option<&library::Row> {
         match &self.shown {
             Pinned::Row(row) => Some(row),
-            Pinned::Station(_) => None,
+            Pinned::Station(_) | Pinned::View(_) => None,
         }
     }
     fn name(&self) -> &str {
         match &self.shown {
             Pinned::Row(row) => pinned_collection(row).name,
             Pinned::Station(station) => &station.name,
+            Pinned::View(view) => &view.name,
         }
     }
     fn title(&self) -> String {
@@ -737,11 +767,12 @@ impl SidebarPinItem {
             (shown.duration_millis.max(0) / 1000).min(u32::MAX as i64) as u32,
         ))
     }
-    /// A station's genres on one line.
+    /// A station's genres on one line, or the list and filters of a saved filter.
     fn genres(&self) -> String {
         match &self.shown {
             Pinned::Row(_) => String::new(),
             Pinned::Station(station) => station.genres.join(", "),
+            Pinned::View(view) => view.summary.clone(),
         }
     }
     /// The page a collection opens; a station has none.
@@ -763,6 +794,7 @@ impl SidebarPinItem {
                     station.channel.as_deref().unwrap_or_default()
                 )
             }
+            Pinned::View(view) => format!("sidebar-pin-view:{}", view.id),
         }
     }
     /// Opens a collection's page; a station has none, so it plays.
@@ -776,6 +808,7 @@ impl SidebarPinItem {
             Pinned::Station(station) => {
                 crate::library::play_station(shell, station.key, None, station.channel.clone());
             }
+            Pinned::View(view) => shell.open_saved(&view.list),
         }
     }
     /// What the pin plays, as core decides for its row.
@@ -795,6 +828,7 @@ impl SidebarPinItem {
                 .map(ArtworkBinding::opaque)
                 .into_iter()
                 .collect(),
+            Pinned::View(_) => Vec::new(),
         }
     }
     /// The pin's picture: a collection's cover or mosaic, a station's logo.
@@ -818,6 +852,33 @@ impl SidebarPinItem {
                 cover.set_valign(gtk::Align::Center);
                 cover
             }
+            // The picture saved with it, which is a file of Rufin's and no artwork of the
+            // library's; without one, the filter's icon.
+            Pinned::View(view) => {
+                let picture = view
+                    .picture
+                    .and_then(|_| shell.products.source.saved_picture(&view.id))
+                    .and_then(|bytes| {
+                        gtk::gdk::Texture::from_bytes(&glib::Bytes::from_owned(bytes)).ok()
+                    });
+                let cover: gtk::Widget = match picture {
+                    Some(texture) => {
+                        let picture = gtk::Image::from_paintable(Some(&texture));
+                        picture.set_pixel_size(size);
+                        picture.set_overflow(gtk::Overflow::Hidden);
+                        picture.upcast()
+                    }
+                    None => {
+                        let icon = gtk::Image::from_icon_name("rufin-filter-symbolic");
+                        icon.set_pixel_size(size / 2);
+                        icon.upcast()
+                    }
+                };
+                cover.add_css_class("sidebar-pin-view-cover");
+                cover.set_size_request(size, size);
+                cover.set_valign(gtk::Align::Center);
+                cover
+            }
         }
     }
     fn present_context_menu(
@@ -831,6 +892,16 @@ impl SidebarPinItem {
                 target,
                 shell,
                 self.pin.clone(),
+                position,
+            );
+            return;
+        }
+        if let Pinned::View(view) = &self.shown {
+            crate::menus::media_menus::present_saved_pin_menu(
+                target,
+                shell,
+                self.pin.clone(),
+                view,
                 position,
             );
             return;
@@ -1305,7 +1376,13 @@ fn sidebar_pin_row(shell: &Rc<Shell>, pin: SidebarPinItem) -> gtk::Overlay {
         }
         None => Some(pin.genres())
             .filter(|genres| !genres.is_empty())
-            .map(|genres| sidebar_pin_genres(&genres)),
+            .map(|genres| {
+                let icon = match &pin.shown {
+                    Pinned::View(_) => "rufin-filter-symbolic",
+                    _ => "rufin-tag-outline-symbolic",
+                };
+                sidebar_pin_genres(icon, &genres)
+            }),
     };
     let source_label = {
         let configured = shell.source.configured.borrow();
@@ -1494,8 +1571,15 @@ fn install_sidebar_pin_drag(
 }
 
 fn sidebar_pin_drag_variant(pin: &SidebarPin) -> glib::Variant {
+    // A saved list goes as its id, with its name and its list where a station has its
+    // source and channel.
+    let name = match pin {
+        SidebarPin::View { name, .. } => Some(sources::SourceId::new(name.clone())),
+        _ => None,
+    };
     let channel = match pin {
         SidebarPin::Station { channel, .. } => channel.clone(),
+        SidebarPin::View { page, .. } => Some(page.clone()),
         _ => None,
     };
     let (kind, source_id, object_id, album_artist) = match pin {
@@ -1523,6 +1607,7 @@ fn sidebar_pin_drag_variant(pin: &SidebarPin) -> glib::Variant {
             station_id,
             ..
         } => (6, source_id.as_ref(), station_id, false),
+        SidebarPin::View { id, .. } => (7, name.as_ref(), id, false),
     };
     (
         kind,
@@ -1568,6 +1653,11 @@ fn sidebar_pin_from_drag_value(value: &glib::Value) -> Option<SidebarPin> {
             source_id,
             station_id: object_id,
             channel,
+        }),
+        7 => Some(SidebarPin::View {
+            id: object_id,
+            name: source_id?.to_string(),
+            page: channel?,
         }),
         _ => None,
     }
@@ -1909,10 +1999,10 @@ fn sidebar_pin_metadata_text(icon_name: &str, text: &str, class: &str) -> gtk::B
 }
 
 /// A pinned station's genres, where a collection shows its tracks and length.
-fn sidebar_pin_genres(genres: &str) -> gtk::Box {
+fn sidebar_pin_genres(icon: &str, genres: &str) -> gtk::Box {
     let metadata = sidebar_pin_metadata_line();
     metadata.append(&sidebar_pin_metadata_text(
-        "rufin-tag-outline-symbolic",
+        icon,
         genres,
         "sidebar-pin-genres",
     ));

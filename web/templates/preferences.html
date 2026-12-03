@@ -25,7 +25,7 @@
         <h4>{{ localization::tr("Accessibility") }}</h4>
         <div class="pref-group">
           {% call m::switch("/reduce_motion", localization::tr("Reduce motion"), "") %}{% endcall %}
-          <div class="pref-row"><span class="pref-label"><span>{{ localization::tr("Content size") }}</span><small id="page-size-note"></small></span><div class="segmented" role="radiogroup" aria-label="{{ localization::tr("Content size") }}">{% for (value, title) in [("Compact", "Compact"), ("Default", "Default"), ("Comfortable", "Comfortable"), ("ExtraLarge", "Large")] %}<label><input type="radio" name="page-size" value='"{{ value }}"' />{{ localization::tr(title) }}</label>{% endfor %}</div></div>
+          <label class="pref-row"><span class="pref-label"><span>{{ localization::tr("Content size") }}</span><small id="page-size-note"></small></span><select id="page-size" name="page-size"><option value="" hidden></option>{% for (value, title) in [("Compact", "Compact"), ("Default", "Default"), ("Comfortable", "Comfortable"), ("ExtraLarge", "Large")] %}<option value='"{{ value }}"'>{{ localization::tr(title) }}</option>{% endfor %}</select></label>
         </div>
         <h4>{{ localization::tr("App settings") }}</h4>
         <div class="pref-group">
@@ -72,7 +72,7 @@
         <div data-tabs="customization-tab" data-tab="home" hidden>
           <h4>{{ localization::tr("Display") }}</h4>
           <div class="pref-group">
-            <div class="pref-row"><span class="pref-label"><span>{{ localization::tr("Size") }}</span></span><div class="segmented" role="radiogroup" aria-label="{{ localization::tr("Size") }}">{% for (value, title) in [("Compact", "Compact"), ("Default", "Default"), ("Comfortable", "Comfortable"), ("ExtraLarge", "Large")] %}<label><input type="radio" name="/home/size" value='"{{ value }}"' data-setting="/home/size" />{{ localization::tr(title) }}</label>{% endfor %}</div></div>
+            <label class="pref-row"><span class="pref-label"><span>{{ localization::tr("Size") }}</span></span><select data-setting="/home/size">{% for (value, title) in [("Compact", "Compact"), ("Default", "Default"), ("Comfortable", "Comfortable"), ("ExtraLarge", "Large")] %}<option value='"{{ value }}"'>{{ localization::tr(title) }}</option>{% endfor %}</select></label>
             <div class="pref-row"><span class="pref-label"><span>{{ localization::tr("Spacing") }}</span></span><div class="segmented" role="radiogroup" aria-label="{{ localization::tr("Spacing") }}">{% for (value, title) in [("Compact", "Small"), ("Default", "Default"), ("Large", "Wide")] %}<label><input type="radio" name="/home/spacing" value='"{{ value }}"' data-setting="/home/spacing" />{{ localization::tr(title) }}</label>{% endfor %}</div></div>
           </div>
           <div class="pref-group-header"><h4>{{ localization::tr("Blocks") }}</h4>{% call m::reset_section("home_blocks") %}{% endcall %}</div>

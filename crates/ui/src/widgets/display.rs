@@ -8,7 +8,7 @@ use std::{
 #[derive(Clone)]
 pub struct DisplayEditor {
     pub group: adw::PreferencesGroup,
-    size: adw::ToggleGroup,
+    size: adw::ComboRow,
     spacing: adw::ToggleGroup,
     spacing_row: adw::ActionRow,
     switches: [adw::SwitchRow; 5],
@@ -22,7 +22,7 @@ impl DisplayEditor {
         let builder = crate::ui_resource::builder(resource);
         crate::objects!(builder, resource, {
             display_group: adw::PreferencesGroup,
-            size: adw::ToggleGroup,
+            size: adw::ComboRow,
             spacing: adw::ToggleGroup,
             spacing_row: adw::ActionRow,
             show_header: adw::SwitchRow,
@@ -48,22 +48,36 @@ impl DisplayEditor {
         };
         editor.sync(value);
         let changed = Rc::new(changed);
-        for (index, toggle) in [&editor.size, &editor.spacing].into_iter().enumerate() {
+        {
             let value = editor.value.clone();
             let syncing = editor.syncing.clone();
             let changed = changed.clone();
-            toggle.connect_active_notify(move |toggle| {
+            editor.size.connect_selected_notify(move |size| {
                 if syncing.get() {
                     return;
                 }
-                let active = toggle.active() as usize;
                 let mut settings = value.borrow().clone();
-                if index == 0 {
-                    settings.size = DisplaySize::ALL.get(active).copied().unwrap_or_default();
-                } else {
-                    settings.grid_spacing =
-                        DisplaySpacing::ALL.get(active).copied().unwrap_or_default();
+                settings.size = DisplaySize::ALL
+                    .get(size.selected() as usize)
+                    .copied()
+                    .unwrap_or_default();
+                value.replace(settings.clone());
+                changed(&settings);
+            });
+        }
+        {
+            let value = editor.value.clone();
+            let syncing = editor.syncing.clone();
+            let changed = changed.clone();
+            editor.spacing.connect_active_notify(move |spacing| {
+                if syncing.get() {
+                    return;
                 }
+                let mut settings = value.borrow().clone();
+                settings.grid_spacing = DisplaySpacing::ALL
+                    .get(spacing.active() as usize)
+                    .copied()
+                    .unwrap_or_default();
                 value.replace(settings.clone());
                 changed(&settings);
             });
@@ -105,7 +119,7 @@ impl DisplayEditor {
 
     pub fn sync(&self, settings: &DisplaySettings) {
         self.syncing.set(true);
-        self.size.set_active(size_index(settings.size));
+        self.size.set_selected(size_index(settings.size));
         self.spacing.set_active(
             DisplaySpacing::ALL
                 .iter()

@@ -718,7 +718,7 @@ mod tests {
                         folder: None,
                         filter: ("").to_string(),
                         descending: false,
-                        favorites_only: false,
+                        filters: Default::default(),
                         activity: false
                     }
                 )

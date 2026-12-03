@@ -21,6 +21,7 @@
     {% include "preferences.html" %}
     {% include "metadata.html" %}
     {% include "smart_playlist.html" %}
+    {% include "saved.html" %}
     {% include "stations.html" %}
     <dialog id="login-dialog" aria-labelledby="login-title" {% if !page.connected %}open{% endif %}>
       <div class="login-heading">
@@ -231,15 +232,8 @@
           <select id="sort" name="sort" aria-label="{{ localization::tr("Sort by") }}">
             {% for (name, title, selected) in page.sorts %}<option value="{{ name }}" {% if selected %}selected{% endif %}>{{ title }}</option>{% endfor %}
           </select>
-          <button
-            class="icon-button"
-            type="submit" name="reverse" value="true" id="descending"
-            title="{{ localization::tr("Change sort order") }}"
-            aria-label="{{ localization::tr("Change sort order") }}"
-            aria-pressed="{{ page.descending }}"
-            {% if page.sort == "definition" %}hidden{% endif %}
-          >
-            {% call m::icon("rufin-sort-name-symbolic") %}{% endcall %}
+          <button class="icon-button" type="button" id="filter-button" title="{{ localization::tr("Filter") }}" aria-label="{{ localization::tr("Filter") }}" aria-haspopup="dialog" aria-expanded="false">
+            {% call m::icon("rufin-filter-symbolic") %}{% endcall %}
           </button>
           <span id="playlist-order" class="toolbar-note" hidden>{{ localization::tr("Playlist order") }}</span>
           <button type="button" class="primary" id="play-collection" {% if !page.play %}hidden{% endif %}>
@@ -250,6 +244,64 @@
           <button type="button" id="new-smart-playlist" hidden>
             {% call m::icon("rufin-list-add-symbolic") %}{% endcall %}{{ localization::tr("New Smart Playlist") }}</button>
         </form>
+        <!-- The filters that are on, each a chip that opens or removes it. -->
+        <div id="filter-chips" role="group" aria-label="{{ localization::tr("Active filters") }}"><div id="filter-chip-list"></div></div>
+        <div id="filter-popover" popover="auto" role="dialog" aria-label="{{ localization::tr("Filter") }}">
+          <div class="pref-group" id="filter-order">
+            <div class="pref-row">
+              <span class="pref-label"><span>{{ localization::tr("Sort order") }}</span></span>
+              <div id="filter-descending" class="segmented filter-order" role="radiogroup" aria-label="{{ localization::tr("Sort order") }}"><label title="{{ localization::tr("Ascending") }}"><input type="radio" name="filter-descending" value="false" aria-label="{{ localization::tr("Ascending") }}" {% if !page.descending %}checked{% endif %} />{% call m::icon("rufin-sort-name-symbolic") %}{% endcall %}</label><label title="{{ localization::tr("Descending") }}"><input type="radio" name="filter-descending" value="true" aria-label="{{ localization::tr("Descending") }}" {% if page.descending %}checked{% endif %} />{% call m::icon("rufin-sort-name-descending-symbolic") %}{% endcall %}</label></div>
+            </div>
+          </div>
+          <div class="pref-group" id="filter-switches">
+            <label class="pref-row" data-filter="Favorites">
+              <span class="pref-label"><span>{{ localization::tr("Favorites") }}</span></span>
+              <input id="filter-favorites" type="checkbox" role="switch" />
+            </label>
+            <label class="pref-row" data-filter="Downloaded">
+              <span class="pref-label"><span>{{ localization::tr("Downloaded") }}</span></span>
+              <input id="filter-downloaded" type="checkbox" role="switch" />
+            </label>
+          </div>
+          <div class="pref-group" id="filter-values">
+            <div class="pref-row" data-filter="Genre">
+              <span class="pref-label"><span id="filter-genre-label">{{ localization::tr("Genre") }}</span></span>
+              <button id="filter-genre" type="button" aria-haspopup="dialog" aria-expanded="false" aria-labelledby="filter-genre-label filter-genre"><span>{{ localization::tr("Any") }}</span></button>
+            </div>
+            <div class="pref-row" data-filter="Year">
+              <span class="pref-label"><span>{{ localization::tr("Year") }}</span></span>
+              <span class="pref-unit">
+                <input id="filter-year-from" type="text" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="{{ localization::tr("Any") }}" aria-label="{{ localization::tr("Minimum year") }}" />–<input id="filter-year-to" type="text" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="{{ localization::tr("Any") }}" aria-label="{{ localization::tr("Maximum year") }}" />
+              </span>
+            </div>
+            <div class="pref-row" data-filter="Rating">
+              <span class="pref-label"><span>{{ localization::tr("Rating") }}</span></span>
+              <button id="filter-rating" type="button" aria-haspopup="dialog"><span>{{ localization::tr("Any") }}</span></button>
+            </div>
+            <label class="pref-row" data-filter="Added">
+              <span class="pref-label"><span>{{ localization::tr("Added") }}</span></span>
+              <select id="filter-added">
+                <option value="">{{ rufin_core::filters::added_title(None) }}</option>
+                {% for days in rufin_core::filters::ADDED_DAYS %}<option value="{{ days }}">{{ rufin_core::filters::added_title(Some(*days)) }}</option>{% endfor %}
+              </select>
+            </label>
+            <label class="pref-row" data-filter="Fidelity">
+              <span class="pref-label"><span>{{ localization::tr("Quality") }}</span></span>
+              <select id="filter-fidelity">
+                <option value="">{{ rufin_core::filters::fidelity_title(None) }}</option>
+                <option value="Lossless">{{ rufin_core::filters::fidelity_title(Some(library::Fidelity::Lossless)) }}</option>
+                <option value="HiRes">{{ rufin_core::filters::fidelity_title(Some(library::Fidelity::HiRes)) }}</option>
+              </select>
+            </label>
+          </div>
+          <button type="button" id="filter-save" hidden>{% call m::icon("rufin-bookmark-symbolic") %}{% endcall %}{{ localization::tr("Add to Saved") }}</button>
+        </div>
+        <div id="filter-genre-menu" popover="auto" role="dialog" aria-label="{{ localization::tr("Genres") }}">
+          <input id="filter-genre-search" type="search" aria-label="{{ localization::tr("Search genres") }}" placeholder="{{ localization::tr("Search...") }}" />
+          <div id="filter-genre-options" role="group" aria-label="{{ localization::tr("Genres") }}"></div>
+        </div>
+        <!-- One filter's own picker, which its chip opens. -->
+        <div id="filter-chip-menu" popover="auto" role="dialog"></div>
         <div id="source-progress" role="status" hidden>
           <span id="source-progress-label"></span>
         </div>

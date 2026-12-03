@@ -97,6 +97,7 @@ impl OrderInner {
         let read = match &self.read {
             Read::Members(read) => {
                 read.filter.len()
+                    + texts(&read.filters.genres)
                     + match &read.collection {
                         Collection::Objects { ids, .. } => texts(ids),
                         Collection::Tracks { keys, .. } => keys.len() * 8,
@@ -105,6 +106,7 @@ impl OrderInner {
             }
             Read::List(read) | Read::AlbumTracks(read) => {
                 read.filter.len()
+                    + texts(&read.filters.genres)
                     + match &read.kind {
                         ListKind::ArtistAlbums {
                             filters: Some(filters),
