@@ -2,17 +2,23 @@
 :root {
   --radius: 8px;
   --dim-opacity: 70%;
-  /* The panes are lighter than the frame around them: white on a grey frame in light themes,
-     the sidebar's lighter tone on the view's in dark ones. */
-  --shell-base-bg-color: color-mix(in srgb, var(--view-fg-color) 5%, var(--view-bg-color));
-  --shell-panel-bg-color: var(--view-bg-color);
+  /* The shell's surfaces, which a theme may set: the frame (bars and gaps), the panes, and each
+     pane on its own. By default the panes are lighter than the frame: white on a grey frame in
+     light themes, the sidebar's lighter tone on the view's in dark ones.
+     --shell-panel-bg-color is the surface a widget sits on, which each pane sets for its own. */
+  --shell-frame-bg-color: color-mix(in srgb, var(--view-fg-color) 5%, var(--view-bg-color));
+  --shell-panes-bg-color: var(--view-bg-color);
+  --shell-sidebar-bg-color: var(--shell-panes-bg-color);
+  --shell-content-bg-color: var(--shell-panes-bg-color);
+  --shell-right-sidebar-bg-color: var(--shell-panes-bg-color);
+  --shell-panel-bg-color: var(--shell-panes-bg-color);
   --shell-separator-color: color-mix(in srgb, var(--window-fg-color) 10%, transparent);
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --shell-base-bg-color: var(--view-bg-color);
-    --shell-panel-bg-color: var(--sidebar-bg-color);
+    --shell-frame-bg-color: var(--view-bg-color);
+    --shell-panes-bg-color: var(--sidebar-bg-color);
   }
 }
 
@@ -353,7 +359,7 @@ button.release-note-update:hover {
 }
 
 .app-root {
-  background: var(--shell-base-bg-color);
+  background: var(--shell-frame-bg-color);
   color: var(--window-fg-color);
 }
 
@@ -369,6 +375,19 @@ button.preference-selection-button,
 
 .preference-selection-button label {
   font-size: 9.75pt;
+}
+
+.wide-sidebar-slot,
+.compact-rail-slot {
+  --shell-panel-bg-color: var(--shell-sidebar-bg-color);
+}
+
+.main-area {
+  --shell-panel-bg-color: var(--shell-content-bg-color);
+}
+
+.right-panel {
+  --shell-panel-bg-color: var(--shell-right-sidebar-bg-color);
 }
 
 .wide-sidebar-slot,
@@ -642,7 +661,7 @@ headerbar.shared-topbar {
   margin-right: 0;
   padding-left: 0;
   padding-right: 0;
-  background: var(--shell-base-bg-color);
+  background: var(--shell-frame-bg-color);
   color: var(--window-fg-color);
   border-bottom: none;
   box-shadow: none;
@@ -3304,7 +3323,7 @@ listview.queue-list row {
 /* The live strip a Settings dialog keeps above the page that configures it. */
 .settings-stage {
   border-radius: 12px;
-  background-color: var(--shell-base-bg-color, var(--view-bg-color));
+  background-color: var(--shell-frame-bg-color);
 }
 
 offset-ruler:focus-visible {
@@ -3385,7 +3404,7 @@ entry.lyrics-offset-value.flat:focus-within {
 
 .bottom-player {
   padding: 2px 8px;
-  background: var(--shell-base-bg-color);
+  background: var(--shell-frame-bg-color);
   color: var(--window-fg-color);
   border-top: none;
 }
@@ -3861,6 +3880,7 @@ preferencespage.backup-settings row:not(.entry):not(.spin) > box.header {
 .theme-accent { font-size: 0.85em; }
 .theme-accent > button { min-width: 0; min-height: 26px; padding: 2px 4px; }
 .theme-edit { min-width: 20px; min-height: 26px; padding: 2px; }
+.theme-panes > button { min-width: 20px; min-height: 26px; padding: 2px; }
 .theme-swatch { min-width: 10px; min-height: 10px; border-radius: 50%; }
 
 /* A drop belongs to the whole item, including when a table cell receives it. */

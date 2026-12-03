@@ -1,11 +1,24 @@
 /* The GTK shell: a top bar over panes with 8px gaps, over the bottom bar. ui.js resolves the
    sidebars as GTK does and sets data-left (full, compact, hidden), data-right (visible, hidden),
    data-bar, data-narrow and data-mini; the widths come from the same settings. */
+/* The shell's surfaces, as GTK's style.css has them, which the theme's colors and its pane
+   style replace: the frame (bars and gaps), the panes, and each pane on its own. By default the
+   panes are lighter than the frame: white on a grey frame in light themes, the sidebar's
+   lighter tone on the view's in dark ones. */
+:root {
+  --shell-frame-bg-color: color-mix(in srgb, var(--text) 5%, var(--bg));
+  --shell-panes-bg-color: var(--bg);
+  --shell-sidebar-bg-color: var(--shell-panes-bg-color);
+  --shell-content-bg-color: var(--shell-panes-bg-color);
+  --shell-right-sidebar-bg-color: var(--shell-panes-bg-color);
+}
+:root[data-theme="dark"] {
+  --shell-frame-bg-color: var(--bg);
+  --shell-panes-bg-color: var(--sidebar);
+}
 #app {
-  /* The panes are lighter than the frame around them, as on GTK: white on a grey frame in
-     light themes, the sidebar's lighter tone on the view's in dark ones. */
-  --frame: color-mix(in srgb, var(--text) 5%, var(--bg));
-  --pane: var(--bg);
+  /* The surface a pane's contents sit on, which each pane sets for its own. */
+  --pane: var(--shell-panes-bg-color);
   --pane-header-top: 12px;
   --left-w: 230px;
   --right-w: 300px;
@@ -21,11 +34,16 @@
   padding: 0 8px;
   height: 100dvh;
   overflow: hidden;
-  background: var(--frame);
+  background: var(--shell-frame-bg-color);
 }
-:root[data-theme="dark"] #app {
-  --frame: var(--bg);
-  --pane: var(--sidebar);
+#navigation {
+  --pane: var(--shell-sidebar-bg-color);
+}
+main {
+  --pane: var(--shell-content-bg-color);
+}
+#right-panel {
+  --pane: var(--shell-right-sidebar-bg-color);
 }
 #app[data-left="hidden"] {
   grid-template-columns: minmax(0, 1fr) var(--right-w);

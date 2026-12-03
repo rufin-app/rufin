@@ -100,7 +100,7 @@ function show(preferences) {
     link.hidden = !entry.visible;
     nav.append(link);
   }
-  if (preferences.themes) renderThemes(preferences.themes, preferences.theme_preview, preferences.theme_errors);
+  if (preferences.themes) renderThemes(preferences.themes, preferences.theme_preview, preferences.theme_errors, preferences.pane_styles);
   $("volume").dataset.step = values["/volume_step"];
   $("private-mode").lastElementChild.textContent = tr(values["/private_mode"] ? "Turn off private mode" : "Turn on private mode");
   setLayoutSettings({
@@ -215,7 +215,7 @@ function themePreview(shapes, schemes) {
 }
 
 // Every theme picker shows them: the Theme page's and the first run's.
-function renderThemes(themes, shapes, errors) {
+function renderThemes(themes, shapes, errors, paneStyles) {
   const current = JSON.stringify(values["/theme_preference"]);
   for (const grid of document.querySelectorAll(".theme-grid")) grid.replaceChildren(
     ...themes.map((theme) => {
@@ -230,6 +230,14 @@ function renderThemes(themes, shapes, errors) {
       select.addEventListener("click", () => save({ operation: "theme", theme: theme.preference }));
       const footer = el("div", "theme-footer");
       footer.append(el("span", "theme-name", theme.name));
+      const panes = el("button", "theme-panes icon-button");
+      panes.type = "button";
+      panes.title = tr("Raised panes");
+      panes.setAttribute("aria-label", tr("Raised panes"));
+      panes.setAttribute("aria-haspopup", "menu");
+      panes.append(icon("rufin-sliders-2-symbolic"));
+      panes.addEventListener("click", () => panesMenu(theme, paneStyles, panes));
+      footer.append(panes);
       if (theme.accents.length) {
         const chosen = theme.accents.find((accent) => accent.name === theme.accent) || theme.accents[0];
         const button = el("button", "theme-accent");
@@ -275,6 +283,31 @@ function accentMenu(theme, anchor) {
       });
       return item;
     }),
+  );
+  openPopup(menu, anchor, "end");
+}
+
+// A tile's pane styles, which leave the theme as chosen, as GTK's tile menu does; System's
+// sets Light's and Dark's, which it follows.
+function panesMenu(theme, styles, anchor) {
+  const menu = $("theme-panes-menu");
+  anchor.closest("dialog").append(menu);
+  menu.replaceChildren(
+    ...theme.panes.flatMap((target) => [
+      el("div", "menu-heading", target.title || tr("Raised panes")),
+      ...styles.map((choice) => {
+        const item = el("button", "menu-item", choice.title);
+        item.type = "button";
+        item.role = "menuitemradio";
+        item.setAttribute("aria-checked", String(choice.style === target.style));
+        if (choice.style === target.style) item.append(icon("rufin-object-select-symbolic"));
+        item.addEventListener("click", () => {
+          menu.hidePopover();
+          save({ operation: "theme_panes", theme: target.theme, style: choice.style });
+        });
+        return item;
+      }),
+    ]),
   );
   openPopup(menu, anchor, "end");
 }

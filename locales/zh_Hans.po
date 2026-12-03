@@ -7,7 +7,7 @@ msgstr ""
 "Project-Id-Version: Rufin\n"
 "Report-Msgid-Bugs-To: https://github.com/rufin-app/rufin/issues\n"
 "POT-Creation-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"PO-Revision-Date: 2026-12-02 03:28+0000\n"
+"PO-Revision-Date: 2026-12-02 20:44+0000\n"
 "Last-Translator: Jiahao Li <42709836+TheJiahao@users.noreply.github.com>\n"
 "Language-Team: Chinese (Simplified Han script) <https://hosted.weblate.org/"
 "projects/rufin/app/zh_Hans/>\n"
@@ -178,6 +178,11 @@ msgid ""
 "Replace the selected contents with this backup? Local folder permissions may "
 "need to be selected again."
 msgstr "是否用此备份替换选中内容？可能需要重新授予本地文件夹权限。"
+
+msgid ""
+"Required. Last.fm answers only keys whose owner has a Last.fm Pro "
+"subscription."
+msgstr ""
 
 msgid ""
 "Route server media through this device instead of sharing provider URLs with "
@@ -504,6 +509,9 @@ msgstr "专辑"
 msgid "Albums"
 msgstr "专辑"
 
+msgid "Alignment"
+msgstr ""
+
 msgid "All Music"
 msgstr "全部音乐"
 
@@ -672,9 +680,6 @@ msgstr "自动 DJ 补充阈值"
 msgid "Auto DJ"
 msgstr "自动 DJ"
 
-msgid "Auto"
-msgstr "自动"
-
 msgid "AutoEQ / APO"
 msgstr "AutoEQ / APO"
 
@@ -741,12 +746,6 @@ msgstr "频段布局"
 msgid "Band"
 msgstr "频段"
 
-msgid "Bands"
-msgstr "频段"
-
-msgid "Bandwidth"
-msgstr "带宽"
-
 msgid "Bar count"
 msgstr "柱数"
 
@@ -764,6 +763,9 @@ msgstr "Bearer 令牌"
 
 msgid "Behavior"
 msgstr "行为"
+
+msgid "Below each line"
+msgstr ""
 
 msgid "Beside the cover"
 msgstr "封面旁边"
@@ -848,6 +850,11 @@ msgstr "投放网络"
 
 msgid "Casting"
 msgstr "投放"
+
+#, fuzzy
+#| msgid "Centered bars"
+msgid "Center"
+msgstr "居中条形"
 
 msgid "Centered bars"
 msgstr "居中条形"
@@ -985,10 +992,8 @@ msgstr "清除歌词缓存"
 msgid "Clear queue"
 msgstr "清空播放队列"
 
-#, fuzzy
-#| msgid "Range selection"
 msgid "Clear selection"
-msgstr "范围选择"
+msgstr "选择"
 
 msgid "Clear stream cache"
 msgstr "清除串流缓存"
@@ -1169,6 +1174,11 @@ msgstr "连接测试失败"
 msgid "Connection"
 msgstr "连接"
 
+#, fuzzy
+#| msgid "Contents"
+msgid "Content only"
+msgstr "内容"
+
 msgid "Content size"
 msgstr "内容大小"
 
@@ -1210,9 +1220,6 @@ msgstr "复制邀请"
 
 msgid "Copy link"
 msgstr "复制链接"
-
-msgid "Copy of {name}"
-msgstr "{name} 副本"
 
 msgid "Copy"
 msgstr "复制"
@@ -1731,9 +1738,6 @@ msgstr "启用无痕模式"
 msgid "Enable"
 msgstr "启用"
 
-msgid "Enabled"
-msgstr "已启用"
-
 msgid "Encoding peak"
 msgstr "编码峰值"
 
@@ -1751,6 +1755,11 @@ msgstr "结束房间"
 
 msgid "End the room?"
 msgstr "结束房间？"
+
+#, fuzzy
+#| msgid "Enabled"
+msgid "End"
+msgstr "已启用"
 
 msgid "Ends around {time}"
 msgstr "约在 {time} 结束"
@@ -2169,6 +2178,14 @@ msgstr "帮助"
 msgid "Hidden"
 msgstr "隐藏"
 
+#, fuzzy
+#| msgid "after"
+msgid "Hide after"
+msgstr "晚于"
+
+msgid "Hide controls when idle"
+msgstr ""
+
 msgid "Hide sidebar"
 msgstr "隐藏侧栏"
 
@@ -2256,6 +2273,11 @@ msgstr[0] "已导入 {count} 条播放记录。"
 
 msgid "Imports files into the library, and watches added folders for changes."
 msgstr "将文件导入媒体库，并监视文件夹变更。"
+
+#, fuzzy
+#| msgid "Remote lyrics"
+msgid "In place of the lyrics"
+msgstr "远程歌词"
 
 msgid "In playlist"
 msgstr "播放列表"
@@ -2451,6 +2473,11 @@ msgstr "浅色"
 
 msgid "Limit"
 msgstr "限制"
+
+#, fuzzy
+#| msgid "Bar spacing (px)"
+msgid "Line spacing (px)"
+msgstr "柱形间距 (px)"
 
 msgid "Linear"
 msgstr "线性"
@@ -3242,9 +3269,6 @@ msgstr "Libre.fm 授权中…"
 msgid "Optional. New images show up sooner with your own key."
 msgstr "可选。使用个人密钥获取图片更快。"
 
-msgid "Optional. Rufin has its own."
-msgstr "可选。Rufin 已内置。"
-
 msgid "Options"
 msgstr "选项"
 
@@ -3265,6 +3289,14 @@ msgstr "原始"
 
 msgid "Original: {value}"
 msgstr "原始：{value}"
+
+#, fuzzy
+#| msgid "Opacity (%)"
+msgid "Other lines opacity (%)"
+msgstr "不透明度 (%)"
+
+msgid "Other lines size (%)"
+msgstr ""
 
 msgid "Other releases"
 msgstr "其他版本"
@@ -3494,9 +3526,6 @@ msgstr "优先使用各曲目独立封面"
 msgid "Prefer server lyrics"
 msgstr "优先使用服务器歌词"
 
-msgid "Prefer translations"
-msgstr "优先使用翻译"
-
 msgid "Preferences"
 msgstr "首选项"
 
@@ -3511,9 +3540,6 @@ msgstr "保留原声道"
 
 msgid "Preserve pitch"
 msgstr "保持音高"
-
-msgid "Preset name"
-msgstr "预设名称"
 
 msgid "Preset text"
 msgstr "预设文本"
@@ -3566,9 +3592,6 @@ msgstr "配置文件 PIN 码"
 msgid "Profile up to date"
 msgstr "配置文件已最新"
 
-msgid "Pronunciation"
-msgstr "发音"
-
 msgid "Protocol"
 msgstr "协议"
 
@@ -3616,6 +3639,15 @@ msgstr "退出"
 
 msgid "Radio"
 msgstr "电台"
+
+msgid "Raised panes in Dark"
+msgstr ""
+
+msgid "Raised panes in Light"
+msgstr ""
+
+msgid "Raised panes"
+msgstr ""
 
 msgid "Random"
 msgstr "随机"
@@ -3714,7 +3746,7 @@ msgid "Release type"
 msgstr "发行类型"
 
 msgid "Release"
-msgstr "其他发行"
+msgstr "专辑版本"
 
 msgid "Released {year}"
 msgstr "{year} 年发行"
@@ -3805,6 +3837,11 @@ msgstr "从文件夹中移除"
 
 msgid "Remove from room"
 msgstr "从房间中移除"
+
+#, fuzzy
+#| msgid "Remove from Playlist"
+msgid "Remove from {playlist}"
+msgstr "从播放列表中移除"
 
 msgid "Remove group"
 msgstr "移除分组"
@@ -3905,7 +3942,9 @@ msgstr "恢复默认，并保留已保存的预设"
 msgid "Restore player layout"
 msgstr "恢复播放器布局"
 
-msgid "Restore readings, karaoke and fonts; storage stays"
+#, fuzzy
+#| msgid "Restore readings, karaoke and fonts; storage stays"
+msgid "Restore readings, karaoke, fonts and layout; storage stays"
 msgstr "恢复读音、卡拉 OK 和字体，保留数据"
 
 msgid "Restore"
@@ -4859,9 +4898,6 @@ msgstr "标题"
 msgid "Toggle Fullscreen"
 msgstr "切换全屏"
 
-msgid "Tone and channels"
-msgstr "音调与声道"
-
 msgid "Tools"
 msgstr "工具"
 
@@ -4937,6 +4973,11 @@ msgstr "翻译"
 msgid "Translation language"
 msgstr "翻译语言"
 
+#, fuzzy
+#| msgid "Translators"
+msgid "Translations"
+msgstr "译者"
+
 msgid "Translators"
 msgstr "译者"
 
@@ -5011,9 +5052,6 @@ msgstr "已取消静音"
 
 msgid "Unplayed"
 msgstr "未播放"
-
-msgid "Unsaved"
-msgstr "未保存"
 
 msgid "Untitled"
 msgstr "无标题"
@@ -5246,6 +5284,11 @@ msgstr "需要配置本地地址"
 msgid "You"
 msgstr "你"
 
+#, fuzzy
+#| msgid "Your own API key"
+msgid "Your API key"
+msgstr "你的 API 密钥"
+
 msgid "Your library is ready"
 msgstr "媒体库已就绪"
 
@@ -5257,9 +5300,6 @@ msgstr "你的音乐会继续播放"
 
 msgid "Your name"
 msgstr "你的名称"
-
-msgid "Your own API key"
-msgstr "你的 API 密钥"
 
 msgid "Your own relay"
 msgstr "自建中继"
@@ -5560,6 +5600,39 @@ msgstr "{app_name} 的自动更新选项不可用。"
 msgctxt "Windows installer"
 msgid "Welcome to Rufin Setup"
 msgstr "欢迎使用 Rufin 安装程序"
+
+#~ msgid "Auto"
+#~ msgstr "自动"
+
+#~ msgid "Bands"
+#~ msgstr "频段"
+
+#~ msgid "Bandwidth"
+#~ msgstr "带宽"
+
+#~ msgid "Copy of {name}"
+#~ msgstr "{name} 副本"
+
+#~ msgid "Enabled"
+#~ msgstr "已启用"
+
+#~ msgid "Preset name"
+#~ msgstr "预设名称"
+
+#~ msgid "Tone and channels"
+#~ msgstr "音调与声道"
+
+#~ msgid "Unsaved"
+#~ msgstr "未保存"
+
+#~ msgid "Optional. Rufin has its own."
+#~ msgstr "可选。Rufin 已内置。"
+
+#~ msgid "Prefer translations"
+#~ msgstr "优先使用翻译"
+
+#~ msgid "Pronunciation"
+#~ msgstr "发音"
 
 #~ msgid "Edit Playlist"
 #~ msgstr "编辑播放列表"

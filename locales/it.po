@@ -203,6 +203,11 @@ msgstr ""
 "cartella Local potrebbero dover essere selezionati nuovamente."
 
 msgid ""
+"Required. Last.fm answers only keys whose owner has a Last.fm Pro "
+"subscription."
+msgstr ""
+
+msgid ""
 "Route server media through this device instead of sharing provider URLs with "
 "the renderer"
 msgstr ""
@@ -591,6 +596,9 @@ msgstr "Album"
 msgid "Albums"
 msgstr "Album"
 
+msgid "Alignment"
+msgstr ""
+
 msgid "All Music"
 msgstr "Tutta la Musica"
 
@@ -783,11 +791,6 @@ msgstr "Soglia di riempimento Auto DJ"
 msgid "Auto DJ"
 msgstr "Auto DJ"
 
-#, fuzzy
-#| msgid "Auto DJ"
-msgid "Auto"
-msgstr "Auto DJ"
-
 msgid "AutoEQ / APO"
 msgstr ""
 
@@ -864,12 +867,6 @@ msgstr ""
 msgid "Band"
 msgstr ""
 
-msgid "Bands"
-msgstr ""
-
-msgid "Bandwidth"
-msgstr ""
-
 msgid "Bar count"
 msgstr ""
 
@@ -886,6 +883,9 @@ msgid "Bearer token"
 msgstr "Token Bearer"
 
 msgid "Behavior"
+msgstr ""
+
+msgid "Below each line"
 msgstr ""
 
 msgid "Beside the cover"
@@ -982,6 +982,9 @@ msgstr "Rete di casting"
 
 msgid "Casting"
 msgstr "Casting"
+
+msgid "Center"
+msgstr ""
 
 msgid "Centered bars"
 msgstr ""
@@ -1378,6 +1381,11 @@ msgstr "Connessione"
 
 #, fuzzy
 #| msgid "Contents"
+msgid "Content only"
+msgstr "Contenuti"
+
+#, fuzzy
+#| msgid "Contents"
 msgid "Content size"
 msgstr "Contenuti"
 
@@ -1425,9 +1433,6 @@ msgstr "Copia link"
 
 msgid "Copy link"
 msgstr "Copia link"
-
-msgid "Copy of {name}"
-msgstr ""
 
 msgid "Copy"
 msgstr "Copia"
@@ -2038,11 +2043,6 @@ msgstr ""
 msgid "Enable"
 msgstr ""
 
-#, fuzzy
-#| msgid "Disabled"
-msgid "Enabled"
-msgstr "Disabilitato"
-
 msgid "Encoding peak"
 msgstr ""
 
@@ -2064,6 +2064,11 @@ msgstr ""
 
 msgid "End the room?"
 msgstr ""
+
+#, fuzzy
+#| msgid "Disabled"
+msgid "End"
+msgstr "Disabilitato"
 
 msgid "Ends around {time}"
 msgstr ""
@@ -2510,6 +2515,12 @@ msgstr ""
 msgid "Hidden"
 msgstr ""
 
+msgid "Hide after"
+msgstr ""
+
+msgid "Hide controls when idle"
+msgstr ""
+
 msgid "Hide sidebar"
 msgstr ""
 
@@ -2611,6 +2622,9 @@ msgstr[0] "Cancella Playlist"
 msgstr[1] "Cancella Playlist"
 
 msgid "Imports files into the library, and watches added folders for changes."
+msgstr ""
+
+msgid "In place of the lyrics"
 msgstr ""
 
 #, fuzzy
@@ -2822,6 +2836,9 @@ msgid "Light"
 msgstr ""
 
 msgid "Limit"
+msgstr ""
+
+msgid "Line spacing (px)"
 msgstr ""
 
 msgid "Linear"
@@ -3663,9 +3680,6 @@ msgstr ""
 msgid "Optional. New images show up sooner with your own key."
 msgstr ""
 
-msgid "Optional. Rufin has its own."
-msgstr ""
-
 #, fuzzy
 #| msgid "Actions"
 msgid "Options"
@@ -3687,6 +3701,12 @@ msgid "Original"
 msgstr ""
 
 msgid "Original: {value}"
+msgstr ""
+
+msgid "Other lines opacity (%)"
+msgstr ""
+
+msgid "Other lines size (%)"
 msgstr ""
 
 msgid "Other releases"
@@ -3921,9 +3941,6 @@ msgstr ""
 msgid "Prefer server lyrics"
 msgstr ""
 
-msgid "Prefer translations"
-msgstr ""
-
 msgid "Preferences"
 msgstr ""
 
@@ -3938,11 +3955,6 @@ msgstr ""
 
 msgid "Preserve pitch"
 msgstr ""
-
-#, fuzzy
-#| msgid "Artist name"
-msgid "Preset name"
-msgstr "Nome dell'artista"
 
 #, fuzzy
 #| msgid "Comment text"
@@ -3999,9 +4011,6 @@ msgstr ""
 msgid "Profile up to date"
 msgstr ""
 
-msgid "Pronunciation"
-msgstr ""
-
 msgid "Protocol"
 msgstr ""
 
@@ -4050,6 +4059,15 @@ msgid "Quit"
 msgstr ""
 
 msgid "Radio"
+msgstr ""
+
+msgid "Raised panes in Dark"
+msgstr ""
+
+msgid "Raised panes in Light"
+msgstr ""
+
+msgid "Raised panes"
 msgstr ""
 
 msgid "Random"
@@ -4263,6 +4281,11 @@ msgstr "Aggiungi cartella"
 
 #, fuzzy
 #| msgid "Add folder"
+msgid "Remove from {playlist}"
+msgstr "Aggiungi cartella"
+
+#, fuzzy
+#| msgid "Add folder"
 msgid "Remove group"
 msgstr "Aggiungi cartella"
 
@@ -4376,7 +4399,7 @@ msgstr ""
 msgid "Restore player layout"
 msgstr ""
 
-msgid "Restore readings, karaoke and fonts; storage stays"
+msgid "Restore readings, karaoke, fonts and layout; storage stays"
 msgstr ""
 
 msgid "Restore"
@@ -5410,9 +5433,6 @@ msgstr ""
 msgid "Toggle Fullscreen"
 msgstr ""
 
-msgid "Tone and channels"
-msgstr ""
-
 msgid "Tools"
 msgstr ""
 
@@ -5504,6 +5524,11 @@ msgstr ""
 msgid "Translation language"
 msgstr ""
 
+#, fuzzy
+#| msgid "Automatic"
+msgid "Translations"
+msgstr "Automatico"
+
 msgid "Translators"
 msgstr ""
 
@@ -5581,9 +5606,6 @@ msgid "Unmuted"
 msgstr ""
 
 msgid "Unplayed"
-msgstr ""
-
-msgid "Unsaved"
 msgstr ""
 
 msgid "Untitled"
@@ -5833,6 +5855,11 @@ msgstr ""
 msgid "You"
 msgstr ""
 
+#, fuzzy
+#| msgid "API key"
+msgid "Your API key"
+msgstr "Chiave API"
+
 msgid "Your library is ready"
 msgstr ""
 
@@ -5846,11 +5873,6 @@ msgstr ""
 #| msgid "Artist name"
 msgid "Your name"
 msgstr "Nome dell'artista"
-
-#, fuzzy
-#| msgid "API key"
-msgid "Your own API key"
-msgstr "Chiave API"
 
 #, fuzzy
 #| msgid "API key"
@@ -6164,6 +6186,21 @@ msgstr ""
 msgctxt "Windows installer"
 msgid "Welcome to Rufin Setup"
 msgstr ""
+
+#, fuzzy
+#~| msgid "Auto DJ"
+#~ msgid "Auto"
+#~ msgstr "Auto DJ"
+
+#, fuzzy
+#~| msgid "Disabled"
+#~ msgid "Enabled"
+#~ msgstr "Disabilitato"
+
+#, fuzzy
+#~| msgid "Artist name"
+#~ msgid "Preset name"
+#~ msgstr "Nome dell'artista"
 
 #, fuzzy
 #~| msgid "Add to Playlist"
