@@ -16,6 +16,7 @@ mod collections;
 pub(crate) mod columns;
 mod detail_scroll;
 pub(crate) mod detail_showcase;
+mod filters;
 pub mod folders;
 pub(crate) mod grid_cells;
 mod grouped_detail;

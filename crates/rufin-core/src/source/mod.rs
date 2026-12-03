@@ -102,6 +102,8 @@ fn same_native_input(left: &SourceConfiguration, right: &SourceConfiguration) ->
 }
 
 pub(crate) struct Shared {
+    /// Where the pictures of saved lists are kept.
+    pub(crate) saved_dir: std::path::PathBuf,
     /// Where Home's showcase walk stands: the position its last step landed on.
     home_showcase_position: std::sync::atomic::AtomicI64,
     home_explore_variation: std::sync::atomic::AtomicI64,
@@ -476,6 +478,8 @@ impl SourceOwner {
                 .map_err(string_error)?
             }
         };
+        // Beside the downloads, in Rufin's data folder.
+        let saved_dir = downloads_root.with_file_name("saved");
         Ok(Arc::new_cyclic(|owner| {
             let _ = resolver.set(owner.clone());
             let downloads = Downloads::new(
@@ -488,6 +492,7 @@ impl SourceOwner {
                 owner.clone(),
             );
             let shared = Arc::new(Shared {
+                saved_dir,
                 feed,
                 configuration_changed: tokio::sync::watch::channel(()).0,
                 lyrics_edited: tokio::sync::watch::channel(None).0,

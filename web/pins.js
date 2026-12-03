@@ -51,6 +51,12 @@ function takes(item, media) {
   return false;
 }
 
+// Opens a saved filter's dialog with what it keeps: its chips come from its list's page.
+async function editSaved(item) {
+  const { openSaved } = await import("./saved.js");
+  openSaved({ id: item.id, name: item.name, page: item.page, title: item.summary, chips: item.chips, picture: item.picture });
+}
+
 // A station has no page: it plays.
 function open(item) {
   if (item.kind === "station") return playStation(item, item.channel);
@@ -69,18 +75,31 @@ function render() {
     const row = el("div", "pin-row");
     row.dataset.pin = JSON.stringify(item.pin);
     const station = item.kind === "station";
+    const view = item.kind === "view";
     row.dataset.kind = item.kind;
-    // A station is no row of the library: its menu is its pin alone.
+    // A station is no row of the library: its menu is its pin alone. A saved filter's edits it too.
     if (station)
       row.addEventListener("contextmenu", (event) => {
         event.preventDefault();
         if (item.menu.pin) showMenu([pinAction(item.menu.pin)], row, event);
       });
+    else if (view)
+      row.addEventListener("contextmenu", (event) => {
+        event.preventDefault();
+        showMenu(
+          [
+            [tr("Edit"), () => editSaved(item), "rufin-document-edit-symbolic"],
+            pinAction(item.pin),
+          ],
+          row,
+          event,
+        );
+      });
     else row.dataset.row = JSON.stringify(item);
     const title = item.title || item.name;
     const openButton = button(title, () => open(item), null, "pin-open");
     const artwork = el("span", "pin-cover");
-    artwork.append(icon(station ? "rufin-radio-station-symbolic" : "rufin-symbolic"));
+    artwork.append(icon(station ? "rufin-radio-station-symbolic" : view ? "rufin-filter-symbolic" : "rufin-symbolic"));
     const label = el("span", "pin-label");
     const metadata = el("span", "pin-metadata");
     if (station) {
@@ -89,6 +108,11 @@ function render() {
       const genresLabel = el("span", "pin-duration", genres);
       genresLabel.title = genres;
       if (genres) metadata.append(icon("rufin-tag-outline-symbolic"), genresLabel);
+    } else if (view) {
+      // The list it opens and its filters stand where a collection's tracks and length do.
+      const summary = el("span", "pin-duration", item.summary);
+      summary.title = item.summary;
+      metadata.append(icon("rufin-filter-symbolic"), summary);
     } else {
       const durationLabel = el("span", "pin-duration", item.duration_text);
       durationLabel.title = item.duration_text;
@@ -132,10 +156,7 @@ function render() {
       controls.append(morph);
     }
     row.append(openButton, controls);
-    bindDrag(row, () => ({
-      ...mediaSelection(item.kind, item),
-      pin: item.pin,
-    }));
+    bindDrag(row, () => (view ? { pin: item.pin } : { ...mediaSelection(item.kind, item), pin: item.pin }));
     row.addEventListener("dragover", (event) => {
       const media = draggedMedia();
       if (!media || !takes(item, media)) return;
@@ -165,8 +186,10 @@ function render() {
       });
     });
     list.append(row);
-    const query = cardCover(item.kind, item);
-    if (station) {
+    const query = view ? null : cardCover(item.kind, item);
+    if (view) {
+      if (item.picture) artwork.replaceChildren(Object.assign(el("img"), { alt: "", src: item.picture }));
+    } else if (station) {
       if (item.picture) run(() => cover(artwork, { picture: item.picture, animated: true }, signal, item.artwork_previews?.[0]));
     } else if (query) run(() => coverGroup(artwork, query, item.artwork_count || 1, signal, item.artwork_previews, true));
     // A playlist folder's picture is its preview.
@@ -251,8 +274,15 @@ function resetPins() {
 function markPins() {
   for (const [index, row] of [...$("pin-list").children].entries()) {
     const item = items[index];
+    // A saved filter is where the page is when the page has its filters on, too: the same
+    // ones, in whatever order each side names them.
+    const same = (value) => JSON.stringify(value);
+    const filters = (set) => same(Object.entries(set ?? {}).sort());
     const selected =
-      opened && JSON.stringify(item.page?.route) === JSON.stringify(opened.route);
+      opened &&
+      same(item.page?.route) === same(opened.route) &&
+      (item.kind !== "view" ||
+        (item.page.options.category === opened.options?.category && filters(item.page.options.filters) === filters(opened.options?.filters)));
     if (selected)
       row.querySelector(".pin-open").setAttribute("aria-current", "page");
     else row.querySelector(".pin-open").removeAttribute("aria-current");

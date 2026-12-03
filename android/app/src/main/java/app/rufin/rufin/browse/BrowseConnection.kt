@@ -36,8 +36,8 @@ internal class BrowseOptions {
      * source's when null. */
     var historySource by mutableStateOf<String?>(null)
     val filter = TextFieldState()
-    var favoritesOnly by mutableStateOf(false)
-    var downloadedOnly by mutableStateOf(false)
+    /** The filters picked for the page; it reads with the ones it offers. */
+    var filters by mutableStateOf(noFilters)
     var sort by mutableStateOf<app.rufin.rufin.shared.library.LibraryField?>(null)
     var descending by mutableStateOf(false)
     var displaySettings by mutableStateOf<AndroidBrowseDisplay?>(null)
@@ -325,7 +325,23 @@ internal class BrowseConnection(private val connection: RufinConnection, private
         openedFrom = null
         arrival = from?.let { app.rufin.rufin.ui.CoverArrival(link.route, it, link.artworkIdentity) }
     }
+    /** How many saved filters were opened: the screen shows the list each opens, over its library page. */
+    var savedOpens by mutableIntStateOf(0)
+        private set
+    /** Opens a saved filter's list, in the library selected, with its filters on. */
+    fun openSaved(list: app.rufin.rufin.shared.rufin_core.SavedList) {
+        val root = routes.firstOrNull { it.route == list.route } ?: return
+        Snapshot.withMutableSnapshot {
+            optionsFor(root.id).apply { category = list.category; filters = list.filters }
+            chooseRoot(root.id)
+            section = AppSection.Browse
+            savedOpens++
+        }
+    }
+    /** Runs an editor's action, which shows its progress and its failure. */
+    fun act(action: suspend () -> Unit) = connection.runAction(action)
     fun open(item: BrowseItem) {
+        item.row.saved?.let { return openSaved(it.list) }
         openedFrom = item.tile()
         val route = item.row.route ?: return play(item)
         arrival = app.rufin.rufin.ui.CoverPlaces.of(item.tile())?.takeIf { section != AppSection.Browse }

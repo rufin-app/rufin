@@ -928,6 +928,28 @@ pub fn present_station_pin_menu(
     surface.popup();
 }
 
+/// A saved filter's menu: Edit, which opens it in Save filter again, and its pin.
+pub fn present_saved_pin_menu(
+    target: &gtk::Widget,
+    shell: &Rc<Shell>,
+    pin: SidebarPin,
+    view: &rufin_core::saved::SavedView,
+    position: Option<(f64, f64)>,
+) {
+    let surface = ContextMenuSurface::new(target, "saved", position);
+    let (edit_shell, id, name, list) = (
+        Rc::clone(shell),
+        view.id.clone(),
+        view.name.clone(),
+        view.list.clone(),
+    );
+    surface.append_fixed_action(msgid("Edit"), EDIT_ICON, move || {
+        edit_shell.present_saved_filter(Some(id.clone()), &name, list.clone());
+    });
+    append_pin_action(&surface, shell, pin, true);
+    surface.popup();
+}
+
 fn append_pin_action(
     surface: &ContextMenuSurface,
     shell: &Rc<Shell>,

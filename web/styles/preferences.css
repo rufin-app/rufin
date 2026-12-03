@@ -222,6 +222,23 @@ label.pref-label {
   padding: 2px 4px;
   background: transparent;
 }
+.theme-panes {
+  min-width: 26px;
+  min-height: 26px;
+  padding: 0;
+  background: transparent;
+}
+.theme-panes .icon {
+  width: 14px;
+  height: 14px;
+}
+#theme-panes-menu .menu-item .icon {
+  margin-left: auto;
+}
+#theme-panes-menu .menu-heading:first-child {
+  border-top: 0;
+  margin-top: 0;
+}
 .theme-accent .icon {
   width: 12px;
   height: 12px;

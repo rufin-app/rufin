@@ -247,7 +247,9 @@ impl SidebarSettings {
                         *source_id = Some(into.clone());
                     }
                 }
-                SidebarPin::SmartPlaylist { .. } | SidebarPin::PlaylistFolder { .. } => {}
+                SidebarPin::SmartPlaylist { .. }
+                | SidebarPin::PlaylistFolder { .. }
+                | SidebarPin::View { .. } => {}
             }
             if !pins.contains(&pin) {
                 pins.push(pin);
@@ -273,6 +275,29 @@ impl SidebarSettings {
         let previous_len = self.pins.len();
         self.pins.retain(|stored| stored != &pin);
         self.pins.len() != previous_len
+    }
+
+    /// Keeps a saved list: in the place of the one it replaces, the pin with its id, else
+    /// first.
+    pub fn save_view(&mut self, saved: SidebarPin) -> bool {
+        let SidebarPin::View { id, .. } = &saved else {
+            return false;
+        };
+        let kept = self
+            .pins
+            .iter()
+            .position(|pin| matches!(pin, SidebarPin::View { id: kept, .. } if kept == id));
+        match kept {
+            Some(index) if self.pins[index] == saved => false,
+            Some(index) => {
+                self.pins[index] = saved;
+                true
+            }
+            None => {
+                self.pins.insert(0, saved);
+                true
+            }
+        }
     }
 
     /// Pins `pin` first, where the sidebar's drop area for new pins stands.

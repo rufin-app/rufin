@@ -205,6 +205,11 @@ msgstr ""
 "iestatīt lokālās mapes atļaujas."
 
 msgid ""
+"Required. Last.fm answers only keys whose owner has a Last.fm Pro "
+"subscription."
+msgstr ""
+
+msgid ""
 "Route server media through this device instead of sharing provider URLs with "
 "the renderer"
 msgstr ""
@@ -415,6 +420,11 @@ msgstr "Darbības"
 
 #, fuzzy
 #| msgid "Activity"
+msgid "Active filters"
+msgstr "Aktivitāte"
+
+#, fuzzy
+#| msgid "Activity"
 msgid "Active {when}"
 msgstr "Aktivitāte"
 
@@ -603,6 +613,9 @@ msgstr "Albums"
 msgid "Albums"
 msgstr "Albumi"
 
+msgid "Alignment"
+msgstr ""
+
 msgid "All Music"
 msgstr "Visa mūzika"
 
@@ -647,6 +660,9 @@ msgstr "Anonīms (WebDAV / SMB)"
 
 msgid "Anonymous"
 msgstr "Anonīms"
+
+msgid "Any time"
+msgstr ""
 
 msgid "Any"
 msgstr "Jebkurš"
@@ -801,11 +817,6 @@ msgstr "Automātiskā DJ papildināšanas slieksnis"
 msgid "Auto DJ"
 msgstr "Automātiskais DJ"
 
-#, fuzzy
-#| msgid "Auto DJ"
-msgid "Auto"
-msgstr "Automātiskais DJ"
-
 msgid "AutoEQ / APO"
 msgstr ""
 
@@ -882,12 +893,6 @@ msgstr ""
 msgid "Band"
 msgstr ""
 
-msgid "Bands"
-msgstr ""
-
-msgid "Bandwidth"
-msgstr ""
-
 #, fuzzy
 #| msgid "Play count"
 msgid "Bar count"
@@ -908,6 +913,9 @@ msgid "Bearer token"
 msgstr "Nesēja žetons"
 
 msgid "Behavior"
+msgstr ""
+
+msgid "Below each line"
 msgstr ""
 
 msgid "Beside the cover"
@@ -1014,6 +1022,11 @@ msgstr "Pārraides tīkls"
 
 msgid "Casting"
 msgstr "Pārraide"
+
+#, fuzzy
+#| msgid "Segmented bars"
+msgid "Center"
+msgstr "Segmentētas joslas"
 
 #, fuzzy
 #| msgid "Segmented bars"
@@ -1422,6 +1435,11 @@ msgstr "Savienojums"
 
 #, fuzzy
 #| msgid "Contents"
+msgid "Content only"
+msgstr "Saturs"
+
+#, fuzzy
+#| msgid "Contents"
 msgid "Content size"
 msgstr "Saturs"
 
@@ -1469,9 +1487,6 @@ msgstr "Kopēt saiti"
 
 msgid "Copy link"
 msgstr "Kopēt saiti"
-
-msgid "Copy of {name}"
-msgstr ""
 
 msgid "Copy"
 msgstr "Kopēt"
@@ -2055,6 +2070,9 @@ msgstr "Rediģēt tekstus"
 msgid "Edit metadata"
 msgstr "Rediģēt metadatus"
 
+msgid "Edit saved filter"
+msgstr ""
+
 #, fuzzy
 #| msgid "Edit metadata"
 msgid "Edit theme"
@@ -2108,11 +2126,6 @@ msgstr "Ieslēgt privāto režīmu"
 msgid "Enable"
 msgstr "Ieslēgt"
 
-#, fuzzy
-#| msgid "Enable"
-msgid "Enabled"
-msgstr "Ieslēgt"
-
 msgid "Encoding peak"
 msgstr ""
 
@@ -2136,6 +2149,11 @@ msgstr ""
 #| msgid "Edit metadata"
 msgid "End the room?"
 msgstr "Rediģēt metadatus"
+
+#, fuzzy
+#| msgid "Enable"
+msgid "End"
+msgstr "Ieslēgt"
 
 #, fuzzy
 #| msgid "Enable background image"
@@ -2397,6 +2415,9 @@ msgstr "Aizpildīts spektrs"
 msgid "Filter type"
 msgstr ""
 
+msgid "Filter"
+msgstr ""
+
 msgid "Find in {name}"
 msgstr ""
 
@@ -2504,6 +2525,11 @@ msgstr ""
 
 msgid "Friday"
 msgstr "Piektdiena"
+
+#, fuzzy
+#| msgid "Maximum year"
+msgid "From {year}"
+msgstr "Maksimālais gads"
 
 #, fuzzy
 #| msgid "Full Treble"
@@ -2626,8 +2652,19 @@ msgstr ""
 msgid "Help"
 msgstr "Palīdzība"
 
+msgid "Hi-res"
+msgstr ""
+
 msgid "Hidden"
 msgstr "Paslēpts"
+
+#, fuzzy
+#| msgid "after"
+msgid "Hide after"
+msgstr "pēc"
+
+msgid "Hide controls when idle"
+msgstr ""
 
 msgid "Hide sidebar"
 msgstr "Paslēpt sānu paneli"
@@ -2738,6 +2775,11 @@ msgstr[2] "Dzēst atskaņošanas sarakstu"
 
 msgid "Imports files into the library, and watches added folders for changes."
 msgstr ""
+
+#, fuzzy
+#| msgid "Remote lyrics"
+msgid "In place of the lyrics"
+msgstr "Attālināti teksti"
 
 #, fuzzy
 #| msgid "New Playlist"
@@ -2894,6 +2936,11 @@ msgstr ""
 
 #, fuzzy
 #| msgid "Last played"
+msgid "Last 3 months"
+msgstr "Pēdējoreiz atskaņots"
+
+#, fuzzy
+#| msgid "Last played"
 msgid "Last 30 days"
 msgstr "Pēdējoreiz atskaņots"
 
@@ -2907,6 +2954,20 @@ msgstr "Pēdējoreiz atskaņots"
 
 msgid "Last played"
 msgstr "Pēdējoreiz atskaņots"
+
+#, fuzzy
+#| msgid "Last played"
+msgid "Last year"
+msgstr "Pēdējoreiz atskaņots"
+
+#, fuzzy
+#| msgid "{count} day ago"
+#| msgid_plural "{count} days ago"
+msgid "Last {count} day"
+msgid_plural "Last {count} days"
+msgstr[0] "pirms {count} dienām"
+msgstr[1] "{count} albums"
+msgstr[2] "pirms {count} dienām"
 
 msgid "Last.fm"
 msgstr "Last.fm"
@@ -2974,6 +3035,11 @@ msgstr "Gaišs"
 
 msgid "Limit"
 msgstr "Ierobežojums"
+
+#, fuzzy
+#| msgid "Bar spacing (px)"
+msgid "Line spacing (px)"
+msgstr "Joslu atstarpe (pikseļos)"
 
 msgid "Linear"
 msgstr "Lineārs"
@@ -3130,6 +3196,9 @@ msgid "Lookup"
 msgstr ""
 
 msgid "Lookups"
+msgstr ""
+
+msgid "Lossless"
 msgstr ""
 
 #, fuzzy
@@ -3904,9 +3973,6 @@ msgstr "Atver Libre.fm autorizāciju…"
 msgid "Optional. New images show up sooner with your own key."
 msgstr ""
 
-msgid "Optional. Rufin has its own."
-msgstr ""
-
 #, fuzzy
 #| msgid "Actions"
 msgid "Options"
@@ -3935,6 +4001,14 @@ msgstr "Oriģināls"
 #| msgid "Original"
 msgid "Original: {value}"
 msgstr "Oriģināls"
+
+#, fuzzy
+#| msgid "Opacity (%)"
+msgid "Other lines opacity (%)"
+msgstr "Caurspīdīgums (%)"
+
+msgid "Other lines size (%)"
+msgstr ""
 
 msgid "Other releases"
 msgstr "Citi izdevumi"
@@ -4190,9 +4264,6 @@ msgstr "Izmantot atšķirīgus dziesmu vākus"
 msgid "Prefer server lyrics"
 msgstr "Dot priekšroku servera tekstiem"
 
-msgid "Prefer translations"
-msgstr "Izmantot tulkojumus"
-
 msgid "Preferences"
 msgstr "Iestatījumi"
 
@@ -4211,11 +4282,6 @@ msgstr "Saglabāt toni"
 
 msgid "Preserve pitch"
 msgstr "Saglabāt toni"
-
-#, fuzzy
-#| msgid "Preset saved"
-msgid "Preset name"
-msgstr "Iepriekš iestatīts profils saglabāts"
 
 #, fuzzy
 #| msgid "Preset 1"
@@ -4278,9 +4344,6 @@ msgstr "Profila PIN kods"
 msgid "Profile up to date"
 msgstr ""
 
-msgid "Pronunciation"
-msgstr "Izruna"
-
 msgid "Protocol"
 msgstr ""
 
@@ -4302,6 +4365,9 @@ msgid "Purple"
 msgstr "Violets"
 
 msgid "Q"
+msgstr ""
+
+msgid "Quality"
 msgstr ""
 
 msgid "Queue tracks to show"
@@ -4331,6 +4397,15 @@ msgid "Quit"
 msgstr "Iziet"
 
 msgid "Radio"
+msgstr ""
+
+msgid "Raised panes in Dark"
+msgstr ""
+
+msgid "Raised panes in Light"
+msgstr ""
+
+msgid "Raised panes"
 msgstr ""
 
 msgid "Random"
@@ -4567,6 +4642,11 @@ msgid "Remove from room"
 msgstr "Noņemts no"
 
 #, fuzzy
+#| msgid "Remove from playlist"
+msgid "Remove from {playlist}"
+msgstr "Noņemt no atskaņošanas saraksta"
+
+#, fuzzy
 #| msgid "Remove rule"
 msgid "Remove group"
 msgstr "Noņemt noteikumu"
@@ -4689,7 +4769,7 @@ msgstr ""
 msgid "Restore player layout"
 msgstr "Atjaunot atskaņotāja izkārtojumu"
 
-msgid "Restore readings, karaoke and fonts; storage stays"
+msgid "Restore readings, karaoke, fonts and layout; storage stays"
 msgstr ""
 
 msgid "Restore"
@@ -4819,6 +4899,11 @@ msgstr "Saglabāt servera iestatījumus"
 
 msgid "Save changes automatically"
 msgstr "Automātiski saglabāt izmaiņas"
+
+#, fuzzy
+#| msgid "Play filter"
+msgid "Save filter"
+msgstr "Atskaņošanas filtrs"
 
 #, fuzzy
 #| msgid "Remove folder"
@@ -5443,6 +5528,11 @@ msgstr "Kārtot pēc"
 msgid "Sort name"
 msgstr "Izpildītāja nosaukums"
 
+#, fuzzy
+#| msgid "Change sort order"
+msgid "Sort order"
+msgstr "Mainīt kārtības secību"
+
 msgid "Sort title"
 msgstr "Kārto pēc nosaukuma"
 
@@ -5844,9 +5934,6 @@ msgstr "Nosaukums"
 msgid "Toggle Fullscreen"
 msgstr "Pārslēgt pilnekrāna režīmu"
 
-msgid "Tone and channels"
-msgstr ""
-
 msgid "Tools"
 msgstr ""
 
@@ -5952,6 +6039,11 @@ msgstr "Tulkošanas valoda"
 
 #, fuzzy
 #| msgid "Prefer translations"
+msgid "Translations"
+msgstr "Izmantot tulkojumus"
+
+#, fuzzy
+#| msgid "Prefer translations"
 msgid "Translators"
 msgstr "Izmantot tulkojumus"
 
@@ -6040,9 +6132,9 @@ msgid "Unplayed"
 msgstr "Nekad neatskaņotie"
 
 #, fuzzy
-#| msgid "Saved"
-msgid "Unsaved"
-msgstr "Saglabāts"
+#| msgid "Maximum year"
+msgid "Until {year}"
+msgstr "Maksimālais gads"
 
 msgid "Untitled"
 msgstr "Bez nosaukuma"
@@ -6321,6 +6413,11 @@ msgid "You"
 msgstr ""
 
 #, fuzzy
+#| msgid "API key"
+msgid "Your API key"
+msgstr "API atslēga"
+
+#, fuzzy
 #| msgid "Cached library ready"
 msgid "Your library is ready"
 msgstr "Kešotā bibliotēka ir gatava"
@@ -6340,11 +6437,6 @@ msgstr "Izpildītāja nosaukums"
 
 #, fuzzy
 #| msgid "API key"
-msgid "Your own API key"
-msgstr "API atslēga"
-
-#, fuzzy
-#| msgid "API key"
 msgid "Your own relay"
 msgstr "API atslēga"
 
@@ -6355,6 +6447,9 @@ msgid "Your {period} in Rufin"
 msgstr ""
 
 msgid "Your {period}"
+msgstr ""
+
+msgid "above {rating}"
 msgstr ""
 
 msgid "above"
@@ -6381,6 +6476,9 @@ msgstr "Jebkurš"
 
 msgid "before"
 msgstr "pirms"
+
+msgid "below {rating}"
+msgstr ""
 
 msgid "below"
 msgstr "zem"
@@ -6481,6 +6579,15 @@ msgid_plural "{count} entries"
 msgstr[0] "{count} dziesmas"
 msgstr[1] "{count} dziesma"
 msgstr[2] "{count} dziesmas"
+
+#, fuzzy
+#| msgid "{count} folder selected"
+#| msgid_plural "{count} folders selected"
+msgid "{count} filter"
+msgid_plural "{count} filters"
+msgstr[0] "izvēlētas {count} mapes"
+msgstr[1] "izvēlētā {count} mape"
+msgstr[2] "izvēlētas {count} mapes"
 
 msgid "{count} folder selected"
 msgid_plural "{count} folders selected"
@@ -6585,6 +6692,11 @@ msgstr[0] ""
 msgstr[1] ""
 msgstr[2] ""
 
+#, fuzzy
+#| msgid "Original"
+msgid "{filter}: {value}"
+msgstr "Oriģināls"
+
 msgid "{minutes} min"
 msgstr ""
 
@@ -6627,6 +6739,11 @@ msgstr "{statuss} · {posms} {pabeigts}{kopā}"
 
 msgid "{title} and {count} more"
 msgstr ""
+
+#, fuzzy
+#| msgid "Maximum year"
+msgid "{year}s"
+msgstr "Maksimālais gads"
 
 #. Windows installer: FinishText.
 msgctxt "Windows installer"
@@ -6710,6 +6827,32 @@ msgstr "Lietotnes {app_name} automātiskās atjaunināšanas opcija ir nederīga
 msgctxt "Windows installer"
 msgid "Welcome to Rufin Setup"
 msgstr "Laipni lūdzam Rufin instalācijas programmā"
+
+#, fuzzy
+#~| msgid "Auto DJ"
+#~ msgid "Auto"
+#~ msgstr "Automātiskais DJ"
+
+#, fuzzy
+#~| msgid "Enable"
+#~ msgid "Enabled"
+#~ msgstr "Ieslēgt"
+
+#, fuzzy
+#~| msgid "Preset saved"
+#~ msgid "Preset name"
+#~ msgstr "Iepriekš iestatīts profils saglabāts"
+
+#, fuzzy
+#~| msgid "Saved"
+#~ msgid "Unsaved"
+#~ msgstr "Saglabāts"
+
+#~ msgid "Prefer translations"
+#~ msgstr "Izmantot tulkojumus"
+
+#~ msgid "Pronunciation"
+#~ msgstr "Izruna"
 
 #~ msgid "Edit Playlist"
 #~ msgstr "Rediģēt atskaņošanas sarakstu"
@@ -6808,9 +6951,6 @@ msgstr "Laipni lūdzam Rufin instalācijas programmā"
 
 #~ msgid "Only unplayed tracks"
 #~ msgstr "Tikai neatskaņotās dziesmas"
-
-#~ msgid "Play filter"
-#~ msgstr "Atskaņošanas filtrs"
 
 #~ msgid "Play random (play next)"
 #~ msgstr "Atskaņot nejaušā secībā (atskaņot nākamo)"
@@ -7341,9 +7481,6 @@ msgstr "Laipni lūdzam Rufin instalācijas programmā"
 
 #~ msgid "Play smart playlist"
 #~ msgstr "Atskaņot viedo atskaņošanas sarakstu"
-
-#~ msgid "Remove from playlist"
-#~ msgstr "Noņemt no atskaņošanas saraksta"
 
 #~ msgid "ALSA"
 #~ msgstr "ALSA"

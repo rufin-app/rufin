@@ -656,9 +656,18 @@ impl Shell {
         } else {
             CollectionCategory::Tracks
         };
+        // A saved pin's filters go with the open that follows its press.
+        let filters = self
+            .navigation
+            .route_filters
+            .borrow_mut()
+            .take_if(|(saved, _)| saved == route)
+            .map(|(_, filters)| filters)
+            .unwrap_or_default();
         OpenOptions {
             category,
             search_mode: self.search_session.mode(),
+            filters,
             ..Default::default()
         }
     }

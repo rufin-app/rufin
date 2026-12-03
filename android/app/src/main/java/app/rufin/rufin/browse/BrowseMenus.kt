@@ -7,6 +7,7 @@ import app.rufin.rufin.shared.rufin_core.LibraryLayout
 import app.rufin.rufin.shared.rufin_core.DisplaySize
 import app.rufin.rufin.shared.rufin_core.DisplaySpacing
 import app.rufin.rufin.settings.displaySizeTitle
+import app.rufin.rufin.settings.PreferenceChoice
 import app.rufin.rufin.settings.displaySpacingTitle
 
 import app.rufin.rufin.shared.rufin_core.Route
@@ -32,7 +33,6 @@ import app.rufin.rufin.ui.SegmentedPill
 import app.rufin.rufin.settings.SettingsGroup
 import app.rufin.rufin.settings.SettingsResetButton
 import app.rufin.rufin.settings.SettingsRow
-import app.rufin.rufin.settings.SettingsSwitch
 import app.rufin.rufin.settings.SettingsReorderRows
 import app.rufin.rufin.settings.SettingsReorderItem
 import app.rufin.rufin.ui.Artwork
@@ -146,7 +146,8 @@ internal fun BrowseSortSheet(browse: BrowseConnection, onDismiss: () -> Unit, pa
     val options = page?.options
     val selected = options?.sort ?: page?.sortSelection?.sortKey
     val descending = if (options?.sort == null) page?.sortSelection?.descending ?: false else options.descending
-    val tabs = if (page?.supportsFavoriteFilter == true || page?.supportsDownloadedFilter == true)
+    val offered = page?.filters?.support
+    val tabs = if (offered != null && offered != app.rufin.rufin.shared.rufin_core.FilterSupport(false, false, false, false, false, false, false))
         listOf("Filter", "Sort", "Display") else listOf("Sort", "Display")
     var shown by remember { mutableIntStateOf(0) }
     val reduceMotion = LocalReduceMotion.current
@@ -176,11 +177,8 @@ internal fun BrowseSortSheet(browse: BrowseConnection, onDismiss: () -> Unit, pa
             }, contentAlignment = Alignment.TopStart, label = "sortSheetTab") { tabIndex ->
                 Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 24.dp),
                     verticalArrangement = Arrangement.spacedBy(20.dp)) {
-                    if (tabs[tabIndex] == "Filter") SettingsGroup {
-                        if (page?.supportsFavoriteFilter == true && options != null)
-                            SettingsSwitch(translate("Favorites"), options.favoritesOnly) { options.favoritesOnly = it }
-                        if (page?.supportsDownloadedFilter == true && options != null)
-                            SettingsSwitch(translate("Downloaded"), options.downloadedOnly) { options.downloadedOnly = it }
+                    if (tabs[tabIndex] == "Filter") {
+                        if (page != null && options != null) FilterTab(browse, page, options)
                     } else if (tabs[tabIndex] == "Sort") SettingsGroup {
                         // The picked field shows its direction; picking it again turns it round.
                         page?.sortFields.orEmpty().forEach { field ->
@@ -192,9 +190,8 @@ internal fun BrowseSortSheet(browse: BrowseConnection, onDismiss: () -> Unit, pa
                                 .clickable { page?.chooseSort(field.id, if (isSelected) !descending else descending) })
                         }
                     } else (options?.displaySettings ?: page?.displaySettings)?.let { display ->
-                        // The Reset keeps its place while hidden, so the choices don't move as it comes and goes.
-                        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), horizontalArrangement = Arrangement.End) {
-                            if (!display.atDefaults) SettingsResetButton { page?.resetDisplay() }
+                        if (!display.atDefaults) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                            SettingsResetButton { page?.resetDisplay() }
                         }
                         // A list with one layout has no choice to offer.
                         if (display.layouts.size > 1) DisplayChoices("Layout", if (beside) display.layouts - LibraryLayout.DETAIL else display.layouts,
@@ -203,7 +200,8 @@ internal fun BrowseSortSheet(browse: BrowseConnection, onDismiss: () -> Unit, pa
                         }) }) { layout ->
                             page?.chooseDisplay(layout, display.size, display.gridSpacing, layoutPicked = true)
                         }
-                        if (!beside) DisplayChoices("Size", DisplaySize.entries, display.size, ::displaySizeTitle) { size ->
+                        // The sizes are picked from a list, as Home's are.
+                        if (!beside) PreferenceChoice(translate("Size"), display.size, DisplaySize.entries.map { it to displaySizeTitle(it) }) { size ->
                             page?.chooseDisplay(display.layout, size, display.gridSpacing)
                         }
                         if (display.layout == LibraryLayout.GRID && !beside) DisplayChoices("Grid spacing", DisplaySpacing.entries, display.gridSpacing, ::displaySpacingTitle) { spacing ->
@@ -897,7 +895,7 @@ internal class BrowseChoiceSource(
                         if (offset + rows.size >= count) null else offset + rows.size,
                         itemsBefore = offset, itemsAfter = (count - offset - rows.size).coerceAtLeast(0))
                 }
-                val page = opened ?: library.open(route, CollectionCategory.TRACKS, filter, LibraryField.TITLE, false, false, false,
+                val page = opened ?: library.open(route, CollectionCategory.TRACKS, filter, LibraryField.TITLE, false, noFilters,
                     null, null, true).also { opened = it }
                 val count = page.count.toInt()
                 val rows = page.view.rows(offset.toULong(), params.loadSize.toUInt(), false).rows

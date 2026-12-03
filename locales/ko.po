@@ -168,6 +168,11 @@ msgid ""
 msgstr ""
 
 msgid ""
+"Required. Last.fm answers only keys whose owner has a Last.fm Pro "
+"subscription."
+msgstr ""
+
+msgid ""
 "Route server media through this device instead of sharing provider URLs with "
 "the renderer"
 msgstr ""
@@ -346,6 +351,9 @@ msgstr ""
 msgid "Actions"
 msgstr ""
 
+msgid "Active filters"
+msgstr ""
+
 msgid "Active {when}"
 msgstr ""
 
@@ -490,6 +498,9 @@ msgstr ""
 msgid "Albums"
 msgstr ""
 
+msgid "Alignment"
+msgstr ""
+
 msgid "All Music"
 msgstr ""
 
@@ -527,6 +538,9 @@ msgid "Anonymous (WebDAV / SMB)"
 msgstr ""
 
 msgid "Anonymous"
+msgstr ""
+
+msgid "Any time"
 msgstr ""
 
 msgid "Any"
@@ -658,9 +672,6 @@ msgstr ""
 msgid "Auto DJ"
 msgstr ""
 
-msgid "Auto"
-msgstr ""
-
 msgid "AutoEQ / APO"
 msgstr ""
 
@@ -727,12 +738,6 @@ msgstr ""
 msgid "Band"
 msgstr ""
 
-msgid "Bands"
-msgstr ""
-
-msgid "Bandwidth"
-msgstr ""
-
 msgid "Bar count"
 msgstr ""
 
@@ -749,6 +754,9 @@ msgid "Bearer token"
 msgstr ""
 
 msgid "Behavior"
+msgstr ""
+
+msgid "Below each line"
 msgstr ""
 
 msgid "Beside the cover"
@@ -833,6 +841,9 @@ msgid "Casting network"
 msgstr ""
 
 msgid "Casting"
+msgstr ""
+
+msgid "Center"
 msgstr ""
 
 msgid "Centered bars"
@@ -1154,6 +1165,9 @@ msgstr ""
 msgid "Connection"
 msgstr ""
 
+msgid "Content only"
+msgstr ""
+
 msgid "Content size"
 msgstr ""
 
@@ -1194,9 +1208,6 @@ msgid "Copy invite"
 msgstr ""
 
 msgid "Copy link"
-msgstr ""
-
-msgid "Copy of {name}"
 msgstr ""
 
 msgid "Copy"
@@ -1667,6 +1678,9 @@ msgstr ""
 msgid "Edit metadata"
 msgstr ""
 
+msgid "Edit saved filter"
+msgstr ""
+
 msgid "Edit theme"
 msgstr ""
 
@@ -1712,9 +1726,6 @@ msgstr ""
 msgid "Enable"
 msgstr ""
 
-msgid "Enabled"
-msgstr ""
-
 msgid "Encoding peak"
 msgstr ""
 
@@ -1731,6 +1742,9 @@ msgid "End room"
 msgstr ""
 
 msgid "End the room?"
+msgstr ""
+
+msgid "End"
 msgstr ""
 
 msgid "Ends around {time}"
@@ -1943,6 +1957,9 @@ msgstr ""
 msgid "Filter type"
 msgstr ""
 
+msgid "Filter"
+msgstr ""
+
 msgid "Find in {name}"
 msgstr ""
 
@@ -2034,6 +2051,9 @@ msgid "Frequency"
 msgstr ""
 
 msgid "Friday"
+msgstr ""
+
+msgid "From {year}"
 msgstr ""
 
 msgid "Full Bass & Treble"
@@ -2147,7 +2167,16 @@ msgstr ""
 msgid "Help"
 msgstr ""
 
+msgid "Hi-res"
+msgstr ""
+
 msgid "Hidden"
+msgstr ""
+
+msgid "Hide after"
+msgstr ""
+
+msgid "Hide controls when idle"
 msgstr ""
 
 msgid "Hide sidebar"
@@ -2236,6 +2265,9 @@ msgid_plural "Imported {count} listens."
 msgstr[0] ""
 
 msgid "Imports files into the library, and watches added folders for changes."
+msgstr ""
+
+msgid "In place of the lyrics"
 msgstr ""
 
 msgid "In playlist"
@@ -2367,6 +2399,9 @@ msgstr ""
 msgid "Large"
 msgstr ""
 
+msgid "Last 3 months"
+msgstr ""
+
 msgid "Last 30 days"
 msgstr ""
 
@@ -2378,6 +2413,13 @@ msgstr ""
 
 msgid "Last played"
 msgstr ""
+
+msgid "Last year"
+msgstr ""
+
+msgid "Last {count} day"
+msgid_plural "Last {count} days"
+msgstr[0] ""
 
 msgid "Last.fm"
 msgstr ""
@@ -2431,6 +2473,9 @@ msgid "Light"
 msgstr ""
 
 msgid "Limit"
+msgstr ""
+
+msgid "Line spacing (px)"
 msgstr ""
 
 msgid "Linear"
@@ -2562,6 +2607,9 @@ msgid "Lookup"
 msgstr ""
 
 msgid "Lookups"
+msgstr ""
+
+msgid "Lossless"
 msgstr ""
 
 msgid "Lost the room. Reconnecting..."
@@ -3218,9 +3266,6 @@ msgstr ""
 msgid "Optional. New images show up sooner with your own key."
 msgstr ""
 
-msgid "Optional. Rufin has its own."
-msgstr ""
-
 msgid "Options"
 msgstr ""
 
@@ -3240,6 +3285,12 @@ msgid "Original"
 msgstr ""
 
 msgid "Original: {value}"
+msgstr ""
+
+msgid "Other lines opacity (%)"
+msgstr ""
+
+msgid "Other lines size (%)"
 msgstr ""
 
 msgid "Other releases"
@@ -3470,9 +3521,6 @@ msgstr ""
 msgid "Prefer server lyrics"
 msgstr ""
 
-msgid "Prefer translations"
-msgstr ""
-
 msgid "Preferences"
 msgstr ""
 
@@ -3486,9 +3534,6 @@ msgid "Preserve channels"
 msgstr ""
 
 msgid "Preserve pitch"
-msgstr ""
-
-msgid "Preset name"
 msgstr ""
 
 msgid "Preset text"
@@ -3542,9 +3587,6 @@ msgstr ""
 msgid "Profile up to date"
 msgstr ""
 
-msgid "Pronunciation"
-msgstr ""
-
 msgid "Protocol"
 msgstr ""
 
@@ -3564,6 +3606,9 @@ msgid "Purple"
 msgstr ""
 
 msgid "Q"
+msgstr ""
+
+msgid "Quality"
 msgstr ""
 
 msgid "Queue tracks to show"
@@ -3591,6 +3636,15 @@ msgid "Quit"
 msgstr ""
 
 msgid "Radio"
+msgstr ""
+
+msgid "Raised panes in Dark"
+msgstr ""
+
+msgid "Raised panes in Light"
+msgstr ""
+
+msgid "Raised panes"
 msgstr ""
 
 msgid "Random"
@@ -3782,6 +3836,9 @@ msgstr ""
 msgid "Remove from room"
 msgstr ""
 
+msgid "Remove from {playlist}"
+msgstr ""
+
 msgid "Remove group"
 msgstr ""
 
@@ -3881,7 +3938,7 @@ msgstr ""
 msgid "Restore player layout"
 msgstr ""
 
-msgid "Restore readings, karaoke and fonts; storage stays"
+msgid "Restore readings, karaoke, fonts and layout; storage stays"
 msgstr ""
 
 msgid "Restore"
@@ -3994,6 +4051,9 @@ msgid "Save Server Settings"
 msgstr ""
 
 msgid "Save changes automatically"
+msgstr ""
+
+msgid "Save filter"
 msgstr ""
 
 msgid "Save in folder"
@@ -4515,6 +4575,9 @@ msgstr ""
 msgid "Sort name"
 msgstr ""
 
+msgid "Sort order"
+msgstr ""
+
 msgid "Sort title"
 msgstr ""
 
@@ -4836,9 +4899,6 @@ msgstr ""
 msgid "Toggle Fullscreen"
 msgstr ""
 
-msgid "Tone and channels"
-msgstr ""
-
 msgid "Tools"
 msgstr ""
 
@@ -4912,6 +4972,9 @@ msgid "Translate"
 msgstr ""
 
 msgid "Translation language"
+msgstr ""
+
+msgid "Translations"
 msgstr ""
 
 msgid "Translators"
@@ -4989,7 +5052,7 @@ msgstr ""
 msgid "Unplayed"
 msgstr ""
 
-msgid "Unsaved"
+msgid "Until {year}"
 msgstr ""
 
 msgid "Untitled"
@@ -5223,6 +5286,9 @@ msgstr ""
 msgid "You"
 msgstr ""
 
+msgid "Your API key"
+msgstr ""
+
 msgid "Your library is ready"
 msgstr ""
 
@@ -5235,9 +5301,6 @@ msgstr ""
 msgid "Your name"
 msgstr ""
 
-msgid "Your own API key"
-msgstr ""
-
 msgid "Your own relay"
 msgstr ""
 
@@ -5248,6 +5311,9 @@ msgid "Your {period} in Rufin"
 msgstr ""
 
 msgid "Your {period}"
+msgstr ""
+
+msgid "above {rating}"
 msgstr ""
 
 msgid "above"
@@ -5266,6 +5332,9 @@ msgid "any"
 msgstr ""
 
 msgid "before"
+msgstr ""
+
+msgid "below {rating}"
 msgstr ""
 
 msgid "below"
@@ -5356,6 +5425,10 @@ msgid_plural "{count} entries"
 msgstr[0] ""
 msgstr[1] ""
 
+msgid "{count} filter"
+msgid_plural "{count} filters"
+msgstr[0] ""
+
 msgid "{count} folder selected"
 msgid_plural "{count} folders selected"
 msgstr[0] ""
@@ -5425,6 +5498,9 @@ msgid_plural "{field} · Different across {count} tracks"
 msgstr[0] ""
 msgstr[1] ""
 
+msgid "{filter}: {value}"
+msgstr ""
+
 msgid "{minutes} min"
 msgstr ""
 
@@ -5456,6 +5532,9 @@ msgid "{stage}: {completed}"
 msgstr ""
 
 msgid "{title} and {count} more"
+msgstr ""
+
+msgid "{year}s"
 msgstr ""
 
 #. Windows installer: FinishText.

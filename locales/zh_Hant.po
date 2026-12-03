@@ -175,6 +175,11 @@ msgid ""
 msgstr ""
 
 msgid ""
+"Required. Last.fm answers only keys whose owner has a Last.fm Pro "
+"subscription."
+msgstr ""
+
+msgid ""
 "Route server media through this device instead of sharing provider URLs with "
 "the renderer"
 msgstr "透過此裝置路由伺服器媒體，而非將來源網址提供給渲染器"
@@ -365,6 +370,11 @@ msgstr "播放次數"
 #, fuzzy
 #| msgid "Collections"
 msgid "Actions"
+msgstr "收藏"
+
+#, fuzzy
+#| msgid "Collections"
+msgid "Active filters"
 msgstr "收藏"
 
 #, fuzzy
@@ -561,6 +571,9 @@ msgstr "專輯"
 msgid "Albums"
 msgstr "專輯"
 
+msgid "Alignment"
+msgstr ""
+
 msgid "All Music"
 msgstr "所有音樂"
 
@@ -604,6 +617,9 @@ msgid "Anonymous (WebDAV / SMB)"
 msgstr ""
 
 msgid "Anonymous"
+msgstr ""
+
+msgid "Any time"
 msgstr ""
 
 msgid "Any"
@@ -761,11 +777,6 @@ msgstr "自動 DJ 補歌閾值"
 msgid "Auto DJ"
 msgstr "自動 DJ"
 
-#, fuzzy
-#| msgid "Auto DJ"
-msgid "Auto"
-msgstr "自動 DJ"
-
 msgid "AutoEQ / APO"
 msgstr ""
 
@@ -850,12 +861,6 @@ msgstr ""
 msgid "Band"
 msgstr ""
 
-msgid "Bands"
-msgstr ""
-
-msgid "Bandwidth"
-msgstr ""
-
 #, fuzzy
 #| msgid "Play count"
 msgid "Bar count"
@@ -878,6 +883,9 @@ msgid "Bearer token"
 msgstr "取得登入授權"
 
 msgid "Behavior"
+msgstr ""
+
+msgid "Below each line"
 msgstr ""
 
 msgid "Beside the cover"
@@ -980,6 +988,11 @@ msgstr ""
 
 msgid "Casting"
 msgstr ""
+
+#, fuzzy
+#| msgid "Select Music Folder"
+msgid "Center"
+msgstr "選擇音樂資料夾"
 
 #, fuzzy
 #| msgid "Select Music Folder"
@@ -1400,6 +1413,11 @@ msgstr "連接"
 
 #, fuzzy
 #| msgid "Continue"
+msgid "Content only"
+msgstr "繼續"
+
+#, fuzzy
+#| msgid "Continue"
 msgid "Content size"
 msgstr "繼續"
 
@@ -1449,9 +1467,6 @@ msgstr "複製"
 #| msgid "Copy"
 msgid "Copy link"
 msgstr "複製"
-
-msgid "Copy of {name}"
-msgstr ""
 
 msgid "Copy"
 msgstr "複製"
@@ -2045,6 +2060,9 @@ msgstr "無歌詞"
 msgid "Edit metadata"
 msgstr "編輯元資料"
 
+msgid "Edit saved filter"
+msgstr ""
+
 #, fuzzy
 #| msgid "Edit metadata"
 msgid "Edit theme"
@@ -2104,9 +2122,6 @@ msgstr "啟用無痕模式"
 msgid "Enable"
 msgstr ""
 
-msgid "Enabled"
-msgstr ""
-
 msgid "Encoding peak"
 msgstr ""
 
@@ -2130,6 +2145,9 @@ msgstr ""
 #| msgid "Edit metadata"
 msgid "End the room?"
 msgstr "編輯元資料"
+
+msgid "End"
+msgstr ""
 
 msgid "Ends around {time}"
 msgstr ""
@@ -2393,6 +2411,9 @@ msgstr ""
 msgid "Filter type"
 msgstr ""
 
+msgid "Filter"
+msgstr ""
+
 msgid "Find in {name}"
 msgstr ""
 
@@ -2501,6 +2522,11 @@ msgstr ""
 
 msgid "Friday"
 msgstr ""
+
+#, fuzzy
+#| msgid "Maximum year"
+msgid "From {year}"
+msgstr "最大年份"
 
 msgid "Full Bass & Treble"
 msgstr ""
@@ -2623,8 +2649,19 @@ msgstr ""
 msgid "Help"
 msgstr "幫助"
 
+msgid "Hi-res"
+msgstr ""
+
 msgid "Hidden"
 msgstr "隱藏"
+
+#, fuzzy
+#| msgid "after"
+msgid "Hide after"
+msgstr "晚於"
+
+msgid "Hide controls when idle"
+msgstr ""
 
 msgid "Hide sidebar"
 msgstr "隱藏側邊欄"
@@ -2733,6 +2770,11 @@ msgstr[0] "刪除播放清單"
 
 msgid "Imports files into the library, and watches added folders for changes."
 msgstr ""
+
+#, fuzzy
+#| msgid "Remote lyrics"
+msgid "In place of the lyrics"
+msgstr "遠端歌詞"
 
 #, fuzzy
 #| msgid "New Playlist"
@@ -2881,6 +2923,11 @@ msgstr ""
 
 #, fuzzy
 #| msgid "Last played"
+msgid "Last 3 months"
+msgstr "最後播放"
+
+#, fuzzy
+#| msgid "Last played"
 msgid "Last 30 days"
 msgstr "最後播放"
 
@@ -2894,6 +2941,18 @@ msgstr "最後播放"
 
 msgid "Last played"
 msgstr "最後播放"
+
+#, fuzzy
+#| msgid "Last played"
+msgid "Last year"
+msgstr "最後播放"
+
+#, fuzzy
+#| msgid "{count} day ago"
+#| msgid_plural "{count} days ago"
+msgid "Last {count} day"
+msgid_plural "Last {count} days"
+msgstr[0] "{count} 天之前"
 
 msgid "Last.fm"
 msgstr "Last.fm"
@@ -2956,6 +3015,9 @@ msgstr "淺色"
 
 msgid "Limit"
 msgstr "限制"
+
+msgid "Line spacing (px)"
+msgstr ""
 
 msgid "Linear"
 msgstr "線性"
@@ -3109,6 +3171,9 @@ msgid "Lookup"
 msgstr ""
 
 msgid "Lookups"
+msgstr ""
+
+msgid "Lossless"
 msgstr ""
 
 #, fuzzy
@@ -3912,9 +3977,6 @@ msgstr ""
 msgid "Optional. New images show up sooner with your own key."
 msgstr ""
 
-msgid "Optional. Rufin has its own."
-msgstr ""
-
 #, fuzzy
 #| msgid "Collections"
 msgid "Options"
@@ -3940,6 +4002,12 @@ msgid "Original"
 msgstr ""
 
 msgid "Original: {value}"
+msgstr ""
+
+msgid "Other lines opacity (%)"
+msgstr ""
+
+msgid "Other lines size (%)"
 msgstr ""
 
 #, fuzzy
@@ -4214,9 +4282,6 @@ msgstr ""
 msgid "Prefer server lyrics"
 msgstr "偏好伺服器歌詞"
 
-msgid "Prefer translations"
-msgstr "偏好翻譯"
-
 msgid "Preferences"
 msgstr "偏好設定"
 
@@ -4235,11 +4300,6 @@ msgstr "維持音調"
 
 msgid "Preserve pitch"
 msgstr "維持音調"
-
-#, fuzzy
-#| msgid "Preset"
-msgid "Preset name"
-msgstr "預設集"
 
 #, fuzzy
 #| msgid "Preset"
@@ -4304,9 +4364,6 @@ msgstr ""
 msgid "Profile up to date"
 msgstr ""
 
-msgid "Pronunciation"
-msgstr ""
-
 msgid "Protocol"
 msgstr ""
 
@@ -4328,6 +4385,9 @@ msgid "Purple"
 msgstr ""
 
 msgid "Q"
+msgstr ""
+
+msgid "Quality"
 msgstr ""
 
 #, fuzzy
@@ -4361,6 +4421,15 @@ msgid "Quit"
 msgstr "離開"
 
 msgid "Radio"
+msgstr ""
+
+msgid "Raised panes in Dark"
+msgstr ""
+
+msgid "Raised panes in Light"
+msgstr ""
+
+msgid "Raised panes"
 msgstr ""
 
 msgid "Random"
@@ -4597,6 +4666,11 @@ msgid "Remove from room"
 msgstr "從釘選中移除"
 
 #, fuzzy
+#| msgid "Remove from playlist"
+msgid "Remove from {playlist}"
+msgstr "從播放清單中移除"
+
+#, fuzzy
 #| msgid "Remove rule"
 msgid "Remove group"
 msgstr "移除規則"
@@ -4723,7 +4797,7 @@ msgstr ""
 msgid "Restore player layout"
 msgstr ""
 
-msgid "Restore readings, karaoke and fonts; storage stays"
+msgid "Restore readings, karaoke, fonts and layout; storage stays"
 msgstr ""
 
 msgid "Restore"
@@ -4845,6 +4919,11 @@ msgstr "儲存伺服器設定"
 
 msgid "Save changes automatically"
 msgstr ""
+
+#, fuzzy
+#| msgid "Play filter"
+msgid "Save filter"
+msgstr "播放篩選內容"
 
 #, fuzzy
 #| msgid "Remove folder"
@@ -5483,6 +5562,11 @@ msgstr "排序"
 msgid "Sort name"
 msgstr "藝人名稱"
 
+#, fuzzy
+#| msgid "Change Secret Storage"
+msgid "Sort order"
+msgstr "變更敏感存儲空間"
+
 msgid "Sort title"
 msgstr ""
 
@@ -5873,9 +5957,6 @@ msgstr "標題"
 msgid "Toggle Fullscreen"
 msgstr "切換全螢幕"
 
-msgid "Tone and channels"
-msgstr ""
-
 msgid "Tools"
 msgstr ""
 
@@ -5979,6 +6060,11 @@ msgstr "翻譯語言"
 
 #, fuzzy
 #| msgid "Prefer translations"
+msgid "Translations"
+msgstr "偏好翻譯"
+
+#, fuzzy
+#| msgid "Prefer translations"
 msgid "Translators"
 msgstr "偏好翻譯"
 
@@ -6063,9 +6149,9 @@ msgid "Unplayed"
 msgstr "從未播放"
 
 #, fuzzy
-#| msgid "Saved"
-msgid "Unsaved"
-msgstr "已儲存"
+#| msgid "Maximum year"
+msgid "Until {year}"
+msgstr "最大年份"
 
 #, fuzzy
 #| msgid "Song title"
@@ -6334,6 +6420,11 @@ msgstr "未設置來源"
 msgid "You"
 msgstr ""
 
+#, fuzzy
+#| msgid "API key"
+msgid "Your API key"
+msgstr "API 金鑰"
+
 msgid "Your library is ready"
 msgstr ""
 
@@ -6350,11 +6441,6 @@ msgstr "藝人名稱"
 
 #, fuzzy
 #| msgid "API key"
-msgid "Your own API key"
-msgstr "API 金鑰"
-
-#, fuzzy
-#| msgid "API key"
 msgid "Your own relay"
 msgstr "API 金鑰"
 
@@ -6365,6 +6451,9 @@ msgid "Your {period} in Rufin"
 msgstr ""
 
 msgid "Your {period}"
+msgstr ""
+
+msgid "above {rating}"
 msgstr ""
 
 msgid "above"
@@ -6387,6 +6476,9 @@ msgstr ""
 
 msgid "before"
 msgstr "早於"
+
+msgid "below {rating}"
+msgstr ""
 
 msgid "below"
 msgstr "低於"
@@ -6480,6 +6572,13 @@ msgid "{count} entry"
 msgid_plural "{count} entries"
 msgstr[0] "{count} 首曲目"
 
+#, fuzzy
+#| msgid "{count} folder selected"
+#| msgid_plural "{count} folders selected"
+msgid "{count} filter"
+msgid_plural "{count} filters"
+msgstr[0] "已選擇 {count} 個資料夾"
+
 msgid "{count} folder selected"
 msgid_plural "{count} folders selected"
 msgstr[0] "已選擇 {count} 個資料夾"
@@ -6555,6 +6654,9 @@ msgid "{field} · Different across {count} track"
 msgid_plural "{field} · Different across {count} tracks"
 msgstr[0] ""
 
+msgid "{filter}: {value}"
+msgstr ""
+
 msgid "{minutes} min"
 msgstr ""
 
@@ -6589,6 +6691,11 @@ msgstr ""
 
 msgid "{title} and {count} more"
 msgstr ""
+
+#, fuzzy
+#| msgid "Maximum year"
+msgid "{year}s"
+msgstr "最大年份"
 
 #. Windows installer: FinishText.
 msgctxt "Windows installer"
@@ -6664,6 +6771,24 @@ msgid "Welcome to Rufin Setup"
 msgstr ""
 
 #, fuzzy
+#~| msgid "Auto DJ"
+#~ msgid "Auto"
+#~ msgstr "自動 DJ"
+
+#, fuzzy
+#~| msgid "Preset"
+#~ msgid "Preset name"
+#~ msgstr "預設集"
+
+#, fuzzy
+#~| msgid "Saved"
+#~ msgid "Unsaved"
+#~ msgstr "已儲存"
+
+#~ msgid "Prefer translations"
+#~ msgstr "偏好翻譯"
+
+#, fuzzy
 #~| msgid "Smart Playlist"
 #~ msgid "Edit Playlist"
 #~ msgstr "智慧播放清單"
@@ -6724,9 +6849,6 @@ msgstr ""
 
 #~ msgid "Only unplayed tracks"
 #~ msgstr "僅未播放過的曲目"
-
-#~ msgid "Play filter"
-#~ msgstr "播放篩選內容"
 
 #~ msgid "Play random"
 #~ msgstr "任意播放"
@@ -7132,6 +7254,3 @@ msgstr ""
 
 #~ msgid "Play smart playlist"
 #~ msgstr "播放智慧播放清單"
-
-#~ msgid "Remove from playlist"
-#~ msgstr "從播放清單中移除"

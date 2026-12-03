@@ -675,7 +675,7 @@ internal fun PlaylistCoverButtons(edit: PlaylistEdit, chooseImage: () -> Unit, m
 }
 
 @Composable
-private fun CoverButton(icon: String, label: String, enabled: Boolean, onClick: () -> Unit) {
+internal fun CoverButton(icon: String, label: String, enabled: Boolean, onClick: () -> Unit) {
     Box(Modifier.size(34.dp).clip(CircleShape).background(Color.Black.copy(alpha = .55f)).clickable(enabled = enabled, onClick = onClick)
         .semantics { contentDescription = translate(label) }.graphicsLayer { alpha = if (enabled) 1f else .4f },
         contentAlignment = Alignment.Center) {

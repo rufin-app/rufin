@@ -690,7 +690,11 @@ async fn rule_media_uris(
         DownloadRule::EntireLibrary | DownloadRule::Favorites => {
             let mut query = library::MemberRead::new(library::Collection::Source(source));
             query.folder = folder;
-            query.favorites_only = matches!(rule, DownloadRule::Favorites);
+            query.filters = library::Filters {
+                favorites: matches!(rule, DownloadRule::Favorites),
+                ..Default::default()
+            }
+            .into();
             catalog
                 .selected_track_uris(&query.selection(), None, &cancellation)
                 .await
@@ -707,7 +711,11 @@ async fn rule_media_uris(
             let selection = library::MemberSelection::Parents {
                 read: library::ListRead {
                     folder,
-                    favorites_only: true,
+                    filters: library::Filters {
+                        favorites: true,
+                        ..Default::default()
+                    }
+                    .into(),
                     ..library::ListRead::new(kind, Some(source), library::LibraryField::Title)
                 },
                 ranges: None,

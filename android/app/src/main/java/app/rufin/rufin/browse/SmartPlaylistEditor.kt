@@ -300,13 +300,26 @@ private fun SmartRuleValue(
             Text(smartRuleFieldTitle(rule.field), Modifier.weight(1f))
             Switch(value.v1, { change(rule.copy(value = value.copy(v1 = it))) })
         }
-        is SmartPlaylistRuleValue.Number -> {
+        // A rating is picked as stars, as everywhere a rating is: its number counts half stars.
+        is SmartPlaylistRuleValue.Number -> if (rule.field == SmartPlaylistRuleField.RATING) {
+            MenuRating(value.v1.coerceIn(0, 10).toUByte(), true, modifier = Modifier.fillMaxWidth()) {
+                change(rule.copy(value = value.copy(v1 = it?.toLong() ?: 0L)))
+            }
+        } else {
             val days = smartValueKind(rule.field, rule.operator) == SmartPlaylistRuleValueKind.DAYS
             SmartNumber(if (days) translate("days") else smartRuleFieldTitle(rule.field), value.v1, bounds, scale, valid) {
                 change(rule.copy(value = value.copy(v1 = it)))
             }
         }
-        is SmartPlaylistRuleValue.NumberRange -> {
+        is SmartPlaylistRuleValue.NumberRange -> if (rule.field == SmartPlaylistRuleField.RATING) {
+            MenuRating(value.min.coerceIn(0, 10).toUByte(), true, modifier = Modifier.fillMaxWidth()) {
+                change(rule.copy(value = value.copy(min = it?.toLong() ?: 0L)))
+            }
+            Text(translate("to"))
+            MenuRating(value.max.coerceIn(0, 10).toUByte(), true, modifier = Modifier.fillMaxWidth()) {
+                change(rule.copy(value = value.copy(max = it?.toLong() ?: 0L)))
+            }
+        } else {
             var minValid by remember { mutableStateOf(true) }
             var maxValid by remember { mutableStateOf(true) }
             SmartNumber(translate("Minimum"), value.min, bounds, scale, { minValid = it; valid(it && maxValid) }) { change(rule.copy(value = value.copy(min = it))) }

@@ -2642,7 +2642,11 @@ async fn artist_play_order_stays_complete_beside_the_favorite_section() {
     let favorites = uris(
         &fixture.catalog,
         library::MemberRead {
-            favorites_only: true,
+            filters: library::Filters {
+                favorites: true,
+                ..Default::default()
+            }
+            .into(),
             ..artist
         },
     )
@@ -2905,12 +2909,16 @@ async fn artist_orders_filter_roles_but_known_artists_remain_addressable() {
         LibraryField::Favorite,
     ] {
         for folder in [None, Some(fixture.folder)] {
-            for favorites_only in [false, true] {
+            for favorites in [false, true] {
                 for descending in [false, true] {
                     let read = |album_artist| library::ListRead {
                         folder,
                         descending,
-                        favorites_only,
+                        filters: library::Filters {
+                            favorites,
+                            ..Default::default()
+                        }
+                        .into(),
                         activity: true,
                         ..library::ListRead::new(
                             library::ListKind::Artists { album_artist },
@@ -3417,7 +3425,7 @@ async fn smart_playlist_periods_and_never_played_query_sqlite_directly() {
                 folder: None,
                 filter: ("").to_string(),
                 descending: true,
-                favorites_only: false,
+                filters: Default::default(),
                 activity: true,
             }
         )
@@ -3435,7 +3443,7 @@ async fn smart_playlist_periods_and_never_played_query_sqlite_directly() {
                 folder: None,
                 filter: ("").to_string(),
                 descending: true,
-                favorites_only: false,
+                filters: Default::default(),
                 activity: true,
             }
         )
@@ -3583,7 +3591,7 @@ async fn home_search_and_radio_results_stay_bounded() {
                 folder: None,
                 filter: ("").to_string(),
                 descending: descending,
-                favorites_only: false,
+                filters: Default::default(),
                 activity: true,
             },
         )

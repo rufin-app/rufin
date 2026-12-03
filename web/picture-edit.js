@@ -35,14 +35,15 @@ function pictureEditor({ node, path, pictures, asIs = null, signal }) {
     button.addEventListener("click", () => run(action));
     return button;
   };
-  const regenerate = osd("rufin-view-refresh-symbolic", async () => {
+  const remake = async () => {
     const response = await fetch(`/api${path}`, { method: "POST", headers: browserHeaders(), signal: signal() });
     if (response.status === 204) return;
     if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error || tr("Request failed ({status})", { status: response.status }));
     picked = await response.blob();
     unchosen = false;
     show();
-  });
+  };
+  const regenerate = osd("rufin-view-refresh-symbolic", remake);
   const remove = osd("rufin-user-trash-symbolic", () => {
     // Without the image picked here the playlist shows its chosen picture again, so both go.
     picked = null;
@@ -80,6 +81,8 @@ function pictureEditor({ node, path, pictures, asIs = null, signal }) {
 
   return {
     controls,
+    // Makes a picture anew, as Regenerate does.
+    regenerate: remake,
     changed: () => !!picked || unchosen,
     // What saving sends as picture, or undefined when it did not change.
     change: async () =>

@@ -1,0 +1,220 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<interface domain="rufin">
+  <requires lib="gtk" version="4.20"/>
+  <requires lib="libadwaita" version="1.9"/>
+
+  <object class="GtkStack" id="filters">
+    <property name="width-request">340</property>
+    <property name="vhomogeneous">false</property>
+    <property name="interpolate-size">true</property>
+    <property name="transition-type">slide-left-right</property>
+    <child>
+      <object class="GtkStackPage">
+        <property name="name">main</property>
+        <property name="child">
+          <object class="GtkBox">
+            <property name="orientation">vertical</property>
+            <property name="spacing">10</property>
+            <property name="margin-top">4</property>
+            <property name="margin-bottom">4</property>
+            <property name="margin-start">4</property>
+            <property name="margin-end">4</property>
+            <child>
+              <object class="GtkListBox" id="order">
+                <property name="selection-mode">none</property>
+                <style><class name="boxed-list"/></style>
+                <child>
+                  <object class="AdwActionRow">
+                    <property name="title" translatable="yes">Sort order</property>
+                    <child type="suffix">
+                      <object class="GtkBox">
+                        <property name="valign">center</property>
+                        <style><class name="linked"/></style>
+                        <child>
+                          <object class="GtkToggleButton" id="ascending">
+                            <property name="icon-name">rufin-sort-name-symbolic</property>
+                            <property name="tooltip-text" translatable="yes">Ascending</property>
+                            <accessibility><property name="label" translatable="yes">Ascending</property></accessibility>
+                          </object>
+                        </child>
+                        <child>
+                          <object class="GtkToggleButton" id="descending">
+                            <property name="icon-name">rufin-sort-name-descending-symbolic</property>
+                            <property name="tooltip-text" translatable="yes">Descending</property>
+                            <property name="group">ascending</property>
+                            <accessibility><property name="label" translatable="yes">Descending</property></accessibility>
+                          </object>
+                        </child>
+                      </object>
+                    </child>
+                  </object>
+                </child>
+              </object>
+            </child>
+            <child>
+              <object class="GtkListBox" id="switches">
+                <property name="selection-mode">none</property>
+                <style><class name="boxed-list"/></style>
+                <child>
+                  <object class="AdwSwitchRow" id="favorites">
+                    <property name="title" translatable="yes">Favorites</property>
+                  </object>
+                </child>
+                <child>
+                  <object class="AdwSwitchRow" id="downloaded">
+                    <property name="title" translatable="yes">Downloaded</property>
+                  </object>
+                </child>
+              </object>
+            </child>
+            <child>
+              <object class="GtkListBox" id="values">
+                <property name="selection-mode">none</property>
+                <style><class name="boxed-list"/></style>
+                <child>
+                  <object class="AdwActionRow" id="genre">
+                    <property name="title" translatable="yes">Genre</property>
+                    <property name="activatable">true</property>
+                    <child type="suffix">
+                      <object class="GtkLabel" id="genre_value">
+                        <property name="ellipsize">end</property>
+                        <property name="max-width-chars">18</property>
+                        <property name="xalign">1</property>
+                        <style><class name="dim-label"/></style>
+                      </object>
+                    </child>
+                    <child type="suffix">
+                      <object class="GtkImage">
+                        <property name="icon-name">rufin-go-next-symbolic</property>
+                        <property name="accessible-role">presentation</property>
+                      </object>
+                    </child>
+                  </object>
+                </child>
+                <child>
+                  <object class="AdwActionRow" id="years">
+                    <property name="title" translatable="yes">Year</property>
+                    <child type="suffix">
+                      <object class="GtkBox">
+                        <property name="spacing">6</property>
+                        <property name="valign">center</property>
+                        <child>
+                          <object class="GtkEntry" id="year_from">
+                            <property name="width-chars">5</property>
+                            <property name="max-width-chars">5</property>
+                            <property name="max-length">4</property>
+                            <property name="input-purpose">digits</property>
+                            <property name="xalign">0.5</property>
+                            <property name="placeholder-text" translatable="yes">Any</property>
+                            <accessibility><property name="label" translatable="yes">Minimum year</property></accessibility>
+                          </object>
+                        </child>
+                        <child><object class="GtkLabel"><property name="label">–</property></object></child>
+                        <child>
+                          <object class="GtkEntry" id="year_to">
+                            <property name="width-chars">5</property>
+                            <property name="max-width-chars">5</property>
+                            <property name="max-length">4</property>
+                            <property name="input-purpose">digits</property>
+                            <property name="xalign">0.5</property>
+                            <property name="placeholder-text" translatable="yes">Any</property>
+                            <accessibility><property name="label" translatable="yes">Maximum year</property></accessibility>
+                          </object>
+                        </child>
+                      </object>
+                    </child>
+                  </object>
+                </child>
+                <child>
+                  <object class="AdwActionRow" id="rating">
+                    <property name="title" translatable="yes">Rating</property>
+                    <property name="activatable">true</property>
+                    <child type="suffix">
+                      <object class="GtkBox" id="rating_value">
+                        <property name="valign">center</property>
+                      </object>
+                    </child>
+                    <child type="suffix">
+                      <object class="GtkImage">
+                        <property name="icon-name">rufin-go-next-symbolic</property>
+                        <property name="accessible-role">presentation</property>
+                      </object>
+                    </child>
+                  </object>
+                </child>
+                <child>
+                  <object class="AdwComboRow" id="added">
+                    <property name="title" translatable="yes">Added</property>
+                  </object>
+                </child>
+                <child>
+                  <object class="AdwComboRow" id="fidelity">
+                    <property name="title" translatable="yes">Quality</property>
+                  </object>
+                </child>
+              </object>
+            </child>
+            <child>
+              <object class="GtkButton" id="save">
+                <property name="visible">false</property>
+                <property name="child">
+                  <object class="AdwButtonContent">
+                    <property name="icon-name">rufin-bookmark-symbolic</property>
+                    <property name="label" translatable="yes">Add to Saved</property>
+                  </object>
+                </property>
+              </object>
+            </child>
+          </object>
+        </property>
+      </object>
+    </child>
+    <child>
+      <object class="GtkStackPage">
+        <property name="name">genres</property>
+        <property name="child">
+          <object class="GtkBox" id="genres_page">
+            <property name="orientation">vertical</property>
+            <property name="spacing">8</property>
+            <property name="margin-top">4</property>
+            <property name="margin-bottom">4</property>
+            <property name="margin-start">4</property>
+            <property name="margin-end">4</property>
+            <child>
+              <object class="GtkBox">
+                <property name="spacing">6</property>
+                <child>
+                  <object class="GtkButton" id="genres_back">
+                    <property name="icon-name">rufin-go-previous-symbolic</property>
+                    <property name="tooltip-text" translatable="yes">Back</property>
+                    <style><class name="flat"/></style>
+                  </object>
+                </child>
+                <child>
+                  <object class="GtkSearchEntry" id="genre_search">
+                    <property name="hexpand">true</property>
+                    <property name="placeholder-text" translatable="yes">Search genres</property>
+                  </object>
+                </child>
+              </object>
+            </child>
+            <child>
+              <object class="GtkScrolledWindow">
+                <property name="hscrollbar-policy">never</property>
+                <property name="propagate-natural-height">true</property>
+                <property name="max-content-height">340</property>
+                <child>
+                  <object class="GtkListBox" id="genre_list">
+                    <property name="selection-mode">none</property>
+                    <property name="valign">start</property>
+                    <style><class name="boxed-list"/></style>
+                  </object>
+                </child>
+              </object>
+            </child>
+          </object>
+        </property>
+      </object>
+    </child>
+  </object>
+</interface>

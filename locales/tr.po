@@ -224,6 +224,11 @@ msgstr ""
 "yeniden seçilmesi gerekebilir."
 
 msgid ""
+"Required. Last.fm answers only keys whose owner has a Last.fm Pro "
+"subscription."
+msgstr ""
+
+msgid ""
 "Route server media through this device instead of sharing provider URLs with "
 "the renderer"
 msgstr ""
@@ -438,6 +443,11 @@ msgid "Actions"
 msgstr "Eylemler"
 
 #, fuzzy
+#| msgid "Activity"
+msgid "Active filters"
+msgstr "Etkinlik"
+
+#, fuzzy
 #| msgid "Active"
 msgid "Active {when}"
 msgstr "Etkin"
@@ -585,6 +595,9 @@ msgstr "Albüm"
 msgid "Albums"
 msgstr "Albümler"
 
+msgid "Alignment"
+msgstr ""
+
 msgid "All Music"
 msgstr "Tüm Müzik"
 
@@ -625,6 +638,11 @@ msgstr "Anonim (WebDAV / SMB)"
 
 msgid "Anonymous"
 msgstr "Anonim"
+
+#, fuzzy
+#| msgid "All time"
+msgid "Any time"
+msgstr "Tüm zamanlar"
 
 msgid "Any"
 msgstr "Herhangi"
@@ -758,9 +776,6 @@ msgstr "Otomatik DJ yeniden doldurma eşiği"
 msgid "Auto DJ"
 msgstr "Otomatik DJ"
 
-msgid "Auto"
-msgstr "Otomatik"
-
 msgid "AutoEQ / APO"
 msgstr "AutoEQ / APO"
 
@@ -829,12 +844,6 @@ msgstr "Bant düzeni"
 msgid "Band"
 msgstr "Bant"
 
-msgid "Bands"
-msgstr "Bantlar"
-
-msgid "Bandwidth"
-msgstr "Bant genişliği"
-
 msgid "Bar count"
 msgstr "Çubuk sayısı"
 
@@ -852,6 +861,9 @@ msgstr "Bearer token"
 
 msgid "Behavior"
 msgstr "Davranış"
+
+msgid "Below each line"
+msgstr ""
 
 msgid "Beside the cover"
 msgstr ""
@@ -938,6 +950,11 @@ msgstr "Yayınlama ağı"
 
 msgid "Casting"
 msgstr "Yayınlama"
+
+#, fuzzy
+#| msgid "Centered bars"
+msgid "Center"
+msgstr "Ortalanmış çubuklar"
 
 msgid "Centered bars"
 msgstr "Ortalanmış çubuklar"
@@ -1271,6 +1288,11 @@ msgstr "Bağlantı"
 
 #, fuzzy
 #| msgid "Contents"
+msgid "Content only"
+msgstr "İçerik"
+
+#, fuzzy
+#| msgid "Contents"
 msgid "Content size"
 msgstr "İçerik"
 
@@ -1316,9 +1338,6 @@ msgstr "Daveti kopyala"
 
 msgid "Copy link"
 msgstr "Bağlantıyı kopyala"
-
-msgid "Copy of {name}"
-msgstr "{name} kopyası"
 
 msgid "Copy"
 msgstr "Kopyala"
@@ -1811,6 +1830,9 @@ msgstr "Şarkı sözlerini düzenle"
 msgid "Edit metadata"
 msgstr "Meta verileri düzenle"
 
+msgid "Edit saved filter"
+msgstr ""
+
 msgid "Edit theme"
 msgstr "Temayı düzenle"
 
@@ -1858,9 +1880,6 @@ msgstr "Gizli modu etkinleştir"
 msgid "Enable"
 msgstr "Etkinleştir"
 
-msgid "Enabled"
-msgstr "Etkin"
-
 msgid "Encoding peak"
 msgstr "Kodlama tepe değeri"
 
@@ -1880,6 +1899,11 @@ msgstr ""
 #| msgid "Edit theme"
 msgid "End the room?"
 msgstr "Temayı düzenle"
+
+#, fuzzy
+#| msgid "Enabled"
+msgid "End"
+msgstr "Etkin"
 
 msgid "Ends around {time}"
 msgstr "Yaklaşık {time} civarında biter"
@@ -2094,6 +2118,11 @@ msgstr "Dolgulu spektrum"
 msgid "Filter type"
 msgstr "Filtre türü"
 
+#, fuzzy
+#| msgid "Filter type"
+msgid "Filter"
+msgstr "Filtre türü"
+
 msgid "Find in {name}"
 msgstr "{name} içinde bul"
 
@@ -2187,6 +2216,11 @@ msgstr "Frekans"
 
 msgid "Friday"
 msgstr "Cuma"
+
+#, fuzzy
+#| msgid "April {year}"
+msgid "From {year}"
+msgstr "Nisan {year}"
 
 msgid "Full Bass & Treble"
 msgstr "Tam Bas ve Tiz"
@@ -2299,8 +2333,19 @@ msgstr "Yükseklik (%)"
 msgid "Help"
 msgstr "Yardım"
 
+msgid "Hi-res"
+msgstr ""
+
 msgid "Hidden"
 msgstr "Gizli"
+
+#, fuzzy
+#| msgid "after"
+msgid "Hide after"
+msgstr "sonra"
+
+msgid "Hide controls when idle"
+msgstr ""
 
 msgid "Hide sidebar"
 msgstr "Kenar çubuğunu gizle"
@@ -2394,6 +2439,11 @@ msgid "Imports files into the library, and watches added folders for changes."
 msgstr ""
 "Dosyaları kitaplığa içe aktarır ve eklenen klasörleri değişiklikler için "
 "izler."
+
+#, fuzzy
+#| msgid "Remote lyrics"
+msgid "In place of the lyrics"
+msgstr "Uzak şarkı sözleri"
 
 msgid "In playlist"
 msgstr "Çalma listesinde"
@@ -2532,6 +2582,11 @@ msgstr "Dizüstü/Kulaklık"
 msgid "Large"
 msgstr "Büyük"
 
+#, fuzzy
+#| msgid "Last 30 days"
+msgid "Last 3 months"
+msgstr "Son 30 gün"
+
 msgid "Last 30 days"
 msgstr "Son 30 gün"
 
@@ -2543,6 +2598,19 @@ msgstr "Son 7 gün"
 
 msgid "Last played"
 msgstr "Son çalınan"
+
+#, fuzzy
+#| msgid "Last played"
+msgid "Last year"
+msgstr "Son çalınan"
+
+#, fuzzy
+#| msgid "{count} play"
+#| msgid_plural "{count} plays"
+msgid "Last {count} day"
+msgid_plural "Last {count} days"
+msgstr[0] "{count} çalma"
+msgstr[1] "{count} çalmalar"
 
 msgid "Last.fm"
 msgstr "Last.fm"
@@ -2597,6 +2665,11 @@ msgstr "Açık"
 
 msgid "Limit"
 msgstr "Sınır"
+
+#, fuzzy
+#| msgid "Bar spacing (px)"
+msgid "Line spacing (px)"
+msgstr "Çubuk aralığı (px)"
 
 msgid "Linear"
 msgstr "Doğrusal"
@@ -2733,6 +2806,9 @@ msgstr "Arama"
 
 msgid "Lookups"
 msgstr "Aramalar"
+
+msgid "Lossless"
+msgstr ""
 
 #, fuzzy
 #| msgid "Connection lost. Reconnecting..."
@@ -3422,9 +3498,6 @@ msgstr "Libre.fm yetkilendirmesi açılıyor..."
 msgid "Optional. New images show up sooner with your own key."
 msgstr "İsteğe bağlı. Kendi anahtarınızla yeni görseller daha erken görünür."
 
-msgid "Optional. Rufin has its own."
-msgstr "İsteğe bağlı. Rufin'in kendi anahtarı var."
-
 msgid "Options"
 msgstr "Seçenekler"
 
@@ -3445,6 +3518,14 @@ msgstr "Özgün"
 
 msgid "Original: {value}"
 msgstr "Özgün: {value}"
+
+#, fuzzy
+#| msgid "Opacity (%)"
+msgid "Other lines opacity (%)"
+msgstr "Opaklık (%)"
+
+msgid "Other lines size (%)"
+msgstr ""
 
 msgid "Other releases"
 msgstr "Diğer sürümler"
@@ -3681,9 +3762,6 @@ msgstr "Farklı parça kapaklarını tercih et"
 msgid "Prefer server lyrics"
 msgstr "Sunucu şarkı sözlerini tercih et"
 
-msgid "Prefer translations"
-msgstr "Çevirileri tercih et"
-
 msgid "Preferences"
 msgstr "Tercihler"
 
@@ -3698,9 +3776,6 @@ msgstr "Kanalları koru"
 
 msgid "Preserve pitch"
 msgstr "Perdeyi koru"
-
-msgid "Preset name"
-msgstr "Ön ayar adı"
 
 msgid "Preset text"
 msgstr "Ön ayar metni"
@@ -3755,9 +3830,6 @@ msgstr "Profil PIN'i"
 msgid "Profile up to date"
 msgstr "Profil güncel"
 
-msgid "Pronunciation"
-msgstr "Telaffuz"
-
 msgid "Protocol"
 msgstr "Protokol"
 
@@ -3780,6 +3852,9 @@ msgstr "Mor"
 
 msgid "Q"
 msgstr "Q"
+
+msgid "Quality"
+msgstr ""
 
 msgid "Queue tracks to show"
 msgstr "Gösterilecek parçaları kuyruğa al"
@@ -3809,6 +3884,15 @@ msgstr "Çık"
 
 msgid "Radio"
 msgstr "Radyo"
+
+msgid "Raised panes in Dark"
+msgstr ""
+
+msgid "Raised panes in Light"
+msgstr ""
+
+msgid "Raised panes"
+msgstr ""
 
 msgid "Random"
 msgstr "Rastgele"
@@ -4009,6 +4093,11 @@ msgstr "Klasörden kaldır"
 msgid "Remove from room"
 msgstr "Şuradan kaldırıldı"
 
+#, fuzzy
+#| msgid "Remove from Playlist"
+msgid "Remove from {playlist}"
+msgstr "Çalma Listesinden Kaldır"
+
 msgid "Remove group"
 msgstr "Grubu kaldır"
 
@@ -4112,7 +4201,7 @@ msgstr "Kaydedilmiş ön ayarları silmeden varsayılanları geri yükle"
 msgid "Restore player layout"
 msgstr "Oynatıcı düzenini geri yükle"
 
-msgid "Restore readings, karaoke and fonts; storage stays"
+msgid "Restore readings, karaoke, fonts and layout; storage stays"
 msgstr ""
 
 msgid "Restore"
@@ -4228,6 +4317,11 @@ msgstr "Sunucu Ayarlarını Kaydet"
 
 msgid "Save changes automatically"
 msgstr "Değişiklikleri otomatik kaydet"
+
+#, fuzzy
+#| msgid "Save in folder"
+msgid "Save filter"
+msgstr "Klasöre kaydet"
 
 msgid "Save in folder"
 msgstr "Klasöre kaydet"
@@ -4772,6 +4866,11 @@ msgstr "Sıralama ölçütü"
 msgid "Sort name"
 msgstr "Sıralama adı"
 
+#, fuzzy
+#| msgid "Change sort order"
+msgid "Sort order"
+msgstr "Sıralama düzenini değiştir"
+
 msgid "Sort title"
 msgstr "Sıralama başlığı"
 
@@ -5120,9 +5219,6 @@ msgstr "Başlık"
 msgid "Toggle Fullscreen"
 msgstr "Tam Ekranı Aç/Kapat"
 
-msgid "Tone and channels"
-msgstr "Ton ve kanallar"
-
 msgid "Tools"
 msgstr "Araçlar"
 
@@ -5203,6 +5299,11 @@ msgstr "Dönüştürülmüş"
 
 msgid "Translation language"
 msgstr "Çeviri dili"
+
+#, fuzzy
+#| msgid "Prefer translations"
+msgid "Translations"
+msgstr "Çevirileri tercih et"
 
 #, fuzzy
 #| msgid "Prefer translations"
@@ -5287,8 +5388,10 @@ msgstr "Ses açık"
 msgid "Unplayed"
 msgstr "Çalınmadı"
 
-msgid "Unsaved"
-msgstr "Kaydedilmedi"
+#, fuzzy
+#| msgid "April {year}"
+msgid "Until {year}"
+msgstr "Nisan {year}"
 
 msgid "Untitled"
 msgstr "Başlıksız"
@@ -5537,6 +5640,11 @@ msgstr "İndirmeleri yapılandırmak için bir kaynak ekleyin."
 msgid "You"
 msgstr ""
 
+#, fuzzy
+#| msgid "Your own API key"
+msgid "Your API key"
+msgstr "Kendi API anahtarınız"
+
 msgid "Your library is ready"
 msgstr "Kitaplığınız hazır"
 
@@ -5553,9 +5661,6 @@ msgstr "Müziğiniz buraya ait"
 msgid "Your name"
 msgstr "Sıralama adı"
 
-msgid "Your own API key"
-msgstr "Kendi API anahtarınız"
-
 #, fuzzy
 #| msgid "Your own API key"
 msgid "Your own relay"
@@ -5569,6 +5674,9 @@ msgstr "Rufin'deki {period} döneminiz"
 
 msgid "Your {period}"
 msgstr "{period} döneminiz"
+
+msgid "above {rating}"
+msgstr ""
 
 msgid "above"
 msgstr "üstünde"
@@ -5590,6 +5698,9 @@ msgstr "herhangi biri"
 
 msgid "before"
 msgstr "önce"
+
+msgid "below {rating}"
+msgstr ""
 
 msgid "below"
 msgstr "altında"
@@ -5680,6 +5791,14 @@ msgid_plural "{count} entries"
 msgstr[0] "{count} giriş"
 msgstr[1] "{count} girişler"
 
+#, fuzzy
+#| msgid "{count} folder"
+#| msgid_plural "{count} folders"
+msgid "{count} filter"
+msgid_plural "{count} filters"
+msgstr[0] "{count} klasör"
+msgstr[1] "{count} klasörler"
+
 msgid "{count} folder selected"
 msgid_plural "{count} folders selected"
 msgstr[0] "{count} klasör seçildi"
@@ -5762,6 +5881,11 @@ msgid_plural "{field} · Different across {count} tracks"
 msgstr[0] "{field} · parça {count} boyunca farklılık gösteriyor"
 msgstr[1] "{field} · parça {count} boyunca farklılıklar gösteriyor"
 
+#, fuzzy
+#| msgid "Original: {value}"
+msgid "{filter}: {value}"
+msgstr "Özgün: {value}"
+
 msgid "{minutes} min"
 msgstr "{minutes} dk"
 
@@ -5796,6 +5920,11 @@ msgstr "{stage}: {completed}"
 
 msgid "{title} and {count} more"
 msgstr ""
+
+#, fuzzy
+#| msgid "May {year}"
+msgid "{year}s"
+msgstr "Mayıs {year}"
 
 #. Windows installer: FinishText.
 msgctxt "Windows installer"
@@ -5878,6 +6007,39 @@ msgstr "{app_name} otomatik güncelleme seçeneği geçersiz."
 msgctxt "Windows installer"
 msgid "Welcome to Rufin Setup"
 msgstr "Rufin Kurulumuna Hoş Geldiniz"
+
+#~ msgid "Auto"
+#~ msgstr "Otomatik"
+
+#~ msgid "Bands"
+#~ msgstr "Bantlar"
+
+#~ msgid "Bandwidth"
+#~ msgstr "Bant genişliği"
+
+#~ msgid "Copy of {name}"
+#~ msgstr "{name} kopyası"
+
+#~ msgid "Enabled"
+#~ msgstr "Etkin"
+
+#~ msgid "Preset name"
+#~ msgstr "Ön ayar adı"
+
+#~ msgid "Tone and channels"
+#~ msgstr "Ton ve kanallar"
+
+#~ msgid "Unsaved"
+#~ msgstr "Kaydedilmedi"
+
+#~ msgid "Optional. Rufin has its own."
+#~ msgstr "İsteğe bağlı. Rufin'in kendi anahtarı var."
+
+#~ msgid "Prefer translations"
+#~ msgstr "Çevirileri tercih et"
+
+#~ msgid "Pronunciation"
+#~ msgstr "Telaffuz"
 
 #~ msgid "Edit Playlist"
 #~ msgstr "Çalma Listesini Düzenle"
