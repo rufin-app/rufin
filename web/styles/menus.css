@@ -120,6 +120,12 @@ html:not(.enhanced) #track-menu {
   border-radius: 7px;
   cursor: pointer;
 }
+/* A choice in a popover row, as GTK's Audio output dropdown. */
+.menu-switch > select {
+  width: 180px;
+  height: 30px;
+  text-overflow: ellipsis;
+}
 .menu-switch:hover {
   background: var(--hover);
 }
