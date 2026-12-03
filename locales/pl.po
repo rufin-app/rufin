@@ -231,6 +231,11 @@ msgstr ""
 "wybranie uprawnień do folderu lokalnego."
 
 msgid ""
+"Required. Last.fm answers only keys whose owner has a Last.fm Pro "
+"subscription."
+msgstr ""
+
+msgid ""
 "Route server media through this device instead of sharing provider URLs with "
 "the renderer"
 msgstr ""
@@ -592,6 +597,9 @@ msgstr "Album"
 msgid "Albums"
 msgstr "Albumy"
 
+msgid "Alignment"
+msgstr ""
+
 msgid "All Music"
 msgstr "Cała Muzyka"
 
@@ -760,9 +768,6 @@ msgstr ""
 msgid "Auto DJ"
 msgstr ""
 
-msgid "Auto"
-msgstr ""
-
 msgid "AutoEQ / APO"
 msgstr ""
 
@@ -829,12 +834,6 @@ msgstr ""
 msgid "Band"
 msgstr ""
 
-msgid "Bands"
-msgstr ""
-
-msgid "Bandwidth"
-msgstr ""
-
 msgid "Bar count"
 msgstr ""
 
@@ -851,6 +850,9 @@ msgid "Bearer token"
 msgstr ""
 
 msgid "Behavior"
+msgstr ""
+
+msgid "Below each line"
 msgstr ""
 
 msgid "Beside the cover"
@@ -935,6 +937,9 @@ msgid "Casting network"
 msgstr ""
 
 msgid "Casting"
+msgstr ""
+
+msgid "Center"
 msgstr ""
 
 msgid "Centered bars"
@@ -1258,6 +1263,9 @@ msgstr ""
 msgid "Connection"
 msgstr ""
 
+msgid "Content only"
+msgstr ""
+
 msgid "Content size"
 msgstr ""
 
@@ -1298,9 +1306,6 @@ msgid "Copy invite"
 msgstr ""
 
 msgid "Copy link"
-msgstr ""
-
-msgid "Copy of {name}"
 msgstr ""
 
 msgid "Copy"
@@ -1816,9 +1821,6 @@ msgstr ""
 msgid "Enable"
 msgstr ""
 
-msgid "Enabled"
-msgstr ""
-
 msgid "Encoding peak"
 msgstr ""
 
@@ -1835,6 +1837,9 @@ msgid "End room"
 msgstr ""
 
 msgid "End the room?"
+msgstr ""
+
+msgid "End"
 msgstr ""
 
 msgid "Ends around {time}"
@@ -2254,6 +2259,12 @@ msgstr ""
 msgid "Hidden"
 msgstr ""
 
+msgid "Hide after"
+msgstr ""
+
+msgid "Hide controls when idle"
+msgstr ""
+
 msgid "Hide sidebar"
 msgstr ""
 
@@ -2342,6 +2353,9 @@ msgstr[1] ""
 msgstr[2] ""
 
 msgid "Imports files into the library, and watches added folders for changes."
+msgstr ""
+
+msgid "In place of the lyrics"
 msgstr ""
 
 msgid "In playlist"
@@ -2537,6 +2551,9 @@ msgid "Light"
 msgstr ""
 
 msgid "Limit"
+msgstr ""
+
+msgid "Line spacing (px)"
 msgstr ""
 
 msgid "Linear"
@@ -3324,9 +3341,6 @@ msgstr ""
 msgid "Optional. New images show up sooner with your own key."
 msgstr ""
 
-msgid "Optional. Rufin has its own."
-msgstr ""
-
 msgid "Options"
 msgstr ""
 
@@ -3346,6 +3360,12 @@ msgid "Original"
 msgstr ""
 
 msgid "Original: {value}"
+msgstr ""
+
+msgid "Other lines opacity (%)"
+msgstr ""
+
+msgid "Other lines size (%)"
 msgstr ""
 
 msgid "Other releases"
@@ -3576,9 +3596,6 @@ msgstr ""
 msgid "Prefer server lyrics"
 msgstr ""
 
-msgid "Prefer translations"
-msgstr ""
-
 msgid "Preferences"
 msgstr ""
 
@@ -3592,9 +3609,6 @@ msgid "Preserve channels"
 msgstr ""
 
 msgid "Preserve pitch"
-msgstr ""
-
-msgid "Preset name"
 msgstr ""
 
 msgid "Preset text"
@@ -3648,9 +3662,6 @@ msgstr ""
 msgid "Profile up to date"
 msgstr ""
 
-msgid "Pronunciation"
-msgstr ""
-
 msgid "Protocol"
 msgstr ""
 
@@ -3697,6 +3708,15 @@ msgid "Quit"
 msgstr ""
 
 msgid "Radio"
+msgstr ""
+
+msgid "Raised panes in Dark"
+msgstr ""
+
+msgid "Raised panes in Light"
+msgstr ""
+
+msgid "Raised panes"
 msgstr ""
 
 msgid "Random"
@@ -3888,6 +3908,9 @@ msgstr ""
 msgid "Remove from room"
 msgstr ""
 
+msgid "Remove from {playlist}"
+msgstr ""
+
 msgid "Remove group"
 msgstr ""
 
@@ -3987,7 +4010,7 @@ msgstr ""
 msgid "Restore player layout"
 msgstr ""
 
-msgid "Restore readings, karaoke and fonts; storage stays"
+msgid "Restore readings, karaoke, fonts and layout; storage stays"
 msgstr ""
 
 msgid "Restore"
@@ -4944,9 +4967,6 @@ msgstr ""
 msgid "Toggle Fullscreen"
 msgstr ""
 
-msgid "Tone and channels"
-msgstr ""
-
 msgid "Tools"
 msgstr ""
 
@@ -5022,6 +5042,9 @@ msgstr ""
 msgid "Translation language"
 msgstr ""
 
+msgid "Translations"
+msgstr ""
+
 msgid "Translators"
 msgstr ""
 
@@ -5095,9 +5118,6 @@ msgid "Unmuted"
 msgstr ""
 
 msgid "Unplayed"
-msgstr ""
-
-msgid "Unsaved"
 msgstr ""
 
 msgid "Untitled"
@@ -5331,6 +5351,11 @@ msgstr ""
 msgid "You"
 msgstr ""
 
+#, fuzzy
+#| msgid "API key"
+msgid "Your API key"
+msgstr "Klucz API"
+
 msgid "Your library is ready"
 msgstr ""
 
@@ -5341,9 +5366,6 @@ msgid "Your music keeps playing"
 msgstr ""
 
 msgid "Your name"
-msgstr ""
-
-msgid "Your own API key"
 msgstr ""
 
 msgid "Your own relay"

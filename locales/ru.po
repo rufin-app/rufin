@@ -233,6 +233,11 @@ msgstr ""
 "повторно выбрать разрешения для локальной папки."
 
 msgid ""
+"Required. Last.fm answers only keys whose owner has a Last.fm Pro "
+"subscription."
+msgstr ""
+
+msgid ""
 "Route server media through this device instead of sharing provider URLs with "
 "the renderer"
 msgstr ""
@@ -598,6 +603,9 @@ msgstr "Альбом"
 msgid "Albums"
 msgstr "Альбомы"
 
+msgid "Alignment"
+msgstr ""
+
 msgid "All Music"
 msgstr "Вся Музыка"
 
@@ -769,9 +777,6 @@ msgstr "Порог автоматического пополнения плей�
 msgid "Auto DJ"
 msgstr "Авто-DJ"
 
-msgid "Auto"
-msgstr "Авто"
-
 msgid "AutoEQ / APO"
 msgstr "AutoEQ / APO"
 
@@ -840,12 +845,6 @@ msgstr "Компоновка диапазона"
 msgid "Band"
 msgstr "Диапазон"
 
-msgid "Bands"
-msgstr "Диапазоны"
-
-msgid "Bandwidth"
-msgstr "Полоса пропускания"
-
 msgid "Bar count"
 msgstr "Количество баров"
 
@@ -863,6 +862,9 @@ msgstr "Токен-носитель"
 
 msgid "Behavior"
 msgstr "Поведение"
+
+msgid "Below each line"
+msgstr ""
 
 msgid "Beside the cover"
 msgstr "Рядом с обложкой"
@@ -949,6 +951,11 @@ msgstr "Сеть для трансляции"
 
 msgid "Casting"
 msgstr "Трансляция"
+
+#, fuzzy
+#| msgid "Centered bars"
+msgid "Center"
+msgstr "Центрированные полосы"
 
 msgid "Centered bars"
 msgstr "Центрированные полосы"
@@ -1280,6 +1287,11 @@ msgstr "Соединение"
 
 #, fuzzy
 #| msgid "Contents"
+msgid "Content only"
+msgstr "Содержание"
+
+#, fuzzy
+#| msgid "Contents"
 msgid "Content size"
 msgstr "Содержание"
 
@@ -1325,9 +1337,6 @@ msgstr "Скопировать приглашение"
 
 msgid "Copy link"
 msgstr "Копировать ссылку"
-
-msgid "Copy of {name}"
-msgstr "Копия {name}"
 
 msgid "Copy"
 msgstr "Копировать"
@@ -1866,9 +1875,6 @@ msgstr "Включить приватный режим"
 msgid "Enable"
 msgstr "Активировать"
 
-msgid "Enabled"
-msgstr "Включено"
-
 msgid "Encoding peak"
 msgstr "Пик кодирования"
 
@@ -1886,6 +1892,11 @@ msgstr "Завершить сеанс"
 
 msgid "End the room?"
 msgstr "Завершить сеанс?"
+
+#, fuzzy
+#| msgid "Enabled"
+msgid "End"
+msgstr "Включено"
 
 msgid "Ends around {time}"
 msgstr "Заканчивается около {time}"
@@ -2310,6 +2321,14 @@ msgstr "Помощь"
 msgid "Hidden"
 msgstr "Скрыт"
 
+#, fuzzy
+#| msgid "after"
+msgid "Hide after"
+msgstr "после"
+
+msgid "Hide controls when idle"
+msgstr ""
+
 msgid "Hide sidebar"
 msgstr "Скрыть боковую панель"
 
@@ -2402,6 +2421,11 @@ msgstr[2] "Импортировано {count} прослушиваний."
 msgid "Imports files into the library, and watches added folders for changes."
 msgstr ""
 "Импортирует файлы в библиотеку и отслеживает изменения в добавленных папках."
+
+#, fuzzy
+#| msgid "Remote lyrics"
+msgid "In place of the lyrics"
+msgstr "Удалённые тексты песен"
 
 msgid "In playlist"
 msgstr "В плейлисте"
@@ -2599,6 +2623,11 @@ msgstr "Светлый"
 
 msgid "Limit"
 msgstr "Ограничение"
+
+#, fuzzy
+#| msgid "Bar spacing (px)"
+msgid "Line spacing (px)"
+msgstr "Интервал между панелями (в пикселях)"
 
 msgid "Linear"
 msgstr "Линейная"
@@ -3411,9 +3440,6 @@ msgstr ""
 "Необязательно. Новые изображения будут отображаться быстрее, если вы "
 "используете свой ключ."
 
-msgid "Optional. Rufin has its own."
-msgstr "Необязательно. У Rufin есть свой."
-
 msgid "Options"
 msgstr "Параметры"
 
@@ -3434,6 +3460,14 @@ msgstr "Оригинал"
 
 msgid "Original: {value}"
 msgstr "Оригинал: {value}"
+
+#, fuzzy
+#| msgid "Opacity (%)"
+msgid "Other lines opacity (%)"
+msgstr "Прозрачность (%)"
+
+msgid "Other lines size (%)"
+msgstr ""
 
 msgid "Other releases"
 msgstr "Другие выпуски"
@@ -3668,9 +3702,6 @@ msgstr "Предпочитать отдельные обложки для тре
 msgid "Prefer server lyrics"
 msgstr "Предпочитать тексты песен с сервера"
 
-msgid "Prefer translations"
-msgstr "Предпочитать переводы"
-
 msgid "Preferences"
 msgstr "Настройки"
 
@@ -3685,9 +3716,6 @@ msgstr "Сохранить каналы"
 
 msgid "Preserve pitch"
 msgstr "Сохранить высоту звука"
-
-msgid "Preset name"
-msgstr "Имя пресета"
 
 msgid "Preset text"
 msgstr "Пресет текста"
@@ -3742,9 +3770,6 @@ msgstr "PIN-код профиля"
 msgid "Profile up to date"
 msgstr "Профиль обновлен"
 
-msgid "Pronunciation"
-msgstr "Произношение"
-
 msgid "Protocol"
 msgstr "Протокол"
 
@@ -3794,6 +3819,15 @@ msgstr "Выход"
 
 msgid "Radio"
 msgstr "Радио"
+
+msgid "Raised panes in Dark"
+msgstr ""
+
+msgid "Raised panes in Light"
+msgstr ""
+
+msgid "Raised panes"
+msgstr ""
 
 msgid "Random"
 msgstr "Перемешать"
@@ -3986,6 +4020,11 @@ msgstr "Удалить из папки"
 msgid "Remove from room"
 msgstr "Удалить из комнаты"
 
+#, fuzzy
+#| msgid "Remove from playlist"
+msgid "Remove from {playlist}"
+msgstr "Удалить из плейлиста"
+
 msgid "Remove group"
 msgstr "Удалить группу"
 
@@ -4089,7 +4128,7 @@ msgstr "Восстановить настройки по умолчанию, н�
 msgid "Restore player layout"
 msgstr "Восстановить макет плеера"
 
-msgid "Restore readings, karaoke and fonts; storage stays"
+msgid "Restore readings, karaoke, fonts and layout; storage stays"
 msgstr ""
 
 msgid "Restore"
@@ -5065,9 +5104,6 @@ msgstr "Название"
 msgid "Toggle Fullscreen"
 msgstr "Полноэкранный режим"
 
-msgid "Tone and channels"
-msgstr "Тон и каналы"
-
 msgid "Tools"
 msgstr "Инструменты"
 
@@ -5143,6 +5179,11 @@ msgstr "Перевести"
 
 msgid "Translation language"
 msgstr "Язык перевода"
+
+#, fuzzy
+#| msgid "Translators"
+msgid "Translations"
+msgstr "Переводчики"
 
 msgid "Translators"
 msgstr "Переводчики"
@@ -5222,9 +5263,6 @@ msgstr "Звук включен"
 
 msgid "Unplayed"
 msgstr "Не прослушано"
-
-msgid "Unsaved"
-msgstr "Несохраненный"
 
 msgid "Untitled"
 msgstr "Без названия"
@@ -5463,6 +5501,11 @@ msgstr "Необходимо настроить локальный адрес"
 msgid "You"
 msgstr "Вы"
 
+#, fuzzy
+#| msgid "Your own API key"
+msgid "Your API key"
+msgstr "Ваш собственный ключ API"
+
 msgid "Your library is ready"
 msgstr "Ваша библиотека готова"
 
@@ -5474,9 +5517,6 @@ msgstr "Ваша музыка продолжает воспроизводить�
 
 msgid "Your name"
 msgstr "Ваше имя"
-
-msgid "Your own API key"
-msgstr "Ваш собственный ключ API"
 
 msgid "Your own relay"
 msgstr "Ваш собственный ретранслятор"
@@ -5814,6 +5854,39 @@ msgstr "Параметр автоматического обновления {ap
 msgctxt "Windows installer"
 msgid "Welcome to Rufin Setup"
 msgstr "Добро пожаловать в программу установки Rufin"
+
+#~ msgid "Auto"
+#~ msgstr "Авто"
+
+#~ msgid "Bands"
+#~ msgstr "Диапазоны"
+
+#~ msgid "Bandwidth"
+#~ msgstr "Полоса пропускания"
+
+#~ msgid "Copy of {name}"
+#~ msgstr "Копия {name}"
+
+#~ msgid "Enabled"
+#~ msgstr "Включено"
+
+#~ msgid "Preset name"
+#~ msgstr "Имя пресета"
+
+#~ msgid "Tone and channels"
+#~ msgstr "Тон и каналы"
+
+#~ msgid "Unsaved"
+#~ msgstr "Несохраненный"
+
+#~ msgid "Optional. Rufin has its own."
+#~ msgstr "Необязательно. У Rufin есть свой."
+
+#~ msgid "Prefer translations"
+#~ msgstr "Предпочитать переводы"
+
+#~ msgid "Pronunciation"
+#~ msgstr "Произношение"
 
 #~ msgid "Edit Playlist"
 #~ msgstr "Редактировать плейлист"
@@ -6520,9 +6593,6 @@ msgstr "Добро пожаловать в программу установки
 
 #~ msgid "Play smart playlist"
 #~ msgstr "Воспроизвести умный плейлист"
-
-#~ msgid "Remove from playlist"
-#~ msgstr "Удалить из плейлиста"
 
 #~ msgid "ALSA"
 #~ msgstr "ALSA"
