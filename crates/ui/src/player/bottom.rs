@@ -886,6 +886,11 @@ pub fn build_transport_controls(builder: &gtk::Builder, resource: &str) -> Trans
     progress_stack.set_visible_child(&progress);
     let weak_scale = progress.downgrade();
     install_scale_fill_updates(&progress);
+    // The wheel does nothing on the seek bar: GtkRange would seek to the current second.
+    let wheel = gtk::EventControllerScroll::new(gtk::EventControllerScrollFlags::BOTH_AXES);
+    wheel.set_propagation_phase(gtk::PropagationPhase::Capture);
+    wheel.connect_scroll(|_, _, _| glib::Propagation::Stop);
+    progress.add_controller(wheel);
     install_pointer_value_bubble(
         &progress_stack,
         seek_preview,
