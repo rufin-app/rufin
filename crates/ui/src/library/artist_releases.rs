@@ -161,7 +161,7 @@ impl ArtistRowsModel {
             let start = u32::from(old != 0 && count != 0);
             self.items_changed(start, old - start, count - start);
         } else {
-            self.refresh_items(|_| true);
+            self.refresh_items(|row| !matches!(row, ArtistRouteRow::Static { .. }));
         }
     }
     #[expect(
