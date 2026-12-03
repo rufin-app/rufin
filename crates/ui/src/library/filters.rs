@@ -258,8 +258,9 @@ impl ToolbarFilters {
         let (weak, set) = (Rc::downgrade(self), Rc::clone(set));
         Rc::new(move |change: &dyn Fn(&mut ListFilters)| {
             change(&mut set.borrow_mut());
+            let changed = set.borrow().clone();
             if let Some(filters) = weak.upgrade() {
-                filters.apply(set.borrow().clone());
+                filters.apply(changed);
             }
         })
     }
