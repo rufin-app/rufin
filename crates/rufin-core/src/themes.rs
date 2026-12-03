@@ -19,6 +19,15 @@ pub const CONTROLLER_COLORS: &[(&str, &str)] = &[
     ("--line", "var(--sidebar-border-color)"),
     ("--border-color", "var(--border-color)"),
     ("--hover", "var(--shade-color)"),
+    // The shell's surfaces, as GTK resolves them for the theme (style.css).
+    ("--shell-frame-bg-color", "var(--shell-frame-bg-color)"),
+    ("--shell-panes-bg-color", "var(--shell-panes-bg-color)"),
+    ("--shell-sidebar-bg-color", "var(--shell-sidebar-bg-color)"),
+    ("--shell-content-bg-color", "var(--shell-content-bg-color)"),
+    (
+        "--shell-right-sidebar-bg-color",
+        "var(--shell-right-sidebar-bg-color)",
+    ),
     (
         "--muted",
         "color-mix(in srgb, var(--view-fg-color) var(--dim-opacity, 60%), transparent)",
@@ -89,18 +98,62 @@ pub fn controller_colors(
         }
         themes.extend(custom);
     }
+    let panes = |id: &str| {
+        pane_colors(
+            settings
+                .appearance
+                .theme_panes
+                .get(id)
+                .copied()
+                .unwrap_or_default(),
+        )
+    };
     let Some(theme) = preference.selected(&themes) else {
-        return system_colors(
+        let mut colors = system_colors(
             settings.appearance.accent_preference,
             &settings.appearance.theme_accents,
         );
+        // System shows Light's panes or Dark's, as it shows their colors.
+        for ((key, light), (_, dark)) in panes(&themes[0].id).into_iter().zip(panes(&themes[1].id))
+        {
+            let value = if light == dark {
+                light.into()
+            } else {
+                format!("light-dark({light}, {dark})")
+            };
+            colors.insert(key.into(), value);
+        }
+        return colors;
     };
-    theme_colors(
+    let mut colors = theme_colors(
         theme,
         &themes,
         settings.appearance.accent_preference,
         &settings.appearance.theme_accents,
-    )
+    );
+    colors.extend(
+        panes(&theme.id)
+            .into_iter()
+            .map(|(key, value)| (key.into(), value.into())),
+    );
+    colors
+}
+
+/// The shell variables a pane style sets: each pane on the panes' surface, or on the frame's.
+pub fn pane_colors(style: crate::settings::PaneStyle) -> [(&'static str, &'static str); 3] {
+    use crate::settings::PaneStyle;
+    const PANES: &str = "var(--shell-panes-bg-color)";
+    const FRAME: &str = "var(--shell-frame-bg-color)";
+    let (sidebars, content) = match style {
+        PaneStyle::All => (PANES, PANES),
+        PaneStyle::ContentOnly => (FRAME, PANES),
+        PaneStyle::Flat => (FRAME, FRAME),
+    };
+    [
+        ("--shell-sidebar-bg-color", sidebars),
+        ("--shell-content-bg-color", content),
+        ("--shell-right-sidebar-bg-color", sidebars),
+    ]
 }
 
 pub fn theme_colors(

@@ -57,21 +57,23 @@ impl ApplicationAppearance {
         style.connect_dark_notify(apply_fallback);
 
         let base_provider = gtk::CssProvider::new();
-        // A provider answers style.css's color scheme and contrast queries from its own
-        // properties, not from libadwaita's, so they follow the style manager.
+        // A provider answers its color scheme and contrast queries from its own properties, not
+        // from libadwaita's, so style.css's and the theme's follow the style manager.
         let follow_style = {
-            let provider = base_provider.clone();
+            let providers = [base_provider.clone(), override_provider.clone()];
             move |style: &adw::StyleManager| {
-                provider.set_prefers_color_scheme(if style.is_dark() {
-                    gtk::InterfaceColorScheme::Dark
-                } else {
-                    gtk::InterfaceColorScheme::Light
-                });
-                provider.set_prefers_contrast(if style.is_high_contrast() {
-                    gtk::InterfaceContrast::More
-                } else {
-                    gtk::InterfaceContrast::NoPreference
-                });
+                for provider in &providers {
+                    provider.set_prefers_color_scheme(if style.is_dark() {
+                        gtk::InterfaceColorScheme::Dark
+                    } else {
+                        gtk::InterfaceColorScheme::Light
+                    });
+                    provider.set_prefers_contrast(if style.is_high_contrast() {
+                        gtk::InterfaceContrast::More
+                    } else {
+                        gtk::InterfaceContrast::NoPreference
+                    });
+                }
             }
         };
         follow_style(&style);
@@ -267,6 +269,21 @@ fn appearance_override_css(settings: &Settings, themes: &[Theme]) -> String {
     {
         append_accent(&mut css, color, "#ffffff");
     }
+    let panes = |theme: &Theme| {
+        let style = settings
+            .appearance
+            .theme_panes
+            .get(&theme.id)
+            .copied()
+            .unwrap_or_default();
+        rufin_core::themes::pane_colors(style)
+            .iter()
+            .map(|(key, value)| format!("  {key}: {value};\n"))
+            .collect::<String>()
+    };
+    if let Some(theme) = theme {
+        css.push_str(&panes(theme));
+    }
     let lyrics = &settings.lyrics;
     if let Some(color) = lyrics.preferences.lyrics_highlight_color.as_deref() {
         css.push_str("  --lyrics-highlight-color: ");
@@ -274,6 +291,15 @@ fn appearance_override_css(settings: &Settings, themes: &[Theme]) -> String {
         css.push_str(";\n");
     }
     css.push_str("}\n");
+    // System shows Light's panes or Dark's, as it shows their colors.
+    if theme.is_none() {
+        for (scheme, theme) in [("light", &themes[0]), ("dark", &themes[1])] {
+            css.push_str(&format!(
+                "@media (prefers-color-scheme: {scheme}) {{\n:root {{\n{}}}\n}}\n",
+                panes(theme)
+            ));
+        }
+    }
     let preferences = &lyrics.preferences;
     // The current line is drawn at the chosen size, the others smaller and fainter, each from
     // the side the lines are aligned to.

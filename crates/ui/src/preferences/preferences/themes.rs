@@ -3,7 +3,7 @@ use crate::shell::shell::Shell;
 use adw::prelude::*;
 use gtk::glib;
 use rufin_core::settings::{AccentPreference, ThemePreference};
-use rufin_core::themes::{Accent, PreviewColor};
+use rufin_core::themes::{Accent, PreviewColor, Theme};
 use std::rc::Rc;
 
 /// The theme picker. `titled` names its group where no header does, as on the first run.
@@ -137,8 +137,20 @@ fn populate(
         let builder = crate::ui_resource::builder(resource);
         crate::objects!(builder, resource, {
             tile: gtk::Box, select: gtk::ToggleButton, preview: gtk::DrawingArea,
-            name: gtk::Label, accent: gtk::DropDown, edit: gtk::Button,
+            name: gtk::Label, accent: gtk::DropDown, edit: gtk::Button, panes: gtk::MenuButton,
         });
+        // System follows Light or Dark, so its tile sets both of theirs.
+        match theme {
+            Some(theme) => bind_panes(shell, &panes, &[(theme, None)]),
+            None => bind_panes(
+                shell,
+                &panes,
+                &[
+                    (&themes[0], Some(localization::tr("Raised panes in Light"))),
+                    (&themes[1], Some(localization::tr("Raised panes in Dark"))),
+                ],
+            ),
+        }
         if let Some(path) = theme.and_then(|theme| theme.path.as_ref()) {
             edit.set_visible(true);
             let file = gtk::gio::File::for_path(path);
@@ -424,6 +436,87 @@ fn populate(
             accent.connect_selected_notify(tooltip);
         }
     }
+}
+
+/// A tile's pane menu: one choice of pane style for each of `themes`, under its title when given.
+fn bind_panes(shell: &Rc<Shell>, button: &gtk::MenuButton, themes: &[(&Theme, Option<String>)]) {
+    use rufin_core::settings::PaneStyle;
+    let key = |style: PaneStyle| match style {
+        PaneStyle::All => "all",
+        PaneStyle::ContentOnly => "content-only",
+        PaneStyle::Flat => "flat",
+    };
+    let actions = gtk::gio::SimpleActionGroup::new();
+    let menu = gtk::gio::Menu::new();
+    let mut choices = Vec::new();
+    for (index, (theme, title)) in themes.iter().enumerate() {
+        let name = format!("panes-{index}");
+        let action = gtk::gio::SimpleAction::new_stateful(
+            &name,
+            Some(glib::VariantTy::STRING),
+            &key(PaneStyle::All).to_variant(),
+        );
+        choices.push((action.clone(), theme.id.clone()));
+        let weak = Rc::downgrade(shell);
+        let id = theme.id.clone();
+        action.connect_change_state(move |action, value| {
+            let Some(shell) = weak.upgrade() else { return };
+            let Some(chosen) = value.and_then(|value| value.str()).and_then(|value| {
+                PaneStyle::ALL
+                    .into_iter()
+                    .find(|style| key(*style) == value)
+            }) else {
+                return;
+            };
+            action.set_state(&key(chosen).to_variant());
+            if let Some(settings) =
+                shell
+                    .settings
+                    .update_app_settings("theme panes setting", |settings| {
+                        let panes = &mut settings.appearance.theme_panes;
+                        let before = panes.get(&id).copied().unwrap_or_default();
+                        if chosen == PaneStyle::All {
+                            panes.remove(&id);
+                        } else {
+                            panes.insert(id.clone(), chosen);
+                        }
+                        before != chosen
+                    })
+            {
+                shell.appearance.apply(&settings);
+                shell.publish_controller_appearance();
+            }
+        });
+        actions.add_action(&action);
+        let section = gtk::gio::Menu::new();
+        for style in PaneStyle::ALL {
+            section.append(
+                Some(&localization::tr(style.title())),
+                Some(&format!("tile.{name}::{}", key(style))),
+            );
+        }
+        menu.append_section(
+            title.as_deref().or(Some(&localization::tr("Raised panes"))),
+            &section,
+        );
+    }
+    button.insert_action_group("tile", Some(&actions));
+    button.set_menu_model(Some(&menu));
+    // Another tile's menu may have changed a style since, as System's does Light's and Dark's.
+    let weak = Rc::downgrade(shell);
+    button.set_create_popup_func(move |_| {
+        let Some(shell) = weak.upgrade() else { return };
+        let settings = shell.settings.current.borrow();
+        for (action, id) in &choices {
+            let style = settings
+                .appearance
+                .theme_panes
+                .get(id)
+                .copied()
+                .unwrap_or_default();
+            action.set_state(&key(style).to_variant());
+        }
+    });
 }
 
 fn accent_factory(accents: &[Accent], show_name: bool) -> gtk::SignalListItemFactory {

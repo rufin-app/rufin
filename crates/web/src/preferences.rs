@@ -243,7 +243,7 @@ async fn values(products: &ProductHandles) -> Result<Value, Error> {
         "playlists": quick_mix.playlists.into_iter().map(quick_mix_choice).collect::<Vec<_>>(),
     });
     Ok(
-        json!({"values": values, "defaults": defaults, "sections": sections, "iroh_relay": products.settings.iroh_relay(), "stream_quality": stream_quality, "routes": routes, "home_blocks": blocks, "quick_mix": quick_mix, "providers": providers, "themes": themes, "theme_preview": rufin_core::themes::preview(), "theme_errors": theme_errors, "server_recommendations_shown": server_recommendations_shown, "page_size": page_size, "queue_size": queue_size, "lyrics": lyrics}),
+        json!({"values": values, "defaults": defaults, "sections": sections, "iroh_relay": products.settings.iroh_relay(), "stream_quality": stream_quality, "routes": routes, "home_blocks": blocks, "quick_mix": quick_mix, "providers": providers, "themes": themes, "theme_preview": rufin_core::themes::preview(), "pane_styles": rufin_core::settings::PaneStyle::ALL.map(|style| json!({"style": style, "title": localization::tr(style.title())})), "theme_errors": theme_errors, "server_recommendations_shown": server_recommendations_shown, "page_size": page_size, "queue_size": queue_size, "lyrics": lyrics}),
     )
 }
 
@@ -310,11 +310,14 @@ fn themes(settings: &rufin_core::settings::Settings) -> (Vec<Value>, Vec<String>
             "accent_text": chosen.map(|accent| accent.foreground.as_str()).or(standard.map(|_| "#ffffff")),
         })
     };
+    // A tile's pane styles: its theme's, or Light's and Dark's for System, which follows them.
+    let panes = |theme: &rufin_core::themes::Theme, title: Option<String>| json!({"theme": theme.id, "title": title, "style": appearance.theme_panes.get(&theme.id).copied().unwrap_or_default()});
     let mut tiles = vec![json!({
         "preference": ThemePreference::System,
         "name": localization::tr("System"),
         "light": preview(&themes[0]), "dark": preview(&themes[1]),
         "accents": standard_accents, "accent": appearance.accent_preference,
+        "panes": [panes(&themes[0], Some(localization::tr("Raised panes in Light"))), panes(&themes[1], Some(localization::tr("Raised panes in Dark")))],
     })];
     for (index, theme) in themes.iter().enumerate() {
         let preference = match index {
@@ -345,7 +348,7 @@ fn themes(settings: &rufin_core::settings::Settings) -> (Vec<Value>, Vec<String>
             1 => localization::tr("Dark"),
             _ => theme.name.clone(),
         };
-        tiles.push(json!({"preference": preference, "id": theme.id, "name": name, "preview": preview(theme), "accents": accents, "accent": accent}));
+        tiles.push(json!({"preference": preference, "id": theme.id, "name": name, "preview": preview(theme), "accents": accents, "accent": accent, "panes": [panes(theme, None)]}));
     }
     (tiles, errors)
 }
@@ -379,6 +382,11 @@ enum Edit {
     Theme {
         theme: rufin_core::settings::ThemePreference,
         accent: Option<String>,
+    },
+    /// A theme's pane style, by theme ID; the theme stays as chosen.
+    ThemePanes {
+        theme: String,
+        style: rufin_core::settings::PaneStyle,
     },
     HomeBlock {
         block: library::HomeBlockKind,
@@ -501,6 +509,16 @@ async fn write(
                     ui.appearance.theme_accents.insert(id.clone(), accent);
                 }
                 ui.appearance.theme_preference = theme;
+                Ok(())
+            })
+            .map_err(bad_request),
+        Edit::ThemePanes { theme, style } => settings
+            .update_preferences(|ui| {
+                if style == rufin_core::settings::PaneStyle::All {
+                    ui.appearance.theme_panes.remove(&theme);
+                } else {
+                    ui.appearance.theme_panes.insert(theme, style);
+                }
                 Ok(())
             })
             .map_err(bad_request),

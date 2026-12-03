@@ -382,6 +382,9 @@ preference_group!(#[derive(Eq)] AppearancePreferences, appearance, {
     accent_preference: AccentPreference = AccentPreference::System => set_accent;
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     theme_accents: std::collections::BTreeMap<String, String> = Default::default();
+    /// Each theme's pane style, by theme ID; a theme not listed shows all panes.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    theme_panes: std::collections::BTreeMap<String, super::layout::PaneStyle> = Default::default();
     #[serde(default = "default_language_preference")]
     language: String = default_language_preference() => set_language;
 });
