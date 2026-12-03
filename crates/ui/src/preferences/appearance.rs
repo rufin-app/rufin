@@ -57,6 +57,26 @@ impl ApplicationAppearance {
         style.connect_dark_notify(apply_fallback);
 
         let base_provider = gtk::CssProvider::new();
+        // A provider answers style.css's color scheme and contrast queries from its own
+        // properties, not from libadwaita's, so they follow the style manager.
+        let follow_style = {
+            let provider = base_provider.clone();
+            move |style: &adw::StyleManager| {
+                provider.set_prefers_color_scheme(if style.is_dark() {
+                    gtk::InterfaceColorScheme::Dark
+                } else {
+                    gtk::InterfaceColorScheme::Light
+                });
+                provider.set_prefers_contrast(if style.is_high_contrast() {
+                    gtk::InterfaceContrast::More
+                } else {
+                    gtk::InterfaceContrast::NoPreference
+                });
+            }
+        };
+        follow_style(&style);
+        style.connect_dark_notify(follow_style.clone());
+        style.connect_high_contrast_notify(follow_style);
         base_provider.load_from_resource("/app/rufin/rufin/ui/style.css");
         gtk::style_context_add_provider_for_display(
             &display,

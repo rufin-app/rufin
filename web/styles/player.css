@@ -360,7 +360,7 @@ button.lyric-row:hover {
   column-gap: 0;
   padding: 0 8px;
   color: var(--window-fg-color, var(--text));
-  background: var(--bg);
+  background: var(--frame);
   z-index: 3;
 }
 

@@ -2,9 +2,18 @@
 :root {
   --radius: 8px;
   --dim-opacity: 70%;
-  --shell-base-bg-color: var(--view-bg-color);
+  /* The panes are lighter than the frame around them: white on a grey frame in light themes,
+     the sidebar's lighter tone on the view's in dark ones. */
+  --shell-base-bg-color: color-mix(in srgb, var(--view-fg-color) 5%, var(--view-bg-color));
   --shell-panel-bg-color: var(--view-bg-color);
   --shell-separator-color: color-mix(in srgb, var(--window-fg-color) 10%, transparent);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --shell-base-bg-color: var(--view-bg-color);
+    --shell-panel-bg-color: var(--sidebar-bg-color);
+  }
 }
 
 @media (prefers-contrast: more) {
@@ -373,6 +382,7 @@ button.preference-selection-button,
 .wide-sidebar-slot,
 .compact-rail-slot {
   border-right: none;
+  border-radius: var(--radius);
   box-shadow: none;
 }
 
@@ -418,6 +428,10 @@ overlay-split-view > .sidebar-pane {
 .route-content {
   background: var(--shell-panel-bg-color);
   color: var(--window-fg-color);
+}
+
+.main-area {
+  border-radius: var(--radius);
 }
 
 scrolledwindow.route-scroll-owner scrollbar.vertical,
@@ -521,17 +535,6 @@ scrolledwindow.sidebar-scroller overshoot,
   background-image: none;
   border: none;
   box-shadow: none;
-}
-
-/* The panes have no frame: a line marks an edge only while content is scrolled past it. */
-.sidebar-pane scrolledwindow.sidebar-scroller > undershoot.top,
-.app-content-stack scrolledwindow.route-scroll-owner > undershoot.top {
-  box-shadow: inset 0 1px var(--shell-separator-color);
-}
-
-.sidebar-pane scrolledwindow.sidebar-scroller > undershoot.bottom,
-.app-content-stack scrolledwindow.route-scroll-owner > undershoot.bottom {
-  box-shadow: inset 0 -1px var(--shell-separator-color);
 }
 
 .track-table {
@@ -1314,6 +1317,7 @@ page-placeholder {
 .right-panel {
   background: var(--shell-panel-bg-color);
   color: var(--window-fg-color);
+  border-radius: var(--radius);
   padding-top: 8px;
 }
 
@@ -1969,6 +1973,13 @@ button.quick-mix-chip-button {
 .cover-tile {
   border-radius: var(--radius);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 8%, transparent);
+}
+
+/* White artwork keeps an edge on a white pane. */
+@media (prefers-color-scheme: light) {
+  .cover-tile {
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 14%, transparent);
+  }
 }
 
 .cover-tile.cover-fallback {
