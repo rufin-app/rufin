@@ -7,6 +7,27 @@ pub(super) fn routes() -> Router<ProductHandles> {
         .route("/api/equalizer/presets", get(presets))
         .route("/api/equalizer/events", get(events))
         .route("/api/equalizer/response", get(response))
+        .route("/api/playback/outputs", get(outputs))
+}
+/// This host's audio devices, as GTK's Audio output lists them, and the receiver's name while casting.
+async fn outputs(State(products): State<ProductHandles>) -> Result<Response<Body>, Error> {
+    let playback = products.playback.clone();
+    let selected = products.settings.load().playback.audio_output.clone();
+    let value = tokio::task::spawn_blocking(move || {
+        let devices: Vec<_> = playback
+            .available_audio_outputs()
+            .into_iter()
+            .map(|output| json!({"id": output.id, "name": output.name}))
+            .collect();
+        let casting = match playback.playback_output() {
+            playback::PlaybackOutput::Remote(output) => Some(output.name),
+            _ => None,
+        };
+        json!({"devices": devices, "selected": selected, "casting": casting})
+    })
+    .await
+    .map_err(internal)?;
+    Ok(json_response(StatusCode::OK, value))
 }
 #[derive(Default, Deserialize)]
 struct Target {

@@ -19,6 +19,8 @@ import android.content.Context
 import android.content.Intent
 import app.rufin.rufin.app.RufinConnection
 
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
 import androidx.compose.runtime.*
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.paging.*
@@ -33,12 +35,14 @@ internal class BrowseOptions {
     /** The source whose plays History lists, the one selected when it was picked; every
      * source's when null. */
     var historySource by mutableStateOf<String?>(null)
-    var filter by mutableStateOf("")
-    var favoritesOnly by mutableStateOf(false)
-    var downloadedOnly by mutableStateOf(false)
+    val filter = TextFieldState()
+    /** The filters picked for the page; it reads with the ones it offers. */
+    var filters by mutableStateOf(noFilters)
     var sort by mutableStateOf<app.rufin.rufin.shared.library.LibraryField?>(null)
     var descending by mutableStateOf(false)
     var displaySettings by mutableStateOf<AndroidBrowseDisplay?>(null)
+    /** A playlist page's edit mode while it is on: the page lists the playlist's order. */
+    var edit by mutableStateOf<PlaylistEdit?>(null)
 }
 
 /** What a page shows of itself before it is read: its name, its picture and whether it is an album. */
@@ -82,9 +86,15 @@ internal class BrowseConnection(private val connection: RufinConnection, private
     var categories by mutableStateOf<List<AndroidCollectionCategory>>(emptyList())
         private set
     var rootId by mutableStateOf("Home")
-    var details by mutableStateOf<List<BrowseLocation>>(emptyList())
-        private set
-    var searchText by mutableStateOf("")
+    private var shownDetails by mutableStateOf<List<BrowseLocation>>(emptyList())
+    /** The pages open over the root; a page that goes while it edits lets its edit, and draft, go. */
+    var details: List<BrowseLocation>
+        get() = shownDetails
+        private set(value) {
+            shownDetails.filter { gone -> value.none { it === gone } }.forEach { it.options.edit?.leave() }
+            shownDetails = value
+        }
+    val searchQuery = TextFieldState()
     var searchMode by mutableStateOf(SearchMode.TITLE)
     private var searchSubmission by mutableIntStateOf(0)
     private var searchChanges by mutableIntStateOf(0)
@@ -128,9 +138,7 @@ internal class BrowseConnection(private val connection: RufinConnection, private
     var category: CollectionCategory
         get() = currentOptions.category
         set(value) { currentOptions.category = value }
-    var filter: String
-        get() = currentOptions.filter
-        set(value) { currentOptions.filter = value }
+    val filter get() = currentOptions.filter
     val scrollSections get() = visiblePage?.scrollSections.orEmpty()
     val loading get() = if (section == AppSection.Search) searchLoading else visiblePage?.loading == true
     val detail get() = details.isNotEmpty()
@@ -209,7 +217,7 @@ internal class BrowseConnection(private val connection: RufinConnection, private
             // The last submission and its text, which searches again whatever its length.
             var submitted = 0 to ""
             var searched: SearchContext? = null
-            snapshotFlow { SearchContext(section, searchText, searchMode, library, searchChanges, searchSubmission, searchRereads) }
+            snapshotFlow { SearchContext(section, searchQuery.text.toString(), searchMode, library, searchChanges, searchSubmission, searchRereads) }
                 .debounce { if (it.submission != submitted.first) 0L else 250L }.collectLatest { context ->
                     if (context.submission != submitted.first) submitted = context.submission to context.text
                     // Only a reread asked: the Search page reads its results again.
@@ -294,6 +302,17 @@ internal class BrowseConnection(private val connection: RufinConnection, private
             ?: arrival?.takeIf { it.route == route }?.let { PageOpening(title, it.identity, route is Route.AlbumDetail) }
         details = details + BrowseLocation(route, title, options, playbackTitle, opening)
     }
+    /** Turns the open playlist page editable, or else opens the playlist's page so. */
+    fun editPlaylist(route: Route.PlaylistDetail, title: String) {
+        val library = library ?: return
+        if (details.lastOrNull()?.route != route) openRoute(route, title)
+        val options = details.last().options
+        // A page that lists the playlist in its order already keeps its rows; any other reads them in it.
+        val shown = shownPages.lastOrNull { it.options === options }?.sortSelection
+        val ordered = options.sort?.let { it == app.rufin.rufin.shared.library.LibraryField.ROW_INDEX && !options.descending }
+            ?: (shown?.sortKey == app.rufin.rufin.shared.library.LibraryField.ROW_INDEX && !shown.descending)
+        if (options.edit == null) options.edit = PlaylistEdit(connection, library, route.v1, title, options, reorders = !ordered)
+    }
     /** The tile the open page was opened from: its cover travels to the page's header and back. */
     var openedFrom by mutableStateOf<Any?>(null)
         private set
@@ -306,7 +325,23 @@ internal class BrowseConnection(private val connection: RufinConnection, private
         openedFrom = null
         arrival = from?.let { app.rufin.rufin.ui.CoverArrival(link.route, it, link.artworkIdentity) }
     }
+    /** How many saved filters were opened: the screen shows the list each opens, over its library page. */
+    var savedOpens by mutableIntStateOf(0)
+        private set
+    /** Opens a saved filter's list, in the library selected, with its filters on. */
+    fun openSaved(list: app.rufin.rufin.shared.rufin_core.SavedList) {
+        val root = routes.firstOrNull { it.route == list.route } ?: return
+        Snapshot.withMutableSnapshot {
+            optionsFor(root.id).apply { category = list.category; filters = list.filters }
+            chooseRoot(root.id)
+            section = AppSection.Browse
+            savedOpens++
+        }
+    }
+    /** Runs an editor's action, which shows its progress and its failure. */
+    fun act(action: suspend () -> Unit) = connection.runAction(action)
     fun open(item: BrowseItem) {
+        item.row.saved?.let { return openSaved(it.list) }
         openedFrom = item.tile()
         val route = item.row.route ?: return play(item)
         arrival = app.rufin.rufin.ui.CoverPlaces.of(item.tile())?.takeIf { section != AppSection.Browse }

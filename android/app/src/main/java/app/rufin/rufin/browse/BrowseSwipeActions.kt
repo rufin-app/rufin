@@ -121,7 +121,7 @@ internal fun BrowseSwipeActions(
     val offered = remember(item.row, library) { library?.swipes(item.row) }
     val left = configured?.left?.takeIf { offered != null && it.availableFor(offered) }
     val right = configured?.right?.takeIf { offered != null && it.availableFor(offered) }
-    if (!enabled || configured == null || left == null && right == null) {
+    if (configured == null || left == null && right == null) {
         content()
         return
     }
@@ -148,8 +148,9 @@ internal fun BrowseSwipeActions(
                     stiffness = Spring.StiffnessMediumLow))
             }
         }
-        Box(Modifier.fillMaxWidth().clipToBounds().pointerInput(threshold, left, right) {
-            detectHorizontalDragGestures(
+        // Turned off, it only stops listening, so what it holds stays as it is.
+        Box(Modifier.fillMaxWidth().clipToBounds().pointerInput(threshold, left, right, enabled) {
+            if (enabled) detectHorizontalDragGestures(
                 onDragStart = {
                     settling?.cancel()
                     dragDistance = settled.value

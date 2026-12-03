@@ -14,9 +14,9 @@ use super::strings::StrId;
 use crate::read::{AlbumSpan, Listen, Members, Order, OrderInner};
 use crate::tags::TagKind;
 use crate::{
-    AlbumReleaseClass, Catalog, Collection, Item, LibraryField, LibraryResult, ListKind, ListRead,
-    MemberRead, PlaylistFolderKey, PlaylistKey, PlaylistScope, Read, ReadCancellation,
-    SmartPlaylistDefinition, SmartPlaylistKey, SourceKey,
+    AlbumReleaseClass, Catalog, Collection, Fidelity, Filters, Item, LibraryField, LibraryResult,
+    ListKind, ListRead, MemberRead, PlaylistFolderKey, PlaylistKey, PlaylistScope, Read,
+    ReadCancellation, SmartPlaylistDefinition, SmartPlaylistKey, SourceKey,
 };
 
 /// Bytes of cached orders, read by the order cache's eviction.
@@ -64,6 +64,51 @@ pub(crate) fn rating(user: u8, native: u8) -> Option<u8> {
         .into_iter()
         .find(|rating| *rating != UNRATED)
         .filter(|rating| *rating > 0)
+}
+
+/// A read's filters with its genre names resolved to tag slots, in slot order.
+struct Kept<'f> {
+    filters: &'f Filters,
+    genres: Vec<u32>,
+}
+
+impl Kept<'_> {
+    fn genre(&self, slot: u32) -> bool {
+        self.genres.binary_search(&slot).is_ok()
+    }
+
+    fn rated(&self, user: u8, native: u8) -> bool {
+        self.filters.rating.is_none_or(|(fewest, most)| {
+            rating(user, native).is_some_and(|rating| (fewest..=most).contains(&(rating / 10)))
+        })
+    }
+
+    /// The year, rating and date added a track or an album is kept by.
+    fn facts(&self, year: i16, user: u8, native: u8, added: u32) -> bool {
+        let filters = self.filters;
+        let year = year_of(year);
+        filters
+            .year_from
+            .is_none_or(|from| year.is_some_and(|year| year >= from))
+            && filters
+                .year_to
+                .is_none_or(|to| year.is_some_and(|year| year <= to))
+            && self.rated(user, native)
+            && filters
+                .added_since
+                .is_none_or(|since| known(added).is_some_and(|added| added >= since))
+    }
+}
+
+/// Whether a source's format name is one that stores audio without loss; a track that
+/// reports its sample size is lossless whatever its container.
+fn lossless_format(format: &str) -> bool {
+    [
+        "flac", "alac", "wav", "wave", "aiff", "aif", "ape", "wv", "wavpack", "tta", "dsf", "dff",
+        "dsd",
+    ]
+    .iter()
+    .any(|name| format.eq_ignore_ascii_case(name))
 }
 
 pub(crate) fn year_of(year: i16) -> Option<i16> {
@@ -701,6 +746,8 @@ pub(crate) struct Inputs {
     pub(crate) history: Vec<Listen>,
     /// The time smart playlists are evaluated at, in unix seconds.
     pub(crate) now: i64,
+    /// A playlist's order as its editor's draft holds it, entry keys first to last.
+    pub(crate) draft: Option<Arc<[i64]>>,
 }
 
 /// Whether `parts` and `year`, joined by spaces and folded, hold the folded `text`; a `word`
@@ -1092,11 +1139,29 @@ impl Context<'_> {
                 let Some(playlist) = snapshot.playlists.get(key.raw()) else {
                     return Vec::new();
                 };
+                let live = |entry: &crate::catalog::snapshot::Entry<u32>| {
+                    snapshot.tracks.live(entry.track).is_some()
+                };
+                // While the playlist edits, its page shows the draft's order.
+                if let Some(draft) = &inputs.draft {
+                    let entries = playlist
+                        .entries
+                        .iter()
+                        .map(|entry| (entry.key, entry))
+                        .collect::<HashMap<_, _>>();
+                    return draft
+                        .iter()
+                        .filter_map(|key| entries.get(key).copied())
+                        .zip(0..)
+                        .filter(|(entry, _)| live(entry))
+                        .map(|(entry, position)| (entry.track, entry.key as u32, position))
+                        .collect();
+                }
                 playlist
                     .entries
                     .iter()
                     .zip(0..)
-                    .filter(|(entry, _)| snapshot.tracks.live(entry.track).is_some())
+                    .filter(|(entry, _)| live(entry))
                     .map(|(entry, position)| (entry.track, entry.key as u32, position))
                     .collect()
             }
@@ -1258,11 +1323,66 @@ impl Context<'_> {
         rows.into_iter().map(|row| row.member).collect()
     }
 
+    /// A read's filters as its rows are tested: the genres as the tags that have their names.
+    fn kept<'f>(&self, filters: &'f Filters) -> Kept<'f> {
+        let snapshot = self.snapshot;
+        let genres = if filters.genres.is_empty() {
+            Vec::new()
+        } else {
+            snapshot
+                .tags
+                .iter()
+                .filter(|(_, record)| {
+                    record.kind() == TagKind::Genre
+                        && filters
+                            .genres
+                            .contains(&snapshot.text(record.name).to_lowercase())
+                })
+                .map(|(slot, _)| slot)
+                .collect()
+        };
+        Kept { filters, genres }
+    }
+
     /// Whether a track passes a member read's filters.
-    fn member_keep(&self, read: &MemberRead, filter: &str, record: &TrackRec) -> bool {
+    fn member_keep(&self, kept: &Kept<'_>, filter: &str, record: &TrackRec) -> bool {
+        let filters = kept.filters;
         self.track_holds(record, filter, false)
-            && (!read.favorites_only || favorite(record.flags))
-            && (!read.downloaded_only || record.flags & DOWNLOADED != 0)
+            && (!filters.favorites || favorite(record.flags))
+            && (!filters.downloaded || record.flags & DOWNLOADED != 0)
+            && (filters.genres.is_empty() || self.track_tags(record).any(|slot| kept.genre(slot)))
+            && kept.facts(
+                record.year,
+                record.rating,
+                record.native_rating,
+                record.added,
+            )
+            && filters.fidelity.is_none_or(|fidelity| {
+                let lossless =
+                    record.bit_depth > 0 || lossless_format(self.snapshot.text(record.format));
+                match fidelity {
+                    Fidelity::Lossless => lossless,
+                    Fidelity::HiRes => {
+                        lossless && (record.bit_depth > 16 || record.sample_rate_hz > 48_000)
+                    }
+                }
+            })
+    }
+
+    /// Whether an album passes a list read's filters.
+    fn album_keep(&self, kept: &Kept<'_>, record: &AlbumRec) -> bool {
+        let filters = kept.filters;
+        (!filters.favorites || favorite(record.flags))
+            && (filters.genres.is_empty()
+                || self.snapshot.album_runs(record)[1]
+                    .iter()
+                    .any(|slot| kept.genre(*slot)))
+            && kept.facts(
+                record.year,
+                record.rating,
+                record.native_rating,
+                record.added,
+            )
     }
 
     /// Letter sections of a member order.
@@ -1764,13 +1884,12 @@ impl Context<'_> {
     }
 
     /// Whether a listed row passes a list read's filters. `filter` is as `filter_text` gives it.
-    fn list_keep(&self, read: &ListRead, filter: &str, key: i64) -> bool {
+    fn list_keep(&self, read: &ListRead, kept: &Kept<'_>, filter: &str, key: i64) -> bool {
         let snapshot = self.snapshot;
         match &read.kind {
             ListKind::Albums => snapshot.albums.slot(key).is_some_and(|slot| {
                 let record = &snapshot.albums.records[slot as usize];
-                self.album_holds(record, filter, false)
-                    && (!read.favorites_only || favorite(record.flags))
+                self.album_holds(record, filter, false) && self.album_keep(kept, record)
             }),
             ListKind::ArtistAlbums {
                 artist,
@@ -1794,12 +1913,13 @@ impl Context<'_> {
                     || year_of(record.year).is_some_and(|year| year.to_string() == text);
                 matched
                     && release_class.is_none_or(|wanted| wanted == class)
-                    && (!read.favorites_only || favorite(record.flags))
+                    && self.album_keep(kept, record)
             }),
             ListKind::Artists { .. } => snapshot.artists.slot(key).is_some_and(|slot| {
                 let record = &snapshot.artists.records[slot as usize];
                 holds(&[snapshot.text(record.name)], None, filter, false)
-                    && (!read.favorites_only || favorite(record.flags))
+                    && (!kept.filters.favorites || favorite(record.flags))
+                    && kept.rated(record.rating, record.native_rating)
             }),
             ListKind::Genres | ListKind::Moods => snapshot.tags.slot(key).is_some_and(|slot| {
                 holds(
@@ -2372,6 +2492,11 @@ pub(crate) struct Views {
 }
 
 impl Views {
+    /// Lets go of the kept orders, after a playlist draft changed what one of them shows.
+    pub(crate) fn forget_orders(&mut self) {
+        self.orders.clear();
+    }
+
     /// The kept order of the read `is` names at `stamp`, now the most recently used.
     fn kept(&mut self, stamp: [u64; 5], is: impl Fn(&Read) -> bool) -> Option<Order> {
         let index = self
@@ -2405,10 +2530,11 @@ impl MemberRead {
         let own = match self.collection {
             Collection::Smart { .. } => [true; 4],
             _ => [
-                self.favorites_only
+                self.filters.favorites
+                    || self.filters.rating.is_some()
                     || matches!(sort, LibraryField::Favorite | LibraryField::UserRating),
                 sort.activity_sensitive() || matches!(self.collection, Collection::History { .. }),
-                self.downloaded_only,
+                self.filters.downloaded,
                 matches!(self.collection, Collection::Playlist(_)),
             ],
         };
@@ -2419,13 +2545,11 @@ impl MemberRead {
     /// The read without its filters, whose order a filtered one is taken from.
     fn unfiltered(&self) -> Option<Self> {
         let filtered = !filter_text(&self.filter).is_empty()
-            || self.favorites_only
-            || self.downloaded_only
+            || !self.filters.is_empty()
             || self.within.is_some();
         (filtered && !matches!(self.collection, Collection::History { .. })).then(|| Self {
             filter: String::new(),
-            favorites_only: false,
-            downloaded_only: false,
+            filters: Arc::default(),
             within: None,
             ..self.clone()
         })
@@ -2439,7 +2563,8 @@ impl ListRead {
             // Smart playlists, and folders that hold them, read everything.
             ListKind::Playlists { .. } | ListKind::SmartPlaylists { .. } => [true; 4],
             _ => [
-                self.favorites_only
+                self.filters.favorites
+                    || self.filters.rating.is_some()
                     || matches!(sort, LibraryField::Favorite | LibraryField::UserRating),
                 sort.activity_sensitive(),
                 false,
@@ -2459,7 +2584,7 @@ impl ListRead {
         }
         let mut base = Self {
             filter: String::new(),
-            favorites_only: false,
+            filters: Arc::default(),
             ..self.clone()
         };
         if let ListKind::ArtistAlbums {
@@ -2510,7 +2635,7 @@ fn masked(stamps: [u64; 5], depends: Depends) -> [u64; 5] {
 }
 
 impl Catalog {
-    fn views(&self) -> std::sync::MutexGuard<'_, Views> {
+    pub(crate) fn views(&self) -> std::sync::MutexGuard<'_, Views> {
         self.views_lock()
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
@@ -2652,7 +2777,20 @@ impl Catalog {
             let mut connection = self.acquire_cancellable(cancellation).await?;
             return self.order_on(&mut connection, read).await;
         }
-        Ok(self.build(read, &Inputs::default(), stamps))
+        Ok(self.build(read, &self.resident_inputs(read), stamps))
+    }
+
+    /// The inputs a read takes from memory alone: a playlist editor's draft.
+    fn resident_inputs(&self, read: &Read) -> Inputs {
+        let mut inputs = Inputs::default();
+        if let Read::Members(MemberRead {
+            collection: Collection::Playlist(key),
+            ..
+        }) = read
+        {
+            inputs.draft = self.playlist_draft_keys(*key);
+        }
+        inputs
     }
 
     /// An order read on a caller's connection, so a Write's selection sees the rows it staged.
@@ -2706,12 +2844,13 @@ impl Catalog {
                             .filter_map(|key| snapshot.albums.slot(key))
                             .collect::<HashSet<_>>()
                     });
+                    let kept = context.kept(&member.filters);
                     let keep = |track: &u32| {
                         snapshot
                             .tracks
                             .get(i64::from(*track))
                             .is_some_and(|record| {
-                                context.member_keep(member, &filter, record)
+                                context.member_keep(&kept, &filter, record)
                                     && albums
                                         .as_ref()
                                         .is_none_or(|albums| albums.contains(&record.album))
@@ -2896,11 +3035,12 @@ impl Catalog {
         };
         let base = self.build_in(context, &Read::List(base), inputs, read_at);
         let filter = filter_text(&list.filter);
+        let kept = context.kept(&list.filters);
         match &base.0.members {
             Members::Keys(keys) => keys
                 .iter()
                 .map(|key| i64::from(*key))
-                .filter(|key| context.list_keep(list, &filter, *key))
+                .filter(|key| context.list_keep(list, &kept, &filter, *key))
                 .collect(),
             _ => Vec::new(),
         }
@@ -2912,7 +3052,7 @@ impl Catalog {
         connection: &mut SqliteConnection,
         read: &Read,
     ) -> LibraryResult<Inputs> {
-        let mut inputs = Inputs::default();
+        let mut inputs = self.resident_inputs(read);
         match read {
             Read::Members(read) => match &read.collection {
                 Collection::Objects { source, ids } => {
@@ -3389,7 +3529,7 @@ impl Catalog {
                             | Collection::Smart { .. }
                     ) =>
                 {
-                    let mut inputs = Inputs::default();
+                    let mut inputs = self.resident_inputs(&Read::Members(member.clone()));
                     if let Collection::Smart { key, now } = member.collection
                         && let Some(smart) = self.snapshot().smart_playlists.get(&key.raw())
                     {

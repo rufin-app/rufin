@@ -385,7 +385,6 @@ pub struct ConnectOwner {
 }
 
 impl ConnectOwner {
-    #[allow(clippy::too_many_arguments)]
     pub(crate) fn new(
         directory: PathBuf,
         catalog: Arc<library::Catalog>,

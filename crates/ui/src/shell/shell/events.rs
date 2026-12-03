@@ -646,6 +646,7 @@ fn finish_playback_projection(
     if lyrics_timing_changed {
         shell.player_ui.update_lyrics_highlight();
     }
+    shell.update_suspend_inhibit(&next_player);
     if media_controls_static_changed {
         shell.update_media_controls_after(media_controls_discontinuity);
     } else {

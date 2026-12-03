@@ -163,7 +163,12 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.ui.focus.FocusDirection
@@ -232,18 +237,19 @@ internal fun LibraryScreen(model: RufinConnection, preferences: PreferencesConne
     }
     SideEffect { model.controlNotifications = preferences.applicationSettings?.controlNotificationsEnabled != false }
     val configuration = LocalConfiguration.current
+    val window = LocalWindowInfo.current.containerDpSize
     val width = when {
         configuration.uiMode and android.content.res.Configuration.UI_MODE_TYPE_MASK ==
             android.content.res.Configuration.UI_MODE_TYPE_TELEVISION -> ShellWidth.Tv
-        configuration.screenWidthDp < 600 -> ShellWidth.Phone
-        configuration.screenWidthDp < 840 -> ShellWidth.Medium
+        window.width < 600.dp -> ShellWidth.Phone
+        window.width < 840.dp -> ShellWidth.Medium
         else -> ShellWidth.Expanded
     }
     // Flip covers get one column.
-    val tiny = configuration.screenWidthDp < 420 && configuration.screenHeightDp < 420
-    val short = configuration.screenHeightDp < 600
+    val tiny = window.width < 420.dp && window.height < 420.dp
+    val short = window.height < 600.dp
     // A phone on its side: a narrower sidebar that holds the player.
-    val sidePlayer = width == ShellWidth.Expanded && configuration.screenHeightDp < 480
+    val sidePlayer = width == ShellWidth.Expanded && window.height < 480.dp
     val phone = width == ShellWidth.Phone
     // The sidebar picks the route where one is docked; phones and TVs have the tabs, and the Library tab's page.
     val tabs = phone || width == ShellWidth.Tv
@@ -312,12 +318,13 @@ internal fun LibraryScreen(model: RufinConnection, preferences: PreferencesConne
     var metadata by remember { mutableStateOf<BrowseItem?>(null) }
     var moreStack by rememberSaveable { mutableStateOf(listOf(MoreDestination.Root)) }
     val moreDestination = moreStack.last()
-    // Search on Settings' root, as the preferences dialog's on desktop: null while it is closed.
-    var settingsQuery by rememberSaveable { mutableStateOf<String?>(null) }
+    // Search on Settings' root, as the preferences dialog's on desktop.
+    var settingsSearching by rememberSaveable { mutableStateOf(false) }
+    val settingsQuery = rememberTextFieldState()
     // On a large screen Settings' list stays beside the page opened from it, with its search.
     var settingsPanes by remember { mutableStateOf(false) }
     val settingsRoot = browse.section == AppSection.More && (moreDestination == MoreDestination.Root || settingsPanes)
-    LaunchedEffect(settingsRoot) { if (!settingsRoot) settingsQuery = null }
+    LaunchedEffect(settingsRoot) { if (!settingsRoot) settingsSearching = false }
     var integration by rememberSaveable { mutableStateOf<IntegrationPage?>(null) }
     val drawer = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
@@ -369,6 +376,8 @@ internal fun LibraryScreen(model: RufinConnection, preferences: PreferencesConne
     // The Library tab opens a page that lists the routes; one opens over it, and Back returns to the page.
     val libraryRoutes = sidebarRoutes(browse).filter { !hasOwnTab(it.id) }
     var libraryOpen by rememberSaveable { mutableStateOf(false) }
+    // A saved filter opens its list, which the library page would cover.
+    LaunchedEffect(browse.savedOpens) { if (browse.savedOpens > 0) libraryOpen = false }
     val libraryPage = tabs && libraryOpen && browse.section == AppSection.Browse && !browse.detail
     // Select ends with the page it was opened on.
     LaunchedEffect(browse.section, libraryPage) { pinSelection = null }
@@ -389,7 +398,7 @@ internal fun LibraryScreen(model: RufinConnection, preferences: PreferencesConne
         leaveInput()
         panel.open = false
         libraryOpen = false
-        if (id == "Search") { browse.searchText = ""; browse.section = AppSection.Search }
+        if (id == "Search") { browse.searchQuery.clearText(); browse.section = AppSection.Search }
         else { browse.chooseRoot(id); browse.section = AppSection.Browse }
         closeDrawer()
     }
@@ -404,7 +413,7 @@ internal fun LibraryScreen(model: RufinConnection, preferences: PreferencesConne
             // The page shows over whichever root is open, with nothing opened from it.
             ShellTab.Library -> { browse.chooseRoot(browse.rootId); browse.section = AppSection.Browse }
             ShellTab.Search -> {
-                if (browse.section == AppSection.Search) focusSearch++ else { browse.searchText = ""; browse.section = AppSection.Search }
+                if (browse.section == AppSection.Search) focusSearch++ else { browse.searchQuery.clearText(); browse.section = AppSection.Search }
             }
         }
     }
@@ -421,7 +430,7 @@ internal fun LibraryScreen(model: RufinConnection, preferences: PreferencesConne
     BackHandler(drawer.isOpen || searchExpanded || browse.detail || browse.section != AppSection.Browse || browse.rootId != "Home" || libraryPage) {
         when {
             drawer.isOpen -> closeDrawer()
-            settingsRoot && settingsQuery != null -> { settingsQuery = null; leaveInput() }
+            settingsRoot && settingsSearching -> { settingsSearching = false; leaveInput() }
             browse.section == AppSection.More && moreStack.size > 1 -> moreStack = moreStack.dropLast(1)
             searchExpanded -> searchExpanded = false
             browse.section == AppSection.Browse && browse.detail -> browse.back()
@@ -446,7 +455,7 @@ internal fun LibraryScreen(model: RufinConnection, preferences: PreferencesConne
     fun settlePlayer(open: Boolean) {
         if (open != fullPlayer) fullPlayer = open else scope.launch { reveal.animateTo(if (open) 1f else 0f, slide) }
     }
-    val screenHeight = with(LocalDensity.current) { configuration.screenHeightDp.dp.toPx() }
+    val screenHeight = with(LocalDensity.current) { window.height.toPx() }
     val onReveal: (Float) -> Unit = { delta -> scope.launch { reveal.snapTo(reveal.value - delta / screenHeight) } }
     val onRevealEnd: (Boolean) -> Unit = { opened -> settlePlayer(opened || reveal.value > .25f) }
     val playerUp by remember { derivedStateOf { reveal.value > 0f } }
@@ -578,11 +587,11 @@ internal fun LibraryScreen(model: RufinConnection, preferences: PreferencesConne
         // it, as on phones.
         val rootRoute = browse.routes.firstOrNull { it.id == browse.rootId }
         val rootPage = rootPages[browse.rootId]
-        val split = paneWidth >= 556.dp && configuration.screenHeightDp >= 480 && browse.section == AppSection.Browse && !libraryPage &&
+        val split = paneWidth >= 556.dp && window.height >= 480.dp && browse.section == AppSection.Browse && !libraryPage &&
             rootRoute?.route?.listsPages == true && (rootPage?.options?.displaySettings ?: rootPage?.displaySettings)?.gridPicked != true
         // Settings on a large screen keeps its list beside the page opened from it, as a route that lists
         // pages does; the Listening overview is a page of its own.
-        val settingsSplit = paneWidth >= 556.dp && configuration.screenHeightDp >= 480 && browse.section == AppSection.More &&
+        val settingsSplit = paneWidth >= 556.dp && window.height >= 480.dp && browse.section == AppSection.More &&
             moreDestination.section == MoreDestination.Root
         SideEffect { splitShown = split; settingsPanes = settingsSplit }
         val listWidth = (paneWidth * .4f).coerceIn(236.dp, 360.dp)
@@ -598,8 +607,8 @@ internal fun LibraryScreen(model: RufinConnection, preferences: PreferencesConne
             ShellTopBar(browse, page, if (page == MoreDestination.Integration) integration?.name.orEmpty() else translate(page.title),
                 rootRoute?.title, searchExpanded, searchFocus, tabs && !beside,
                 underLibrary || browse.section == AppSection.More && page != MoreDestination.Root && !(beside && moreStack.size <= 2), !split,
-                settingsQuery.takeIf { settingsRoot }, { settingsQuery = it },
-                onSettingsSearch = { if (settingsQuery != null) { settingsQuery = null; leaveInput() } else { settingsQuery = ""; focusSearch++ } },
+                settingsQuery.takeIf { settingsRoot && settingsSearching },
+                onSettingsSearch = { if (settingsSearching) { settingsSearching = false; leaveInput() } else { settingsQuery.clearText(); settingsSearching = true; focusSearch++ } },
                 onMenu = { scope.launch { drawer.open() } },
                 onBack = {
                     if (underLibrary) selectTab(ShellTab.Library)
@@ -676,7 +685,7 @@ internal fun LibraryScreen(model: RufinConnection, preferences: PreferencesConne
                             shellBar()
                             // The list's filter, kept in view over it.
                             browse.optionsFor(browse.rootId).let { options ->
-                                SearchField(options.filter, { options.filter = it },
+                                SearchField(options.filter,
                                     Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 8.dp))
                             }
                             Box(Modifier.weight(1f)) {
@@ -793,8 +802,8 @@ internal fun LibraryScreen(model: RufinConnection, preferences: PreferencesConne
                                 }, { if (moreStack.size > 1) moreStack = moreStack.dropLast(1) },
                                 onAddSource = { editSourceId = null; sources = true }, onEditSource = { editSourceId = it; sources = true },
                                 onOpen = onOpen, onOutput = { outputs = true }, navigationDepth = moreStack.size,
-                                settingsQuery = settingsQuery.takeIf { settingsRoot }, openSearchResult = { item ->
-                                    settingsQuery = null
+                                settingsQuery = settingsQuery.text.toString().takeIf { settingsRoot && settingsSearching }, openSearchResult = { item ->
+                                    settingsSearching = false
                                     leaveInput()
                                     item.integration?.let { integration = it }
                                     moreStack = generateSequence(item.destination) { it.parent }.toList().reversed()
@@ -929,7 +938,20 @@ internal fun LibraryScreen(model: RufinConnection, preferences: PreferencesConne
     if (sleepTimer) SleepTimerSheet(player) { sleepTimer = false }
     (playerMenu ?: menu)?.let { item ->
         val close = { menu = null; playerMenu = null }
+        // A track listed on a writable playlist's page leaves it from its menu.
+        val listedIn = item.row.track?.entry?.let { browse.shownPages.lastOrNull { page -> item.view != null && page.pageView === item.view } }
+            ?.takeIf { playerMenu == null && it.summary?.row?.playlist?.writable == true }
+        val listedRoute = listedIn?.location?.route as? Route.PlaylistDetail
         BrowseMenuSheet(model, browse, item, player, close, { playlist = item; close() }, { metadata = item; close() },
+            onRemoveFromPlaylist = listedRoute?.let { route -> translate("Remove from Playlist") to { model.runAction {
+                val library = browse.library ?: return@runAction
+                item.view?.rowsSelection(listOf(app.rufin.rufin.core.AndroidRowRange(item.index, item.index + 1UL)))?.use { selection ->
+                    app.rufin.rufin.browse.removeFromPlaylist(model, library, route.v1, listedIn.summary?.row?.title ?: listedIn.location.title, selection)
+                }
+            }; close() } } ?: playerMenu?.let { player.currentRow }?.let { row ->
+                remember(row) { app.rufin.rufin.browse.queuedPlaylistRemoval(model, row) }
+                    ?.let { (label, remove) -> label to { remove(); close() } }
+            },
             onNavigate = { route, title, _ -> fullPlayer = false; browse.section = AppSection.Browse; browse.openRoute(route, title) },
             top = if (playerMenu == null) null else { {
                 PlayerMenuActions(player, onMix = { close(); mix = true }, onSleepTimer = { close(); sleepTimer = true },
@@ -986,7 +1008,7 @@ private fun ShellTopBar(browse: BrowseConnection, more: MoreDestination, moreTit
     /** The route's filter opens in the bar, unless its pane keeps a field of its own. */
     search: Boolean,
     /** What Settings' root searches for, while its search is open; null elsewhere. */
-    settingsQuery: String?, onSettingsQuery: (String) -> Unit,
+    settingsQuery: TextFieldState?,
     onMenu: () -> Unit, onBack: () -> Unit, onSearch: () -> Unit, onSettingsSearch: () -> Unit, onSubmit: () -> Unit, onExpand: () -> Unit,
     actions: @Composable RowScope.() -> Unit,
 ) {
@@ -1000,10 +1022,10 @@ private fun ShellTopBar(browse: BrowseConnection, more: MoreDestination, moreTit
             menu -> PlayerIconButton("rufin-open-menu-symbolic", "Open sidebar", onMenu)
         }
     }, title = {
-        if (settingsRoot && settingsQuery != null) BarSearchField(settingsQuery, onSettingsQuery, translate("Search preferences"),
+        if (settingsRoot && settingsQuery != null) BarSearchField(settingsQuery, translate("Search preferences"),
             Modifier.focusRequester(searchFocus), onSubmit)
-        else if (searchExpanded || searching) BarSearchField(if (searching) browse.searchText else options.filter,
-            { if (searching) browse.searchText = it else options.filter = it }, translate(if (searching) "Search everything" else "Search"),
+        else if (searchExpanded || searching) BarSearchField(if (searching) browse.searchQuery else options.filter,
+            translate(if (searching) "Search everything" else "Search"),
             Modifier.focusRequester(searchFocus).onFocusChanged { if (it.isFocused) onExpand() }, onSubmit)
         else Text(when (browse.section) {
             AppSection.Browse -> route ?: translate("Library")
@@ -1022,13 +1044,13 @@ private fun ShellTopBar(browse: BrowseConnection, more: MoreDestination, moreTit
 
 /** The bar's text field, in place of its title: [placeholder] until something is typed. */
 @Composable
-private fun BarSearchField(value: String, change: (String) -> Unit, placeholder: String, modifier: Modifier, submit: () -> Unit) {
-    BasicTextField(value, change, modifier.fillMaxWidth(),
-        singleLine = true, textStyle = MaterialTheme.typography.titleMedium.copy(color = MaterialTheme.colorScheme.onSurface),
+private fun BarSearchField(state: TextFieldState, placeholder: String, modifier: Modifier, submit: () -> Unit) {
+    BasicTextField(state, modifier.fillMaxWidth(),
+        lineLimits = TextFieldLineLimits.SingleLine, textStyle = MaterialTheme.typography.titleMedium.copy(color = MaterialTheme.colorScheme.onSurface),
         cursorBrush = SolidColor(MaterialTheme.colorScheme.primary), keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-        keyboardActions = KeyboardActions(onSearch = { submit() }),
-        decorationBox = { input -> Box(Modifier.padding(horizontal = 8.dp, vertical = 8.dp)) {
-            if (value.isBlank()) Text(placeholder, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        onKeyboardAction = { submit() },
+        decorator = { input -> Box(Modifier.padding(horizontal = 8.dp, vertical = 8.dp)) {
+            if (state.text.isBlank()) Text(placeholder, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             input()
         } })
 }
@@ -1057,7 +1079,7 @@ private fun RootContent(model: RufinConnection, browse: BrowseConnection, player
         val options = remember(route.id) { browse.optionsFor(route.id) }
         val location = remember(route.id, route.route) { BrowseLocation(route.route, route.title, options) }
         routeState.SaveableStateProvider(route.id) {
-            if (route.route is Route.Radio) RadioContent(model, player, radio, options.filter) { options.filter = "" }
+            if (route.route is Route.Radio) RadioContent(model, player, radio, options.filter.text.toString()) { options.filter.clearText() }
             else if (beside) BrowsePageContent(model, browse, player, location, options, shown, onMenu, onPlaylist, {}, owner = pages[route.id],
                 visible = !browse.detail, onOpen = { item -> if (item.row.route != null) browse.chooseRoot(browse.rootId); browse.open(item) })
             else BrowsePageContent(model, browse, player, location, options, shown, onMenu, onPlaylist, {}, owner = pages[route.id])
@@ -1179,50 +1201,60 @@ private fun DetailPane(model: RufinConnection, browse: BrowseConnection, player:
         // Finding, the bar is the search view's own: the page's colour, the field, and back closes it.
         val color by animateColorAsState(if (state.finding || plain) MaterialTheme.colorScheme.surface else if (past) band else Color.Transparent,
             label = "detailBar")
-        val closeFind = { browse.filter = ""; state.finding = false }
+        val closeFind = { browse.filter.clearText(); state.finding = false }
         if (state.finding) BackHandler(onBack = closeFind)
-        OverlayBar(color, inset = barHeight > 56.dp, onBand = !state.finding && !plain && (!past || bandColor.value != null)) {
-            if (!beside || depth > 1 || state.finding) PlayerIconButton("rufin-go-previous-symbolic", "Back", if (state.finding) closeFind else browse::back)
-            // A playlist and a smart playlist open their Select mode from beside Back.
-            if (!state.finding && (location.route is Route.PlaylistDetail && summary?.row?.playlist != null || location.route is Route.SmartPlaylistDetail))
-                LocalSelectMode.current.let { select -> PlayerIconButton("rufin-selection-mode-symbolic", "Select", { select.route = location.route }) }
-            Box(Modifier.weight(1f)) {
-                if (state.finding) BasicTextField(browse.filter, { browse.filter = it }, Modifier.fillMaxWidth().focusRequester(focus),
-                    singleLine = true, textStyle = MaterialTheme.typography.titleMedium.copy(color = LocalContentColor.current),
-                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                    decorationBox = { input -> Box(Modifier.padding(horizontal = 4.dp, vertical = 8.dp)) {
-                        if (browse.filter.isBlank()) Text(translate("Find in {name}").replace("{name}", summary?.row?.title ?: location.title),
-                            maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium,
-                            color = LocalContentColor.current.copy(alpha = .7f))
-                        input()
-                    } })
-                else androidx.compose.animation.AnimatedVisibility(past || plain, enter = fadeIn(), exit = fadeOut()) {
-                    Text(summary?.row?.title ?: location.title, Modifier.padding(start = 4.dp), maxLines = 1,
-                        overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
+        // A playlist in edit mode: Cancel, what it is, and Save take the bar, with its work along the bar's foot.
+        app.rufin.rufin.browse.EditSwap(location.options.edit.takeIf { !state.finding }) { edit ->
+            if (edit != null) Box {
+                OverlayBar(color, inset = barHeight > 56.dp, onBand = !past || bandColor.value != null) {
+                    PlayerIconButton("rufin-window-close-symbolic", "Cancel", edit::cancel)
+                    Text(translate("Editing"), Modifier.weight(1f).padding(start = 4.dp), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        style = MaterialTheme.typography.titleMedium)
+                    Button(edit::done, Modifier.padding(end = 8.dp), enabled = !edit.busy && edit.files != null && edit.name.text.isNotBlank()) {
+                        Text(translate("Save"))
+                    }
                 }
-            }
-            // The page's links ride in the bar's row and leave with its header.
-            if (!state.finding && !past && summary != null) LocalContext.current.let { context ->
-                DetailLinks(location.route, summary, player, { link -> model.runAction {
-                    openMediaUri(context, link.url ?: page.sourceUri() ?: return@runAction)
-                } }, Modifier.graphicsLayer { translationY = -state.offset })
-            }
-            if (state.finding) { if (browse.filter.isNotEmpty()) PlayerIconButton("rufin-window-close-symbolic", "Clear", { browse.filter = "" }) }
-            else if (past && !plain && page != null) PlayerIconButton("rufin-media-playback-start-symbolic", "Play",
-                { page.play(QueuePlacement.Replace(0UL), false, summary?.row?.title ?: location.title) })
-            // Customize as on other routes, and ⋯ opens the page's item menu; Find opens on a pull down.
-            if (!state.finding) {
-                if (beside) PlayerIconButton("rufin-search-symbolic", "Search", { state.finding = true })
-                // A folder's Select sits with its list tools, as on the playlist lists.
-                if (location.route is Route.PlaylistFolder) LocalSelectMode.current.let { select ->
-                    PlayerIconButton("rufin-selection-mode-symbolic", "Select", { select.route = location.route })
+                if (edit.busy) LinearProgressIndicator(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(2.dp))
+            } else OverlayBar(color, inset = barHeight > 56.dp, onBand = !state.finding && !plain && (!past || bandColor.value != null)) {
+                if (!beside || depth > 1 || state.finding) PlayerIconButton("rufin-go-previous-symbolic", "Back", if (state.finding) closeFind else browse::back)
+                Box(Modifier.weight(1f)) {
+                    if (state.finding) BasicTextField(browse.filter, Modifier.fillMaxWidth().focusRequester(focus),
+                        lineLimits = TextFieldLineLimits.SingleLine, textStyle = MaterialTheme.typography.titleMedium.copy(color = LocalContentColor.current),
+                        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                        decorator = { input -> Box(Modifier.padding(horizontal = 4.dp, vertical = 8.dp)) {
+                            if (browse.filter.text.isBlank()) Text(translate("Find in {name}").replace("{name}", summary?.row?.title ?: location.title),
+                                maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium,
+                                color = LocalContentColor.current.copy(alpha = .7f))
+                            input()
+                        } })
+                    else androidx.compose.animation.AnimatedVisibility(past || plain, enter = fadeIn(), exit = fadeOut()) {
+                        Text(summary?.row?.title ?: location.title, Modifier.padding(start = 4.dp), maxLines = 1,
+                            overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
+                    }
                 }
-                if (page != null) PlayerIconButton("rufin-filter-symbolic", "Customize", { onCustomize(page) })
-                // A Quick mix entry's menu is core's Quick mix menu of what its page lists.
-                summary?.let { shown -> PlayerIconButton("rufin-view-more-symbolic", "More actions", {
-                    onMenu(BrowseItem(shown.row, 0UL, null, quickMix = page.quickMixMenu()))
-                }) }
-                trailing()
+                // The page's links ride in the bar's row and leave with its header.
+                if (!state.finding && !past && summary != null) LocalContext.current.let { context ->
+                    DetailLinks(location.route, summary, player, { link -> model.runAction {
+                        openMediaUri(context, link.url ?: page.sourceUri() ?: return@runAction)
+                    } }, Modifier.graphicsLayer { translationY = -state.offset })
+                }
+                if (state.finding) { if (browse.filter.text.isNotEmpty()) PlayerIconButton("rufin-window-close-symbolic", "Clear", { browse.filter.clearText() }) }
+                else if (past && !plain && page != null) PlayerIconButton("rufin-media-playback-start-symbolic", "Play",
+                    { page.play(QueuePlacement.Replace(0UL), false, summary?.row?.title ?: location.title) })
+                // Customize as on other routes, and ⋯ opens the page's item menu; Find opens on a pull down.
+                if (!state.finding) {
+                    if (beside) PlayerIconButton("rufin-search-symbolic", "Search", { state.finding = true })
+                    // A folder's Select sits with its list tools, as on the playlist lists.
+                    if (location.route is Route.PlaylistFolder) LocalSelectMode.current.let { select ->
+                        PlayerIconButton("rufin-selection-mode-symbolic", "Select", { select.route = location.route })
+                    }
+                    if (page != null) PlayerIconButton("rufin-filter-symbolic", "Customize", { onCustomize(page) })
+                    // A Quick mix entry's menu is core's Quick mix menu of what its page lists.
+                    summary?.let { shown -> PlayerIconButton("rufin-view-more-symbolic", "More actions", {
+                        onMenu(BrowseItem(shown.row, 0UL, null, quickMix = page.quickMixMenu()))
+                    }) }
+                    trailing()
+                }
             }
         }
     }
@@ -1375,6 +1407,7 @@ private fun BrowsePageContent(model: RufinConnection, browse: BrowseConnection, 
             Modifier.padding(start = 12.dp, end = 12.dp, bottom = 4.dp), scroll = rememberScrollState()) { category, _ ->
             Text(choices.first { it.category == category }.title, style = MaterialTheme.typography.titleSmall, maxLines = 1)
         }
+        FilterChipRow(browse, page, options)
         Box(Modifier.weight(1f).then(if (pages) Modifier.categorySwipe(choices, options.category, pick) else Modifier)) {
             BrowseContent(rows, page.homeSections, player, location.route is Route.Home, location in browse.details, covers,
                 onOpen, onMenu, browse::favorite, onPlaylist, { if (active) onScrolled(it) }, page.scrollSections,

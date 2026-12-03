@@ -2425,11 +2425,13 @@ impl Source {
         Ok(())
     }
 
-    /// Removes these entries from the server's playlist `object`.
+    /// Removes these entries from the server's playlist `object`, whose tracks Rufin holds as
+    /// `tracks`.
     pub async fn remove_playlist_entries(
         &self,
         object: &str,
         entries: &[library::PlaylistEditEntry],
+        tracks: &[String],
     ) -> SourceResult<()> {
         let ids = || {
             entries
@@ -2440,6 +2442,7 @@ impl Source {
         match &self.implementation {
             Implementation::OpenSubsonic(provider) => {
                 // Subsonic names entries by position, later ones first.
+                provider.ensure_playlist_tracks(object, tracks).await?;
                 let positions = entries
                     .iter()
                     .rev()
@@ -2461,35 +2464,45 @@ impl Source {
         }
     }
 
-    /// Moves an entry of the server's playlist `object` to `position`.
-    pub async fn move_playlist_entry(
+    /// Takes the server's playlist `object` to the order `plan` reaches.
+    pub async fn move_playlist_entries(
         &self,
-        catalog: &Catalog,
-        playlist: library::PlaylistKey,
         object: &str,
-        entry: &library::PlaylistEditEntry,
-        position: usize,
+        plan: &library::PlaylistMovePlan,
     ) -> SourceResult<()> {
         match &self.implementation {
             Implementation::Plex(provider) => {
-                provider
-                    .move_playlist_entry(object, &entry.object_id, entry.position, position)
-                    .await
+                for step in &plan.moves {
+                    provider
+                        .move_playlist_entry(
+                            object,
+                            &step.entry.object_id,
+                            step.after.as_ref().map(|after| after.object_id.as_str()),
+                        )
+                        .await?;
+                }
+                Ok(())
             }
             Implementation::JellyfinEmby(provider) => {
-                provider
-                    .move_playlist_entry(object, &entry.object_id, position)
-                    .await
+                for step in &plan.moves {
+                    provider
+                        .move_playlist_entry(object, &step.entry.object_id, step.index)
+                        .await?;
+                }
+                Ok(())
             }
             Implementation::OpenSubsonic(provider) => {
-                // Subsonic appends only: the tail from the lower index goes and comes back in
-                // its new order.
-                let low = entry.position.min(position);
-                let mut tail = catalog.playlist_track_ids_from(playlist, low).await?;
-                let moved = tail.remove(entry.position - low);
-                tail.insert((position - low).min(tail.len()), moved);
-                let remove = (low..low + tail.len()).rev().collect::<Vec<_>>();
-                provider.edit_playlist_entries(object, &remove, &tail).await
+                // Subsonic appends only: the tail from the first changed index goes and comes
+                // back in its new order.
+                provider
+                    .ensure_playlist_tracks(object, &plan.tracks)
+                    .await?;
+                let remove = (plan.tail_from..plan.tail_from + plan.tail_tracks.len())
+                    .rev()
+                    .collect::<Vec<_>>();
+                provider
+                    .edit_playlist_entries(object, &remove, &plan.tail_tracks)
+                    .await
             }
             Implementation::Local(_) | Implementation::Files(_) | Implementation::Peer(_) => {
                 Err(NO_SERVER_PLAYLISTS)

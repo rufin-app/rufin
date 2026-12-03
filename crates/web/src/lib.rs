@@ -174,7 +174,15 @@ fn routes() -> Router<ProductHandles> {
             "/api/artists/tracks",
             list_route("artists/tracks", (48, 256)),
         )
+        .route(
+            "/api/artists/albums",
+            list_route("artists/albums", (48, 128)),
+        )
+        .route("/api/genres", list_route("genres", (48, 128)))
         .route("/api/genres/tracks", list_route("genres/tracks", (48, 256)))
+        .route("/api/moods", list_route("moods", (48, 128)))
+        .route("/api/moods/tracks", list_route("moods/tracks", (48, 256)))
+        .route("/api/history", list_route("history", (100, 256)))
         .route(
             "/api/playlists",
             list_route("playlists", (100, 128))
@@ -208,6 +216,7 @@ fn routes() -> Router<ProductHandles> {
         .route("/api/queue/playlist", post(queue_play))
         .route("/api/queue/artist", post(queue_play))
         .route("/api/queue/genre", post(queue_play))
+        .route("/api/queue/mood", post(queue_play))
         .route("/api/queue/smart-playlist", post(queue_play))
         .route("/api/queue/source", post(queue_play))
         .route("/api/queue/activate", post(queue_activate))
@@ -305,7 +314,8 @@ fn queue_json(
         let offset = rows.clone().next().map_or(0, |row| row.position);
         json!({
             "total": state.queue.total, "current_index": state.queue.current_index, "loading": state.queue_loading,
-            "offset": offset, "window": rows.map(|row| json!({"position": row.position, "track": track_json(products, &scope, &row.track, false)})).collect::<Vec<_>>()
+            "offset": offset, "window": rows.map(|row| json!({"position": row.position, "track": track_json(products, &scope, &row.track, false),
+                "playlist_entry": rufin_core::playlists::queued_playlist_entry(&products.source, Arc::clone(row))})).collect::<Vec<_>>()
         })
     }).unwrap_or(json!({"total": 0, "current_index": null, "loading": false, "offset": 0, "window": []}))
 }
@@ -392,6 +402,7 @@ async fn queue_play(
         Some("album") => Some("albums/tracks"),
         Some("artist") => Some("artists/tracks"),
         Some("genre") => Some("genres/tracks"),
+        Some("mood") => Some("moods/tracks"),
         Some("playlist") => Some("playlists/entries"),
         Some("smart-playlist") => Some("smart-playlists/tracks"),
         Some("source") => Some("tracks"),
@@ -546,18 +557,9 @@ async fn queue_activate(
 
 async fn queue_remove(
     State(products): State<ProductHandles>,
-    Query(parameters): Query<HashMap<String, String>>,
     request: Request<Body>,
 ) -> Result<Response<Body>, Error> {
-    let products = &products;
-    let parameters = &parameters;
-    let position = if request.method() == hyper::Method::POST {
-        body::<QueuePosition>(request).await?.position
-    } else {
-        required(&parameters, "position")?
-            .parse::<usize>()
-            .map_err(bad_request)?
-    };
+    let position = body::<QueuePosition>(request).await?.position;
     let queue = products.playback.clone();
     tokio::task::spawn_blocking(move || queue.remove(position))
         .await
@@ -839,7 +841,8 @@ fn playback_json(
                 playback::QueueProvenance::Context { context_id, .. } => rufin_core::collection_context::playing_contexts(context_id).collect::<Vec<_>>(),
                 _ => Vec::new(),
             },"run":current.id.run.map(playback::RunId::get),"track":track_json(products, &page::PageToken::selected(products), &current.row.track, include_preview),"labels":rufin_core::settings::presentation::now_playing_labels(Some(current), None),
-            "live":current.live.is_some(),"picture":live_picture(current)})),
+            "live":current.live.is_some(),"picture":live_picture(current),
+            "playlist_entry":rufin_core::playlists::queued_playlist_entry(&products.source, Arc::clone(&current.row))})),
         "volume":state.controls.volume,"muted":state.controls.muted,"shuffle":state.controls.shuffle_enabled,"auto_dj":state.controls.auto_dj_enabled,
         "repeat":match state.controls.repeat_mode {playback::QueueRepeatMode::Off=>"off",playback::QueueRepeatMode::One=>"one",playback::QueueRepeatMode::All=>"all"},
         "queue_total":state.queue.total,"queue_loading":state.queue_loading,"refilling":state.transport.refilling(),"error":state.transport.error,
@@ -1172,6 +1175,7 @@ async fn events(
         rufin_core::settings::SidebarSettings::default(),
         stream,
         authorization.sessions(),
+        Value::Null,
     );
     let stream = futures_util::stream::unfold(
         receivers,
@@ -1189,6 +1193,7 @@ async fn events(
             mut pins,
             stream,
             mut signed_in,
+            mut lyrics_display,
         )| async move {
             let values = if first {
                 let publication = playback.recv().await.ok()?;
@@ -1201,6 +1206,7 @@ async fn events(
                 );
                 value["appearance"] = json!(*appearance.borrow_and_update());
                 pins = sidebar.borrow_and_update().ui.sidebar.clone();
+                lyrics_display = value["lyrics"]["display"].clone();
                 value["pins_changed"] = json!(true);
                 vec![value]
             } else {
@@ -1233,6 +1239,12 @@ async fn events(
                         };
                         let mut values = if reread { vec![json!({"page_refresh":"reread"})] } else { Vec::new() };
                         if pinned { pins = now.ui.sidebar.clone(); values.push(json!({"pins_changed":true})) }
+                        // How the lyrics show changes without new lyrics.
+                        let display = media::lyrics_display_json(&now.ui.lyrics.preferences);
+                        if display != lyrics_display {
+                            lyrics_display = display;
+                            values.push(json!({"lyrics":media::lyrics_json(&lyrics.borrow(), &now.ui.lyrics)}));
+                        }
                         values
                     },
                     changed = catalog.next() => vec![changed_json(&products, stream.pages.page(stream.id).as_ref(), &changed?)],
@@ -1244,7 +1256,7 @@ async fn events(
                 values,
                 (
                     playback, source, sources, lyrics, appearance, sidebar, catalog, products,
-                    false, previous, pins, stream, signed_in,
+                    false, previous, pins, stream, signed_in, lyrics_display,
                 ),
             ))
         },

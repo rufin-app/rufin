@@ -35,13 +35,11 @@ pub enum CoverProvider {
     /// Cover Art Archive, found through a MusicBrainz search.
     #[serde(rename = "musicbrainz")]
     MusicBrainz,
-    #[serde(rename = "lastfm")]
-    LastFm,
 }
 
 impl CoverProvider {
-    pub const fn all() -> [Self; 2] {
-        [Self::MusicBrainz, Self::LastFm]
+    pub const fn all() -> [Self; 1] {
+        [Self::MusicBrainz]
     }
 }
 
@@ -67,7 +65,6 @@ impl ArtistImageProvider {
 pub struct LookupPolicy {
     pub covers: Vec<CoverProvider>,
     pub artist_images: Vec<ArtistImageProvider>,
-    pub lastfm_api_key: String,
     /// The user's own fanart.tv key, sent beside Rufin's project key when set.
     pub fanart_api_key: String,
 }

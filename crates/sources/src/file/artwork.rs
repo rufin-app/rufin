@@ -249,7 +249,8 @@ pub(crate) fn read_image_input(
         &mut *file,
         ::lofty::config::ParseOptions::new().read_cover_art(true),
     )
-    .map_err(|error| SourceError::Other(error.to_string()))?
+    .ok()
+    .flatten()
         && let Some(picture) = tagged
             .tags()
             .iter()

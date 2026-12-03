@@ -1,7 +1,10 @@
 use gtk::{gio, glib, prelude::*, subclass::prelude::*};
 use library::PlaylistKey;
 use rufin_core::playback::QueuePlacement;
-use std::{cell::RefCell, sync::Arc};
+use std::{
+    cell::{Cell, RefCell},
+    sync::Arc,
+};
 pub(crate) type CollectionSelection =
     Box<dyn Fn(&PlayTarget, &gtk::Bitset) -> Option<crate::widgets::media_drag::CollectionTargets>>;
 mod position_selection_imp {
@@ -14,6 +17,7 @@ mod position_selection_imp {
         pub(super) section_handler: RefCell<Option<glib::SignalHandlerId>>,
         pub(super) selected: RefCell<Option<gtk::Bitset>>,
         pub(super) collection_selection: RefCell<Option<CollectionSelection>>,
+        pub(super) pick: Cell<Pick>,
     }
 
     #[glib::object_subclass]
@@ -102,19 +106,30 @@ mod position_selection_imp {
             if position >= self.n_items() {
                 return true;
             }
-            let selected = if unselect_rest {
-                gtk::Bitset::new_empty()
-            } else {
-                self.selection_copy()
-            };
-            selected.add(position);
+            let selected = self.selection_copy();
+            match (unselect_rest, self.pick.get()) {
+                (false, _) => {
+                    selected.add(position);
+                }
+                (true, Pick::Replace) => {
+                    selected.remove_all();
+                    selected.add(position);
+                }
+                (true, Pick::Toggle) if selected.contains(position) => {
+                    selected.remove(position);
+                }
+                (true, Pick::Toggle) => {
+                    selected.add(position);
+                }
+                (true, Pick::Keep) => return true,
+            }
             self.replace_selection(selected)
         }
 
         fn select_range(&self, position: u32, n_items: u32, unselect_rest: bool) -> bool {
             let available = self.n_items().saturating_sub(position);
             let n_items = n_items.min(available);
-            let selected = if unselect_rest {
+            let selected = if unselect_rest && self.pick.get() == Pick::Replace {
                 gtk::Bitset::new_empty()
             } else {
                 self.selection_copy()
@@ -181,6 +196,17 @@ mod position_selection_imp {
     }
 }
 
+/// What the list's own "select only this row" does: replace the selection, or, while a playlist
+/// edits and its rows are picks, toggle the row a click names and keep the picks as the keyboard
+/// moves along the rows.
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+pub enum Pick {
+    #[default]
+    Replace,
+    Toggle,
+    Keep,
+}
+
 glib::wrapper! {
     pub struct PositionSelectionModel(ObjectSubclass<position_selection_imp::PositionSelectionModel>)
         @implements gio::ListModel, gtk::SelectionModel, gtk::SectionModel;
@@ -229,6 +255,11 @@ impl PositionSelectionModel {
         selection
     }
 
+    pub fn set_pick(&self, pick: Pick) {
+        use glib::subclass::types::ObjectSubclassIsExt;
+        self.imp().pick.set(pick);
+    }
+
     pub fn set_collection_selection(&self, capture: CollectionSelection) {
         self.imp().collection_selection.replace(Some(capture));
     }
@@ -275,9 +306,8 @@ pub struct PlaylistEntrySelectionSnapshot {
     pub playlist_name: Arc<str>,
     pub input: library::MemberSelection,
     pub count: usize,
-    /// The one entry a single-entry selection holds, at its playlist index when it was taken,
-    /// so a drag moves it without reading where it is.
-    pub entry: Option<library::PlaylistEntry>,
+    /// Whether menus offer Remove from Playlist: not while the page edits, whose bar removes.
+    pub menu_removes: bool,
 }
 impl PlaylistEntrySelectionSnapshot {
     pub fn play(

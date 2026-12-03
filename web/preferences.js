@@ -3,7 +3,8 @@ import { qualityControls } from "./audio-quality.js";
 import { init as initController, refreshSessions } from "./controller.js";
 import { closeIntegration, init as initIntegrations, integrationOpen, loadIntegrations, showIntegrations } from "./integrations.js";
 import { openSource, sourceIcon, sources, updateSources } from "./sources.js";
-import { $, applyGrids, applyMotion, calm, el, icon, notice, openPopup, run, tr, setLayoutSettings } from "./ui.js";
+import { hideLyricsStage, previewLyricsDisplay, showLyricsStage } from "./player.js";
+import { $, applyGrids, applyMotion, calm, el, icon, notice, openPopup, run, tr, setLayoutSettings, wakeFullscreen } from "./ui.js";
 
 let values = {};
 // Each setting's default, by its path.
@@ -22,6 +23,7 @@ const dependencies = {
   "/fullscreen_background_image": "/fullscreen_dynamic_background",
   "/fullscreen_background_blur": ["/fullscreen_dynamic_background", "/fullscreen_background_image"],
   "/fullscreen_pane_box_opacity": "/fullscreen_pane_boxes",
+  "/fullscreen_auto_hide_seconds": "/fullscreen_auto_hide",
   "/prefer_server_lyrics": "/external_lyrics_enabled",
   "/external_site_links/lastfm": "/external_site_links/enabled",
   "/external_site_links/musicbrainz": "/external_site_links/enabled",
@@ -81,14 +83,14 @@ function show(preferences) {
       setSensitive(node.closest(".pref-row"), [owners].flat().every((owner) => values[owner] !== false));
   applyGrids(values["/grid_favorite_badges"] !== false, values["/grid_star_ratings"] === true, values["/fit_covers"] === true);
   applyMotion(values["/reduce_motion"] === true);
-  // Content size checks the size every page shares; with none, a page has its own.
-  for (const radio of document.querySelectorAll('input[name="page-size"]'))
-    radio.checked = radio.value === JSON.stringify(preferences.page_size);
+  // Content size shows the size every page shares; with none, a page has its own.
+  $("page-size").value = preferences.page_size ? JSON.stringify(preferences.page_size) : "";
   $("page-size-note").textContent = preferences.page_size ? tr("Covers, rows and text on every page") : tr("Custom");
   $("queue").style.setProperty("--display-scale", preferences.queue_size.scale);
   $("queue").style.setProperty("--display-text", preferences.queue_size.text);
   showCustomization(preferences);
   showIntegrations(preferences);
+  showLyricsSettings(preferences.lyrics);
   // The sidebar follows its entries' order and visibility, as GTK's does.
   const nav = document.querySelector("#navigation nav");
   for (const entry of preferences.routes) {
@@ -97,7 +99,7 @@ function show(preferences) {
     link.hidden = !entry.visible;
     nav.append(link);
   }
-  if (preferences.themes) renderThemes(preferences.themes, preferences.theme_preview, preferences.theme_errors);
+  if (preferences.themes) renderThemes(preferences.themes, preferences.theme_preview, preferences.theme_errors, preferences.pane_styles);
   $("volume").dataset.step = values["/volume_step"];
   $("private-mode").lastElementChild.textContent = tr(values["/private_mode"] ? "Turn off private mode" : "Turn on private mode");
   setLayoutSettings({
@@ -114,8 +116,81 @@ function show(preferences) {
   player.style.setProperty("--background-blur", values["/fullscreen_background_blur"]);
   player.toggleAttribute("data-pane-boxes", values["/fullscreen_pane_boxes"] === true);
   player.style.setProperty("--pane-box-opacity", values["/fullscreen_pane_box_opacity"]);
+  player.dataset.autoHide = values["/fullscreen_auto_hide"] === false ? "" : values["/fullscreen_auto_hide_seconds"];
+  wakeFullscreen();
   $("right-panel").classList.toggle("without-queue", values["/right_panel/queue_visible"] === false);
   $("right-panel").classList.toggle("without-lyrics", values["/lyrics_panel_visible"] === false);
+}
+
+// The lyrics settings set the font of the pane they were opened from, as GTK's.
+let lyricsFullscreen = false;
+const lyricsFont = () => lyricsFullscreen
+  ? { family: "/fullscreen_lyrics_font_family", size: "/fullscreen_lyrics_font_size" }
+  : { family: "/lyrics_font_family", size: "/lyrics_font_size" };
+
+function showLyricsSettings(lyrics) {
+  const language = $("lyrics-translation-language");
+  if (language.options.length !== lyrics.translation_languages.length)
+    language.replaceChildren(...lyrics.translation_languages.map((option) => new Option(option.title, JSON.stringify(option.id))));
+  language.value = JSON.stringify(lyrics.translation_language);
+  setSensitive(language.closest(".pref-row"), values["/translations"] !== "off");
+  const font = lyricsFont();
+  $("lyrics-font-family").value = values[font.family] || "";
+  for (const [input, [min, max]] of [
+    [$("lyrics-font-size"), lyrics.font_sizes],
+    [document.querySelector('[data-setting="/inactive_lyrics_scale"]'), lyrics.inactive_scales],
+    [document.querySelector('[data-setting="/lyrics_line_spacing"]'), lyrics.line_spacings],
+  ]) {
+    input.min = min;
+    input.max = max;
+  }
+  $("lyrics-font-size").value = values[font.size] ?? lyrics.default_font_size;
+  $("lyrics-font-size").dataset.default = lyrics.default_font_size;
+  // The default color is the accent.
+  const color = values["/lyrics_highlight_color"];
+  $("lyrics-highlight-reset").style.visibility = color ? "" : "hidden";
+  const probe = el("span");
+  probe.style.color = "var(--accent)";
+  document.body.append(probe);
+  // A canvas writes the color as the hex the color field takes.
+  const canvas = document.createElement("canvas").getContext("2d");
+  canvas.fillStyle = getComputedStyle(probe).color;
+  probe.remove();
+  $("lyrics-highlight-color").value = color || canvas.fillStyle;
+}
+
+async function openLyricsSettings(fullscreen) {
+  lyricsFullscreen = fullscreen;
+  $("lyrics-stage").dataset.scope = fullscreen ? "fullscreen" : "sidebar";
+  show(await api("/preferences"));
+  const dialog = $("lyrics-settings-dialog");
+  if (!dialog.open) dialog.showModal();
+  showLyricsStage($("lyrics-stage"));
+}
+
+function initLyricsSettings() {
+  $("lyrics-settings-dialog").addEventListener("close", () => hideLyricsStage($("lyrics-stage")));
+  $("lyrics-highlight-color").addEventListener("change", (event) => set("/lyrics_highlight_color", event.target.value));
+  $("lyrics-highlight-reset").addEventListener("click", () => set("/lyrics_highlight_color", null));
+  $("lyrics-font-family").addEventListener("change", (event) => set(lyricsFont().family, event.target.value.trim() || null));
+  // The default size is stored as none, so it follows the default.
+  $("lyrics-font-size").addEventListener("change", (event) => {
+    const size = Math.min(64, Math.max(12, Math.round(Number(event.target.value) || Number(event.target.dataset.default))));
+    set(lyricsFont().size, size === Number(event.target.dataset.default) ? null : size);
+  });
+  // The browser lists the fonts it has once it is allowed to.
+  $("lyrics-font-family").addEventListener("focus", () => {
+    const list = $("lyrics-font-families");
+    if (list.childElementCount || !window.queryLocalFonts) return;
+    // Without the permission the family is typed.
+    queryLocalFonts().then((fonts) => {
+      const families = [...new Set(fonts.map((font) => font.family))].sort();
+      list.replaceChildren(...families.map((family) => new Option(family)));
+    }, () => {});
+  }, { once: true });
+  // A slider moves the lines while it is dragged, and stores where it is let go.
+  for (const range of $("lyrics-settings-dialog").querySelectorAll("[data-preview]"))
+    range.addEventListener("input", () => previewLyricsDisplay({ [range.dataset.preview]: controlValue(range) }));
 }
 
 // Theme: every theme as a preview tile, in the shapes GTK's Theme page draws; tiles with a
@@ -139,7 +214,7 @@ function themePreview(shapes, schemes) {
 }
 
 // Every theme picker shows them: the Theme page's and the first run's.
-function renderThemes(themes, shapes, errors) {
+function renderThemes(themes, shapes, errors, paneStyles) {
   const current = JSON.stringify(values["/theme_preference"]);
   for (const grid of document.querySelectorAll(".theme-grid")) grid.replaceChildren(
     ...themes.map((theme) => {
@@ -154,6 +229,14 @@ function renderThemes(themes, shapes, errors) {
       select.addEventListener("click", () => save({ operation: "theme", theme: theme.preference }));
       const footer = el("div", "theme-footer");
       footer.append(el("span", "theme-name", theme.name));
+      const panes = el("button", "theme-panes icon-button");
+      panes.type = "button";
+      panes.title = tr("Raised panes");
+      panes.setAttribute("aria-label", tr("Raised panes"));
+      panes.setAttribute("aria-haspopup", "menu");
+      panes.append(icon("rufin-sliders-2-symbolic"));
+      panes.addEventListener("click", () => panesMenu(theme, paneStyles, panes));
+      footer.append(panes);
       if (theme.accents.length) {
         const chosen = theme.accents.find((accent) => accent.name === theme.accent) || theme.accents[0];
         const button = el("button", "theme-accent");
@@ -199,6 +282,31 @@ function accentMenu(theme, anchor) {
       });
       return item;
     }),
+  );
+  openPopup(menu, anchor, "end");
+}
+
+// A tile's pane styles, which leave the theme as chosen, as GTK's tile menu does; System's
+// sets Light's and Dark's, which it follows.
+function panesMenu(theme, styles, anchor) {
+  const menu = $("theme-panes-menu");
+  anchor.closest("dialog").append(menu);
+  menu.replaceChildren(
+    ...theme.panes.flatMap((target) => [
+      el("div", "menu-heading", target.title || tr("Raised panes")),
+      ...styles.map((choice) => {
+        const item = el("button", "menu-item", choice.title);
+        item.type = "button";
+        item.role = "menuitemradio";
+        item.setAttribute("aria-checked", String(choice.style === target.style));
+        if (choice.style === target.style) item.append(icon("rufin-object-select-symbolic"));
+        item.addEventListener("click", () => {
+          menu.hidePopover();
+          save({ operation: "theme_panes", theme: target.theme, style: choice.style });
+        });
+        return item;
+      }),
+    ]),
   );
   openPopup(menu, anchor, "end");
 }
@@ -569,7 +677,7 @@ function showSource(item) {
     action(tr("Server Settings"), () => openSource(item)),
     action(tr("Forget Source"), async () => {
       if (!confirm(tr("Remove everything Rufin keeps about {name}, including its favorites, ratings and lyrics?", { name: item.name }))) return;
-      await api(`/sources?${new URLSearchParams({ id: item.id })}`, "DELETE");
+      await api("/sources", "DELETE", { id: item.id });
       showPage("library");
     }, "destructive"),
   );
@@ -637,7 +745,7 @@ function init() {
       }
       set(path, value);
     }
-    if (event.target.name === "page-size") save({ operation: "page_size", size: JSON.parse(event.target.value) });
+    if (event.target.name === "page-size" && event.target.value) save({ operation: "page_size", size: JSON.parse(event.target.value) });
     // A page's tabs: the radios named for them show the part each names.
     for (const tab of document.querySelectorAll(`[data-tabs="${event.target.name}"]`)) tab.hidden = tab.dataset.tab !== event.target.value;
   });
@@ -652,6 +760,7 @@ function init() {
     set("/context_menu/rating_visible", event.currentTarget.getAttribute("aria-pressed") !== "true"));
   initIntegrations();
   initController();
+  initLyricsSettings();
   for (const node of document.querySelectorAll(".pref-range input")) rangeReset(node);
   for (const button of document.querySelectorAll("[data-reset-section]"))
     button.addEventListener("click", () => {
@@ -719,4 +828,4 @@ function init() {
 // Shows the stored settings on every control that names one, outside Preferences too.
 const showSettings = async () => show(await api("/preferences"));
 
-export { init, listRows, openPreferences, save, set, showRatingWrites, showSettings };
+export { init, listRows, openLyricsSettings, openPreferences, save, set, showRatingWrites, showSettings };

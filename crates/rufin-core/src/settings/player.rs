@@ -71,6 +71,14 @@ pub struct PlayerPreferenceOptions {
     pub default_display: super::PlayerDisplayPreferences,
     /// The lyrics font size an unset size shows, and what its slider resets to.
     pub default_lyrics_font_size: u16,
+    pub min_lyrics_font_size: u16,
+    pub max_lyrics_font_size: u16,
+    /// What each lyrics display slider resets to.
+    pub default_lyrics: lyrics::UserPreferences,
+    pub min_inactive_lyrics_scale: f64,
+    pub max_inactive_lyrics_scale: f64,
+    pub min_lyrics_line_spacing: u16,
+    pub max_lyrics_line_spacing: u16,
     pub min_auto_dj_refill_threshold: u8,
     pub max_auto_dj_refill_threshold: u8,
     pub min_auto_dj_refill_count: u8,
@@ -107,6 +115,13 @@ impl SettingsOwner {
             default_visualizer_fps_limit: visualizer::VisualizerSettings::default().fps_limit,
             default_display: super::PlayerDisplayPreferences::default(),
             default_lyrics_font_size: lyrics::DEFAULT_LYRICS_FONT_SIZE,
+            min_lyrics_font_size: *lyrics::LYRICS_FONT_SIZES.start(),
+            max_lyrics_font_size: *lyrics::LYRICS_FONT_SIZES.end(),
+            default_lyrics: lyrics::UserPreferences::default(),
+            min_inactive_lyrics_scale: *lyrics::INACTIVE_LYRICS_SCALES.start(),
+            max_inactive_lyrics_scale: *lyrics::INACTIVE_LYRICS_SCALES.end(),
+            min_lyrics_line_spacing: *lyrics::LYRICS_LINE_SPACINGS.start(),
+            max_lyrics_line_spacing: *lyrics::LYRICS_LINE_SPACINGS.end(),
             min_auto_dj_refill_threshold: playback::MIN_AUTO_DJ_REFILL_THRESHOLD,
             max_auto_dj_refill_threshold: playback::MAX_AUTO_DJ_REFILL_THRESHOLD,
             min_auto_dj_refill_count: playback::MIN_AUTO_DJ_REFILL_COUNT,
@@ -232,7 +247,7 @@ macro_rules! native_preference_setters {
     };
 }
 
-pub use lyrics::ExternalLyricsProvider;
+pub use lyrics::{ExternalLyricsProvider, LyricsAlignment, LyricsTranslations};
 use visualizer::{
     VisualizerColors, VisualizerFrequencyScale, VisualizerStyle, VisualizerWeighting,
 };

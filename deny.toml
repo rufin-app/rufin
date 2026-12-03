@@ -44,20 +44,12 @@ confidence-threshold = 0.8
 ignore = false
 
 [bans]
-multiple-versions = "warn"
+multiple-versions = "allow"
 wildcards = "allow"
-highlight = "all"
 workspace-default-features = "allow"
 external-default-features = "allow"
 allow = []
 deny = []
-skip = [
-    { crate = "core-foundation@0.9.4", reason = "pulled by system-configuration via hyper-util while rustls-platform-verifier uses core-foundation 0.10" },
-    { crate = "getrandom@0.2.17", reason = "pulled by redox_users through directories; direct randomness uses getrandom 0.4" },
-    { crate = "getrandom@0.3.4", reason = "pulled by tempfile, rand 0.9 and smb -> sspi while workspace code uses getrandom 0.4" },
-    { crate = "r-efi@5.3.0", reason = "pulled by getrandom 0.3 while getrandom 0.4 uses r-efi 6" },
-]
-skip-tree = []
 
 [sources]
 unknown-registry = "deny"

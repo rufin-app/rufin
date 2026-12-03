@@ -68,7 +68,7 @@
             </child>
             <child>
               <object class="AdwPreferencesGroup">
-                <child><object class="AdwSwitchRow" id="translations"><property name="title" translatable="yes">Prefer translations</property></object></child>
+                <child><object class="AdwComboRow" id="translations"><property name="title" translatable="yes">Translations</property></object></child>
                 <child><object class="AdwComboRow" id="language_row"><property name="title" translatable="yes">Translation language</property></object></child>
                 <child><object class="AdwSwitchRow" id="furigana"><property name="title" translatable="yes">Furigana</property></object></child>
                 <child><object class="AdwSwitchRow" id="romanization"><property name="title" translatable="yes">Romaji</property></object></child>
@@ -151,8 +151,6 @@
                         <property name="valign">center</property>
                         <property name="adjustment">
                       <object class="GtkAdjustment" id="size_adjustment">
-                        <property name="lower">12</property>
-                        <property name="upper">28</property>
                         <property name="step-increment">1</property>
                       </object>
                     </property>
@@ -161,6 +159,119 @@
                     </child>
                   </object>
                 </child>
+              </object>
+            </child>
+          </object>
+        </child>
+      </object>
+    </child>
+    <child>
+      <object class="AdwPreferencesGroup" id="layout">
+        <property name="title" translatable="yes">Layout</property>
+        <child>
+          <object class="AdwActionRow" id="alignment">
+            <property name="title" translatable="yes">Alignment</property>
+            <child type="suffix">
+              <object class="GtkBox">
+                <property name="orientation">horizontal</property>
+                <property name="valign">center</property>
+                <style><class name="linked"/><class name="preference-selection-buttons"/></style>
+                <child>
+                  <object class="GtkToggleButton" id="align_start">
+                    <property name="label" translatable="yes">Start</property>
+                    <style><class name="preference-selection-button"/></style>
+                  </object>
+                </child>
+                <child>
+                  <object class="GtkToggleButton" id="align_center">
+                    <property name="label" translatable="yes">Center</property>
+                    <property name="group">align_start</property>
+                    <style><class name="preference-selection-button"/></style>
+                  </object>
+                </child>
+                <child>
+                  <object class="GtkToggleButton" id="align_end">
+                    <property name="label" translatable="yes">End</property>
+                    <property name="group">align_start</property>
+                    <style><class name="preference-selection-button"/></style>
+                  </object>
+                </child>
+              </object>
+            </child>
+          </object>
+        </child>
+        <child>
+          <object class="AdwActionRow" id="inactive_opacity_row">
+            <property name="title" translatable="yes">Other lines opacity (%)</property>
+            <property name="activatable-widget">inactive_opacity</property>
+            <child type="suffix">
+              <object class="GtkScale" id="inactive_opacity">
+                <marks>
+                      <mark value="0" position="bottom">0</mark>
+                      <mark value="50" position="bottom">50</mark>
+                      <mark value="100" position="bottom">100</mark>
+                </marks>
+                <property name="orientation">horizontal</property>
+                <property name="width-request">180</property>
+                <property name="valign">center</property>
+                <property name="digits">0</property>
+                <property name="round-digits">0</property>
+                <property name="adjustment">
+                  <object class="GtkAdjustment">
+                    <property name="lower">0</property>
+                    <property name="upper">100</property>
+                    <property name="step-increment">1</property>
+                    <property name="page-increment">5</property>
+                  </object>
+                </property>
+                <style><class name="playback-setting-scale" /></style>
+                <accessibility><relation name="labelled-by">inactive_opacity_row</relation></accessibility>
+              </object>
+            </child>
+          </object>
+        </child>
+        <child>
+          <object class="AdwActionRow" id="inactive_scale_row">
+            <property name="title" translatable="yes">Other lines size (%)</property>
+            <property name="activatable-widget">inactive_scale</property>
+            <child type="suffix">
+              <object class="GtkScale" id="inactive_scale">
+                <property name="orientation">horizontal</property>
+                <property name="width-request">180</property>
+                <property name="valign">center</property>
+                <property name="digits">0</property>
+                <property name="round-digits">0</property>
+                <property name="adjustment">
+                  <object class="GtkAdjustment">
+                    <property name="step-increment">1</property>
+                    <property name="page-increment">5</property>
+                  </object>
+                </property>
+                <style><class name="playback-setting-scale" /></style>
+                <accessibility><relation name="labelled-by">inactive_scale_row</relation></accessibility>
+              </object>
+            </child>
+          </object>
+        </child>
+        <child>
+          <object class="AdwActionRow" id="line_spacing_row">
+            <property name="title" translatable="yes">Line spacing (px)</property>
+            <property name="activatable-widget">line_spacing</property>
+            <child type="suffix">
+              <object class="GtkScale" id="line_spacing">
+                <property name="orientation">horizontal</property>
+                <property name="width-request">180</property>
+                <property name="valign">center</property>
+                <property name="digits">0</property>
+                <property name="round-digits">0</property>
+                <property name="adjustment">
+                  <object class="GtkAdjustment">
+                    <property name="step-increment">1</property>
+                    <property name="page-increment">5</property>
+                  </object>
+                </property>
+                <style><class name="playback-setting-scale" /></style>
+                <accessibility><relation name="labelled-by">line_spacing_row</relation></accessibility>
               </object>
             </child>
           </object>
@@ -215,7 +326,7 @@
         <child>
           <object class="AdwActionRow">
             <property name="title" translatable="yes">Reset lyrics display</property>
-            <property name="subtitle" translatable="yes">Restore readings, karaoke and fonts; storage stays</property>
+            <property name="subtitle" translatable="yes">Restore readings, karaoke, fonts and layout; storage stays</property>
             <child type="suffix">
               <object class="GtkButton" id="lyrics_reset">
                 <property name="label" translatable="yes">Reset</property>

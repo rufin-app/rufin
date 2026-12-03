@@ -430,7 +430,6 @@ pub(super) struct Player {
 }
 
 impl Player {
-    #[allow(clippy::too_many_arguments)]
     pub(super) fn new(
         sequence: Sequence,
         play_id_prefix: impl Into<Arc<str>>,

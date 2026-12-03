@@ -155,12 +155,8 @@ async fn folders(
     let parameters = &parameters;
     let offset = number(parameters, "offset", 0)?;
     let limit = number(parameters, "limit", 100)?.min(128);
-    let (source, folder) = scope(
-        products,
-        required(parameters, "source")?,
-        parameters.get("folder").map(String::as_str),
-    )
-    .await?;
+    let (source, folder) = page::requested(products, parameters)?;
+    let (source, folder) = scope(products, source.as_str(), folder.as_deref()).await?;
     let parent = match parameters.get("parent") {
         Some(parent) => Some(folder_key(products, source, parent).await?),
         None => folder,
@@ -206,7 +202,7 @@ async fn live_folders(
 ) -> Result<Response<Body>, Error> {
     let products = &products;
     let parameters = &parameters;
-    let source_id = sources::SourceId::new(required(parameters, "source")?);
+    let (source_id, _) = page::requested(products, parameters)?;
     let page = products
         .source
         .browse_folder(

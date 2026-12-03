@@ -61,7 +61,7 @@ internal fun ConnectDeviceControls(device: Device, connect: ConnectConnection, d
     var volume by remember { mutableFloatStateOf(1f) }
     val current = connect.state?.devices?.firstOrNull { it.id == device.id }
     val enabled = current?.reachable == true && !connect.pending
-    RufinSheet(onDismissRequest = dismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    RufinSheet(onDismissRequest = dismiss, sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))) {
         Column(Modifier.fillMaxWidth().fillMaxHeight(.65f).imePadding().padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {

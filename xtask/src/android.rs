@@ -613,12 +613,12 @@ fn launcher_icons(root: &Path, generated: &Path) -> Result<()> {
         ("launcher_colored_foreground", colored, 232.0),
         (
             "launcher_glyph_light",
-            symbolic.replacen("<svg ", "<svg fill=\"#ffffff\" ", 1),
+            symbolic.replacen("<svg ", "<svg color=\"#ffffff\" ", 1),
             176.0,
         ),
         (
             "launcher_glyph_dark",
-            symbolic.replacen("<svg ", "<svg fill=\"#252525\" ", 1),
+            symbolic.replacen("<svg ", "<svg color=\"#252525\" ", 1),
             176.0,
         ),
     ] {
@@ -763,6 +763,14 @@ fn icons(root: &Path, generated: &Path) -> Result<()> {
         ));
     }
     mapping.push_str(")\n");
+    // Icons whose source is gone.
+    for entry in fs::read_dir(generated.join("res/drawable-nodpi"))? {
+        let path = entry?.path();
+        let resource = path.file_stem().and_then(OsStr::to_str).unwrap_or_default();
+        if resource.starts_with("rufin_") && !mapping.contains(&format!("R.drawable.{resource},")) {
+            fs::remove_file(&path)?;
+        }
+    }
     let output = generated.join("icons/app/rufin/rufin/IconResources.kt");
     fs::create_dir_all(output.parent().ok_or("Icon mapping directory is missing")?)?;
     if fs::read_to_string(&output).ok().as_deref() != Some(mapping.as_str()) {

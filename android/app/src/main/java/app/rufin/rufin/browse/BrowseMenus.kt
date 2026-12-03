@@ -7,6 +7,7 @@ import app.rufin.rufin.shared.rufin_core.LibraryLayout
 import app.rufin.rufin.shared.rufin_core.DisplaySize
 import app.rufin.rufin.shared.rufin_core.DisplaySpacing
 import app.rufin.rufin.settings.displaySizeTitle
+import app.rufin.rufin.settings.PreferenceChoice
 import app.rufin.rufin.settings.displaySpacingTitle
 
 import app.rufin.rufin.shared.rufin_core.Route
@@ -32,7 +33,6 @@ import app.rufin.rufin.ui.SegmentedPill
 import app.rufin.rufin.settings.SettingsGroup
 import app.rufin.rufin.settings.SettingsResetButton
 import app.rufin.rufin.settings.SettingsRow
-import app.rufin.rufin.settings.SettingsSwitch
 import app.rufin.rufin.settings.SettingsReorderRows
 import app.rufin.rufin.settings.SettingsReorderItem
 import app.rufin.rufin.ui.Artwork
@@ -76,7 +76,7 @@ import app.rufin.rufin.player.ShareKind
 import app.rufin.rufin.player.ShareSheet
 import app.rufin.rufin.player.ShareSubject
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalWindowInfo
 import app.rufin.rufin.app.RufinConnection
 
 import androidx.compose.foundation.clickable
@@ -146,15 +146,16 @@ internal fun BrowseSortSheet(browse: BrowseConnection, onDismiss: () -> Unit, pa
     val options = page?.options
     val selected = options?.sort ?: page?.sortSelection?.sortKey
     val descending = if (options?.sort == null) page?.sortSelection?.descending ?: false else options.descending
-    val tabs = if (page?.supportsFavoriteFilter == true || page?.supportsDownloadedFilter == true)
+    val offered = page?.filters?.support
+    val tabs = if (offered != null && offered != app.rufin.rufin.shared.rufin_core.FilterSupport(false, false, false, false, false, false, false))
         listOf("Filter", "Sort", "Display") else listOf("Sort", "Display")
     var shown by remember { mutableIntStateOf(0) }
     val reduceMotion = LocalReduceMotion.current
     val swipe = with(LocalDensity.current) { 48.dp.toPx() }
     RufinSheet(onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))) {
         // As Mihon's: the sheet is as tall as the tab it shows, up to most of the screen.
-        Column(Modifier.fillMaxWidth().heightIn(max = LocalConfiguration.current.screenHeightDp.dp * .85f)) {
+        Column(Modifier.fillMaxWidth().heightIn(max = LocalWindowInfo.current.containerDpSize.height * .85f)) {
             SegmentedPill(tabs, tabs[shown], { shown = tabs.indexOf(it) },
                 Modifier.fillMaxWidth().padding(horizontal = 24.dp), equal = true) { tab, _ ->
                 Text(translate(tab), style = MaterialTheme.typography.titleSmall)
@@ -176,11 +177,8 @@ internal fun BrowseSortSheet(browse: BrowseConnection, onDismiss: () -> Unit, pa
             }, contentAlignment = Alignment.TopStart, label = "sortSheetTab") { tabIndex ->
                 Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 24.dp),
                     verticalArrangement = Arrangement.spacedBy(20.dp)) {
-                    if (tabs[tabIndex] == "Filter") SettingsGroup {
-                        if (page?.supportsFavoriteFilter == true && options != null)
-                            SettingsSwitch(translate("Favorites"), options.favoritesOnly) { options.favoritesOnly = it }
-                        if (page?.supportsDownloadedFilter == true && options != null)
-                            SettingsSwitch(translate("Downloaded"), options.downloadedOnly) { options.downloadedOnly = it }
+                    if (tabs[tabIndex] == "Filter") {
+                        if (page != null && options != null) FilterTab(browse, page, options)
                     } else if (tabs[tabIndex] == "Sort") SettingsGroup {
                         // The picked field shows its direction; picking it again turns it round.
                         page?.sortFields.orEmpty().forEach { field ->
@@ -192,9 +190,8 @@ internal fun BrowseSortSheet(browse: BrowseConnection, onDismiss: () -> Unit, pa
                                 .clickable { page?.chooseSort(field.id, if (isSelected) !descending else descending) })
                         }
                     } else (options?.displaySettings ?: page?.displaySettings)?.let { display ->
-                        // The Reset keeps its place while hidden, so the choices don't move as it comes and goes.
-                        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), horizontalArrangement = Arrangement.End) {
-                            if (!display.atDefaults) SettingsResetButton { page?.resetDisplay() }
+                        if (!display.atDefaults) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                            SettingsResetButton { page?.resetDisplay() }
                         }
                         // A list with one layout has no choice to offer.
                         if (display.layouts.size > 1) DisplayChoices("Layout", if (beside) display.layouts - LibraryLayout.DETAIL else display.layouts,
@@ -203,7 +200,8 @@ internal fun BrowseSortSheet(browse: BrowseConnection, onDismiss: () -> Unit, pa
                         }) }) { layout ->
                             page?.chooseDisplay(layout, display.size, display.gridSpacing, layoutPicked = true)
                         }
-                        if (!beside) DisplayChoices("Size", DisplaySize.entries, display.size, ::displaySizeTitle) { size ->
+                        // The sizes are picked from a list, as Home's are.
+                        if (!beside) PreferenceChoice(translate("Size"), display.size, DisplaySize.entries.map { it to displaySizeTitle(it) }) { size ->
                             page?.chooseDisplay(display.layout, size, display.gridSpacing)
                         }
                         if (display.layout == LibraryLayout.GRID && !beside) DisplayChoices("Grid spacing", DisplaySpacing.entries, display.gridSpacing, ::displaySpacingTitle) { spacing ->
@@ -248,6 +246,9 @@ internal class QuickMixMenu(val menu: Menu, val play: (QueuePlacement, Boolean) 
 internal fun BrowseMenuSheet(
     model: RufinConnection, browse: BrowseConnection, listed: BrowseItem, player: PlayerConnection,
     onDismiss: () -> Unit, onPlaylist: () -> Unit, onMetadata: () -> Unit, onRemove: (() -> Unit)? = null,
+    /** Removes the row from the playlist it is listed in or plays from, beside Add to Playlist as on every client:
+     *  its translated label and action. */
+    onRemoveFromPlaylist: Pair<String, () -> Unit>? = null,
     /** Opens a place the menu links to; the menu closes itself once it has faded over the page change. */
     onNavigate: (Route, String, String?) -> Unit,
     onPlayNow: ((Boolean) -> Unit)? = null,
@@ -280,7 +281,7 @@ internal fun BrowseMenuSheet(
         return
     }
     // Short screens (a phone on its side) open the menu at full height.
-    val rise = app.rufin.rufin.ui.rememberSheetRise(skipPartiallyExpanded = LocalConfiguration.current.screenHeightDp < 600)
+    val rise = app.rufin.rufin.ui.rememberSheetRise(skipPartiallyExpanded = LocalWindowInfo.current.containerDpSize.height < 600.dp)
     RufinSheet(onDismissRequest = onDismiss, rise.place,
         containerColor = Color.Transparent, scrimColor = rise.scrim(BottomSheetDefaults.ScrimColor),
         contentColor = MaterialTheme.colorScheme.onSurface, contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
@@ -335,10 +336,7 @@ internal fun BrowseMenuSheet(
                     }
                 }
                 // The radio row lifts above the big buttons and takes them over: while it is there, they start the radio.
-                val plays = if (radio || offered.play) listOf(
-                    Triple("rufin-media-playback-start-symbolic", "Play", QueuePlacement.Replace(0UL)),
-                    Triple("rufin-mail-forward-symbolic", "Play Next", QueuePlacement.AfterCurrent),
-                    Triple("rufin-go-last-symbolic", "Play Later", QueuePlacement.End)) else emptyList()
+                val plays = if (radio || offered.play) menuPlays else emptyList()
                 val duration = if (LocalReduceMotion.current) 0 else 380
                 val motion = tween<IntSize>(duration, easing = FastOutSlowInEasing)
                 SharedTransitionLayout {
@@ -382,6 +380,7 @@ internal fun BrowseMenuSheet(
                     }
                 }
                 if (offered.addToPlaylist) BrowseMenuAction("rufin-playlists-symbolic", "Add to Playlist", action = onPlaylist)
+                onRemoveFromPlaylist?.let { (label, remove) -> BrowseMenuAction("rufin-list-remove-symbolic", label, action = remove) }
                 if (offered.createPlaylist) BrowseMenuAction("rufin-playlists-compact-symbolic", "Create a playlist") { creating = true }
                 if (offered.favorite) BrowseMenuAction(if (item.row.favorite) "rufin-heart-filled-symbolic" else "rufin-heart-outline-symbolic",
                     if (item.row.favorite) "Remove from Favorites" else "Add to Favorites") { browse.favorite(item); onDismiss() }
@@ -419,7 +418,11 @@ internal fun BrowseMenuSheet(
                 }
                 if (item.row.playlist != null && (offered.edit || offered.delete)) {
                     MediaMenuDivider()
-                    if (offered.edit) BrowseMenuAction("rufin-document-edit-symbolic", "Edit Playlist") { rename = true }
+                    // A playlist's Edit turns its page editable.
+                    if (offered.edit) BrowseMenuAction("rufin-document-edit-symbolic", "Edit Playlist") {
+                        (item.row.route as? Route.PlaylistDetail)?.let { browse.editPlaylist(it, item.row.title) }
+                        onDismiss()
+                    }
                     if (offered.delete) BrowseMenuAction("rufin-user-trash-symbolic", "Delete Playlist") { delete = true }
                 }
                 if (offered.deletePermanently)
@@ -452,10 +455,6 @@ internal fun BrowseMenuSheet(
         if (playlistFolder != null) PlaylistFolderNameDialog(model,
             { rename = false; onDismiss() }, playlistFolder)
         else if (smartPlaylist != null) SmartPlaylistEditor(model, browse, { rename = false; onDismiss() }, smartPlaylist)
-        else browse.library?.let { library ->
-            PlaylistEditor(model, library, player, (item.row.route as Route.PlaylistDetail).v1, item.row.title,
-                onDismiss = { rename = false; onDismiss() })
-        }
     }
     sharing?.let { share -> BrowseShareSheet(player, item, share) { sharing = null; onDismiss() } }
     if (delete) AlertDialog(onDismissRequest = { delete = false },
@@ -479,6 +478,82 @@ internal fun BrowseMenuSheet(
         confirmButton = { TextButton({ deletePermanently = false; browse.delete(item); onDismiss() },
             colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) { Text(translate("Delete")) } },
         dismissButton = { TextButton({ deletePermanently = false }) { Text(translate("Cancel")) } })
+}
+
+/** A menu's big buttons: icon, label and where they queue. */
+private val menuPlays = listOf(
+    Triple("rufin-media-playback-start-symbolic", "Play", QueuePlacement.Replace(0UL)),
+    Triple("rufin-mail-forward-symbolic", "Play Next", QueuePlacement.AfterCurrent),
+    Triple("rufin-go-last-symbolic", "Play Later", QueuePlacement.End))
+
+/** The menu of picked tracks, as a row's menu looks, offering what core's selection menu does: the big
+ *  Play buttons, Add to Playlist, Download, Remove Downloads, Edit metadata and Delete permanently; an edited
+ *  playlist's bar removes them from it. `selection` reads the picked tracks for each action; `onDeleted` follows
+ *  their permanent deletion. */
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun SelectionMenuSheet(model: RufinConnection, browse: BrowseConnection, player: PlayerConnection,
+    title: String, subtitle: String, artwork: ByteArray?, selection: () -> MemberSelection?,
+    onDeleted: () -> Unit, onDismiss: () -> Unit,
+) {
+    val library = browse.library
+    val offered = remember(library) { library?.selectionMenu() }
+    var adding by remember { mutableStateOf(false) }
+    var editing by remember { mutableStateOf(false) }
+    var deleting by remember { mutableStateOf(false) }
+    fun act(action: suspend (MemberSelection) -> Unit) {
+        model.runAction { selection()?.use { action(it) } }
+        onDismiss()
+    }
+    when {
+        adding -> PlaylistPickerSheet(model, browse, null, player, selectionOf = selection, onDismiss = onDismiss)
+        editing -> app.rufin.rufin.metadata.MetadataEditorScreen(model, null,
+            selection = { selection() ?: MemberSelection.fromUris(emptyList()) }, onDismiss = onDismiss)
+        deleting -> AlertDialog(onDismissRequest = onDismiss,
+            title = { Text(translate("Delete Permanently?")) },
+            text = { Text(translate("The files are deleted where they are stored. This cannot be undone.")) },
+            confirmButton = { TextButton({ act { library?.deleteSelection(it) }; onDeleted() },
+                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) { Text(translate("Delete")) } },
+            dismissButton = { TextButton(onDismiss) { Text(translate("Cancel")) } })
+        else -> {
+            val rise = app.rufin.rufin.ui.rememberSheetRise(skipPartiallyExpanded = LocalWindowInfo.current.containerDpSize.height < 600.dp)
+            RufinSheet(onDismissRequest = onDismiss, rise.place,
+                containerColor = Color.Transparent, scrimColor = rise.scrim(BottomSheetDefaults.ScrimColor),
+                contentColor = MaterialTheme.colorScheme.onSurface, contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
+                dragHandle = null, sheetState = rise.state) {
+                MediaMenuBackdrop(artwork, player) {
+                    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).windowInsetsPadding(WindowInsets.safeDrawing)
+                        .padding(top = 8.dp, bottom = 16.dp)) {
+                        BottomSheetDefaults.DragHandle(Modifier.align(Alignment.CenterHorizontally))
+                        CompactMediaMenuHeader(artwork, subtitle, player) {
+                            Text(title, Modifier.fillMaxWidth(), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
+                        }
+                        if (offered?.play == true) Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally) {
+                            fun play(placement: QueuePlacement, shuffled: Boolean) =
+                                act { picked -> model.connectedService().playRequest { library?.playSelection(picked, placement, shuffled) } }
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                menuPlays.forEach { (icon, label, placement) ->
+                                    BrowsePrimaryAction(icon, label, Modifier.weight(1f), shuffle = { play(placement, true) }) { play(placement, false) }
+                                }
+                            }
+                            Text(translate("Hold any of these to shuffle"), style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
+                        }
+                        if (offered?.addToPlaylist == true) BrowseMenuAction("rufin-playlists-symbolic", "Add to Playlist") { adding = true }
+                        if (offered?.download == true) BrowseMenuAction("rufin-download-symbolic", "Download") { act { library?.downloadSelection(it, false) } }
+                        if (offered?.removeDownload == true)
+                            BrowseMenuAction("rufin-user-trash-symbolic", "Remove Downloads") { act { library?.downloadSelection(it, true) } }
+                        if (offered?.editMetadata == true) BrowseMenuAction("rufin-document-edit-symbolic", "Edit metadata") { editing = true }
+                        if (offered?.deletePermanently == true)
+                            BrowseMenuAction("rufin-user-trash-symbolic", "Delete permanently", destructive = true) { deleting = true }
+                    }
+                }
+            }
+        }
+    }
 }
 
 /** The share sheet of a row, as its menu's Share and a Share swipe open it. */
@@ -654,10 +729,10 @@ internal fun BrowsePrimaryAction(icon: String, label: String, modifier: Modifier
 @Composable
 internal fun BrowseMenuAction(icon: String, label: String, destructive: Boolean = false, action: () -> Unit) {
     val color = if (destructive) MaterialTheme.colorScheme.error else LocalContentColor.current
-    ListItem(headlineContent = { Text(translate(label), color = color) },
-        leadingContent = { RufinIcon(icon, null, Modifier.size(24.dp), tint = color) },
+    ListItem(leadingContent = { RufinIcon(icon, null, Modifier.size(24.dp), tint = color) },
         colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
-        modifier = Modifier.clickable(onClick = action))
+        modifier = Modifier.clickable(onClick = action),
+    ) { Text(translate(label), color = color) }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -681,14 +756,13 @@ internal fun PlaylistPickerSheet(
     val loadError = (pages.loadState.refresh as? LoadState.Error)?.error ?: (pages.loadState.append as? LoadState.Error)?.error
     LaunchedEffect(loadError) { loadError?.let { error -> model.runAction { throw error } } }
     RufinSheet(onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.surface,
-        dragHandle = null, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        dragHandle = null, sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))) {
         Text(translate(if (folderMembers == null) "Add to Playlist" else "Add to folder"),
             Modifier.padding(horizontal = 24.dp, vertical = 16.dp), style = MaterialTheme.typography.titleLarge)
         item?.let { BrowseMenuHeader(it, player) }
         OutlinedTextField(filter, { filter = it }, label = { Text(translate(if (folderMembers == null) "Search playlists" else "Search")) }, singleLine = true,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp))
-        if (folderMembers == null) ListItem(headlineContent = { Text(translate("Don't duplicate")) },
-            trailingContent = { Switch(skipDuplicates, { skipDuplicates = it }) })
+        if (folderMembers == null) ListItem(trailingContent = { Switch(skipDuplicates, { skipDuplicates = it }) }) { Text(translate("Don't duplicate")) }
         BrowseMenuAction("rufin-list-add-symbolic", if (folderMembers == null) "New Playlist" else "New folder") { create = true }
         LazyColumn(Modifier.fillMaxWidth().heightIn(max = 440.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
             if (pages.itemCount == 0 && pages.loadState.refresh is LoadState.NotLoading) item {
@@ -700,8 +774,7 @@ internal fun PlaylistPickerSheet(
                 else {
                     val playlist = choice.row
                     val artwork = rememberArtwork(playlist.artworkIdentity, player, with(LocalDensity.current) { 50.dp.roundToPx() })
-                    ListItem(headlineContent = { BrowseTitle(favoriteItem(model, choice), player = player) },
-                        supportingContent = { app.rufin.rufin.ui.DownloadedLine(choice) { Text(playlist.subtitle, maxLines = 1) } },
+                    ListItem(supportingContent = { app.rufin.rufin.ui.DownloadedLine(choice) { Text(playlist.subtitle, maxLines = 1) } },
                         leadingContent = { Artwork(artwork, Modifier.size(50.dp)) },
                         modifier = Modifier.clickable {
                         model.runAction {
@@ -719,7 +792,8 @@ internal fun PlaylistPickerSheet(
                             }
                             onDismiss()
                         }
-                    })
+                    },
+                    ) { BrowseTitle(favoriteItem(model, choice), player = player) }
                 }
             }
             if (pages.loadState.refresh is LoadState.Loading || pages.loadState.append is LoadState.Loading) item {
@@ -821,7 +895,7 @@ internal class BrowseChoiceSource(
                         if (offset + rows.size >= count) null else offset + rows.size,
                         itemsBefore = offset, itemsAfter = (count - offset - rows.size).coerceAtLeast(0))
                 }
-                val page = opened ?: library.open(route, CollectionCategory.TRACKS, filter, LibraryField.TITLE, false, false, false,
+                val page = opened ?: library.open(route, CollectionCategory.TRACKS, filter, LibraryField.TITLE, false, noFilters,
                     null, null, true).also { opened = it }
                 val count = page.count.toInt()
                 val rows = page.view.rows(offset.toULong(), params.loadSize.toUInt(), false).rows

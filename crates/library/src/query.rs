@@ -32,6 +32,38 @@ pub enum Collection {
     },
 }
 
+/// The audio a track read keeps: lossless, or lossless past a CD's 16 bits and 48 kHz.
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "bindings", derive(uniffi::Enum))]
+pub enum Fidelity {
+    Lossless,
+    HiRes,
+}
+
+/// What a read keeps of its rows besides the text it searches for. Tracks are kept by their
+/// own facts, and albums and artists by theirs; core leaves unset what a list does not offer.
+#[derive(Clone, Debug, Default, Eq, Hash, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
+pub struct Filters {
+    pub favorites: bool,
+    pub downloaded: bool,
+    /// Lowercased genre names: a row in any of them stays.
+    pub genres: Vec<String>,
+    pub year_from: Option<i16>,
+    pub year_to: Option<i16>,
+    /// The fewest and the most half stars a row is rated; an unrated row has none.
+    pub rating: Option<(u8, u8)>,
+    /// Added at or after this time, in unix seconds.
+    pub added_since: Option<u32>,
+    pub fidelity: Option<Fidelity>,
+}
+
+impl Filters {
+    pub fn is_empty(&self) -> bool {
+        *self == Self::default()
+    }
+}
+
 #[derive(Clone, Debug, Eq, Hash, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct MemberRead {
     pub collection: Collection,
@@ -41,8 +73,7 @@ pub struct MemberRead {
     pub folder: Option<FolderKey>,
     pub filter: String,
     pub descending: bool,
-    pub favorites_only: bool,
-    pub downloaded_only: bool,
+    pub filters: Arc<Filters>,
     pub activity: bool,
     /// Keeps only the tracks on the albums this list read shows, as an artist page's header
     /// plays the releases it shows.
@@ -117,7 +148,7 @@ pub struct ListRead {
     pub filter: String,
     pub sort: LibraryField,
     pub descending: bool,
-    pub favorites_only: bool,
+    pub filters: Arc<Filters>,
     pub activity: bool,
 }
 
@@ -196,8 +227,7 @@ impl MemberRead {
             folder: None,
             filter: String::new(),
             descending: false,
-            favorites_only: false,
-            downloaded_only: false,
+            filters: Arc::default(),
             activity: false,
             within: None,
         }
@@ -235,7 +265,7 @@ impl ListRead {
             folder: None,
             filter: String::new(),
             descending: false,
-            favorites_only: false,
+            filters: Arc::default(),
             activity: false,
         }
     }

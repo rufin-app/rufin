@@ -714,23 +714,9 @@ impl JellyfinEmbySource {
                 });
                 check_cancelled(cancelled)?;
                 observation.apply_catalog(&batch, true).await?;
-                // Entries are read again only when the playlist's revision changed.
-                if let Some(revision) = &playlist.revision
-                    && observation
-                        .catalog
-                        .source_playlist_is_fresh(source_id, &playlist.id, Some(revision), 0)
-                        .await?
-                {
-                    continue;
-                }
+                // Every playlist is read whole: the server drops entries whose track went
+                // missing or out of the user's view without changing the playlist's Etag.
                 self.acquire_playlist_entries(observation, &playlist.id, cancelled)
-                    .await?;
-                observation
-                    .write_source_playlist_freshness(
-                        &playlist.id,
-                        playlist.revision.as_deref(),
-                        None,
-                    )
                     .await?;
             }
             progress(stage(

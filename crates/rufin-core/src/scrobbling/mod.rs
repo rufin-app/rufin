@@ -25,7 +25,7 @@ pub use services::audioscrobbler::{AudioscrobblerAuthorization, AudioscrobblerSe
 use services::{audioscrobbler, listenbrainz};
 pub use settings::{
     AudioscrobblerSettings, ListenBrainzSettings, ScrobblingProtocol, SecretDescriptor,
-    ServerSettings, Settings, lastfm_application, secret_descriptors,
+    ServerSettings, Settings, secret_descriptors,
 };
 use tracing::warn;
 
@@ -398,6 +398,7 @@ fn preferences(settings: &Settings, scrobbler: &Scrobbler) -> ScrobblingPreferen
             api_secret: settings.lastfm.api_secret.clone(),
             username: settings.lastfm.username.clone(),
             connected: !settings.lastfm.session_key.is_empty()
+                && !settings.lastfm.api_key.is_empty()
                 && !signed_out.iter().any(|account| account == settings::LASTFM),
             saved: !settings.lastfm.session_key.is_empty(),
             now_playing_enabled: settings.lastfm.now_playing_enabled,

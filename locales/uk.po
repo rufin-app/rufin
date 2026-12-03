@@ -7,21 +7,24 @@ msgstr ""
 "Project-Id-Version: Rufin\n"
 "Report-Msgid-Bugs-To: https://github.com/rufin-app/rufin/issues\n"
 "POT-Creation-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"Last-Translator: Automatically generated\n"
+"PO-Revision-Date: 2026-12-02 04:09+0000\n"
+"Last-Translator: Володимир Родич <vrodych@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Ukrainian <https://hosted.weblate.org/projects/rufin/app/uk/"
 ">\n"
 "Language: uk\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"Plural-Forms: nplurals=3; plural=n%10==1 && n%100!=11 ? 0 : n%10>=2 && "
-"n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2;\n"
+"Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && "
+"n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
+"X-Generator: Weblate 2026.12.1.dev0\n"
 
 msgid ""
 "A Japanese dictionary is downloaded for furigana and romaji readings. This "
 "setting also increases resource usage."
 msgstr ""
+"Для відображення тексту у фуріґаною та ромадзі завантажено словник японської "
+"мови. Це може збільшити використання ресурсів додатком."
 
 msgid ""
 "A relay helps your devices and rooms reach each other when they cannot "
@@ -36,33 +39,52 @@ msgid ""
 "Albums and artists are grouped again from your files' tags, which can take a "
 "while in a large library."
 msgstr ""
+"Альбоми та виконавці згруповано на основі тегів у ваших файлах; у великій "
+"медіатеці цей процес може зайняти певний час."
 
+#, fuzzy
 msgid ""
 "Approving gives this device access to your profile and saved source logins."
 msgstr ""
+"Підтвердження надає цьому пристрою доступ до вашого профілю та збережених "
+"облікових даних для входу в ресурси."
 
 msgid ""
 "Backup file may contain sensitive information. Do you want to set a password?"
 msgstr ""
+"Файл резервної копії може містити конфіденційну інформацію. Бажаєте "
+"встановити пароль?"
 
+#, fuzzy
 msgid ""
 "Backup restored with {entries} skipped playlist entries and {listens} "
 "skipped listens."
 msgstr ""
+"Резервну копію відновлено: пропущено {entries} елементів плейлиста та "
+"{listens} прослуховувань."
 
+#, fuzzy
 msgid ""
 "Connecting an existing profile will remove all data in this device, do you "
 "really want to continue?"
 msgstr ""
+"Підключення наявного профілю призведе до видалення всіх даних на цьому "
+"пристрої; ви справді хочете продовжити?"
 
+#, fuzzy
 msgid ""
 "Devices using Rufin Connect are no longer compatible. Please update Rufin."
 msgstr ""
+"Пристрої, що використовують Rufin Connect, більше не сумісні. Будь ласка, "
+"оновіть Rufin."
 
+#, fuzzy
 msgid ""
 "Do you want to cache all lyrics automatically? You can also enable this from "
 "Preferences -> Storage"
 msgstr ""
+"Бажаєте автоматично кешувати всі тексти пісень? Це також можна ввімкнути в "
+"розділі «Налаштування» -> «Зберігання»"
 
 msgid ""
 "Downloads from this source will be removed, and automatic rules will be "
@@ -167,6 +189,11 @@ msgstr ""
 msgid ""
 "Replace the selected contents with this backup? Local folder permissions may "
 "need to be selected again."
+msgstr ""
+
+msgid ""
+"Required. Last.fm answers only keys whose owner has a Last.fm Pro "
+"subscription."
 msgstr ""
 
 msgid ""
@@ -348,6 +375,9 @@ msgstr ""
 msgid "Actions"
 msgstr ""
 
+msgid "Active filters"
+msgstr ""
+
 msgid "Active {when}"
 msgstr ""
 
@@ -492,6 +522,9 @@ msgstr ""
 msgid "Albums"
 msgstr ""
 
+msgid "Alignment"
+msgstr ""
+
 msgid "All Music"
 msgstr ""
 
@@ -529,6 +562,9 @@ msgid "Anonymous (WebDAV / SMB)"
 msgstr ""
 
 msgid "Anonymous"
+msgstr ""
+
+msgid "Any time"
 msgstr ""
 
 msgid "Any"
@@ -660,9 +696,6 @@ msgstr ""
 msgid "Auto DJ"
 msgstr ""
 
-msgid "Auto"
-msgstr ""
-
 msgid "AutoEQ / APO"
 msgstr ""
 
@@ -729,12 +762,6 @@ msgstr ""
 msgid "Band"
 msgstr ""
 
-msgid "Bands"
-msgstr ""
-
-msgid "Bandwidth"
-msgstr ""
-
 msgid "Bar count"
 msgstr ""
 
@@ -751,6 +778,9 @@ msgid "Bearer token"
 msgstr ""
 
 msgid "Behavior"
+msgstr ""
+
+msgid "Below each line"
 msgstr ""
 
 msgid "Beside the cover"
@@ -835,6 +865,9 @@ msgid "Casting network"
 msgstr ""
 
 msgid "Casting"
+msgstr ""
+
+msgid "Center"
 msgstr ""
 
 msgid "Centered bars"
@@ -974,6 +1007,9 @@ msgstr ""
 msgid "Clear queue"
 msgstr ""
 
+msgid "Clear selection"
+msgstr ""
+
 msgid "Clear stream cache"
 msgstr ""
 
@@ -990,6 +1026,19 @@ msgid "Clear"
 msgstr ""
 
 msgid "Clearing queue also clears the current song"
+msgstr ""
+
+msgid "Click above or below a track to move the picked track there."
+msgid_plural ""
+"Click above or below a track to move the {count} picked tracks there."
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+
+msgid "Click above or below a track to move the {count} picked tracks there."
+msgstr ""
+
+msgid "Click where they go"
 msgstr ""
 
 msgid "Clipping"
@@ -1142,6 +1191,9 @@ msgstr ""
 msgid "Connection"
 msgstr ""
 
+msgid "Content only"
+msgstr ""
+
 msgid "Content size"
 msgstr ""
 
@@ -1182,9 +1234,6 @@ msgid "Copy invite"
 msgstr ""
 
 msgid "Copy link"
-msgstr ""
-
-msgid "Copy of {name}"
 msgstr ""
 
 msgid "Copy"
@@ -1396,6 +1445,9 @@ msgstr ""
 msgid "Delete folder"
 msgstr ""
 
+msgid "Delete image"
+msgstr ""
+
 msgid "Delete permanently"
 msgstr ""
 
@@ -1486,6 +1538,9 @@ msgid "Disc"
 msgstr ""
 
 msgid "Discard changes?"
+msgstr ""
+
+msgid "Discard"
 msgstr ""
 
 msgid "Discography"
@@ -1634,9 +1689,6 @@ msgstr ""
 msgid "Edit Lyrics"
 msgstr ""
 
-msgid "Edit Playlist"
-msgstr ""
-
 msgid "Edit Smart Playlist"
 msgstr ""
 
@@ -1652,10 +1704,16 @@ msgstr ""
 msgid "Edit metadata"
 msgstr ""
 
+msgid "Edit saved filter"
+msgstr ""
+
 msgid "Edit theme"
 msgstr ""
 
 msgid "Edit"
+msgstr ""
+
+msgid "Editing"
 msgstr ""
 
 msgid "Embed in track"
@@ -1694,9 +1752,6 @@ msgstr ""
 msgid "Enable"
 msgstr ""
 
-msgid "Enabled"
-msgstr ""
-
 msgid "Encoding peak"
 msgstr ""
 
@@ -1713,6 +1768,9 @@ msgid "End room"
 msgstr ""
 
 msgid "End the room?"
+msgstr ""
+
+msgid "End"
 msgstr ""
 
 msgid "Ends around {time}"
@@ -1925,6 +1983,9 @@ msgstr ""
 msgid "Filter type"
 msgstr ""
 
+msgid "Filter"
+msgstr ""
+
 msgid "Find in {name}"
 msgstr ""
 
@@ -2016,6 +2077,9 @@ msgid "Frequency"
 msgstr ""
 
 msgid "Friday"
+msgstr ""
+
+msgid "From {year}"
 msgstr ""
 
 msgid "Full Bass & Treble"
@@ -2129,7 +2193,16 @@ msgstr ""
 msgid "Help"
 msgstr ""
 
+msgid "Hi-res"
+msgstr ""
+
 msgid "Hidden"
+msgstr ""
+
+msgid "Hide after"
+msgstr ""
+
+msgid "Hide controls when idle"
 msgstr ""
 
 msgid "Hide sidebar"
@@ -2221,6 +2294,9 @@ msgstr[1] ""
 msgid "Imports files into the library, and watches added folders for changes."
 msgstr ""
 
+msgid "In place of the lyrics"
+msgstr ""
+
 msgid "In playlist"
 msgstr ""
 
@@ -2305,6 +2381,9 @@ msgstr ""
 msgid "Karaoke mode"
 msgstr ""
 
+msgid "Keep Editing"
+msgstr ""
+
 msgid "Keep Rufin running after closing the window"
 msgstr ""
 
@@ -2347,6 +2426,9 @@ msgstr ""
 msgid "Large"
 msgstr ""
 
+msgid "Last 3 months"
+msgstr ""
+
 msgid "Last 30 days"
 msgstr ""
 
@@ -2358,6 +2440,15 @@ msgstr ""
 
 msgid "Last played"
 msgstr ""
+
+msgid "Last year"
+msgstr ""
+
+msgid "Last {count} day"
+msgid_plural "Last {count} days"
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
 
 msgid "Last.fm"
 msgstr ""
@@ -2411,6 +2502,9 @@ msgid "Light"
 msgstr ""
 
 msgid "Limit"
+msgstr ""
+
+msgid "Line spacing (px)"
 msgstr ""
 
 msgid "Linear"
@@ -2542,6 +2636,9 @@ msgid "Lookup"
 msgstr ""
 
 msgid "Lookups"
+msgstr ""
+
+msgid "Lossless"
 msgstr ""
 
 msgid "Lost the room. Reconnecting..."
@@ -2731,6 +2828,15 @@ msgid "Motion"
 msgstr ""
 
 msgid "Move down"
+msgstr ""
+
+msgid "Move to bottom"
+msgstr ""
+
+msgid "Move to top"
+msgstr ""
+
+msgid "Move to..."
 msgstr ""
 
 msgid "Move up"
@@ -3189,9 +3295,6 @@ msgstr ""
 msgid "Optional. New images show up sooner with your own key."
 msgstr ""
 
-msgid "Optional. Rufin has its own."
-msgstr ""
-
 msgid "Options"
 msgstr ""
 
@@ -3211,6 +3314,12 @@ msgid "Original"
 msgstr ""
 
 msgid "Original: {value}"
+msgstr ""
+
+msgid "Other lines opacity (%)"
+msgstr ""
+
+msgid "Other lines size (%)"
 msgstr ""
 
 msgid "Other releases"
@@ -3292,6 +3401,9 @@ msgid "Performer"
 msgstr ""
 
 msgid "Personal API key"
+msgstr ""
+
+msgid "Pick"
 msgstr ""
 
 msgid "Pink"
@@ -3438,9 +3550,6 @@ msgstr ""
 msgid "Prefer server lyrics"
 msgstr ""
 
-msgid "Prefer translations"
-msgstr ""
-
 msgid "Preferences"
 msgstr ""
 
@@ -3454,9 +3563,6 @@ msgid "Preserve channels"
 msgstr ""
 
 msgid "Preserve pitch"
-msgstr ""
-
-msgid "Preset name"
 msgstr ""
 
 msgid "Preset text"
@@ -3510,9 +3616,6 @@ msgstr ""
 msgid "Profile up to date"
 msgstr ""
 
-msgid "Pronunciation"
-msgstr ""
-
 msgid "Protocol"
 msgstr ""
 
@@ -3532,6 +3635,9 @@ msgid "Purple"
 msgstr ""
 
 msgid "Q"
+msgstr ""
+
+msgid "Quality"
 msgstr ""
 
 msgid "Queue tracks to show"
@@ -3559,6 +3665,15 @@ msgid "Quit"
 msgstr ""
 
 msgid "Radio"
+msgstr ""
+
+msgid "Raised panes in Dark"
+msgstr ""
+
+msgid "Raised panes in Light"
+msgstr ""
+
+msgid "Raised panes"
 msgstr ""
 
 msgid "Random"
@@ -3750,6 +3865,9 @@ msgstr ""
 msgid "Remove from room"
 msgstr ""
 
+msgid "Remove from {playlist}"
+msgstr ""
+
 msgid "Remove group"
 msgstr ""
 
@@ -3849,7 +3967,7 @@ msgstr ""
 msgid "Restore player layout"
 msgstr ""
 
-msgid "Restore readings, karaoke and fonts; storage stays"
+msgid "Restore readings, karaoke, fonts and layout; storage stays"
 msgstr ""
 
 msgid "Restore"
@@ -3868,9 +3986,6 @@ msgid "Resync Library"
 msgstr ""
 
 msgid "Retry"
-msgstr ""
-
-msgid "Reverse order"
 msgstr ""
 
 msgid "Ribbon"
@@ -3965,6 +4080,9 @@ msgid "Save Server Settings"
 msgstr ""
 
 msgid "Save changes automatically"
+msgstr ""
+
+msgid "Save filter"
 msgstr ""
 
 msgid "Save in folder"
@@ -4487,6 +4605,9 @@ msgstr ""
 msgid "Sort name"
 msgstr ""
 
+msgid "Sort order"
+msgstr ""
+
 msgid "Sort title"
 msgstr ""
 
@@ -4673,6 +4794,9 @@ msgstr ""
 msgid "Tags"
 msgstr ""
 
+msgid "Tap where they go"
+msgstr ""
+
 msgid "Target loudness"
 msgstr ""
 
@@ -4692,6 +4816,9 @@ msgid "The API token was not accepted. Please connect again."
 msgstr ""
 
 msgid "The anchored track is gone"
+msgstr ""
+
+msgid "The changes to this playlist have not been saved."
 msgstr ""
 
 msgid "The closest match wins; on a tie, the higher one."
@@ -4802,9 +4929,6 @@ msgstr ""
 msgid "Toggle Fullscreen"
 msgstr ""
 
-msgid "Tone and channels"
-msgstr ""
-
 msgid "Tools"
 msgstr ""
 
@@ -4878,6 +5002,9 @@ msgid "Translate"
 msgstr ""
 
 msgid "Translation language"
+msgstr ""
+
+msgid "Translations"
 msgstr ""
 
 msgid "Translators"
@@ -4955,7 +5082,7 @@ msgstr ""
 msgid "Unplayed"
 msgstr ""
 
-msgid "Unsaved"
+msgid "Until {year}"
 msgstr ""
 
 msgid "Untitled"
@@ -5189,6 +5316,9 @@ msgstr ""
 msgid "You"
 msgstr ""
 
+msgid "Your API key"
+msgstr ""
+
 msgid "Your library is ready"
 msgstr ""
 
@@ -5199,9 +5329,6 @@ msgid "Your music keeps playing"
 msgstr ""
 
 msgid "Your name"
-msgstr ""
-
-msgid "Your own API key"
 msgstr ""
 
 msgid "Your own relay"
@@ -5216,6 +5343,9 @@ msgstr ""
 msgid "Your {period}"
 msgstr ""
 
+msgid "above {rating}"
+msgstr ""
+
 msgid "above"
 msgstr ""
 
@@ -5225,10 +5355,16 @@ msgstr ""
 msgid "all"
 msgstr ""
 
+msgid "and {count} more"
+msgstr ""
+
 msgid "any"
 msgstr ""
 
 msgid "before"
+msgstr ""
+
+msgid "below {rating}"
 msgstr ""
 
 msgid "below"
@@ -5320,6 +5456,12 @@ msgid_plural "{count} entries"
 msgstr[0] ""
 msgstr[1] ""
 
+msgid "{count} filter"
+msgid_plural "{count} filters"
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+
 msgid "{count} folder selected"
 msgid_plural "{count} folders selected"
 msgstr[0] ""
@@ -5351,6 +5493,9 @@ msgstr[1] ""
 msgid "{count} of {members} can play this"
 msgstr ""
 
+msgid "{count} of {total} selected"
+msgstr ""
+
 msgid "{count} play"
 msgid_plural "{count} plays"
 msgstr[0] ""
@@ -5367,7 +5512,10 @@ msgstr[0] ""
 msgstr[1] ""
 
 msgid "{count} selected"
-msgstr ""
+msgid_plural "{count} selected"
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
 
 msgid "{count} track"
 msgid_plural "{count} tracks"
@@ -5388,6 +5536,9 @@ msgid "{field} · Different across {count} track"
 msgid_plural "{field} · Different across {count} tracks"
 msgstr[0] ""
 msgstr[1] ""
+
+msgid "{filter}: {value}"
+msgstr ""
 
 msgid "{minutes} min"
 msgstr ""
@@ -5417,6 +5568,12 @@ msgid "{stage}: {completed} / {total}"
 msgstr ""
 
 msgid "{stage}: {completed}"
+msgstr ""
+
+msgid "{title} and {count} more"
+msgstr ""
+
+msgid "{year}s"
 msgstr ""
 
 #. Windows installer: FinishText.

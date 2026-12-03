@@ -25,7 +25,7 @@ pub struct LyricsPlan {
     allow_external_fallback: bool,
     prefer_server: bool,
     require_word_timing: bool,
-    prefer_translations: bool,
+    translations: crate::LyricsTranslations,
     preferred_translation_language: String,
 }
 
@@ -42,8 +42,8 @@ impl LyricsPlan {
         self.prefer_server
     }
 
-    pub const fn prefers_translations(&self) -> bool {
-        self.prefer_translations
+    pub const fn translations(&self) -> crate::LyricsTranslations {
+        self.translations
     }
 
     pub const fn requires_word_timing(&self) -> bool {
@@ -75,7 +75,7 @@ impl crate::Settings {
             allow_external_fallback: external_network,
             prefer_server: self.preferences.prefer_server_lyrics,
             require_word_timing: self.preferences.karaoke_mode,
-            prefer_translations: self.preferences.prefer_translations,
+            translations: self.preferences.translations,
             preferred_translation_language: self.preferences.preferred_translation_language.clone(),
         }
     }
@@ -710,7 +710,7 @@ pub async fn external_best_lyrics(
     lookup: &LyricsLookup,
     providers: &[ExternalLyricsProvider],
     require_word_timing: bool,
-    prefer_translations: bool,
+    translations: crate::LyricsTranslations,
     preferred_translation_language: &str,
     has_existing_lyrics: bool,
 ) -> Result<Option<Lyrics>, String> {
@@ -746,7 +746,7 @@ pub async fn external_best_lyrics(
     order_external_results(&mut results, &lookup, providers);
     let selection = crate::UserPreferences {
         karaoke_mode: require_word_timing,
-        prefer_translations,
+        translations,
         preferred_translation_language: preferred_translation_language.to_string(),
         ..crate::UserPreferences::default()
     };
@@ -777,7 +777,7 @@ async fn select_external_lyrics(
             }
             Ok(Some(lyrics)) => {
                 let satisfies_selection =
-                    !selection.prefer_translations || lyrics.has_preferred_translation(selection);
+                    !selection.translations.wanted() || lyrics.has_preferred_translation(selection);
                 let has_word_timing = lyrics
                     .selected_document(selection)
                     .is_some_and(LyricsDocument::has_word_timing);
@@ -1967,10 +1967,14 @@ mod tests {
         )
         .unwrap();
         for karaoke_mode in [false, true] {
-            for prefer_translations in [false, true] {
+            for translations in [
+                crate::LyricsTranslations::Off,
+                crate::LyricsTranslations::Instead,
+                crate::LyricsTranslations::Below,
+            ] {
                 let selection = crate::UserPreferences {
                     karaoke_mode,
-                    prefer_translations,
+                    translations,
                     ..crate::UserPreferences::default()
                 };
                 for (title, instrumental) in

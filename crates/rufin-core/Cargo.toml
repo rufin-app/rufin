@@ -12,6 +12,7 @@ publish.workspace = true
 
 [features]
 bindings = ["dep:uniffi", "playback/bindings", "lyrics/bindings", "sources/bindings", "metadata-lookup/bindings", "library/bindings", "rufin-connect/bindings"]
+development = ["app-identity/development"]
 
 [dependencies]
 names.workspace = true

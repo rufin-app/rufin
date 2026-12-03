@@ -42,9 +42,10 @@ pub use layout::{
     MAX_LEFT_SIDEBAR_WIDTH, MAX_NARROW_LAYOUT_THRESHOLD, MAX_RESTORED_WINDOW_HEIGHT,
     MAX_RESTORED_WINDOW_WIDTH, MAX_RIGHT_SIDEBAR_WIDTH, MAX_TABLE_COLUMN_WIDTH,
     MIN_LEFT_SIDEBAR_WIDTH, MIN_NARROW_LAYOUT_THRESHOLD, MIN_RIGHT_SIDEBAR_WIDTH,
-    MIN_TABLE_COLUMN_WIDTH, RightSidebarMode, ThemePreference, available_detail_track_fields,
-    available_grid_fields, available_row_fields, available_sort_fields,
-    default_library_list_settings, library_column_sort, sanitized_window_size,
+    MIN_TABLE_COLUMN_WIDTH, PaneStyle, RightSidebarMode, ThemePreference,
+    available_detail_track_fields, available_grid_fields, available_row_fields,
+    available_sort_fields, default_library_list_settings, library_column_sort,
+    sanitized_window_size,
 };
 pub use sidebar::{
     HomeBlockOptions, HomeBlockRow, HomeSettings, MAX_HOME_BLOCK_ITEMS, MAX_HOME_BLOCK_ROWS,
@@ -716,6 +717,11 @@ impl SettingsOwner {
             .update(|stored| Ok(stored.ui.sidebar.set_pinned(pin, pinned)))
     }
 
+    pub fn save_view(&self, saved: SidebarPin) -> Result<bool, String> {
+        self.file
+            .update(|stored| Ok(stored.ui.sidebar.save_view(saved)))
+    }
+
     pub fn pin_first(&self, pin: SidebarPin) -> Result<bool, String> {
         self.file
             .update(|stored| Ok(stored.ui.sidebar.pin_first(pin)))
@@ -1317,6 +1323,12 @@ fn recover_setting(
 
 /// Where Mix kept its settings while it was Play random.
 const LEGACY_MIX_KEY: &str = "random_play";
+/// The switch that showed lyrics translations in place of the lyrics, before they could also
+/// show under each line.
+const LEGACY_TRANSLATIONS_KEY: &str = "prefer_translations";
+/// The cover provider Last.fm was, before its API took a paid subscription. A saved list
+/// keeps it in the file and loses it on every read.
+const LEGACY_LASTFM_COVERS: &str = "lastfm";
 
 pub(crate) fn decode_settings(
     raw: &serde_json::Value,
@@ -1335,6 +1347,26 @@ pub(crate) fn decode_settings(
         && let Some(legacy) = fields.remove(LEGACY_MIX_KEY)
     {
         fields.insert("mix".into(), legacy);
+    }
+    if let Some(fields) = migrated.as_object_mut()
+        && let Some(legacy) = fields.remove(LEGACY_TRANSLATIONS_KEY)
+        && !fields.contains_key("translations")
+    {
+        let choice = if legacy.as_bool() == Some(true) {
+            lyrics::LyricsTranslations::Instead
+        } else {
+            lyrics::LyricsTranslations::Off
+        };
+        fields.insert(
+            "translations".into(),
+            serde_json::to_value(choice).map_err(|e| e.to_string())?,
+        );
+    }
+    if let Some(providers) = migrated
+        .get_mut("cover_providers")
+        .and_then(serde_json::Value::as_array_mut)
+    {
+        providers.retain(|provider| provider != LEGACY_LASTFM_COVERS);
     }
     let raw = &migrated;
     if let Ok(stored) = serde_json::from_value::<StoredSettings>(raw.clone()) {
@@ -1363,6 +1395,7 @@ fn read_startup_settings(path: &Path) -> Result<(StoredSettings, bool), String> 
             "using defaults for incompatible preferences; saved values remain intact");
     }
     let migrated = raw.get(LEGACY_MIX_KEY).is_some()
+        || raw.get(LEGACY_TRANSLATIONS_KEY).is_some()
         || raw.get("equalizer").is_none()
             && raw
                 .get("playback")
@@ -1467,6 +1500,15 @@ pub(crate) fn write_settings(
         fields.insert(
             "mix".into(),
             serde_json::to_value(&value.ui.mix).map_err(|e| e.to_string())?,
+        );
+    }
+    if let Some(fields) = merged.as_object_mut()
+        && fields.remove(LEGACY_TRANSLATIONS_KEY).is_some()
+    {
+        fields.insert(
+            "translations".into(),
+            serde_json::to_value(value.ui.lyrics.preferences.translations)
+                .map_err(|e| e.to_string())?,
         );
     }
     if merged.get("equalizer").is_none() {
@@ -1637,6 +1679,21 @@ mod tests {
         // What this version does not know stays saved.
         assert!(state.contains("\"later\""));
         assert_eq!(*SettingsFile::open(path).unwrap().load(), *opened);
+    }
+
+    #[test]
+    fn the_translations_switch_becomes_the_choice_and_leaves_the_files() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("rufin.toml");
+        fs::write(&path, "[lyrics]\nprefer_translations = true\n").unwrap();
+        let opened = SettingsFile::open(path.clone()).unwrap().load();
+        assert_eq!(
+            opened.ui.lyrics.preferences.translations,
+            lyrics::LyricsTranslations::Instead
+        );
+        let choices = fs::read_to_string(&path).unwrap();
+        assert!(!choices.contains("prefer_translations"));
+        assert!(choices.contains("translations = \"instead\""));
     }
 
     #[test]

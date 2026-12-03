@@ -212,7 +212,6 @@ impl Catalog {
             .iter()
             .map(|hash| blake3::Hash::from_bytes(*hash).to_hex().to_string())
             .collect::<Vec<_>>();
-        #[allow(clippy::type_complexity)]
         let rows: Vec<(
             Vec<u8>,
             Option<bool>,

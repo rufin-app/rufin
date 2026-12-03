@@ -6,8 +6,9 @@ use std::sync::Arc;
 use crate::catalog::views::{Context, holds};
 use crate::read::Members;
 use crate::{
-    AlbumKey, ArtistKey, Catalog, Collection, FolderKey, Item, LibraryField, LibraryResult,
-    ListKind, ListRead, MemberRead, Read, ReadCancellation, Row, SourceKey, TrackKey,
+    AlbumKey, ArtistKey, Catalog, Collection, Filters, FolderKey, Item, LibraryField,
+    LibraryResult, ListKind, ListRead, MemberRead, Read, ReadCancellation, Row, SourceKey,
+    TrackKey,
 };
 
 /// How many results of a kind a server is asked for in one page of its search.
@@ -221,7 +222,11 @@ impl Catalog {
             .collect::<Vec<_>>();
         let tracks = MemberRead {
             folder,
-            downloaded_only: request.on_device,
+            filters: Filters {
+                downloaded: request.on_device,
+                ..Filters::default()
+            }
+            .into(),
             ..MemberRead::new(Collection::Source(source))
         };
         let tracks = self.order(&Read::Members(tracks), cancellation).await?;

@@ -246,6 +246,15 @@ impl ContextMenuSurface {
         menu_action_item(label, &self.action(true, run), icon_name)
     }
 
+    /// An action beside Add to Playlist and Favorites, whatever the menu settings show of
+    /// them: Remove from Playlist.
+    pub fn append_collection_action(&self, label: &str, icon_name: &str, run: impl Fn() + 'static) {
+        let item = menu_action_item(&tr(label), &self.action(true, run), icon_name);
+        self.entries
+            .borrow_mut()
+            .push((ContextMenuSection::Collection, item));
+    }
+
     pub fn append_fixed_action(&self, label: &str, icon_name: &str, run: impl Fn() + 'static) {
         self.append_fixed_action_enabled(label, icon_name, true, run);
     }

@@ -1,6 +1,5 @@
 pub(crate) mod lifecycle;
 
-#[cfg(target_os = "linux")]
 use std::cell::Cell;
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -13,7 +12,7 @@ use adw::prelude::*;
 #[cfg(target_os = "linux")]
 use ashpd::desktop::background::Background;
 use gtk::glib;
-use playback::{CurrentMedia, PlaybackView, PositionDiscontinuity};
+use playback::{CurrentMedia, PlaybackView, PositionDiscontinuity, TransportStatus};
 use tracing::{info, warn};
 
 use crate::shell::shell::Shell;
@@ -39,6 +38,8 @@ pub(crate) struct DesktopState {
     pub(crate) notifications: Rc<desktop_integration::Notifications>,
     tray: RefCell<Option<desktop_integration::Tray>>,
     tray_command_source: RefCell<Option<glib::SourceId>>,
+    /// GTK's cookie while playback keeps the computer from suspending; 0 when GTK refused.
+    suspend_inhibit: Cell<Option<u32>>,
     #[cfg(target_os = "linux")]
     background_access: Cell<BackgroundAccess>,
 }
@@ -58,6 +59,7 @@ impl DesktopState {
             notifications: desktop_integration::Notifications::new(application.clone().upcast()),
             tray: RefCell::new(None),
             tray_command_source: RefCell::new(None),
+            suspend_inhibit: Cell::new(None),
             #[cfg(target_os = "linux")]
             background_access: Cell::new(BackgroundAccess::Unavailable),
         }
@@ -182,6 +184,29 @@ impl Shell {
 
     pub(crate) fn withdraw_now_playing_notification(&self) {
         self.desktop.notifications.withdraw();
+    }
+
+    /// Keeps the computer awake while music plays, as the session counts playback as idle.
+    pub(crate) fn update_suspend_inhibit(&self, player: &PlaybackView) {
+        let playing = matches!(
+            player.transport.effective_state(),
+            TransportStatus::Resolving | TransportStatus::Buffering | TransportStatus::Playing
+        );
+        let inhibit = &self.desktop.suspend_inhibit;
+        match (playing, inhibit.get()) {
+            (true, None) => inhibit.set(Some(self.chrome.application.inhibit(
+                Some(&self.chrome.window),
+                gtk::ApplicationInhibitFlags::SUSPEND,
+                Some(&localization::tr("Playing")),
+            ))),
+            (false, Some(cookie)) => {
+                if cookie != 0 {
+                    self.chrome.application.uninhibit(cookie);
+                }
+                inhibit.set(None);
+            }
+            _ => {}
+        }
     }
 
     pub(crate) fn update_media_controls(&self) {

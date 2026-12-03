@@ -1,0 +1,222 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<interface domain="rufin">
+  <requires lib="gtk" version="4.20"/>
+  <requires lib="libadwaita" version="1.9"/>
+
+  <!-- A saved playlist's page, with the bar that floats over it while it edits: Cancel, Save and
+       the picked tracks' actions. Rust puts the page under the bar. -->
+  <object class="AdwBreakpointBin" id="page">
+    <property name="width-request">1</property>
+    <property name="height-request">1</property>
+    <!-- As the page narrows, the bar gives up room in steps, each only where the one before
+         does not fit: Cancel, Move to…, Remove and Save keep to their icons; then the count with
+         a cross stands for "N selected" and Clear; then Up and Down stand for the four moves.
+         Rust applies them, and moves each condition to the width it measures the bar needs. -->
+    <child><object class="AdwBreakpoint" id="icons"><condition>max-width: 680sp</condition></object></child>
+    <child><object class="AdwBreakpoint" id="badge"><condition>max-width: 480sp</condition></object></child>
+    <child><object class="AdwBreakpoint" id="two_moves"><condition>max-width: 380sp</condition></object></child>
+    <property name="child">
+      <object class="GtkOverlay" id="page_overlay">
+        <child type="overlay">
+          <object class="GtkRevealer" id="bar_revealer">
+            <property name="reveal-child">false</property>
+            <property name="transition-type">slide-up</property>
+            <!-- A pill of Select All, Cancel and Save, which grows as wide as the page once tracks
+                 are picked, so its width never changes with what is picked. Rust grows it. -->
+            <property name="halign">center</property>
+            <property name="valign">end</property>
+            <property name="margin-start">12</property>
+            <property name="margin-end">12</property>
+            <property name="margin-bottom">16</property>
+            <property name="child">
+                <!-- While the page edits, one row: what it says at the start; what the picked tracks
+                     can do, then Cancel and Save, at the end. -->
+                  <object class="GtkBox" id="selection_bar">
+                    <property name="spacing">6</property>
+                    <style><class name="playlist-edit-bar"/></style>
+                    <child>
+                      <!-- What it says at the start, what it does at the end, room between. -->
+                      <object class="GtkBox" id="bar_middle">
+                        <property name="hexpand">true</property>
+                        <property name="spacing">6</property>
+                        <property name="margin-start">6</property>
+                        <property name="margin-end">6</property>
+                            <child><object class="GtkBox" id="pick_lead">
+                                <property name="visible">false</property>
+                                <property name="spacing">6</property>
+                            <child><object class="GtkLabel" id="selection_count"><property name="margin-start">6</property><property name="margin-end">2</property><style><class name="heading"/><class name="numeric"/></style></object></child>
+                            <!-- Narrow, the count clears the picks: it stands for "N selected" and Clear. -->
+                            <child><object class="GtkButton" id="selection_number">
+                                <property name="visible">false</property>
+                                <property name="valign">center</property>
+                                <property name="tooltip-text" translatable="yes">Clear selection</property>
+                                <accessibility><property name="label" translatable="yes">Clear selection</property></accessibility>
+                                <style><class name="playlist-edit-count"/></style>
+                                <child><object class="GtkBox">
+                                    <property name="spacing">4</property>
+                                    <child><object class="GtkLabel" id="selection_number_label"/></child>
+                                    <child><object class="GtkImage"><property name="icon-name">rufin-window-close-symbolic</property><property name="pixel-size">12</property></object></child>
+                                  </object></child>
+                              </object></child>
+                            <child><object class="GtkButton" id="clear_selection"><property name="label" translatable="yes">Clear</property><style><class name="flat"/></style></object></child>
+                              </object></child>
+                            <child><object class="GtkButton" id="select_all_picks"><property name="label" translatable="yes">Select All</property><style><class name="flat"/></style></object></child>
+                        <child>
+                          <object class="GtkBox" id="pick_actions">
+                            <property name="visible">false</property>
+                            <property name="hexpand">true</property>
+                            <property name="spacing">6</property>
+                            <!-- While Move to… waits, the hint stands where the count and Clear are. -->
+                            <child><object class="GtkBox" id="place_hint">
+                                <property name="visible">false</property>
+                                <property name="margin-start">4</property>
+                                <property name="margin-end">4</property>
+                                <child><object class="GtkLabel" id="place_hint_text">
+                                    <property name="ellipsize">end</property>
+                                    <style><class name="accent"/></style>
+                                  </object></child>
+                                <child><object class="GtkLabel" id="place_hint_short">
+                                    <property name="visible">false</property>
+                                    <property name="label" translatable="yes">Click where they go</property>
+                                    <style><class name="accent"/></style>
+                                  </object></child>
+                              </object></child>
+                            <child><object class="GtkBox"><property name="hexpand">true</property></object></child>
+                            <child><object class="GtkBox">
+                                <style><class name="linked"/></style>
+                                <child><object class="GtkButton" id="move_top"><property name="icon-name">rufin-go-top-symbolic</property><property name="tooltip-text" translatable="yes">Move to top</property></object></child>
+                                <child><object class="GtkButton" id="move_up"><property name="icon-name">rufin-go-up-symbolic</property><property name="tooltip-text" translatable="yes">Move up</property></object></child>
+                                <child><object class="GtkButton" id="move_down"><property name="icon-name">rufin-go-down-symbolic</property><property name="tooltip-text" translatable="yes">Move down</property></object></child>
+                                <child><object class="GtkButton" id="move_bottom"><property name="icon-name">rufin-go-bottom-symbolic</property><property name="tooltip-text" translatable="yes">Move to bottom</property></object></child>
+                              </object></child>
+                            <child><object class="GtkToggleButton" id="place_selection">
+                                <property name="tooltip-text" translatable="yes">Move to...</property>
+                                <accessibility><property name="label" translatable="yes">Move to...</property></accessibility>
+                                <property name="child"><object class="GtkBox">
+                                    <property name="halign">center</property>
+                                    <child><object class="GtkLabel" id="place_selection_label"><property name="label" translatable="yes">Move to...</property></object></child>
+                                    <child><object class="GtkImage" id="place_selection_icon"><property name="visible">false</property><property name="icon-name">rufin-reorder-symbolic</property></object></child>
+                                  </object></property>
+                              </object></child>
+                            <child><object class="GtkBox" id="pick_tail">
+                                <property name="spacing">6</property>
+                            <child><object class="GtkButton" id="remove_selection">
+                                <property name="tooltip-text" translatable="yes">Remove from Playlist</property>
+                                <accessibility><property name="label" translatable="yes">Remove from Playlist</property></accessibility>
+                                <property name="child"><object class="GtkBox">
+                                    <property name="spacing">6</property>
+                                    <property name="halign">center</property>
+                                    <child><object class="GtkImage"><property name="icon-name">rufin-list-remove-symbolic</property></object></child>
+                                    <child><object class="GtkLabel" id="remove_selection_label"><property name="label" translatable="yes">Remove</property></object></child>
+                                  </object></property>
+                                <style><class name="error"/></style>
+                              </object></child>
+                            <child><object class="GtkButton" id="more_selection"><property name="icon-name">rufin-view-more-symbolic</property><property name="tooltip-text" translatable="yes">More</property></object></child>
+                              </object></child>
+                          </object>
+                        </child>
+                      </object>
+                    </child>
+                    <child><object class="GtkButton" id="cancel_edit">
+                        <property name="tooltip-text" translatable="yes">Cancel</property>
+                        <accessibility><property name="label" translatable="yes">Cancel</property></accessibility>
+                        <property name="child"><object class="GtkBox">
+                            <property name="halign">center</property>
+                            <child><object class="GtkLabel" id="cancel_label"><property name="label" translatable="yes">Cancel</property></object></child>
+                            <child><object class="GtkImage" id="cancel_icon"><property name="visible">false</property><property name="icon-name">rufin-window-close-symbolic</property></object></child>
+                          </object></property>
+                      </object></child>
+                    <child><object class="GtkButton" id="done_edit">
+                        <property name="tooltip-text" translatable="yes">Save</property>
+                        <accessibility><property name="label" translatable="yes">Save</property></accessibility>
+                        <property name="child"><object class="GtkBox">
+                            <property name="halign">center</property>
+                            <child><object class="GtkLabel" id="done_label"><property name="label" translatable="yes">Save</property></object></child>
+                            <child><object class="GtkImage" id="done_icon"><property name="visible">false</property><property name="icon-name">rufin-object-select-symbolic</property></object></child>
+                          </object></property>
+                        <style><class name="suggested-action"/></style>
+                      </object></child>
+                  </object>
+            </property>
+          </object>
+        </child>
+      </object>
+    </property>
+  </object>
+
+  <!-- The track list's toolbar end while the page edits: the fixed order, and Select All. -->
+  <object class="GtkBox" id="edit_controls">
+    <property name="visible">false</property>
+    <property name="spacing">12</property>
+    <child><object class="GtkLabel"><property name="label" translatable="yes">Playlist order</property><style><class name="dim-label"/></style></object></child>
+  </object>
+
+  <!-- A Rufin playlist's linked file, in the genres' row while the page edits; its options open
+       from it. -->
+  <object class="GtkMenuButton" id="file_pill">
+    <property name="visible">false</property>
+    <property name="always-show-arrow">true</property>
+    <property name="tooltip-text" translatable="yes">Linked file</property>
+    <style><class name="detail-genre-chip"/></style>
+    <property name="child">
+      <object class="GtkBox">
+        <property name="spacing">6</property>
+        <child><object class="GtkImage"><property name="icon-name">rufin-document-open-symbolic</property></object></child>
+        <child><object class="GtkLabel" id="file_pill_label">
+            <property name="label" translatable="yes">No file linked</property>
+            <property name="ellipsize">middle</property>
+            <property name="max-width-chars">32</property>
+          </object></child>
+      </object>
+    </property>
+    <property name="popover">
+      <object class="GtkPopover">
+        <property name="child">
+          <object class="GtkBox" id="file_settings">
+            <property name="orientation">vertical</property>
+            <property name="spacing">12</property>
+            <property name="width-request">340</property>
+            <child><object class="GtkListBox" id="file_options">
+                <property name="selection-mode">none</property>
+                <style><class name="boxed-list"/></style>
+                <child>
+                  <object class="AdwActionRow" id="linked_file">
+                    <property name="title" translatable="yes">Linked file</property>
+                    <property name="subtitle" translatable="yes">No file linked</property>
+                    <property name="subtitle-lines">2</property>
+                    <child type="suffix">
+                      <object class="GtkButton" id="link_file">
+                        <property name="label" translatable="yes">Open</property>
+                        <property name="valign">center</property>
+                      </object>
+                    </child>
+                  </object>
+                </child>
+                <child><object class="AdwEntryRow" id="file_name"><property name="title" translatable="yes">Filename</property><property name="show-apply-button">true</property></object></child>
+                <child><object class="AdwSwitchRow" id="auto_refresh"><property name="title" translatable="yes">Refresh automatically</property></object></child>
+                <child><object class="AdwComboRow" id="auto_save"><property name="title" translatable="yes">Save changes automatically</property><property name="model"><object class="GtkStringList"><items><item translatable="yes">Use source setting</item><item translatable="yes">Off</item><item translatable="yes">On</item></items></object></property></object></child>
+                <child><object class="AdwComboRow" id="path_mode"><property name="title" translatable="yes">Path format</property><property name="model"><object class="GtkStringList"><items><item translatable="yes">Automatic</item><item translatable="yes">Relative</item><item translatable="yes">Absolute</item></items></object></property></object></child>
+              </object></child>
+            <child><object class="GtkLabel" id="file_error"><property name="wrap">true</property><property name="xalign">0</property><property name="visible">false</property><style><class name="error"/></style></object></child>
+            <child><object class="AdwWrapBox" id="file_actions"><property name="child-spacing">6</property><property name="line-spacing">6</property>
+                <child><object class="GtkButton" id="save_file"><property name="child"><object class="GtkLabel"><property name="label" translatable="yes">Save</property><property name="wrap">true</property></object></property></object></child>
+                <child><object class="GtkButton" id="reload_file"><property name="child"><object class="GtkLabel"><property name="label" translatable="yes">Reload</property><property name="wrap">true</property></object></property></object></child>
+                <child><object class="GtkButton" id="unlink_file"><property name="child"><object class="GtkLabel"><property name="label" translatable="yes">Unlink</property><property name="wrap">true</property></object></property></object></child>
+                <child><object class="GtkButton" id="delete_file"><property name="child"><object class="GtkLabel"><property name="label" translatable="yes">Delete</property><property name="wrap">true</property></object></property><style><class name="destructive-action"/></style></object></child>
+              </object></child>
+          </object>
+        </property>
+      </object>
+    </property>
+  </object>
+
+  <!-- A server playlist's Public, in the genres' row while the page edits. -->
+  <object class="GtkBox" id="public_options">
+    <property name="visible">false</property>
+    <property name="spacing">8</property>
+    <style><class name="detail-summary-row"/><class name="detail-facts-boxed"/><class name="detail-edit-chip"/></style>
+    <child><object class="GtkLabel" id="public_label"><property name="label" translatable="yes">Public</property></object></child>
+    <child><object class="GtkSwitch" id="playlist_public"><property name="valign">center</property><accessibility><relation name="labelled-by">public_label</relation></accessibility></object></child>
+  </object>
+
+</interface>

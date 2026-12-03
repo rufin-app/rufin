@@ -7,7 +7,27 @@ where
     D: IsA<adw::Dialog> + Clone + 'static,
 {
     install_light_dismiss(dialog);
+    hide_popover_while_open(dialog, parent);
     dialog.present(Some(parent));
+}
+
+/// Dialogs draw inside the window, under any open popover: the popover holding `parent` hides
+/// while `dialog` is open and comes back when it closes.
+pub fn hide_popover_while_open(dialog: &impl IsA<adw::Dialog>, parent: &impl IsA<gtk::Widget>) {
+    let Some(popover) = parent
+        .ancestor(gtk::Popover::static_type())
+        .and_downcast::<gtk::Popover>()
+        .filter(|popover| popover.is_visible())
+    else {
+        return;
+    };
+    popover.popdown();
+    let popover = popover.downgrade();
+    dialog.connect_closed(move |_| {
+        if let Some(popover) = popover.upgrade() {
+            popover.popup();
+        }
+    });
 }
 
 /// Presents a page's Customize display dialog as tall as its rows, up to the large popup height.

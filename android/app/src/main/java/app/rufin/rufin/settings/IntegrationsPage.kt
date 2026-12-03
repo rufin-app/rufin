@@ -280,7 +280,7 @@ internal fun IntegrationDetailPage(model: RufinConnection, preferences: Preferen
             page.id == "webdav" || page.id == "smb" -> RemoteFoldersPage(model, page.id)
             page.id == "add_server" -> AddServerPage(accounts, open)
             else -> accounts.state?.let { state -> when {
-                page.id == "lastfm" -> LastFmPage(preferences, player, accounts, state)
+                page.id == "lastfm" -> LastFmPage(preferences, accounts, state)
                 page.id == "listenbrainz" -> ListenBrainzPage(preferences, accounts, state)
                 page.id == "librefm" -> LibreFmPage(accounts, state)
                 else -> state.servers.find { SERVER + it.id == page.id }?.let { ServerPage(accounts, state, it.id, page.id) }
@@ -346,16 +346,16 @@ private fun AccountHero(accounts: ScrobblingAccounts, id: String, connected: Boo
 }
 
 @Composable
-private fun LastFmPage(preferences: PreferencesConnection, player: PlayerConnection, accounts: ScrobblingAccounts, state: ScrobblingPreferences) {
+private fun LastFmPage(preferences: PreferencesConnection, accounts: ScrobblingAccounts, state: ScrobblingPreferences) {
     val lastfm = state.lastfm
     AccountHero(accounts, "lastfm", lastfm.connected, lastfm.username) {
         accounts.connectBrowser("lastfm", ScrobblingConnection.LastFm(lastfm.apiKey, lastfm.apiSecret),
-            translate("Opening Last.fm authorization...")) { withContext(Dispatchers.IO) { player.bridge?.retryExternalArtwork() } }
+            translate("Opening Last.fm authorization..."))
     }
     ScrobblingSwitches(accounts, lastfm.enabled, lastfm.nowPlayingEnabled) { current, enabled, nowPlaying ->
         current.copy(lastfm = current.lastfm.copy(enabled = enabled, nowPlayingEnabled = nowPlaying))
     }
-    SettingsGroup(translate("Your own API key"), translate("Optional. Rufin has its own.")) {
+    SettingsGroup(translate("Your API key"), translate("Required. Last.fm answers only keys whose owner has a Last.fm Pro subscription.")) {
         SettingsText(translate("API key"), lastfm.apiKey, secretSummary(lastfm.apiKey, translate("Not set")), secret = true) { value ->
             accounts.run("lastfm") { it.saveCredential(app.rufin.rufin.shared.rufin_core.ScrobblingCredentialEdit.LastFm(value.trim(), null)) }
         }
@@ -527,7 +527,6 @@ private fun MetadataPage(preferences: PreferencesConnection, player: PlayerConne
     SettingsGroup(translate("Album covers"), translate("Asked in this order."), reset = SettingsSection.COVER_PROVIDERS) {
         ProviderRows(CoverProvider.entries, application.coverProviders, enabled, { provider -> when (provider) {
             CoverProvider.MUSIC_BRAINZ -> "MusicBrainz" to ""
-            CoverProvider.LAST_FM -> "Last.fm" to ""
         } }) { lookup(preferences, player) { setCoverProviders(it) } }
     }
     SettingsGroup(translate("Artist images"), translate("Asked in this order."), reset = SettingsSection.ARTIST_IMAGE_PROVIDERS) {

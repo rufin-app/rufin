@@ -54,6 +54,9 @@ pub(crate) async fn upgrade(path: &Path) -> LibraryResult<Option<bool>> {
         if version < 68 {
             to_68(&mut *transaction).await?;
         }
+        if version < 69 {
+            to_69(&mut *transaction).await?;
+        }
         sqlx::query(sqlx::AssertSqlSafe(format!(
             "PRAGMA user_version={STORE_VERSION}"
         )))
@@ -301,6 +304,18 @@ async fn to_68(connection: &mut SqliteConnection) -> LibraryResult<()> {
     sqlx::raw_sql("UPDATE tags SET mosaic=NULL WHERE kind=0;")
         .execute(connection)
         .await?;
+    Ok(())
+}
+
+/// Source playlists are read whole on every refresh: a server's playlist date does not move
+/// when its entries' tracks go missing or return.
+async fn to_69(connection: &mut SqliteConnection) -> LibraryResult<()> {
+    sqlx::raw_sql(
+        "ALTER TABLE playlists DROP COLUMN provider_revision;
+        ALTER TABLE playlists DROP COLUMN valid_until;",
+    )
+    .execute(connection)
+    .await?;
     Ok(())
 }
 

@@ -4,11 +4,12 @@ use sources::SourceId;
 use super::SourceOwner;
 use super::feed::Notice;
 
-/// What a pin shows: a collection's row, or a radio station.
+/// What a pin shows: a collection's row, a radio station, or a saved list.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Pinned {
     Row(Box<Row>),
     Station(Box<crate::stations::Station>),
+    View(Box<crate::saved::SavedView>),
 }
 
 impl SourceOwner {
@@ -38,6 +39,9 @@ impl SourceOwner {
             .filter_map(|pin| {
                 if let Some((pin, row)) = rows.next_if(|(shown, _)| shown == pin) {
                     return Some((pin, Pinned::Row(Box::new(row))));
+                }
+                if let Some(view) = self.saved_view(pin) {
+                    return Some((pin.clone(), Pinned::View(Box::new(view))));
                 }
                 let (pin, row) = stations.next_if(|(shown, _)| shown == pin)?;
                 let station = crate::stations::pinned(self, &pin, &row);

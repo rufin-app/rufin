@@ -86,14 +86,22 @@ mod imp {
             let color = [r0 + (r1 - r0) * t, g0 + (g1 - g0) * t, b0 + (b1 - b0) * t];
             self.current_color.set(color);
 
-            let tone = |c: f32| if dark { c * 0.22 } else { 0.85 + c * 0.15 };
+            // The cover's color, darkened under the dark style's light text and paled under the
+            // light style's dark text, keeping enough of it to show.
+            let tone = |c: f32| {
+                if dark {
+                    c * 0.22
+                } else {
+                    1.0 - (1.0 - c) * 0.45
+                }
+            };
             snapshot.append_color(
                 &gdk::RGBA::new(tone(color[0]), tone(color[1]), tone(color[2]), 1.0),
                 &bounds,
             );
 
             if self.image.get() {
-                let base_opacity = if dark { 0.25 } else { 0.12 };
+                let base_opacity = 0.25;
                 let blur = self.blur.get();
                 if t < 1.0
                     && let Some(prev) = self.previous_texture.borrow().as_ref()

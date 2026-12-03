@@ -50,6 +50,19 @@ const SETTINGS: &[&str] = &[
     "/prefer_server_lyrics",
     "/karaoke_mode",
     "/external_lyrics_providers",
+    "/translations",
+    "/preferred_translation_language",
+    "/show_furigana",
+    "/show_romanization",
+    "/lyrics_highlight_color",
+    "/lyrics_font_family",
+    "/lyrics_font_size",
+    "/fullscreen_lyrics_font_family",
+    "/fullscreen_lyrics_font_size",
+    "/lyrics_alignment",
+    "/inactive_lyrics_opacity",
+    "/inactive_lyrics_scale",
+    "/lyrics_line_spacing",
     "/reduce_motion",
     "/home/size",
     "/home/spacing",
@@ -81,6 +94,7 @@ const SETTINGS: &[&str] = &[
     "/external_site_links/lastfm",
     "/external_site_links/musicbrainz",
     "/external_site_links/server",
+    "/playback/audio_output",
     "/playback/transition_mode",
     "/playback/crossfade_seconds",
     "/playback/skip_same_album_crossfade",
@@ -114,6 +128,8 @@ const SETTINGS: &[&str] = &[
     "/fullscreen_background_blur",
     "/fullscreen_pane_boxes",
     "/fullscreen_pane_box_opacity",
+    "/fullscreen_auto_hide",
+    "/fullscreen_auto_hide_seconds",
     "/show_downloaded_badges",
     "/download_artwork_automatically",
     "/download_lyrics_automatically",
@@ -124,6 +140,7 @@ const SETTINGS: &[&str] = &[
 /// The sections whose Reset the browser's Preferences show.
 const SECTIONS: &[SettingsSection] = &[
     SettingsSection::FullscreenLayout,
+    SettingsSection::LyricsDisplay,
     SettingsSection::SidebarItems,
     SettingsSection::HomeBlocks,
     SettingsSection::ItemMenus,
@@ -181,6 +198,27 @@ async fn values(products: &ProductHandles) -> Result<Value, Error> {
         "text": rufin_core::settings::layout::display_text_scale(queue_size),
     });
     let stream_quality = super::source::quality_view(settings.playback.stream_quality);
+    // The languages a translation can be in, as GTK's lyrics settings list them, and the one
+    // they show for the stored language.
+    let translation_languages = localization::language_options()
+        .into_iter()
+        .filter(|option| option.id != localization::default_language_preference())
+        .collect::<Vec<_>>();
+    let translation_language = translation_languages
+        .get(localization::language_option_index(
+            &translation_languages,
+            &settings.lyrics.preferences.preferred_translation_language,
+        ) as usize)
+        .map(|option| option.id.clone());
+    let lyrics = json!({
+        "translation_languages": translation_languages.iter().map(|option| json!({"id": option.id, "title": option.title})).collect::<Vec<_>>(),
+        "translation_language": translation_language,
+        "default_font_size": rufin_core::lyrics::DEFAULT_LYRICS_FONT_SIZE,
+        // What the size, other lines' size and spacing controls range over, as they show them.
+        "font_sizes": [*rufin_core::lyrics::LYRICS_FONT_SIZES.start(), *rufin_core::lyrics::LYRICS_FONT_SIZES.end()],
+        "inactive_scales": [rufin_core::lyrics::INACTIVE_LYRICS_SCALES.start() * 100.0, rufin_core::lyrics::INACTIVE_LYRICS_SCALES.end() * 100.0],
+        "line_spacings": [*rufin_core::lyrics::LYRICS_LINE_SPACINGS.start(), *rufin_core::lyrics::LYRICS_LINE_SPACINGS.end()],
+    });
     drop(settings);
     let blocks = products
         .settings
@@ -188,14 +226,14 @@ async fn values(products: &ProductHandles) -> Result<Value, Error> {
         .into_iter()
         .map(|row| json!({"block": row.block, "title": localization::tr(&row.title), "visible": row.visible, "can_toggle": row.can_toggle, "has_options": row.has_options, "items": row.items, "rows": row.rows}))
         .collect::<Vec<_>>();
-    let lyrics = rufin_core::settings::ExternalLyricsProvider::all()
+    let lyrics_providers = rufin_core::settings::ExternalLyricsProvider::all()
         .into_iter()
         .map(|provider| provider_json(json!(provider.key()), localization::tr(provider.title())))
         .collect::<Vec<_>>();
     let providers = json!({
         "/cover_providers": rufin_core::settings::CoverProvider::all().into_iter().map(|provider| provider_json(json!(provider), String::new())).collect::<Vec<_>>(),
         "/artist_image_providers": rufin_core::settings::ArtistImageProvider::all().into_iter().map(|provider| provider_json(json!(provider), String::new())).collect::<Vec<_>>(),
-        "/external_lyrics_providers": lyrics,
+        "/external_lyrics_providers": lyrics_providers,
     });
     let server_recommendations_shown = rufin_core::runtime::source::shows_server_recommendations(
         products.source.list_sources().sources,
@@ -205,7 +243,7 @@ async fn values(products: &ProductHandles) -> Result<Value, Error> {
         "playlists": quick_mix.playlists.into_iter().map(quick_mix_choice).collect::<Vec<_>>(),
     });
     Ok(
-        json!({"values": values, "defaults": defaults, "sections": sections, "iroh_relay": products.settings.iroh_relay(), "stream_quality": stream_quality, "routes": routes, "home_blocks": blocks, "quick_mix": quick_mix, "providers": providers, "themes": themes, "theme_preview": rufin_core::themes::preview(), "theme_errors": theme_errors, "server_recommendations_shown": server_recommendations_shown, "page_size": page_size, "queue_size": queue_size}),
+        json!({"values": values, "defaults": defaults, "sections": sections, "iroh_relay": products.settings.iroh_relay(), "stream_quality": stream_quality, "routes": routes, "home_blocks": blocks, "quick_mix": quick_mix, "providers": providers, "themes": themes, "theme_preview": rufin_core::themes::preview(), "pane_styles": rufin_core::settings::PaneStyle::ALL.map(|style| json!({"style": style, "title": localization::tr(style.title())})), "theme_errors": theme_errors, "server_recommendations_shown": server_recommendations_shown, "page_size": page_size, "queue_size": queue_size, "lyrics": lyrics}),
     )
 }
 
@@ -227,7 +265,6 @@ fn quick_mix_choice(choice: rufin_core::settings::quick_mix::QuickMixChoice) -> 
 fn provider_json(key: Value, title: String) -> Value {
     let (name, subtitle) = match key.as_str().unwrap_or_default() {
         "musicbrainz" => ("MusicBrainz", String::new()),
-        "lastfm" => ("Last.fm", String::new()),
         "fanart" => ("fanart.tv", String::new()),
         "commons" => ("Wikimedia Commons", String::new()),
         "lrclib" | "simpmusic" => ("", localization::tr("Synced and plain lyrics")),
@@ -273,11 +310,14 @@ fn themes(settings: &rufin_core::settings::Settings) -> (Vec<Value>, Vec<String>
             "accent_text": chosen.map(|accent| accent.foreground.as_str()).or(standard.map(|_| "#ffffff")),
         })
     };
+    // A tile's pane styles: its theme's, or Light's and Dark's for System, which follows them.
+    let panes = |theme: &rufin_core::themes::Theme, title: Option<String>| json!({"theme": theme.id, "title": title, "style": appearance.theme_panes.get(&theme.id).copied().unwrap_or_default()});
     let mut tiles = vec![json!({
         "preference": ThemePreference::System,
         "name": localization::tr("System"),
         "light": preview(&themes[0]), "dark": preview(&themes[1]),
         "accents": standard_accents, "accent": appearance.accent_preference,
+        "panes": [panes(&themes[0], Some(localization::tr("Raised panes in Light"))), panes(&themes[1], Some(localization::tr("Raised panes in Dark")))],
     })];
     for (index, theme) in themes.iter().enumerate() {
         let preference = match index {
@@ -308,7 +348,7 @@ fn themes(settings: &rufin_core::settings::Settings) -> (Vec<Value>, Vec<String>
             1 => localization::tr("Dark"),
             _ => theme.name.clone(),
         };
-        tiles.push(json!({"preference": preference, "id": theme.id, "name": name, "preview": preview(theme), "accents": accents, "accent": accent}));
+        tiles.push(json!({"preference": preference, "id": theme.id, "name": name, "preview": preview(theme), "accents": accents, "accent": accent, "panes": [panes(theme, None)]}));
     }
     (tiles, errors)
 }
@@ -342,6 +382,11 @@ enum Edit {
     Theme {
         theme: rufin_core::settings::ThemePreference,
         accent: Option<String>,
+    },
+    /// A theme's pane style, by theme ID; the theme stays as chosen.
+    ThemePanes {
+        theme: String,
+        style: rufin_core::settings::PaneStyle,
     },
     HomeBlock {
         block: library::HomeBlockKind,
@@ -464,6 +509,16 @@ async fn write(
                     ui.appearance.theme_accents.insert(id.clone(), accent);
                 }
                 ui.appearance.theme_preference = theme;
+                Ok(())
+            })
+            .map_err(bad_request),
+        Edit::ThemePanes { theme, style } => settings
+            .update_preferences(|ui| {
+                if style == rufin_core::settings::PaneStyle::All {
+                    ui.appearance.theme_panes.remove(&theme);
+                } else {
+                    ui.appearance.theme_panes.insert(theme, style);
+                }
                 Ok(())
             })
             .map_err(bad_request),

@@ -34,6 +34,18 @@ pub(crate) struct PageReadsInner {
     rows: Rows<Row>,
     wanted: Box<dyn Fn(&OpenOptions) -> OpenOptions>,
     apply: Rc<dyn Fn(Opened)>,
+    /// What shows the page's filters, told of each read once the page has taken it.
+    filters: RefCell<Option<Rc<dyn Fn()>>>,
+}
+
+/// Page reads a widget of the page may outlive.
+#[derive(Clone)]
+pub(crate) struct WeakPageReads(std::rc::Weak<PageReadsInner>);
+
+impl WeakPageReads {
+    pub fn upgrade(&self) -> Option<PageReads> {
+        self.0.upgrade().map(PageReads)
+    }
 }
 
 impl PageReads {
@@ -46,7 +58,35 @@ impl PageReads {
             rows: rows.clone(),
             wanted: Box::new(wanted),
             apply: Rc::new(apply),
+            filters: RefCell::new(None),
         }))
+    }
+
+    pub fn downgrade(&self) -> WeakPageReads {
+        WeakPageReads(Rc::downgrade(&self.0))
+    }
+
+    /// The rows these reads fill.
+    pub fn rows(&self) -> &Rows<Row> {
+        &self.0.rows
+    }
+
+    /// Has `shown` called after each read the page takes, for the filters the read has on.
+    pub fn show_filters(&self, shown: impl Fn() + 'static) {
+        self.0.filters.replace(Some(Rc::new(shown)));
+    }
+
+    /// Reads from the top with `filters`, which later reads keep.
+    pub fn filter(&self, filters: rufin_core::filters::ListFilters) {
+        if let Some(mut options) = self.wanted() {
+            options.filters = filters;
+            self.0.rows.reread(
+                Reread::Page,
+                options,
+                library::RouteSeedWindow::top(),
+                self.applied(),
+            );
+        }
     }
 
     /// Calls `read` on these reads while the page holds them.
@@ -68,7 +108,16 @@ impl PageReads {
 
     fn applied(&self) -> impl FnOnce(Opened) + 'static {
         let apply = Rc::clone(&self.0.apply);
-        move |read| apply(read)
+        let reads = Rc::downgrade(&self.0);
+        move |read| {
+            apply(read);
+            let shown = reads
+                .upgrade()
+                .and_then(|reads| reads.filters.borrow().clone());
+            if let Some(shown) = shown {
+                shown();
+            }
+        }
     }
 
     /// Reads from the top, for a new search or filter.
@@ -117,13 +166,25 @@ pub struct TrackListProjection {
     fixed_layout: Option<LibraryLayout>,
     /// The page toolbar of these tracks, which their settings apply to too.
     toolbar: Rc<RefCell<Option<LibraryToolbarProjection>>>,
+    /// The page's reads, which the toolbar's filters read with.
+    reads: Rc<RefCell<Option<WeakPageReads>>>,
 }
 
 impl TrackListProjection {
     pub fn toolbar(&self, shell: &Rc<CatalogUi>) -> LibraryToolbarProjection {
         let mut toolbar = self.toolbar.borrow_mut();
-        let toolbar = toolbar
-            .get_or_insert_with(|| shell.library_toolbar_projection(self.key, self.search()));
+        let toolbar = toolbar.get_or_insert_with(|| {
+            let toolbar = shell.library_toolbar_projection(self.key, self.search());
+            if let Some(reads) = self
+                .reads
+                .borrow()
+                .as_ref()
+                .and_then(WeakPageReads::upgrade)
+            {
+                toolbar.connect_filters(&reads, &self.collection.scrolling_widget());
+            }
+            toolbar
+        });
         toolbar.clone()
     }
 
@@ -186,6 +247,10 @@ impl TrackListProjection {
             move |read| changed(read.header),
         );
         connect_list_search(&self.search, &reads);
+        self.reads.replace(Some(reads.downgrade()));
+        if let Some(toolbar) = self.toolbar.borrow().as_ref() {
+            toolbar.connect_filters(&reads, &self.collection.scrolling_widget());
+        }
         reads
     }
 }
@@ -354,6 +419,7 @@ impl CatalogUi {
         let rows = models.borrow().rows().clone();
         let reads = PageReads::new(&rows, list_inputs(&search), apply);
         connect_list_search(&search, &reads);
+        page.connect_filters(&reads);
         let resume = {
             let shell = Rc::downgrade(self);
             let content = content.clone();
@@ -527,6 +593,7 @@ impl CatalogUi {
             rows,
             fixed_layout: options.fixed_layout,
             toolbar: Rc::default(),
+            reads: Rc::default(),
         }
     }
 
@@ -556,6 +623,7 @@ impl CatalogUi {
         page: super::route_shell::LibraryPageShell,
         reads: PageReads,
     ) -> MountedRoute {
+        page.connect_filters(&reads);
         let resume = {
             let shell = Rc::downgrade(self);
             let projection = projection.clone();

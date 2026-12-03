@@ -1,25 +1,72 @@
 {% import "macros.html" as m %}
 <dialog id="equalizer-dialog" aria-labelledby="equalizer-title"><div id="eq-body">
-  <header class="eq-header"><h2 id="equalizer-title">{{ localization::tr("Equalizer") }}</h2><label><input id="eq-enabled" type="checkbox" />{{ localization::tr("Enabled") }}</label><button type="button" data-close="equalizer-dialog">{{ localization::tr("Close") }}</button></header>
-  <div class="eq-toolbar"><select id="eq-preset" aria-label="{{ localization::tr("Preset") }}"></select><button id="eq-save" type="button">{{ localization::tr("Save") }}</button><details class="eq-menu"><summary>{{ localization::tr("More") }}</summary><div>
-    <button id="eq-duplicate" type="button">{{ localization::tr("Duplicate") }}</button><button id="eq-rename" type="button">{{ localization::tr("Rename") }}</button><button id="eq-import" type="button">{{ localization::tr("Import") }}</button><button id="eq-export" type="button">{{ localization::tr("Export") }}</button><button id="eq-delete" type="button">{{ localization::tr("Delete") }}</button>
-  </div></details><select id="eq-format" aria-label="{{ localization::tr("File format") }}"><option value="Json">Rufin JSON</option><option value="Apo">Equalizer APO</option></select><input id="eq-file" type="file" accept=".json,.txt" hidden /></div>
-  <div class="eq-toolbar"><div id="eq-mode" class="segmented eq-mode" role="radiogroup" aria-label="{{ localization::tr("Mode") }}"><label title="{{ localization::tr("Graphic") }}"><input type="radio" name="eq-mode" value="graphic" checked aria-label="{{ localization::tr("Graphic") }}" />{% call m::icon("rufin-sliders-vertical-symbolic") %}{% endcall %}</label><label title="{{ localization::tr("Parametric") }}"><input type="radio" name="eq-mode" value="parametric" aria-label="{{ localization::tr("Parametric") }}" />{% call m::icon("rufin-spring-graph-symbolic") %}{% endcall %}</label></div><select id="eq-layout" aria-label="{{ localization::tr("Bands") }}"><option value="Classic10">10</option><option value="Bands18">18</option><option value="Bands31">31</option></select><button id="eq-reset" type="button">{{ localization::tr("Reset") }}</button><label><input id="eq-response" type="checkbox" />{{ localization::tr("Response") }}</label><label><input id="eq-spectrum" type="checkbox" />{{ localization::tr("Spectrum") }}</label><output id="eq-clip" aria-live="polite">{{ localization::tr("Clipping") }}</output><output id="eq-peak"></output></div>
-  <div class="eq-scroller"><div id="eq-graph"><svg id="eq-plot" aria-hidden="true"></svg><div id="eq-bands"></div></div></div>
-  <div id="eq-filters"></div><button id="eq-add" type="button" hidden>{{ localization::tr("Add band") }}</button>
-  <div class="eq-preamp"><label for="eq-preamp">{{ localization::tr("Preamp") }}</label><input id="eq-preamp" type="range" min="-36" max="12" step="0.1"/><input id="eq-preamp-number" aria-label="{{ localization::tr("Preamp") }}" type="number" min="-36" max="12" step="0.1"/><span>dB</span><button id="eq-preamp-reset" class="icon-button" type="button" title="{{ localization::tr("Reset") }}" aria-label="{{ localization::tr("Reset") }}">{% call m::icon("rufin-view-refresh-symbolic") %}{% endcall %}</button><label><input id="eq-auto" type="checkbox"/>{{ localization::tr("Auto") }}</label></div>
-  <details><summary>{{ localization::tr("Tone and channels") }}</summary><div class="eq-extra">
-    <label>{{ localization::tr("Bass") }}<input id="eq-bass" type="range" min="-12" max="12" step="0.1"/><output id="eq-bass-value"></output><button id="eq-bass-reset" class="icon-button" type="button" title="{{ localization::tr("Reset") }}" aria-label="{{ localization::tr("Reset") }}">{% call m::icon("rufin-view-refresh-symbolic") %}{% endcall %}</button></label>
-    <label>{{ localization::tr("Treble") }}<input id="eq-treble" type="range" min="-12" max="12" step="0.1"/><output id="eq-treble-value"></output><button id="eq-treble-reset" class="icon-button" type="button" title="{{ localization::tr("Reset") }}" aria-label="{{ localization::tr("Reset") }}">{% call m::icon("rufin-view-refresh-symbolic") %}{% endcall %}</button></label>
-    <label>{{ localization::tr("Balance") }}<input id="eq-balance" type="range" min="-1" max="1" step="0.01"/><button id="eq-balance-reset" class="icon-button" type="button" title="{{ localization::tr("Reset") }}" aria-label="{{ localization::tr("Reset") }}">{% call m::icon("rufin-view-refresh-symbolic") %}{% endcall %}</button></label>
-    <label><input id="eq-crossfeed" type="checkbox"/>{{ localization::tr("Crossfeed") }}</label><label><input id="eq-mono" type="checkbox"/>{{ localization::tr("Mono") }}</label>
-  </div></details>
-  <footer class="eq-toolbar"><label><input id="eq-assigned" type="checkbox"/>{{ localization::tr("Use for this output") }}</label><select id="eq-cast-format" aria-label="{{ localization::tr("Cast format") }}"><option value="Mp3">MP3</option><option value="Flac">FLAC</option></select><button id="eq-apply" type="button" hidden>{{ localization::tr("Apply") }}</button><output id="eq-status" role="status"></output></footer>
+  <header class="eq-header"><h2 id="equalizer-title">{{ localization::tr("Equalizer") }}</h2><button type="button" class="icon-button" data-close="equalizer-dialog" title="{{ localization::tr("Close") }}" aria-label="{{ localization::tr("Close") }}">{% call m::icon("rufin-window-close-symbolic") %}{% endcall %}</button></header>
+  <div class="pref-group"><label class="pref-row"><span class="pref-label">{{ localization::tr("Equalizer") }}</span><input id="eq-enabled" type="checkbox" role="switch" /></label></div>
+  <div class="pref-group-header"><h4>{{ localization::tr("Presets") }}</h4><div class="eq-actions">
+    <button id="eq-save" type="button" class="icon-button" title="{{ localization::tr("Save preset") }}" aria-label="{{ localization::tr("Save preset") }}">{% call m::icon("rufin-document-save-symbolic") %}{% endcall %}</button>
+    <button id="eq-duplicate" type="button" class="icon-button" title="{{ localization::tr("Duplicate preset") }}" aria-label="{{ localization::tr("Duplicate preset") }}">{% call m::icon("rufin-edit-copy-symbolic") %}{% endcall %}</button>
+    <button id="eq-rename" type="button" class="icon-button" title="{{ localization::tr("Rename preset") }}" aria-label="{{ localization::tr("Rename preset") }}">{% call m::icon("rufin-document-edit-symbolic") %}{% endcall %}</button>
+    <button id="eq-import" type="button" class="icon-button" title="{{ localization::tr("Import preset") }}" aria-label="{{ localization::tr("Import preset") }}">{% call m::icon("rufin-document-open-symbolic") %}{% endcall %}</button>
+    <button id="eq-export" type="button" class="icon-button" title="{{ localization::tr("Export preset") }}" aria-label="{{ localization::tr("Export preset") }}">{% call m::icon("rufin-document-send-symbolic") %}{% endcall %}</button>
+    <button id="eq-delete" type="button" class="icon-button" title="{{ localization::tr("Delete preset") }}" aria-label="{{ localization::tr("Delete preset") }}">{% call m::icon("rufin-user-trash-symbolic") %}{% endcall %}</button>
+  </div></div>
+  <div class="pref-group">
+    <div class="pref-row"><label class="pref-label" for="eq-preset">{{ localization::tr("Saved preset") }}</label><select id="eq-preset"></select></div>
+    <div class="pref-row eq-output"><label class="checkbox"><input id="eq-assigned" type="checkbox" />{{ localization::tr("Use for this output") }}</label><select id="eq-output" class="audio-output" data-setting="/playback/audio_output" aria-label="{{ localization::tr("Audio output") }}"></select><span id="eq-output-name" hidden></span>
+      <div id="eq-mode" class="segmented eq-mode" role="radiogroup" aria-label="{{ localization::tr("Mode") }}"><label title="{{ localization::tr("Graphic") }}"><input type="radio" name="eq-mode" value="graphic" checked aria-label="{{ localization::tr("Graphic") }}" />{% call m::icon("rufin-sliders-vertical-symbolic") %}{% endcall %}</label><label title="{{ localization::tr("Parametric") }}"><input type="radio" name="eq-mode" value="parametric" aria-label="{{ localization::tr("Parametric") }}" />{% call m::icon("rufin-spring-graph-symbolic") %}{% endcall %}</label></div>
+    </div>
+  </div>
+  <p id="eq-unavailable" class="pref-note" hidden>{{ localization::tr("Equalizer is controlled by the receiver") }}</p>
+  <div id="eq-editor" class="pref-group">
+    <div class="eq-options"><label class="checkbox"><input id="eq-response" type="checkbox" />{{ localization::tr("Response") }}</label><label class="checkbox"><input id="eq-spectrum" type="checkbox" />{{ localization::tr("Spectrum") }}</label><span>{{ localization::tr("Gain · dB") }}</span><span id="eq-spectrum-unit" hidden>{{ localization::tr("Spectrum · dBFS") }}</span></div>
+    <div class="eq-scroller"><div class="eq-band-row">
+      <div id="eq-preamp-column" class="eq-band"><input id="eq-preamp" type="number" min="-36" max="12" step="any" aria-label="{{ localization::tr("Preamp") }}" /><input id="eq-preamp-scale" type="range" min="-36" max="12" step="0.1" aria-label="{{ localization::tr("Preamp") }}" /><span>{{ localization::tr("Preamp") }}</span></div>
+      <div id="eq-graph"><svg id="eq-plot" aria-hidden="true"></svg><div id="eq-bands"></div></div>
+    </div></div>
+    <div id="eq-filters"></div>
+    <div class="eq-controls">
+      <select id="eq-layout" aria-label="{{ localization::tr("Band layout") }}"><option value="Classic10">{{ localization::tr("10 bands") }}</option><option value="Bands18">{{ localization::tr("18 bands") }}</option><option value="Bands31">{{ localization::tr("31 bands") }}</option><option value="Parametric" disabled hidden>{{ localization::tr("Custom bands") }}</option></select>
+      <span id="eq-band-value" hidden><select id="eq-band-picker" aria-label="{{ localization::tr("Band") }}"></select><input id="eq-band-gain" type="number" min="-24" max="12" step="any" aria-label="{{ localization::tr("Gain") }}" /><span>dB</span></span>
+      <button id="eq-add" type="button" hidden>{{ localization::tr("Add band") }}</button>
+      <span class="eq-spacer"></span>
+      <span id="eq-parametric-preamp-field" class="eq-field" hidden><label for="eq-parametric-preamp">{{ localization::tr("Preamp") }}</label><input id="eq-parametric-preamp" type="number" min="-36" max="12" step="any" /></span>
+      <button id="eq-reset" type="button">{{ localization::tr("Reset") }}</button>
+    </div>
+  </div>
+  <div class="pref-group">
+    <label class="pref-row"><span class="pref-label">{{ localization::tr("Automatic headroom") }}</span><output id="eq-headroom"></output><input id="eq-auto" type="checkbox" role="switch" /></label>
+    <div class="pref-row"><span class="pref-label">{{ localization::tr("Output gain") }}</span><output id="eq-output-gain"></output></div>
+    <div class="pref-row"><span class="pref-label" id="eq-peak-title" data-cast="{{ localization::tr("Encoding peak") }}">{{ localization::tr("Sample peak") }}</span><output id="eq-peak"></output><span id="eq-clip" hidden>{{ localization::tr("Clipping") }}</span></div>
+  </div>
+  <details id="eq-effects" class="pref-group"><summary class="pref-row"><span class="pref-label">{{ localization::tr("Audio effects") }}</span>{% call m::icon("rufin-pan-down-symbolic") %}{% endcall %}</summary>
+    <div class="pref-row"><label class="pref-label" for="eq-bass">{{ localization::tr("Bass") }}</label><input id="eq-bass-scale" type="range" min="-12" max="12" step="0.1" aria-label="{{ localization::tr("Bass") }}" /><span class="eq-field"><input id="eq-bass" type="number" min="-12" max="12" step="any" /><button id="eq-bass-reset" class="icon-button" type="button" title="{{ localization::tr("Reset") }}" aria-label="{{ localization::tr("Reset") }}">{% call m::icon("rufin-view-refresh-symbolic") %}{% endcall %}</button></span></div>
+    <div class="pref-row"><label class="pref-label" for="eq-treble">{{ localization::tr("Treble") }}</label><input id="eq-treble-scale" type="range" min="-12" max="12" step="0.1" aria-label="{{ localization::tr("Treble") }}" /><span class="eq-field"><input id="eq-treble" type="number" min="-12" max="12" step="any" /><button id="eq-treble-reset" class="icon-button" type="button" title="{{ localization::tr("Reset") }}" aria-label="{{ localization::tr("Reset") }}">{% call m::icon("rufin-view-refresh-symbolic") %}{% endcall %}</button></span></div>
+    <label class="pref-row"><span class="pref-label">{{ localization::tr("Crossfeed") }}</span><input id="eq-crossfeed" type="checkbox" role="switch" /></label>
+    <div class="pref-row"><label class="pref-label" for="eq-balance">{{ localization::tr("Balance") }}</label><input id="eq-balance-scale" type="range" min="-1" max="1" step="0.01" aria-label="{{ localization::tr("Balance") }}" /><span class="eq-field"><input id="eq-balance" type="number" min="-1" max="1" step="any" /><button id="eq-balance-reset" class="icon-button" type="button" title="{{ localization::tr("Reset") }}" aria-label="{{ localization::tr("Reset") }}">{% call m::icon("rufin-view-refresh-symbolic") %}{% endcall %}</button></span></div>
+    <label class="pref-row"><span class="pref-label">{{ localization::tr("Mono") }}</span><input id="eq-mono" type="checkbox" role="switch" /></label>
+  </details>
+  <div id="eq-cast" class="eq-controls" hidden><select id="eq-cast-format" aria-label="{{ localization::tr("Cast format") }}"><option value="Mp3">MP3</option><option value="Flac">FLAC</option></select><button id="eq-apply" type="button">{{ localization::tr("Apply") }}</button></div>
+  <p id="eq-error" class="error" hidden></p>
 </div></dialog>
 <dialog id="eq-name-dialog" aria-labelledby="eq-name-title">
   <form id="eq-name-form">
-    <h2 id="eq-name-title">{{ localization::tr("Preset name") }}</h2>
-    <label for="eq-name">{{ localization::tr("Name") }}</label><input id="eq-name" type="text" required autocomplete="off" />
-    <div class="eq-toolbar"><button type="button" data-close="eq-name-dialog">{{ localization::tr("Cancel") }}</button><button type="submit" id="eq-name-submit">{{ localization::tr("Save") }}</button></div>
+    <header class="eq-header"><h2 id="eq-name-title"></h2><button type="button" class="icon-button" data-close="eq-name-dialog" title="{{ localization::tr("Close") }}" aria-label="{{ localization::tr("Close") }}">{% call m::icon("rufin-window-close-symbolic") %}{% endcall %}</button></header>
+    <input id="eq-name" type="text" required autocomplete="off" aria-label="{{ localization::tr("Name") }}" />
+    <div class="dialog-actions"><button type="submit" id="eq-name-submit" class="primary"></button></div>
   </form>
+</dialog>
+<dialog id="eq-import-dialog" class="eq-transfer" aria-labelledby="eq-import-title">
+  <header class="eq-header"><h2 id="eq-import-title">{{ localization::tr("Import preset") }}</h2><button type="button" class="icon-button" data-close="eq-import-dialog" title="{{ localization::tr("Close") }}" aria-label="{{ localization::tr("Close") }}">{% call m::icon("rufin-window-close-symbolic") %}{% endcall %}</button></header>
+  <div class="eq-controls"><div class="segmented" role="radiogroup" aria-label="{{ localization::tr("File format") }}"><label><input type="radio" name="eq-import-format" value="Json" checked />{{ localization::tr("Rufin JSON") }}</label><label><input type="radio" name="eq-import-format" value="Apo" />{{ localization::tr("AutoEQ / APO") }}</label></div><span class="eq-spacer"></span>
+    <button id="eq-import-open" type="button" class="icon-button" title="{{ localization::tr("Open") }}" aria-label="{{ localization::tr("Open") }}">{% call m::icon("rufin-document-open-symbolic") %}{% endcall %}</button><button id="eq-import-paste" type="button">{{ localization::tr("Paste") }}</button><input id="eq-file" type="file" accept=".json,.txt" hidden /></div>
+  <textarea id="eq-import-text" rows="10" spellcheck="false" aria-label="{{ localization::tr("Preset text") }}"></textarea>
+  <p id="eq-import-error" class="error" hidden></p>
+  <div class="dialog-actions"><button id="eq-import-accept" type="button" class="primary">{{ localization::tr("Import") }}</button></div>
+</dialog>
+<dialog id="eq-export-dialog" class="eq-transfer" aria-labelledby="eq-export-title">
+  <header class="eq-header"><h2 id="eq-export-title">{{ localization::tr("Export preset") }}</h2><button type="button" class="icon-button" data-close="eq-export-dialog" title="{{ localization::tr("Close") }}" aria-label="{{ localization::tr("Close") }}">{% call m::icon("rufin-window-close-symbolic") %}{% endcall %}</button></header>
+  <div class="eq-controls"><div class="segmented" role="radiogroup" aria-label="{{ localization::tr("File format") }}"><label><input type="radio" name="eq-export-format" value="Json" checked />{{ localization::tr("Rufin JSON") }}</label><label><input type="radio" name="eq-export-format" value="Apo" />{{ localization::tr("AutoEQ / APO") }}</label></div></div>
+  <textarea id="eq-export-text" rows="10" spellcheck="false" readonly aria-label="{{ localization::tr("Preset text") }}"></textarea>
+  <p id="eq-export-error" class="error" hidden></p>
+  <div class="dialog-actions"><button id="eq-export-copy" type="button">{% call m::icon("rufin-edit-copy-symbolic") %}{% endcall %}{{ localization::tr("Copy") }}</button><button id="eq-export-save" type="button" class="primary">{{ localization::tr("Save") }}</button></div>
 </dialog>

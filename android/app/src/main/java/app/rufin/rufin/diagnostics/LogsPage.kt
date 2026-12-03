@@ -14,7 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -45,7 +45,7 @@ internal fun LogsPage(model: RufinConnection) {
         (!warnings && !errors) || (warnings && entry.level == DiagnosticLevel.WARNING) || (errors && entry.level == DiagnosticLevel.ERROR)
     }
     // A short screen has no room to keep the switch and the chips over the log: they scroll with it.
-    val pinned = LocalConfiguration.current.screenHeightDp >= 480
+    val pinned = LocalWindowInfo.current.containerDpSize.height >= 480.dp
     val lead = if (pinned) 0 else 1
     LaunchedEffect(model.service, model.ready) {
         val runtime = model.service?.runtime?.value?.getOrNull() ?: return@LaunchedEffect

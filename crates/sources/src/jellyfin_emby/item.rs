@@ -12,14 +12,12 @@ use super::ServerKind;
 pub(super) struct Playlist {
     pub id: String,
     pub name: String,
-    /// Changes when the playlist or its entries change.
-    pub revision: Option<String>,
     pub image_ref: Option<ImageRef>,
 }
 
 pub(super) const ALBUM_FIELDS: &str = "SortName,Genres,DateCreated,PremiereDate,ProductionYear,RunTimeTicks,AlbumArtists,ArtistItems,ProviderIds,UserData,ImageTags,ImageBlurHashes,BackdropImageTags,ParentBackdropItemId,ParentBackdropImageTags,ChildCount";
 pub(super) const TRACK_FIELDS: &str = "SortName,Path,Overview,Container,MediaStreams,Genres,DateCreated,PremiereDate,ProductionYear,RunTimeTicks,AlbumId,AlbumPrimaryImageTag,AlbumArtists,ArtistItems,ProviderIds,UserData,ImageTags,ImageBlurHashes,BackdropImageTags,ParentBackdropItemId,ParentBackdropImageTags,NormalizationGain,AlbumNormalizationGain";
-pub(super) const PLAYLIST_FIELDS: &str = "ImageTags,ImageBlurHashes,Etag";
+pub(super) const PLAYLIST_FIELDS: &str = "ImageTags,ImageBlurHashes";
 pub(super) const MIXED_ITEM_FIELDS: &str = "SortName,Path,Overview,Container,MediaStreams,Genres,DateCreated,PremiereDate,ProductionYear,RunTimeTicks,ParentId,AlbumId,AlbumPrimaryImageTag,AlbumArtists,ArtistItems,ProviderIds,UserData,ImageTags,ImageBlurHashes,BackdropImageTags,ParentBackdropItemId,ParentBackdropImageTags,ChildCount,AlbumCount,SongCount,NormalizationGain,AlbumNormalizationGain";
 
 pub(super) fn album_from_item(
@@ -318,7 +316,6 @@ pub(super) fn playlist_from_item(server: ServerKind, item: &Value) -> Option<Pla
     Some(Playlist {
         id: String::from(server.object_id("playlist", &item_id)),
         name: field(item, "Name").unwrap_or_else(|| "Untitled Playlist".to_string()),
-        revision: field(item, "Etag"),
         image_ref: primary_image_ref(server, "playlist", &item_id, item),
     })
 }

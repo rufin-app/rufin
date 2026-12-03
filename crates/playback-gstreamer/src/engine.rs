@@ -13,12 +13,22 @@ use std::sync::mpsc::{SyncSender, sync_channel};
 const GAPLESS_BUFFERING_IGNORE_REMAINING_MS: u64 = 5_000;
 const STATUS_FADE_DURATION: Duration = Duration::from_millis(300);
 
-struct AudioWarning {
-    category: String,
+/// Output warnings can repeat thousands of times a second; each element's are logged once
+/// per window, with a count.
+const AUDIO_WARNING_WINDOW: Duration = Duration::from_secs(1);
+const AUDIO_WARNING_CATEGORIES: [&str; 3] = ["audiobasesink", "pulse", "opensles_ringbuffer"];
+
+struct AudioWarningBurst {
+    category: &'static str,
     element: Option<String>,
-    message: String,
-    captured_at: Instant,
+    first_message: String,
+    last_message: String,
+    count: u64,
+    first_at: Instant,
+    last_at: Instant,
 }
+
+type AudioWarnings = Arc<Mutex<Vec<AudioWarningBurst>>>;
 
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 enum TelemetryKind {
@@ -442,6 +452,7 @@ pub(super) struct GstEngine {
     ended_run: Option<RunId>,
     next_pipeline_number: u64,
     transition: Transition,
+    audio_warnings: AudioWarnings,
 }
 impl GstEngine {
     fn new(events: Arc<Mutex<EventMailbox>>) -> Self {
@@ -478,6 +489,7 @@ impl GstEngine {
             ended_run: None,
             next_pipeline_number: 1,
             transition: Transition::None,
+            audio_warnings: AudioWarnings::default(),
         }
     }
 
@@ -1771,6 +1783,17 @@ impl GstEngine {
 
     /// The next time the worker must act without a new input.
     fn next_deadline(&self) -> Option<Duration> {
+        let warnings = lock_recover(&self.audio_warnings)
+            .iter()
+            .map(|burst| AUDIO_WARNING_WINDOW.saturating_sub(burst.first_at.elapsed()))
+            .min();
+        match (self.playback_deadline(), warnings) {
+            (Some(playback), Some(warnings)) => Some(playback.min(warnings)),
+            (playback, warnings) => playback.or(warnings),
+        }
+    }
+
+    fn playback_deadline(&self) -> Option<Duration> {
         const STEP: Duration = Duration::from_millis(50);
         if self.status_fade.is_some() {
             return Some(STEP);
@@ -1811,7 +1834,23 @@ impl GstEngine {
         ))
     }
 
-    fn log_audio_warning(&self, warning: AudioWarning) {
+    fn log_audio_warnings(&self) {
+        let bursts = {
+            let mut bursts = lock_recover(&self.audio_warnings);
+            if bursts
+                .iter()
+                .all(|burst| burst.first_at.elapsed() < AUDIO_WARNING_WINDOW)
+            {
+                return;
+            }
+            std::mem::take(&mut *bursts)
+        };
+        for burst in bursts {
+            self.log_audio_warning(burst);
+        }
+    }
+
+    fn log_audio_warning(&self, warning: AudioWarningBurst) {
         let slot = [Slot::Primary, Slot::Secondary].into_iter().find(|slot| {
             warning
                 .element
@@ -1836,9 +1875,13 @@ impl GstEngine {
             Some(_) => "prepared",
             None => "unassigned",
         };
+        let last_message = (warning.last_message != warning.first_message)
+            .then_some(warning.last_message.as_str());
         warn!(
-            category = %warning.category, element = ?warning.element, message = %warning.message,
-            handling_delay_ms = warning.captured_at.elapsed().as_millis(),
+            category = warning.category, element = ?warning.element,
+            message = %warning.first_message, ?last_message, count = warning.count,
+            span_ms = (warning.last_at - warning.first_at).as_millis(),
+            handling_delay_ms = warning.last_at.elapsed().as_millis(),
             ?slot, run = run.map(RunId::get), role,
             ?position_millis, ?duration_millis,
             buffering_percent = pipeline.and_then(PlayerPipeline::buffering_percent),
@@ -3321,32 +3364,53 @@ fn run_gstreamer_thread(
     }
 
     // These clock corrections and device underruns are debug-log warnings, not
-    // bus messages. Queue them so diagnostic file/terminal I/O cannot block audio.
-    let (audio_warning_sender, audio_warnings) = sync_channel(32);
+    // bus messages. Count them so diagnostic file/terminal I/O cannot block audio.
     let mut engine = GstEngine::new(Arc::clone(&events));
     let warning_wake = engine.input_sender.clone();
+    let warnings = Arc::clone(&engine.audio_warnings);
     let audio_log = gst::log::add_log_function(move |category, level, _, _, _, object, message| {
-        if level <= gst::DebugLevel::Warning
-            && matches!(
-                category.name(),
-                "audiobasesink" | "pulse" | "opensles_ringbuffer"
-            )
-            && let Some(message) = message.get()
+        if level > gst::DebugLevel::Warning {
+            return;
+        }
+        let Some(category) = AUDIO_WARNING_CATEGORIES
+            .into_iter()
+            .find(|name| *name == category.name())
+        else {
+            return;
+        };
+        let Some(message) = message.get() else {
+            return;
+        };
+        let element = object.map(|object| object.to_string());
+        let now = Instant::now();
+        let mut bursts = lock_recover(&warnings);
+        let first = bursts.is_empty();
+        match bursts
+            .iter_mut()
+            .find(|burst| burst.category == category && burst.element == element)
         {
-            if audio_warning_sender
-                .try_send(AudioWarning {
-                    category: category.name().to_string(),
-                    element: object.map(|object| object.to_string()),
-                    message: message.to_string(),
-                    captured_at: Instant::now(),
-                })
-                .is_ok()
-            {
-                let _ = warning_wake.send(WorkerInput::Wake);
+            Some(burst) => {
+                burst.count += 1;
+                burst.last_message = message.to_string();
+                burst.last_at = now;
             }
+            None => bursts.push(AudioWarningBurst {
+                category,
+                element,
+                first_message: message.to_string(),
+                last_message: message.to_string(),
+                count: 1,
+                first_at: now,
+                last_at: now,
+            }),
+        }
+        drop(bursts);
+        // The worker sets its next deadline by the oldest burst.
+        if first {
+            let _ = warning_wake.send(WorkerInput::Wake);
         }
     });
-    for category in ["audiobasesink", "pulse", "opensles_ringbuffer"] {
+    for category in AUDIO_WARNING_CATEGORIES {
         gst::log::set_threshold_for_name(category, gst::DebugLevel::Warning);
     }
 
@@ -3373,9 +3437,7 @@ fn run_gstreamer_thread(
         if !engine.handle_inputs(inputs) {
             break;
         }
-        for warning in audio_warnings.try_iter() {
-            engine.log_audio_warning(warning);
-        }
+        engine.log_audio_warnings();
         engine.tick();
     }
     engine.shutdown();

@@ -811,13 +811,20 @@ impl Catalog {
         key: SmartPlaylistKey,
         now: i64,
     ) -> LibraryResult<Vec<Vec<u8>>> {
+        self.random_member_artwork(crate::MemberRead::new(crate::Collection::Smart {
+            key,
+            now,
+        }))
+        .await
+    }
+
+    /// The artwork of up to four of a read's tracks, picked at random, as bindings.
+    pub async fn random_member_artwork(
+        &self,
+        read: crate::MemberRead,
+    ) -> LibraryResult<Vec<Vec<u8>>> {
         let mut connection = self.acquire_reader().await?;
-        let members = self
-            .members(
-                &mut connection,
-                crate::MemberRead::new(crate::Collection::Smart { key, now }),
-            )
-            .await?;
+        let members = self.members(&mut connection, read).await?;
         let choices =
             crate::artwork::playlist_artwork_choices_on(self, &mut connection, &members, &[], true)
                 .await?;

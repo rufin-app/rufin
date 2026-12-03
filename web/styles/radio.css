@@ -234,10 +234,10 @@
   position: relative;
   min-width: 0;
   border-radius: 12px;
-  background: color-mix(in srgb, var(--text) 8%, var(--sidebar));
+  background: color-mix(in srgb, var(--text) 8%, var(--pane));
 }
 .station-card:hover {
-  background: color-mix(in srgb, var(--text) 12%, var(--sidebar));
+  background: color-mix(in srgb, var(--text) 12%, var(--pane));
 }
 .station-card > form {
   display: flex;

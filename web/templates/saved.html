@@ -1,0 +1,21 @@
+<dialog id="saved-dialog" aria-labelledby="saved-title">
+  <form id="saved-form" class="smart">
+    <header class="smart-header">
+      <button type="button" data-close="saved-dialog">{{ localization::tr("Cancel") }}</button>
+      <div class="smart-heading">
+        <h2 id="saved-title">{{ localization::tr("Save filter") }}</h2>
+      </div>
+      <button type="submit" id="saved-save" class="primary">{{ localization::tr("Save") }}</button>
+    </header>
+    <div class="smart-body">
+      <div id="saved-cover" class="smart-cover"><div class="cover"></div></div>
+      <div class="smart-main">
+        <input id="saved-name" placeholder="{{ localization::tr("Name") }}" aria-label="{{ localization::tr("Name") }}" required />
+        <section class="smart-section">
+          <h3 id="saved-opens"></h3>
+          <div id="saved-chips" class="smart-chips"></div>
+        </section>
+      </div>
+    </div>
+  </form>
+</dialog>

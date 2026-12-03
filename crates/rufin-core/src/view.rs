@@ -13,6 +13,7 @@ use library::{
     ReadCancellation, RouteSeedWindow, Row, ScrollSection, SourceKey, TagRow,
 };
 
+use crate::filters::ListFilters;
 use crate::playback::{PlayRequest, QueuePlacement, random_u64};
 use crate::route::{CollectionCategory, Route};
 use crate::runtime::SelectedLibrary;
@@ -54,8 +55,7 @@ pub struct OpenOptions {
     pub search_mode: library::SearchMode,
     pub sort: Option<LibraryField>,
     pub descending: Option<bool>,
-    pub favorites_only: bool,
-    pub downloaded_only: bool,
+    pub filters: ListFilters,
     /// The one source History lists; every source when `None`.
     pub history_source: Option<sources::SourceId>,
     pub release_filters: Option<[String; library::ARTIST_RELEASE_GROUPS]>,
@@ -77,8 +77,7 @@ impl Default for OpenOptions {
             search_mode: library::SearchMode::Title,
             sort: None,
             descending: None,
-            favorites_only: false,
-            downloaded_only: false,
+            filters: ListFilters::default(),
             history_source: None,
             release_filters: None,
             smart_opened: None,
@@ -616,7 +615,7 @@ impl SourceOwner {
             read.folder = folder;
             read.filter.clone_from(&options.filter);
             read.descending = descending;
-            read.favorites_only = favorites_only(route, options);
+            read.filters = options.filters.read(route, options.category).into();
             read.activity = activity;
             read
         };
@@ -1205,7 +1204,8 @@ impl View {
         if !changed.items.is_empty() && self.states_reorder() {
             return refresh.max(Refresh::Reread);
         }
-        if !changed.downloads.is_empty() && self.members().is_some_and(|read| read.downloaded_only)
+        if !changed.downloads.is_empty()
+            && self.members().is_some_and(|read| read.filters.downloaded)
         {
             return refresh.max(Refresh::Reread);
         }
@@ -1868,7 +1868,9 @@ impl View {
                 ..
             }
             | Body::Folders { tracks: read, .. } => {
-                read.favorites_only || orders(read.effective_sort())
+                read.filters.favorites
+                    || read.filters.rating.is_some()
+                    || orders(read.effective_sort())
             }
             // Favorites and ratings change a smart playlist's members, and an artist page's
             // favorite tracks.
@@ -1876,14 +1878,15 @@ impl View {
                 read: Read::List(read) | Read::AlbumTracks(read),
                 ..
             } => {
-                read.favorites_only
+                read.filters.favorites
+                    || read.filters.rating.is_some()
                     || orders(read.sort)
                     || matches!(read.kind, ListKind::SmartPlaylists { .. })
             }
             Body::Releases {
                 favorites: Some(_), ..
             } => true,
-            Body::Releases { read, .. } => read.favorites_only || orders(read.sort),
+            Body::Releases { read, .. } => read.filters.favorites || orders(read.sort),
             _ => false,
         }
     }
@@ -2374,7 +2377,7 @@ fn artist_tracks(route: &Route, releases: &ListRead, settings: &Settings) -> Opt
         },
     );
     let filtered = !releases.filter.trim().is_empty()
-        || releases.favorites_only
+        || !releases.filters.is_empty()
         || release_class.is_some()
         || filters
             .as_deref()
@@ -2453,7 +2456,7 @@ pub fn context_id(
     };
     let selected = Scope::of(route).apply(selected);
     format!(
-        "{}|query={}|source={}|folder={:?}|sort={sort:?}|descending={descending}|favorites={}|downloaded={}{history}",
+        "{}|query={}|source={}|folder={:?}|sort={sort:?}|descending={descending}|filters={:?}{history}",
         context_base(route),
         options.filter,
         selected
@@ -2462,8 +2465,7 @@ pub fn context_id(
         selected
             .as_ref()
             .and_then(|selected| selected.music_folder_key),
-        favorites_only(route, options),
-        options.downloaded_only && supports_downloaded_filter(route, options.category),
+        options.filters.read(route, options.category),
     )
 }
 
@@ -2636,35 +2638,6 @@ pub fn library_list_key(route: &Route, category: CollectionCategory) -> LibraryL
     }
 }
 
-pub fn supports_favorite_filter(route: &Route, category: CollectionCategory) -> bool {
-    matches!(
-        route,
-        Route::Tracks
-            | Route::Albums
-            | Route::Artists
-            | Route::AlbumArtists
-            | Route::AlbumDetail(_)
-            | Route::ArtistTracks(_)
-            | Route::AlbumArtistTracks(_)
-    ) || matches!(route, Route::GenreDetail(_) | Route::MoodDetail(_))
-        && category == CollectionCategory::Tracks
-}
-
-pub fn supports_downloaded_filter(route: &Route, category: CollectionCategory) -> bool {
-    matches!(
-        route,
-        Route::Tracks
-            | Route::AlbumDetail(_)
-            | Route::ArtistTracks(_)
-            | Route::AlbumArtistTracks(_)
-            | Route::ArtistFavoriteTracks(_)
-            | Route::AlbumArtistFavoriteTracks(_)
-    ) || matches!(
-        route,
-        Route::Favorites | Route::GenreDetail(_) | Route::MoodDetail(_)
-    ) && category == CollectionCategory::Tracks
-}
-
 /// Whether plays change what an open route shows. An open Smart Playlist or Quick mix keeps the
 /// list it opened with; plays change its members on the next visit.
 fn uses_activity(route: &Route, options: &OpenOptions, settings: &LibraryListSettings) -> bool {
@@ -2705,14 +2678,6 @@ fn read_order(
     )
 }
 
-fn favorites_only(route: &Route, options: &OpenOptions) -> bool {
-    options.favorites_only && supports_favorite_filter(route, options.category)
-        || matches!(
-            route,
-            Route::Favorites | Route::ArtistFavoriteTracks(_) | Route::AlbumArtistFavoriteTracks(_)
-        )
-}
-
 /// How a page on `route` reads the members of `collection` with `options`, with `folder`
 /// selected: the one track read of every page, play and selection.
 fn member_read(
@@ -2728,9 +2693,7 @@ fn member_read(
     read.descending = descending;
     read.folder = folder.filter(|_| Scope::of(route) == Scope::Folder);
     read.filter.clone_from(&options.filter);
-    read.favorites_only = favorites_only(route, options);
-    read.downloaded_only =
-        options.downloaded_only && supports_downloaded_filter(route, options.category);
+    read.filters = options.filters.read(route, options.category).into();
     read.activity = activity;
     read
 }

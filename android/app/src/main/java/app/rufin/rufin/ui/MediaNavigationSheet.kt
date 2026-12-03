@@ -63,7 +63,7 @@ internal fun MediaNavigationSheet(metadata: AndroidPlayerMetadata?, player: Play
     // The sheet opens once its links are read, at its full height, instead of growing from a spinner.
     val result = rememberMediaLinks(metadata, player, mediaUri, originRoute) ?: return
     RufinSheet(onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))) {
         val resolved = result.getOrNull()
         val links = resolved?.artistLinks.orEmpty().map { "Artist" to it } + resolved?.albumLinks.orEmpty().map { "Album" to it }
         LazyColumn(Modifier.fillMaxWidth().heightIn(max = 440.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
@@ -76,15 +76,15 @@ internal fun MediaNavigationSheet(metadata: AndroidPlayerMetadata?, player: Play
             itemsIndexed(links, key = { index, (_, link) -> "$index:${link.route}" }) { _, (kind, link) ->
                 val pixels = with(LocalDensity.current) { 40.dp.roundToPx() }
                 val artwork = rememberArtwork(link.artworkIdentity, player, pixels)
-                ListItem(headlineContent = { Text(link.title, maxLines = 2, overflow = TextOverflow.Ellipsis) },
-                    supportingContent = { Text(translate(kind), style = MaterialTheme.typography.bodySmall) },
+                ListItem(supportingContent = { Text(translate(kind), style = MaterialTheme.typography.bodySmall) },
                     leadingContent = { Artwork(artwork, Modifier.size(40.dp)) },
-                    modifier = Modifier.clickable { onDismiss(); onNavigate(link.route, link.title, resolved?.sourceId) })
+                    modifier = Modifier.clickable { onDismiss(); onNavigate(link.route, link.title, resolved?.sourceId) },
+                ) { Text(link.title, maxLines = 2, overflow = TextOverflow.Ellipsis) }
             }
             resolved?.let { metadata -> metadata.sourceLink?.let { link -> item {
-                ListItem(headlineContent = { Text(translate(link.title)) },
-                    leadingContent = { DetailLinkIcon(link.iconId, Modifier.size(40.dp)) },
-                    modifier = Modifier.clickable { openSourceLink(player, context, metadata, originRoute, onDismiss) })
+                ListItem(leadingContent = { DetailLinkIcon(link.iconId, Modifier.size(40.dp)) },
+                    modifier = Modifier.clickable { openSourceLink(player, context, metadata, originRoute, onDismiss) },
+                ) { Text(translate(link.title)) }
             } } }
         }
     }

@@ -485,9 +485,10 @@ function applyFullscreen(width, height) {
   section.toggleAttribute("data-without-meta", single && stageHeight < 140);
   const clamp = (value, low, high) => Math.max(low, Math.min(high, Math.floor(value)));
   let size;
-  if (single) size = clamp(Math.min((stageWidth - 48) * 0.4, stageHeight - 32), 48, 340);
-  else if (lyricsBelow) size = clamp(Math.min(stageWidth - 48, (height - 90) * 0.42 - 150), 96, 340);
-  else size = clamp(Math.min(height - 90 - 228, stageWidth - 48, height * 0.5), 96, 480);
+  // The cover grows with the window, as far as its height and column let it.
+  if (single) size = clamp(Math.min((stageWidth - 48) * 0.4, stageHeight - 32), 48, Infinity);
+  else if (lyricsBelow) size = clamp(Math.min(stageWidth - 48, (height - 90) * 0.42 - 150), 96, Infinity);
+  else size = clamp(Math.min(height - 90 - 228, stageWidth - 48, height * 0.5), 96, Infinity);
   section.style.setProperty("--cover-size", `${size}px`);
   showEqualizer(pane.view === "equalizer" && layout !== "cover");
   if (pane.view === "related" && layout !== "cover") void import("./related.js").then(({ showRelated }) => showRelated());
@@ -528,7 +529,21 @@ function openFullscreen() {
   applyLayout();
   if (!calm()) section.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 240, easing: "ease-out" });
   fly($("fullscreen-cover"), bar);
+  wakeFullscreen();
 }
+
+// GTK's wake_fullscreen_player: the header and the bar fade once the pointer and the keys have
+// rested for the chosen time, and any movement, press, scroll or key brings them back.
+let idleTimer = 0;
+function wakeFullscreen() {
+  clearTimeout(idleTimer);
+  const app = $("app"), seconds = Number($("fullscreen-player").dataset.autoHide);
+  app.removeAttribute("data-fullscreen-idle");
+  if (!seconds || !app.hasAttribute("data-fullscreen") || app.dataset.mini) return;
+  idleTimer = setTimeout(() => app.toggleAttribute("data-fullscreen-idle", true), seconds * 1000);
+}
+for (const type of ["pointermove", "pointerdown", "wheel", "keydown"])
+  addEventListener(type, wakeFullscreen, { capture: true, passive: true });
 
 function closeFullscreen() {
   const section = $("fullscreen-player");
@@ -546,6 +561,7 @@ function closeFullscreen() {
   $("fullscreen-views").hidden = true;
   $("close-fullscreen").hidden = true;
   $("app").removeAttribute("data-fullscreen");
+  wakeFullscreen();
   const flight = section.dataset.layout === "view" ? null : fly($("fullscreen-cover"), $("mini-cover").getBoundingClientRect(), true);
   if (!flight) return done();
   section.dataset.closing = "true";
@@ -874,6 +890,7 @@ export {
   setLayoutSettings,
   openFullscreen,
   closeFullscreen,
+  wakeFullscreen,
   switchPane,
   toggleView,
   slideText,

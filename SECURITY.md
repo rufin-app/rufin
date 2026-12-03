@@ -38,11 +38,11 @@ Your configured Jellyfin, Emby, Plex, Navidrome, or OpenSubsonic server, plus co
 
 MusicBrainz (default)
 
-Last.fm (only if API key is configured)
+Last.fm (only for scrobbling, with your own API key)
 
 Cover Art Archive (default, cover arts only)
 
-MusicBrainz is used for most of the metadata. Cover Art Archive is used for cover images and some metadata. Last.fm is used as a cover lookup fallback when configured.
+MusicBrainz is used for most of the metadata. Cover Art Archive is used for cover images and some metadata.
 
 External site link settings in preferences only control whether Last.fm, MusicBrainz and server links are shown on detail pages. They do not control metadata lookup, and Last.fm links can be built from artist and album names without contacting Last.fm.
 
@@ -78,7 +78,7 @@ Last.fm, Libre.fm and ListenBrainz are only used after authorization or configur
 
 ### Discord Rich Presence
 
-Discord Rich Presence is disabled by default. It may also use Last.fm, MusicBrainz or Cover Art Archive for cover images.
+Discord Rich Presence is disabled by default. It may also use MusicBrainz or Cover Art Archive for cover images.
 
 ### Release notification
 

@@ -482,6 +482,16 @@ impl Shell {
             .and_then(|entry| entry.view.search())
     }
 
+    /// What edits the page mounted for `route`, while that page is the mounted one.
+    pub(crate) fn mounted_route_edit(&self, route: &Route) -> Option<MountedRouteCommand> {
+        self.route_viewport
+            .mounted_route
+            .borrow()
+            .as_ref()
+            .filter(|entry| &entry.route == route)
+            .and_then(|entry| entry.view.edit.clone())
+    }
+
     pub(crate) fn cycle_current_route_layout(&self) {
         if let Some(entry) = self.route_viewport.mounted_route.borrow().as_ref() {
             entry.view.cycle_layout();
@@ -646,9 +656,18 @@ impl Shell {
         } else {
             CollectionCategory::Tracks
         };
+        // A saved pin's filters go with the open that follows its press.
+        let filters = self
+            .navigation
+            .route_filters
+            .borrow_mut()
+            .take_if(|(saved, _)| saved == route)
+            .map(|(_, filters)| filters)
+            .unwrap_or_default();
         OpenOptions {
             category,
             search_mode: self.search_session.mode(),
+            filters,
             ..Default::default()
         }
     }

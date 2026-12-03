@@ -13,8 +13,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.ui.unit.dp
 import app.rufin.rufin.core.*
 import app.rufin.rufin.shared.rufin_core.*
@@ -47,10 +47,10 @@ internal fun ConnectJoinDialog(connect: ConnectConnection, dismiss: () -> Unit, 
             if (devices.isEmpty()) Text(translate("No network devices found"), color = MaterialTheme.colorScheme.onSurfaceVariant)
             devices.forEach { device ->
                 key(device.id) {
-                    ListItem(headlineContent = { Text(device.name) },
-                        trailingContent = { TextButton({ join(device.id) }, enabled = !connect.pending) { Text(translate("Join profile")) } },
+                    ListItem(trailingContent = { TextButton({ join(device.id) }, enabled = !connect.pending) { Text(translate("Join profile")) } },
                         colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
-                        modifier = Modifier.clickable(enabled = !connect.pending) { join(device.id) })
+                        modifier = Modifier.clickable(enabled = !connect.pending) { join(device.id) },
+                    ) { Text(device.name) }
                 }
             }
             OutlinedTextField(invitation, { invitation = it }, Modifier.fillMaxWidth(),
@@ -67,7 +67,7 @@ internal fun ConnectEnableSheet(saved: IrohRelay, dismiss: () -> Unit, enable: (
     val custom = IrohRelay.Custom("")
     var mode by remember { mutableStateOf(if (saved is IrohRelay.Custom) custom else saved) }
     var address by rememberSaveable { mutableStateOf((saved as? IrohRelay.Custom)?.url.orEmpty()) }
-    RufinSheet(onDismissRequest = dismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    RufinSheet(onDismissRequest = dismiss, sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -102,11 +102,11 @@ internal fun ConnectEnableSheet(saved: IrohRelay, dismiss: () -> Unit, enable: (
 @Composable
 internal fun ConnectTextDialog(title: String, label: String, initial: String, dismiss: () -> Unit,
     secret: Boolean = false, allowEmpty: Boolean = false, acceptTitle: String = translate("Apply"), accept: (String) -> Unit) {
-    var text by remember { mutableStateOf(initial) }
+    val text = remember { TextFieldState(initial) }
     AlertDialog(onDismissRequest = dismiss, title = { Text(title) }, text = {
-        OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth(), label = { Text(label) }, singleLine = true,
-            visualTransformation = if (secret) PasswordVisualTransformation() else VisualTransformation.None)
-    }, confirmButton = { TextButton({ accept(text) }, enabled = allowEmpty || text.isNotBlank()) { Text(acceptTitle) } },
+        if (secret) OutlinedSecureTextField(text, Modifier.fillMaxWidth(), label = { Text(label) })
+        else OutlinedTextField(text, Modifier.fillMaxWidth(), label = { Text(label) }, lineLimits = TextFieldLineLimits.SingleLine)
+    }, confirmButton = { TextButton({ accept(text.text.toString()) }, enabled = allowEmpty || text.text.isNotBlank()) { Text(acceptTitle) } },
         dismissButton = { TextButton(dismiss) { Text(translate("Cancel")) } })
 }
 
@@ -124,10 +124,11 @@ internal fun ConnectConfirmationDialog(connect: ConnectConnection) {
 
 @Composable
 private fun ConnectFolderChoice(name: String, selected: Boolean, leading: @Composable () -> Unit, select: () -> Unit) {
-    ListItem(headlineContent = { Text(name) }, leadingContent = leading,
+    ListItem(leadingContent = leading,
         trailingContent = { RadioButton(selected, null) },
         colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
-        modifier = Modifier.selectable(selected, role = Role.RadioButton, onClick = select))
+        modifier = Modifier.selectable(selected, role = Role.RadioButton, onClick = select),
+    ) { Text(name) }
 }
 
 /** The sync folder: a document tree on this device, or a folder on a saved file connection. */

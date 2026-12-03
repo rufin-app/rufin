@@ -1385,7 +1385,6 @@ impl Records {
     }
 
     /// Applies rows kind by kind; returns those that applied and those that wait for a parent.
-    #[allow(clippy::type_complexity)]
     async fn apply(
         &self,
         rows: Vec<(String, Row)>,
@@ -1428,7 +1427,6 @@ impl Records {
     /// settling, playlists apply without the folders that are not here and children of a gone
     /// playlist are dropped. A device that left or was removed cannot trust itself again; only a record of
     /// a later pairing does.
-    #[allow(clippy::type_complexity)]
     async fn parents(
         &self,
         kind: &str,

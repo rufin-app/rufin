@@ -78,6 +78,7 @@ impl AudioGraphState {
 
 impl AudioGraph {
     pub(super) fn new(
+        output_name: &str,
         settings: &BackendAudioSettings,
         playback_rate: f64,
         current_loudness: Option<TrackLoudness>,
@@ -113,7 +114,7 @@ impl AudioGraph {
                 },
             );
         let resample = make_element("audioresample", "rufin-audio-resample")?;
-        let output = make_audio_output(settings.audio_output.as_deref())?;
+        let output = make_audio_output(settings.audio_output.as_deref(), output_name)?;
         #[cfg(test)]
         configure_test_output(&output);
         let (gain, gain_curve) = controlled_volume("rufin-output-gain")?;
@@ -945,12 +946,12 @@ fn audio_output_selector_from_element(device: &gst::Device) -> Option<String> {
         .filter(|selector| !selector.trim().is_empty())
 }
 
-pub(super) fn make_audio_output(selected: Option<&str>) -> Result<gst::Element, BackendFailure> {
+pub(super) fn make_audio_output(
+    selected: Option<&str>,
+    name: &str,
+) -> Result<gst::Element, BackendFailure> {
     match selected {
-        None => Ok(make_element(
-            default_audio_output_factory(),
-            "rufin-audio-output",
-        )?),
+        None => Ok(make_element(default_audio_output_factory(), name)?),
         Some(selected) => {
             if audio_output_device_selector(selected).is_some() {
                 let output = available_audio_output_devices()
@@ -959,7 +960,7 @@ pub(super) fn make_audio_output(selected: Option<&str>) -> Result<gst::Element, 
                     .ok_or_else(|| selected_output_unavailable(selected))?;
                 let output = output
                     .device
-                    .create_element(Some("rufin-audio-output"))
+                    .create_element(Some(name))
                     .map_err(|_| selected_output_unavailable(selected))?;
                 // PipeWire then ends the stream when its device leaves, instead of moving it
                 // to another one.
@@ -976,8 +977,7 @@ pub(super) fn make_audio_output(selected: Option<&str>) -> Result<gst::Element, 
             if gst::ElementFactory::find(selected).is_none() {
                 return Err(selected_output_unavailable(selected));
             }
-            make_element(selected, "rufin-audio-output")
-                .map_err(|_| selected_output_unavailable(selected))
+            make_element(selected, name).map_err(|_| selected_output_unavailable(selected))
         }
     }
 }
@@ -1116,7 +1116,13 @@ mod tests {
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner())
             .clone();
-        AudioGraph::new(settings, playback_rate, current_loudness, stream)
+        AudioGraph::new(
+            "rufin-test-audio-output",
+            settings,
+            playback_rate,
+            current_loudness,
+            stream,
+        )
     }
 
     #[test]
@@ -1209,7 +1215,10 @@ mod tests {
     #[test]
     fn explicit_unavailable_output_does_not_fall_back_to_default() {
         initialize_gstreamer();
-        let result = make_audio_output(Some("rufin-output-that-does-not-exist"));
+        let result = make_audio_output(
+            Some("rufin-output-that-does-not-exist"),
+            "rufin-test-audio-output",
+        );
         assert!(result.is_err_and(|error| error.kind() == FailureKind::Output));
     }
 
@@ -1221,7 +1230,8 @@ mod tests {
             gst::ElementFactory::find(expected).is_some(),
             "required system audio output is unavailable: {expected}"
         );
-        let output = make_audio_output(None).expect("system default output");
+        let output =
+            make_audio_output(None, "rufin-test-audio-output").expect("system default output");
         assert_eq!(
             output.factory().map(|factory| factory.name().to_string()),
             Some(expected.to_string())

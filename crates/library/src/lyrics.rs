@@ -319,7 +319,6 @@ impl Catalog {
         .await?)
     }
 
-    #[allow(clippy::too_many_arguments)]
     pub async fn write_lyrics_cache(
         &self,
         media_uri: &str,

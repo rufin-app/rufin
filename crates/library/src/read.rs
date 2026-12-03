@@ -97,6 +97,7 @@ impl OrderInner {
         let read = match &self.read {
             Read::Members(read) => {
                 read.filter.len()
+                    + texts(&read.filters.genres)
                     + match &read.collection {
                         Collection::Objects { ids, .. } => texts(ids),
                         Collection::Tracks { keys, .. } => keys.len() * 8,
@@ -105,6 +106,7 @@ impl OrderInner {
             }
             Read::List(read) | Read::AlbumTracks(read) => {
                 read.filter.len()
+                    + texts(&read.filters.genres)
                     + match &read.kind {
                         ListKind::ArtistAlbums {
                             filters: Some(filters),
@@ -683,9 +685,7 @@ impl<'a> Builder<'a> {
             .iter()
             .map(|(_, record)| record)
             .filter(|record| {
-                record.folders.contains(&key.raw())
-                    && !snapshot.text(record.name).is_empty()
-                    && (record.flags & SOURCE_OWNED == 0 || record.indexed())
+                record.folders.contains(&key.raw()) && snapshot.listed_playlist(record)
             })
             .min_by_key(|record| record.key)
             .map(|record| (false, record.key))
@@ -1044,7 +1044,7 @@ impl<'a> Builder<'a> {
         let Some(record) = snapshot
             .playlists
             .get(key.raw())
-            .filter(|record| !snapshot.text(record.name).is_empty())
+            .filter(|record| snapshot.listed_playlist(record))
         else {
             return Ok(None);
         };

@@ -260,11 +260,12 @@ _build-rpm requested_arch="":
 clean:
     @scripts/container clean
 
-check:
-    @scripts/container run default none just _check-all
+# The full check suite: dependency policy, generated files, formatting, ast-grep, workspace Clippy and every test.
+ci:
+    @scripts/container run default none just _ci
 
-_check-all:
-    @cargo deny --locked check -D unmatched-skip
+_ci:
+    @cargo deny --locked check
     @just _check-cmake
     @cargo run --locked -p xtask -- generate flatpak-sources --check
     @cargo run --locked -p xtask -- generate i18n-template --check
@@ -418,7 +419,7 @@ _generate:
     @cargo run --locked -p xtask -- generate i18n-template
     @cargo run --locked -p xtask -- generate flatpak-sources
 
-# Check the commits since BASE: whitespace, dependency policy, formatting and Clippy for the crates they touch.
+# Check the commits since BASE: whitespace, dependency policy, formatting, the translation template, and Clippy and unused dependencies for the crates they touch.
 lint base="origin/master":
     @scripts/container run default none cargo run --locked -p xtask -- lint {{ base }}
 

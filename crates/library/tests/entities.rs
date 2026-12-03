@@ -510,7 +510,11 @@ async fn favorite_collection_orders_keep_each_favorite_entity_extent() {
         .await
         .expect("favorite Artist");
     let favorites = |kind| library::ListRead {
-        favorites_only: true,
+        filters: library::Filters {
+            favorites: true,
+            ..Default::default()
+        }
+        .into(),
         activity: true,
         ..library::ListRead::new(kind, Some(fixture.source), LibraryField::Title)
     };
@@ -648,7 +652,11 @@ async fn tracks_and_collections_keep_complete_orders_and_bounded_rows() {
     assert_eq!(
         selected(library::MemberRead {
             sort: Some(LibraryField::Title),
-            favorites_only: true,
+            filters: library::Filters {
+                favorites: true,
+                ..Default::default()
+            }
+            .into(),
             ..source.clone()
         })
         .await
@@ -1199,7 +1207,7 @@ async fn metadata_refresh_publishes_changes_and_leaves_no_ops_unchanged() {
                 folder: None,
                 filter: ("rock").to_string(),
                 descending: false,
-                favorites_only: false,
+                filters: Default::default(),
                 activity: true,
             }
         )
@@ -1220,7 +1228,7 @@ async fn metadata_refresh_publishes_changes_and_leaves_no_ops_unchanged() {
                 folder: None,
                 filter: ("artist b").to_string(),
                 descending: false,
-                favorites_only: false,
+                filters: Default::default(),
                 activity: true,
             }
         )
@@ -1238,7 +1246,7 @@ async fn metadata_refresh_publishes_changes_and_leaves_no_ops_unchanged() {
                 folder: None,
                 filter: ("2024").to_string(),
                 descending: false,
-                favorites_only: false,
+                filters: Default::default(),
                 activity: true,
             }
         )

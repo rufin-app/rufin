@@ -357,6 +357,12 @@ preference_group!(#[cfg_attr(feature = "bindings", derive(uniffi::Record))] Play
     /// The boxes' opacity: a shade away from the text's colour, darker under light text.
     #[serde(default = "default_fullscreen_pane_box_opacity")]
     fullscreen_pane_box_opacity: f64 = default_fullscreen_pane_box_opacity() => set_fullscreen_pane_box_opacity;
+    /// The fullscreen player fades its header and bar once the pointer and keys have rested for
+    /// `fullscreen_auto_hide_seconds`.
+    #[serde(default = "default_true")]
+    fullscreen_auto_hide: bool = true;
+    #[serde(default = "default_fullscreen_auto_hide_seconds")]
+    fullscreen_auto_hide_seconds: f64 = default_fullscreen_auto_hide_seconds();
     #[serde(default = "default_lyrics_panel_visible")]
     fullscreen_lyrics_visible: bool = true => set_fullscreen_lyrics_visible;
     #[serde(default = "default_lyrics_panel_visible")]
@@ -376,6 +382,9 @@ preference_group!(#[derive(Eq)] AppearancePreferences, appearance, {
     accent_preference: AccentPreference = AccentPreference::System => set_accent;
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     theme_accents: std::collections::BTreeMap<String, String> = Default::default();
+    /// Each theme's pane style, by theme ID; a theme not listed shows all panes.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    theme_panes: std::collections::BTreeMap<String, super::layout::PaneStyle> = Default::default();
     #[serde(default = "default_language_preference")]
     language: String = default_language_preference() => set_language;
 });
@@ -598,9 +607,6 @@ impl Settings {
         metadata_lookup::LookupPolicy {
             covers: self.application.cover_providers.clone(),
             artist_images: self.application.artist_image_providers.clone(),
-            lastfm_api_key: crate::scrobbling::lastfm_application(&self.lastfm_api_key, "")
-                .0
-                .to_owned(),
             fanart_api_key: self.application.fanart_api_key.clone(),
         }
     }
@@ -835,6 +841,10 @@ fn default_fullscreen_background_blur() -> f64 {
 
 fn default_fullscreen_pane_box_opacity() -> f64 {
     0.24
+}
+
+fn default_fullscreen_auto_hide_seconds() -> f64 {
+    4.0
 }
 
 fn default_lyrics_panel_visible() -> bool {

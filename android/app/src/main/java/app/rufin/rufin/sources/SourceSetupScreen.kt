@@ -74,7 +74,7 @@ internal fun SourceSetupScreen(model: RufinConnection, onClose: () -> Unit, sour
         "peer" -> form.name.isNotBlank()
         // A server needs its address and a username, or an API key in the username's place.
         "jellyfin", "navidrome", "subsonic" -> setup.authorized || form.url.isNotBlank() &&
-            if (form.kind == "subsonic" && form.subsonicAuth == "api_key") form.secret.isNotBlank() else form.username.isNotBlank()
+            if (form.kind == "subsonic" && form.subsonicAuth == "api_key") form.secret.text.isNotBlank() else form.username.isNotBlank()
         else -> setup.authorized || form.url.isNotBlank()
     }
     if (mapping && sourceId != null) LocalAccessDialog(model, sourceId,
@@ -143,8 +143,7 @@ internal fun SourceSetupScreen(model: RufinConnection, onClose: () -> Unit, sour
                         } else {
                             SourceTextField("Username or email", form.username, { form.username = it }, !setup.working,
                                 autofill = ContentType.Username, required = true)
-                            SourceTextField("Password", form.secret, { form.secret = it }, !setup.working, secret = true,
-                                autofill = ContentType.Password)
+                            SourceSecretField("Password", form.secret, !setup.working, autofill = ContentType.Password)
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 OutlinedButton({ autofillManager?.commit(); setup.embyLogin(false, browser) }, enabled = !setup.working && form.username.isNotBlank(), colors = settingsButtonColors()) { Text(translate("Sign in")) }
                                 OutlinedButton({ setup.embyLogin(true, browser) }, enabled = !setup.working, colors = settingsButtonColors()) { Text(translate("Sign in with a code")) }

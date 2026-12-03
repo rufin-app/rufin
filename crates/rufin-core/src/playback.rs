@@ -315,7 +315,6 @@ impl PlaybackOwner {
         })
     }
 
-    #[allow(clippy::too_many_arguments)]
     pub(crate) fn new<StartBackend>(
         catalog: Arc<Catalog>,
         settings: SettingsFile,

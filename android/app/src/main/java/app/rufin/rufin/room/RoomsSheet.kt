@@ -87,7 +87,7 @@ internal fun RoomsSheet(model: RufinConnection, onRelay: () -> Unit, onDismiss: 
     val status = rooms.state
     val room = status?.room
     val close = { rooms.dismissFailure(); onDismiss() }
-    RufinSheet(onDismissRequest = close, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    RufinSheet(onDismissRequest = close, sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (room == null) RoomsStart(rooms, status, onRelay) else RoomMembers(rooms, room, close)

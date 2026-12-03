@@ -98,7 +98,22 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    sourceSets["main"].assets.srcDir("../../locales")
+    sourceSets["main"].assets.directories += "../../locales"
+    lint {
+        warningsAsErrors = true
+        disable += setOf(
+            // Renovate updates versions.
+            "AndroidGradlePluginVersion", "GradleDependency", "NewerVersionAvailable",
+            // Style.
+            "ComposableNaming", "ModifierFactoryExtensionFunction", "ModifierParameter", "UseKtx",
+            // Newer-API constants and manifest attributes are inert below their level; NewApi checks calls.
+            "InlinedApi", "UnusedAttribute",
+            // The desktop icon set has glyphs under two names.
+            "IconDuplicates",
+            // Releases build x86_64; local checks build one ABI.
+            "ChromeOsAbiSupport",
+        )
+    }
 }
 
 val nativeBuildTasks = mutableListOf<TaskProvider<Exec>>()
@@ -159,4 +174,8 @@ dependencies {
     implementation("androidx.mediarouter:mediarouter:1.8.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
     implementation("net.java.dev.jna:jna:5.19.1@aar")
+}
+
+kotlin {
+    compilerOptions { allWarningsAsErrors = true }
 }

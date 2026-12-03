@@ -61,6 +61,15 @@
                         <property name="hexpand">true</property>
                         <property name="width-request">1</property>
                         <child>
+                          <!-- The title, and the name entry in its place while a playlist page edits. -->
+                          <object class="GtkStack" id="title_stack">
+                            <property name="transition-type">crossfade</property>
+                            <property name="transition-duration">220</property>
+                            <property name="vhomogeneous">true</property>
+                            <property name="hhomogeneous">false</property>
+                            <property name="hexpand">true</property>
+                            <style><class name="detail-title-field"/></style>
+                        <child>
                           <object class="RufinTextFade" id="title_fade">
                             <property name="hexpand">true</property>
                             <child>
@@ -90,6 +99,22 @@
                                 </property>
                               </object>
                             </child>
+                          </object>
+                        </child>
+                        <child>
+                          <!-- The name while a playlist page edits it, in the title's size. -->
+                          <object class="GtkEntry" id="title_entry">
+                            <property name="visible">false</property>
+                            <property name="hexpand">true</property>
+                            <property name="width-chars">1</property>
+                            <property name="placeholder-text" translatable="yes">Playlist name</property>
+                            <accessibility><property name="label" translatable="yes">Playlist name</property></accessibility>
+                            <style>
+                              <class name="detail-title"/>
+                              <class name="detail-title-entry"/>
+                            </style>
+                          </object>
+                        </child>
                           </object>
                         </child>
                         <child>
@@ -125,6 +150,22 @@
                             </child>
                           </object>
                         </child>
+                        <child>
+                          <!-- The facts on their own row, on a page that gives the genres theirs. -->
+                          <object class="GtkBox" id="facts_row">
+                            <property name="visible">false</property>
+                            <property name="margin-top">2</property>
+                            <style><class name="detail-meta-on-band"/></style>
+                          </object>
+                        </child>
+                        <child>
+                          <!-- The genres' row, and a playlist page's options in its place while it edits. -->
+                          <object class="GtkStack" id="row_stack">
+                            <property name="transition-type">crossfade</property>
+                            <property name="transition-duration">220</property>
+                            <property name="vhomogeneous">true</property>
+                            <property name="hhomogeneous">false</property>
+                            <property name="hexpand">true</property>
                         <child>
                           <!-- The facts, then the genres, on one line. Rust hides the genres that do not
                                fit behind +n, which opens them onto further lines. -->
@@ -198,11 +239,31 @@
                             </child>
                           </object>
                         </child>
+                        <child>
+                          <!-- While a playlist page edits it, its options take the genres' row. -->
+                          <object class="GtkBox" id="edit_row">
+                            <property name="visible">false</property>
+                            <property name="orientation">vertical</property>
+                            <property name="halign">start</property>
+                            <property name="spacing">6</property>
+                            <property name="margin-top">2</property>
+                            <style><class name="detail-meta-on-band"/></style>
+                          </object>
+                        </child>
+                          </object>
+                        </child>
                       </object>
                     </child>
                   </object>
                 </child>
                 <child>
+                  <!-- The buttons fold away while a playlist page edits. -->
+                  <object class="GtkRevealer" id="actions_revealer">
+                    <property name="reveal-child">true</property>
+                    <property name="transition-type">slide-up</property>
+                    <property name="transition-duration">220</property>
+                    <property name="halign">start</property>
+                    <property name="child">
                   <object class="GtkBox" id="actions">
                     <property name="spacing">8</property>
                     <property name="halign">start</property>
@@ -278,6 +339,8 @@
                         <style><class name="detail-round"/></style>
                       </object>
                     </child>
+                  </object>
+                    </property>
                   </object>
                 </child>
               </object>

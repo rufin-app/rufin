@@ -220,7 +220,11 @@ private fun MetadataRatingField(connection: MetadataConnection, presented: app.r
 @Composable
 private fun MetadataListField(connection: MetadataConnection, presented: app.rufin.rufin.shared.rufin_core.MetadataFieldPresentation, editable: Boolean) {
     val field = presented.field
-    fun values(text: String) = text.split(';').map { it.trim() }.filter { it.isNotEmpty() }
+    fun values(text: String) = field.separators.fold(listOf(text)) { parts, separator -> parts.flatMap { it.split(separator) } }
+        .map { it.trim() }.filter { it.isNotEmpty() }
+    // The text after the last separator typed is the value still being typed.
+    fun unfinished(text: String) = field.separators.mapNotNull { separator -> text.lastIndexOf(separator).takeIf { it >= 0 }?.plus(separator.length) }
+        .maxOrNull()?.let { text.substring(it) } ?: text
     val all = if (field.mixed) emptyList() else values(field.value)
     // The text being typed is the list's last value already, so a save never drops it.
     var typed by remember { mutableStateOf("") }
@@ -231,7 +235,7 @@ private fun MetadataListField(connection: MetadataConnection, presented: app.ruf
             connection.setField(field.key, (chips + choice.value).joinToString("; ")); typed = "" }) { modifier, onTyped ->
         OutlinedTextField(typed, { text ->
                 connection.setField(field.key, (chips + values(text)).joinToString("; "))
-                typed = text.substringAfterLast(';').trimStart()
+                typed = unfinished(text).trimStart()
                 onTyped()
             }, modifier.fillMaxWidth(), label = { Text(if (field.mixed) presented.mixedLabel else field.label) }, enabled = editable,
             readOnly = !field.writable,
@@ -357,12 +361,12 @@ private fun MetadataArtwork(connection: MetadataConnection, state: MetadataEdito
                     catch (cancelled: CancellationException) { throw cancelled }
                     catch (_: Exception) { }
                 }
-                ListItem(headlineContent = { Text(result.title, maxLines = 2, overflow = TextOverflow.Ellipsis) },
-                    supportingContent = { Text(result.detail, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+                ListItem(supportingContent = { Text(result.detail, maxLines = 2, overflow = TextOverflow.Ellipsis) },
                     leadingContent = { Artwork(app.rufin.rufin.ui.Cover(image), Modifier.size(64.dp)) },
                     trailingContent = { IconButton({ context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(result.sourceUrl))) }) {
                         RufinIcon("rufin-external-link-symbolic", translate("Open"), Modifier.size(20.dp)) } },
-                    modifier = Modifier.clickable(enabled = editable) { connection.chooseArtwork(result.imageUrl) })
+                    modifier = Modifier.clickable(enabled = editable) { connection.chooseArtwork(result.imageUrl) },
+                ) { Text(result.title, maxLines = 2, overflow = TextOverflow.Ellipsis) }
             }
         }
     }

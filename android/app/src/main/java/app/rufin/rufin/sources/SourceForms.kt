@@ -19,8 +19,8 @@ import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalAutofillManager
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
 import androidx.compose.ui.unit.dp
 import app.rufin.rufin.core.*
 import app.rufin.rufin.shared.sources.DiscoveryProvider
@@ -33,7 +33,7 @@ import app.rufin.rufin.settings.settingsButtonColors
 
 @Composable
 internal fun SourceTextField(label: String, value: String, change: (String) -> Unit, enabled: Boolean = true,
-    secret: Boolean = false, multiline: Boolean = false, hint: String? = null,
+    multiline: Boolean = false, hint: String? = null,
     /** What a password manager fills here: a login's username or password. */
     autofill: ContentType? = null, modifier: Modifier = Modifier,
     /** Whether the form cannot be sent without this field; its label then carries an asterisk. */
@@ -43,9 +43,17 @@ internal fun SourceTextField(label: String, value: String, change: (String) -> U
         enabled = enabled, label = { Text(translate(label) + if (required) " *" else "") },
         shape = RoundedCornerShape(12.dp), singleLine = !multiline, minLines = if (multiline) 3 else 1,
         supportingText = hint?.let { { Text(translate(it)) } },
-        visualTransformation = if (secret) PasswordVisualTransformation() else VisualTransformation.None,
         keyboardOptions = KeyboardOptions(autoCorrectEnabled = false,
-            keyboardType = when { secret -> KeyboardType.Password; label.contains("address", ignoreCase = true) -> KeyboardType.Uri; else -> KeyboardType.Text }))
+            keyboardType = if (label.contains("address", ignoreCase = true)) KeyboardType.Uri else KeyboardType.Text))
+}
+
+/** A password, key or PIN field, its text hidden. */
+@Composable
+internal fun SourceSecretField(label: String, state: TextFieldState, enabled: Boolean = true, hint: String? = null,
+    autofill: ContentType? = null, required: Boolean = false) {
+    OutlinedSecureTextField(state, Modifier.fillMaxWidth().then(autofill?.let { type -> Modifier.semantics { contentType = type } } ?: Modifier),
+        enabled = enabled, label = { Text(translate(label) + if (required) " *" else "") },
+        shape = RoundedCornerShape(12.dp), supportingText = hint?.let { { Text(translate(it)) } })
 }
 
 /** A server address, with core's https:// and http:// completions under it while it has no scheme. */
@@ -98,8 +106,8 @@ internal fun SourceCredentials(form: SourceForm, working: Boolean, editing: Bool
         SourceAddressField("Local Address", form.localUrl, { form.localUrl = it }, !working)
         if (!apiKey) SourceTextField("Username", form.username, { form.username = it }, !working, autofill = ContentType.Username,
             required = true)
-        SourceTextField(if (apiKey) "API key" else "Password", form.secret, { form.secret = it }, !working,
-            secret = true, hint = if (editing && !apiKey) "Leave the password empty to keep the saved credential" else null,
+        SourceSecretField(if (apiKey) "API key" else "Password", form.secret, !working,
+            hint = if (editing && !apiKey) "Leave the password empty to keep the saved credential" else null,
             autofill = if (apiKey) null else ContentType.Password, required = apiKey)
     }
 }
@@ -139,8 +147,9 @@ internal fun SourceDiscovery(setup: SourceSetupConnection) {
         if (discovery.status is DiscoveryStatus.Empty) Text(translate("No Servers Found"), color = MaterialTheme.colorScheme.onSurfaceVariant)
         (discovery.status as? DiscoveryStatus.Failed)?.let { app.rufin.rufin.ui.ErrorNotice(it.v1) }
         discovery.servers.forEach { server ->
-            ListItem(headlineContent = { Text(server.name) }, supportingContent = { Text(server.address) },
-                modifier = Modifier.clickable { setup.form.url = server.address })
+            ListItem(supportingContent = { Text(server.address) },
+                modifier = Modifier.clickable { setup.form.url = server.address },
+            ) { Text(server.name) }
         }
     }
     }
@@ -155,9 +164,9 @@ internal fun PlexSourceForm(setup: SourceSetupConnection, editing: Boolean, brow
             SourceAddressField("Server Address Override", form.url, { form.url = it }, !setup.working)
         } else if (setup.choosingProfiles) {
             Text(translate("Home Profile"), style = MaterialTheme.typography.titleMedium)
-            SourceChoices(setup.profiles, setup.selectedProfile) { setup.selectedProfile = it; setup.homePin = "" }
+            SourceChoices(setup.profiles, setup.selectedProfile) { setup.selectedProfile = it; setup.homePin.clearText() }
             if (setup.profiles.firstOrNull { it.index == setup.selectedProfile }?.pinRequired == true)
-                SourceTextField("Profile PIN", setup.homePin, { setup.homePin = it }, !setup.working, secret = true)
+                SourceSecretField("Profile PIN", setup.homePin, !setup.working)
             Button(setup::choosePlexProfile, enabled = !setup.working && setup.profiles.isNotEmpty()) { Text(translate("Choose Server")) }
         } else if (setup.authorized) {
             Text(translate("Server"), style = MaterialTheme.typography.titleMedium)
@@ -167,16 +176,16 @@ internal fun PlexSourceForm(setup: SourceSetupConnection, editing: Boolean, brow
             SourceAddressField("Server Address Override", form.url, { form.url = it }, !setup.working)
         } else {
             SourceTextField("Username", form.username, { form.username = it }, !setup.working, autofill = ContentType.Username)
-            SourceTextField("Password", form.secret, { form.secret = it }, !setup.working, secret = true, autofill = ContentType.Password)
+            SourceSecretField("Password", form.secret, !setup.working, autofill = ContentType.Password)
             SourceTextField("Verification Code", form.verification, { form.verification = it }, !setup.working)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton({ setup.plexLogin(true, browser) }, enabled = !setup.working, colors = settingsButtonColors()) { Text(translate("Sign In in Browser")) }
                 OutlinedButton({ autofillManager?.commit(); setup.plexLogin(false, browser) }, enabled = !setup.working && form.username.isNotBlank(), colors = settingsButtonColors()) { Text(translate("Sign in")) }
             }
             setup.savedAccounts.forEach { account ->
-            ListItem(headlineContent = { Text(account.title) },
-                    leadingContent = { RufinIcon("rufin-document-open-symbolic", null) },
-                    modifier = Modifier.clickable(enabled = !setup.working) { setup.useSaved(account.index) })
+            ListItem(leadingContent = { RufinIcon("rufin-document-open-symbolic", null) },
+                    modifier = Modifier.clickable(enabled = !setup.working) { setup.useSaved(account.index) },
+            ) { Text(account.title) }
             }
             SourceDiscovery(setup)
         }
@@ -194,15 +203,16 @@ internal fun FileSourceForm(setup: SourceSetupConnection, editing: Boolean, brow
             else listOf("password" to "Username and password", "anonymous" to "Anonymous", "bearer" to "Bearer token"), form.fileAuth, enabled = !setup.working) { form.fileAuth = it }
         if (form.fileAuth == "password") SourceTextField("Username", form.username, { form.username = it }, !setup.working,
             autofill = ContentType.Username, required = true)
-        if (form.fileAuth != "anonymous") SourceTextField(if (form.fileAuth == "bearer") "Bearer token" else "Password",
-            form.secret, { form.secret = it }, !setup.working, secret = true,
+        if (form.fileAuth != "anonymous") SourceSecretField(if (form.fileAuth == "bearer") "Bearer token" else "Password",
+            form.secret, !setup.working,
             hint = if (editing && form.fileAuth == "password") "Leave the password empty to keep the saved credential" else null,
             autofill = if (form.fileAuth == "password") ContentType.Password else null, required = !editing)
         if (smb) {
             SourceTextField("SMB Domain", form.domain, { form.domain = it }, !setup.working)
             OutlinedButton(setup::smbShares, enabled = !setup.working && form.url.isNotBlank(), colors = settingsButtonColors()) { Text(translate("Find shares")) }
-            setup.choices.forEach { share -> ListItem(headlineContent = { Text(share.title) }, supportingContent = { Text(share.address.orEmpty()) },
-                modifier = Modifier.clickable { form.url = share.address.orEmpty() }) }
+            setup.choices.forEach { share -> ListItem(supportingContent = { Text(share.address.orEmpty()) },
+                modifier = Modifier.clickable { form.url = share.address.orEmpty() },
+            ) { Text(share.title) } }
             SourceSwitch("Require SMB encryption", form.encryptSmb, { form.encryptSmb = it }, !setup.working)
         } else {
             OutlinedButton({ setup.nextcloud(browser) }, enabled = !setup.working && form.url.isNotBlank(), colors = settingsButtonColors()) { Text(translate("Sign in with Nextcloud")) }

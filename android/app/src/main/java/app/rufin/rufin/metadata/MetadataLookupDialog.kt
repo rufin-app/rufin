@@ -72,13 +72,13 @@ internal fun MetadataLookupDialog(connection: MetadataConnection) {
                 }
                 LazyColumn(Modifier.weight(1f)) {
                     item {
-                        ListItem(headlineContent = { Text(translate("Original")) },
-                            colors = ListItemDefaults.colors(containerColor = if (item?.selected == null)
+                        ListItem(colors = ListItemDefaults.colors(containerColor = if (item?.selected == null)
                                 MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface),
-                            modifier = Modifier.clickable(enabled = editable && item?.ready == true) { connection.chooseLookup(null) })
+                            modifier = Modifier.clickable(enabled = editable && item?.ready == true) { connection.chooseLookup(null) },
+                        ) { Text(translate("Original")) }
                     }
                     items(item?.candidates.orEmpty(), key = { it.id }) { candidate ->
-                        ListItem(headlineContent = { Text(candidate.title) }, supportingContent = { Text(candidate.detail) },
+                        ListItem(supportingContent = { Text(candidate.detail) },
                             trailingContent = { Text(when (candidate.kind) {
                                 MetadataMatchKind.RECORDING -> translate("Recording")
                                 MetadataMatchKind.RELEASE -> translate("Release")
@@ -87,7 +87,8 @@ internal fun MetadataLookupDialog(connection: MetadataConnection) {
                             }, style = MaterialTheme.typography.labelSmall) },
                             colors = ListItemDefaults.colors(containerColor = if (item?.selected == candidate.id)
                                 MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface),
-                            modifier = Modifier.clickable(enabled = editable) { connection.chooseLookup(candidate) })
+                            modifier = Modifier.clickable(enabled = editable) { connection.chooseLookup(candidate) },
+                        ) { Text(candidate.title) }
                     }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {

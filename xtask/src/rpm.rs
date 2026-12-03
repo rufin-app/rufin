@@ -113,7 +113,6 @@ fn generate_srpm(source: RpmSource, output: &Path) -> Result<()> {
     result
 }
 
-#[allow(clippy::too_many_arguments)]
 fn generate_srpm_inner(
     root: &Path,
     spec: &str,

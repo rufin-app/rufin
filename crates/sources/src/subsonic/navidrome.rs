@@ -1711,7 +1711,7 @@ mod tests {
                 folder: None,
                 filter: ("AAA Rich Album").to_string(),
                 descending: false,
-                favorites_only: false,
+                filters: Default::default(),
                 activity: false,
             },
         )
@@ -1787,7 +1787,7 @@ mod tests {
                 folder: None,
                 filter: ("Track Artist").to_string(),
                 descending: false,
-                favorites_only: false,
+                filters: Default::default(),
                 activity: false,
             },
         )

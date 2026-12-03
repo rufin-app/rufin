@@ -1,5 +1,8 @@
 use crate::widgets::view_model::{Rows, item_at, item_at_from_item};
-use std::{cell::RefCell, rc::Rc};
+use std::{
+    cell::{Cell, RefCell},
+    rc::Rc,
+};
 
 use ::library::{AlbumRow, ArtistRow, Row, TrackRow};
 use adw::prelude::*;
@@ -33,6 +36,8 @@ pub struct CollectionTableProjection {
     header: ColumnViewHeader,
     navigation: MountedRouteItemNavigation,
     fixed_columns: Rc<Vec<(gtk::ColumnViewColumn, i32)>>,
+    /// Columns that open at the edges, before and after the field columns.
+    edges: Rc<RefCell<EdgeColumns>>,
     column_for_field: Rc<dyn Fn(LibraryField) -> gtk::ColumnViewColumn>,
     width_for_field: Rc<dyn Fn(LibraryField) -> i32>,
     field_columns: Rc<RefCell<Vec<(LibraryField, gtk::ColumnViewColumn)>>>,
@@ -41,6 +46,18 @@ pub struct CollectionTableProjection {
     /// Sorts the list by a column, as a click on its header does; none for a table whose rows
     /// keep another order.
     sort_by: Option<Rc<dyn Fn(LibraryField)>>,
+    /// Whether the headers sort now: not while the rows keep another order for a while.
+    sorting: Rc<Cell<bool>>,
+}
+
+/// A table's edge columns: a playlist page's pick and drag handle columns while it edits. They
+/// open and close by growing from nothing, `share` being how much of their widths they have.
+#[derive(Default)]
+struct EdgeColumns {
+    leading: Vec<(gtk::ColumnViewColumn, i32)>,
+    trailing: Vec<(gtk::ColumnViewColumn, i32)>,
+    share: f64,
+    opening: Option<adw::TimedAnimation>,
 }
 
 impl CollectionTableProjection {
@@ -53,16 +70,120 @@ impl CollectionTableProjection {
 
     /// Shows the list's sort on its column headers.
     pub fn apply_sort(&self, settings: &crate::library::LibraryListSettings) {
-        self.header
-            .set_sort(self.sort_by.as_ref().map(|sort_by| HeaderSort {
-                key: self.key,
-                sort_by: Rc::clone(sort_by),
-                current: (settings.sort_key, settings.descending),
-            }));
+        self.header.set_sort(
+            self.sort_by
+                .as_ref()
+                .filter(|_| self.sorting.get())
+                .map(|sort_by| HeaderSort {
+                    key: self.key,
+                    sort_by: Rc::clone(sort_by),
+                    current: (settings.sort_key, settings.descending),
+                }),
+        );
     }
 
     pub fn widget(&self) -> gtk::Widget {
         self.table.clone().upcast()
+    }
+
+    /// Opens `leading` before the field columns and `trailing` after them, growing them in, with
+    /// the headers not sorting while they show; with none, closes the ones open and lets the
+    /// headers sort again at `settings`.
+    pub fn set_edge_columns(
+        &self,
+        leading: Vec<(gtk::ColumnViewColumn, i32)>,
+        trailing: Vec<(gtk::ColumnViewColumn, i32)>,
+        settings: &crate::library::LibraryListSettings,
+    ) {
+        let opening = !leading.is_empty() || !trailing.is_empty();
+        // One still running ends first, where it was going.
+        let running = self.edges.borrow_mut().opening.take();
+        if let Some(animation) = running {
+            animation.skip();
+        }
+        if opening {
+            self.remove_edge_columns();
+            let position = self.fixed_columns.len() as u32;
+            for (index, (column, _)) in leading.iter().enumerate() {
+                self.table.insert_column(position + index as u32, column);
+            }
+            for (column, _) in &trailing {
+                self.table.append_column(column);
+            }
+            let mut edges = self.edges.borrow_mut();
+            edges.leading = leading;
+            edges.trailing = trailing;
+            edges.share = 0.0;
+            drop(edges);
+            self.width_fit.replace(self.fitted_columns());
+            self.update_header();
+        }
+        self.sorting.set(!opening);
+        self.apply_sort(settings);
+        let (from, to) = if opening { (0.0, 1.0) } else { (1.0, 0.0) };
+        let table = self.clone();
+        let target = adw::CallbackAnimationTarget::new(move |share| table.show_edge_share(share));
+        let animation = adw::TimedAnimation::new(&self.table, from, to, 220, target);
+        animation.set_easing(adw::Easing::EaseOutCubic);
+        let table = self.clone();
+        // Done lets go of the animation, which holds the table.
+        animation.connect_done(move |_| {
+            table.edges.borrow_mut().opening.take();
+            if !opening {
+                table.remove_edge_columns();
+            }
+        });
+        self.edges.borrow_mut().opening = Some(animation.clone());
+        animation.play();
+    }
+
+    fn show_edge_share(&self, share: f64) {
+        self.edges.borrow_mut().share = share;
+        self.width_fit
+            .set_preferred_widths(&self.preferred_widths(&self.shown_fields()));
+    }
+
+    fn remove_edge_columns(&self) {
+        let removed = {
+            let mut edges = self.edges.borrow_mut();
+            let mut removed = std::mem::take(&mut edges.leading);
+            removed.append(&mut edges.trailing);
+            removed
+        };
+        for (column, _) in removed {
+            self.table.remove_column(&column);
+        }
+        self.width_fit.replace(self.fitted_columns());
+        self.update_header();
+    }
+
+    fn shown_fields(&self) -> Vec<LibraryField> {
+        self.field_columns
+            .borrow()
+            .iter()
+            .map(|(field, _)| *field)
+            .collect()
+    }
+
+    /// Every column in its order, an edge column at its share of its width.
+    fn fitted_columns(&self) -> Vec<(gtk::ColumnViewColumn, i32)> {
+        let edges = self.edges.borrow();
+        let opened = |(column, width): &(gtk::ColumnViewColumn, i32)| {
+            (
+                column.clone(),
+                ((f64::from(*width) * edges.share).round() as i32).max(1),
+            )
+        };
+        let mut columns = self.fixed_columns.as_ref().clone();
+        columns.extend(edges.leading.iter().map(opened));
+        columns.extend(
+            self.field_columns
+                .borrow()
+                .iter()
+                .map(|(field, column)| (column.clone(), (self.width_for_field)(*field))),
+        );
+        columns.extend(edges.trailing.iter().map(opened));
+        columns
     }
 
     pub fn frame(&self, scroller: &gtk::ScrolledWindow) -> gtk::Widget {
@@ -89,17 +210,19 @@ impl CollectionTableProjection {
                 self.table.remove_column(column);
             }
         }
-        let mut active = self.fixed_columns.as_ref().clone();
-        let mut field_columns = Vec::with_capacity(fields.len());
-        for field in fields {
-            let column = previous
-                .iter()
-                .find(|(previous_field, _)| previous_field == field)
-                .map(|(_, column)| column.clone())
-                .unwrap_or_else(|| (self.column_for_field)(*field));
-            active.push((column.clone(), (self.width_for_field)(*field)));
-            field_columns.push((*field, column));
-        }
+        let field_columns = fields
+            .iter()
+            .map(|field| {
+                let column = previous
+                    .iter()
+                    .find(|(previous_field, _)| previous_field == field)
+                    .map(|(_, column)| column.clone())
+                    .unwrap_or_else(|| (self.column_for_field)(*field));
+                (*field, column)
+            })
+            .collect();
+        self.field_columns.replace(field_columns);
+        let active = self.fitted_columns();
         let columns = self.table.columns();
         for (position, (column, _)) in active.iter().enumerate() {
             let position = position as u32;
@@ -112,7 +235,6 @@ impl CollectionTableProjection {
                 self.table.insert_column(position, column);
             }
         }
-        self.field_columns.replace(field_columns);
         self.width_fit.replace(active);
         self.update_header();
         self.table.set_header_factory(header_factory.as_ref());
@@ -127,17 +249,25 @@ impl CollectionTableProjection {
     }
 
     fn preferred_widths(&self, fields: &[LibraryField]) -> Vec<i32> {
+        let edges = self.edges.borrow();
+        let opened = |(_, width): &(gtk::ColumnViewColumn, i32)| {
+            ((f64::from(*width) * edges.share).round() as i32).max(1)
+        };
         self.fixed_columns
             .iter()
             .map(|(_, width)| *width)
+            .chain(edges.leading.iter().map(opened))
             .chain(fields.iter().map(|field| (self.width_for_field)(*field)))
+            .chain(edges.trailing.iter().map(opened))
             .collect()
     }
 
     fn update_header(&self) {
+        let edges = self.edges.borrow();
         let columns = self
             .fixed_columns
             .iter()
+            .chain(&edges.leading)
             .map(|(column, _)| (column.clone(), None))
             .chain(
                 self.field_columns
@@ -145,7 +275,14 @@ impl CollectionTableProjection {
                     .iter()
                     .map(|(field, column)| (column.clone(), Some(*field))),
             )
+            .chain(
+                edges
+                    .trailing
+                    .iter()
+                    .map(|(column, _)| (column.clone(), None)),
+            )
             .collect::<Vec<_>>();
+        drop(edges);
         self.header.replace(&columns);
     }
 }
@@ -365,6 +502,35 @@ impl LibraryCollectionProjection {
 
     pub fn apply_settings(&self, settings: &crate::library::LibraryListSettings) {
         let previous = self.settings.borrow().clone();
+        if collection_presentation_needs_rebuild(&previous, settings) {
+            self.present(settings);
+        } else {
+            self.presentation.borrow().apply_fields(settings);
+        }
+        *self.settings.borrow_mut() = settings.clone();
+    }
+
+    /// The settings it shows.
+    pub fn settings(&self) -> crate::library::LibraryListSettings {
+        self.settings.borrow().clone()
+    }
+
+    /// The table it shows, when its rows show as one.
+    pub fn table(&self) -> Option<CollectionTableProjection> {
+        match &*self.presentation.borrow() {
+            LibraryPresentationProjection::Row(table) => Some(table.clone()),
+            _ => None,
+        }
+    }
+
+    /// Builds the presentation again at the current settings, for a build that now builds
+    /// another one.
+    pub fn rebuild(&self) {
+        let settings = self.settings.borrow().clone();
+        self.present(&settings);
+    }
+
+    fn present(&self, settings: &crate::library::LibraryListSettings) {
         let saved = if let LibraryPresentationProjection::AlbumDetail(detail) =
             &*self.presentation.borrow()
         {
@@ -372,53 +538,48 @@ impl LibraryCollectionProjection {
         } else {
             None
         };
-        if collection_presentation_needs_rebuild(&previous, settings) {
-            let presentation = (self.build)(settings.layout);
-            presentation.apply_fields(settings);
-            let widget = presentation.widget();
-            match self.host.borrow().clone() {
-                LibraryCollectionHost::Embedded(root) => {
-                    while let Some(child) = root.first_child() {
-                        root.remove(&child);
-                    }
-                    widget.set_margin_start(0);
-                    widget.set_margin_end(0);
-                    root.append(&widget);
+        let presentation = (self.build)(settings.layout);
+        presentation.apply_fields(settings);
+        let widget = presentation.widget();
+        match self.host.borrow().clone() {
+            LibraryCollectionHost::Embedded(root) => {
+                while let Some(child) = root.first_child() {
+                    root.remove(&child);
                 }
-                LibraryCollectionHost::Scrolled {
-                    scroller,
-                    frame,
-                    margin_start,
-                    margin_end,
-                    ..
-                } => {
-                    let inset = matches!(&presentation, LibraryPresentationProjection::Grid(_));
-                    widget.set_margin_start(if inset { margin_start } else { 0 });
-                    widget.set_margin_end(if inset { margin_end } else { 0 });
-                    scroller.set_child(Some(&widget));
-                    frame.set_header(presentation.header_widget().as_ref());
-                }
+                widget.set_margin_start(0);
+                widget.set_margin_end(0);
+                root.append(&widget);
             }
-            self.presentation.replace(presentation);
-            if let (Some(saved), LibraryPresentationProjection::AlbumDetail(detail)) =
-                (saved, &*self.presentation.borrow())
-            {
-                detail.restore(saved);
-            }
-            let host = self.host.borrow().clone();
-            if let LibraryCollectionHost::Scrolled {
+            LibraryCollectionHost::Scrolled {
                 scroller,
-                width_owner,
-                overlay,
+                frame,
+                margin_start,
+                margin_end,
                 ..
-            } = host
-            {
-                self.configure_width_owner(&width_owner, &scroller, &overlay);
+            } => {
+                let inset = matches!(&presentation, LibraryPresentationProjection::Grid(_));
+                widget.set_margin_start(if inset { margin_start } else { 0 });
+                widget.set_margin_end(if inset { margin_end } else { 0 });
+                scroller.set_child(Some(&widget));
+                frame.set_header(presentation.header_widget().as_ref());
             }
-        } else {
-            self.presentation.borrow().apply_fields(settings);
         }
-        *self.settings.borrow_mut() = settings.clone();
+        self.presentation.replace(presentation);
+        if let (Some(saved), LibraryPresentationProjection::AlbumDetail(detail)) =
+            (saved, &*self.presentation.borrow())
+        {
+            detail.restore(saved);
+        }
+        let host = self.host.borrow().clone();
+        if let LibraryCollectionHost::Scrolled {
+            scroller,
+            width_owner,
+            overlay,
+            ..
+        } = host
+        {
+            self.configure_width_owner(&width_owner, &scroller, &overlay);
+        }
     }
 }
 
@@ -731,12 +892,14 @@ where
         header: ColumnViewHeader::new(),
         navigation,
         fixed_columns: Rc::new(fixed_columns),
+        edges: Rc::default(),
         column_for_field,
         width_for_field,
         field_columns: Rc::new(RefCell::new(field_columns)),
         width_fit,
         key,
         sort_by: Some(sort_by),
+        sorting: Rc::new(Cell::new(true)),
     };
     projection.update_header();
     projection

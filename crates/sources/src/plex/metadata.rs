@@ -112,6 +112,7 @@ fn extra_fields(item: &Value, writable: bool, scope: u8) -> Vec<crate::MetadataF
                 mixed: false,
                 suggestion: None,
                 options: Vec::new(),
+                separators: crate::MetadataField::separators_of(kind),
             }
             .with_options(match key {
                 "format[0].tag" => &["Album", "EP", "Single"],

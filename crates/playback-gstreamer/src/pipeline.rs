@@ -340,8 +340,14 @@ impl PlayerPipeline {
         Ok(())
     }
 
+    /// Named before it joins a bin: GStreamer refuses to rename a parented element, and
+    /// autoaudiosink names its device sink after it.
+    fn audio_output_name(&self) -> String {
+        format!("{}-audio-output", self.name)
+    }
+
     pub(super) fn owns_audio_output(&self, name: &str) -> bool {
-        let prefix = format!("{}-audio-output", self.name);
+        let prefix = self.audio_output_name();
         name == prefix || name.starts_with(&format!("{prefix}-"))
     }
 
@@ -720,6 +726,7 @@ impl PlayerPipeline {
         self.clear_visualizer_tap();
         self.set_processing_tap(None);
         let mut graph = AudioGraph::new(
+            &self.audio_output_name(),
             settings,
             self.playback_rate,
             self.current_stream
@@ -735,9 +742,6 @@ impl PlayerPipeline {
             graph.processing.set_meter(request.meter)?;
             graph.set_processing_output(&request.output);
         }
-        graph
-            .output()
-            .set_property("name", format!("{}-audio-output", self.native()?.0.name()));
         self.watch_stream_boundaries(
             &graph.root().static_pad("sink").expect("audio graph input"),
             graph.output(),
@@ -764,11 +768,11 @@ impl PlayerPipeline {
         settings: &BackendAudioSettings,
         format: &gst::Caps,
     ) -> Result<(), BackendFailure> {
-        let output = make_audio_output(settings.audio_output.as_deref())?;
+        let output =
+            make_audio_output(settings.audio_output.as_deref(), &self.audio_output_name())?;
         #[cfg(test)]
         super::audio::configure_test_output(&output);
         let playbin = &self.native()?.0;
-        output.set_property("name", format!("{}-audio-output", playbin.name()));
         self.watch_stream_boundaries(
             &output.static_pad("sink").expect("audio output input"),
             &output,

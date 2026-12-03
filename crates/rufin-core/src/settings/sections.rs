@@ -55,6 +55,8 @@ impl Settings {
                 player_display.fullscreen_background_blur,
                 player_display.fullscreen_pane_boxes,
                 player_display.fullscreen_pane_box_opacity,
+                player_display.fullscreen_auto_hide,
+                player_display.fullscreen_auto_hide_seconds,
                 player_display.fullscreen_lyrics_visible,
                 player_display.fullscreen_current_lyrics_line_visible,
                 player_display.fullscreen_visualizer_visible,
@@ -63,7 +65,7 @@ impl Settings {
             SettingsSection::LyricsDisplay => restore!(
                 self,
                 defaults,
-                lyrics.preferences.prefer_translations,
+                lyrics.preferences.translations,
                 lyrics.preferences.preferred_translation_language,
                 lyrics.preferences.show_furigana,
                 lyrics.preferences.show_romanization,
@@ -73,6 +75,10 @@ impl Settings {
                 lyrics.preferences.lyrics_font_size,
                 lyrics.preferences.fullscreen_lyrics_font_family,
                 lyrics.preferences.fullscreen_lyrics_font_size,
+                lyrics.preferences.lyrics_alignment,
+                lyrics.preferences.inactive_lyrics_opacity,
+                lyrics.preferences.inactive_lyrics_scale,
+                lyrics.preferences.lyrics_line_spacing,
             ),
             SettingsSection::VisualizerAppearance => restore!(
                 self,

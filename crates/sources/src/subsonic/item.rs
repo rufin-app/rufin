@@ -437,7 +437,7 @@ pub(super) fn playlist_from_json(
     source: &SubsonicSource,
     source_id: &str,
     playlist: &Value,
-) -> library::LibraryResult<Option<Playlist>> {
+) -> library::LibraryResult<Option<library::PlaylistObservation>> {
     let Some(raw_id) = json::id(&playlist["id"]) else {
         return Ok(None);
     };
@@ -448,21 +448,17 @@ pub(super) fn playlist_from_json(
             && playlist["owner"].as_str() == Some(source.username.as_str()));
     let name =
         json::field::<String>(playlist, "name").unwrap_or_else(|| "Untitled Playlist".to_string());
-    Ok(Some(Playlist {
-        header: library::PlaylistObservation {
-            object_id: source.id("playlist", &raw_id),
-            sort_text: name.to_lowercase(),
-            name,
-            artwork_binding: image_ref(source, json::id(&playlist["coverArt"]))
-                .as_ref()
-                .map(|image| crate::native_artwork_binding(source_id, image))
-                .transpose()?,
-            writable: Some(writable),
-            metadata_writable: Some(metadata_writable),
-            ..Default::default()
-        },
-        revision: json::field::<String>(playlist, "changed").filter(|value| !value.is_empty()),
-        valid_until: crate::policy::unix_seconds(json::field(playlist, "validUntil")),
+    Ok(Some(library::PlaylistObservation {
+        object_id: source.id("playlist", &raw_id),
+        sort_text: name.to_lowercase(),
+        name,
+        artwork_binding: image_ref(source, json::id(&playlist["coverArt"]))
+            .as_ref()
+            .map(|image| crate::native_artwork_binding(source_id, image))
+            .transpose()?,
+        writable: Some(writable),
+        metadata_writable: Some(metadata_writable),
+        ..Default::default()
     }))
 }
 

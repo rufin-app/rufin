@@ -83,7 +83,6 @@ impl Playback {
     }
 
     /// Starts the worker for this handle. What was posted to it before waits for the worker.
-    #[allow(clippy::too_many_arguments)]
     pub(super) fn run(
         &self,
         receiver: Receiver<Message>,

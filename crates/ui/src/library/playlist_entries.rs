@@ -2,7 +2,7 @@ use crate::widgets::media_drag::{
     MediaDragPreviewBinding, MediaDragSource, media_drag_content_provider,
 };
 use crate::widgets::view_model::item_at_from_item;
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use adw::prelude::*;
@@ -39,6 +39,7 @@ use crate::widgets::view_model::{Rows, connect_row_bind};
 use library::Row;
 use rufin_core::route::detail_links::DetailLinks;
 use rufin_core::settings::presentation::track_row_field;
+use rufin_core::view::OpenOptions;
 
 fn entry_key(row: &TrackRow) -> Option<library::PlaylistEntryKey> {
     row.entry.as_ref().map(|entry| entry.key)
@@ -53,6 +54,14 @@ pub struct PlaylistEntriesView {
     search: gtk::SearchEntry,
     stack: gtk::Stack,
     toolbar_widget: gtk::Widget,
+    pub(crate) selection: PlaylistEntrySelection,
+    /// Whether the page edits the playlist: the rows read in its order, in a table that picks
+    /// and drags them.
+    editing: Rc<Cell<bool>>,
+    /// The toolbar's end while the page edits.
+    edit_controls: gtk::Widget,
+    shell: std::rc::Weak<CatalogUi>,
+    playlist: PlaylistKey,
 }
 
 impl PlaylistEntriesView {
@@ -85,8 +94,73 @@ impl PlaylistEntriesView {
         self.toolbar.layout_cycle()
     }
 
+    /// Shows the rows read again: whether the playlist is empty, and the moved tracks picked
+    /// where they landed.
+    pub fn show_read(&self) {
+        self.show_empty();
+        self.selection.pick_landed();
+    }
+
+    /// What the page reads: what its search finds, in the playlist's order while it edits. A
+    /// list already in that order reads as it does, so its rows stay as they are.
+    pub fn wanted(&self) -> impl Fn(&OpenOptions) -> OpenOptions + use<> {
+        let search = self.search.clone();
+        let editing = Rc::clone(&self.editing);
+        let collection = self.collection.clone();
+        move |options| {
+            let settings = collection.settings();
+            let reorder = editing.get()
+                && (settings.sort_key != LibraryField::RowIndex || settings.descending);
+            OpenOptions {
+                filter: search.text().trim().to_string(),
+                sort: reorder.then_some(LibraryField::RowIndex),
+                descending: reorder.then_some(false),
+                ..options.clone()
+            }
+        }
+    }
+
+    /// Shows the rows for editing, in a table that picks and drags them, its pick and handle
+    /// columns growing in, with the playlist's order in place of the sort; or as the list's
+    /// settings show them. The page reads them again after.
+    pub fn set_editing(&self, editing: bool) {
+        if self.editing.replace(editing) == editing {
+            return;
+        }
+        let settings = self.collection.settings();
+        // A table edits in place; a grid gives way to the table that edits.
+        match self
+            .collection
+            .table()
+            .filter(|_| settings.layout == LibraryLayout::Row)
+        {
+            Some(table) if editing => {
+                let Some(shell) = self.shell.upgrade() else {
+                    return;
+                };
+                let (leading, trailing) =
+                    playlist_entry_edit_columns(&shell, self.playlist, &self.selection);
+                table.set_edge_columns(leading, trailing, &settings);
+            }
+            Some(table) => table.set_edge_columns(Vec::new(), Vec::new(), &settings),
+            None => self.collection.rebuild(),
+        }
+        if let Some(table) = self.collection.table() {
+            let table = table.widget();
+            set_links_targetable(&table, !editing);
+            // A press on an edited row picks it, so the row shows no play button to press.
+            if editing {
+                table.add_css_class("playlist-editing");
+            } else {
+                table.remove_css_class("playlist-editing");
+            }
+        }
+        self.toolbar.set_controls_visible(!editing);
+        self.edit_controls.set_visible(editing);
+    }
+
     /// Shows whether the playlist is empty: a search that matches nothing keeps its toolbar.
-    pub fn show_empty(&self) {
+    fn show_empty(&self) {
         let empty = self.rows.is_empty()
             && self
                 .rows
@@ -129,8 +203,34 @@ impl CatalogUi {
         let toolbar_widget = library_route_inset(toolbar.widget());
         wrapper.append(&toolbar_widget);
 
-        let collection =
-            playlist_entry_collection(self, model.clone(), playlist, playlist_name, writable);
+        let resource = "routes/playlist_edit.ui";
+        let builder = crate::ui_resource::builder(resource);
+        crate::objects!(builder, resource, { edit_controls: gtk::Box });
+        toolbar.append_end(&edit_controls);
+        let editing = Rc::new(Cell::new(false));
+        let selection = PlaylistEntrySelection::new(&model, playlist, playlist_name, writable);
+        // Whether the input now is a click, which picks a row while the page edits, or the
+        // keyboard, which moves along the rows and keeps the picks.
+        let input = gtk::EventControllerLegacy::new();
+        input.set_propagation_phase(gtk::PropagationPhase::Capture);
+        let noted = selection.clone();
+        input.connect_event(move |_, event| {
+            use gtk::gdk::EventType;
+            match event.event_type() {
+                EventType::ButtonPress | EventType::TouchBegin => noted.note_input(true),
+                EventType::KeyPress => noted.note_input(false),
+                _ => {}
+            }
+            glib::Propagation::Proceed
+        });
+        wrapper.add_controller(input);
+        let collection = playlist_entry_collection(
+            self,
+            model.clone(),
+            playlist,
+            selection.clone(),
+            Rc::clone(&editing),
+        );
         let stack = gtk::Stack::new();
         stack.set_hexpand(true);
         stack.set_vexpand(true);
@@ -152,18 +252,25 @@ impl CatalogUi {
             search,
             stack,
             toolbar_widget,
+            selection,
+            editing,
+            edit_controls: edit_controls.upcast(),
+            shell: Rc::downgrade(self),
+            playlist,
         };
         view.show_empty();
         view
     }
 }
 
+/// The playlist's rows as its settings show them, or while `editing` in the table that edits
+/// them.
 fn playlist_entry_collection(
     shell: &Rc<CatalogUi>,
     model: Rows<Row>,
     playlist: PlaylistKey,
-    playlist_name: String,
-    writable: bool,
+    selection: PlaylistEntrySelection,
+    editing: Rc<Cell<bool>>,
 ) -> LibraryCollectionProjection {
     let settings = shell
         .settings
@@ -171,13 +278,19 @@ fn playlist_entry_collection(
         .borrow()
         .library_list(LibraryListKey::PlaylistTracks);
     let playing = TrackRowPlayingIndicator::new();
-    let selection = PlaylistEntrySelection::new(&model, playlist, playlist_name, writable);
     shell.set_current_playlist_entry_selection(selection.clone());
     shell.register_playing_rows(&model, &playing);
     let shell = Rc::clone(shell);
     LibraryCollectionProjection::new(
         settings,
         Rc::new(move |layout| match layout {
+            _ if editing.get() => LibraryPresentationProjection::Row(playlist_entry_edit_table(
+                &shell,
+                model.clone(),
+                playlist,
+                playing.clone(),
+                selection.clone(),
+            )),
             LibraryLayout::Row => LibraryPresentationProjection::Row(playlist_entry_table(
                 &shell,
                 model.clone(),
@@ -214,6 +327,7 @@ fn playlist_entry_table(
     let column_shell = Rc::clone(shell);
     let activate_model = model.clone();
     let products = shell.products.clone();
+    let activate_selection = selection.clone();
     let table = dynamic_collection_table(
         shell,
         LibraryListKey::PlaylistTracks,
@@ -223,6 +337,10 @@ fn playlist_entry_table(
         move |field| playlist_entry_column(&column_shell, field, playlist, playing.clone()),
         playlist_entry_column_width,
         Some(Box::new(move |position, _: TrackRow| {
+            // While the page edits, a double click picks and leaves the row; it plays nothing.
+            if activate_selection.is_editing() {
+                return;
+            }
             activate_model.play(
                 &products,
                 position as usize,
@@ -236,6 +354,103 @@ fn playlist_entry_table(
     table.widget().add_css_class("track-table");
     table.widget().add_css_class("playlist-entry-table");
     table
+}
+
+/// The playlist's table while its page edits it, for rows the settings show otherwise.
+fn playlist_entry_edit_table(
+    shell: &Rc<CatalogUi>,
+    rows: Rows<Row>,
+    playlist: PlaylistKey,
+    playing: TrackRowPlayingIndicator,
+    selection: PlaylistEntrySelection,
+) -> CollectionTableProjection {
+    let (leading, trailing) = playlist_entry_edit_columns(shell, playlist, &selection);
+    let table = playlist_entry_table(shell, rows, playlist, playing, selection);
+    let settings = shell
+        .settings
+        .current
+        .borrow()
+        .library_list(LibraryListKey::PlaylistTracks);
+    table.set_edge_columns(leading, trailing, &settings);
+    table
+}
+
+/// The columns the table edits with: a pick column first and a drag handle last.
+type EditColumns = Vec<(gtk::ColumnViewColumn, i32)>;
+fn playlist_entry_edit_columns(
+    shell: &Rc<CatalogUi>,
+    playlist: PlaylistKey,
+    selection: &PlaylistEntrySelection,
+) -> (EditColumns, EditColumns) {
+    (
+        vec![(playlist_entry_pick_column(selection), 44)],
+        vec![(playlist_entry_handle_column(shell, playlist), 48)],
+    )
+}
+
+/// A check per row that picks it or leaves it, as a touch does where a click would replace the
+/// pick.
+fn playlist_entry_pick_column(selection: &PlaylistEntrySelection) -> gtk::ColumnViewColumn {
+    let factory = gtk::SignalListItemFactory::new();
+    let model = selection.selection_model();
+    factory.connect_setup(move |_, item| {
+        let Some(item) = item.downcast_ref::<gtk::ListItem>() else {
+            return;
+        };
+        let check = gtk::CheckButton::new();
+        check.add_css_class("selection-mode");
+        check.set_halign(gtk::Align::Center);
+        check.update_property(&[gtk::accessible::Property::Label(&localization::tr(msgid(
+            "Pick",
+        )))]);
+        item.bind_property("selected", &check, "active")
+            .sync_create()
+            .build();
+        let picked = item.downgrade();
+        let model = model.downgrade();
+        check.connect_toggled(move |check| {
+            let (Some(item), Some(model)) = (picked.upgrade(), model.upgrade()) else {
+                return;
+            };
+            if check.is_active() == item.is_selected() {
+                return;
+            }
+            if check.is_active() {
+                model.select_item(item.position(), false);
+            } else {
+                model.unselect_item(item.position());
+            }
+        });
+        item.set_child(Some(&check));
+    });
+    let column = gtk::ColumnViewColumn::new(None, Some(factory));
+    column.set_fixed_width(44);
+    column
+}
+
+/// The handle a row is dragged by, on a touch screen above all.
+fn playlist_entry_handle_column(
+    shell: &Rc<CatalogUi>,
+    playlist: PlaylistKey,
+) -> gtk::ColumnViewColumn {
+    let factory = gtk::SignalListItemFactory::new();
+    let setup_shell = Rc::clone(shell);
+    factory.connect_setup(move |_, item| {
+        let Some(item) = item.downcast_ref::<gtk::ListItem>() else {
+            return;
+        };
+        let handle = gtk::Image::from_icon_name("rufin-list-drag-handle-symbolic");
+        handle.add_css_class("dim-label");
+        handle.set_cursor_from_name(Some("grab"));
+        handle.set_tooltip_text(Some(&localization::tr(msgid("Drag to reorder"))));
+        let current = list_item_entry(item);
+        install_playlist_entry_context(&handle, &setup_shell, Rc::clone(&current));
+        install_playlist_entry_drag(&handle, &setup_shell, playlist, current);
+        item.set_child(Some(&handle));
+    });
+    let column = gtk::ColumnViewColumn::new(None, Some(factory));
+    column.set_fixed_width(48);
+    column
 }
 
 fn playlist_entry_column(
@@ -386,6 +601,7 @@ fn playlist_entry_actions_column(
             );
         });
     });
+    let bind_shell = Rc::clone(shell);
     connect_row_bind(&factory, move |item| {
         let Some(item) = item.downcast_ref::<gtk::ListItem>() else {
             return;
@@ -399,6 +615,7 @@ fn playlist_entry_actions_column(
         };
         set_favorite_button_active(&button, entry.state.favorite);
         button.set_sensitive(true);
+        button.set_can_target(!editing_entries(&bind_shell));
     });
     factory.connect_unbind(move |_, item| {
         let Some(item) = item.downcast_ref::<gtk::ListItem>() else {
@@ -468,6 +685,8 @@ fn playlist_entry_title_column(
         );
         title.set_text(&entry.title);
         cell.bind_subtitle(playlist_entry_field_links(&entry, LibraryField::Artist));
+        cell.subtitle()
+            .set_can_target(!editing_entries(&bind_shell));
         cell.subtitle().set_visible(true);
         bind_shell.downloads.bind_download_badge(
             &cell.downloaded().expect("playlist title badge"),
@@ -535,6 +754,7 @@ fn playlist_entry_text_column(
         install_playlist_entry_drag(&cell, &setup_shell, playlist, current);
         item.set_child(Some(&cell));
     });
+    let bind_shell = Rc::clone(shell);
     let bind_playing = playing.clone();
     connect_row_bind(&factory, move |item| {
         let Some(item) = item.downcast_ref::<gtk::ListItem>() else {
@@ -556,6 +776,7 @@ fn playlist_entry_text_column(
             LibraryField::Album | LibraryField::Artist | LibraryField::AlbumArtist
         ) {
             cell.bind_links(playlist_entry_field_links(&entry, field));
+            label.set_can_target(!editing_entries(&bind_shell));
         } else {
             label.set_text(&track_row_field(&entry, field));
         }
@@ -648,15 +869,88 @@ fn install_playlist_entry_drag(
     });
     target.as_ref().add_controller(drag_source);
 
+    // While Move to… waits, the line a drop draws follows the pointer over the rows, and a
+    // press there puts the picked entries above or below the row when it lifts. While the page
+    // edits, a click that does not drag picks the row or leaves it.
+    let line = Rc::new(RefCell::new(None::<glib::WeakRef<gtk::Widget>>));
+    let clear_line = {
+        let line = Rc::clone(&line);
+        move || {
+            if let Some(row) = line.borrow_mut().take().and_then(|row| row.upgrade()) {
+                crate::widgets::media_drag::clear_drop_feedback(&row);
+            }
+        }
+    };
+    let owner = {
+        let shell = Rc::downgrade(shell);
+        move || shell.upgrade()?.current_playlist_entry_selection_owner()
+    };
+    let placing = {
+        let owner = owner.clone();
+        move || owner()?.placing()
+    };
+    let show_line = {
+        let line = Rc::clone(&line);
+        let clear_line = clear_line.clone();
+        move |widget: Option<gtk::Widget>, x: f64, y: f64| {
+            clear_line();
+            if let Some(widget) = widget {
+                let row = crate::widgets::media_drag::show_order_line(&widget, x, y);
+                line.replace(Some(row.downgrade()));
+            }
+        }
+    };
+    let hover = gtk::EventControllerMotion::new();
+    let hover_placing = placing.clone();
+    let hover_line = show_line.clone();
+    hover.connect_motion(move |hover, x, y| {
+        if hover_placing().is_some() {
+            hover_line(hover.widget(), x, y);
+        }
+    });
+    let leave_line = clear_line.clone();
+    hover.connect_leave(move |_| leave_line());
+    target.as_ref().add_controller(hover);
+    let place_current = Rc::clone(&current);
+    let place = gtk::GestureClick::new();
+    place.set_propagation_phase(gtk::PropagationPhase::Capture);
+    let press_placing = placing.clone();
+    place.connect_pressed(move |gesture, _, x, y| {
+        if press_placing().is_some() {
+            gesture.set_state(gtk::EventSequenceState::Claimed);
+            show_line(gesture.widget(), x, y);
+        }
+    });
+    place.connect_released(move |gesture, _, x, y| {
+        clear_line();
+        let Some(placing) = placing() else {
+            return;
+        };
+        let Some(entry) = place_current().and_then(|row| row.entry) else {
+            return;
+        };
+        let after = gesture
+            .widget()
+            .is_some_and(|widget| crate::widgets::media_drag::order_drop_after(&widget, x, y));
+        placing(if after {
+            library::PlaylistMove::After(entry.key)
+        } else {
+            library::PlaylistMove::Before(entry.key)
+        });
+    });
+    target.as_ref().add_controller(place);
     let move_shell = Rc::downgrade(shell);
     let drop_target = gtk::DropTarget::new(
         glib::BoxedAnyObject::static_type(),
         gtk::gdk::DragAction::MOVE,
     );
     drop_target.set_preload(true);
+    let drop_owner = owner.clone();
     drop_target.connect_notify_local(Some("value"), move |drop, _| {
         let Some(value) = drop.value() else { return };
-        if !matches!(crate::widgets::media_drag::media_drag_source(&value), Some(MediaDragSource::PlaylistEntries(selection)) if selection.playlist == playlist && selection.writable && selection.count == 1) {
+        // The filtered rows do not show the order, so they take no moves while the page edits.
+        let filtered = drop_owner().is_some_and(|owner| owner.is_editing() && owner.filtered());
+        if filtered || !matches!(crate::widgets::media_drag::media_drag_source(&value), Some(MediaDragSource::PlaylistEntries(selection)) if selection.playlist == playlist && selection.writable && selection.count > 0) {
             drop.reject();
         }
     });
@@ -669,38 +963,42 @@ fn install_playlist_entry_drag(
         if selection.playlist != playlist || !selection.writable {
             return false;
         }
-        let (Some(moved), Some(target)) = (selection.entry, current().and_then(|row| row.entry))
-        else {
+        let Some(target) = current().and_then(|row| row.entry) else {
             return false;
         };
-        if moved.key == target.key {
-            return false;
-        }
         let Some(shell) = move_shell.upgrade() else {
             return false;
         };
-        let (entry, moved, target) = (
-            moved.key,
-            i64::from(moved.position),
-            i64::from(target.position),
-        );
         let after = drop
             .widget()
             .is_some_and(|widget| crate::widgets::media_drag::order_drop_after(&widget, x, y));
+        let editing = shell
+            .current_playlist_entry_selection_owner()
+            .and_then(|owner| owner.editing());
+        // Rows in the playlist's reversed order put a drop below a row before it; the page
+        // shows them in its order while it edits.
         let settings = shell
             .settings
             .current
             .borrow()
             .library_list(LibraryListKey::PlaylistTracks);
-        let after = after != (settings.descending && settings.sort_key == LibraryField::RowIndex);
-        let position = target + i64::from(after) - i64::from(moved < target + i64::from(after));
-        if position != moved {
-            rufin_core::playlists::move_playlist_entry(
-                &shell.products.source,
-                playlist,
-                entry,
-                position.max(0) as usize,
-            );
+        let reversed =
+            editing.is_none() && settings.descending && settings.sort_key == LibraryField::RowIndex;
+        let to = if after != reversed {
+            library::PlaylistMove::After(target.key)
+        } else {
+            library::PlaylistMove::Before(target.key)
+        };
+        match editing {
+            Some(moving) => moving(selection, to),
+            None => {
+                rufin_core::playlists::move_playlist_entries(
+                    &shell.products.source,
+                    playlist,
+                    selection.input.clone(),
+                    to,
+                );
+            }
         }
         true
     });
@@ -841,6 +1139,26 @@ fn playlist_entry_grid(
             )
         },
     )
+}
+
+/// Whether the open playlist page edits its tracks.
+fn editing_entries(shell: &CatalogUi) -> bool {
+    shell
+        .current_playlist_entry_selection_owner()
+        .is_some_and(|owner| owner.is_editing())
+}
+
+/// While the page edits, the rows' links are plain text and their hearts only show, so a press
+/// on one picks or places its row.
+fn set_links_targetable(root: &gtk::Widget, targetable: bool) {
+    let mut child = root.first_child();
+    while let Some(widget) = child {
+        if widget.has_css_class("table-link-label") || widget.has_css_class("row-favorite-button") {
+            widget.set_can_target(targetable);
+        }
+        set_links_targetable(&widget, targetable);
+        child = widget.next_sibling();
+    }
 }
 
 fn playlist_entry_field_links(entry: &TrackRow, field: LibraryField) -> DetailLinks {

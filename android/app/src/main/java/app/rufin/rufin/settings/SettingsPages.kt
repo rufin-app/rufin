@@ -1,5 +1,6 @@
 package app.rufin.rufin.settings
 
+import android.annotation.SuppressLint
 import app.rufin.rufin.ui.PageLoading
 
 import app.rufin.rufin.ui.RufinSlider
@@ -229,6 +230,8 @@ internal fun KeepRunningInBackground(preferences: PreferencesConnection) {
 
 /** While Android optimizes Rufin's battery use, which can stop it in the background: Android's own prompt to stop.
  *  Once allowed, it changes back only in Android's settings. */
+// Background playback and sync need the exemption; the user asks for it from this row.
+@SuppressLint("BatteryLife")
 @Composable
 private fun BatteryOptimizationRow() {
     val context = LocalContext.current

@@ -44,7 +44,8 @@ internal fun rememberSheetRise(skipPartiallyExpanded: Boolean): SheetRise {
     LaunchedEffect(risen) { risen.animateTo(1f, tween(400, easing = CubicBezierEasing(.05f, .7f, .1f, 1f))) }
     // The value Material would rise to: starting there, it has nothing left to animate.
     val state = remember(skipPartiallyExpanded, density) {
-        SheetState(skipPartiallyExpanded, { with(density) { 56.dp.toPx() } }, { with(density) { 125.dp.toPx() } },
+        SheetState(if (skipPartiallyExpanded) setOf(SheetValue.Hidden, SheetValue.Expanded)
+            else setOf(SheetValue.Hidden, SheetValue.PartiallyExpanded, SheetValue.Expanded), { with(density) { 56.dp.toPx() } }, { with(density) { 125.dp.toPx() } },
             if (skipPartiallyExpanded) SheetValue.Expanded else SheetValue.PartiallyExpanded)
     }
     return remember(state, window) { SheetRise(state, risen, window) }

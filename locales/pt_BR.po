@@ -227,6 +227,11 @@ msgstr ""
 "local podem precisar ser selecionadas novamente."
 
 msgid ""
+"Required. Last.fm answers only keys whose owner has a Last.fm Pro "
+"subscription."
+msgstr ""
+
+msgid ""
 "Route server media through this device instead of sharing provider URLs with "
 "the renderer"
 msgstr ""
@@ -441,6 +446,11 @@ msgid "Actions"
 msgstr "Ações"
 
 #, fuzzy
+#| msgid "Activity"
+msgid "Active filters"
+msgstr "Atividade"
+
+#, fuzzy
 #| msgid "Active"
 msgid "Active {when}"
 msgstr "Ativo"
@@ -588,6 +598,9 @@ msgstr "Álbum"
 msgid "Albums"
 msgstr "Álbuns"
 
+msgid "Alignment"
+msgstr ""
+
 msgid "All Music"
 msgstr "Todas as músicas"
 
@@ -628,6 +641,11 @@ msgstr "Anônimo (WebDAV / SMB)"
 
 msgid "Anonymous"
 msgstr "Anônimo"
+
+#, fuzzy
+#| msgid "All time"
+msgid "Any time"
+msgstr "Todo o tempo"
 
 msgid "Any"
 msgstr "Qualquer"
@@ -762,9 +780,6 @@ msgstr "Limite de reabastecimento do Auto DJ"
 msgid "Auto DJ"
 msgstr "Auto DJ"
 
-msgid "Auto"
-msgstr "Auto"
-
 msgid "AutoEQ / APO"
 msgstr "AutoEQ / APO"
 
@@ -835,12 +850,6 @@ msgstr "Layout da banda"
 msgid "Band"
 msgstr "Banda"
 
-msgid "Bands"
-msgstr "Bandas"
-
-msgid "Bandwidth"
-msgstr "Largura de banda"
-
 msgid "Bar count"
 msgstr "Contagem de barras"
 
@@ -858,6 +867,9 @@ msgstr "Token Bearer"
 
 msgid "Behavior"
 msgstr "Comportamento"
+
+msgid "Below each line"
+msgstr ""
 
 msgid "Beside the cover"
 msgstr ""
@@ -944,6 +956,11 @@ msgstr "Rede de transmissão"
 
 msgid "Casting"
 msgstr "Transmissão"
+
+#, fuzzy
+#| msgid "Centered bars"
+msgid "Center"
+msgstr "Barras centralizadas"
 
 msgid "Centered bars"
 msgstr "Barras centralizadas"
@@ -1088,6 +1105,11 @@ msgstr "Limpar cache de letras"
 msgid "Clear queue"
 msgstr "Limpar fila"
 
+#, fuzzy
+#| msgid "Range selection"
+msgid "Clear selection"
+msgstr "Seleção de intervalo"
+
 msgid "Clear stream cache"
 msgstr "Limpar cache de streaming"
 
@@ -1105,6 +1127,18 @@ msgstr "Limpar"
 
 msgid "Clearing queue also clears the current song"
 msgstr "Limpar a fila também limpa a música atual"
+
+msgid "Click above or below a track to move the picked track there."
+msgid_plural ""
+"Click above or below a track to move the {count} picked tracks there."
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "Click above or below a track to move the {count} picked tracks there."
+msgstr ""
+
+msgid "Click where they go"
+msgstr ""
 
 msgid "Clipping"
 msgstr "Clipping"
@@ -1260,6 +1294,11 @@ msgstr "Conexão"
 
 #, fuzzy
 #| msgid "Contents"
+msgid "Content only"
+msgstr "Conteúdos"
+
+#, fuzzy
+#| msgid "Contents"
 msgid "Content size"
 msgstr "Conteúdos"
 
@@ -1305,9 +1344,6 @@ msgstr "Copiar convite"
 
 msgid "Copy link"
 msgstr "Copiar link"
-
-msgid "Copy of {name}"
-msgstr "Cópia de {name}"
 
 msgid "Copy"
 msgstr "Copiar"
@@ -1534,6 +1570,11 @@ msgstr "Excluir \"{name}\"?"
 msgid "Delete folder"
 msgstr "Excluir pasta"
 
+#, fuzzy
+#| msgid "Delete permanently"
+msgid "Delete image"
+msgstr "Excluir permanentemente"
+
 msgid "Delete permanently"
 msgstr "Excluir permanentemente"
 
@@ -1627,6 +1668,11 @@ msgstr "Disco"
 
 msgid "Discard changes?"
 msgstr "Descartar alterações?"
+
+#, fuzzy
+#| msgid "Discord"
+msgid "Discard"
+msgstr "Discord"
 
 msgid "Discography"
 msgstr "Discografia"
@@ -1774,9 +1820,6 @@ msgstr ""
 msgid "Edit Lyrics"
 msgstr "Editar letras"
 
-msgid "Edit Playlist"
-msgstr "Editar playlist"
-
 msgid "Edit Smart Playlist"
 msgstr "Editar playlist inteligente"
 
@@ -1792,10 +1835,18 @@ msgstr "Editar letras"
 msgid "Edit metadata"
 msgstr "Editar metadados"
 
+msgid "Edit saved filter"
+msgstr ""
+
 msgid "Edit theme"
 msgstr "Editar tema"
 
 msgid "Edit"
+msgstr "Editar"
+
+#, fuzzy
+#| msgid "Edit"
+msgid "Editing"
 msgstr "Editar"
 
 msgid "Embed in track"
@@ -1834,9 +1885,6 @@ msgstr "Ativar modo privado"
 msgid "Enable"
 msgstr "Ativar"
 
-msgid "Enabled"
-msgstr "Ativado"
-
 msgid "Encoding peak"
 msgstr "Pico de codificação"
 
@@ -1856,6 +1904,11 @@ msgstr ""
 #| msgid "Edit theme"
 msgid "End the room?"
 msgstr "Editar tema"
+
+#, fuzzy
+#| msgid "Enabled"
+msgid "End"
+msgstr "Ativado"
 
 msgid "Ends around {time}"
 msgstr "Ativar imagem de fundo"
@@ -2071,6 +2124,11 @@ msgstr "Espectro preenchido"
 msgid "Filter type"
 msgstr "Tipo de filtro"
 
+#, fuzzy
+#| msgid "Filter type"
+msgid "Filter"
+msgstr "Tipo de filtro"
+
 msgid "Find in {name}"
 msgstr "Buscar em {name}"
 
@@ -2166,6 +2224,11 @@ msgstr "Frequência"
 
 msgid "Friday"
 msgstr "Sexta-feira"
+
+#, fuzzy
+#| msgid "April {year}"
+msgid "From {year}"
+msgstr "Abril de {year}"
 
 msgid "Full Bass & Treble"
 msgstr "Graves e agudos completos"
@@ -2278,8 +2341,19 @@ msgstr "Altura (%)"
 msgid "Help"
 msgstr "Ajuda"
 
+msgid "Hi-res"
+msgstr ""
+
 msgid "Hidden"
 msgstr "Oculto"
+
+#, fuzzy
+#| msgid "after"
+msgid "Hide after"
+msgstr "depois"
+
+msgid "Hide controls when idle"
+msgstr ""
 
 msgid "Hide sidebar"
 msgstr "Ocultar barra lateral"
@@ -2374,6 +2448,11 @@ msgstr ""
 "Importa arquivos para a biblioteca e monitora pastas adicionadas em busca de "
 "alterações."
 
+#, fuzzy
+#| msgid "Remote lyrics"
+msgid "In place of the lyrics"
+msgstr "Letras remotas"
+
 msgid "In playlist"
 msgstr "Nova playlist"
 
@@ -2464,6 +2543,9 @@ msgstr "Cor de destaque do karaokê"
 msgid "Karaoke mode"
 msgstr "Modo karaokê"
 
+msgid "Keep Editing"
+msgstr ""
+
 msgid "Keep Rufin running after closing the window"
 msgstr "Manter o Rufin rodando após fechar a janela"
 
@@ -2510,6 +2592,11 @@ msgstr "Laptop/Fones de ouvido"
 msgid "Large"
 msgstr "Grande"
 
+#, fuzzy
+#| msgid "Last 30 days"
+msgid "Last 3 months"
+msgstr "Últimos 30 dias"
+
 msgid "Last 30 days"
 msgstr "Últimos 30 dias"
 
@@ -2521,6 +2608,19 @@ msgstr "Últimos 7 dias"
 
 msgid "Last played"
 msgstr "Reproduzido pela última vez"
+
+#, fuzzy
+#| msgid "Last played"
+msgid "Last year"
+msgstr "Reproduzido pela última vez"
+
+#, fuzzy
+#| msgid "{count} play"
+#| msgid_plural "{count} plays"
+msgid "Last {count} day"
+msgid_plural "Last {count} days"
+msgstr[0] "{count} reprodução"
+msgstr[1] "{count} reproduções"
 
 msgid "Last.fm"
 msgstr "Last.fm"
@@ -2579,6 +2679,11 @@ msgstr "Claro"
 
 msgid "Limit"
 msgstr "Limite"
+
+#, fuzzy
+#| msgid "Bar spacing (px)"
+msgid "Line spacing (px)"
+msgstr "Espaçamento de barras (px)"
 
 msgid "Linear"
 msgstr "Linear"
@@ -2718,6 +2823,9 @@ msgstr "Busca"
 
 msgid "Lookups"
 msgstr "Busca"
+
+msgid "Lossless"
+msgstr ""
 
 #, fuzzy
 #| msgid "Connection lost. Reconnecting..."
@@ -2916,6 +3024,21 @@ msgid "Motion"
 msgstr "Movimento"
 
 msgid "Move down"
+msgstr "Mover para baixo"
+
+#, fuzzy
+#| msgid "Removed from"
+msgid "Move to bottom"
+msgstr "Removido de"
+
+#, fuzzy
+#| msgid "Move up"
+msgid "Move to top"
+msgstr "Mover para cima"
+
+#, fuzzy
+#| msgid "Move down"
+msgid "Move to..."
 msgstr "Mover para baixo"
 
 msgid "Move up"
@@ -3388,9 +3511,6 @@ msgid "Optional. New images show up sooner with your own key."
 msgstr ""
 "Opcional. Com sua própria chave, as novas imagens aparecem mais rapidamente."
 
-msgid "Optional. Rufin has its own."
-msgstr "Opcional. O Rufin já possui uma."
-
 msgid "Options"
 msgstr "Opções"
 
@@ -3411,6 +3531,14 @@ msgstr "Original"
 
 msgid "Original: {value}"
 msgstr "Original: {value}"
+
+#, fuzzy
+#| msgid "Opacity (%)"
+msgid "Other lines opacity (%)"
+msgstr "Opacidade (%)"
+
+msgid "Other lines size (%)"
+msgstr ""
 
 msgid "Other releases"
 msgstr "Outros lançamentos"
@@ -3497,6 +3625,9 @@ msgstr "Intérprete"
 msgid "Personal API key"
 msgstr "Usar chave de API"
 
+msgid "Pick"
+msgstr ""
+
 msgid "Pink"
 msgstr "Rosa"
 
@@ -3519,7 +3650,8 @@ msgid "Play Next"
 msgstr "Reproduzir em seguida"
 
 msgid "Play Rufin's picks instead of the server's own"
-msgstr "Reproduzir as seleções do Rufin em vez das seleções do próprio servidor"
+msgstr ""
+"Reproduzir as seleções do Rufin em vez das seleções do próprio servidor"
 
 msgid "Play album"
 msgstr "Reproduzir álbum"
@@ -3641,9 +3773,6 @@ msgstr "Preferir capas de faixa distintas"
 msgid "Prefer server lyrics"
 msgstr "Preferir letras do servidor"
 
-msgid "Prefer translations"
-msgstr "Preferir traduções"
-
 msgid "Preferences"
 msgstr "Preferências"
 
@@ -3658,9 +3787,6 @@ msgstr "Preservar canais"
 
 msgid "Preserve pitch"
 msgstr "Preservar tom"
-
-msgid "Preset name"
-msgstr "Nome da predefinição"
 
 msgid "Preset text"
 msgstr "Texto da predefinição"
@@ -3716,9 +3842,6 @@ msgstr "PIN do perfil"
 msgid "Profile up to date"
 msgstr "Perfil atualizado"
 
-msgid "Pronunciation"
-msgstr "Pronúncia"
-
 msgid "Protocol"
 msgstr "Protocolo"
 
@@ -3741,6 +3864,9 @@ msgstr "Roxo"
 
 msgid "Q"
 msgstr "Q"
+
+msgid "Quality"
+msgstr ""
 
 msgid "Queue tracks to show"
 msgstr "Faixas da fila para mostrar"
@@ -3770,6 +3896,15 @@ msgstr "Sair"
 
 msgid "Radio"
 msgstr "Rádio"
+
+msgid "Raised panes in Dark"
+msgstr ""
+
+msgid "Raised panes in Light"
+msgstr ""
+
+msgid "Raised panes"
+msgstr ""
 
 msgid "Random"
 msgstr "Aleatório"
@@ -3964,6 +4099,11 @@ msgstr "Remover da pasta"
 msgid "Remove from room"
 msgstr "Removido de"
 
+#, fuzzy
+#| msgid "Remove from Playlist"
+msgid "Remove from {playlist}"
+msgstr "Remover da playlist"
+
 msgid "Remove group"
 msgstr "Remover regra"
 
@@ -4067,7 +4207,7 @@ msgstr "Restaurar padrões sem excluir predefinições salvas"
 msgid "Restore player layout"
 msgstr "Restaurar layout do player"
 
-msgid "Restore readings, karaoke and fonts; storage stays"
+msgid "Restore readings, karaoke, fonts and layout; storage stays"
 msgstr ""
 
 msgid "Restore"
@@ -4087,9 +4227,6 @@ msgstr "Ressincronizar biblioteca"
 
 msgid "Retry"
 msgstr "Tentar novamente"
-
-msgid "Reverse order"
-msgstr "Reordenar"
 
 msgid "Ribbon"
 msgstr "Fita"
@@ -4186,6 +4323,11 @@ msgstr "Salvar configurações do servidor"
 
 msgid "Save changes automatically"
 msgstr "Salvar alterações automaticamente"
+
+#, fuzzy
+#| msgid "Play filter"
+msgid "Save filter"
+msgstr "Filtro de reprodução"
 
 msgid "Save in folder"
 msgstr "Salvar na pasta"
@@ -4722,6 +4864,11 @@ msgstr "Ordenar por"
 msgid "Sort name"
 msgstr "Nome de ordenação"
 
+#, fuzzy
+#| msgid "Change sort order"
+msgid "Sort order"
+msgstr "Alterar ordem de ordenação"
+
 msgid "Sort title"
 msgstr "Título de ordenação"
 
@@ -4908,6 +5055,9 @@ msgstr "Sistema"
 msgid "Tags"
 msgstr "Tags"
 
+msgid "Tap where they go"
+msgstr ""
+
 msgid "Target loudness"
 msgstr "Loudness alvo"
 
@@ -4928,6 +5078,9 @@ msgstr "O token de API não foi aceito. Conecte-se novamente."
 
 msgid "The anchored track is gone"
 msgstr "A faixa fixada não está mais disponível"
+
+msgid "The changes to this playlist have not been saved."
+msgstr ""
 
 msgid "The closest match wins; on a tie, the higher one."
 msgstr ""
@@ -5058,9 +5211,6 @@ msgstr "Título"
 msgid "Toggle Fullscreen"
 msgstr "Alternar tela cheia"
 
-msgid "Tone and channels"
-msgstr "Tom e canais"
-
 msgid "Tools"
 msgstr "Ferramentas"
 
@@ -5137,6 +5287,11 @@ msgstr "Transcodificado"
 
 msgid "Translation language"
 msgstr "Idioma de tradução"
+
+#, fuzzy
+#| msgid "Prefer translations"
+msgid "Translations"
+msgstr "Preferir traduções"
 
 #, fuzzy
 #| msgid "Prefer translations"
@@ -5219,8 +5374,10 @@ msgstr "Com som ativado"
 msgid "Unplayed"
 msgstr "Não reproduzido"
 
-msgid "Unsaved"
-msgstr "Não salvo"
+#, fuzzy
+#| msgid "April {year}"
+msgid "Until {year}"
+msgstr "Abril de {year}"
 
 msgid "Untitled"
 msgstr "Sem título"
@@ -5460,6 +5617,11 @@ msgstr "Você precisa configurar um endereço local"
 msgid "You"
 msgstr ""
 
+#, fuzzy
+#| msgid "Your own API key"
+msgid "Your API key"
+msgstr "Sua própria chave de API"
+
 msgid "Your library is ready"
 msgstr "Sua biblioteca está pronta"
 
@@ -5476,9 +5638,6 @@ msgstr "Sua música pertence aqui"
 msgid "Your name"
 msgstr "Nome de ordenação"
 
-msgid "Your own API key"
-msgstr "Sua própria chave de API"
-
 #, fuzzy
 #| msgid "Your own API key"
 msgid "Your own relay"
@@ -5493,6 +5652,9 @@ msgstr "Seu {period} no Rufin"
 msgid "Your {period}"
 msgstr "Seu {period}"
 
+msgid "above {rating}"
+msgstr ""
+
 msgid "above"
 msgstr "acima"
 
@@ -5502,11 +5664,20 @@ msgstr "depois"
 msgid "all"
 msgstr "todos"
 
+#, fuzzy
+#| msgid "{count} folder"
+#| msgid_plural "{count} folders"
+msgid "and {count} more"
+msgstr "{count} pasta"
+
 msgid "any"
 msgstr "Qualquer"
 
 msgid "before"
 msgstr "antes"
+
+msgid "below {rating}"
+msgstr ""
 
 msgid "below"
 msgstr "abaixo"
@@ -5597,6 +5768,14 @@ msgid_plural "{count} entries"
 msgstr[0] "{count} entrada"
 msgstr[1] "{count} entradas"
 
+#, fuzzy
+#| msgid "{count} folder"
+#| msgid_plural "{count} folders"
+msgid "{count} filter"
+msgid_plural "{count} filters"
+msgstr[0] "{count} pasta"
+msgstr[1] "{count} pastas"
+
 msgid "{count} folder selected"
 msgid_plural "{count} folders selected"
 msgstr[0] "{count} pasta selecionada"
@@ -5631,6 +5810,12 @@ msgstr[1] "{count} meses atrás"
 msgid "{count} of {members} can play this"
 msgstr ""
 
+#, fuzzy
+#| msgid "{count} folder selected"
+#| msgid_plural "{count} folders selected"
+msgid "{count} of {total} selected"
+msgstr "{count} pasta selecionada"
+
 msgid "{count} play"
 msgid_plural "{count} plays"
 msgstr[0] "{count} reprodução"
@@ -5646,8 +5831,12 @@ msgid_plural "{count} results"
 msgstr[0] "{count} resultado"
 msgstr[1] "{count} resultados"
 
+#, fuzzy
+#| msgid "{count} selected"
 msgid "{count} selected"
-msgstr "{count} selecionados"
+msgid_plural "{count} selected"
+msgstr[0] "{count} selecionados"
+msgstr[1] "{count} selecionados"
 
 msgid "{count} track"
 msgid_plural "{count} tracks"
@@ -5668,6 +5857,11 @@ msgid "{field} · Different across {count} track"
 msgid_plural "{field} · Different across {count} tracks"
 msgstr[0] "{field} · Diferente em {count} faixa"
 msgstr[1] "{field} · Diferente em {count} faixas"
+
+#, fuzzy
+#| msgid "Original: {value}"
+msgid "{filter}: {value}"
+msgstr "Original: {value}"
 
 msgid "{minutes} min"
 msgstr "{minutes} min"
@@ -5701,6 +5895,14 @@ msgstr "{stage}: {completed} / {total}"
 msgid "{stage}: {completed}"
 msgstr "{stage}: {completed}"
 
+msgid "{title} and {count} more"
+msgstr ""
+
+#, fuzzy
+#| msgid "May {year}"
+msgid "{year}s"
+msgstr "Maio de {year}"
+
 #. Windows installer: FinishText.
 msgctxt "Windows installer"
 msgid ""
@@ -5725,9 +5927,9 @@ msgid ""
 msgstr ""
 "O Rufin é um player de música nativo compatível com servidores Jellyfin, "
 "Navidrome/OpenSubsonic, Plex e Emby; pastas locais; WebDAV, incluindo login "
-"direto pelo navegador do Nextcloud; e compartilhamentos Samba e NAS.\\n\\n"
-"Esta instalação instalará o Rufin no seu computador.\\n\\n"
-"Clique em Avançar para continuar."
+"direto pelo navegador do Nextcloud; e compartilhamentos Samba e NAS."
+"\\n\\nEsta instalação instalará o Rufin no seu computador.\\n\\nClique em "
+"Avançar para continuar."
 
 #. Windows installer: CleanupFailed.
 msgctxt "Windows installer"
@@ -5781,6 +5983,45 @@ msgstr "A opção de atualização automática do {app_name} é inválida."
 msgctxt "Windows installer"
 msgid "Welcome to Rufin Setup"
 msgstr "Bem-vindo à configuração do Rufin"
+
+#~ msgid "Auto"
+#~ msgstr "Auto"
+
+#~ msgid "Bands"
+#~ msgstr "Bandas"
+
+#~ msgid "Bandwidth"
+#~ msgstr "Largura de banda"
+
+#~ msgid "Copy of {name}"
+#~ msgstr "Cópia de {name}"
+
+#~ msgid "Enabled"
+#~ msgstr "Ativado"
+
+#~ msgid "Preset name"
+#~ msgstr "Nome da predefinição"
+
+#~ msgid "Tone and channels"
+#~ msgstr "Tom e canais"
+
+#~ msgid "Unsaved"
+#~ msgstr "Não salvo"
+
+#~ msgid "Optional. Rufin has its own."
+#~ msgstr "Opcional. O Rufin já possui uma."
+
+#~ msgid "Prefer translations"
+#~ msgstr "Preferir traduções"
+
+#~ msgid "Pronunciation"
+#~ msgstr "Pronúncia"
+
+#~ msgid "Edit Playlist"
+#~ msgstr "Editar playlist"
+
+#~ msgid "Reverse order"
+#~ msgstr "Reordenar"
 
 #~ msgid "Days after month ends"
 #~ msgstr "Dias após o término do mês"
@@ -5891,9 +6132,6 @@ msgstr "Bem-vindo à configuração do Rufin"
 #~ msgid "Only unplayed tracks"
 #~ msgstr "Apenas faixas não reproduzidas"
 
-#~ msgid "Play filter"
-#~ msgstr "Filtro de reprodução"
-
 #~ msgid "Play random"
 #~ msgstr "Reproduzir aleatório"
 
@@ -5915,9 +6153,6 @@ msgstr "Bem-vindo à configuração do Rufin"
 
 #~ msgid "Default right sidebar"
 #~ msgstr "Barra lateral direita padrão"
-
-#~ msgid "Discord"
-#~ msgstr "Discord"
 
 #~ msgid "Enter API credentials first"
 #~ msgstr "Insira as credenciais de API primeiro"

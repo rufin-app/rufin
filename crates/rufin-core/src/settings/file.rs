@@ -50,6 +50,7 @@ pub(super) const CHOICES: &[(&str, &str)] = &[
     ("appearance.theme", "/theme_preference"),
     ("appearance.accent", "/accent_preference"),
     ("appearance.theme_accents", "/theme_accents"),
+    ("appearance.theme_panes", "/theme_panes"),
     ("appearance.reduce_motion", "/reduce_motion"),
     (
         "appearance.show_downloaded_badges",
@@ -87,6 +88,11 @@ pub(super) const CHOICES: &[(&str, &str)] = &[
     (
         "fullscreen.pane_box_opacity",
         "/fullscreen_pane_box_opacity",
+    ),
+    ("fullscreen.auto_hide", "/fullscreen_auto_hide"),
+    (
+        "fullscreen.auto_hide_seconds",
+        "/fullscreen_auto_hide_seconds",
     ),
     ("fullscreen.lyrics", "/fullscreen_lyrics_visible"),
     (
@@ -193,6 +199,8 @@ pub(super) const CHOICES: &[(&str, &str)] = &[
     ("lyrics.karaoke_mode", "/karaoke_mode"),
     ("lyrics.show_romanization", "/show_romanization"),
     ("lyrics.show_furigana", "/show_furigana"),
+    ("lyrics.translations", "/translations"),
+    // Read once from before translations had a place to show; the next save drops it.
     ("lyrics.prefer_translations", "/prefer_translations"),
     (
         "lyrics.preferred_translation_language",
@@ -209,6 +217,10 @@ pub(super) const CHOICES: &[(&str, &str)] = &[
         "lyrics.fullscreen_font_size",
         "/fullscreen_lyrics_font_size",
     ),
+    ("lyrics.alignment", "/lyrics_alignment"),
+    ("lyrics.inactive_opacity", "/inactive_lyrics_opacity"),
+    ("lyrics.inactive_scale", "/inactive_lyrics_scale"),
+    ("lyrics.line_spacing", "/lyrics_line_spacing"),
     ("metadata.external_lookups", "/external_metadata_enabled"),
     ("metadata.cover_providers", "/cover_providers"),
     ("metadata.artist_image_providers", "/artist_image_providers"),

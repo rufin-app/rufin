@@ -210,7 +210,7 @@ fn build_lyrics_settings(
         storage: adw::ActionRow,
         embed: gtk::ToggleButton,
         sidecar: gtk::ToggleButton,
-        translations: adw::SwitchRow,
+        translations: adw::ComboRow,
         language_row: adw::ComboRow,
         furigana: adw::SwitchRow,
         romanization: adw::SwitchRow,
@@ -223,6 +223,12 @@ fn build_lyrics_settings(
         size_adjustment: gtk::Adjustment,
         lyrics_reset_group: adw::PreferencesGroup,
         lyrics_reset: gtk::Button,
+        align_start: gtk::ToggleButton,
+        align_center: gtk::ToggleButton,
+        align_end: gtk::ToggleButton,
+        inactive_opacity: gtk::Scale,
+        inactive_scale: gtk::Scale,
+        line_spacing: gtk::Scale,
     });
 
     automatic_toggle.set_active(settings.save_lyrics_automatically);
@@ -308,15 +314,119 @@ fn build_lyrics_settings(
             settings.preferred_translation_language = language.id.clone()
         });
     });
+    use rufin_core::lyrics::{LyricsAlignment, LyricsTranslations};
+    const TRANSLATIONS: [(LyricsTranslations, &str); 3] = [
+        (LyricsTranslations::Off, msgid("Off")),
+        (LyricsTranslations::Instead, msgid("In place of the lyrics")),
+        (LyricsTranslations::Below, msgid("Below each line")),
+    ];
+    let translation_titles = TRANSLATIONS.map(|(_, title)| tr(title));
+    translations.set_model(Some(&gtk::StringList::new(
+        &translation_titles.each_ref().map(String::as_str),
+    )));
     let translations_shell = Rc::clone(shell);
     let translations_language_row = language_row.clone();
-    translations.connect_active_notify(move |row| {
+    let translations_syncing = Rc::clone(&syncing);
+    translations.connect_selected_notify(move |row| {
+        if translations_syncing.get() {
+            return;
+        }
+        let Some((choice, _)) = TRANSLATIONS.get(row.selected() as usize).copied() else {
+            return;
+        };
         if translations_shell.set_lyrics_setting("lyrics translation setting", false, |settings| {
-            settings.prefer_translations = row.is_active()
+            settings.translations = choice
         }) {
-            translations_language_row.set_sensitive(row.is_active());
+            translations_language_row.set_sensitive(choice.wanted());
         }
     });
+
+    let alignments = [
+        (align_start.clone(), LyricsAlignment::Start),
+        (align_center.clone(), LyricsAlignment::Center),
+        (align_end.clone(), LyricsAlignment::End),
+    ];
+    for (button, alignment) in &alignments {
+        let alignment_shell = Rc::clone(shell);
+        let alignment = *alignment;
+        let alignment_syncing = Rc::clone(&syncing);
+        let alignment_appearance = Rc::clone(&appearance_changed);
+        button.connect_toggled(move |button| {
+            if alignment_syncing.get() || !button.is_active() {
+                return;
+            }
+            // The rows take the new side, and the other lines shrink towards it.
+            if alignment_shell.set_lyrics_setting("lyrics alignment", true, |settings| {
+                settings.lyrics_alignment = alignment
+            }) {
+                alignment_appearance();
+            }
+        });
+    }
+    // The sliders show percentages and pixels; the settings keep shares and pixels, over the
+    // ranges core allows.
+    let sizes = rufin_core::lyrics::LYRICS_FONT_SIZES;
+    size_adjustment.set_lower(f64::from(*sizes.start()));
+    size_adjustment.set_upper(f64::from(*sizes.end()));
+    let scales = rufin_core::lyrics::INACTIVE_LYRICS_SCALES;
+    let spacings = rufin_core::lyrics::LYRICS_LINE_SPACINGS;
+    for (scale, lower, upper) in [
+        (
+            &inactive_scale,
+            scales.start() * 100.0,
+            scales.end() * 100.0,
+        ),
+        (
+            &line_spacing,
+            f64::from(*spacings.start()),
+            f64::from(*spacings.end()),
+        ),
+    ] {
+        scale.set_range(lower, upper);
+        for mark in [lower, (lower + upper) / 2.0, upper] {
+            scale.add_mark(mark, gtk::PositionType::Bottom, Some(&format!("{mark:.0}")));
+        }
+    }
+    let defaults = rufin_core::lyrics::UserPreferences::default();
+    let display_scales: [(
+        &gtk::Scale,
+        f64,
+        fn(&mut rufin_core::lyrics::UserPreferences, f64),
+    ); 3] = [
+        (
+            &inactive_opacity,
+            defaults.inactive_lyrics_opacity * 100.0,
+            |settings, value| settings.inactive_lyrics_opacity = value / 100.0,
+        ),
+        (
+            &inactive_scale,
+            defaults.inactive_lyrics_scale * 100.0,
+            |settings, value| settings.inactive_lyrics_scale = value / 100.0,
+        ),
+        (
+            &line_spacing,
+            f64::from(defaults.lyrics_line_spacing),
+            |settings, value| settings.lyrics_line_spacing = value as u16,
+        ),
+    ];
+    for (scale, default, apply) in display_scales {
+        crate::widgets::scale::install_sliding_value_bubble(scale, |value| format!("{value:.0}"));
+        crate::widgets::scale::install_value_reset(scale, &scale.adjustment(), default);
+        let scale_shell = Rc::clone(shell);
+        let scale_appearance = Rc::clone(&appearance_changed);
+        let scale_syncing = Rc::clone(&syncing);
+        scale.connect_value_changed(move |scale| {
+            if scale_syncing.get() {
+                return;
+            }
+            let value = scale.value().round();
+            if scale_shell.set_lyrics_setting("lyrics display setting", false, |settings| {
+                apply(settings, value)
+            }) {
+                scale_appearance();
+            }
+        });
+    }
 
     let furigana_shell = Rc::clone(shell);
     furigana.connect_active_notify(move |row| {
@@ -443,6 +553,12 @@ fn build_lyrics_settings(
         karaoke.downgrade(),
         font.downgrade(),
         lyrics_reset_group.downgrade(),
+        alignments.map(|(button, alignment)| (button.downgrade(), alignment)),
+        [
+            inactive_opacity.downgrade(),
+            inactive_scale.downgrade(),
+            line_spacing.downgrade(),
+        ],
     );
     let persistence = window_shell.settings.persistence.clone();
     window_shell
@@ -470,12 +586,31 @@ fn build_lyrics_settings(
             };
             let preferences = &settings.lyrics.preferences;
             syncing.set(true);
-            translations.set_active(preferences.prefer_translations);
+            translations.set_selected(
+                TRANSLATIONS
+                    .iter()
+                    .position(|(choice, _)| *choice == preferences.translations)
+                    .unwrap_or_default() as u32,
+            );
+            for (button, alignment) in &rows.7 {
+                if let Some(button) = button.upgrade() {
+                    button.set_active(*alignment == preferences.lyrics_alignment);
+                }
+            }
+            for (scale, value) in rows.8.iter().zip([
+                preferences.inactive_lyrics_opacity * 100.0,
+                preferences.inactive_lyrics_scale * 100.0,
+                f64::from(preferences.lyrics_line_spacing),
+            ]) {
+                if let Some(scale) = scale.upgrade() {
+                    scale.set_value(value);
+                }
+            }
             language_row.set_selected(language_option_index(
                 translation_languages.as_ref(),
                 &preferences.preferred_translation_language,
             ));
-            language_row.set_sensitive(preferences.prefer_translations);
+            language_row.set_sensitive(preferences.translations.wanted());
             furigana.set_active(preferences.show_furigana);
             romanization.set_active(preferences.show_romanization);
             karaoke.set_active(preferences.karaoke_mode);

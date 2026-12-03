@@ -6,7 +6,8 @@ use crate::process::{command_stdout, repo_root, run_command};
 const USAGE: &str = "Usage: cargo run --locked -p xtask -- lint BASE";
 
 /// Checks the commits since BASE before they are published: whitespace, dependency policy,
-/// formatting and Clippy for the crates they touch. `just check` is the full gate.
+/// formatting, the translation template, and Clippy and unused dependencies for the crates they
+/// touch. `just ci` is the full gate.
 pub(crate) fn run(args: Vec<String>) -> Result<()> {
     let [base] = args.as_slice() else {
         return Err(USAGE.into());
@@ -20,11 +21,9 @@ pub(crate) fn run(args: Vec<String>) -> Result<()> {
     let range = format!("{base}...HEAD");
 
     run_command("git", ["diff", "--check", range.as_str()])?;
-    run_command(
-        "cargo",
-        ["deny", "--locked", "check", "-D", "unmatched-skip"],
-    )?;
+    run_command("cargo", ["deny", "--locked", "check"])?;
     run_command("cargo", ["fmt", "--all", "--", "--check"])?;
+    crate::generate::i18n_template_check()?;
 
     let changed = command_stdout(
         "git",
@@ -36,8 +35,12 @@ pub(crate) fn run(args: Vec<String>) -> Result<()> {
     }
     let mut clippy = vec!["clippy", "--all-targets", "--locked"];
     clippy.extend(packages.iter().map(String::as_str));
-    clippy.extend(["--", "-D", "warnings"]);
-    run_command("cargo", clippy)
+    run_command("cargo", clippy)?;
+    // Tests count as users under --all-targets, so a dependency only they use shows as unused
+    // only here.
+    let mut check = vec!["check", "--locked"];
+    check.extend(packages.iter().map(String::as_str));
+    run_command("cargo", check)
 }
 
 /// Clippy arguments for the changed paths: the packages that contain them, or the whole

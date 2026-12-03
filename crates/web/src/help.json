@@ -23,7 +23,7 @@
     "POST /api/pins": "Set a pin with {pin,pinned}. Pin is Album {source_id,album_id}, Artist {source_id,artist_id,album_artist}, Genre {source_id,genre_id}, Playlist {source_id,playlist_id}, SmartPlaylist {playlist_id}, PlaylistFolder {folder_id,smart} or Station {source_id,station_id,channel}, wrapped in its type name; channel names one channel of a station with channels, which is pinned by itself, and is left out for the station. Library rows, added stations and their channels carry their pin as pin. IDs are object_id values, not numeric database keys; omit source_id for a local playlist and for a station Rufin keeps.",
     "PATCH /api/pins": "Reorder with {moved,target}, each a pin identity. Uses the desktop drag order: before when moving upward, after when moving downward.",
     "List order": "Without sort or descending, a list or track page reads in the order saved for that list, the one the app opens it in. Responses name the order they read in as sort and descending. The sort choices are the orders the app offers for each list; position (a playlist list's order of creation, or a playlist's entry order) and definition (a smart playlist's saved order) are accepted API names the app does not offer.",
-    "Pages": "List responses carry page, the token of the page they read: {route, source, folder, options}. GET /api/page?page=TOKEN reads it again with offset, limit (up to 128), total, q, sort and descending; an opened smart playlist's token keeps the time it opened at. POST /api/queue with {page, mode} plays the page whole in its order and filter; with index and the row's anchor_uri, or anchor_entry on a playlist page, it plays the page from that row. With ranges, a list of {start, end} row ranges, POST /api/queue plays or queues those rows, POST /api/playlists and /api/playlists/entries add them, DELETE /api/playlists/entries removes them, POST /api/favorite sets their tracks' favorite, and GET /api/favorite?page=...&ranges=... reads whether all of them are favorites. Card rows (albums, artists, genres, playlists, smart playlists, playlist folders) carry the token of the page they open as page in HTML responses.",
+    "Pages": "List responses carry page, the token of the page they read: {route, source, folder, options}. GET /api/page?page=TOKEN reads it again with offset, limit (up to 128), total, q, sort and descending; an opened smart playlist's token keeps the time it opened at. POST /api/queue with {page, mode} plays the page whole in its order and filter; with index and the row's anchor_uri, or anchor_entry on a playlist page, it plays the page from that row. With ranges, a list of {start, end} row ranges, POST /api/queue plays or queues those rows, POST /api/playlists and /api/playlists/entries add them, DELETE /api/playlists/entries removes them, PATCH /api/playlists/entries moves them together to: {before: entry}, {after: entry}, start, end, up or down, POST /api/favorite sets their tracks' favorite, and GET /api/favorite?page=...&ranges=... reads whether all of them are favorites. Card rows (albums, artists, genres, playlists, smart playlists, playlist folders) carry the token of the page they open as page in HTML responses.",
     "Row fields": "Library rows (albums, artists, playlists, smart_playlists, Home items, tracks and entries) carry kind (track, album, artist, genre, mood, playlist, smart-playlist or playlist-folder) and fields [{field,text}]: what the app shows for the row in its list, the labels under a card's title or a track list's columns, in the list's saved order. Track pages also carry columns, that list's fields. field is a name such as RowIndex, Image, Title, TitleMerged (title with artist), Artist, AlbumArtist, Album, Year, SongCount, Duration, Favorite or Tools (the row's actions).",
     "Queue drop position": "POST /api/queue and its collection routes accept mode insert with before or after (zero-based queue position). Omit both to insert at the end. Uses the desktop drop operation without starting playback. POST /api/queue/reorder also accepts before or after.",
     "GET /api/playback/events": "Follow playback changes",
@@ -94,8 +94,8 @@
     "POST /api/stream/quality": "Set the quality streams are asked for with {edit}; the edits are those of POST /api/downloads/quality. A server encodes a track only when its own audio does not fit: a lossy format when the track's bitrate is above the chosen one, FLAC when the track is lossless in another format, and either when it has more channels than the quality keeps. Returns stream_quality {value,bitrate,channels}. GET /api/preferences returns the same view as stream_quality.",
     "POST /api/downloads/clear-artwork-cache": "Clear the artwork cache across sources. Keeps artwork for completed and active music downloads, authored playlist artwork and source files. Takes no body and returns after clearing.",
     "POST /api/downloads/clear-lyrics-cache": "Clear cached lyrics across sources. Keeps lyrics for completed and active music downloads, edited lyrics and source files. Takes no body and returns after clearing.",
-    "GET /api/preferences": "Read the preferences the browser shows as {values:{JSON pointer:value},routes:[{item,title,subtitle,icon,visible}],home_blocks:[{block,title,visible,can_toggle,has_options,items,rows}],quick_mix:{choices,playlists},lists:[{title,group:library|pages|player,subtitle}],providers:{pointer:[{key,title,subtitle}]},themes:[{preference,id,name,preview|light+dark,accents:[{name,title,color}],accent}],theme_preview:[{x,y,width,height,radius,color,alpha,icon}],theme_errors}. Themes list System, the built-in themes and the custom themes folder; preview holds a tile's colors by name, and theme_preview the shapes every tile draws in them, back to front, in pixels of a 96 pixel high tile (an icon names the icon to draw in its box). quick_mix's choices are its entries in their Home order, of which Home shows the first six that match something, then the templates no entry was copied from; playlists are the smart playlists, each {title,icon,added} with entry (its place), template (its untranslated name) or playlist (its ID). Pointers name fields of the stored settings, such as /playback/transition_mode or /private_mode. providers lists every cover, artist image and lyrics provider for /cover_providers, /artist_image_providers and /external_lyrics_providers, whose stored lists hold the enabled ones in the order they are asked.",
-    "POST /api/preferences": "Change a preference with {operation:set,path:JSON pointer from GET /api/preferences,value}, a sidebar entry with {operation:route,item,visible?,delta?,target?,after?} a Home block with {operation:home_block,block,visible?,delta?,target?,after?,items?,rows?}, where items is how many it lists (1-24) and rows how many each column stacks (1-3, 0 for automatic), a Quick mix choice with {operation:quick_mix,entry?,template?,playlist?,target?,after?}, where entry alone removes that entry, entry with target drops it before or after the entry target, and template or playlist appends a copy of its rules, or a theme with {operation:theme,theme:preference,accent?}, where accent picks one of a named theme's own accents. Delta moves the entry; target with after drops it before or after another. Returns what GET returns.",
+    "GET /api/preferences": "Read the preferences the browser shows as {values:{JSON pointer:value},routes:[{item,title,subtitle,icon,visible}],home_blocks:[{block,title,visible,can_toggle,has_options,items,rows}],quick_mix:{choices,playlists},lists:[{title,group:library|pages|player,subtitle}],providers:{pointer:[{key,title,subtitle}]},themes:[{preference,id,name,preview|light+dark,accents:[{name,title,color}],accent,panes:[{theme,title,style}]}],pane_styles:[{style,title}],theme_preview:[{x,y,width,height,radius,color,alpha,icon}],theme_errors}. Themes list System, the built-in themes and the custom themes folder; preview holds a tile's colors by name, and theme_preview the shapes every tile draws in them, back to front, in pixels of a 96 pixel high tile (an icon names the icon to draw in its box). quick_mix's choices are its entries in their Home order, of which Home shows the first six that match something, then the templates no entry was copied from; playlists are the smart playlists, each {title,icon,added} with entry (its place), template (its untranslated name) or playlist (its ID). Pointers name fields of the stored settings, such as /playback/transition_mode or /private_mode. providers lists every cover, artist image and lyrics provider for /cover_providers, /artist_image_providers and /external_lyrics_providers, whose stored lists hold the enabled ones in the order they are asked.",
+    "POST /api/preferences": "Change a preference with {operation:set,path:JSON pointer from GET /api/preferences,value}, a sidebar entry with {operation:route,item,visible?,delta?,target?,after?} a Home block with {operation:home_block,block,visible?,delta?,target?,after?,items?,rows?}, where items is how many it lists (1-24) and rows how many each column stacks (1-3, 0 for automatic), a Quick mix choice with {operation:quick_mix,entry?,template?,playlist?,target?,after?}, where entry alone removes that entry, entry with target drops it before or after the entry target, and template or playlist appends a copy of its rules, or a theme with {operation:theme,theme:preference,accent?}, where accent picks one of a named theme's own accents. A theme's pane style is {operation:theme_panes,theme:theme ID,style:all|content_only|flat}, which leaves the theme as chosen. Delta moves the entry; target with after drops it before or after another. Returns what GET returns.",
     "GET /api/scrobbling": "Read the scrobbling accounts as {lastfm:{enabled,now_playing,connected,username,api_key,api_secret},listenbrainz:{enabled,now_playing,connected,username,user_token},librefm:{enabled,now_playing,connected,username},servers:[{id,name,protocol:listenbrainz|audioscrobbler,url,enabled,now_playing,connected,username}]}.",
     "POST /api/scrobbling": "Change scrobbling with {operation:switch,account:lastfm|librefm|listenbrainz|server id,switch:enabled|now_playing,value}, {operation:credential,api_key?,api_secret?} for Last.fm, {operation:connect_listenbrainz,user_token}, {operation:add_server,name,protocol,url,username?,secret}, {operation:sign_in_server,id,username?,secret} or {operation:remove_server,id}. secret is a ListenBrainz server's user token, or an Audioscrobbler server's password, which is sent once for a session and not kept. Returns what GET returns.",
     "POST /api/scrobbling/connect": "Sign in through the service's page with {service:lastfm,api_key,api_secret} (empty for Rufin's own Last.fm key) or {service:librefm}. Streams events {open:url}, the page to open in a browser, then {connected:username} or {error}.",
@@ -133,13 +133,15 @@
     "POST /api/sources/plex/profiles": "List Plex profiles. Send {login} from a completed login. Returns {login,profiles}.",
     "POST /api/sources/plex/servers": "List Plex servers. Send {login,profile,pin:null,lan:[]}. Returns {login,servers} to use when adding the source.",
     "POST /api/sources/smb/shares": "List network shares. Send {settings: file_settings, credentials: {secret,headers}}.",
-    "DELETE /api/sources?id=...": "Forget a source",
+    "DELETE /api/sources": "Forget the source {id}.",
     "GET /api/tracks?source=...&offset=0&limit=100&q=...": "Browse tracks from a source, up to 256 at a time. You can also set folder, sort, descending and favorites.",
     "GET /api/albums?source=...&offset=0&limit=100": "Browse albums, up to 128 at a time. You can also set folder, q, sort, descending and favorites.",
     "GET /api/albums/tracks?id=...&offset=0&limit=100": "Browse tracks in an album, up to 128 at a time. You can also set q, sort, descending and favorites. The album lists whole (see music_folders). The response includes album_tracks and disc_sections: pairs of zero-based track position and disc number in the filtered result. Sections are empty for a single known disc or a sort other than track_number; disc number 0 means unknown.",
     "GET /api/folders?source=...": "Browse folders saved in Rufin, up to 128 at a time. Set parent to open a folder, or folder to choose where browsing starts. Use the folder IDs returned by this API.",
     "GET /api/folders/live?source=...": "Browse source folders. File sources use their saved directory inventory; other sources browse the server directly. You can set parent and folder. Returned track_ids match object_id in track results.",
-    "GET /api/playlists?offset=0&limit=100": "Browse playlists that are not tied to a source, with playlist folders as rows of kind playlist-folder; a folder's playlists list under it with playlist_folder=ID. Set source to include its playlists too. Up to 128 at a time; you can also set q, sort and descending.",
+    "GET /api/playlists?offset=0&limit=100": "Browse playlists that are not tied to a source, with playlist folders as rows of kind playlist-folder; a folder's playlists list under it with playlist_folder=ID. Without source, the selected source's playlists list too (see music_folders). Up to 128 at a time; you can also set q, sort and descending.",
+    "POST /api/playlist-folders": "Create a playlist folder {name} holding members, a list of {Playlist:{key}} or {SmartPlaylist:{key}}. Returns {key}. PATCH renames it with {key,name}; DELETE deletes it with {key}.",
+    "POST /api/playlist-folders/members": "Put {members} in the playlist folder {folder}; DELETE takes them out of it, or with folder null out of every folder.",
     "GET /api/playlists/destinations?source=...&q=...&offset=0&limit=100": "The playlists tracks can be added to, Rufin's own and the source's, whose names hold q (any case), in the playlist list's order: limit of them from offset (default 100 from 0) and how many there are, as {count,playlists:[{id,name}]}.",
     "POST /api/playlists": {
       "name": "Evening",
@@ -154,9 +156,11 @@
       "name": "New name",
       "public": false
     },
-    "Playlist updates": "name and public are optional; omitted fields are unchanged. public applies to supported server playlists.",
-    "DELETE /api/playlists?id=...": "Delete a playlist through its owner. Rufin-owned linked playlists are removed from Rufin and their files remain on disk.",
+    "Playlist updates": "name, public and picture are optional; omitted fields are unchanged. public applies to supported server playlists. picture sets the picture chosen for it with {operation:\"upload\", data}, a base64 image, or takes it away with {operation:\"remove\"}.",
+    "DELETE /api/playlists": "Delete the playlist {id} through its owner. Rufin-owned linked playlists are removed from Rufin and their files remain on disk.",
     "GET /api/playlists/public?id=...": "Read playlist visibility. public is a boolean, or null when unavailable.",
+    "GET /api/playlists/picture?id=...": "The pictures Edit shows for a playlist: {chosen, automatic, writable}, the one chosen for it and the one it has without, each {picture} or null, and whether its picture can change.",
+    "POST /api/playlists/picture?id=...": "Make a picture anew from the playlist's tracks, as Regenerate does. Answers the image, which PATCH /api/playlists sets as an upload, or 204 when there is nothing to make it from.",
     "GET /api/playlists/file?id=...": "Read the linked file, path display, saved error, refresh, save, and path options.",
     "GET /api/playlists/source-settings?source=...": "Read the source default for automatic playlist saving.",
     "PATCH /api/playlists/source-settings": "Set {source,auto_save}; linked playlists without an override inherit this setting.",
@@ -175,13 +179,41 @@
     },
     "PATCH /api/playlists/entries": {
       "id": 1,
-      "entry": 2,
-      "position": 0
+      "entries": [
+        2
+      ],
+      "to": {
+        "before": 5
+      }
     },
-    "DELETE /api/playlists/entries": {
+    "POST /api/playlists/draft": {
+      "id": 1
+    },
+    "PATCH /api/playlists/draft": {
       "id": 1,
       "entries": [
         2
+      ],
+      "to": "start",
+      "remove": false
+    },
+    "PUT /api/playlists/draft": {
+      "id": 1
+    },
+    "DELETE /api/playlists/draft": {
+      "id": 1
+    },
+    "GET /api/playlists/draft?id=...": "Whether the playlist's open draft moved or removed anything: {changed}. A draft is an editor's: POST opens it, and while it is open the playlist's pages list its order; PATCH moves entries in it (to, as PATCH /api/playlists/entries) or with remove takes them out; PUT saves it on the playlist's owner, removals first, and closes it; DELETE lets it go.",
+    "DELETE /api/playlists/entries": "Remove entries: {id, entries} or {id, page, ranges}. Returns {changed, removed, text}: removed is the runs that left, text the count of tracks; POST /api/playlists/entries/restore with {id, removed} puts them back where they were (Undo).",
+    "POST /api/playlists/entries/restore": {
+      "id": 1,
+      "removed": [
+        {
+          "after": 2,
+          "tracks": [
+            3
+          ]
+        }
       ]
     },
     "GET /api/queue": "Tracks around the current queue position and the total count. Set limit to choose how many nearby tracks to return (up to 100).",
@@ -210,6 +242,7 @@
     },
     "POST /api/queue/clear": "Clear the queue, including from a browser form.",
     "DELETE /api/queue": "Clear the queue using the app's setting for keeping the current song.",
+    "DELETE /api/search/recent": "Forget the recent search result {kind,uri}, or with {} all of them.",
     "POST /api/favorite": "Set favorite with {kind: track, album or artist, uri, favorite: true or false}. Returns the effective favorite state.",
     "POST /api/rating": "Set a rating with {kind: track, album or artist, uri, rating: 1 to 10 in half stars, or null for none}.",
     "POST /api/queue/radio": "Play radio with {kind: track, uri} or {kind: album, artist, album_artist, genre or playlist, id}. Library rows offer theirs in menu.radio in HTML responses.",
@@ -219,7 +252,7 @@
     "PATCH /api/stations": "Change a station with {key, name, homepage, stream_url, channel, picture}. channel names the channel that becomes its own, the one that plays when the station is played without a channel, for a station with channels, else null. Only a station added by its address changes its stream_url. picture sets the picture chosen for it with {operation:\"upload\", data}, a base64 image, or takes it away with {operation:\"remove\"}; left out, it stays.",
     "GET /api/stations/picture?key=...": "The pictures Edit shows for a station: {chosen, automatic}, the one chosen for it and the one it has without, each {picture} or null.",
     "POST /api/stations/order": "Order the page's stations with {keys}, their keys in the new order.",
-    "DELETE /api/stations?key=...": "Remove a station, and its pin.",
+    "DELETE /api/stations": "Remove the station {key}, and its pin.",
     "POST /api/stations/probe": "Read what the stream at {address} says of itself, following .pls and .m3u playlists: {stream_url, name, genre, format, host}.",
     "GET /api/stations/search?q=...": "Find stations by name on radio-browser.info: {stations:[{name, stream_url, homepage, detail, logo, added, picture}]}. Fails in private mode.",
     "POST /api/queue/station": "Play a station alone in the queue with {key} for an added one or {listed} for one of Rufin's list, and channel to name one of its channels.",
@@ -227,7 +260,7 @@
       "position": 0
     },
     "POST /api/queue/item": "Remove a queue row with {position}, including from a browser form.",
-    "DELETE /api/queue/item?position=...": "Remove a track from the queue",
+    "DELETE /api/queue/item": "Remove the queue row {position}.",
     "GET /api/lyrics": "Lyrics for the current track, with line and word timings when available.",
     "POST /api/lyrics": "Load lyrics for the current track using your lyrics settings.",
     "GET /api/lyrics/events": "Follow lyrics updates. The media_uri and run match the current playback media.",
@@ -244,18 +277,26 @@
     "GET /api/events": "Follow playback, source progress, catalog changes and lyrics together on one connection. The first update names the stream as stream. Pass page=TOKEN to follow that page; a library read sent with the header X-Rufin-Events: STREAM becomes the page the stream follows. A catalog change then carries page_refresh (reread: read the page again where it is; reopen: open it again) when it changes what the page shows, and states [{uri,favorite,rating,rating_text}] for tracks, albums and artists whose favorite or rating changed, which rows that show them can patch in.",
     "GET /api/artists?source=...": "Browse artists. Use offset, limit (up to 128), q, sort, descending, favorites and album_artists.",
     "GET /api/artists/tracks?id=...": "Browse an artist’s tracks, up to 256 at a time. Use q, sort, descending and album_artists.",
-    "Artist pages": "The page an artist row, link or Go to opens (route ArtistDetail or AlbumArtistDetail) lists the artist’s albums by release group. Read with GET /api/page, it carries albums, the window of them; release_sections, [{index, title, total}] for each group that has albums, in order, with the zero-based position its first album has in the filtered result; favorite_tracks, the artist’s first favorite tracks; and favorites_page, the token of the page that lists them all. q searches the albums and the favorite tracks, and sort orders the albums. The route ArtistDiscography or AlbumArtistDiscography lists the same albums and release_sections without the favorite tracks, ArtistTracks or AlbumArtistTracks the artist’s tracks and ArtistFavoriteTracks or AlbumArtistFavoriteTracks the favorite ones; each takes the artist’s uri.",
+    "Artist pages": "The page an artist row, link or Go to opens (route ArtistDetail or AlbumArtistDetail) lists the artist’s albums by release group. Read with GET /api/artists/albums or GET /api/page, it carries albums, the window of them; release_sections, [{index, title, total}] for each group that has albums, in order, with the zero-based position its first album has in the filtered result; favorite_tracks, the artist’s first favorite tracks; and favorites_page, the token of the page that lists them all. q searches the albums and the favorite tracks, and sort orders the albums. The route ArtistDiscography or AlbumArtistDiscography lists the same albums and release_sections without the favorite tracks, ArtistTracks or AlbumArtistTracks the artist’s tracks and ArtistFavoriteTracks or AlbumArtistFavoriteTracks the favorite ones; each takes the artist’s uri.",
+    "GET /api/artists/albums?id=...": "The artist's page (see Artist pages), up to 128 albums at a time. Use album_artists, q, sort and descending.",
+    "GET /api/genres?source=...": "Browse genres, up to 128 at a time. Use q, sort, descending and favorites.",
+    "GET /api/moods?source=...": "Browse moods, up to 128 at a time. Use q, sort, descending and favorites.",
+    "GET /api/moods/tracks?id=...": "Browse tracks with a mood. Use q, sort, descending, offset and limit, and source and folder as music_folders describes.",
+    "GET /api/history?offset=0&limit=100": "Browse the play history, newest first, up to 256 at a time. Use q, sort and descending.",
     "GET /api/genres/tracks?id=...": "Browse tracks in a genre. Use q, sort, descending, offset and limit, and source and folder as music_folders describes.",
     "POST /api/queue/genre": {
       "id": 1,
       "mode": "replace | next | append"
     },
-    "GET /api/smart-playlists?source=...": "Browse saved smart playlists and their folders (rows of kind playlist-folder; open one with playlist_folder=ID), up to 64 at a time. Source is optional; use q, sort and descending.",
+    "GET /api/smart-playlists?source=...": "Browse saved smart playlists and their folders (rows of kind playlist-folder; open one with playlist_folder=ID), up to 64 at a time. Use q, sort and descending.",
     "GET /api/smart-playlists/tracks?id=...": "Browse tracks selected by the saved playlist rules and limit. Use source, q, offset, limit (up to 256), sort and descending. Sort accepts track_sort choices or definition for the saved playlist order. An opened smart playlist keeps the members it opened with: pass opened (Unix seconds of the first read) on every later read of the page, so plays, ratings and syncs add or reorder its members only when it is opened again; a track deleted or gone from the library leaves on the next read.",
     "GET /api/smart-playlists/editor?key=": "The smart playlist editor's choices, translated: fields [{field,title,section,placeholder,scale,suggests,reads_plays,rule,operators:[{operator,title,kind,min,max,default}]}] in menu order, sorts [{sort,title,reads_plays}], periods, matches, sources and templates [{name,definition}], with the name and definition of the smart playlist key names, or a new one's. kind is None, Text, Number, NumberRange, Days, Date, DateRange, Bool or Playlist; scale is how many stored units one shown unit is (ratings are stored in half stars).",
     "GET /api/smart-playlists/values?field=&q=&source=&folder=&from=": "The values of a rule field whose names hold q, first 200, as {values:[{value,name,tracks}]}, read in the library source and folder name; from is the smart playlist's own source. A Playlist value is the playlist's object_id.",
+    "GET /api/smart-playlists/picture?key=...": "The pictures Edit shows for a smart playlist: {chosen, automatic, writable}, as GET /api/playlists/picture answers.",
+    "POST /api/smart-playlists/picture?key=...": "Make a picture anew from the smart playlist's tracks, as Regenerate does. Answers the image, which POST /api/smart-playlists saves as an upload, or 204 when there is nothing to make it from.",
+    "DELETE /api/smart-playlists": "Delete the smart playlist {id}.",
     "POST /api/smart-playlists/count": "How many tracks {definition,source,folder} matches now, as {count,text}.",
-    "POST /api/smart-playlists": "Create a smart playlist with {name,definition,folder}, folder being an optional smart playlist folder ID, or save one with {key,name,definition}. Returns {id}. definition is the saved form: {source_id,matching:All|Any,conditions:[{Rule:{field,operator,value}}|{Group:{matching,rules}}],sort_field,descending,activity_period,limit}; value is {Text}, {Number}, {NumberRange:{min,max}}, {Bool}, {Date}, {DateRange:{start,end}} or {Playlist}, or null.",
+    "POST /api/smart-playlists": "Create a smart playlist with {name,definition,folder}, folder being an optional smart playlist folder ID, or save one with {key,name,definition,picture}. picture is optional, as PATCH /api/playlists takes it: {operation:\"upload\", data}, a base64 image, or {operation:\"remove\"}. Returns {id}. definition is the saved form: {source_id,matching:All|Any,conditions:[{Rule:{field,operator,value}}|{Group:{matching,rules}}],sort_field,descending,activity_period,limit}; value is {Text}, {Number}, {NumberRange:{min,max}}, {Bool}, {Date}, {DateRange:{start,end}} or {Playlist}, or null.",
     "POST /api/queue/artist": {
       "id": 1,
       "mode": "replace"
@@ -285,7 +326,8 @@
     "POST /api/equalizer": "Shared EQ operations: preview {output,edit}, commit {output}, select {output,preset:null or ID}, save {output,name:null or text}, duplicate {output,name}, rename {id,name}, delete {id}, import {output,text,format:Json|Apo}, export {output,format}, assign {output,assigned}, apply {output}. Edits use enum objects such as {BandGain:{index:0,value:6}} and {Enabled:{value:true}}. Preview does not write settings; commit persists the final editor. Cast previews await apply except discrete bypass/format changes.",
     "GET /api/equalizer/presets": "Built-in and named custom preset identities and names. Custom is the retained draft, selected with preset:null.",
     "GET /api/equalizer/events": "Equalizer server-sent events. Optional output, meter=true and spectrum=true. Measurement stops when the connection closes.",
-    "GET /api/equalizer/response": "Calculated response from the shared filter model, with frequency and dB arrays. Uses actual stream sample rate or 48 kHz for preview."
+    "GET /api/equalizer/response": "Calculated response from the shared filter model, with frequency and dB arrays. Uses actual stream sample rate or 48 kHz for preview.",
+    "GET /api/playback/outputs": "This host's audio devices as {devices:[{id,name}], selected:null or a device id, casting:null or the receiver's name}. Choose one with the /playback/audio_output preference (null is the system default)."
   },
   "commands": "Playback and queue commands return 202 when received. Check playback status or follow playback updates to see the result or any error. Source and playlist changes return when finished. Use IDs exactly as returned, including negative numbers. Positions and offsets start at zero. Each copy of a track in a playlist or queue has its own ID.",
   "login": "Keep the login connection open until sign-in finishes. Closing it cancels sign-in. Updates use event: login with JSON {event,data}, or {error}. Plex also accepts {method: password, data: {username,password,verification_code:null}}; Emby accepts {method: password, data: {username,password}}. Use the returned login details unchanged when adding the source.",
@@ -452,12 +494,12 @@
   "browser": "GET / serves full HTML pages for login, browsing and playback without JavaScript. A browser that is not signed in gets a six-digit Quick Connect code, valid for ten minutes and kept in a rufin-quick-connect cookie; GET /session/quick-connect returns {code,seconds} while it waits and {csrf} with the session cookie once a signed-in device approves the code. POST /session accepts a token form field and sets a persistent HttpOnly, SameSite=Lax session cookie. Reconnecting renews the same browser session so open tabs remain valid. Sessions are kept on the device and survive browser and controller restarts while the API token is unchanged; GET /api/controller/sessions lists them. Signing out or removing a session ends it; changing the API token ends them all. Accept: application/json returns the browser CSRF token. Cookie-authenticated API writes require X-Rufin-CSRF for JSON requests or a csrf form field. The same API routes accept browser forms and redirect after success; logout forms also require csrf. API clients can continue using Authorization: Bearer without cookies. Pages may not be shown in frames on other sites.",
   "html": "Library browsing routes return HTML for the web page when HX-Request is true. Other callers receive JSON.",
   "playlist_selection": "When creating a playlist or adding entries, page can replace uris: a page token, such as the play token a card row carries. The tracks are what that page lists, in its order and filter, in the source and music folder the token names (see music_folders); with ranges, those rows of it.",
-  "music_folders": "folder is a music folder id from GET /api/sources (libraries), read with source. It narrows that source's tracks in the lists (tracks, albums, artists, genres, moods, favorites, folders), Home, search, artist, genre and mood pages, smart playlists and Mix. Albums and playlists stay whole, and the playlist lists follow source only. Collections of other sources are never narrowed. Without a folder, reads cover every folder.",
+  "music_folders": "folder is a music folder id from GET /api/sources (libraries), read with source. It narrows that source's tracks in the lists (tracks, albums, artists, genres, moods, favorites, folders), Home, search, artist, genre and mood pages, smart playlists and Mix. Albums and playlists stay whole, and the playlist lists follow source only. Collections of other sources are never narrowed. Without a folder, reads cover every folder. A request that names no source (lists, pages, plays, folders, Mix, genre pictures) reads the selected source and music folder; with none selected it fails with \"No source selected\".",
   "queue_modes": {
     "replace": "Play now and replace the queue",
     "append": "Add to the end of the queue",
     "next": "Play next"
   },
-  "collection_playback": "For queue/source, queue/album, queue/artist and queue/playlist, q, sort and descending choose the tracks and order. Set anchor_uri to start at a particular track. For a playlist with repeated tracks, use anchor_entry to choose the playlist entry. Without an anchor, Play follows your shuffle setting. Without sort or descending, a collection plays in the order its page lists in, as the app plays it; sort definition plays a smart playlist in its saved order.",
+  "collection_playback": "For queue/source, queue/album, queue/artist, queue/genre, queue/mood, queue/playlist and queue/smart-playlist, each with the id its tracks endpoint takes, q, sort and descending choose the tracks and order. Set anchor_uri to start at a particular track. For a playlist with repeated tracks, use anchor_entry to choose the playlist entry. Without an anchor, Play follows your shuffle setting. Without sort or descending, a collection plays in the order its page lists in, as the app plays it; sort definition plays a smart playlist in its saved order.",
   "volume": "Volume is a slider position from 0 to 1. Rufin applies the perceptual or linear scale selected in the app. Set persist to false while dragging, then send the final value with persist true to save it."
 }

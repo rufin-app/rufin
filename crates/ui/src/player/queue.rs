@@ -365,7 +365,7 @@ fn install_queue_row_interactions(
             let selection = shell
                 .selected_queue()
                 .and_then(|queue| queue.selected_rows_for(&queue_position));
-            shell.open_queue_menu(target, &row, selection, position);
+            shell.open_queue_menu(target, row, selection, position);
         }),
     );
 }

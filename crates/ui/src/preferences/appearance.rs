@@ -57,6 +57,28 @@ impl ApplicationAppearance {
         style.connect_dark_notify(apply_fallback);
 
         let base_provider = gtk::CssProvider::new();
+        // A provider answers its color scheme and contrast queries from its own properties, not
+        // from libadwaita's, so style.css's and the theme's follow the style manager.
+        let follow_style = {
+            let providers = [base_provider.clone(), override_provider.clone()];
+            move |style: &adw::StyleManager| {
+                for provider in &providers {
+                    provider.set_prefers_color_scheme(if style.is_dark() {
+                        gtk::InterfaceColorScheme::Dark
+                    } else {
+                        gtk::InterfaceColorScheme::Light
+                    });
+                    provider.set_prefers_contrast(if style.is_high_contrast() {
+                        gtk::InterfaceContrast::More
+                    } else {
+                        gtk::InterfaceContrast::NoPreference
+                    });
+                }
+            }
+        };
+        follow_style(&style);
+        style.connect_dark_notify(follow_style.clone());
+        style.connect_high_contrast_notify(follow_style);
         base_provider.load_from_resource("/app/rufin/rufin/ui/style.css");
         gtk::style_context_add_provider_for_display(
             &display,
@@ -247,6 +269,21 @@ fn appearance_override_css(settings: &Settings, themes: &[Theme]) -> String {
     {
         append_accent(&mut css, color, "#ffffff");
     }
+    let panes = |theme: &Theme| {
+        let style = settings
+            .appearance
+            .theme_panes
+            .get(&theme.id)
+            .copied()
+            .unwrap_or_default();
+        rufin_core::themes::pane_colors(style)
+            .iter()
+            .map(|(key, value)| format!("  {key}: {value};\n"))
+            .collect::<String>()
+    };
+    if let Some(theme) = theme {
+        css.push_str(&panes(theme));
+    }
     let lyrics = &settings.lyrics;
     if let Some(color) = lyrics.preferences.lyrics_highlight_color.as_deref() {
         css.push_str("  --lyrics-highlight-color: ");
@@ -254,6 +291,31 @@ fn appearance_override_css(settings: &Settings, themes: &[Theme]) -> String {
         css.push_str(";\n");
     }
     css.push_str("}\n");
+    // System shows Light's panes or Dark's, as it shows their colors.
+    if theme.is_none() {
+        for (scheme, theme) in [("light", &themes[0]), ("dark", &themes[1])] {
+            css.push_str(&format!(
+                "@media (prefers-color-scheme: {scheme}) {{\n:root {{\n{}}}\n}}\n",
+                panes(theme)
+            ));
+        }
+    }
+    let preferences = &lyrics.preferences;
+    // The current line is drawn at the chosen size, the others smaller and fainter, each from
+    // the side the lines are aligned to.
+    css.push_str(&format!(
+        ".lyrics-line {{ opacity: {}; transform: scale({}); transform-origin: {} center; }}\n\
+         .lyrics-row-active .lyrics-line {{ opacity: 1; transform: none; }}\n\
+         .lyrics-row {{ padding-top: {spacing}px; padding-bottom: {spacing}px; }}\n",
+        preferences.inactive_lyrics_opacity,
+        preferences.inactive_lyrics_scale,
+        match preferences.lyrics_alignment {
+            rufin_core::lyrics::LyricsAlignment::Start => "left",
+            rufin_core::lyrics::LyricsAlignment::Center => "center",
+            rufin_core::lyrics::LyricsAlignment::End => "right",
+        },
+        spacing = f64::from(preferences.lyrics_line_spacing) / 2.0,
+    ));
     for (scope, family, size) in [
         (
             ".lyrics-sidebar",
@@ -273,6 +335,7 @@ fn appearance_override_css(settings: &Settings, themes: &[Theme]) -> String {
             ".lyrics-romanization",
             ".lyrics-reading-surface",
             ".lyrics-cue",
+            ".lyrics-translation",
         ]
         .map(|class| format!("{scope} {class}"))
         .join(", ");
@@ -285,13 +348,20 @@ fn appearance_override_css(settings: &Settings, themes: &[Theme]) -> String {
         if let Some(size) = size {
             // The setting is in pixels at the default text scale; points follow the text scale.
             let points = f64::from(size) * 0.75;
+            // Romaji and translations keep their share of the lyrics' size.
+            let companion = points * LYRICS_COMPANION_SCALE;
             css.push_str(&format!(
-                "{scope} .lyrics-line, {scope} .lyrics-instrumental {{ font-size: {points}pt; }}\n"
+                "{scope} .lyrics-line, {scope} .lyrics-instrumental {{ font-size: {points}pt; }}\n\
+                 {scope} .lyrics-romanization, {scope} .lyrics-translation {{ font-size: {companion}pt; }}\n"
             ));
         }
     }
     css
 }
+
+/// The size of a line's romaji and translation, as a share of the line's: the stylesheet's
+/// 11.25pt under 14.25pt.
+const LYRICS_COMPANION_SCALE: f64 = 11.25 / 14.25;
 
 #[cfg(test)]
 mod tests {
