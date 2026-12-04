@@ -1491,8 +1491,16 @@ impl crate::player::PlayerUi {
         let from_bar = (animated && self.mini.get() == super::MiniPlayer::Off)
             .then(|| parts.flight.place_of(&bar_cover.area))
             .flatten();
-        // A video that plays there travels as it plays, not as its cover.
-        let playing = crate::video::picture().filter(|_| bar_cover.video_ratio().is_some());
+        // A video travels as it plays, not as its cover, and from where it plays: the bar's
+        // cover or the sidebar.
+        let sidebar = &self.right_panel.picture;
+        let (from_bar, playing) = if sidebar.paintable().is_some() {
+            let from = from_bar.and_then(|_| parts.flight.place_of(sidebar));
+            (from, crate::video::picture())
+        } else {
+            let playing = crate::video::picture().filter(|_| bar_cover.video_ratio().is_some());
+            (from_bar, playing)
+        };
         self.views.fullscreen_player.visible.set(true);
         self.animate_fullscreen_player(true, None, animated);
         self.apply_fullscreen_display_settings();
@@ -1515,6 +1523,7 @@ impl crate::player::PlayerUi {
                     Box::new(move || stage_cover.upgrade()?.loaded_paintable())
                         as Box<dyn Fn() -> Option<gtk::gdk::Paintable>>
                 }),
+                video,
             );
         }
         if animated {
@@ -1559,12 +1568,25 @@ impl crate::player::PlayerUi {
         self.apply_bottom_player_layout();
         self.wake_fullscreen_player();
         if from_player.is_some() {
+            // A video travels back to where it plays next: the sidebar, or the bar's cover.
+            let sidebar = playing.is_some()
+                && self.right_sidebar_visible()
+                && self
+                    .shell()
+                    .is_some_and(|shell| shell.settings.current.borrow().playback.video_in_sidebar);
+            let to: &gtk::Widget = if sidebar {
+                self.right_panel.picture.upcast_ref()
+            } else {
+                self.views.player_controls.cover.area.upcast_ref()
+            };
+            let video = playing.is_some();
             parts.flight.fly(
                 playing.or_else(|| parts.cover.drag_paintable_source().paintable()),
                 from_player,
-                &self.views.player_controls.cover.area,
+                to,
                 cover.as_ref(),
                 None,
+                video,
             );
         }
     }
@@ -1651,6 +1673,7 @@ impl crate::player::PlayerUi {
                     &cover,
                     None,
                     None,
+                    false,
                 );
             }
             return;
