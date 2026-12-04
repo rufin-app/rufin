@@ -624,33 +624,40 @@ fn embedded_replaygain(tags: &gst::TagListRef, scope: LoudnessNormalizationScope
     gain(album).or_else(|| gain(!album)).unwrap_or_default()
 }
 
+/// The loudness ReplayGain 2 gains bring a track to.
+const REPLAY_GAIN_REFERENCE_LUFS: f64 = -18.0;
+
+/// The gain that brings the stored measurement of the selected scope, else of the other one,
+/// to the target of the selected normalization. A ReplayGain gain is the loudness
+/// `REPLAY_GAIN_REFERENCE_LUFS - gain`; each normalization prefers its own kind of fact.
 fn selected_loudness(
     settings: &BackendAudioSettings,
     loudness: &TrackLoudness,
 ) -> Option<(f64, Option<f64>)> {
+    let target = match settings.loudness_normalization {
+        LoudnessNormalization::Off => return None,
+        LoudnessNormalization::ReplayGain => REPLAY_GAIN_REFERENCE_LUFS,
+        LoudnessNormalization::EbuR128 => settings.ebu_r128_target_lufs,
+    };
+    let (track, album) = (loudness.track.as_deref(), loudness.album.as_deref());
     let measurement = match settings.loudness_normalization_scope {
-        LoudnessNormalizationScope::Track => loudness.track.as_ref(),
-        LoudnessNormalizationScope::Album => loudness.album.as_ref(),
+        LoudnessNormalizationScope::Track => track.or(album),
+        LoudnessNormalizationScope::Album => album.or(track),
     }?;
-    match settings.loudness_normalization {
-        LoudnessNormalization::Off => None,
-        LoudnessNormalization::ReplayGain => measurement
-            .replay_gain_db
-            .map(|gain| (gain, measurement.replay_gain_peak))
-            .or_else(|| {
-                measurement
-                    .integrated_lufs
-                    .map(|lufs| (-23.0 - lufs, measurement.true_peak))
-            }),
-        LoudnessNormalization::EbuR128 => measurement
-            .integrated_lufs
-            .map(|lufs| (settings.ebu_r128_target_lufs - lufs, measurement.true_peak))
-            .or_else(|| {
-                measurement
-                    .replay_gain_db
-                    .map(|gain| (gain, measurement.replay_gain_peak))
-            }),
-    }
+    let replay_gain = measurement.replay_gain_db.map(|gain| {
+        (
+            REPLAY_GAIN_REFERENCE_LUFS - gain,
+            measurement.replay_gain_peak,
+        )
+    });
+    let measured = measurement
+        .integrated_lufs
+        .map(|lufs| (lufs, measurement.true_peak));
+    let (lufs, peak) = match settings.loudness_normalization {
+        LoudnessNormalization::ReplayGain => replay_gain.or(measured),
+        _ => measured.or(replay_gain),
+    }?;
+    Some((target - lufs, peak))
 }
 
 /// A receiver can decode `format` itself. The stream bypasses every stage that changes
