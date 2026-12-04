@@ -84,6 +84,15 @@ pkg_check_modules(RUFIN_GSTREAMER REQUIRED IMPORTED_TARGET
   gstreamer-pbutils-1.0>=1.26
   gstreamer-video-1.0>=1.26
 )
+if(UNIX AND NOT APPLE)
+  # The video sink shares GTK's GL context and takes DMABufs.
+  pkg_check_modules(RUFIN_GSTREAMER_GL REQUIRED IMPORTED_TARGET
+    gstreamer-allocators-1.0>=1.26
+    gstreamer-gl-1.0>=1.26
+    gstreamer-gl-egl-1.0>=1.26
+    gstreamer-gl-wayland-1.0>=1.26
+  )
+endif()
 
 if(APPLE)
   include(cmake/RufinMacOSAudio.cmake)
