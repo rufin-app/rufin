@@ -13,13 +13,17 @@ pub(crate) async fn pragma(
             .await?,
     )
 }
-pub(crate) const STORE_VERSION: i64 = 69;
+pub(crate) const STORE_VERSION: i64 = 70;
 
 /// Bits of the `flags` column of tracks, albums, artists, tags and folders, copied from the
 /// artwork binding and the details row so the Catalog load reads neither.
 pub(crate) const HAS_PICTURE: i64 = 1;
 /// Tracks only.
 pub(crate) const TRACK_CUE: i64 = 2;
+/// Tracks only: the file carries a picture to play.
+pub(crate) const TRACK_VIDEO: i64 = 4;
+/// Tracks only: a video is paired with the track.
+pub(crate) const TRACK_PAIRED: i64 = 8;
 /// Albums only: the release class code, from its compilation flag and release types, in
 /// four bits from here.
 pub(crate) const ALBUM_RELEASE_SHIFT: i64 = 2;
@@ -31,7 +35,7 @@ pub(crate) const LINK_GENRE: i64 = 2;
 pub(crate) const LINK_MOOD: i64 = 3;
 pub(crate) const LINK_FOLDER: i64 = 4;
 
-pub(crate) const STORE_SCHEMA: &str = r#"PRAGMA user_version = 69;
+pub(crate) const STORE_SCHEMA: &str = r#"PRAGMA user_version = 70;
 
 CREATE TABLE sources (
     source_key INTEGER PRIMARY KEY,
@@ -131,10 +135,15 @@ CREATE TABLE track_details (
     -- When the audio may have changed: the file or server revision plus the CUE window.
     audio_revision BLOB,
     -- A hash of the audio stream; NULL until known. Analysis is keyed by it.
-    audio_hash BLOB
+    audio_hash BLOB,
+    -- The video that plays when the track switches to its picture: its media URI, and who
+    -- paired it ('scan', 'server' or 'user'). 'removed' with no URI is a pair by name the user
+    -- took away, which a scan leaves alone.
+    video_uri TEXT, video_origin TEXT
 ) STRICT;
 CREATE INDEX track_details_path_idx ON track_details(source_path) WHERE source_path IS NOT NULL;
 CREATE INDEX track_details_cue_idx ON track_details(cue_path) WHERE cue_path IS NOT NULL;
+CREATE INDEX track_details_video_idx ON track_details(video_uri) WHERE video_uri IS NOT NULL;
 
 CREATE TABLE artists (
     artist_key INTEGER PRIMARY KEY,
@@ -264,6 +273,13 @@ CREATE TABLE user_state (
     media_uri TEXT PRIMARY KEY CHECK (media_uri <> ''),
     favorite INTEGER CHECK (favorite IS NULL OR favorite IN (0,1)),
     rating INTEGER CHECK (rating IS NULL OR rating BETWEEN 0 AND 100),
+    changed_at INTEGER NOT NULL
+) STRICT;
+
+-- The video a person paired a track with, or none where they took its video away.
+CREATE TABLE video_pairs (
+    media_uri TEXT PRIMARY KEY CHECK (media_uri <> ''),
+    video_uri TEXT,
     changed_at INTEGER NOT NULL
 ) STRICT;
 

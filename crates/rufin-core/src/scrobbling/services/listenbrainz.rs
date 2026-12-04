@@ -59,11 +59,8 @@ pub(crate) fn submit(
     service: &Service,
     user_token: &str,
     submission: &Submission,
-) -> Result<(), DeliveryError> {
-    let operation = match submission {
-        Submission::NowPlaying(_) => "playing_now",
-        Submission::Scrobble { .. } => "single",
-    };
+) -> Result<Vec<usize>, DeliveryError> {
+    let operation = listen_type(submission);
     let url = format!("{}/1/submit-listens", service.root);
     debug!(
         service = service.name,
@@ -92,7 +89,7 @@ pub(crate) fn submit(
         return Err(error);
     }
     debug!(service = service.name, "submitted ListenBrainz event");
-    Ok(())
+    Ok(Vec::new())
 }
 
 fn delivery_error(name: &str, status: reqwest::StatusCode) -> Option<DeliveryError> {
@@ -108,21 +105,30 @@ fn delivery_error(name: &str, status: reqwest::StatusCode) -> Option<DeliveryErr
     }
 }
 
-fn payload(submission: &Submission) -> Value {
-    let (listen_type, listened_at, track) = match submission {
-        Submission::NowPlaying(track) => ("playing_now", None, track),
-        Submission::Scrobble {
-            track,
-            started_at_unix_seconds,
-        } => ("single", Some(*started_at_unix_seconds), track),
-    };
-    let mut listen = listen(track);
-    if let Some(listened_at) = listened_at {
-        listen["listened_at"] = json!(listened_at);
+/// Several listens are an import; one listen is single.
+fn listen_type(submission: &Submission) -> &'static str {
+    match submission {
+        Submission::NowPlaying(_) => "playing_now",
+        Submission::Scrobbles(scrobbles) if scrobbles.len() > 1 => "import",
+        Submission::Scrobbles(_) => "single",
     }
+}
+
+fn payload(submission: &Submission) -> Value {
+    let payload = match submission {
+        Submission::NowPlaying(track) => vec![listen(track)],
+        Submission::Scrobbles(scrobbles) => scrobbles
+            .iter()
+            .map(|scrobble| {
+                let mut listen = listen(&scrobble.track);
+                listen["listened_at"] = json!(scrobble.started_at_unix_seconds);
+                listen
+            })
+            .collect(),
+    };
     json!({
-        "listen_type": listen_type,
-        "payload": [listen],
+        "listen_type": listen_type(submission),
+        "payload": payload,
     })
 }
 
@@ -150,6 +156,7 @@ fn authorization_header(user_token: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::scrobbling::retry::Scrobble;
 
     #[test]
     fn playing_now_and_single_payloads_have_distinct_protocol_shapes() {
@@ -163,10 +170,10 @@ mod tests {
         assert_eq!(now["listen_type"], "playing_now");
         assert!(now["payload"][0].get("listened_at").is_none());
 
-        let single = payload(&Submission::Scrobble {
+        let single = payload(&Submission::Scrobbles(vec![Scrobble {
             track,
             started_at_unix_seconds: 1_700_000_000,
-        });
+        }]));
         assert_eq!(single["listen_type"], "single");
         assert_eq!(single["payload"][0]["listened_at"], 1_700_000_000_i64);
         assert_eq!(

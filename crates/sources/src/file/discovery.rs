@@ -55,6 +55,8 @@ pub(crate) struct Metadata {
     pub(crate) duration_seconds: u32,
     pub(crate) artwork_index: Option<u32>,
     pub(crate) source_format: Option<String>,
+    /// The file carries a picture to play; a cover is not one.
+    pub(crate) video: bool,
 }
 
 #[derive(Default)]
@@ -180,6 +182,16 @@ fn metadata_from_info(info: &DiscovererInfo) -> Option<Metadata> {
         .min(u64::from(u32::MAX)) as u32;
     let mut metadata = metadata_from_tags(&tags, duration_seconds, container_is_asf(info));
     metadata.source_format = synthetic_audio_format(&audio);
+    metadata.video = info.video_streams().iter().any(|video| !video.is_image());
+    // A video's audio track has a name of its own: the title is the file's.
+    if metadata.video
+        && let Some(title) = container_tags(info).and_then(|tags| {
+            tags.get::<gst::tags::Title>()
+                .map(|title| title.get().to_owned())
+        })
+    {
+        metadata.title = Some(title);
+    }
     metadata.audio_properties = library::AudioProperties {
         bitrate_kbps: (audio.bitrate() > 0).then(|| audio.bitrate() / 1000),
         sample_rate_hz: (audio.sample_rate() > 0).then(|| audio.sample_rate()),
@@ -429,6 +441,7 @@ fn metadata_from_tags(tags: &ScopedTags, duration_seconds: u32, is_asf: bool) ->
         duration_seconds,
         artwork_index: tags.images().next().map(|_| 0),
         source_format: None,
+        video: false,
     }
 }
 

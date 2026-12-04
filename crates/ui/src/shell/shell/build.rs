@@ -337,6 +337,7 @@ pub async fn build(
         content_chrome.page_hold,
     );
     let player_view = PlayerDesktopWidgets {
+        video: crate::player::video_fullscreen::build_video_parts(&fullscreen_player.cover),
         fullscreen_player,
         player_controls,
         visualizer,

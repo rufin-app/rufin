@@ -47,6 +47,29 @@ pub struct Menu {
     pub delete: bool,
     /// Delete permanently: the files of a track or an album, when Preferences allow it.
     pub delete_permanently: bool,
+    /// What a track offers of its video, while videos show.
+    pub video: Option<VideoEntry>,
+}
+
+/// A track's video entry: Pair with a video for a track without one, Pair with a track for a
+/// video, Remove video for a paired track.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, serde::Serialize)]
+#[cfg_attr(feature = "bindings", derive(uniffi::Enum))]
+pub enum VideoEntry {
+    PairVideo,
+    PairTrack,
+    Remove,
+}
+
+impl VideoEntry {
+    /// The entry's label, untranslated.
+    pub fn title(self) -> &'static str {
+        match self {
+            Self::PairVideo => localization::msgid("Pair with a video"),
+            Self::PairTrack => localization::msgid("Pair with a track"),
+            Self::Remove => localization::msgid("Remove video"),
+        }
+    }
 }
 
 /// Where a row's Go to leads.
@@ -156,6 +179,16 @@ fn offered(
         Row::Track(track) | Row::AlbumTrack { track, .. } => {
             menu.edit_metadata =
                 !track.cue && (track.source_key.is_some() || track.media_uri.starts_with("file:"));
+            // A pair is a library track's: a window of a CUE sheet has no video of its own.
+            if settings.playback.show_video && track.source_key.is_some() && !track.cue {
+                menu.video = Some(if track.paired_video {
+                    VideoEntry::Remove
+                } else if track.has_video {
+                    VideoEntry::PairTrack
+                } else {
+                    VideoEntry::PairVideo
+                });
+            }
             (true, true)
         }
         Row::Album(_) | Row::AlbumHeading(_) | Row::Artist(_) => {

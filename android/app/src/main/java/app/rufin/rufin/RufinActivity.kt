@@ -127,4 +127,22 @@ class RufinActivity : ComponentActivity() {
         super.onStop()
     }
 
+    /**
+     * Leaving the app while a video plays keeps its picture in a window over the next app.
+     * Android 12 and later do that by themselves, from the window the player described.
+     */
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.O ||
+            android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S ||
+            !app.rufin.rufin.player.PictureInPicture.playing ||
+            !packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_PICTURE_IN_PICTURE)) return
+        enterPictureInPictureMode(android.app.PictureInPictureParams.Builder().build())
+    }
+
+    override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: android.content.res.Configuration) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        app.rufin.rufin.player.PictureInPicture.shown = isInPictureInPictureMode
+    }
+
 }

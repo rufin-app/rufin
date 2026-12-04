@@ -45,7 +45,7 @@ impl PlaybackOwner {
         let mut preview = self.preview.lock().unwrap_or_else(|p| p.into_inner());
         let previous = preview.stop();
         let generation = preview.generation;
-        let stream = self.track_stream(track, StreamRequest::original(media_uri));
+        let stream = self.track_stream(track, None, false, StreamRequest::original(media_uri));
         let this = self.this.clone();
         let task = self.runtime.spawn(async move {
             let stream = match stream.await {

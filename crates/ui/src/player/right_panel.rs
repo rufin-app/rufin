@@ -56,6 +56,13 @@ pub struct RightPanelWidgets {
     pub lyrics_host: gtk::Box,
     pub visualizer_settings: gtk::Button,
     pub visualizer_visible: Cell<bool>,
+    /// A video's picture, which plays where the visualizer sits, under its subtitle and
+    /// its fullscreen button.
+    pub(super) video: gtk::Overlay,
+    pub(super) picture: gtk::Picture,
+    /// The picture's fullscreen button, over whatever else lies on the picture's panel.
+    pub(super) video_osd: gtk::Box,
+    pub(super) video_fullscreen: gtk::Button,
     visualizer_controls: gtk::Box,
     modules: [gtk::Overlay; 3],
     controls: [(SidebarPanel, PanelControls); 2],
@@ -92,9 +99,22 @@ pub(crate) fn build_right_panel(
         visualizer_controls: gtk::Box,
         visualizer_settings: gtk::Button,
     });
+    let picture = gtk::Picture::builder()
+        .content_fit(gtk::ContentFit::Contain)
+        .can_shrink(true)
+        .build();
+    picture.update_property(&[gtk::accessible::Property::Label(&tr("Video"))]);
+    let video = gtk::Overlay::builder()
+        .child(&picture)
+        .visible(false)
+        .css_classes(["sidebar-video"])
+        .build();
     // Each module clips its own content. Only the split owns the divider region.
     media_overlay.add_overlay(visualizer_area);
+    media_overlay.add_overlay(&video);
     media_overlay.add_overlay(&lyrics_host);
+    let (video_osd, video_fullscreen) = crate::player::video_fullscreen::build_osd();
+    media_overlay.add_overlay(&video_osd);
     visualizer_module.add_overlay(&visualizer_controls);
     let controls =
         [SidebarPanel::Lyrics, SidebarPanel::Visualizer].map(|panel| (panel, PanelControls::new()));
@@ -134,6 +154,10 @@ pub(crate) fn build_right_panel(
         lyrics_host,
         visualizer_settings,
         visualizer_visible: Cell::new(settings.visualizer_panel_visible),
+        video,
+        picture,
+        video_osd,
+        video_fullscreen,
         visualizer_controls,
         modules: [queue_region, media_overlay, visualizer_module],
         controls,
@@ -156,7 +180,10 @@ impl RightPanelWidgets {
         lyrics_visible: bool,
         visualizer: &crate::player::visualizer::Visualizer,
     ) {
-        let order = settings.visible_panels(lyrics_visible, self.visualizer_visible.get());
+        let order = settings.visible_panels(
+            lyrics_visible,
+            self.visualizer_visible.get() || self.video.is_visible(),
+        );
         let combined = settings.combined;
         if *self.visible_panels.borrow() == order && self.combined.get() == combined {
             return;
@@ -181,7 +208,9 @@ impl RightPanelWidgets {
                 SidebarPanel::Visualizer
             };
             self.modules[from.index()].remove_overlay(visualizer);
+            self.modules[from.index()].remove_overlay(&self.video);
             self.modules[to.index()].add_overlay(visualizer);
+            self.modules[to.index()].add_overlay(&self.video);
             if combined {
                 // Lyrics and their controls stay above the visualizer.
                 self.modules[to.index()].remove_overlay(&self.lyrics_host);
@@ -190,6 +219,8 @@ impl RightPanelWidgets {
                 self.modules[to.index()].remove_overlay(&self.visualizer_controls);
                 self.modules[to.index()].add_overlay(&self.visualizer_controls);
             }
+            self.modules[from.index()].remove_overlay(&self.video_osd);
+            self.modules[to.index()].add_overlay(&self.video_osd);
         }
         for (panel, controls) in &self.controls {
             let position = order.iter().position(|candidate| candidate == panel);
@@ -423,7 +454,7 @@ impl crate::player::PlayerUi {
         }
     }
 
-    fn arrange_sidebar_panels(&self) {
+    pub(super) fn arrange_sidebar_panels(&self) {
         let Some(shell) = self.shell() else {
             return;
         };

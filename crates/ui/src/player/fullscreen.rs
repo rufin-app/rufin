@@ -89,6 +89,8 @@ pub struct FullscreenPlayerParts {
     /// Lyrics, Queue, Related and Equalizer; the bar or the tabs row holds them.
     pub view_switcher: gtk::Box,
     tabs: [gtk::ToggleButton; 4],
+    /// Shows a video's picture or its cover; only a track with a video has it.
+    pub(super) video_tab: gtk::ToggleButton,
     /// The view beside the cover, and the one Switch pane brings back.
     view: Cell<Option<FullscreenView>>,
     last_view: Cell<FullscreenView>,
@@ -313,7 +315,7 @@ impl FullscreenPlayerParts {
 
         self.view_switcher.set_homogeneous(spread);
         self.view_switcher.set_hexpand(spread);
-        for tab in &self.tabs {
+        for tab in self.tabs.iter().chain([&self.video_tab]) {
             tab.set_hexpand(spread);
         }
     }
@@ -363,7 +365,8 @@ impl FullscreenPlayerParts {
 
     /// The cover sits over the details; a pane too short for that puts it beside them.
     pub fn update_hero_layout(&self) {
-        let beside = self.single.get();
+        // The cover sits beside the details where there is one pane, and alone in its middle.
+        let beside = self.single.get() && self.details_scroll.is_visible();
         let (orientation, cover, text, x) = if beside {
             (
                 gtk::Orientation::Horizontal,
@@ -461,6 +464,7 @@ pub fn build_fullscreen_player(
         queue_tab: gtk::ToggleButton,
         related_tab: gtk::ToggleButton,
         equalizer_tab: gtk::ToggleButton,
+        video_tab: gtk::ToggleButton,
         queue_panel: gtk::Box,
         queue_loading: adw::Spinner,
         lyrics_host: gtk::Box,
@@ -527,6 +531,7 @@ pub fn build_fullscreen_player(
         tabs_host,
         view_switcher,
         tabs: [lyrics_tab, queue_tab, related_tab, equalizer_tab],
+        video_tab,
         view: Cell::new(view),
         last_view: Cell::new(view.unwrap_or(FullscreenView::Queue)),
         view_only: Cell::new(view.is_some() && pane.view_only),
@@ -1087,6 +1092,16 @@ pub fn connect_fullscreen_player_controls(shell: &Rc<crate::player::PlayerUi>) {
                 shell.change_fullscreen_layout(|parts| parts.switch_pane());
             }
         });
+    let weak = Rc::downgrade(shell);
+    shell
+        .views
+        .fullscreen_player
+        .video_tab
+        .connect_clicked(move |toggle| {
+            if let Some(shell) = weak.upgrade() {
+                shell.set_video(toggle.is_active());
+            }
+        });
     for (tab, view) in shell
         .views
         .fullscreen_player
@@ -1476,6 +1491,16 @@ impl crate::player::PlayerUi {
         let from_bar = (animated && self.mini.get() == super::MiniPlayer::Off)
             .then(|| parts.flight.place_of(&bar_cover.area))
             .flatten();
+        // A video travels as it plays, not as its cover, and from where it plays: the bar's
+        // cover or the sidebar.
+        let sidebar = &self.right_panel.picture;
+        let (from_bar, playing) = if sidebar.paintable().is_some() {
+            let from = from_bar.and_then(|_| parts.flight.place_of(sidebar));
+            (from, crate::video::picture())
+        } else {
+            let playing = crate::video::picture().filter(|_| bar_cover.video_ratio().is_some());
+            (from_bar, playing)
+        };
         self.views.fullscreen_player.visible.set(true);
         self.animate_fullscreen_player(true, None, animated);
         self.apply_fullscreen_display_settings();
@@ -1488,12 +1513,17 @@ impl crate::player::PlayerUi {
         self.apply_bottom_player_layout();
         if let (Some(from), Some(cover)) = (from_bar, parts.shown_cover()) {
             let stage_cover = parts.cover.downgrade();
+            let video = playing.is_some();
             parts.flight.fly(
-                bar_cover.drag_paintable_source().paintable(),
+                playing.or_else(|| bar_cover.drag_paintable_source().paintable()),
                 Some(from),
                 &cover,
                 None,
-                Some(Box::new(move || stage_cover.upgrade()?.loaded_paintable())),
+                (!video).then(|| {
+                    Box::new(move || stage_cover.upgrade()?.loaded_paintable())
+                        as Box<dyn Fn() -> Option<gtk::gdk::Paintable>>
+                }),
+                video,
             );
         }
         if animated {
@@ -1527,6 +1557,7 @@ impl crate::player::PlayerUi {
         let from_player = cover
             .as_ref()
             .and_then(|cover| parts.flight.place_of(cover));
+        let playing = crate::video::picture().filter(|_| parts.cover.video_ratio().is_some());
         parts.topbar.set_visible(false);
         if let Some(shell) = self.shell() {
             shell.chrome.topbar.apply_player(false, false);
@@ -1537,12 +1568,25 @@ impl crate::player::PlayerUi {
         self.apply_bottom_player_layout();
         self.wake_fullscreen_player();
         if from_player.is_some() {
+            // A video travels back to where it plays next: the sidebar, or the bar's cover.
+            let sidebar = playing.is_some()
+                && self.right_sidebar_visible()
+                && self
+                    .shell()
+                    .is_some_and(|shell| shell.settings.current.borrow().playback.video_in_sidebar);
+            let to: &gtk::Widget = if sidebar {
+                self.right_panel.picture.upcast_ref()
+            } else {
+                self.views.player_controls.cover.area.upcast_ref()
+            };
+            let video = playing.is_some();
             parts.flight.fly(
-                parts.cover.drag_paintable_source().paintable(),
+                playing.or_else(|| parts.cover.drag_paintable_source().paintable()),
                 from_player,
-                &self.views.player_controls.cover.area,
+                to,
                 cover.as_ref(),
                 None,
+                video,
             );
         }
     }
@@ -1629,6 +1673,7 @@ impl crate::player::PlayerUi {
                     &cover,
                     None,
                     None,
+                    false,
                 );
             }
             return;
@@ -1734,7 +1779,7 @@ impl crate::player::PlayerUi {
         self.apply_fullscreen_now_playing_cover(presentation);
     }
 
-    fn apply_fullscreen_responsive_layout(self: &Rc<Self>) {
+    pub(super) fn apply_fullscreen_responsive_layout(self: &Rc<Self>) {
         let Some(shell) = self.shell() else {
             return;
         };
@@ -1775,7 +1820,11 @@ impl crate::player::PlayerUi {
         let under_shown = under && cover_pane && parts.experience_shown();
         let lone_view = view_pane && !cover_pane;
         parts.topbar.set_visible(!mini && parts.visible.get());
-        parts.details_scroll.set_visible(!tall);
+        // The mini players name what plays in the window's title: the tall one shows the cover
+        // alone, and the short one a video's picture.
+        let video = parts.cover.video_ratio();
+        let alone = tall || (mini && video.is_some());
+        parts.details_scroll.set_visible(!alone);
         parts.cover_host.set_can_target(!mini);
         parts.pane_button.set_icon_name(layout.icon_name());
         parts.left_pane.set_visible(cover_pane);
@@ -1832,8 +1881,13 @@ impl crate::player::PlayerUi {
         if single {
             // The cover takes the pane's height, beside the details.
             parts.hero.set_vexpand(true);
-            let max_w = (pane_width.saturating_sub(48) * 40) / 100;
-            let max_h = pane_height.saturating_sub(32);
+            let max_w = pane_width.saturating_sub(48) * if alone { 100 } else { 40 } / 100;
+            let max_h = pane_height.saturating_sub(if alone { 20 } else { 32 });
+            // A video keeps its shape: one wider than tall is as tall as its width allows.
+            let max_w = match video {
+                Some(ratio) if ratio > 1.0 => (max_w as f32 / ratio) as i32,
+                _ => max_w,
+            };
             parts.cover.set_square_size(max_w.min(max_h).max(48));
         } else {
             parts.hero.set_vexpand(!under_shown);
@@ -1858,11 +1912,17 @@ impl crate::player::PlayerUi {
             } else {
                 (width * 35 / 100).max(216)
             };
-            let cover_size = from_height
-                .min(from_width)
-                .min((height * height_share) / 100)
-                .min(share)
-                .max(smallest);
+            let cover_size = match parts.cover.video_ratio() {
+                // A video has the pane's width, as tall as its shape makes it.
+                Some(ratio) => from_height
+                    .min((from_width as f32 / ratio.max(1.0)) as i32)
+                    .max(smallest),
+                None => from_height
+                    .min(from_width)
+                    .min((height * height_share) / 100)
+                    .min(share)
+                    .max(smallest),
+            };
             parts.cover.set_square_size(cover_size);
         }
         if changed {
@@ -2203,6 +2263,9 @@ mod playback_refresh_tests {
             bitrate_kbps: Some(128),
             transcoded: true,
             bitstream: false,
+            picture: None,
+            paired_video: false,
+            tracks: playback::MediaTracks::default(),
         });
         assert_eq!(
             NowPlayingPresentation::new(Some(&streaming), false).meta,
@@ -2226,6 +2289,9 @@ mod playback_refresh_tests {
             bitrate_kbps: None,
             transcoded: false,
             bitstream: false,
+            picture: None,
+            paired_video: false,
+            tracks: playback::MediaTracks::default(),
         });
         assert_eq!(
             NowPlayingPresentation::new(Some(&streaming), false).meta,
@@ -2260,6 +2326,9 @@ mod playback_refresh_tests {
                 bitrate_kbps: None,
                 transcoded: false,
                 bitstream: false,
+                picture: None,
+                paired_video: false,
+                tracks: playback::MediaTracks::default(),
             }),
             id: CurrentMediaId {
                 run: Some(RunId::new(1)),

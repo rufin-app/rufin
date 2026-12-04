@@ -74,6 +74,10 @@ pub enum Scope {
     Held {
         uris: Vec<String>,
     },
+    /// What a person chose for these tracks' videos changed.
+    Paired {
+        uris: Vec<String>,
+    },
     Listened {
         track: TrackKey,
     },

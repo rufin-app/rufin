@@ -4,10 +4,13 @@ use std::time::{Duration, Instant};
 use md5_digest::{Digest, Md5};
 use reqwest::blocking::Client;
 use serde_json::Value;
-use tracing::debug;
+use tracing::{debug, warn};
 
 use crate::scrobbling::retry::{DeliveryError, Submission, SubmissionTrack};
 use crate::scrobbling::settings::{AudioscrobblerSettings, RUFIN_API_KEY, RUFIN_API_SECRET};
+
+/// The ignore code Last.fm gives a scrobble past the account's daily limit.
+const DAILY_LIMIT_EXCEEDED: i64 = 5;
 
 const LASTFM_API_URL: &str = "https://ws.audioscrobbler.com/2.0/";
 const LIBREFM_API_URL: &str = "https://libre.fm/2.0/";
@@ -202,25 +205,9 @@ pub(crate) fn submit(
     service: &Service,
     settings: &AudioscrobblerSettings,
     submission: &Submission,
-) -> Result<(), DeliveryError> {
-    let (operation, params) = match submission {
-        Submission::NowPlaying(track) => (
-            "track.updateNowPlaying",
-            submission_params("track.updateNowPlaying", settings, track, None),
-        ),
-        Submission::Scrobble {
-            track,
-            started_at_unix_seconds,
-        } => (
-            "track.scrobble",
-            submission_params(
-                "track.scrobble",
-                settings,
-                track,
-                Some(*started_at_unix_seconds),
-            ),
-        ),
-    };
+) -> Result<Vec<usize>, DeliveryError> {
+    let operation = method(submission);
+    let params = submission_params(settings, submission);
     debug!(
         service = service.name(),
         method = "POST",
@@ -263,7 +250,41 @@ pub(crate) fn submit(
         service = service.name(),
         operation, "submitted remote playback event"
     );
-    Ok(())
+    let mut put_off = Vec::new();
+    for (index, code, message) in ignored(&value) {
+        if code == DAILY_LIMIT_EXCEEDED {
+            put_off.push(index);
+        } else {
+            warn!(
+                service = service.name(),
+                code, message, "scrobble was ignored"
+            );
+        }
+    }
+    Ok(put_off)
+}
+
+/// The scrobbles an answer to `track.scrobble` says were ignored: their position, the code and
+/// its message.
+fn ignored(value: &Value) -> Vec<(usize, i64, String)> {
+    let scrobbles = match value.pointer("/scrobbles/scrobble") {
+        Some(Value::Array(scrobbles)) => scrobbles.iter().collect(),
+        Some(scrobble) => vec![scrobble],
+        None => Vec::new(),
+    };
+    scrobbles
+        .into_iter()
+        .enumerate()
+        .filter_map(|(index, scrobble)| {
+            let message = scrobble.get("ignoredMessage")?;
+            let code = match message.get("code")? {
+                Value::String(code) => code.parse().ok()?,
+                code => code.as_i64()?,
+            };
+            let text = message.get("#text").and_then(Value::as_str).unwrap_or("");
+            (code != 0).then(|| (index, code, text.to_owned()))
+        })
+        .collect()
 }
 
 /// What an API error answer means. A server without now playing, such as Maloja, answers its
@@ -273,12 +294,12 @@ fn delivery_result(
     submission: &Submission,
     code: i64,
     message: &str,
-) -> Result<(), DeliveryError> {
+) -> Result<Vec<usize>, DeliveryError> {
     let error = format!("{} API error {code}: {message}", service.name());
     Err(match code {
         3 if matches!(submission, Submission::NowPlaying(_)) => {
             debug!(service = service.name(), "server has no now playing");
-            return Ok(());
+            return Ok(Vec::new());
         }
         11 | 16 | 29 => DeliveryError::retry(error),
         4 | 9 | 10 | 13 | 33 => DeliveryError::credential_blocked(error),
@@ -286,28 +307,54 @@ fn delivery_result(
     })
 }
 
+fn method(submission: &Submission) -> &'static str {
+    match submission {
+        Submission::NowPlaying(_) => "track.updateNowPlaying",
+        Submission::Scrobbles(_) => "track.scrobble",
+    }
+}
+
+/// The signed form for `submission`. Several scrobbles number their fields, as `artist[0]`.
 fn submission_params(
-    method: &str,
     settings: &AudioscrobblerSettings,
-    track: &SubmissionTrack,
-    started_at_unix_seconds: Option<i64>,
+    submission: &Submission,
 ) -> Vec<(String, String)> {
     let mut params = vec![
         ("api_key".to_string(), settings.api_key.clone()),
-        ("artist".to_string(), track.artist.clone()),
-        (
-            "duration".to_string(),
-            (track.duration_millis / 1_000).to_string(),
-        ),
-        ("method".to_string(), method.to_string()),
+        ("method".to_string(), method(submission).to_string()),
         ("sk".to_string(), settings.session_key.clone()),
-        ("track".to_string(), track.title.clone()),
     ];
-    if !track.album.is_empty() {
-        params.push(("album".to_string(), track.album.clone()));
-    }
-    if let Some(started_at) = started_at_unix_seconds {
-        params.push(("timestamp".to_string(), started_at.to_string()));
+    let mut track_params = |suffix: String, track: &SubmissionTrack, started_at: Option<i64>| {
+        params.push((format!("artist{suffix}"), track.artist.clone()));
+        params.push((
+            format!("duration{suffix}"),
+            (track.duration_millis / 1_000).to_string(),
+        ));
+        params.push((format!("track{suffix}"), track.title.clone()));
+        if !track.album.is_empty() {
+            params.push((format!("album{suffix}"), track.album.clone()));
+        }
+        if let Some(started_at) = started_at {
+            params.push((format!("timestamp{suffix}"), started_at.to_string()));
+        }
+    };
+    match submission {
+        Submission::NowPlaying(track) => track_params(String::new(), track, None),
+        Submission::Scrobbles(scrobbles) => {
+            let numbered = scrobbles.len() > 1;
+            for (index, scrobble) in scrobbles.iter().enumerate() {
+                let suffix = if numbered {
+                    format!("[{index}]")
+                } else {
+                    String::new()
+                };
+                track_params(
+                    suffix,
+                    &scrobble.track,
+                    Some(scrobble.started_at_unix_seconds),
+                );
+            }
+        }
     }
     let signature = api_signature(&params, &settings.api_secret);
     params.push(("api_sig".to_string(), signature));
@@ -416,6 +463,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+    use crate::scrobbling::retry::Scrobble;
 
     #[test]
     fn signature_excludes_transport_parameters() {
@@ -460,7 +508,13 @@ mod tests {
             album: "Album".to_string(),
             duration_millis: 180_000,
         };
-        let params = submission_params("track.scrobble", &settings, &track, Some(10));
+        let params = submission_params(
+            &settings,
+            &Submission::Scrobbles(vec![Scrobble {
+                track,
+                started_at_unix_seconds: 10,
+            }]),
+        );
         assert!(params.contains(&("duration".to_string(), "180".to_string())));
         assert!(params.contains(&("timestamp".to_string(), "10".to_string())));
         assert!(params.iter().any(|(key, _)| key == "api_sig"));
@@ -486,10 +540,10 @@ mod tests {
             album: String::new(),
             duration_millis: 180_000,
         };
-        let scrobble = Submission::Scrobble {
+        let scrobble = Submission::Scrobbles(vec![Scrobble {
             track: track.clone(),
             started_at_unix_seconds: 10,
-        };
+        }]);
         let result = |submission: &Submission, code| {
             delivery_result(&Service::lastfm(), submission, code, "message")
         };

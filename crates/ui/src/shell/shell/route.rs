@@ -880,6 +880,7 @@ impl Shell {
                 &header_cover,
                 None,
                 None,
+                false,
             );
         }
         self.finish_startup_route();

@@ -618,6 +618,29 @@ impl AndroidPlayer {
         self.products.playback.set_visualizer_enabled(enabled);
     }
 
+    /// Whether a view shows the picture of what plays; a video's picture is decoded only
+    /// while one does.
+    pub fn set_picture_shown(&self, shown: bool) {
+        self.products.playback.set_picture_enabled(shown);
+    }
+
+    /// Plays an audio track of the playing file, by its id.
+    pub fn set_audio_track(&self, track: String) {
+        self.products.playback.set_audio_track(track);
+    }
+
+    /// Plays a subtitle track of the playing file, by its id, or none.
+    pub fn set_subtitle_track(&self, track: Option<String>) {
+        self.products.playback.set_subtitle_track(track);
+    }
+
+    /// The file of the small picture a seek bar shows of the playing video at
+    /// `position_millis`, once the video's pictures are made.
+    pub fn video_preview(&self, position_millis: u64) -> Option<String> {
+        let frame = (self.products.playback.video_previews()?).frame(position_millis)?;
+        Some(frame.to_string_lossy().into_owned())
+    }
+
     pub fn subscribe_visualizer(&self) -> Arc<AndroidVisualizerSubscription> {
         Arc::new(AndroidVisualizerSubscription {
             current: tokio::sync::Mutex::new(VisualizerChanges {

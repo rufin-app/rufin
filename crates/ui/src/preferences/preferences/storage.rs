@@ -51,6 +51,7 @@ pub(super) fn page(
         lyrics_count: gtk::Label, lyrics_size: gtk::Label, clear_lyrics: gtk::Button,
         dictionary_size: gtk::Label, clear_dictionary: gtk::Button,
         stream_cache_count: gtk::Label, stream_cache_size: gtk::Label, clear_stream_cache: gtk::Button,
+        video_previews_count: gtk::Label, video_previews_size: gtk::Label, clear_video_previews: gtk::Button,
     });
     navigation_controls.set_navigation(&navigation);
     navigation_controls.set_nested_page_visible(false);
@@ -129,6 +130,12 @@ pub(super) fn page(
             Some(stream_cache_count),
             stream_cache_size,
             clear_stream_cache,
+        ),
+        (
+            CacheKind::VideoPreviews,
+            Some(video_previews_count),
+            video_previews_size,
+            clear_video_previews,
         ),
     ];
     let view = Rc::new(StorageView {

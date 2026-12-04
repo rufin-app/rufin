@@ -98,7 +98,7 @@ impl CoverFlight {
 
     /// Carries `paintable` from `from` to where `to` is laid out. Neither `to` nor `hide` shows
     /// its own cover meanwhile. `sharper` offers a larger picture of the same cover once one has
-    /// loaded.
+    /// loaded. A `video` travels whole, as the places it plays in show it.
     pub fn fly(
         &self,
         paintable: Option<gdk::Paintable>,
@@ -106,6 +106,7 @@ impl CoverFlight {
         to: &impl IsA<gtk::Widget>,
         hide: Option<&gtk::Widget>,
         sharper: Option<Box<dyn Fn() -> Option<gdk::Paintable>>>,
+        video: bool,
     ) {
         self.land();
         let (Some(paintable), Some(from), Some(host)) = (paintable, from, self.host()) else {
@@ -115,8 +116,11 @@ impl CoverFlight {
             return;
         }
         let to = to.as_ref().clone();
-        self.picture
-            .set_content_fit(crate::widgets::artwork::cover_fit());
+        self.picture.set_content_fit(if video {
+            gtk::ContentFit::Contain
+        } else {
+            crate::widgets::artwork::cover_fit()
+        });
         self.picture.set_paintable(Some(&paintable));
         self.place.set(Some(from));
         self.layer.set_visible(true);

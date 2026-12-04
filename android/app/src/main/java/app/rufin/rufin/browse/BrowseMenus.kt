@@ -12,6 +12,7 @@ import app.rufin.rufin.settings.displaySpacingTitle
 
 import app.rufin.rufin.shared.rufin_core.Route
 import app.rufin.rufin.shared.rufin_core.Menu
+import app.rufin.rufin.shared.rufin_core.VideoEntry
 import app.rufin.rufin.shared.rufin_core.createPlaylist
 import app.rufin.rufin.shared.rufin_core.addPlaylistTracks
 import app.rufin.rufin.shared.rufin_core.deletePlaylist
@@ -147,7 +148,7 @@ internal fun BrowseSortSheet(browse: BrowseConnection, onDismiss: () -> Unit, pa
     val selected = options?.sort ?: page?.sortSelection?.sortKey
     val descending = if (options?.sort == null) page?.sortSelection?.descending ?: false else options.descending
     val offered = page?.filters?.support
-    val tabs = if (offered != null && offered != app.rufin.rufin.shared.rufin_core.FilterSupport(false, false, false, false, false, false, false))
+    val tabs = if (offered != null && offered != app.rufin.rufin.shared.rufin_core.FilterSupport(false, false, false, false, false, false, false, false))
         listOf("Filter", "Sort", "Display") else listOf("Sort", "Display")
     var shown by remember { mutableIntStateOf(0) }
     val reduceMotion = LocalReduceMotion.current
@@ -261,6 +262,7 @@ internal fun BrowseMenuSheet(
     var deletePermanently by remember { mutableStateOf(false) }
     var sharing by remember { mutableStateOf<Share?>(null) }
     var folderPicker by remember { mutableStateOf(false) }
+    var pairing by remember { mutableStateOf<VideoEntry?>(null) }
     var creating by remember { mutableStateOf(false) }
     val quickMix = listed.quickMix
     val playlistFolder = item.row.playlistFolder
@@ -407,6 +409,13 @@ internal fun BrowseMenuSheet(
                 if (offered.removeDownload) BrowseMenuAction("rufin-user-trash-symbolic", "Remove Downloads") { download(true) }
                 offered.share?.let { share -> BrowseMenuAction("rufin-share-symbolic", "Share") { sharing = share } }
                 if (offered.editMetadata) BrowseMenuAction("rufin-document-edit-symbolic", "Edit metadata", action = onMetadata)
+                offered.video?.let { entry ->
+                    val track = item.row.track?.mediaUri ?: return@let
+                    BrowseMenuAction("rufin-video-x-generic-symbolic", entry.label) {
+                        if (entry == VideoEntry.REMOVE) model.runAction { browse.library?.pairVideo(track, null); onDismiss() }
+                        else pairing = entry
+                    }
+                }
                 onRemove?.let { BrowseMenuAction("rufin-list-remove-symbolic", "Remove", action = it) }
                 if (playlistFolder != null) {
                     if (offered.edit) BrowseMenuAction("rufin-document-edit-symbolic", "Rename folder") { rename = true }
@@ -451,6 +460,7 @@ internal fun BrowseMenuSheet(
     }
     if (folderPicker) PlaylistPickerSheet(model, browse, item, player,
         folderMembers = listOfNotNull(folderMember)) { folderPicker = false; onDismiss() }
+    pairing?.let { entry -> item.row.track?.let { track -> VideoPairSheet(model, browse.library, entry, track.mediaUri) { pairing = null; onDismiss() } } }
     if (rename) {
         if (playlistFolder != null) PlaylistFolderNameDialog(model,
             { rename = false; onDismiss() }, playlistFolder)

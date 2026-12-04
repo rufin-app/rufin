@@ -92,6 +92,9 @@ impl PlayerUi {
     pub fn lyrics_surface_visible(&self) -> bool {
         self.right_lyrics_surface_visible()
             || self.fullscreen_lyrics_surface_visible()
+            || self.video_fullscreen_open()
+            || (self.views.video.lines.get())
+                .is_some_and(|(stage, side)| stage.is_visible() || side.is_visible())
             || self
                 .selected_lyrics()
                 .is_some_and(|lyrics| lyrics.stages.iter().any(|stage| stage.borrow().is_some()))
@@ -345,7 +348,7 @@ impl PlayerUi {
     }
 
     /// Where playback is now: its last observed position, moved on at the playback rate.
-    pub(super) fn playback_position_now(&self) -> u64 {
+    pub(crate) fn playback_position_now(&self) -> u64 {
         let anchor = self
             .selected_lyrics()
             .and_then(|lyrics| lyrics.position_anchor.get());

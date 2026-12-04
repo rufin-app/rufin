@@ -98,6 +98,43 @@ pub enum StreamDelivery {
     Streaming,
 }
 
+/// A picture's size as it shows, in square pixels.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[cfg_attr(feature = "bindings", derive(uniffi::Record))]
+pub struct PictureSize {
+    pub width: u32,
+    pub height: u32,
+}
+
+/// One of a file's audio or subtitle tracks.
+#[derive(Clone, Debug, Eq, PartialEq)]
+#[cfg_attr(feature = "bindings", derive(uniffi::Record))]
+pub struct MediaTrack {
+    pub id: String,
+    /// Its language as the file names it.
+    pub language: Option<String>,
+    pub title: Option<String>,
+}
+
+/// A place a file names within itself.
+#[derive(Clone, Debug, Eq, PartialEq)]
+#[cfg_attr(feature = "bindings", derive(uniffi::Record))]
+pub struct Chapter {
+    pub start_millis: u64,
+    pub title: Option<String>,
+}
+
+/// A playing file's audio and subtitle tracks, which of them play, and its chapters.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+#[cfg_attr(feature = "bindings", derive(uniffi::Record))]
+pub struct MediaTracks {
+    pub audio: Vec<MediaTrack>,
+    pub audio_playing: Option<String>,
+    pub subtitles: Vec<MediaTrack>,
+    pub subtitle_playing: Option<String>,
+    pub chapters: Vec<Chapter>,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "bindings", derive(uniffi::Record))]
 pub struct CurrentStream {
@@ -107,6 +144,12 @@ pub struct CurrentStream {
     pub bitrate_kbps: Option<u32>,
     pub transcoded: bool,
     pub bitstream: bool,
+    /// The picture that plays with the audio.
+    pub picture: Option<PictureSize>,
+    /// The track's paired video plays in its place.
+    pub paired_video: bool,
+    /// The tracks and chapters of the file that plays.
+    pub tracks: MediaTracks,
 }
 
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]

@@ -69,6 +69,16 @@ internal class PlayerConnection(private val connection: RufinConnection) {
         private set
     var currentContext by mutableStateOf<Triple<String?, String, String?>?>(null)
         private set
+    /** The places that show the picture of what plays. */
+    internal val pictures = VideoPictures()
+    /** The Video toggle: null while what plays has no video to offer, else whether every track with a video plays it. */
+    val videoToggle get() = playback?.videoToggle
+    /** The picture that plays with the audio, once it has a size. */
+    val picture by derivedStateOf(structuralEqualityPolicy()) {
+        playback?.transport?.current?.stream?.picture?.takeIf { it.width > 0u && it.height > 0u }
+    }
+    /** The audio and subtitle tracks and the chapters of the file that plays. */
+    val tracks by derivedStateOf(structuralEqualityPolicy()) { playback?.transport?.current?.stream?.tracks }
     val playingMediaUri by derivedStateOf(structuralEqualityPolicy()) {
         playback?.transport?.takeIf { it.desiredPlaying }?.current?.id?.mediaUri
     }
@@ -259,6 +269,11 @@ internal class PlayerConnection(private val connection: RufinConnection) {
         withContext(Dispatchers.IO) { change(current) }
     }
     fun editPreferences(edit: SettingsOwner.() -> Unit) = action { changeSettings(edit) }
+    /** The Video toggle: every track with a video plays it, or none does. */
+    fun toggleVideo() {
+        val on = videoToggle != true
+        editPreferences { setVideoMode(on) }
+    }
     fun lyricsPreference(edit: SettingsOwner.() -> Unit) = action { changeSettings(edit) }
     fun visualizerAppearance(edit: SettingsOwner.() -> Unit) = action { changeSettings(edit) }
     fun visualizerFrameLimit(value: Int) = action { changeSettings { it.setVisualizerFrameLimit(value.toUInt()) } }

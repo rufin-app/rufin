@@ -100,6 +100,11 @@ const SETTINGS: &[&str] = &[
     "/playback/skip_same_album_crossfade",
     "/playback/playback_rate",
     "/playback/preserve_pitch",
+    "/playback/show_video",
+    "/playback/video_mode",
+    "/playback/video_in_sidebar",
+    "/playback/lyrics_on_video",
+    "/playback/subtitle_language",
     "/playback/audio_fade_on_status_change",
     "/playback/skip_unplayable_tracks",
     "/playback/loudness_normalization",
@@ -590,7 +595,7 @@ async fn write(
     Ok(json_response(StatusCode::OK, values(&products).await?))
 }
 
-const CACHES: [(&str, CacheKind); 8] = [
+const CACHES: [(&str, CacheKind); 9] = [
     ("waveforms", CacheKind::Waveforms),
     ("loudness", CacheKind::Loudness),
     ("fingerprints", CacheKind::Fingerprints),
@@ -599,6 +604,7 @@ const CACHES: [(&str, CacheKind); 8] = [
     ("lyrics", CacheKind::Lyrics),
     ("japanese_dictionary", CacheKind::JapaneseDictionary),
     ("stream_cache", CacheKind::StreamCache),
+    ("video_previews", CacheKind::VideoPreviews),
 ];
 
 async fn summary(products: &ProductHandles, clear: Option<CacheKind>) -> Value {

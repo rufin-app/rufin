@@ -309,6 +309,12 @@ impl AndroidView {
         self.view.route().clone()
     }
 
+    /// The list an artist page's Videos button opens: the artist's tracks that have a video.
+    /// None for an artist without one.
+    pub fn artist_videos(&self) -> Option<rufin_core::saved::SavedList> {
+        self.view.artist_videos()
+    }
+
     /// The page's rows in `ranges`, as one selection of what it lists: what Select mode plays,
     /// downloads, edits or removes. None when the page lists no members, as a list of albums.
     pub fn rows_selection(&self, ranges: Vec<AndroidRowRange>) -> Option<Arc<MemberSelection>> {

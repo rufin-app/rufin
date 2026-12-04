@@ -11,6 +11,7 @@ import app.rufin.rufin.ui.ChoiceChip
 import app.rufin.rufin.shared.library.QueuePlacement
 import app.rufin.rufin.shared.library.LibraryField
 import app.rufin.rufin.shared.rufin_core.LibraryLayout
+import app.rufin.rufin.shared.rufin_core.SavedList
 import app.rufin.rufin.shared.rufin_core.DisplaySize
 import app.rufin.rufin.shared.rufin_core.displayScale
 
@@ -167,9 +168,12 @@ internal fun DetailContent(
             bottom = 8.dp + LocalPlayerBottomPadding.current + barRoom)) {
             if (!finding) item("detail-header") { CompositionLocalProvider(LocalFindHeight provides findHeight) {
                 val quickMix = remember(summary, page.pageView) { page.quickMixMenu(header = true) }
+                val videos = remember(page.pageView) { page.pageView?.artistVideos() }
                 DetailHeader(route, summary, favoriteItem(player.model, headerItem), player, onPlay, onFavorite, onOpenRoute, onMenu,
-                    onRadio, onDownload, if (rows.itemCount > 0) rows.peek(0) else null, quickMix, edit, chooseImage)
+                    onRadio, onDownload, if (rows.itemCount > 0) rows.peek(0) else null, quickMix, videos, edit, chooseImage)
             } }
+            // The filters the page has on, as a list names them: an artist's Videos opens their tracks so.
+            if (page.filters?.chips?.isNotEmpty() == true) item("detail-filters") { FilterChipRow(player.model.browse, page, page.options) }
             if (artist && page.favoriteCount > 0UL) item("detail-favorites") {
                 Column {
                     val display = favorites.itemSnapshotList.items.firstOrNull()?.displaySettings
@@ -358,6 +362,8 @@ private fun DetailHeader(
     onPlay: (BrowseItem, QueuePlacement, Boolean) -> Unit, onFavorite: (BrowseItem) -> Unit,
     onOpenRoute: (Route, String) -> Unit, onMenu: (BrowseItem) -> Unit,
     onRadio: (BrowseItem) -> Unit, onDownload: (BrowseItem) -> Unit, first: BrowseItem?, quickMix: QuickMixMenu?,
+    /** An artist's tracks that have a video, as the list their Videos chip opens. */
+    videos: SavedList?,
     /** A playlist's edit mode: its name, picture and third row are entries, and the buttons give way. */
     edit: PlaylistEdit?, chooseImage: () -> Unit,
 ) {
@@ -451,6 +457,11 @@ private fun DetailHeader(
                         else Route.ArtistTracks((route as Route.ArtistDetail).v1), translate("Tracks")) },
                     label = { Text(trackCountText(item.row.trackCount)) },
                     leadingIcon = { RufinIcon("rufin-tracks-symbolic", null, Modifier.size(16.dp)) }, onBand = onBand)
+                videos?.let { list ->
+                    ChoiceChip(false, { player.model.browse.openList(list, translate("Videos")) },
+                        label = { Text(translate("Videos")) },
+                        leadingIcon = { RufinIcon("rufin-video-x-generic-symbolic", null, Modifier.size(16.dp)) }, onBand = onBand)
+                }
               }
             } else facts(onBand)
         }

@@ -426,10 +426,15 @@ fn probe<R: Read + Seek>(
             .allocation_limit(LOFTY_ALLOCATION_MAX_BYTES)
             .preserve_format_specific_items(false),
     );
-    Probe::new(BufReader::new(file))
-        .options(options)
-        .guess_file_type()
-        .map_err(Into::into)
+    let mut file = BufReader::new(file);
+    // A Matroska file is none of Lofty's, which takes bytes of its header for an MPEG frame.
+    let matroska = std::io::BufRead::fill_buf(&mut file)
+        .is_ok_and(|start| start.starts_with(&[0x1A, 0x45, 0xDF, 0xA3]));
+    let probe = Probe::new(file).options(options);
+    if matroska {
+        return Ok(probe);
+    }
+    probe.guess_file_type().map_err(Into::into)
 }
 
 pub(crate) fn read_lofty_for_edit(

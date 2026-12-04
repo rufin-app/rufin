@@ -33,6 +33,11 @@ msgid ""
 msgstr ""
 
 msgid ""
+"A video plays its subtitles in this language, as its file names it: en, eng, "
+"ja"
+msgstr ""
+
+msgid ""
 "Albums and artists are grouped again from your files' tags, which can take a "
 "while in a large library."
 msgstr ""
@@ -376,6 +381,9 @@ msgid "A new update is available, restart to apply"
 msgstr ""
 
 msgid "A server reached at its local address is not cached"
+msgstr ""
+
+msgid "A track's synced lyrics show as the subtitle on its video"
 msgstr ""
 
 msgid "A"
@@ -952,6 +960,9 @@ msgstr "Ieslēgt fona attēlu"
 msgid "Brightness (%)"
 msgstr ""
 
+msgid "Brightness {}"
+msgstr ""
+
 #, fuzzy
 #| msgid "Lyrics"
 msgid "By Lyrics"
@@ -1222,6 +1233,9 @@ msgstr "Notīrīt kešatmiņu"
 
 msgid "Clear title"
 msgstr "Notīrīt nosaukumu"
+
+msgid "Clear video previews"
+msgstr ""
 
 #, fuzzy
 #| msgid "Show artwork"
@@ -2988,6 +3002,11 @@ msgstr ""
 "Piemērojams tikai šai importēšanas vai eksportēšanas operācijai. Atstājiet "
 "tukšu, lai izveidotu nešifrētu arhivu."
 
+#, fuzzy
+#| msgid "Fullscreen"
+msgid "Leave fullscreen"
+msgstr "Pilnekrāna režīms"
+
 msgid "Leave out tracks rated two stars or lower"
 msgstr ""
 
@@ -2998,6 +3017,9 @@ msgid "Leave the password empty to keep the saved credential"
 msgstr "Atstājiet paroli tukšu, lai saglabātu esošos autentifikācijas datus"
 
 msgid "Leave this room first"
+msgstr ""
+
+msgid "Leaving the app during a video keeps its picture in a small window"
 msgstr ""
 
 #, fuzzy
@@ -3233,6 +3255,11 @@ msgstr "Teksti ir ielādēti"
 
 msgid "Lyrics offset (ms)"
 msgstr "Teksta nobīde (ms)"
+
+#, fuzzy
+#| msgid "Lyrics loaded"
+msgid "Lyrics on the picture"
+msgstr "Teksti ir ielādēti"
 
 msgid "Lyrics storage"
 msgstr "Tekstu krātuve"
@@ -3762,6 +3789,16 @@ msgstr "Nav konfigurētu avotu"
 msgid "No tracks here yet"
 msgstr "Šeit vēl nav nevienas dziesmas"
 
+#, fuzzy
+#| msgid "Mood tracks"
+msgid "No tracks"
+msgstr "Noskaņu dziesmas"
+
+#, fuzzy
+#| msgid "Provider"
+msgid "No videos"
+msgstr "Pakalpojuma sniedzējs"
+
 msgid "No"
 msgstr "Nē"
 
@@ -3847,6 +3884,9 @@ msgstr ""
 
 msgid "Off only for a server you control"
 msgstr "Izslēdziet tikai serverim, ko pārvaldāt"
+
+msgid "Off plays videos as audio and hides the pairing entries"
+msgstr ""
 
 msgid "Off"
 msgstr "Izslēgts"
@@ -4036,6 +4076,16 @@ msgstr "Pārskats"
 msgid "Page links"
 msgstr ""
 
+#, fuzzy
+#| msgid "Favorite tracks"
+msgid "Pair with a track"
+msgstr "Iecienītākie celiņi"
+
+#, fuzzy
+#| msgid "Sign in with a code"
+msgid "Pair with a video"
+msgstr "Pieslēgties, izmantojot kodu"
+
 msgid "Parametric"
 msgstr ""
 
@@ -4100,6 +4150,9 @@ msgid "Personal API key"
 msgstr "Izmantot API atslēgu"
 
 msgid "Pick"
+msgstr ""
+
+msgid "Picture-in-picture"
 msgstr ""
 
 msgid "Pink"
@@ -4255,6 +4308,9 @@ msgstr "Popmūzika"
 msgid "Port"
 msgstr "Ports"
 
+msgid "Position"
+msgstr "Pozīcija"
+
 msgid "Preamp"
 msgstr ""
 
@@ -4266,6 +4322,9 @@ msgstr "Dot priekšroku servera tekstiem"
 
 msgid "Preferences"
 msgstr "Iestatījumi"
+
+msgid "Preferred subtitle language"
+msgstr ""
 
 msgid "Preparing library..."
 msgstr "Sagatavo bibliotēku…"
@@ -4674,6 +4733,11 @@ msgstr "Dzēst mapi"
 msgid "Remove unavailable tracks"
 msgstr "Albums nav pieejams"
 
+#, fuzzy
+#| msgid "Remove folder"
+msgid "Remove video"
+msgstr "Dzēst mapi"
+
 msgid "Remove"
 msgstr "Noņemt"
 
@@ -4715,6 +4779,11 @@ msgstr "Aizstāt faila saturu"
 
 msgid "Replace saved custom headers"
 msgstr "Aizstāt saglabātos pielāgotos virsrakstus"
+
+#, fuzzy
+#| msgid "Expand lyrics and visualizer"
+msgid "Replaces the visualizer"
+msgstr "Atvērt tekstus un vizualizāciju"
 
 #, fuzzy
 #| msgid "ReplayGain"
@@ -5299,6 +5368,11 @@ msgstr "Rādīt ārējās saites"
 msgid "Show header"
 msgstr "Rādīt sānu paneli"
 
+#, fuzzy
+#| msgid "Show/hide right sidebar"
+msgid "Show in right sidebar"
+msgstr "Rādīt/paslēpt labo sānu joslu"
+
 msgid "Show lyrics in the right panel"
 msgstr "Rādīt tekstus labajā panelī"
 
@@ -5329,6 +5403,16 @@ msgstr "Rādīt sistēmas joslas ikonu"
 
 msgid "Show tray icon"
 msgstr "Rādīt sistēmas joslas ikonu"
+
+#, fuzzy
+#| msgid "Show/hide right sidebar"
+msgid "Show video in sidebar"
+msgstr "Rādīt/paslēpt labo sānu joslu"
+
+#, fuzzy
+#| msgid "Show sidebar"
+msgid "Show video"
+msgstr "Rādīt sānu paneli"
 
 msgid "Show visualizer and lyrics in the right panel"
 msgstr "Rādīt vizualizāciju un tekstus labajā panelī"
@@ -5706,6 +5790,14 @@ msgstr "Skaņa"
 msgid "Style"
 msgstr "Stils"
 
+msgid "Subtitles and audio"
+msgstr ""
+
+#, fuzzy
+#| msgid "Disc number"
+msgid "Subtitles"
+msgstr "Diska numurs"
+
 #, fuzzy
 #| msgid "Search Again"
 msgid "Suggested stations"
@@ -5996,6 +6088,11 @@ msgstr "Dziesmas radio"
 msgid "Track unavailable"
 msgstr "Meklēšana nav pieejama"
 
+#, fuzzy
+#| msgid "Track number"
+msgid "Track {number}"
+msgstr "Dziesmas numurs"
+
 msgid "Track"
 msgstr "Dziesma"
 
@@ -6262,6 +6359,22 @@ msgid "Via relay"
 msgstr ""
 
 #, fuzzy
+#| msgid "Clear Cache"
+msgid "Video at this place"
+msgstr "Notīrīt kešatmiņu"
+
+#, fuzzy
+#| msgid "Overview"
+msgid "Video previews"
+msgstr "Pārskats"
+
+msgid "Video"
+msgstr ""
+
+msgid "Videos"
+msgstr ""
+
+#, fuzzy
 #| msgid "View all tracks"
 msgid "View all"
 msgstr "Skatīt visas dziesmas"
@@ -6288,6 +6401,11 @@ msgstr "Skaļuma skala"
 #| msgid "Volume Up"
 msgid "Volume step"
 msgstr "Skaļuma palielināšana"
+
+#, fuzzy
+#| msgid "Volume"
+msgid "Volume {}"
+msgstr "Skaļums"
 
 msgid "Volume"
 msgstr "Skaļums"
@@ -7009,9 +7127,6 @@ msgstr "Laipni lūdzam Rufin instalācijas programmā"
 #~ msgid "Pins"
 #~ msgstr "Atslēgas"
 
-#~ msgid "Position"
-#~ msgstr "Pozīcija"
-
 #~ msgid "Source to use for cover images and song/artist links"
 #~ msgstr "Avots, ko izmantot vāku attēliem un dziesmu/izpildītāju saitēm"
 
@@ -7065,11 +7180,6 @@ msgstr "Laipni lūdzam Rufin instalācijas programmā"
 
 #~ msgid "Download quality"
 #~ msgstr "Lejupielādes kvalitāte"
-
-#, fuzzy
-#~| msgid "Lyrics loaded"
-#~ msgid "Lyrics cache cleared"
-#~ msgstr "Teksti ir ielādēti"
 
 #~ msgid "Refresh source"
 #~ msgstr "Atsvaidzināt avotu"

@@ -19,6 +19,7 @@ let changing = false;
 const offers = {
   Favorites: "favorites",
   Downloaded: "downloaded",
+  Videos: "videos",
   Genre: "genres",
   Year: "years",
   Rating: "rating",
@@ -29,6 +30,7 @@ const offers = {
 const none = {
   favorites: false,
   downloaded: false,
+  videos: false,
   genres: [],
   year_from: null,
   year_to: null,
@@ -44,6 +46,7 @@ function without(set, kind) {
     ...{
       Favorites: { favorites: false },
       Downloaded: { downloaded: false },
+      Videos: { videos: false },
       Genre: { genres: [] },
       Year: { year_from: null, year_to: null },
       Rating: { rating: null },
@@ -264,6 +267,7 @@ function showFilters(info) {
   for (const group of [$("filter-switches"), $("filter-values")]) group.hidden = !group.querySelector("[data-filter]:not([hidden])");
   $("filter-favorites").checked = set.favorites;
   $("filter-downloaded").checked = set.downloaded;
+  $("filter-videos").checked = set.videos;
   $("filter-genre").firstElementChild.textContent = set.genres.length ? set.genres.join(", ") : tr("Any");
   $("filter-year-from").value = set.year_from ?? "";
   $("filter-year-to").value = set.year_to ?? "";
@@ -327,6 +331,7 @@ function initFilters(change, keep) {
   const set = (change) => run(() => apply({ ...shown.set, ...change }));
   $("filter-favorites").addEventListener("change", (event) => set({ favorites: event.target.checked }));
   $("filter-downloaded").addEventListener("change", (event) => set({ downloaded: event.target.checked }));
+  $("filter-videos").addEventListener("change", (event) => set({ videos: event.target.checked }));
   for (const id of ["filter-year-from", "filter-year-to"])
     $(id).addEventListener("change", () => set({ year_from: year("filter-year-from"), year_to: year("filter-year-to") }));
   $("filter-added").addEventListener("change", (event) => set({ added_days: Number(event.target.value) || null }));

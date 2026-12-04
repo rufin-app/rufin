@@ -110,6 +110,7 @@ function show(preferences) {
     fullscreen_lyrics: values["/fullscreen_lyrics_visible"],
     fullscreen_lyrics_under: values["/fullscreen_lyrics_under_cover"],
     fullscreen_pane: values["/fullscreen_pane"],
+    show_video: values["/playback/show_video"],
   });
   const player = $("fullscreen-player");
   player.dataset.background = values["/fullscreen_dynamic_background"] === false ? "" : values["/fullscreen_background_image"] === false ? "color" : "image";

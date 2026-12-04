@@ -74,6 +74,7 @@
                 gtk4
                 libadwaita
                 glib-networking
+                libGL
               ]
               ++ (with gst_all_1; [
                 gstreamer
@@ -195,6 +196,7 @@
                 gtk4
                 libadwaita
                 glib-networking
+                libGL
               ])
               ++ (with pkgs.gst_all_1; [
                 gstreamer

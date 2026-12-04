@@ -117,6 +117,45 @@
             </property>
           </object>
         </child>
+        <child>
+          <object class="AdwViewStackPage">
+            <property name="name">video</property>
+            <property name="title" translatable="yes">Video</property>
+            <property name="child">
+              <object class="AdwPreferencesPage">
+                <child>
+                  <object class="AdwPreferencesGroup">
+                    <child>
+                      <object class="AdwSwitchRow" id="show_video_row">
+                        <property name="title" translatable="yes">Show video</property>
+                        <property name="subtitle" translatable="yes">Off plays videos as audio and hides the pairing entries</property>
+                      </object>
+                    </child>
+                    <child>
+                      <object class="AdwSwitchRow" id="video_in_sidebar_row">
+                        <property name="title" translatable="yes">Show in right sidebar</property>
+                        <property name="subtitle" translatable="yes">Replaces the visualizer</property>
+                      </object>
+                    </child>
+                    <child>
+                      <object class="AdwSwitchRow" id="lyrics_on_video_row">
+                        <property name="title" translatable="yes">Lyrics on the picture</property>
+                        <property name="subtitle" translatable="yes">A track's synced lyrics show as the subtitle on its video</property>
+                      </object>
+                    </child>
+                    <child>
+                      <object class="AdwEntryRow" id="subtitle_language_row">
+                        <property name="title" translatable="yes">Preferred subtitle language</property>
+                        <property name="show-apply-button">true</property>
+                        <property name="tooltip-text" translatable="yes">A video plays its subtitles in this language, as its file names it: en, eng, ja</property>
+                      </object>
+                    </child>
+                  </object>
+                </child>
+              </object>
+            </property>
+          </object>
+        </child>
       </object>
     </child>
   </object>

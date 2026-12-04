@@ -112,6 +112,35 @@ impl AndroidLibrary {
             .map_err(error)?
     }
 
+    /// What the track at `uri` can pair with, the likeliest first: videos for a track, tracks
+    /// for a video. `query` narrows them by title and artist.
+    pub async fn pair_candidates(
+        &self,
+        uri: String,
+        query: String,
+    ) -> Result<Vec<library::TrackRow>, AndroidError> {
+        let source = self.source.clone();
+        self.runtime
+            .spawn(async move { source.pair_candidates(uri, query).await })
+            .await
+            .map_err(error)?
+            .map_err(error)
+    }
+
+    /// Pairs the track at `track_uri` with the video at `video_uri`, or takes its video away.
+    pub async fn pair_video(
+        &self,
+        track_uri: String,
+        video_uri: Option<String>,
+    ) -> Result<(), AndroidError> {
+        let source = self.source.clone();
+        self.runtime
+            .spawn(async move { source.pair_video(track_uri, video_uri).await })
+            .await
+            .map_err(error)?
+            .map_err(error)
+    }
+
     /// Downloads the tracks of `selection`, or with `remove` deletes their downloads.
     pub async fn download_selection(
         &self,

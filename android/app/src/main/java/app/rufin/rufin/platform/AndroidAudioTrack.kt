@@ -19,6 +19,8 @@ internal class AndroidAudioTrack(rate: Int, channels: Int, encoding: Int, buffer
         else -> throw IllegalArgumentException("Unsupported PCM encoding: $encoding")
     }
     private val track: AudioTrack
+    private val rate = rate.toLong()
+    private val timestamp = android.media.AudioTimestamp()
 
     init {
         // Matches the layouts the GStreamer sink accepts, in GStreamer's channel order.
@@ -87,17 +89,30 @@ internal class AndroidAudioTrack(rate: Int, channels: Int, encoding: Int, buffer
     }
 
     fun delay(): Int = synchronized(accounting) {
-        val played = pausedHead ?: (track.playbackHeadPosition.toLong() and 0xffff_ffffL)
+        val played = pausedHead ?: heard()
         val queued = (writtenFrames - played) and 0xffff_ffffL
         // The device can consume a pending write before its byte count returns.
         if (queued <= Int.MAX_VALUE) queued.toInt() else 0
     }
 
-    fun pause() = synchronized(accounting) {
+    /**
+     * The frames that have left the speaker. The head counts the frames the mixer took, which
+     * are heard one output path later; a video's picture is timed against what is heard.
+     */
+    private fun heard(): Long {
         val head = track.playbackHeadPosition.toLong() and 0xffff_ffffL
+        if (track.playState != AudioTrack.PLAYSTATE_PLAYING || !track.getTimestamp(timestamp)) return head
+        val since = (System.nanoTime() - timestamp.nanoTime).coerceAtLeast(0L)
+        val presented = (timestamp.framePosition and 0xffff_ffffL) + since * rate / 1_000_000_000L
+        // A timestamp from before a flush names frames this stream never wrote.
+        return if (presented in (head - rate).coerceAtLeast(0L)..head) presented else head
+    }
+
+    fun pause() = synchronized(accounting) {
+        val played = heard()
         track.pause()
         // The mixer can advance briefly after pause. Keep GStreamer's paused clock still.
-        pausedHead = head
+        pausedHead = played
     }
 
     fun resume() = synchronized(writing) {

@@ -32,6 +32,7 @@ pub mod shown;
 pub mod source;
 pub mod stations;
 pub mod themes;
+pub mod video_previews;
 pub mod view;
 mod waveform;
 pub use settings::SettingsHandle;

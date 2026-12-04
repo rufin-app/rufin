@@ -195,7 +195,9 @@ impl AndroidRuntime {
                 false,
                 settings,
                 paths.clone(),
-                playback_gstreamer::start_backend,
+                |processing| {
+                    playback_gstreamer::start_backend(processing, Some(crate::video::host()))
+                },
                 playback_gstreamer::available_audio_outputs,
             ))
             .map_err(error)?;

@@ -33,6 +33,11 @@ msgid ""
 msgstr "使用令牌保护的中继需要在地址末尾附上令牌：?token=…"
 
 msgid ""
+"A video plays its subtitles in this language, as its file names it: en, eng, "
+"ja"
+msgstr ""
+
+msgid ""
 "Albums and artists are grouped again from your files' tags, which can take a "
 "while in a large library."
 msgstr "将根据文件标签重新归类专辑和艺人，大型媒体库可能耗时较长。"
@@ -328,6 +333,9 @@ msgstr "有新的更新可用，重启以应用"
 
 msgid "A server reached at its local address is not cached"
 msgstr "不缓存本地服务器"
+
+msgid "A track's synced lyrics show as the subtitle on its video"
+msgstr ""
 
 msgid "A"
 msgstr "A"
@@ -807,6 +815,11 @@ msgstr "显示视图边框"
 msgid "Brightness (%)"
 msgstr "亮度 (%)"
 
+#, fuzzy
+#| msgid "Brightness (%)"
+msgid "Brightness {}"
+msgstr "亮度 (%)"
+
 msgid "By Lyrics"
 msgstr "按歌词"
 
@@ -1013,6 +1026,9 @@ msgstr "清除此缓存？"
 
 msgid "Clear title"
 msgstr "清除标题"
+
+msgid "Clear video previews"
+msgstr ""
 
 msgid "Clear waveform cache"
 msgstr "清除波形图缓存"
@@ -2475,6 +2491,11 @@ msgstr "布局"
 msgid "Leave empty for an unencrypted archive."
 msgstr "留空则不加密。"
 
+#, fuzzy
+#| msgid "Fullscreen"
+msgid "Leave fullscreen"
+msgstr "全屏"
+
 msgid "Leave out tracks rated two stars or lower"
 msgstr "排除两星及以下曲目"
 
@@ -2486,6 +2507,9 @@ msgstr "留空以保留现有凭据"
 
 msgid "Leave this room first"
 msgstr "请先离开当前房间"
+
+msgid "Leaving the app during a video keeps its picture in a small window"
+msgstr ""
 
 msgid "Left sidebar"
 msgstr "左侧栏"
@@ -2681,6 +2705,9 @@ msgstr "已加载歌词"
 
 msgid "Lyrics offset (ms)"
 msgstr "歌词偏移 (ms)"
+
+msgid "Lyrics on the picture"
+msgstr ""
 
 msgid "Lyrics storage"
 msgstr "歌词存储"
@@ -3126,6 +3153,16 @@ msgstr "未配置数据源"
 msgid "No tracks here yet"
 msgstr "暂无曲目"
 
+#, fuzzy
+#| msgid "Top tracks"
+msgid "No tracks"
+msgstr "最爱曲目"
+
+#, fuzzy
+#| msgid "Providers"
+msgid "No videos"
+msgstr "数据源"
+
 msgid "No"
 msgstr "否"
 
@@ -3203,6 +3240,9 @@ msgstr "{year} 年 10 月"
 
 msgid "Off only for a server you control"
 msgstr "请仅对自建服务器关闭"
+
+msgid "Off plays videos as audio and hides the pairing entries"
+msgstr ""
 
 msgid "Off"
 msgstr "禁用"
@@ -3368,6 +3408,16 @@ msgstr "概览"
 msgid "Page links"
 msgstr "网页链接"
 
+#, fuzzy
+#| msgid "Finish the last track"
+msgid "Pair with a track"
+msgstr "播完当前曲目"
+
+#, fuzzy
+#| msgid "Sign in with a code"
+msgid "Pair with a video"
+msgstr "使用代码登录"
+
 msgid "Parametric"
 msgstr "参数"
 
@@ -3426,6 +3476,9 @@ msgid "Personal API key"
 msgstr "个人 API 密钥"
 
 msgid "Pick"
+msgstr ""
+
+msgid "Picture-in-picture"
 msgstr ""
 
 msgid "Pink"
@@ -3563,6 +3616,11 @@ msgstr "流行"
 msgid "Port"
 msgstr "端口"
 
+#, fuzzy
+#| msgid "Motion"
+msgid "Position"
+msgstr "动效"
+
 msgid "Preamp"
 msgstr "前级"
 
@@ -3574,6 +3632,9 @@ msgstr "优先使用服务器歌词"
 
 msgid "Preferences"
 msgstr "首选项"
+
+msgid "Preferred subtitle language"
+msgstr ""
 
 msgid "Preparing library..."
 msgstr "正在准备媒体库…"
@@ -3910,6 +3971,11 @@ msgstr "移除服务器"
 msgid "Remove unavailable tracks"
 msgstr "移除不可用的曲目"
 
+#, fuzzy
+#| msgid "Remove device"
+msgid "Remove video"
+msgstr "移除设备"
+
 msgid "Remove"
 msgstr "移除"
 
@@ -3945,6 +4011,11 @@ msgstr "覆盖文件内容"
 
 msgid "Replace saved custom headers"
 msgstr "替换已保存的自定义标头"
+
+#, fuzzy
+#| msgid "Lyrics and visualizer"
+msgid "Replaces the visualizer"
+msgstr "歌词和频谱"
 
 msgid "ReplayGain tags"
 msgstr "回放增益标签"
@@ -4436,6 +4507,11 @@ msgstr "显示外部链接"
 msgid "Show header"
 msgstr "显示表头"
 
+#, fuzzy
+#| msgid "Show/hide right sidebar"
+msgid "Show in right sidebar"
+msgstr "显示/隐藏右侧栏"
+
 msgid "Show lyrics in the right panel"
 msgstr "在右侧栏中显示歌词"
 
@@ -4462,6 +4538,16 @@ msgstr "显示星级评分"
 
 msgid "Show tray icon"
 msgstr "显示托盘图标"
+
+#, fuzzy
+#| msgid "Show/hide right sidebar"
+msgid "Show video in sidebar"
+msgstr "显示/隐藏右侧栏"
+
+#, fuzzy
+#| msgid "Show sidebar"
+msgid "Show video"
+msgstr "显示侧栏"
 
 msgid "Show visualizer and lyrics in the right panel"
 msgstr "在右侧栏中显示频谱和歌词"
@@ -4762,6 +4848,14 @@ msgstr "录音室"
 msgid "Style"
 msgstr "样式"
 
+msgid "Subtitles and audio"
+msgstr ""
+
+#, fuzzy
+#| msgid "Disc subtitle"
+msgid "Subtitles"
+msgstr "碟片副标题"
+
 msgid "Suggested stations"
 msgstr "推荐电台"
 
@@ -4999,6 +5093,11 @@ msgstr "曲目电台"
 msgid "Track unavailable"
 msgstr "曲目不可用"
 
+#, fuzzy
+#| msgid "Track number"
+msgid "Track {number}"
+msgstr "曲目编号"
+
 msgid "Track"
 msgstr "曲目"
 
@@ -5222,6 +5321,22 @@ msgstr "版本历史"
 msgid "Via relay"
 msgstr "中继"
 
+#, fuzzy
+#| msgid "Inactive at this sample rate"
+msgid "Video at this place"
+msgstr "此采样率下未激活"
+
+#, fuzzy
+#| msgid "Needs review"
+msgid "Video previews"
+msgstr "需要检查"
+
+msgid "Video"
+msgstr ""
+
+msgid "Videos"
+msgstr ""
+
 msgid "View all"
 msgstr "查看全部"
 
@@ -5245,6 +5360,11 @@ msgstr "音量曲线"
 
 msgid "Volume step"
 msgstr "音量步进"
+
+#, fuzzy
+#| msgid "Volume"
+msgid "Volume {}"
+msgstr "音量"
 
 msgid "Volume"
 msgstr "音量"

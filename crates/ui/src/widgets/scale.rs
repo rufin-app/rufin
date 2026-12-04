@@ -46,19 +46,27 @@ pub fn install_pointer_value_bubble(
     motion.set_propagation_phase(gtk::PropagationPhase::Capture);
     let weak_widget = widget.as_ref().downgrade();
     let preview = bubble.clone();
-    motion.connect_motion(move |_, x, y| {
+    motion.connect_motion(move |motion, x, y| {
         let Some(widget) = weak_widget.upgrade() else {
             return;
         };
-        let Some((value, track_center_y)) = value_at(&widget, x, y) else {
+        // Motion over the bubble reaches here too, and is not over what it shows the value
+        // of. A drag keeps its value wherever the pointer strays.
+        let dragged = motion
+            .current_event_state()
+            .contains(gtk::gdk::ModifierType::BUTTON1_MASK);
+        let Some((value, track_center_y)) =
+            ((dragged || widget.contains(x, y)).then(|| value_at(&widget, x, y))).flatten()
+        else {
             preview.popdown();
             return;
         };
         label.set_text(&value);
-        // Leave 6px above the 12px thumb, independent of the host's padding and height.
+        // Leave 6px above the 12px thumb, independent of the host's padding and height, and
+        // stay above the widget: the pointer on it is never under the bubble.
         preview.set_pointing_to(Some(&gtk::gdk::Rectangle::new(
             x.round() as i32,
-            (track_center_y - 12.0).round() as i32,
+            (track_center_y - 12.0).min(0.0).round() as i32,
             1,
             1,
         )));
@@ -71,6 +79,16 @@ pub fn install_pointer_value_bubble(
 
 pub fn install_value_bubble_dismissal(motion: &gtk::EventControllerMotion, bubble: &gtk::Popover) {
     motion.set_propagation_limit(gtk::PropagationLimit::None);
+    // The bubble is the widget's own, so a pointer on it still counts as on the widget: one
+    // that reaches the bubble has left what it shows the value of.
+    let over = gtk::EventControllerMotion::new();
+    let shown = bubble.downgrade();
+    over.connect_enter(move |_, _, _| {
+        if let Some(shown) = shown.upgrade() {
+            shown.popdown();
+        }
+    });
+    bubble.add_controller(over);
     let preview = bubble.downgrade();
     motion.connect_leave(move |motion| {
         let motion = motion.downgrade();

@@ -260,10 +260,12 @@ pub mod equalizer;
 pub mod fullscreen;
 pub mod fullscreen_background;
 mod icons;
+mod picture;
 mod preset_name;
 mod preset_transfer;
 mod progress;
 mod refill_ring;
+pub mod video_fullscreen;
 pub mod visualizer;
 mod visualizer_settings;
 use bottom::PlayerControls;
@@ -273,6 +275,7 @@ pub struct PlayerDesktopWidgets {
     pub fullscreen_player: FullscreenPlayerParts,
     pub player_controls: PlayerControls,
     pub visualizer: VisualizerParts,
+    pub video: video_fullscreen::VideoParts,
 }
 
 pub mod right_panel;

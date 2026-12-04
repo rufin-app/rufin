@@ -559,6 +559,9 @@ fn queue_title_column(shell: &Rc<crate::player::PlayerUi>) -> gtk::ColumnViewCol
             subtitle.set_visible(!row.track.metadata.artist.is_empty());
             cell.bind_subtitle(row.links(LibraryField::Artist));
         }
+        cell.set_video(
+            !lacking && (row.track.metadata.video || row.track.access.video_uri.is_some()),
+        );
         let cover = cell.cover();
         let Some(window) = shell.shell() else {
             return;
@@ -581,6 +584,7 @@ fn queue_title_column(shell: &Rc<crate::player::PlayerUi>) -> gtk::ColumnViewCol
             cell.title().set_text("");
             playing.unbind(cell.title().upcast_ref());
             cell.clear_subtitle();
+            cell.set_video(false);
             if let Some(window) = unbind_shell.upgrade().and_then(|shell| shell.shell()) {
                 window.artwork.clear_artwork_tile(&cell.cover());
             }

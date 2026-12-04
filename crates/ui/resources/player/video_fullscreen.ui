@@ -1,0 +1,164 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<interface>
+  <requires lib="gtk" version="4.0" />
+  <object class="GtkOverlay" id="root">
+    <property name="hexpand">true</property>
+    <property name="vexpand">true</property>
+    <property name="focusable">true</property>
+    <style>
+      <class name="video-fullscreen" />
+    </style>
+    <child>
+      <object class="GtkPicture" id="picture">
+        <property name="can-shrink">true</property>
+        <property name="content-fit">contain</property>
+        <accessibility>
+          <property name="label" translatable="yes">Video</property>
+        </accessibility>
+      </object>
+    </child>
+    <child type="overlay">
+      <object class="GtkBox" id="heading">
+        <property name="orientation">vertical</property>
+        <property name="valign">start</property>
+        <property name="spacing">2</property>
+        <style>
+          <class name="video-fullscreen-heading" />
+        </style>
+        <child>
+          <object class="GtkLabel" id="title">
+            <property name="xalign">0</property>
+            <property name="ellipsize">end</property>
+            <style>
+              <class name="video-fullscreen-title" />
+            </style>
+          </object>
+        </child>
+        <child>
+          <object class="GtkLabel" id="artist">
+            <property name="xalign">0</property>
+            <property name="ellipsize">end</property>
+            <style>
+              <class name="video-fullscreen-artist" />
+            </style>
+          </object>
+        </child>
+      </object>
+    </child>
+    <child type="overlay">
+      <object class="GtkBox" id="controls">
+        <property name="orientation">vertical</property>
+        <property name="valign">end</property>
+        <property name="spacing">6</property>
+        <style>
+          <class name="video-fullscreen-controls" />
+        </style>
+        <child>
+          <object class="GtkBox">
+            <property name="spacing">12</property>
+            <child>
+              <object class="GtkLabel" id="elapsed">
+                <style>
+                  <class name="numeric" />
+                </style>
+              </object>
+            </child>
+            <child>
+              <object class="GtkScale" id="seek">
+                <property name="hexpand">true</property>
+                <property name="draw-value">false</property>
+                <accessibility>
+                  <property name="label" translatable="yes">Position</property>
+                </accessibility>
+              </object>
+            </child>
+            <child>
+              <object class="GtkLabel" id="duration">
+                <style>
+                  <class name="numeric" />
+                </style>
+              </object>
+            </child>
+          </object>
+        </child>
+        <child>
+          <object class="GtkCenterBox">
+            <child type="center">
+              <object class="GtkBox">
+                <property name="spacing">6</property>
+                <child>
+                  <object class="GtkButton" id="previous">
+                    <property name="icon-name">rufin-media-skip-backward-symbolic</property>
+                    <property name="tooltip-text" translatable="yes">Previous</property>
+                    <accessibility>
+                      <property name="label" translatable="yes">Previous</property>
+                    </accessibility>
+                    <style>
+                      <class name="flat" />
+                      <class name="circular" />
+                    </style>
+                  </object>
+                </child>
+                <child>
+                  <object class="GtkButton" id="play">
+                    <property name="icon-name">rufin-media-playback-start-symbolic</property>
+                    <style>
+                      <class name="flat" />
+                      <class name="circular" />
+                      <class name="video-fullscreen-play" />
+                    </style>
+                  </object>
+                </child>
+                <child>
+                  <object class="GtkButton" id="next">
+                    <property name="icon-name">rufin-media-skip-forward-symbolic</property>
+                    <property name="tooltip-text" translatable="yes">Next</property>
+                    <accessibility>
+                      <property name="label" translatable="yes">Next</property>
+                    </accessibility>
+                    <style>
+                      <class name="flat" />
+                      <class name="circular" />
+                    </style>
+                  </object>
+                </child>
+              </object>
+            </child>
+            <child type="end">
+              <object class="GtkBox">
+                <property name="spacing">6</property>
+                <child>
+                  <object class="GtkMenuButton" id="tracks">
+                    <property name="icon-name">rufin-media-view-subtitles-symbolic</property>
+                    <property name="tooltip-text" translatable="yes">Subtitles and audio</property>
+                    <property name="direction">up</property>
+                    <accessibility>
+                      <property name="label" translatable="yes">Subtitles and audio</property>
+                    </accessibility>
+                    <style>
+                      <class name="flat" />
+                      <class name="circular" />
+                    </style>
+                  </object>
+                </child>
+                <child>
+                  <object class="GtkButton" id="leave">
+                    <property name="icon-name">rufin-view-restore-symbolic</property>
+                    <property name="tooltip-text" translatable="yes">Leave fullscreen</property>
+                    <accessibility>
+                      <property name="label" translatable="yes">Leave fullscreen</property>
+                    </accessibility>
+                    <style>
+                      <class name="flat" />
+                      <class name="circular" />
+                    </style>
+                  </object>
+                </child>
+              </object>
+            </child>
+          </object>
+        </child>
+      </object>
+    </child>
+  </object>
+</interface>

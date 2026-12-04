@@ -89,6 +89,10 @@ pub(in crate::playback) async fn seeded(
         &directory.path().join("playback"),
         &settings,
     );
+    let video_previews = crate::video_previews::VideoPreviewOwner::new(
+        runtime.clone(),
+        &directory.path().join("playback"),
+    );
     settings
         .update(|stored| {
             stored.ui.lyrics.preferences.external_lyrics_enabled = false;
@@ -118,6 +122,7 @@ pub(in crate::playback) async fn seeded(
         visualizer,
         visualizer_drain,
         waveform,
+        video_previews,
         lyrics,
         Vec::new,
         scrobbler,

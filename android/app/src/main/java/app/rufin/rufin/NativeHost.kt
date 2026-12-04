@@ -19,6 +19,10 @@ internal object NativeHost {
 
     external fun initialize(context: Context, documents: AndroidDocuments)
     private external fun configureGstreamer()
+    /** The surface a video's picture draws into. */
+    external fun setPictureSurface(surface: android.view.Surface)
+    /** Draws the picture again at the surface's size, which a paused video does not do by itself. */
+    external fun redrawPicture()
 
     @Synchronized
     fun startGStreamer(context: Context, process: String = "playback") {

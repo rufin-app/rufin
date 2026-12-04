@@ -9,6 +9,7 @@ pub const ADD_ICON: &str = "rufin-list-add-symbolic";
 pub const REMOVE_ICON: &str = "rufin-list-remove-symbolic";
 pub const DELETE_ICON: &str = "rufin-process-stop-symbolic";
 pub const TRASH_ICON: &str = "rufin-user-trash-symbolic";
+pub const VIDEO_ICON: &str = "rufin-video-x-generic-symbolic";
 const SORT_ORDER_ICON: &str = "rufin-sort-name-symbolic";
 const SORT_ORDER_DESCENDING_ICON: &str = "rufin-sort-name-descending-symbolic";
 

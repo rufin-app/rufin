@@ -150,6 +150,7 @@ pub(crate) struct TrackFacts {
     /// Bitrate in kbps, sample rate in Hz, bit depth and channels.
     pub(crate) audio: [Option<i64>; 4],
     pub(crate) modified: Option<i64>,
+    pub(crate) video: bool,
 }
 
 impl TrackFacts {
@@ -176,6 +177,7 @@ impl TrackFacts {
             ]
             .map(|value| value.map(i64::from)),
             modified: metadata.modified_at,
+            video: metadata.video,
         }
     }
 }
@@ -210,6 +212,9 @@ pub(crate) struct Track {
     /// When the audio may have changed, and the hash of the audio analysis is keyed by.
     pub(crate) audio_revision: Option<Vec<u8>>,
     pub(crate) audio_hash: Option<Vec<u8>>,
+    /// The paired video's media URI and who paired it.
+    pub(crate) video_uri: Option<String>,
+    pub(crate) video_origin: Option<String>,
     pub(crate) artists: Vec<ArtistKey>,
     pub(crate) album_artists: Vec<ArtistKey>,
     pub(crate) tags: Vec<(TagKind, i64)>,
@@ -238,6 +243,8 @@ impl Track {
             cue_end: None,
             audio_revision: None,
             audio_hash: None,
+            video_uri: None,
+            video_origin: None,
             artists: Vec::new(),
             album_artists: Vec::new(),
             tags: Vec::new(),
@@ -255,6 +262,8 @@ impl Track {
     pub(crate) fn flags(&self) -> i64 {
         picture_flag(self.binding.as_deref())
             | i64::from(self.cue_path.is_some()) * crate::schema::TRACK_CUE
+            | i64::from(self.facts.video) * crate::schema::TRACK_VIDEO
+            | i64::from(self.video_uri.is_some()) * crate::schema::TRACK_PAIRED
     }
 }
 

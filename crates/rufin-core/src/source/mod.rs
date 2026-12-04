@@ -123,6 +123,8 @@ pub(crate) struct Shared {
     operation: tokio::sync::watch::Sender<SourceOperation>,
     feed: feed::Feed,
     configuration_changed: tokio::sync::watch::Sender<()>,
+    /// Marked each time the device joins a network.
+    network_joined: tokio::sync::watch::Sender<()>,
     /// The last lyrics an edit saved: the track's URI and the text.
     lyrics_edited: tokio::sync::watch::Sender<Option<(String, String)>>,
     discovery: tokio::sync::watch::Sender<Option<DiscoveryUpdate>>,
@@ -495,6 +497,7 @@ impl SourceOwner {
                 saved_dir,
                 feed,
                 configuration_changed: tokio::sync::watch::channel(()).0,
+                network_joined: tokio::sync::watch::channel(()).0,
                 lyrics_edited: tokio::sync::watch::channel(None).0,
                 home_showcase_position: std::sync::atomic::AtomicI64::new(home_variation),
                 home_explore_variation: std::sync::atomic::AtomicI64::new(home_variation),
@@ -2123,6 +2126,9 @@ impl SourceOwner {
     /// The device joined a network, where each open server may answer again and checks whether
     /// it answers at its local address, or left its last one, where no server answers.
     pub fn network_changed(&self, available: bool) {
+        if available {
+            self.shared.network_joined.send_replace(());
+        }
         let clients = self
             .shared
             .clients
@@ -2874,6 +2880,11 @@ impl SourceOwner {
         self.shared.server_controls.1.clone()
     }
 
+    /// Marked each time the device joins a network.
+    pub(crate) fn network_joined(&self) -> tokio::sync::watch::Receiver<()> {
+        self.shared.network_joined.subscribe()
+    }
+
     /// The tracks Delete permanently deleted, each time it deletes.
     pub(crate) fn deleted_tracks(&self) -> async_channel::Receiver<Vec<library::TrackKey>> {
         self.shared.deleted.1.clone()
@@ -2902,6 +2913,34 @@ impl SourceOwner {
                 owner.shared.warn_nonfatal(&error);
             }
         });
+    }
+}
+
+impl SourceOwner {
+    /// What the track at `uri` can pair with, the likeliest first: videos for a track, tracks
+    /// for a video. `query` narrows them by title and artist.
+    pub async fn pair_candidates(
+        &self,
+        uri: String,
+        query: String,
+    ) -> Result<Vec<library::TrackRow>, String> {
+        let found = (self.shared.catalog)
+            .pair_candidates(&uri, &query, 200)
+            .await
+            .map_err(string_error)?;
+        Ok(found.into_iter().map(library::TrackRow::from).collect())
+    }
+
+    /// Pairs the track at `track_uri` with the video at `video_uri`, or takes its video away.
+    pub async fn pair_video(
+        &self,
+        track_uri: String,
+        video_uri: Option<String>,
+    ) -> Result<(), String> {
+        (self.shared.catalog)
+            .pair_video(&track_uri, video_uri.as_deref())
+            .await
+            .map_err(string_error)
     }
 }
 

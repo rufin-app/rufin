@@ -234,6 +234,7 @@ impl Pending {
                 Scope::Rekey { .. }
                 | Scope::Queue { .. }
                 | Scope::Held { .. }
+                | Scope::Paired { .. }
                 | Scope::Analysis { .. }
                 | Scope::AlbumLoudness { .. } => {}
             }

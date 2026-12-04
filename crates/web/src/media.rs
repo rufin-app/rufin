@@ -14,6 +14,7 @@ pub(super) fn routes() -> Router<ProductHandles> {
         .route("/api/genre-names", get(genre_names))
         .route("/api/queue/mix", post(mix))
         .route("/api/favorite", post(favorite))
+        .route("/api/video-pair", get(pair_candidates).post(pair_video))
         .route("/api/rating", post(rating))
         .route("/api/queue/radio", post(radio))
         .route("/api/share", post(share))
@@ -139,6 +140,45 @@ pub(super) async fn favorite(
         .await
         .map_err(bad_request)?;
     Ok(json_response(StatusCode::OK, json!({"favorite":favorite})))
+}
+
+/// What a track can pair with: videos for a track, tracks for a video.
+async fn pair_candidates(
+    State(products): State<ProductHandles>,
+    Query(parameters): Query<HashMap<String, String>>,
+) -> Result<Response<Body>, Error> {
+    let text = |name| parameters.get(name).cloned().unwrap_or_default();
+    let rows = (products.source)
+        .pair_candidates(text("uri"), text("q"))
+        .await
+        .map_err(bad_request)?;
+    let tracks = rows
+        .into_iter()
+        .map(|row| {
+            json!({"uri":row.media_uri,"title":row.title,"artist":row.artist,"album":row.album,
+                "source":row.source_name,
+                "duration":rufin_core::settings::presentation::format_duration((row.duration_millis.max(0) / 1_000) as u32)})
+        })
+        .collect::<Vec<_>>();
+    Ok(json_response(StatusCode::OK, json!({"tracks": tracks})))
+}
+
+/// Pairs a track with a video, or takes its video away.
+async fn pair_video(
+    State(products): State<ProductHandles>,
+    request: Request<Body>,
+) -> Result<Response<Body>, Error> {
+    #[derive(Deserialize)]
+    struct Input {
+        track: String,
+        video: Option<String>,
+    }
+    let input: Input = body(request).await?;
+    (products.source)
+        .pair_video(input.track, input.video)
+        .await
+        .map_err(bad_request)?;
+    Ok(json_response(StatusCode::OK, json!({})))
 }
 
 /// Rates a track, album or artist: 1 to 10 in half stars, or none.

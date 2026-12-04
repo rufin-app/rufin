@@ -345,6 +345,8 @@ pub struct AndroidBrowseRow {
     pub context_id: Option<String>,
     /// A track with its copy, or a collection whose tracks are all downloaded.
     pub downloaded: bool,
+    /// A track with a picture to play.
+    pub video: bool,
     /// What a track or collection row shows of its length and picture: one for a track.
     pub track_count: u64,
     pub duration_millis: u64,
@@ -381,7 +383,10 @@ impl AndroidBrowseRow {
                 },
             ),
         };
+        let video =
+            matches!(&row, Row::Track(track) | Row::AlbumTrack { track, .. } if track.has_video);
         Self {
+            video,
             track_count,
             duration_millis,
             duration_text,

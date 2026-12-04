@@ -25,11 +25,17 @@ rufin-controller.workspace = true
 rufin-core.workspace = true
 app-identity.workspace = true
 desktop-integration.workspace = true
+gst-plugin-gtk4 = { workspace = true, features = ["gtk_v4_20"] }
+gstreamer.workspace = true
+gtk = { workspace = true, features = ["v4_20"] }
 localization.workspace = true
 playback-gstreamer.workspace = true
 process-memory.workspace = true
 tracing.workspace = true
 ui.workspace = true
+
+[target.'cfg(all(unix, not(target_os = "macos")))'.dependencies]
+gst-plugin-gtk4 = { workspace = true, features = ["waylandegl", "x11egl", "dmabuf"] }
 
 [target.'cfg(target_os = "windows")'.dependencies]
 windows-updater.workspace = true

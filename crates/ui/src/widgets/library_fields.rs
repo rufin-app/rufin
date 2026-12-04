@@ -17,6 +17,8 @@ pub trait TrackPresentation: Clone + PartialEq + Send + Sync + 'static {
     fn artwork(&self) -> Option<&[u8]>;
     fn favorite(&self) -> bool;
     fn downloaded(&self) -> bool;
+    /// The track has a picture to play.
+    fn video(&self) -> bool;
     fn download_badge(&self) -> bool {
         crate::downloads::media_download_badge(self.media_uri(), self.downloaded())
     }
@@ -48,6 +50,9 @@ impl TrackPresentation for TrackRow {
     }
     fn downloaded(&self) -> bool {
         self.is_downloaded
+    }
+    fn video(&self) -> bool {
+        self.has_video
     }
     fn track_number(&self) -> Option<i64> {
         Some(self.track_number)
@@ -87,6 +92,9 @@ impl TrackPresentation for std::sync::Arc<QueueRow> {
     }
     fn downloaded(&self) -> bool {
         self.track.access.is_downloaded
+    }
+    fn video(&self) -> bool {
+        self.track.metadata.video || self.track.access.video_uri.is_some()
     }
     fn track_number(&self) -> Option<i64> {
         Some(self.track.metadata.track_number)

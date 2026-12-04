@@ -794,7 +794,7 @@ fn track_json(
     include_preview: bool,
 ) -> Value {
     let mut row = json!({"uri":track.media_uri,"source_id":track.source_id,"title":track.metadata.title,"artist":track.metadata.artist,"album":track.metadata.album,"duration_ms":track.metadata.duration_millis,"favorite":track.state.favorite,
-        "station":library::station_stream(&track.media_uri).is_some()});
+        "station":library::station_stream(&track.media_uri).is_some(),"video":track.metadata.video||track.access.video_uri.is_some()});
     let shown = library::Row::Track(library::TrackRow::from(track.clone()));
     page::links(products, scope, &shown, &mut row);
     row["rating"] = json!(track.state.rating);
@@ -842,6 +842,7 @@ fn playback_json(
                 _ => Vec::new(),
             },"run":current.id.run.map(playback::RunId::get),"track":track_json(products, &page::PageToken::selected(products), &current.row.track, include_preview),"labels":rufin_core::settings::presentation::now_playing_labels(Some(current), None),
             "live":current.live.is_some(),"picture":live_picture(current),
+            "video":rufin_core::playback::video_toggle(&products.settings.load(), Some(current)),
             "playlist_entry":rufin_core::playlists::queued_playlist_entry(&products.source, Arc::clone(&current.row))})),
         "volume":state.controls.volume,"muted":state.controls.muted,"shuffle":state.controls.shuffle_enabled,"auto_dj":state.controls.auto_dj_enabled,
         "repeat":match state.controls.repeat_mode {playback::QueueRepeatMode::Off=>"off",playback::QueueRepeatMode::One=>"one",playback::QueueRepeatMode::All=>"all"},

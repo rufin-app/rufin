@@ -40,6 +40,11 @@ msgstr ""
 "token=..."
 
 msgid ""
+"A video plays its subtitles in this language, as its file names it: en, eng, "
+"ja"
+msgstr ""
+
+msgid ""
 "Albums and artists are grouped again from your files' tags, which can take a "
 "while in a large library."
 msgstr ""
@@ -419,6 +424,9 @@ msgstr "Доступно новое обновление, перезагрузи
 
 msgid "A server reached at its local address is not cached"
 msgstr "Сервер, к которому обращаются по его локальному адресу, не кэшируется"
+
+msgid "A track's synced lyrics show as the subtitle on its video"
+msgstr ""
 
 msgid "A"
 msgstr "А"
@@ -908,6 +916,11 @@ msgstr "Заканчивается около {time}"
 msgid "Brightness (%)"
 msgstr "Яркость (%)"
 
+#, fuzzy
+#| msgid "Brightness (%)"
+msgid "Brightness {}"
+msgstr "Яркость (%)"
+
 msgid "By Lyrics"
 msgstr "По текстам песен"
 
@@ -1122,6 +1135,9 @@ msgstr "Очистить этот кэш?"
 
 msgid "Clear title"
 msgstr "Очистить название"
+
+msgid "Clear video previews"
+msgstr ""
 
 msgid "Clear waveform cache"
 msgstr "Очистить кэш кривых"
@@ -2627,6 +2643,11 @@ msgstr "Макет"
 msgid "Leave empty for an unencrypted archive."
 msgstr "Оставьте пустым для незашифрованного архива."
 
+#, fuzzy
+#| msgid "Fullscreen"
+msgid "Leave fullscreen"
+msgstr "Полноэкранный режим"
+
 msgid "Leave out tracks rated two stars or lower"
 msgstr "Исключить треки с рейтингом две звезды или ниже"
 
@@ -2638,6 +2659,9 @@ msgstr "Оставьте поле пароля пустым, чтобы сохр
 
 msgid "Leave this room first"
 msgstr "Сначала выйдите из этой комнаты"
+
+msgid "Leaving the app during a video keeps its picture in a small window"
+msgstr ""
 
 msgid "Left sidebar"
 msgstr "Левая боковая панель"
@@ -2842,6 +2866,11 @@ msgstr "Текст песни загружен"
 
 msgid "Lyrics offset (ms)"
 msgstr "Смещение текста (мс)"
+
+#, fuzzy
+#| msgid "Lyrics loaded"
+msgid "Lyrics on the picture"
+msgstr "Текст песни загружен"
 
 msgid "Lyrics storage"
 msgstr "Хранилище текстов песен"
@@ -3293,6 +3322,16 @@ msgstr "Не настроено ни одного источника"
 msgid "No tracks here yet"
 msgstr "Здесь пока нет ни одного трека"
 
+#, fuzzy
+#| msgid "Top tracks"
+msgid "No tracks"
+msgstr "Лучшие треки"
+
+#, fuzzy
+#| msgid "Providers"
+msgid "No videos"
+msgstr "Провайдеры"
+
 msgid "No"
 msgstr "Нет"
 
@@ -3370,6 +3409,9 @@ msgstr "Октябрь {year}"
 
 msgid "Off only for a server you control"
 msgstr "Отключайте только для сервера, которым вы управляете"
+
+msgid "Off plays videos as audio and hides the pairing entries"
+msgstr ""
 
 msgid "Off"
 msgstr "Выкл."
@@ -3542,6 +3584,16 @@ msgstr "Обзор"
 msgid "Page links"
 msgstr "Ссылки на страницы"
 
+#, fuzzy
+#| msgid "Finish the last track"
+msgid "Pair with a track"
+msgstr "Завершить последний трек"
+
+#, fuzzy
+#| msgid "Sign in with a code"
+msgid "Pair with a video"
+msgstr "Войти используя код"
+
 msgid "Parametric"
 msgstr "Параметрический"
 
@@ -3604,6 +3656,9 @@ msgid "Personal API key"
 msgstr "Персональный ключ API"
 
 msgid "Pick"
+msgstr ""
+
+msgid "Picture-in-picture"
 msgstr ""
 
 msgid "Pink"
@@ -3741,6 +3796,9 @@ msgstr "Поп"
 msgid "Port"
 msgstr "Порт"
 
+msgid "Position"
+msgstr "Позиция"
+
 msgid "Preamp"
 msgstr "Предварительный усилитель"
 
@@ -3752,6 +3810,9 @@ msgstr "Предпочитать тексты песен с сервера"
 
 msgid "Preferences"
 msgstr "Настройки"
+
+msgid "Preferred subtitle language"
+msgstr ""
 
 msgid "Preparing library..."
 msgstr "Подготовка библиотеки…"
@@ -4094,6 +4155,11 @@ msgstr "Удалить сервер"
 msgid "Remove unavailable tracks"
 msgstr "Удалить недоступные треки"
 
+#, fuzzy
+#| msgid "Remove device"
+msgid "Remove video"
+msgstr "Удалить устройство"
+
 msgid "Remove"
 msgstr "Удалить"
 
@@ -4129,6 +4195,11 @@ msgstr "Заменить содержимое файла"
 
 msgid "Replace saved custom headers"
 msgstr "Заменить сохраненные настраиваемые заголовки"
+
+#, fuzzy
+#| msgid "Lyrics and visualizer"
+msgid "Replaces the visualizer"
+msgstr "Текст песни и визуализатор"
 
 msgid "ReplayGain tags"
 msgstr "Теги ReplayGain"
@@ -4630,6 +4701,11 @@ msgstr "Показывать ссылки на внешние сайты"
 msgid "Show header"
 msgstr "Показать заголовок"
 
+#, fuzzy
+#| msgid "Show/hide right sidebar"
+msgid "Show in right sidebar"
+msgstr "Показать/скрыть правую боковую панель"
+
 msgid "Show lyrics in the right panel"
 msgstr "Показать текст песни в правой панели"
 
@@ -4656,6 +4732,16 @@ msgstr "Показать оценки в звездах"
 
 msgid "Show tray icon"
 msgstr "Показывать значок в системном трее"
+
+#, fuzzy
+#| msgid "Show/hide right sidebar"
+msgid "Show video in sidebar"
+msgstr "Показать/скрыть правую боковую панель"
+
+#, fuzzy
+#| msgid "Show sidebar"
+msgid "Show video"
+msgstr "Показать боковую панель"
 
 msgid "Show visualizer and lyrics in the right panel"
 msgstr "Показать визуализатор и текст песни в правой панели"
@@ -4961,6 +5047,14 @@ msgstr "Студии"
 msgid "Style"
 msgstr "Стиль"
 
+msgid "Subtitles and audio"
+msgstr ""
+
+#, fuzzy
+#| msgid "Disc subtitle"
+msgid "Subtitles"
+msgstr "Субтитры диска"
+
 msgid "Suggested stations"
 msgstr "Рекомендуемые станции"
 
@@ -5207,6 +5301,11 @@ msgstr "Радио по треку"
 msgid "Track unavailable"
 msgstr "Трек недоступен"
 
+#, fuzzy
+#| msgid "Track number"
+msgid "Track {number}"
+msgstr "Номер трека"
+
 msgid "Track"
 msgstr "Трек"
 
@@ -5441,6 +5540,22 @@ msgstr "История версий"
 msgid "Via relay"
 msgstr "Через ретранслятор"
 
+#, fuzzy
+#| msgid "Inactive at this sample rate"
+msgid "Video at this place"
+msgstr "Неактивно при данной частоте дискретизации"
+
+#, fuzzy
+#| msgid "Needs review"
+msgid "Video previews"
+msgstr "Требует проверки"
+
+msgid "Video"
+msgstr ""
+
+msgid "Videos"
+msgstr ""
+
 msgid "View all"
 msgstr "Вид: Всё"
 
@@ -5464,6 +5579,11 @@ msgstr "Шкала громкости"
 
 msgid "Volume step"
 msgstr "Шаг регулировки громкости"
+
+#, fuzzy
+#| msgid "Volume"
+msgid "Volume {}"
+msgstr "Громкость"
 
 msgid "Volume"
 msgstr "Громкость"
@@ -6182,9 +6302,6 @@ msgstr "Добро пожаловать в программу установки
 #~ msgid "Pins"
 #~ msgstr "Закрепленные элементы"
 
-#~ msgid "Position"
-#~ msgstr "Позиция"
-
 #~ msgid "Source to use for cover images and song/artist links"
 #~ msgstr "Источник для обложек и ссылок на песни/исполнителей"
 
@@ -6239,11 +6356,6 @@ msgstr "Добро пожаловать в программу установки
 
 #~ msgid "Download quality"
 #~ msgstr "Качество скачивания"
-
-#, fuzzy
-#~| msgid "Lyrics loaded"
-#~ msgid "Lyrics cache cleared"
-#~ msgstr "Текст песни загружен"
 
 #~ msgid "Refresh source"
 #~ msgstr "Обновить источник"

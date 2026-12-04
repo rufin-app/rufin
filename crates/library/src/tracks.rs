@@ -69,6 +69,9 @@ pub struct TrackAccess {
     pub cue_start_millis: Option<i64>,
     pub cue_end_millis: Option<i64>,
     pub is_downloaded: bool,
+    /// The media URI of the video paired with the track, and how long that video is.
+    pub video_uri: Option<String>,
+    pub video_duration_millis: Option<i64>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -126,6 +129,8 @@ impl From<TrackView> for crate::TrackRow {
             state: track.state,
             is_downloaded: track.access.is_downloaded,
             cue: track.access.cue_path.is_some(),
+            has_video: track.metadata.video || track.access.video_uri.is_some(),
+            paired_video: track.access.video_uri.is_some(),
             links: track.links,
             release_date: track.metadata.release_date,
             source_path: track.access.source_path,

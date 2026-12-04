@@ -907,6 +907,8 @@ internal fun LibraryScreen(model: RufinConnection, preferences: PreferencesConne
     }
     // A cover on its way from a search result to the page it opened, over the shell.
     browse.arrival?.let { arrival -> key(arrival) { app.rufin.rufin.ui.ArrivingCover(arrival, player) } }
+    // The mini player is under the player from when it opens until it starts to close.
+    SideEffect { player.pictures.covered = fullPlayer }
     // The player slides over the page, which stays still and is shaded as far as the player is up.
     if (fullPlayer || playerUp) {
         val scrim = MaterialTheme.colorScheme.scrim
@@ -925,6 +927,10 @@ internal fun LibraryScreen(model: RufinConnection, preferences: PreferencesConne
             }
         }
     }
+    // A video's picture over the whole screen, and alone in a picture-in-picture window.
+    if (player.pictures.fullscreen || app.rufin.rufin.player.PictureInPicture.shown && (player.picture != null || player.videoToggle == true)) app.rufin.rufin.player.VideoFullscreen(player)
+    app.rufin.rufin.player.PictureShownState(player)
+    app.rufin.rufin.player.PictureInPictureState(player)
     if (outputs) PlayerOutputSheet(player) { outputs = false }
     if (sort) BrowseSortSheet(browse, { sort = false }, sortPage, beside = splitShown && sortPage != null && sortPage === rootPages[browse.rootId])
     if (mix) MixSheet(model, browse) { mix = false }

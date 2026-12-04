@@ -62,6 +62,12 @@ impl SourceKind {
         matches!(self, Self::Navidrome | Self::Subsonic)
     }
 
+    /// Whether the server counts a play from the report that its playback started, as
+    /// Jellyfin, Emby and Plex do. An OpenSubsonic server counts the plays Rufin sends it.
+    pub fn counts_started_plays(self) -> bool {
+        matches!(self, Self::Jellyfin | Self::Emby | Self::Plex)
+    }
+
     /// Whether the server picks a radio's tracks itself.
     pub fn recommends(self) -> bool {
         matches!(self, Self::Jellyfin | Self::Emby | Self::Plex) || self.subsonic()

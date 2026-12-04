@@ -122,6 +122,8 @@ enum Body {
         counts: [usize; library::ARTIST_RELEASE_GROUPS],
         source_counts: [usize; library::ARTIST_RELEASE_GROUPS],
         favorites: Option<(MemberRead, usize)>,
+        /// How many of the artist's tracks have a video.
+        videos: usize,
     },
     /// Child folders, then the folder's tracks. Cached child folders have a read; live ones
     /// are the projection's.
@@ -172,6 +174,8 @@ enum Plan {
         favorites: Option<MemberRead>,
         /// The favorite tracks a reread of the releases keeps.
         kept: Option<(MemberRead, usize)>,
+        /// The artist's tracks with a video, or how many a reread of the releases keeps.
+        videos: Result<Box<MemberRead>, usize>,
     },
     Folders {
         projection: FolderProjection,
@@ -699,10 +703,33 @@ impl SourceOwner {
                                 };
                                 member_read(&page, folder, &options, settings, tracks.collection)
                             });
+                            let page = if album_artist {
+                                Route::AlbumArtistTracks(uri.clone())
+                            } else {
+                                Route::ArtistTracks(uri.clone())
+                            };
+                            let with_video = OpenOptions {
+                                filters: crate::filters::ListFilters {
+                                    videos: settings.playback.show_video,
+                                    ..Default::default()
+                                },
+                                ..OpenOptions::default()
+                            };
                             Plan::Releases {
                                 read: release_query(read, route, options, settings),
                                 favorites,
                                 kept: None,
+                                videos: if settings.playback.show_video {
+                                    Ok(Box::new(member_read(
+                                        &page,
+                                        folder,
+                                        &with_video,
+                                        settings,
+                                        Collection::Artist { key, album_artist },
+                                    )))
+                                } else {
+                                    Err(0)
+                                },
                             }
                         } else {
                             Plan::Rows(Read::Members(tracks))
@@ -906,7 +933,12 @@ async fn read(
             read,
             favorites,
             kept,
+            videos,
         } => {
+            let videos = match videos {
+                Ok(videos) => catalog.order(&Read::Members(*videos), cancel).await?.len(),
+                Err(kept) => kept,
+            };
             let mut unfiltered = read.clone();
             unfiltered.filter.clear();
             if let ListKind::ArtistAlbums { filters, .. } = &mut unfiltered.kind {
@@ -959,6 +991,7 @@ async fn read(
                 favorites: favorites
                     .zip(favorite_order.as_ref().map(library::Order::len))
                     .or(kept),
+                videos,
             };
             (
                 fetched.header,
@@ -1682,6 +1715,27 @@ impl View {
         }
     }
 
+    /// The list an artist page's Videos button opens: the artist's tracks that have a video.
+    /// None for an artist without one.
+    pub fn artist_videos(&self) -> Option<crate::saved::SavedList> {
+        let Body::Releases { videos: 1.., .. } = &self.body else {
+            return None;
+        };
+        let route = match &self.route {
+            Route::ArtistDetail(uri) => Route::ArtistTracks(uri.clone()),
+            Route::AlbumArtistDetail(uri) => Route::AlbumArtistTracks(uri.clone()),
+            _ => return None,
+        };
+        Some(crate::saved::SavedList {
+            route,
+            category: CollectionCategory::default(),
+            filters: crate::filters::ListFilters {
+                videos: true,
+                ..Default::default()
+            },
+        })
+    }
+
     /// How many favorite tracks an artist page lists.
     pub fn favorites_len(&self) -> Option<usize> {
         match &self.body {
@@ -2026,6 +2080,7 @@ impl View {
         let Body::Releases {
             read: releases,
             favorites,
+            videos,
             ..
         } = &self.body
         else {
@@ -2038,6 +2093,7 @@ impl View {
                 read: releases,
                 favorites: None,
                 kept: favorites.clone(),
+                videos: Err(*videos),
             },
             None,
             seed,

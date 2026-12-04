@@ -22,7 +22,7 @@ use crate::string_error;
 
 const PAGE: usize = 512;
 /// Received rows apply kind by kind in this order, so parents come before their children.
-const ORDER: [&str; 15] = [
+const ORDER: [&str; 16] = [
     "device",
     "setting",
     "folder",
@@ -31,6 +31,7 @@ const ORDER: [&str; 15] = [
     "artwork",
     "entry",
     "state",
+    "pair",
     "lyrics",
     "listen",
     "plays",
@@ -42,8 +43,9 @@ const ORDER: [&str; 15] = [
 /// Kinds a full pass compares item by item, and whether an item that is gone leaves a
 /// tombstone. Listens and analysis results are compared by id: their values do not change
 /// once recorded, and reading every waveform at each start costs too much.
-const COMPARED: [(&str, bool); 9] = [
+const COMPARED: [(&str, bool); 10] = [
     ("state", true),
+    ("pair", true),
     ("lyrics", true),
     ("plays", true),
     ("folder", true),
@@ -122,6 +124,13 @@ struct StateValue {
     favorite: Option<bool>,
     rating: Option<i64>,
     changed_at: Option<i64>,
+}
+
+/// The video a person paired a track with, or none where they took its video away.
+#[derive(Serialize, Deserialize)]
+struct PairValue {
+    video: Option<String>,
+    changed_at: i64,
 }
 
 /// One row of the lyrics a person picked for a track.
@@ -566,6 +575,7 @@ impl Records {
         let mut kinds = Vec::new();
         let (mut playlists, mut smart) = (Vec::new(), Vec::new());
         let mut states = Vec::new();
+        let mut pairs = Vec::new();
         let mut lyrics = Vec::new();
         let mut entries = Vec::new();
         let mut hashes = Vec::new();
@@ -575,6 +585,7 @@ impl Records {
         for scope in scopes {
             match scope {
                 Scope::Held { uris } => states.extend(uris.iter().cloned()),
+                Scope::Paired { uris } => pairs.extend(uris.iter().cloned()),
                 Scope::Listened { track } => heard.push(*track),
                 Scope::Lyrics { uri } => lyrics.push(uri.clone()),
                 Scope::Playlist {
@@ -626,6 +637,17 @@ impl Records {
                 .map(|uri| format!("state:{}", portable.get(uri).unwrap_or(uri)))
                 .collect::<Vec<_>>();
             let items = self.state_items(Some(&states), Some(portable)).await?;
+            written.extend(self.diff(items, Select::Ids(&ids), true).await?);
+        }
+        if !pairs.is_empty() {
+            pairs.sort_unstable();
+            pairs.dedup();
+            let portable = self.portable(&pairs).await?;
+            let ids = pairs
+                .iter()
+                .map(|uri| format!("pair:{}", portable.get(uri).unwrap_or(uri)))
+                .collect::<Vec<_>>();
+            let items = self.pair_items(Some(&pairs)).await?;
             written.extend(self.diff(items, Select::Ids(&ids), true).await?);
         }
         if !lyrics.is_empty() {
@@ -779,6 +801,13 @@ impl Records {
                     self.state_items(Some(&uris), Some(portable)).await?
                 }
                 None => self.state_items(None, None).await?,
+            },
+            "pair" => match objects {
+                Some(objects) => {
+                    let (uris, _) = self.local_named(objects).await?;
+                    self.pair_items(Some(&uris)).await?
+                }
+                None => self.pair_items(None).await?,
             },
             "listen" => match objects {
                 Some(ids) => {
@@ -938,6 +967,34 @@ impl Records {
             .filter(|source| source.configuration.is_local())
             .map(|source| source.configuration.source_id.clone())
             .collect())
+    }
+
+    /// The videos people paired tracks with or took away, each track and video as the other
+    /// devices name them.
+    async fn pair_items(&self, uris: Option<&[String]>) -> Result<Vec<Item>, String> {
+        let choices = (self.catalog.video_choices(uris).await).map_err(string_error)?;
+        let named = choices
+            .iter()
+            .flat_map(|(track, video, _)| std::iter::once(track.clone()).chain(video.clone()))
+            .collect::<Vec<_>>();
+        let portable = self.portable(&named).await?;
+        let name = |uri: &String| portable.get(uri).unwrap_or(uri).clone();
+        choices
+            .iter()
+            .map(|(track, video, changed_at)| {
+                let video = video.as_ref().map(name);
+                // Two devices that made the same choice at different times agree.
+                Item::digested(
+                    format!("pair:{}", name(track)),
+                    None,
+                    &PairValue {
+                        video: video.clone(),
+                        changed_at: *changed_at,
+                    },
+                    &video,
+                )
+            })
+            .collect()
     }
 
     /// Favorites and ratings Rufin holds. One that waits for its server delivery is held: the
@@ -1700,6 +1757,37 @@ impl Records {
                     });
                 }
                 catalog.put_user_states(&states).await.map_err(string_error)
+            }
+            "pair" => {
+                let mut choices = Vec::new();
+                for row in rows {
+                    let value = match row.deleted {
+                        true => None,
+                        false => Some(decode::<PairValue>(row)?),
+                    };
+                    choices.push((object(row, "pair:")?, value));
+                }
+                let named = choices
+                    .iter()
+                    .flat_map(|(track, value)| {
+                        let video = value.as_ref().and_then(|value| value.video.clone());
+                        std::iter::once(track.clone()).chain(video)
+                    })
+                    .collect::<Vec<_>>();
+                let local = self.local(&named).await?;
+                let here = |uri: String| local.get(&uri).cloned().unwrap_or(uri);
+                let choices = choices
+                    .into_iter()
+                    .map(|(track, value)| {
+                        let changed_at = value.as_ref().map_or(0, |value| value.changed_at);
+                        (
+                            here(track),
+                            value.map(|value| value.video.map(&here)),
+                            changed_at,
+                        )
+                    })
+                    .collect::<Vec<_>>();
+                (catalog.put_video_choices(&choices).await).map_err(string_error)
             }
             "lyrics" => {
                 let uris = rows

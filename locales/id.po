@@ -36,6 +36,11 @@ msgid ""
 msgstr ""
 
 msgid ""
+"A video plays its subtitles in this language, as its file names it: en, eng, "
+"ja"
+msgstr ""
+
+msgid ""
 "Albums and artists are grouped again from your files' tags, which can take a "
 "while in a large library."
 msgstr ""
@@ -403,6 +408,9 @@ msgid "A new update is available, restart to apply"
 msgstr "Pembaruan tersedia, mulai ulang untuk menerapkan"
 
 msgid "A server reached at its local address is not cached"
+msgstr ""
+
+msgid "A track's synced lyrics show as the subtitle on its video"
 msgstr ""
 
 #, fuzzy
@@ -935,6 +943,11 @@ msgstr "Selesai sekitar {time}"
 msgid "Brightness (%)"
 msgstr "Kecerahan (%)"
 
+#, fuzzy
+#| msgid "Brightness (%)"
+msgid "Brightness {}"
+msgstr "Kecerahan (%)"
+
 msgid "By Lyrics"
 msgstr "Berdasarkan Lirik"
 
@@ -1153,6 +1166,9 @@ msgstr "Hapus cache ini?"
 
 msgid "Clear title"
 msgstr "Hapus judul"
+
+msgid "Clear video previews"
+msgstr ""
 
 msgid "Clear waveform cache"
 msgstr "Hapus cache bentuk gelombang"
@@ -2751,6 +2767,11 @@ msgstr "Tata letak"
 msgid "Leave empty for an unencrypted archive."
 msgstr "Biarkan kosong untuk arsip tanpa enkripsi."
 
+#, fuzzy
+#| msgid "Fullscreen"
+msgid "Leave fullscreen"
+msgstr "Layar penuh"
+
 msgid "Leave out tracks rated two stars or lower"
 msgstr "Kecualikan lagu dengan penilaian 2 bintang atau lebih rendah"
 
@@ -2761,6 +2782,9 @@ msgid "Leave the password empty to keep the saved credential"
 msgstr "Biarkan kata sandi kosong untuk tetap memakai kredensial tersimpan"
 
 msgid "Leave this room first"
+msgstr ""
+
+msgid "Leaving the app during a video keeps its picture in a small window"
 msgstr ""
 
 #, fuzzy
@@ -2980,6 +3004,9 @@ msgstr "Lirik dimuat"
 
 msgid "Lyrics offset (ms)"
 msgstr "Offset lirik (ms)"
+
+msgid "Lyrics on the picture"
+msgstr ""
 
 msgid "Lyrics storage"
 msgstr "Penyimpanan lirik"
@@ -3453,6 +3480,16 @@ msgstr "Tidak ada sumber yang dikonfigurasi"
 msgid "No tracks here yet"
 msgstr "Belum ada lagu di sini"
 
+#, fuzzy
+#| msgid "Mood tracks"
+msgid "No tracks"
+msgstr "Mood lagu"
+
+#, fuzzy
+#| msgid "Folders"
+msgid "No videos"
+msgstr "Folder"
+
 msgid "No"
 msgstr "Tidak"
 
@@ -3533,6 +3570,9 @@ msgstr "Oktober {year}"
 
 msgid "Off only for a server you control"
 msgstr "Matikan hanya untuk server yang Anda kelola"
+
+msgid "Off plays videos as audio and hides the pairing entries"
+msgstr ""
 
 msgid "Off"
 msgstr "Mati"
@@ -3710,6 +3750,14 @@ msgstr "Ringkasan"
 msgid "Page links"
 msgstr "Tautan halaman"
 
+#, fuzzy
+#| msgid "Finish the last track"
+msgid "Pair with a track"
+msgstr "Selesaikan lagu terakhir"
+
+msgid "Pair with a video"
+msgstr ""
+
 msgid "Parametric"
 msgstr "Parametrik"
 
@@ -3772,6 +3820,9 @@ msgid "Personal API key"
 msgstr "Kunci API"
 
 msgid "Pick"
+msgstr ""
+
+msgid "Picture-in-picture"
 msgstr ""
 
 #, fuzzy
@@ -3916,6 +3967,11 @@ msgid "Port"
 msgstr "Port"
 
 #, fuzzy
+#| msgid "Motion"
+msgid "Position"
+msgstr "Gerakan"
+
+#, fuzzy
 msgid "Preamp"
 msgstr "Preamp"
 
@@ -3927,6 +3983,9 @@ msgstr "Utamakan lirik dari server"
 
 msgid "Preferences"
 msgstr "Preferensi"
+
+msgid "Preferred subtitle language"
+msgstr ""
 
 msgid "Preparing library..."
 msgstr "Menyiapkan pustaka..."
@@ -4295,6 +4354,11 @@ msgstr "Pilih server"
 msgid "Remove unavailable tracks"
 msgstr "Hapus lagu yang tidak tersedia"
 
+#, fuzzy
+#| msgid "Remove device"
+msgid "Remove video"
+msgstr "Hapus perangkat"
+
 msgid "Remove"
 msgstr "Hapus"
 
@@ -4330,6 +4394,11 @@ msgstr "Ganti isi file"
 
 msgid "Replace saved custom headers"
 msgstr "Ganti header kustom tersimpan"
+
+#, fuzzy
+#| msgid "Expand lyrics and visualizer"
+msgid "Replaces the visualizer"
+msgstr "Perluas lirik dan visualisasi"
 
 msgid "ReplayGain tags"
 msgstr "Tag ReplayGain"
@@ -4857,6 +4926,11 @@ msgstr ""
 msgid "Show header"
 msgstr ""
 
+#, fuzzy
+#| msgid "Hide sidebar"
+msgid "Show in right sidebar"
+msgstr "Sembunyikan sidebar"
+
 msgid "Show lyrics in the right panel"
 msgstr ""
 
@@ -4885,6 +4959,16 @@ msgstr "Cari stasiun"
 
 msgid "Show tray icon"
 msgstr ""
+
+#, fuzzy
+#| msgid "Hide sidebar"
+msgid "Show video in sidebar"
+msgstr "Sembunyikan sidebar"
+
+#, fuzzy
+#| msgid "Show visualizer"
+msgid "Show video"
+msgstr "Tampilkan visualisasi"
 
 msgid "Show visualizer and lyrics in the right panel"
 msgstr "Tampilkan visualisasi dan lirik di panel kanan"
@@ -5207,6 +5291,14 @@ msgstr ""
 msgid "Style"
 msgstr ""
 
+msgid "Subtitles and audio"
+msgstr ""
+
+#, fuzzy
+#| msgid "Disc number"
+msgid "Subtitles"
+msgstr "Nomor disc"
+
 #, fuzzy
 #| msgid "Search stations"
 msgid "Suggested stations"
@@ -5458,6 +5550,10 @@ msgstr ""
 msgid "Track unavailable"
 msgstr ""
 
+#, fuzzy
+msgid "Track {number}"
+msgstr "Disc {number}"
+
 msgid "Track"
 msgstr ""
 
@@ -5689,6 +5785,22 @@ msgstr ""
 msgid "Via relay"
 msgstr ""
 
+#, fuzzy
+#| msgid "Inactive at this sample rate"
+msgid "Video at this place"
+msgstr "Tidak aktif pada laju sampel ini"
+
+#, fuzzy
+#| msgid "Needs review"
+msgid "Video previews"
+msgstr "Perlu ditinjau"
+
+msgid "Video"
+msgstr ""
+
+msgid "Videos"
+msgstr ""
+
 msgid "View all"
 msgstr ""
 
@@ -5711,6 +5823,9 @@ msgid "Volume scale"
 msgstr ""
 
 msgid "Volume step"
+msgstr ""
+
+msgid "Volume {}"
 msgstr ""
 
 msgid "Volume"

@@ -44,12 +44,16 @@ internal class PreferencesConnection(private val connection: RufinConnection, co
     /** Whether a tablet shows the compact sidebar in place of the full one. */
     var sidebarCompact by mutableStateOf(false)
         private set
+    /** Whether leaving the app during a video keeps its picture in a window. */
+    var pictureInPicture by mutableStateOf(true)
+        private set
     var themeErrors by mutableStateOf<List<String>>(emptyList())
         private set
     val applicationSettings by derivedStateOf(structuralEqualityPolicy()) { connection.preferences?.player?.application }
     val castNetworkInterface by derivedStateOf(structuralEqualityPolicy()) { connection.preferences?.castNetworkInterface }
     val reduceMotion by derivedStateOf { applicationSettings?.reduceMotion == true }
     val showDownloadedBadges by derivedStateOf { applicationSettings?.showDownloadedBadges != false }
+    val showVideo by derivedStateOf { connection.preferences?.player?.playback?.showVideo != false }
     val gridFavoriteBadges by derivedStateOf { applicationSettings?.gridFavoriteBadges != false }
     val gridStarRatings by derivedStateOf { applicationSettings?.gridStarRatings == true }
     val fitCovers by derivedStateOf { applicationSettings?.fitCovers == true }
@@ -60,6 +64,10 @@ internal class PreferencesConnection(private val connection: RufinConnection, co
         sidebarCompact = compact
         gestures?.edit()?.putBoolean("sidebar_compact", compact)?.apply()
     }
+    fun changePictureInPicture(on: Boolean) {
+        pictureInPicture = on
+        gestures?.edit()?.putBoolean("picture_in_picture", on)?.apply()
+    }
     fun showFeedback(message: String) { connection.showFeedback(message) }
 
     suspend fun observe() {
@@ -68,6 +76,7 @@ internal class PreferencesConnection(private val connection: RufinConnection, co
             val left = storage.getString("swipe_left", BrowseSwipeAction.Favorite.name)
             val right = storage.getString("swipe_right", BrowseSwipeAction.PlayLater.name)
             sidebarCompact = storage.getBoolean("sidebar_compact", false)
+            pictureInPicture = storage.getBoolean("picture_in_picture", true)
             Triple(storage, left, right)
         }
         gestures = savedGestures.first

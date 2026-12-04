@@ -73,7 +73,8 @@ impl Catalog {
             .bind(source_id).bind(prefix).bind(after).fetch_all(&mut *connection).await?)
     }
 
-    /// The indexed file tracks of `albums`, by album, in album order.
+    /// The file tracks of `albums` that are listed or are a track's paired video, by album, in
+    /// album order.
     pub async fn source_artwork_album_tracks(
         &self,
         source_id: &str,

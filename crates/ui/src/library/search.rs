@@ -208,6 +208,9 @@ impl SearchItem {
             Self::Artist(_) => "",
         }
     }
+    fn has_video(&self) -> bool {
+        matches!(self, Self::Track(row, _) if row.has_video)
+    }
     fn is_downloaded(&self) -> bool {
         matches!(self, Self::Track(row, _) if crate::widgets::library_fields::TrackPresentation::download_badge(row))
     }
@@ -1067,6 +1070,7 @@ fn search_merged_column(
                 .downloads
                 .bind_download_badge(&downloaded, value.is_downloaded());
         }
+        cell.set_video(value.has_video());
         if let Some(playing) = bind_playing.as_ref() {
             if let Some(uri) = value.media_uri() {
                 playing.bind(title.upcast_ref(), item.position(), &uri);

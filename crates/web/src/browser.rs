@@ -329,6 +329,11 @@ impl<'a> Shown<'a> {
         json!({"kind":self.kind(),"uri":self.uri(),"favorite":!self.favorite()}).to_string()
     }
 
+    /// The track has a picture to play.
+    fn video(&self) -> bool {
+        matches!(&self.row, Row::Track(track) | Row::AlbumTrack { track, .. } if track.has_video)
+    }
+
     fn artist(&self) -> &str {
         match &self.row {
             Row::Track(track) | Row::AlbumTrack { track, .. } => &track.artist,
@@ -793,6 +798,16 @@ fn page_head<'a>(
     );
     if let Header::Smart(_) = header {
         head.radio_from(opened.rows.first());
+    }
+    // An artist with videos has their tracks with one a press away.
+    if let Some(videos) = opened.view.artist_videos() {
+        let mut page = token.at(videos.route);
+        page.options.filters = videos.filters;
+        head.counts.push((
+            "rufin-video-x-generic-symbolic",
+            localization::tr("Videos"),
+            page.json(),
+        ));
     }
     if let Some(section) = section {
         head.sub_page(section);
@@ -1564,6 +1579,7 @@ struct QueueRow {
     pub position: u64,
     pub title: String,
     pub artist: String,
+    pub video: bool,
 }
 
 /// The sidebar entries GTK shows, in its order, that the web has pages for.
@@ -1863,6 +1879,7 @@ async fn index(
         layout["fullscreen_lyrics_under"] =
             json!(settings.player_display.fullscreen_lyrics_under_cover);
         layout["fullscreen_pane"] = json!(settings.fullscreen_pane);
+        layout["show_video"] = json!(settings.playback.show_video);
         page.layout = layout.to_string();
         page.private_mode = settings.application.private_mode;
         page.queue_size = size_style(
@@ -1898,6 +1915,7 @@ async fn index(
                 position: row["position"].as_u64().unwrap_or_default(),
                 title: row["track"]["title"].as_str().unwrap_or_default().into(),
                 artist: row["track"]["artist"].as_str().unwrap_or_default().into(),
+                video: row["track"]["video"].as_bool().unwrap_or_default(),
             })
             .collect();
         page.artist = playback["current"]["track"]["artist"]

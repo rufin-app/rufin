@@ -33,6 +33,11 @@ msgid ""
 msgstr ""
 
 msgid ""
+"A video plays its subtitles in this language, as its file names it: en, eng, "
+"ja"
+msgstr ""
+
+msgid ""
 "Albums and artists are grouped again from your files' tags, which can take a "
 "while in a large library."
 msgstr ""
@@ -324,6 +329,9 @@ msgid "A new update is available, restart to apply"
 msgstr ""
 
 msgid "A server reached at its local address is not cached"
+msgstr ""
+
+msgid "A track's synced lyrics show as the subtitle on its video"
 msgstr ""
 
 msgid "A"
@@ -920,6 +928,9 @@ msgstr ""
 msgid "Brightness (%)"
 msgstr ""
 
+msgid "Brightness {}"
+msgstr ""
+
 #, fuzzy
 #| msgid "Lyrics"
 msgid "By Lyrics"
@@ -1198,6 +1209,9 @@ msgstr "搜尋歌詞"
 #| msgid "Add a title"
 msgid "Clear title"
 msgstr "新增標題"
+
+msgid "Clear video previews"
+msgstr ""
 
 #, fuzzy
 #| msgid "Search Lyrics"
@@ -2968,6 +2982,11 @@ msgstr "佈局"
 msgid "Leave empty for an unencrypted archive."
 msgstr ""
 
+#, fuzzy
+#| msgid "Toggle Fullscreen"
+msgid "Leave fullscreen"
+msgstr "切換全螢幕"
+
 msgid "Leave out tracks rated two stars or lower"
 msgstr ""
 
@@ -2978,6 +2997,9 @@ msgid "Leave the password empty to keep the saved credential"
 msgstr ""
 
 msgid "Leave this room first"
+msgstr ""
+
+msgid "Leaving the app during a video keeps its picture in a small window"
 msgstr ""
 
 #, fuzzy
@@ -3208,6 +3230,11 @@ msgstr "歌詞已載入"
 
 msgid "Lyrics offset (ms)"
 msgstr "歌詞延遲 (ms)"
+
+#, fuzzy
+#| msgid "Lyrics loaded"
+msgid "Lyrics on the picture"
+msgstr "歌詞已載入"
 
 #, fuzzy
 #| msgid "Lyrics loaded"
@@ -3754,6 +3781,16 @@ msgstr "未設置來源"
 msgid "No tracks here yet"
 msgstr "暫無曲目"
 
+#, fuzzy
+#| msgid "Mood tracks"
+msgid "No tracks"
+msgstr "氛圍曲目"
+
+#, fuzzy
+#| msgid "Folders"
+msgid "No videos"
+msgstr "資料夾"
+
 msgid "No"
 msgstr "不"
 
@@ -3842,6 +3879,9 @@ msgid "October {year}"
 msgstr ""
 
 msgid "Off only for a server you control"
+msgstr ""
+
+msgid "Off plays videos as audio and hides the pairing entries"
 msgstr ""
 
 msgid "Off"
@@ -4036,6 +4076,14 @@ msgstr "總覽"
 msgid "Page links"
 msgstr ""
 
+#, fuzzy
+#| msgid "Favorite tracks"
+msgid "Pair with a track"
+msgstr "最愛的曲目"
+
+msgid "Pair with a video"
+msgstr ""
+
 msgid "Parametric"
 msgstr ""
 
@@ -4100,6 +4148,9 @@ msgid "Personal API key"
 msgstr "使用 API 金鑰"
 
 msgid "Pick"
+msgstr ""
+
+msgid "Picture-in-picture"
 msgstr ""
 
 msgid "Pink"
@@ -4273,6 +4324,9 @@ msgstr "流行"
 msgid "Port"
 msgstr ""
 
+msgid "Position"
+msgstr "位置"
+
 msgid "Preamp"
 msgstr ""
 
@@ -4284,6 +4338,9 @@ msgstr "偏好伺服器歌詞"
 
 msgid "Preferences"
 msgstr "偏好設定"
+
+msgid "Preferred subtitle language"
+msgstr ""
 
 msgid "Preparing library..."
 msgstr "媒體庫準備中..."
@@ -4698,6 +4755,11 @@ msgstr "移除資料夾"
 msgid "Remove unavailable tracks"
 msgstr "專輯標題"
 
+#, fuzzy
+#| msgid "Remove folder"
+msgid "Remove video"
+msgstr "移除資料夾"
+
 msgid "Remove"
 msgstr "移除"
 
@@ -4743,6 +4805,11 @@ msgstr ""
 
 msgid "Replace saved custom headers"
 msgstr ""
+
+#, fuzzy
+#| msgid "No lyrics"
+msgid "Replaces the visualizer"
+msgstr "無歌詞"
 
 #, fuzzy
 #| msgid "Saving..."
@@ -5333,6 +5400,11 @@ msgstr "顯示外部連結"
 msgid "Show header"
 msgstr "顯示側邊欄"
 
+#, fuzzy
+#| msgid "Show/hide right sidebar"
+msgid "Show in right sidebar"
+msgstr "顯示/隱藏右側邊欄"
+
 msgid "Show lyrics in the right panel"
 msgstr "顯示歌詞在右側邊欄"
 
@@ -5365,6 +5437,16 @@ msgstr "重新搜尋"
 
 msgid "Show tray icon"
 msgstr ""
+
+#, fuzzy
+#| msgid "Show/hide right sidebar"
+msgid "Show video in sidebar"
+msgstr "顯示/隱藏右側邊欄"
+
+#, fuzzy
+#| msgid "Show sidebar"
+msgid "Show video"
+msgstr "顯示側邊欄"
 
 msgid "Show visualizer and lyrics in the right panel"
 msgstr "在右側邊欄顯示歌詞與視覺效果"
@@ -5740,6 +5822,14 @@ msgstr "音訊"
 msgid "Style"
 msgstr ""
 
+msgid "Subtitles and audio"
+msgstr ""
+
+#, fuzzy
+#| msgid "Disc number"
+msgid "Subtitles"
+msgstr "光碟編號"
+
 #, fuzzy
 #| msgid "Search Again"
 msgid "Suggested stations"
@@ -6019,6 +6109,11 @@ msgstr "曲目電台"
 msgid "Track unavailable"
 msgstr "藝人名稱"
 
+#, fuzzy
+#| msgid "Track number"
+msgid "Track {number}"
+msgstr "曲序"
+
 msgid "Track"
 msgstr "曲目"
 
@@ -6282,6 +6377,22 @@ msgstr ""
 msgid "Via relay"
 msgstr ""
 
+#, fuzzy
+#| msgid "Search lyrics"
+msgid "Video at this place"
+msgstr "搜尋歌詞"
+
+#, fuzzy
+#| msgid "Overview"
+msgid "Video previews"
+msgstr "總覽"
+
+msgid "Video"
+msgstr ""
+
+msgid "Videos"
+msgstr ""
+
 msgid "View all"
 msgstr ""
 
@@ -6304,6 +6415,9 @@ msgid "Volume scale"
 msgstr ""
 
 msgid "Volume step"
+msgstr ""
+
+msgid "Volume {}"
 msgstr ""
 
 msgid "Volume"
@@ -6895,9 +7009,6 @@ msgstr ""
 #~ msgid "Pins"
 #~ msgstr "釘選"
 
-#~ msgid "Position"
-#~ msgstr "位置"
-
 #, fuzzy
 #~| msgid "Selection"
 #~ msgid "Select"
@@ -6949,11 +7060,6 @@ msgstr ""
 
 #~ msgid "Download quality"
 #~ msgstr "下載品質"
-
-#, fuzzy
-#~| msgid "Lyrics loaded"
-#~ msgid "Lyrics cache cleared"
-#~ msgstr "歌詞已載入"
 
 #, fuzzy
 #~| msgid "Refresh section"

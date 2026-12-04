@@ -17,6 +17,7 @@ pub use payload_hash::payload_hash;
 #[cfg(target_os = "macos")]
 mod tls;
 mod transcode;
+mod video_frames;
 mod visualizer;
 mod waveform;
 
@@ -24,6 +25,7 @@ pub use loudness::{
     AnalyzedLoudness, LoudnessAnalysis, album_loudness, analyze_loudness_cancellable,
 };
 pub use transcode::{TranscodeOptions, TranscodedAudioReader, VisualizerFrame, transcode_audio};
+pub use video_frames::{video_cover, video_frames};
 pub use waveform::generate_waveform_peaks_cancellable;
 
 pub use visualizer::{

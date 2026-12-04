@@ -118,6 +118,10 @@ internal fun PlayerScreen(player: PlayerConnection, preferences: PreferencesConn
     onPull: (Float) -> Unit, onPullEnd: (Boolean) -> Unit, onClose: () -> Unit) {
     val reduceMotion = LocalReduceMotion.current
     val scope = rememberCoroutineScope()
+    // The player shows pictures while it is open, also over its lyrics and visualizer. While it closes it keeps its
+    // own, and the mini player it uncovers takes the picture over from it.
+    val picture = rememberPicture(player, PicturePlace.PLAYER, player.pictures.covered)
+        ?: player.picture.takeIf { !player.pictures.covered && !player.pictures.fullscreen }
     var surface by remember { mutableStateOf<PlayerSurface?>(null) }
     var output by remember { mutableStateOf(false) }
     // The queue under a phone's player: a swipe up opens it, another expands it.
@@ -346,7 +350,7 @@ internal fun PlayerScreen(player: PlayerConnection, preferences: PreferencesConn
                             val viewportHeight = maxHeight
                             // The line under the cover is the phone's; beside the pane the lyrics show in full.
                             // Tapping it opens the lyrics, as their button does.
-                            val content: @Composable (Modifier) -> Unit = { MainPlayerArtwork(player, artwork, currentLineEnabled && !wide && !lift.shown,
+                            val content: @Composable (Modifier) -> Unit = { MainPlayerArtwork(player, artwork, picture, !lyricsShown, currentLineEnabled && !wide && !lift.shown,
                                 { surface = PlayerSurface.LYRICS }.takeIf { lyricsEnabled }, it.clipToBounds(),
                                 trackOffset.value, neighbours) { artworkPixels = it } }
                             val controls: @Composable () -> Unit = {
@@ -383,7 +387,8 @@ internal fun PlayerScreen(player: PlayerConnection, preferences: PreferencesConn
                                     (if (MaterialTheme.colorScheme.onSurface.luminance() > .5f) Color.Black else Color.White)
                                         .copy(alpha = it.fullscreenPaneBoxOpacity.toFloat())
                                 } ?: Color.Transparent
-                                Surface(Modifier.weight(1.15f).fillMaxHeight().padding(top = 8.dp, bottom = 16.dp), shape = RoundedCornerShape(24.dp),
+                                // A video's picture has half the screen.
+                                Surface(Modifier.weight(if (player.picture != null) 1f else 1.15f).fillMaxHeight().padding(top = 8.dp, bottom = 16.dp), shape = RoundedCornerShape(24.dp),
                                     color = paneBox) {
                                     Column {
                                         val syncing = pane == PlayerPane.LYRICS && lyricsTools.syncing
@@ -571,11 +576,15 @@ private fun BoxScope.PlayerBar(player: PlayerConnection, artwork: Cover, lift: Q
 }
 
 @Composable
-private fun MainPlayerArtwork(player: PlayerConnection, artwork: Cover, showCurrentLine: Boolean, onCurrentLine: (() -> Unit)?, modifier: Modifier,
-    offset: Float, neighbours: Pair<ByteArray?, ByteArray?>, onArtworkSize: (Int) -> Unit) {
+private fun MainPlayerArtwork(player: PlayerConnection, artwork: Cover, picture: app.rufin.rufin.shared.playback.PictureSize?,
+    /** The lyrics show nowhere else on the screen: a picture carries the sung line. */
+    subtitles: Boolean, currentLine: Boolean,
+    onCurrentLine: (() -> Unit)?, modifier: Modifier, offset: Float, neighbours: Pair<ByteArray?, ByteArray?>, onArtworkSize: (Int) -> Unit) {
     val reduceMotion = LocalReduceMotion.current
     // The line keeps its place until the new track's lyrics are known, so a track change moves
     // the cover once, not away and back.
+    // A picture that carries the sung line leaves none to show under it.
+    val showCurrentLine = currentLine && !(picture != null && subtitles && player.settings?.playback?.lyricsOnVideo != false)
     val lyrics = player.currentLyrics
     // Only timed lyrics have a line to show here.
     val known = if (lyrics == null || lyrics.loading) null else lyrics.document?.lines?.any { it.startMillis != null } == true
@@ -602,8 +611,24 @@ private fun MainPlayerArtwork(player: PlayerConnection, artwork: Cover, showCurr
                 if (offset < 0f) neighbours.second?.let { binding ->
                     Artwork(rememberArtwork(binding, player, pixels), Modifier.size(side).graphicsLayer { translationX = offset + step })
                 }
-                PlayerCover(player, artwork, Modifier.size(side).graphicsLayer { translationX = offset }
-                    .onSizeChanged { onArtworkSize(maxOf(it.width, it.height)) })
+                // A video plays where its cover stands, in its own shape; a tap gives it the screen.
+                val shown = rememberCoverSlot(player, picture, artwork)
+                when (val slot = shown.slot) {
+                    is CoverSlot.Picture -> {
+                        val (held, drawn) = rememberCoverUntilDrawn(shown.before)
+                        val shape = if (held != null) 1f else slot.shape
+                        val width = minOf(maxWidth, maxHeight * shape)
+                        val full = minOf(maxWidth, maxHeight * slot.shape)
+                        Box(Modifier.size(width, width / shape).graphicsLayer { translationX = offset }.clip(CoverShape),
+                            contentAlignment = Alignment.BottomCenter) {
+                            VideoPicture(Modifier.fillMaxSize().clickable(onClickLabel = translate("Fullscreen")) { player.pictures.fullscreen = true },
+                                held, drawn, androidx.compose.ui.unit.DpSize(full, full / slot.shape))
+                            if (subtitles) PictureLyricsLine(player, Modifier.padding(horizontal = 12.dp, vertical = 8.dp), MaterialTheme.typography.titleMedium)
+                        }
+                    }
+                    is CoverSlot.Art -> PlayerCover(player, slot.cover, Modifier.size(side).graphicsLayer { translationX = offset }
+                        .onSizeChanged { onArtworkSize(maxOf(it.width, it.height)) })
+                }
             }
             Spacer(Modifier.height(space))
         }
@@ -637,7 +662,7 @@ private fun PlayerContext(player: PlayerConnection, modifier: Modifier) {
     }
 }
 
-/** The output pill on the left; Share, Lyrics (or the visualizer), Settings and Queue on the right. Beside
+/** The output pill on the left; a video's toggle, Share, Lyrics (or the visualizer), Settings and Queue on the right. Beside
  *  a wide player's pane, which holds the lyrics, the visualizer and the queue, only Share and Settings. */
 @Composable
 private fun PlayerActions(player: PlayerConnection, onOutput: () -> Unit, onShare: () -> Unit, view: PlayerSurface?,
@@ -645,7 +670,7 @@ private fun PlayerActions(player: PlayerConnection, onOutput: () -> Unit, onShar
     val routes = player.service?.outputs?.routes?.collectAsState()?.value.orEmpty()
     val outputName = routes.firstOrNull { it.selected }?.name ?: translate("Audio output")
     // The pill gives way to the buttons when they leave it no room.
-    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically,
+    Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 24.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween) {
         Surface(onOutput, Modifier.weight(1f, fill = false).padding(end = 8.dp).height(36.dp).widthIn(max = 220.dp), shape = RoundedCornerShape(18.dp),
             color = MaterialTheme.colorScheme.surfaceContainerHigh) {
@@ -656,6 +681,8 @@ private fun PlayerActions(player: PlayerConnection, onOutput: () -> Unit, onShar
             }
         }
         Row {
+            // A track with a video plays it, or its sound alone.
+            player.videoToggle?.let { on -> ToolButton("rufin-video-x-generic-symbolic", "Video", selected = on, action = player::toggleVideo) }
             ToolButton("rufin-share-symbolic", "Share", action = onShare)
             when (view) {
                 PlayerSurface.LYRICS -> ToolButton("rufin-text-center-symbolic", "Lyrics") { onView(view) }
@@ -857,6 +884,7 @@ private fun PlayerProgress(player: PlayerConnection) {
     val slider = remember(range) { SliderState(trackRange = range) }
     slider.value = displayedPosition.toFloat().coerceIn(range)
     Column(Modifier.fillMaxWidth()) {
+        if (dragging) seeking?.let { SeekPreview(player, it.toLong().toULong(), it / duration.coerceAtLeast(1f)) }
         Slider(slider,
             onValueChange = { dragging = true; seeking = it }, onValueChangeFinished = {
                 committed = current

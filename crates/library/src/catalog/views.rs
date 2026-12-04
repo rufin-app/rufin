@@ -654,14 +654,16 @@ impl Art {
 }
 
 impl Context<'_> {
-    /// Own picture when covers are distinct or the album has none, else the album's, else the
-    /// first artist's; an album's cover lookup falls back to that artist.
+    /// Own picture when covers are distinct, the album has none or the track is a video, whose
+    /// cover is a frame of it; else the album's, else the first artist's. An album's cover
+    /// lookup falls back to that artist.
     pub(crate) fn track_art(&self, derived: &Derived, record: &TrackRec) -> Art {
         let album = self
             .album_of(record)
             .map_or(Art::None, |album| self.album_art(derived, album));
         if record.flags & PICTURE != 0
             && (self.snapshot.distinct_track_covers
+                || record.flags & VIDEO != 0
                 || matches!(album, Art::None | Art::Release(_, None)))
         {
             return Art::Track(i64::from(record.key));
@@ -1350,6 +1352,7 @@ impl Context<'_> {
         self.track_holds(record, filter, false)
             && (!filters.favorites || favorite(record.flags))
             && (!filters.downloaded || record.flags & DOWNLOADED != 0)
+            && (!filters.videos || record.flags & (VIDEO | VIDEO_PAIR) != 0)
             && (filters.genres.is_empty() || self.track_tags(record).any(|slot| kept.genre(slot)))
             && kept.facts(
                 record.year,

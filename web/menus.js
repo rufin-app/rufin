@@ -513,6 +513,46 @@ let newPlaylistUris = { uris: [] };
 let playlistSource = null;
 
 // Makes a new playlist of `uris` (or a {page}), its name starting as `name`.
+// A track's video entry: Remove video, or the list that pairs it with a video or a track.
+function videoAction(uri, entry) {
+  const pair = (track, video) => run(() => api("/video-pair", "POST", { track, video }));
+  if (entry === "Remove") return [tr("Remove video"), () => pair(uri, null), "rufin-video-x-generic-symbolic"];
+  const videos = entry === "PairVideo";
+  const title = videos ? tr("Pair with a video") : tr("Pair with a track");
+  return [title, () => openVideoPair(uri, title, videos, pair), "rufin-video-x-generic-symbolic"];
+}
+
+// The latest search's rows are the ones shown.
+let pairSearch = 0;
+
+function openVideoPair(uri, title, videos, pair) {
+  const dialog = $("video-pair-dialog"), search = $("video-pair-search"), list = $("video-pair-list");
+  $("video-pair-title").textContent = title;
+  $("video-pair-empty").textContent = videos ? tr("No videos") : tr("No tracks");
+  const load = async () => {
+    const turn = ++pairSearch;
+    const found = await api(`/video-pair?uri=${encodeURIComponent(uri)}&q=${encodeURIComponent(search.value.trim())}`);
+    if (turn !== pairSearch) return;
+    $("video-pair-empty").hidden = found.tracks.length > 0;
+    list.replaceChildren(...found.tracks.map((track) => {
+      const item = el("li", "");
+      const row = button("", () => {
+        // The pair is the track's: a video that picks a track becomes its video.
+        pair(videos ? uri : track.uri, videos ? track.uri : uri);
+        dialog.close();
+      }, null, "video-pair-row");
+      row.append(el("strong", "", track.title), el("span", "", [track.artist, track.album, track.source].filter(Boolean).join(" · ")), el("time", "", track.duration));
+      item.append(row);
+      return item;
+    }));
+  };
+  search.value = "";
+  search.oninput = () => run(load);
+  dialog.showModal();
+  search.focus();
+  run(load);
+}
+
 async function openName(uris = [], name = "") {
   newPlaylistUris = Array.isArray(uris) ? { uris } : uris;
   $("playlist-name").value = name;
@@ -654,6 +694,7 @@ export {
   shareAction,
   closeMenus,
   openName,
+  videoAction,
   playRadio,
   playlistMenu,
   radioMenu,

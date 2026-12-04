@@ -84,6 +84,12 @@ pub struct PreparedStream {
     pub loudness: Option<TrackLoudness>,
     pub row: Option<std::sync::Arc<crate::QueueRow>>,
     pub artwork_path: Option<Arc<PathBuf>>,
+    /// The stream is a video's: its picture can play.
+    pub video: bool,
+    /// The subtitle file beside the video, by its address.
+    pub subtitles: Option<String>,
+    /// Which of the file's tracks play.
+    pub tracks: TrackChoice,
 }
 
 impl PreparedStream {
@@ -93,6 +99,9 @@ impl PreparedStream {
             loudness,
             row: None,
             artwork_path: None,
+            video: false,
+            subtitles: None,
+            tracks: TrackChoice::default(),
         }
     }
 
@@ -101,6 +110,7 @@ impl PreparedStream {
         row: std::sync::Arc<crate::QueueRow>,
         content_type: Option<String>,
     ) -> Self {
+        self.video |= row.track.metadata.video;
         self.row = Some(row);
         if self.stream.content_type.is_none() {
             self.stream.content_type = content_type;
@@ -267,6 +277,27 @@ pub enum BackendCommand {
     ConfigureAudio(BackendAudioSettings),
     SetPlaybackRate(f64),
     SetVisualizerEnabled(bool),
+    /// Whether a picture shows somewhere; a video's picture is decoded only while one does.
+    SetPictureEnabled(bool),
+}
+
+/// Which of a file's tracks play.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct TrackChoice {
+    /// The audio track by its id: the file's first without one, or where the file has no
+    /// such track.
+    pub audio: Option<String>,
+    pub subtitle: SubtitleChoice,
+}
+
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub enum SubtitleChoice {
+    #[default]
+    Off,
+    /// The file's first subtitle track in this language.
+    Language(String),
+    /// The subtitle track with this id.
+    Track(String),
 }
 
 impl BackendCommand {
@@ -282,7 +313,8 @@ impl BackendCommand {
             Self::SetOutputVolume { .. }
             | Self::ConfigureAudio(_)
             | Self::SetPlaybackRate(_)
-            | Self::SetVisualizerEnabled(_) => None,
+            | Self::SetVisualizerEnabled(_)
+            | Self::SetPictureEnabled(_) => None,
         }
     }
 }
@@ -365,6 +397,16 @@ pub enum BackendEvent {
     Visualizer {
         run: RunId,
         levels: Vec<f64>,
+    },
+    /// The run shows a picture of this size, or stopped showing one.
+    Picture {
+        run: RunId,
+        size: Option<crate::PictureSize>,
+    },
+    /// The tracks and chapters of the run's file, and which tracks play.
+    Tracks {
+        run: RunId,
+        tracks: crate::MediaTracks,
     },
     /// The backend can no longer play this run.
     Error {

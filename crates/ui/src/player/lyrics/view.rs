@@ -271,7 +271,7 @@ mod karaoke_text {
             self.imp().label.borrow().as_ref().unwrap().text().len()
         }
 
-        pub(super) fn add_highlight(&self, highlight: LyricsCueHighlight) {
+        pub(in crate::player::lyrics) fn add_highlight(&self, highlight: LyricsCueHighlight) {
             self.imp().highlights.borrow_mut().push(highlight);
         }
 
@@ -385,7 +385,7 @@ impl LyricsPane {
     }
 }
 
-use karaoke_text::KaraokeText;
+pub(super) use karaoke_text::KaraokeText;
 
 #[derive(Clone)]
 pub struct LyricsPane {
@@ -421,6 +421,9 @@ pub struct LyricsPane {
     scroll_generation: Rc<Cell<u64>>,
     follow_pause_until: Rc<Cell<Option<Instant>>>,
     scrollbar_dragging: Rc<Cell<bool>>,
+    /// The lyrics themselves stay away while their controls show: a picture under the pane
+    /// has the sung line as its subtitle.
+    text_hidden: Cell<bool>,
 }
 
 /// The pane's offset editor: its dock stands in for the hover controls while it is open.
@@ -433,6 +436,8 @@ struct SyncMode {
     hint: glib::WeakRef<gtk::Label>,
     /// The offset the mode opened with, which Cancel restores.
     start: Rc<Cell<Option<i64>>>,
+    /// Told once the mode has opened or closed.
+    changed: Rc<RefCell<Option<Rc<dyn Fn()>>>>,
 }
 
 impl SyncMode {
@@ -460,6 +465,9 @@ impl SyncMode {
         if open {
             self.hint(&tr("Drag the ruler, or pick a line as it starts"));
         }
+        if let Some(changed) = self.changed.borrow().clone() {
+            glib::idle_add_local_once(move || changed());
+        }
     }
 
     fn hint(&self, text: &str) {
@@ -484,10 +492,10 @@ struct LyricsRow {
     cues: Vec<KaraokeText>,
 }
 
-struct LyricsCueHighlight {
-    range: std::ops::Range<usize>,
-    timings: Vec<KaraokeTiming>,
-    progress: Cell<f64>,
+pub(super) struct LyricsCueHighlight {
+    pub(super) range: std::ops::Range<usize>,
+    pub(super) timings: Vec<KaraokeTiming>,
+    pub(super) progress: Cell<f64>,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -591,6 +599,7 @@ impl LyricsPane {
             dock: sync_dock.downgrade(),
             hint: sync_hint.downgrade(),
             start: Rc::new(Cell::new(None)),
+            changed: Rc::default(),
         };
 
         let pane = Self {
@@ -626,6 +635,7 @@ impl LyricsPane {
             scroll_generation: Rc::new(Cell::new(0)),
             follow_pause_until: Rc::new(Cell::new(None)),
             scrollbar_dragging: Rc::new(Cell::new(false)),
+            text_hidden: Cell::new(false),
         };
         pane.connect_user_scroll_pause();
         pane.connect_viewport_layout();
@@ -740,8 +750,28 @@ impl LyricsPane {
         self.settings_button.connect_clicked(move |_| open());
     }
 
+    /// The offset editor is open: its lines are picked as they start.
+    pub fn syncing(&self) -> bool {
+        self.sync.start.get().is_some()
+    }
+
+    pub fn connect_syncing(&self, changed: impl Fn() + 'static) {
+        self.sync.changed.replace(Some(Rc::new(changed)));
+    }
+
+    /// Shows the pane's controls alone, or its lyrics with them again.
+    pub fn set_text_hidden(&self, hidden: bool) {
+        if self.text_hidden.replace(hidden) != hidden {
+            // The search button stands for the lyrics being there, also while the offset
+            // editor hides the controls it is among.
+            self.scroller
+                .set_visible(self.search_button.get_visible() && !hidden);
+        }
+    }
+
     pub fn set_lyrics_visible(&self, visible: bool) {
-        self.scroller.set_visible(visible);
+        self.scroller
+            .set_visible(visible && !self.text_hidden.get());
         self.search_button.set_visible(visible);
         self.edit_button
             .set_visible(visible && self.edit_button.is_sensitive());

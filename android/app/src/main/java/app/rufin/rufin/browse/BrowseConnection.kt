@@ -338,6 +338,14 @@ internal class BrowseConnection(private val connection: RufinConnection, private
             savedOpens++
         }
     }
+    /** Opens a list with its filters on as a page of its own: an artist's videos. */
+    fun openList(list: app.rufin.rufin.shared.rufin_core.SavedList, title: String) {
+        section = AppSection.Browse
+        details = details + BrowseLocation(list.route, title, BrowseOptions().also {
+            it.category = if (list.route.showsReleases) CollectionCategory.ALBUMS else CollectionCategory.TRACKS
+            it.filters = list.filters
+        })
+    }
     /** Runs an editor's action, which shows its progress and its failure. */
     fun act(action: suspend () -> Unit) = connection.runAction(action)
     fun open(item: BrowseItem) {

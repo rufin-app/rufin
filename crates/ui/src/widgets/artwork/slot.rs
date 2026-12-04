@@ -16,6 +16,10 @@ mod imp {
         /// Width over height of the place its child gets in the square's middle.
         #[property(get, set = Self::set_ratio, minimum = 0.1, maximum = 10.0, default = 1.0)]
         ratio: Cell<f32>,
+        /// A child wider than tall widens the square to its shape, at the square's height:
+        /// a video keeps the cover's height.
+        #[property(get, set = Self::set_wide)]
+        wide: Cell<bool>,
     }
 
     impl Default for CoverSlot {
@@ -23,6 +27,7 @@ mod imp {
             Self {
                 size: Cell::new(0),
                 ratio: Cell::new(1.0),
+                wide: Cell::new(false),
             }
         }
     }
@@ -35,9 +40,19 @@ mod imp {
         }
 
         fn set_ratio(&self, ratio: f32) {
-            // The square keeps its size, so only its child moves.
+            // The square keeps its size, so only its child moves; a widened one resizes.
             if self.ratio.replace(ratio) != ratio {
-                self.obj().queue_allocate();
+                if self.wide.get() {
+                    self.obj().queue_resize();
+                } else {
+                    self.obj().queue_allocate();
+                }
+            }
+        }
+
+        fn set_wide(&self, wide: bool) {
+            if self.wide.replace(wide) != wide {
+                self.obj().queue_resize();
             }
         }
     }
@@ -72,8 +87,15 @@ mod imp {
                 let (minimum, natural, _, _) = child.measure(orientation, -1);
                 (minimum, natural)
             });
+            let widened = orientation == gtk::Orientation::Horizontal
+                && self.wide.get()
+                && self.ratio.get() > 1.0;
             match self.size.get() {
                 0 => (child.0, child.1, -1, -1),
+                size if widened => {
+                    let width = (size as f32 * self.ratio.get()).round() as i32;
+                    (width, width, -1, -1)
+                }
                 size => (size, size, -1, -1),
             }
         }

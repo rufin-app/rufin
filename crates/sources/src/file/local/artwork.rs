@@ -144,12 +144,8 @@ fn file_error(error: std::io::Error) -> SourceError {
     SourceError::Other(error.to_string())
 }
 
+/// A file's revision as its row holds it once the walk has read the file as it is now.
 pub(crate) fn revision(path: &Path) -> Option<String> {
-    let metadata = fs::metadata(path).ok()?;
-    let modified = metadata
-        .modified()
-        .ok()?
-        .duration_since(std::time::UNIX_EPOCH)
-        .ok()?;
-    Some(format!("{}-{}", metadata.len(), modified.as_nanos()))
+    let entry = super::stat_path(path).ok()?;
+    (entry.revision).or_else(|| Some(format!("{}-{}", entry.size?, entry.mtime_ns)))
 }

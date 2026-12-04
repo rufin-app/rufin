@@ -147,16 +147,20 @@ pub(crate) fn inspect_embedded_input(
         &mut *file,
         ::lofty::config::ParseOptions::new().read_cover_art(true),
     ) {
-        return (
-            best_picture_index(&tagged, tagged.primary_tag().or_else(|| tagged.first_tag())),
-            artist_pictures(&tagged),
-        );
+        let cover = if super::media::tagged_video(discoverer, &tagged, file, Path::new(uri), uri) {
+            Some(VIDEO_FRAME)
+        } else {
+            best_picture_index(&tagged, tagged.primary_tag().or_else(|| tagged.first_tag()))
+        };
+        return (cover, artist_pictures(&tagged));
     }
-    let cover = discoverer
-        .read_input(file, uri)
-        .ok()
-        .flatten()
-        .and_then(|metadata| metadata.artwork_index);
+    let cover = (discoverer.read_input(file, uri).ok().flatten()).and_then(|metadata| {
+        if metadata.video {
+            Some(VIDEO_FRAME)
+        } else {
+            metadata.artwork_index
+        }
+    });
     (cover, Vec::new())
 }
 
@@ -238,12 +242,25 @@ pub(crate) fn artist_picture_index(
         .map(|picture| picture.index)
 }
 
+pub(crate) use library::VIDEO_FRAME;
+/// How wide a video's cover is.
+const VIDEO_COVER_WIDTH: u32 = 960;
+
 pub(crate) fn read_image_input(
     discoverer: &mut discovery::Reader,
     file: &mut (impl Read + Seek),
     uri: &str,
     picture_index: u32,
 ) -> SourceResult<ImageBytes> {
+    if picture_index == VIDEO_FRAME {
+        let stream = audio_processing::ResolvedStream::new(uri);
+        return audio_processing::video_cover(&stream, VIDEO_COVER_WIDTH)
+            .map(|bytes| ImageBytes {
+                bytes,
+                content_type: Some("image/jpeg".into()),
+            })
+            .map_err(SourceError::Other);
+    }
     let index = usize::try_from(picture_index).map_err(|_| SourceError::NotFound)?;
     if let Some(tagged) = self::lofty::read_lofty_file(
         &mut *file,

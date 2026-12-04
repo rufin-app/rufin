@@ -1,5 +1,6 @@
 pub mod search;
 pub mod state;
+mod subtitle;
 mod timing;
 mod view;
 pub use view::LyricsPane;

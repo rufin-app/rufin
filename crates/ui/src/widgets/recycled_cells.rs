@@ -398,6 +398,11 @@ impl RecycledMergedCell {
         self.imp().downloaded.borrow().clone()
     }
 
+    /// Marks the row's track as one with a video, before its artist.
+    pub fn set_video(&self, video: bool) {
+        crate::video::bind_mark(&self.imp().subtitle_row, self.downloaded().as_ref(), video);
+    }
+
     pub fn bind_subtitle(&self, links: DetailLinks) {
         if let Some(binding) = self.imp().links.borrow().as_ref() {
             binding.bind(links);

@@ -206,6 +206,7 @@ where
         visualizer_events,
         visualizer_receiver.clone(),
         Arc::clone(&waveform),
+        crate::video_previews::VideoPreviewOwner::new(runtime.clone(), &paths.playback_dir()),
         Arc::clone(&lyrics),
         audio_outputs,
         Arc::clone(&scrobbler),
@@ -221,6 +222,16 @@ where
         Arc::clone(&scrobbler),
     );
     scrobbling.start();
+    // Scrobbles deferred while offline go out once the device joins a network.
+    let (mut joined, heard) = (source.network_joined(), Arc::downgrade(&scrobbler));
+    runtime.spawn(async move {
+        while joined.changed().await.is_ok() {
+            let Some(scrobbler) = heard.upgrade() else {
+                break;
+            };
+            scrobbler.network_joined();
+        }
+    });
 
     let mut features = source.features();
     features.push(Arc::new(crate::loudness::Normalization(Arc::downgrade(

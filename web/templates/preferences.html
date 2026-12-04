@@ -300,7 +300,7 @@
       </section>
       <section id="pref-playback" role="tabpanel" hidden>
         <div class="segmented pref-tabs" role="radiogroup" aria-label="{{ localization::tr("Playback") }}">
-          {% for (tab, label) in [("queue", "Queue"), ("auto-dj", "Auto DJ"), ("audio", "Audio")] %}<label><input type="radio" name="playback-tab" value="{{ tab }}"{% if loop.first %} checked{% endif %} />{{ localization::tr(label) }}</label>{% endfor %}
+          {% for (tab, label) in [("queue", "Queue"), ("auto-dj", "Auto DJ"), ("audio", "Audio"), ("video", "Video")] %}<label><input type="radio" name="playback-tab" value="{{ tab }}"{% if loop.first %} checked{% endif %} />{{ localization::tr(label) }}</label>{% endfor %}
         </div>
         <div class="pref-group" data-tabs="playback-tab" data-tab="queue">
           <div class="pref-row"><span class="pref-label"><span>{{ localization::tr("Transition mode") }}</span></span>
@@ -356,6 +356,12 @@
             {% call m::switch("/playback/preserve_pitch", localization::tr("Preserve pitch"), "") %}{% endcall %}
           </div>
         </div>
+        <div class="pref-group" data-tabs="playback-tab" data-tab="video" hidden>
+          {% call m::switch("/playback/show_video", localization::tr("Show video"), localization::tr("Off plays videos as audio and hides the pairing entries")) %}{% endcall %}
+          {% call m::switch("/playback/video_in_sidebar", localization::tr("Show in right sidebar"), localization::tr("Replaces the visualizer")) %}{% endcall %}
+          {% call m::switch("/playback/lyrics_on_video", localization::tr("Lyrics on the picture"), localization::tr("A track's synced lyrics show as the subtitle on its video")) %}{% endcall %}
+          <label class="pref-row"><span class="pref-label"><span>{{ localization::tr("Preferred subtitle language") }}</span><small>{{ localization::tr("A video plays its subtitles in this language, as its file names it: en, eng, ja") }}</small></span><input type="text" autocomplete="off" size="6" data-setting="/playback/subtitle_language" /></label>
+        </div>
       </section>
       <section id="pref-library" role="tabpanel" hidden>
         <div class="pref-group-header"><h4>{{ localization::tr("Sources") }}</h4><button type="button" id="pref-add-source">{% call m::icon("rufin-list-add-symbolic") %}{% endcall %}{{ localization::tr("Add Source") }}</button></div>
@@ -407,7 +413,7 @@
           <label class="pref-row"><span class="pref-label"><span>{{ localization::tr("Lyrics") }}</span></span><select data-setting="/download_lyrics_automatically"><option value="false">{{ localization::tr("Download Lazily") }}</option><option value="true">{{ localization::tr("Download Automatically") }}</option></select></label>
         </div>
         <div class="pref-group" id="pref-caches">
-          {% for (kind, label, clear) in [("waveforms", "Waveforms", "Clear waveform cache"), ("loudness", "EBU R128 analysis", "Clear EBU R128 cache"), ("fingerprints", "Audio fingerprints", "Clear fingerprint cache"), ("metadata_lookups", "Metadata lookups", "Clear lookup cache"), ("artwork", "Artwork", "Clear artwork cache"), ("lyrics", "Lyrics", "Clear lyrics cache"), ("japanese_dictionary", "Japanese dictionary", "Clear Japanese dictionary"), ("stream_cache", "Stream cache", "Clear stream cache")] %}
+          {% for (kind, label, clear) in [("waveforms", "Waveforms", "Clear waveform cache"), ("loudness", "EBU R128 analysis", "Clear EBU R128 cache"), ("fingerprints", "Audio fingerprints", "Clear fingerprint cache"), ("metadata_lookups", "Metadata lookups", "Clear lookup cache"), ("artwork", "Artwork", "Clear artwork cache"), ("lyrics", "Lyrics", "Clear lyrics cache"), ("japanese_dictionary", "Japanese dictionary", "Clear Japanese dictionary"), ("stream_cache", "Stream cache", "Clear stream cache"), ("video_previews", "Video previews", "Clear video previews")] %}
           <div class="pref-row" data-cache="{{ kind }}"><span class="pref-label"><span>{{ localization::tr(label) }}</span><small></small></span><button type="button" class="icon-button" title="{{ localization::tr(clear) }}" aria-label="{{ localization::tr(clear) }}">{% call m::icon("rufin-user-trash-symbolic") %}{% endcall %}</button></div>
           {% endfor %}
         </div>

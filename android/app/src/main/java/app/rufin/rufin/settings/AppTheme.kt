@@ -65,6 +65,9 @@ internal fun AppTheme(preferences: PreferencesConnection, content: @Composable (
     SideEffect { preferences.showThemeErrors(resolver.errors.toList()) }
     CompositionLocalProvider(LocalTranslationRevision provides preferences.translationRevision,
         LocalShowDownloadedBadges provides preferences.showDownloadedBadges,
+        app.rufin.rufin.ui.LocalShowVideo provides preferences.showVideo,
+        app.rufin.rufin.player.LocalPictureInPictureSetting provides
+            app.rufin.rufin.player.PictureInPictureSetting(preferences.pictureInPicture, preferences::changePictureInPicture),
         LocalReduceMotion provides (preferences.reduceMotion || systemRemovesAnimations()),
         LocalGridFavoriteBadges provides preferences.gridFavoriteBadges,
         LocalGridStarRatings provides preferences.gridStarRatings,

@@ -298,6 +298,68 @@ impl PlexSource {
             }
             observation.apply_catalog(&batch, true).await?;
         }
+        // A track's music video is a clip no listing holds. It is read as a track no list
+        // shows, which plays in the track's place.
+        let tracks = rows
+            .iter()
+            .filter(|item| item["type"] == "track")
+            .filter_map(|item| {
+                let clip = (item["primaryExtraKey"].as_str())
+                    .and_then(|key| key.rsplit('/').next())
+                    .map(str::to_owned);
+                Some((id(&item["ratingKey"])?, clip, item))
+            })
+            .collect::<Vec<_>>();
+        let wanted = tracks
+            .iter()
+            .filter_map(|(_, clip, _)| clip.as_deref())
+            .collect::<Vec<_>>();
+        let mut clips = Vec::new();
+        if !wanted.is_empty() {
+            let response = self
+                .get(
+                    &format!("/library/metadata/{}", wanted.join(",")),
+                    &[("includeStreams", "1".into())],
+                )
+                .await?;
+            // The clip is its track's artist's.
+            clips = items(&response["MediaContainer"]["Metadata"])
+                .iter()
+                .filter(|clip| clip["type"] == "clip")
+                .filter_map(|clip| {
+                    let raw = id(&clip["ratingKey"])?;
+                    let (_, _, track) = tracks
+                        .iter()
+                        .find(|(_, wanted, _)| wanted.as_deref() == Some(raw.as_str()))?;
+                    let mut clip = clip.clone();
+                    for key in ["grandparentTitle", "grandparentRatingKey"] {
+                        clip[key] = track[key].clone();
+                    }
+                    Some((raw, clip))
+                })
+                .collect();
+            for batch in read_items(
+                source_id,
+                clips.iter().map(|(_, clip)| (clip, ItemResponse::Complete)),
+            )? {
+                if cancelled() {
+                    return Err(SourceError::Cancelled);
+                }
+                observation.apply_catalog(&batch, false).await?;
+            }
+        }
+        let pairs = tracks
+            .iter()
+            .map(|(track, clip, _)| {
+                let clip = (clip.as_ref())
+                    .filter(|clip| clips.iter().any(|(raw, _)| raw == *clip))
+                    .map(|clip| plex_id("clip", clip));
+                (plex_id("track", track), clip)
+            })
+            .collect::<Vec<_>>();
+        if !pairs.is_empty() {
+            observation.pair_server_videos(&pairs).await?;
+        }
         Ok(())
     }
 

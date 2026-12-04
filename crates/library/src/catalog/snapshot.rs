@@ -34,6 +34,10 @@ pub(crate) const DOWNLOADED: u16 = 1 << 9;
 // Most track sort texts are the title or its lowercase, so they store no string.
 pub(crate) const SORT_TITLE: u16 = 1 << 10;
 pub(crate) const SORT_LOWER: u16 = 1 << 11;
+/// Tracks: the file carries a picture to play.
+pub(crate) const VIDEO: u16 = 1 << 12;
+/// Tracks: a video is paired with the track.
+pub(crate) const VIDEO_PAIR: u16 = 1 << 13;
 /// Albums: the header comes from a local cache of a removed source.
 pub(crate) const CACHED_LOCAL: u16 = 1 << 8;
 /// Albums: a source observed a header.
@@ -794,6 +798,8 @@ impl Snapshot {
             native: track.native,
             picture: pictured(track.binding.as_deref()),
             cue: track.cue_path.is_some(),
+            video: facts.video,
+            paired: track.video_uri.is_some(),
             title: &facts.title,
             artist: &facts.artist,
             album_title: &facts.album,
@@ -1642,6 +1648,8 @@ impl Packing<'_> {
             source,
             flags: native_flags(input.indexed, input.native, input.picture, input.state)
                 | u16::from(input.cue) * CUE
+                | u16::from(input.video) * VIDEO
+                | u16::from(input.paired) * VIDEO_PAIR
                 | sort
                 | kept,
             native_rating: rating(input.state.rating),
@@ -1707,6 +1715,8 @@ pub(crate) struct TrackInput<'a> {
     pub(crate) native: bool,
     pub(crate) picture: bool,
     pub(crate) cue: bool,
+    pub(crate) video: bool,
+    pub(crate) paired: bool,
     pub(crate) title: &'a str,
     pub(crate) artist: &'a str,
     pub(crate) album_title: &'a str,

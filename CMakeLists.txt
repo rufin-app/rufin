@@ -82,7 +82,17 @@ pkg_check_modules(RUFIN_GSTREAMER REQUIRED IMPORTED_TARGET
   gstreamer-audio-1.0>=1.26
   gstreamer-controller-1.0>=1.26
   gstreamer-pbutils-1.0>=1.26
+  gstreamer-video-1.0>=1.26
 )
+if(UNIX AND NOT APPLE)
+  # The video sink shares GTK's GL context and takes DMABufs.
+  pkg_check_modules(RUFIN_GSTREAMER_GL REQUIRED IMPORTED_TARGET
+    gstreamer-allocators-1.0>=1.26
+    gstreamer-gl-1.0>=1.26
+    gstreamer-gl-egl-1.0>=1.26
+    gstreamer-gl-wayland-1.0>=1.26
+  )
+endif()
 
 if(APPLE)
   include(cmake/RufinMacOSAudio.cmake)
@@ -96,6 +106,7 @@ set(RUFIN_REQUIRED_GSTREAMER_PLUGINS
   aiff alaw apetag asf audioparsers autodetect fdkaac flac gme id3demux
   isomp4 libav matroska mpg123 musepack mulaw ogg openmpt opus opusparse
   pbtypes replaygain speex vorbis wavpack wavparse
+  jpeg pango subparse videoconvertscale videoparsersbad
 )
 if(APPLE)
   # Homebrew's libav supplies AAC; its package does not include FDK-AAC.
@@ -107,8 +118,9 @@ endif()
 
 if((APPLE OR WIN32) AND (RUFIN_ENABLE_PACKAGING OR RUFIN_VALIDATE_DEVELOPMENT_RUNTIME))
   find_program(RUFIN_GST_INSPECT gst-inspect-1.0 REQUIRED)
-  # Retain installed audio and container providers. Class tokens are unordered.
-  foreach(RUFIN_PLUGIN_ROLE Decoder/Audio Parser/Audio Sink/Audio Demuxer Depayloader Decoder/Image Parser/Image)
+  # Retain installed audio, video and container providers. Class tokens are unordered.
+  foreach(RUFIN_PLUGIN_ROLE Decoder/Audio Parser/Audio Sink/Audio Demuxer Depayloader Decoder/Image Parser/Image
+      Decoder/Video Parser/Video)
     execute_process(
       COMMAND "${RUFIN_GST_INSPECT}" --no-colors "--types=${RUFIN_PLUGIN_ROLE}"
       OUTPUT_VARIABLE RUFIN_ROLE_PROVIDERS
@@ -186,6 +198,9 @@ if(RUFIN_VALIDATE_DEVELOPMENT_RUNTIME)
     level
     scaletempo
     souphttpsrc
+    jpegenc
+    textoverlay
+    videoconvertscale
   )
   if(APPLE)
     list(APPEND RUFIN_REQUIRED_GSTREAMER_ELEMENTS avdec_aac)

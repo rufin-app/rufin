@@ -8,7 +8,7 @@ use std::sync::Arc;
 use crate::catalog::fetch::{self, Got, Part, Want};
 use crate::catalog::snapshot::{
     COMPILATION, CUE, DOWNLOADED, METADATA_WRITABLE, PICTURE, Packed, SOURCE_OWNED, Snapshot,
-    WRITABLE,
+    VIDEO, VIDEO_PAIR, WRITABLE,
 };
 use crate::catalog::strings::StrId;
 use crate::catalog::views::{
@@ -354,6 +354,10 @@ pub struct TrackRow {
     pub state: TrackState,
     pub is_downloaded: bool,
     pub cue: bool,
+    /// The track has a picture to play: its own file's, or a paired video's.
+    pub has_video: bool,
+    /// The picture is a paired video's.
+    pub paired_video: bool,
     pub links: TrackLinks,
     /// As stored, such as "2020" or "01.03.2020".
     pub release_date: Option<String>,
@@ -818,6 +822,8 @@ impl<'a> Builder<'a> {
             ),
             is_downloaded: record.flags & DOWNLOADED != 0,
             cue: record.flags & CUE != 0,
+            has_video: record.flags & (VIDEO | VIDEO_PAIR) != 0,
+            paired_video: record.flags & VIDEO_PAIR != 0,
             links: TrackLinks {
                 album_key: album
                     .filter(|_| named)
@@ -879,6 +885,7 @@ impl<'a> Builder<'a> {
                 date_added: known(record.added).and_then(date_text),
                 source_format: row.source_format,
                 audio_properties: row.audio,
+                video: row.has_video && !row.paired_video,
                 comment: optional(self.snapshot, record.comment),
                 bpm: row.bpm,
                 groupings: row.groupings,
@@ -1249,6 +1256,8 @@ impl<'a> Builder<'a> {
                     state: TrackState::default(),
                     is_downloaded: false,
                     cue: false,
+                    has_video: false,
+                    paired_video: false,
                     links: TrackLinks::default(),
                     release_date: None,
                     source_path: None,

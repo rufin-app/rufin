@@ -288,9 +288,9 @@ impl JellyfinEmbySource {
                 continue;
             };
             if parent.is_none()
-                && !item["CollectionType"]
-                    .as_str()
-                    .is_some_and(|kind| kind.eq_ignore_ascii_case("music"))
+                && !item["CollectionType"].as_str().is_some_and(|kind| {
+                    kind.eq_ignore_ascii_case("music") || kind.eq_ignore_ascii_case("musicvideos")
+                })
             {
                 continue;
             }
@@ -324,7 +324,7 @@ impl JellyfinEmbySource {
             async {
                 match offsets[0] {
                     Some(offset) => {
-                        self.search_items("Audio", TRACK_FIELDS, query, offset, parent)
+                        self.search_items(TRACK_TYPES, TRACK_FIELDS, query, offset, parent)
                             .await
                     }
                     None => Ok(Vec::new()),
@@ -761,7 +761,6 @@ impl JellyfinEmbySource {
         let path = match report.phase {
             SourceReportPhase::Started => "Sessions/Playing",
             SourceReportPhase::Progress => "Sessions/Playing/Progress",
-            SourceReportPhase::QualifiedPlay => return Ok(()),
             SourceReportPhase::Ended => "Sessions/Playing/Stopped",
         };
         if report.phase != SourceReportPhase::Progress {
@@ -785,6 +784,38 @@ impl JellyfinEmbySource {
             }
         }
         self.send_unit(self.client.post(url).json(&body)).await
+    }
+
+    /// Marks the track played at `started_at`, in Unix seconds, which counts one more play.
+    pub(crate) async fn record_play(&self, object_id: &str, started_at: i64) -> SourceResult<()> {
+        let played = time::OffsetDateTime::from_unix_timestamp(started_at)
+            .ok()
+            .and_then(|date| {
+                date.format(time::macros::format_description!(
+                    "[year][month][day][hour][minute][second]"
+                ))
+                .ok()
+            })
+            .ok_or(SourceError::InvalidRequest(
+                "playback start time is outside the server's range",
+            ))?;
+        let mut url = endpoint(
+            &self.base_url(),
+            &match self.kind {
+                ServerKind::Jellyfin => format!("UserPlayedItems/{}", raw_item_id(object_id)),
+                ServerKind::Emby => {
+                    format!(
+                        "Users/{}/PlayedItems/{}",
+                        self.user_id,
+                        raw_item_id(object_id)
+                    )
+                }
+            },
+        )?;
+        url.query_pairs_mut()
+            .append_pair("userId", &self.user_id)
+            .append_pair("DatePlayed", &played);
+        self.send_unit(self.client.post(url)).await
     }
 }
 
@@ -966,7 +997,7 @@ impl JellyfinEmbySource {
     ) -> SourceResult<(Value, Option<i64>)> {
         let fields = match include_types {
             "MusicAlbum" => ALBUM_FIELDS,
-            "Audio" => TRACK_FIELDS,
+            "Audio" | TRACK_TYPES => TRACK_FIELDS,
             "Playlist" => PLAYLIST_FIELDS,
             _ => MIXED_ITEM_FIELDS,
         };
@@ -1369,7 +1400,7 @@ mod tests {
     #[tokio::test]
     async fn song_only_search_keeps_album_text_and_existing_relationship() {
         let server = MockServer::start().await;
-        Mock::given(method("GET")).and(path("/Items")).and(query_param("IncludeItemTypes", "Audio"))
+        Mock::given(method("GET")).and(path("/Items")).and(query_param("IncludeItemTypes", "Audio,MusicVideo"))
             .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({"Items":[{
                 "Id":"song","Name":"Match","Type":"Audio","Album":"Nonmatching album","AlbumId":"album","ImageTags":{"Primary":"song-cover","Broken":[]},"UserData":{"Rating":{}},"ArtistItems":[null,{"Id":"artist","Name":"Artist"}]
             },{"Type":"Audio","Name":"Missing identity"}],"TotalRecordCount":2}))).mount(&server).await;

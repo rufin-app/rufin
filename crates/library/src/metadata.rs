@@ -21,6 +21,9 @@ pub struct TrackMetadata {
     pub modified_at: Option<i64>,
     pub source_format: Option<String>,
     pub audio_properties: AudioProperties,
+    /// The track's own file carries a picture to play.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub video: bool,
     pub comment: Option<String>,
     pub bpm: Option<i64>,
     pub musicbrainz_recording_id: Option<String>,

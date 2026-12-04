@@ -18,6 +18,7 @@ pub(crate) mod records;
 mod rows;
 pub(crate) mod snapshot;
 pub(crate) mod strings;
+pub(crate) mod video_pairs;
 pub(crate) mod views;
 pub(crate) mod write;
 pub use files::{FileBatch, StoredFile, walk_key};

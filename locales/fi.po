@@ -32,6 +32,11 @@ msgid ""
 msgstr ""
 
 msgid ""
+"A video plays its subtitles in this language, as its file names it: en, eng, "
+"ja"
+msgstr ""
+
+msgid ""
 "Albums and artists are grouped again from your files' tags, which can take a "
 "while in a large library."
 msgstr ""
@@ -329,6 +334,9 @@ msgstr ""
 "Uusi päivitys on saatavilla. Käynnistä uudelleen toteuttaaksesi päivityksen"
 
 msgid "A server reached at its local address is not cached"
+msgstr ""
+
+msgid "A track's synced lyrics show as the subtitle on its video"
 msgstr ""
 
 msgid "A"
@@ -866,6 +874,11 @@ msgid "Brightness (%)"
 msgstr "Kirkkaus (%)"
 
 #, fuzzy
+#| msgid "Brightness (%)"
+msgid "Brightness {}"
+msgstr "Kirkkaus (%)"
+
+#, fuzzy
 #| msgid "Lyrics"
 msgid "By Lyrics"
 msgstr "Sanoitukset"
@@ -1101,6 +1114,9 @@ msgid "Clear this cache?"
 msgstr "Hae sanoituksia"
 
 msgid "Clear title"
+msgstr ""
+
+msgid "Clear video previews"
 msgstr ""
 
 #, fuzzy
@@ -2693,6 +2709,11 @@ msgstr "Asettelu"
 msgid "Leave empty for an unencrypted archive."
 msgstr ""
 
+#, fuzzy
+#| msgid "Fullscreen"
+msgid "Leave fullscreen"
+msgstr "Koko näyttö"
+
 msgid "Leave out tracks rated two stars or lower"
 msgstr ""
 
@@ -2703,6 +2724,9 @@ msgid "Leave the password empty to keep the saved credential"
 msgstr ""
 
 msgid "Leave this room first"
+msgstr ""
+
+msgid "Leaving the app during a video keeps its picture in a small window"
 msgstr ""
 
 msgid "Left sidebar"
@@ -2924,6 +2948,11 @@ msgstr "Sanoitukset ladattu"
 
 msgid "Lyrics offset (ms)"
 msgstr "Sanoituksen siirtymä (ms)"
+
+#, fuzzy
+#| msgid "Lyrics loaded"
+msgid "Lyrics on the picture"
+msgstr "Sanoitukset ladattu"
 
 msgid "Lyrics storage"
 msgstr "Sanoitusten tallennustila"
@@ -3419,6 +3448,16 @@ msgstr "Lähteitä ei ole määritetty"
 msgid "No tracks here yet"
 msgstr "Täällä ei ole kappaleita vielä"
 
+#, fuzzy
+#| msgid "Top tracks"
+msgid "No tracks"
+msgstr "Suosituimmat kappaleet"
+
+#, fuzzy
+#| msgid "Folders"
+msgid "No videos"
+msgstr "Kansiot"
+
 msgid "No"
 msgstr ""
 
@@ -3501,6 +3540,9 @@ msgid "October {year}"
 msgstr "lokakuu {year}"
 
 msgid "Off only for a server you control"
+msgstr ""
+
+msgid "Off plays videos as audio and hides the pairing entries"
 msgstr ""
 
 msgid "Off"
@@ -3681,6 +3723,16 @@ msgstr "Yhteenveto"
 msgid "Page links"
 msgstr ""
 
+#, fuzzy
+#| msgid "Favorite tracks"
+msgid "Pair with a track"
+msgstr "Suosikkikappaleet"
+
+#, fuzzy
+#| msgid "Sign in with Nextcloud"
+msgid "Pair with a video"
+msgstr "Kirjaudu sisään Nextcloudilla"
+
 msgid "Parametric"
 msgstr ""
 
@@ -3741,6 +3793,9 @@ msgid "Personal API key"
 msgstr "Käytä API-avainta"
 
 msgid "Pick"
+msgstr ""
+
+msgid "Picture-in-picture"
 msgstr ""
 
 msgid "Pink"
@@ -3896,6 +3951,11 @@ msgstr "Pop"
 msgid "Port"
 msgstr "Portti"
 
+#, fuzzy
+#| msgid "More actions"
+msgid "Position"
+msgstr "Lisää toimintoja"
+
 msgid "Preamp"
 msgstr ""
 
@@ -3907,6 +3967,9 @@ msgstr "Suosi palvelimen sanoituksia"
 
 msgid "Preferences"
 msgstr "Asetukset"
+
+msgid "Preferred subtitle language"
+msgstr ""
 
 msgid "Preparing library..."
 msgstr "Valmistellaan kirjastoa..."
@@ -4313,6 +4376,11 @@ msgstr "Poista sääntö"
 msgid "Remove unavailable tracks"
 msgstr "Haku ei ole saatavilla"
 
+#, fuzzy
+#| msgid "Remove rule"
+msgid "Remove video"
+msgstr "Poista sääntö"
+
 msgid "Remove"
 msgstr ""
 
@@ -4348,6 +4416,11 @@ msgstr ""
 
 msgid "Replace saved custom headers"
 msgstr ""
+
+#, fuzzy
+#| msgid "Expand lyrics and visualizer"
+msgid "Replaces the visualizer"
+msgstr "Laajenna sanoitukset ja visualisointi"
 
 #, fuzzy
 #| msgid "ReplayGain"
@@ -4926,6 +4999,11 @@ msgstr "Näytä ulkoisten sivujen linkit"
 msgid "Show header"
 msgstr "Näytä sivupalkki"
 
+#, fuzzy
+#| msgid "Show/hide right sidebar"
+msgid "Show in right sidebar"
+msgstr "Näytä/piilota oikea sivupalkki"
+
 msgid "Show lyrics in the right panel"
 msgstr "Näytä sanoitukset oikeassa paneelissa"
 
@@ -4954,6 +5032,16 @@ msgstr "Näytä tähtiarviot"
 
 msgid "Show tray icon"
 msgstr "Näytä ilmoitusalueen kuvake"
+
+#, fuzzy
+#| msgid "Show/hide right sidebar"
+msgid "Show video in sidebar"
+msgstr "Näytä/piilota oikea sivupalkki"
+
+#, fuzzy
+#| msgid "Show sidebar"
+msgid "Show video"
+msgstr "Näytä sivupalkki"
 
 msgid "Show visualizer and lyrics in the right panel"
 msgstr "Näytä visualisointi ja sanoitukset oikeassa paneelissa"
@@ -5311,6 +5399,14 @@ msgstr "Ääni"
 msgid "Style"
 msgstr "Tyyli"
 
+msgid "Subtitles and audio"
+msgstr ""
+
+#, fuzzy
+#| msgid "Disc number"
+msgid "Subtitles"
+msgstr "Levynumero"
+
 msgid "Suggested stations"
 msgstr "Ehdotetut asemat"
 
@@ -5579,6 +5675,11 @@ msgstr ""
 #| msgid "Search is unavailable"
 msgid "Track unavailable"
 msgstr "Haku ei ole saatavilla"
+
+#, fuzzy
+#| msgid "Track number"
+msgid "Track {number}"
+msgstr "Raidan numero"
 
 msgid "Track"
 msgstr "Kappale"
@@ -5850,6 +5951,20 @@ msgid "Via relay"
 msgstr ""
 
 #, fuzzy
+#| msgid "Search lyrics"
+msgid "Video at this place"
+msgstr "Hae sanoituksia"
+
+msgid "Video previews"
+msgstr ""
+
+msgid "Video"
+msgstr ""
+
+msgid "Videos"
+msgstr ""
+
+#, fuzzy
 #| msgid "View"
 msgid "View all"
 msgstr "Näkymä"
@@ -5876,6 +5991,11 @@ msgstr "Äänenvoimakkuuden asteikko"
 #| msgid "Volume Up"
 msgid "Volume step"
 msgstr "Äänenvoimakkuus ylös"
+
+#, fuzzy
+#| msgid "Columns"
+msgid "Volume {}"
+msgstr "Sarakkeet"
 
 #, fuzzy
 #| msgid "Columns"
@@ -6556,11 +6676,6 @@ msgstr "Tervetuloa Rufinin asennukseen"
 
 #~ msgid "Download quality"
 #~ msgstr "Latauslaatu"
-
-#, fuzzy
-#~| msgid "Lyrics loaded"
-#~ msgid "Lyrics cache cleared"
-#~ msgstr "Sanoitukset ladattu"
 
 #, fuzzy
 #~| msgid "Next source"

@@ -922,12 +922,11 @@ impl SubsonicSource {
         track_object_id: &str,
         report: &SourceReportFact,
     ) -> SourceResult<()> {
-        if report.phase != SourceReportPhase::QualifiedPlay
-            && self
-                .extension_version("playbackReport")
-                .await
-                .unwrap_or_default()
-                >= 1
+        if self
+            .extension_version("playbackReport")
+            .await
+            .unwrap_or_default()
+            >= 1
         {
             let state = match report.phase {
                 SourceReportPhase::Started => "starting",
@@ -950,27 +949,40 @@ impl SubsonicSource {
                 )
                 .await;
         }
-        if !matches!(
-            report.phase,
-            SourceReportPhase::Started | SourceReportPhase::QualifiedPlay
-        ) {
+        if report.phase != SourceReportPhase::Started {
             return Ok(());
         }
-        let submission = report.phase == SourceReportPhase::QualifiedPlay;
-        let mut params = vec![
-            ("id", raw_item_id(track_object_id).to_string()),
-            ("submission", submission.to_string()),
-        ];
-        if submission {
-            let time = u64::try_from(report.started_at_unix_seconds)
-                .ok()
-                .and_then(|seconds| seconds.checked_mul(1_000))
-                .ok_or(SourceError::InvalidRequest(
-                    "playback start time is outside the OpenSubsonic range",
-                ))?;
-            params.push(("time", time.to_string()));
-        }
-        self.get_unit("scrobble", &params).await
+        self.get_unit(
+            "scrobble",
+            &[
+                ("id", raw_item_id(track_object_id).to_string()),
+                ("submission", "false".into()),
+            ],
+        )
+        .await
+    }
+
+    /// Counts a play of the track that started at `started_at`, in Unix seconds.
+    pub(crate) async fn record_play(
+        &self,
+        track_object_id: &str,
+        started_at: i64,
+    ) -> SourceResult<()> {
+        let time = u64::try_from(started_at)
+            .ok()
+            .and_then(|seconds| seconds.checked_mul(1_000))
+            .ok_or(SourceError::InvalidRequest(
+                "playback start time is outside the OpenSubsonic range",
+            ))?;
+        self.get_unit(
+            "scrobble",
+            &[
+                ("id", raw_item_id(track_object_id).to_string()),
+                ("submission", "true".into()),
+                ("time", time.to_string()),
+            ],
+        )
+        .await
     }
 }
 #[derive(Clone)]

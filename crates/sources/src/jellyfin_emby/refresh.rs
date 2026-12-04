@@ -176,9 +176,9 @@ impl JellyfinEmbySource {
     ) -> library::LibraryResult<Vec<library::FolderObservation>> {
         let mut folders = Vec::new();
         for folder in values.iter().filter(|item| {
-            item["CollectionType"]
-                .as_str()
-                .is_some_and(|kind| kind.eq_ignore_ascii_case("music"))
+            item["CollectionType"].as_str().is_some_and(|kind| {
+                kind.eq_ignore_ascii_case("music") || kind.eq_ignore_ascii_case("musicvideos")
+            })
         }) {
             let Some(name) = field::<String>(&folder, "Name") else {
                 continue;
@@ -254,7 +254,13 @@ impl JellyfinEmbySource {
                     }
                 }
                 let saved = self
-                    .acquire_saved_since(observation, after, &member_of, cancelled)
+                    .acquire_saved_or_view(
+                        observation,
+                        Some(after.as_str()),
+                        None,
+                        &member_of,
+                        cancelled,
+                    )
                     .await?;
                 (started.or(saved), Vec::new())
             }
@@ -265,6 +271,17 @@ impl JellyfinEmbySource {
             .iter()
             .filter(|folder| after.is_none() || !known.contains(*folder))
         {
+            // A view new since the last sync holds items the server saved before it.
+            if after.is_some() {
+                self.acquire_saved_or_view(
+                    observation,
+                    None,
+                    Some(folder),
+                    &HashMap::new(),
+                    cancelled,
+                )
+                .await?;
+            }
             let mut pages = PageState::default();
             loop {
                 let (tracks, finished, _) = self
@@ -336,7 +353,7 @@ impl JellyfinEmbySource {
                 &["Artists", "Artists/AlbumArtists"][..],
             ),
             ("album", SourceProgressStage::Albums, &["MusicAlbum"][..]),
-            ("track", SourceProgressStage::Tracks, &["Audio"][..]),
+            ("track", SourceProgressStage::Tracks, &[TRACK_TYPES][..]),
             ("genre", SourceProgressStage::Genres, &["MusicGenres"][..]),
         ] {
             let mut complete = true;
@@ -414,12 +431,14 @@ impl JellyfinEmbySource {
         Ok((started, listed))
     }
 
-    /// The items the server saved since `after`; a track's views come from `member_of`.
-    /// Returns the server's clock at the first page.
-    async fn acquire_saved_since(
+    /// The items the server saved since `after`, where a track's views come from `member_of`;
+    /// or every item of `view`, whose tracks keep the views they have. Returns the server's
+    /// clock at the first page.
+    async fn acquire_saved_or_view(
         &self,
         observation: &mut library::Observation<'_>,
-        after: &str,
+        after: Option<&str>,
+        view: Option<&str>,
         member_of: &HashMap<String, Vec<String>>,
         cancelled: &(dyn Fn() -> bool + Send + Sync),
     ) -> SourceResult<Option<i64>> {
@@ -431,10 +450,16 @@ impl JellyfinEmbySource {
             let mut url = self.items_url(
                 pages.offset(),
                 COLLECTION_PAGE_SIZE,
-                "Audio,MusicAlbum,MusicArtist,MusicGenre",
+                "Audio,MusicVideo,MusicAlbum,MusicArtist,MusicGenre",
                 MIXED_ITEM_FIELDS,
             )?;
-            url.query_pairs_mut().append_pair("MinDateLastSaved", after);
+            if let Some(after) = after {
+                url.query_pairs_mut().append_pair("MinDateLastSaved", after);
+            }
+            if let Some(view) = view {
+                url.query_pairs_mut()
+                    .append_pair("ParentId", raw_item_id(view));
+            }
             let (page, date) = self.get_json_dated::<Value>(url).await?;
             started = started.or(date);
             let rows = items(&page["Items"]);
@@ -445,10 +470,13 @@ impl JellyfinEmbySource {
                     "MusicAlbum" => batch
                         .albums
                         .extend(album_from_item(self.kind, source_id, item)?),
-                    "Audio" => {
+                    "Audio" | "MusicVideo" => {
                         if let Some(mut track) = track_from_item(self.kind, source_id, item)? {
-                            track.folders =
-                                Some(member_of.get(&track.object_id).cloned().unwrap_or_default());
+                            if view.is_none() {
+                                track.folders = Some(
+                                    member_of.get(&track.object_id).cloned().unwrap_or_default(),
+                                );
+                            }
                             batch.tracks.push(track);
                         }
                     }
@@ -508,7 +536,7 @@ impl JellyfinEmbySource {
             let mut url = self.items_url(
                 pages.offset(),
                 COLLECTION_PAGE_SIZE,
-                "Audio,MusicAlbum,MusicArtist",
+                "Audio,MusicVideo,MusicAlbum,MusicArtist",
                 "",
             )?;
             url.query_pairs_mut().append_pair("EnableUserData", "true");
@@ -522,7 +550,7 @@ impl JellyfinEmbySource {
             let mut states = std::collections::BTreeMap::<&str, Vec<_>>::new();
             for item in rows {
                 let kind = match item["Type"].as_str().unwrap_or_default() {
-                    "Audio" => "track",
+                    "Audio" | "MusicVideo" => "track",
                     "MusicAlbum" => "album",
                     "MusicArtist" => "artist",
                     _ => continue,
@@ -548,7 +576,7 @@ impl JellyfinEmbySource {
         let indexed = observation.catalog.indexed_tracks(observation.source);
         if emby {
             let page = self
-                .get_json::<Value>(self.items_url(0, 0, "Audio", "")?)
+                .get_json::<Value>(self.items_url(0, 0, TRACK_TYPES, "")?)
                 .await?;
             if indexed > field(&page, "TotalRecordCount").unwrap_or(indexed) {
                 let listed = listed.insert(HashSet::new());
@@ -556,7 +584,7 @@ impl JellyfinEmbySource {
                 loop {
                     check_cancelled(cancelled)?;
                     let mut url =
-                        self.items_url(pages.offset(), COLLECTION_PAGE_SIZE, "Audio", "")?;
+                        self.items_url(pages.offset(), COLLECTION_PAGE_SIZE, TRACK_TYPES, "")?;
                     url.query_pairs_mut().append_pair("EnableUserData", "false");
                     let page = self.get_json::<Value>(url).await?;
                     let rows = items(&page["Items"]);
@@ -657,7 +685,7 @@ impl JellyfinEmbySource {
         cancelled: &(dyn Fn() -> bool + Send + Sync),
     ) -> SourceResult<(Vec<String>, bool, Option<i64>)> {
         check_cancelled(cancelled)?;
-        let mut url = self.items_url(pages.offset(), COLLECTION_PAGE_SIZE, "Audio", "")?;
+        let mut url = self.items_url(pages.offset(), COLLECTION_PAGE_SIZE, TRACK_TYPES, "")?;
         url.query_pairs_mut()
             .append_pair("ParentId", raw_item_id(folder_id))
             .append_pair("EnableUserData", "false");
@@ -934,7 +962,7 @@ mod tests {
                 serde_json::json!({"Id":"album","Name":"Album","Type":"MusicAlbum"}),
             ),
             (
-                "Audio",
+                "Audio,MusicVideo",
                 serde_json::json!({"Id":"kept","Name":"Track","Type":"Audio","AlbumId":"album","Album":"Album",
                     "ProductionYear":{}, "RunTimeTicks":"broken", "UserData":{"Rating":{},"IsFavorite":true,"PlayCount":7},
                     "ImageTags":{"Primary":"cover","Broken":[]}, "ProviderIds":{"MusicBrainzRecording":"recording","Other":{}},
@@ -949,7 +977,7 @@ mod tests {
                 .and(query_param("StartIndex", "0"))
                 .respond_with(
                     ResponseTemplate::new(200)
-                        .set_body_json(if kind == "Audio" {
+                        .set_body_json(if kind == "Audio,MusicVideo" {
                             serde_json::json!({"Items":[item,{"Name":"No identity"}],"TotalRecordCount":3})
                         } else { serde_json::json!({"Items":[item],"TotalRecordCount":1}) }),
                 )
@@ -958,7 +986,7 @@ mod tests {
         }
         Mock::given(method("GET"))
             .and(path("/Items"))
-            .and(query_param("IncludeItemTypes", "Audio"))
+            .and(query_param("IncludeItemTypes", "Audio,MusicVideo"))
             .and(query_param("StartIndex", "2"))
             .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
                 "Items":[{"Id":"next","Name":"Next Track","Type":"Audio","AlbumId":"album"}],"TotalRecordCount":3
