@@ -32,6 +32,11 @@ msgid ""
 msgstr ""
 
 msgid ""
+"A video plays its subtitles in this language, as its file names it: en, eng, "
+"ja"
+msgstr ""
+
+msgid ""
 "Albums and artists are grouped again from your files' tags, which can take a "
 "while in a large library."
 msgstr ""
@@ -337,6 +342,9 @@ msgid "A new update is available, restart to apply"
 msgstr ""
 
 msgid "A server reached at its local address is not cached"
+msgstr ""
+
+msgid "A track's synced lyrics show as the subtitle on its video"
 msgstr ""
 
 msgid "A"
@@ -941,6 +949,9 @@ msgstr ""
 msgid "Brightness (%)"
 msgstr ""
 
+msgid "Brightness {}"
+msgstr ""
+
 #, fuzzy
 #| msgid "Lyrics"
 msgid "By Lyrics"
@@ -1225,6 +1236,9 @@ msgstr "Hledat texty"
 #| msgid "Sort title"
 msgid "Clear title"
 msgstr "Seřadit podle názvu"
+
+msgid "Clear video previews"
+msgstr ""
 
 #, fuzzy
 #| msgid "Search Lyrics"
@@ -3037,6 +3051,11 @@ msgstr "Rozvržení"
 msgid "Leave empty for an unencrypted archive."
 msgstr ""
 
+#, fuzzy
+#| msgid "Toggle Fullscreen"
+msgid "Leave fullscreen"
+msgstr "Přepnout do režimu celé obrazovky"
+
 msgid "Leave out tracks rated two stars or lower"
 msgstr ""
 
@@ -3047,6 +3066,9 @@ msgid "Leave the password empty to keep the saved credential"
 msgstr ""
 
 msgid "Leave this room first"
+msgstr ""
+
+msgid "Leaving the app during a video keeps its picture in a small window"
 msgstr ""
 
 #, fuzzy
@@ -3289,6 +3311,11 @@ msgstr "Texty skladeb načteny"
 
 msgid "Lyrics offset (ms)"
 msgstr "Posun textu skladby (ms)"
+
+#, fuzzy
+#| msgid "Lyrics loaded"
+msgid "Lyrics on the picture"
+msgstr "Texty skladeb načteny"
 
 #, fuzzy
 #| msgid "Lyrics loaded"
@@ -3842,6 +3869,16 @@ msgstr "Nejsou nakonfigurovány žádné zdroje"
 msgid "No tracks here yet"
 msgstr "Zatím tu nejsou žádné skladby"
 
+#, fuzzy
+#| msgid "Mood tracks"
+msgid "No tracks"
+msgstr "Skladby podle nálady"
+
+#, fuzzy
+#| msgid "Folders"
+msgid "No videos"
+msgstr "Složky"
+
 msgid "No"
 msgstr "Ne"
 
@@ -3931,6 +3968,9 @@ msgstr ""
 
 msgid "Off only for a server you control"
 msgstr "Platí pouze pro server, který spravujete"
+
+msgid "Off plays videos as audio and hides the pairing entries"
+msgstr ""
 
 msgid "Off"
 msgstr "Vypnuto"
@@ -4130,6 +4170,14 @@ msgstr "Přehled"
 msgid "Page links"
 msgstr ""
 
+#, fuzzy
+#| msgid "Favorite tracks"
+msgid "Pair with a track"
+msgstr "Oblíbené skladby"
+
+msgid "Pair with a video"
+msgstr ""
+
 msgid "Parametric"
 msgstr ""
 
@@ -4196,6 +4244,9 @@ msgid "Personal API key"
 msgstr "Použít API klíč"
 
 msgid "Pick"
+msgstr ""
+
+msgid "Picture-in-picture"
 msgstr ""
 
 msgid "Pink"
@@ -4369,6 +4420,9 @@ msgstr "Pop"
 msgid "Port"
 msgstr ""
 
+msgid "Position"
+msgstr "Pozice"
+
 msgid "Preamp"
 msgstr ""
 
@@ -4380,6 +4434,9 @@ msgstr "Upřednostnit texty skladeb ze serveru"
 
 msgid "Preferences"
 msgstr "Nastavení"
+
+msgid "Preferred subtitle language"
+msgstr ""
 
 msgid "Preparing library..."
 msgstr "Příprava knihovny..."
@@ -4806,6 +4863,11 @@ msgstr "Odebrat složku"
 msgid "Remove unavailable tracks"
 msgstr "Název alba"
 
+#, fuzzy
+#| msgid "Remove folder"
+msgid "Remove video"
+msgstr "Odebrat složku"
+
 msgid "Remove"
 msgstr "Odebrat"
 
@@ -4851,6 +4913,11 @@ msgstr ""
 
 msgid "Replace saved custom headers"
 msgstr ""
+
+#, fuzzy
+#| msgid "This isn't available"
+msgid "Replaces the visualizer"
+msgstr "Toto není dostupné"
 
 #, fuzzy
 #| msgid "Saving..."
@@ -5469,6 +5536,11 @@ msgstr "Zobrazit odkazy na externí stránky"
 msgid "Show header"
 msgstr "Zobrazit postranní panel"
 
+#, fuzzy
+#| msgid "Show/hide right sidebar"
+msgid "Show in right sidebar"
+msgstr "Zobrazit/skrýt pravý postranní panel"
+
 msgid "Show lyrics in the right panel"
 msgstr "Zobrazit text skladby v pravém panelu"
 
@@ -5501,6 +5573,16 @@ msgstr "Zobrazit ikonu v systémové liště"
 
 msgid "Show tray icon"
 msgstr "Zobrazit ikonu v systémové liště"
+
+#, fuzzy
+#| msgid "Show/hide right sidebar"
+msgid "Show video in sidebar"
+msgstr "Zobrazit/skrýt pravý postranní panel"
+
+#, fuzzy
+#| msgid "Show sidebar"
+msgid "Show video"
+msgstr "Zobrazit postranní panel"
 
 msgid "Show visualizer and lyrics in the right panel"
 msgstr "Zobrazit vizualizér a texty písní v pravém panelu"
@@ -5878,6 +5960,14 @@ msgstr "Zvuk"
 msgid "Style"
 msgstr ""
 
+msgid "Subtitles and audio"
+msgstr ""
+
+#, fuzzy
+#| msgid "Disc number"
+msgid "Subtitles"
+msgstr "Číslo disku"
+
 #, fuzzy
 #| msgid "Search Again"
 msgid "Suggested stations"
@@ -6161,6 +6251,11 @@ msgstr "Rádio skladeb"
 msgid "Track unavailable"
 msgstr "Toto není dostupné"
 
+#, fuzzy
+#| msgid "Track number"
+msgid "Track {number}"
+msgstr "Číslo skladby"
+
 msgid "Track"
 msgstr "Skladba"
 
@@ -6439,6 +6534,22 @@ msgid "Via relay"
 msgstr ""
 
 #, fuzzy
+#| msgid "Search lyrics"
+msgid "Video at this place"
+msgstr "Hledat texty"
+
+#, fuzzy
+#| msgid "Overview"
+msgid "Video previews"
+msgstr "Přehled"
+
+msgid "Video"
+msgstr ""
+
+msgid "Videos"
+msgstr ""
+
+#, fuzzy
 #| msgid "View"
 msgid "View all"
 msgstr "Pohled"
@@ -6464,6 +6575,11 @@ msgstr "Stupnice hlasitosti"
 #, fuzzy
 #| msgid "Volume Up"
 msgid "Volume step"
+msgstr "Zvýšit hlasitost"
+
+#, fuzzy
+#| msgid "Volume Up"
+msgid "Volume {}"
 msgstr "Zvýšit hlasitost"
 
 #, fuzzy
@@ -7123,9 +7239,6 @@ msgstr ""
 #~ msgid "Pins"
 #~ msgstr "Připnuto"
 
-#~ msgid "Position"
-#~ msgstr "Pozice"
-
 #~ msgid "Source to use for cover images and song/artist links"
 #~ msgstr "Zdroj pro získání obálky a odkazů na skladbu/interpreta"
 
@@ -7190,11 +7303,6 @@ msgstr ""
 
 #~ msgid "Download quality"
 #~ msgstr "Kvalita stažení"
-
-#, fuzzy
-#~| msgid "Lyrics loaded"
-#~ msgid "Lyrics cache cleared"
-#~ msgstr "Texty skladeb načteny"
 
 #, fuzzy
 #~| msgid "Refresh section"

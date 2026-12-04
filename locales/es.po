@@ -38,6 +38,11 @@ msgstr ""
 "token=..."
 
 msgid ""
+"A video plays its subtitles in this language, as its file names it: en, eng, "
+"ja"
+msgstr ""
+
+msgid ""
 "Albums and artists are grouped again from your files' tags, which can take a "
 "while in a large library."
 msgstr ""
@@ -423,6 +428,9 @@ msgstr "Hay una actualización disponible, reinicie para aplicarla"
 
 msgid "A server reached at its local address is not cached"
 msgstr "Un servidor alcanzado en su ubicación local no está en caché"
+
+msgid "A track's synced lyrics show as the subtitle on its video"
+msgstr ""
 
 msgid "A"
 msgstr "A"
@@ -905,6 +913,11 @@ msgstr "Cajas alrededor de las vistas"
 msgid "Brightness (%)"
 msgstr "Brillo (%)"
 
+#, fuzzy
+#| msgid "Brightness (%)"
+msgid "Brightness {}"
+msgstr "Brillo (%)"
+
 msgid "By Lyrics"
 msgstr "Por Letras"
 
@@ -1114,6 +1127,9 @@ msgstr "Borrar esta caché?"
 
 msgid "Clear title"
 msgstr "Borrar título"
+
+msgid "Clear video previews"
+msgstr ""
 
 msgid "Clear waveform cache"
 msgstr "Vaciar caché de formas de onda"
@@ -2591,6 +2607,11 @@ msgstr "Disposición"
 msgid "Leave empty for an unencrypted archive."
 msgstr "Déjalo vacío para hacer un archivo sin encriptar."
 
+#, fuzzy
+#| msgid "Fullscreen"
+msgid "Leave fullscreen"
+msgstr "Pantalla completa"
+
 msgid "Leave out tracks rated two stars or lower"
 msgstr "Deja fuera las pistas con puntuación menos a dos estrellas"
 
@@ -2602,6 +2623,9 @@ msgstr "Deja la contraseña vacía para mantener la credencial guardada"
 
 msgid "Leave this room first"
 msgstr "Salir de esta sala primero"
+
+msgid "Leaving the app during a video keeps its picture in a small window"
+msgstr ""
 
 msgid "Left sidebar"
 msgstr "Barra lateral izquierda"
@@ -2803,6 +2827,11 @@ msgstr "Letras cargadas"
 
 msgid "Lyrics offset (ms)"
 msgstr "Desplazar letras (ms)"
+
+#, fuzzy
+#| msgid "Lyrics cache cleared"
+msgid "Lyrics on the picture"
+msgstr "Las letras en caché se han borrado"
 
 msgid "Lyrics storage"
 msgstr "Almacenamiento de letras"
@@ -3246,6 +3275,16 @@ msgstr "Sin fuentes configuradas"
 msgid "No tracks here yet"
 msgstr "Aún no hay pistas aquí"
 
+#, fuzzy
+#| msgid "Top tracks"
+msgid "No tracks"
+msgstr "Pistas Top"
+
+#, fuzzy
+#| msgid "Providers"
+msgid "No videos"
+msgstr "Proveedores"
+
 msgid "No"
 msgstr "No"
 
@@ -3323,6 +3362,9 @@ msgstr "Octubre del {year}"
 
 msgid "Off only for a server you control"
 msgstr "Apágalo solo si es un servidor que tu controles"
+
+msgid "Off plays videos as audio and hides the pairing entries"
+msgstr ""
 
 msgid "Off"
 msgstr "Apagado"
@@ -3488,6 +3530,16 @@ msgstr "Vista previa"
 msgid "Page links"
 msgstr "Enlaces de páginas"
 
+#, fuzzy
+#| msgid "Finish the last track"
+msgid "Pair with a track"
+msgstr "Finalizar la última pista"
+
+#, fuzzy
+#| msgid "Sign in with a code"
+msgid "Pair with a video"
+msgstr "Inicia sesión con un código"
+
 msgid "Parametric"
 msgstr "Paramétrico"
 
@@ -3549,6 +3601,9 @@ msgstr "Clave de API personal"
 
 msgid "Pick"
 msgstr "Tomar"
+
+msgid "Picture-in-picture"
+msgstr ""
 
 msgid "Pink"
 msgstr "Rosa"
@@ -3685,6 +3740,9 @@ msgstr "Pop"
 msgid "Port"
 msgstr "Puerto"
 
+msgid "Position"
+msgstr "Posición"
+
 msgid "Preamp"
 msgstr "Preamplificador"
 
@@ -3696,6 +3754,9 @@ msgstr "Preferir las letras del servidor"
 
 msgid "Preferences"
 msgstr "Ajustes"
+
+msgid "Preferred subtitle language"
+msgstr ""
 
 msgid "Preparing library..."
 msgstr "Preparando la biblioteca..."
@@ -4030,6 +4091,11 @@ msgstr "Eliminar servidor"
 msgid "Remove unavailable tracks"
 msgstr "Quitar pistas no disponibles"
 
+#, fuzzy
+#| msgid "Remove device"
+msgid "Remove video"
+msgstr "Dispositivo remoto"
+
 msgid "Remove"
 msgstr "Eliminar"
 
@@ -4065,6 +4131,11 @@ msgstr "Reemplazar los contenidos del archivo"
 
 msgid "Replace saved custom headers"
 msgstr "Reemplazar encabezados personalizados guardados"
+
+#, fuzzy
+#| msgid "Lyrics and visualizer"
+msgid "Replaces the visualizer"
+msgstr "Letras y el visualizador"
 
 msgid "ReplayGain tags"
 msgstr "Etiquetas de ReplayGain"
@@ -4560,6 +4631,11 @@ msgstr "Mostrar enlaces de sitios externos"
 msgid "Show header"
 msgstr "Mostrar encabezado"
 
+#, fuzzy
+#| msgid "Show/hide right sidebar"
+msgid "Show in right sidebar"
+msgstr "Mostrar/Ocultar barra derecha"
+
 msgid "Show lyrics in the right panel"
 msgstr "Mostrar letras en el panel derecho"
 
@@ -4586,6 +4662,16 @@ msgstr "Mostrar puntuaciones por estrellas"
 
 msgid "Show tray icon"
 msgstr "Mostrar icono en la bandeja del sistema"
+
+#, fuzzy
+#| msgid "Show/hide right sidebar"
+msgid "Show video in sidebar"
+msgstr "Mostrar/Ocultar barra derecha"
+
+#, fuzzy
+#| msgid "Show sidebar"
+msgid "Show video"
+msgstr "Mostrar barra lateral"
 
 msgid "Show visualizer and lyrics in the right panel"
 msgstr "Mostrar el visualizador y las letras en el panel derecho"
@@ -4891,6 +4977,14 @@ msgstr "Estudios"
 msgid "Style"
 msgstr "Estilo"
 
+msgid "Subtitles and audio"
+msgstr ""
+
+#, fuzzy
+#| msgid "Disc subtitle"
+msgid "Subtitles"
+msgstr "Subtítulo del disco"
+
 msgid "Suggested stations"
 msgstr "Estaciones sugeridas"
 
@@ -5132,6 +5226,11 @@ msgstr "Radio de la pista"
 msgid "Track unavailable"
 msgstr "Pista no disponible"
 
+#, fuzzy
+#| msgid "Track number"
+msgid "Track {number}"
+msgstr "Número de pista"
+
 msgid "Track"
 msgstr "Pista"
 
@@ -5359,6 +5458,22 @@ msgstr "Historial de versiones"
 msgid "Via relay"
 msgstr "Por medio de un relay"
 
+#, fuzzy
+#| msgid "Inactive at this sample rate"
+msgid "Video at this place"
+msgstr "Inactivo a esta frecuencia de muestreo"
+
+#, fuzzy
+#| msgid "Needs review"
+msgid "Video previews"
+msgstr "Necesita revisión"
+
+msgid "Video"
+msgstr ""
+
+msgid "Videos"
+msgstr ""
+
 msgid "View all"
 msgstr "Ver todo"
 
@@ -5382,6 +5497,11 @@ msgstr "Escala del volumen"
 
 msgid "Volume step"
 msgstr "Escalones de volumen"
+
+#, fuzzy
+#| msgid "Volume"
+msgid "Volume {}"
+msgstr "Volumen"
 
 msgid "Volume"
 msgstr "Volumen"
@@ -6044,9 +6164,6 @@ msgstr "Bienvenido al instalador de Rufin"
 #~ msgid "Pins"
 #~ msgstr "Anclar"
 
-#~ msgid "Position"
-#~ msgstr "Posición"
-
 #~ msgid "Source to use for cover images and song/artist links"
 #~ msgstr ""
 #~ "Fuente a usar para las portadas de las canciones y los enlaces de la "
@@ -6101,9 +6218,6 @@ msgstr "Bienvenido al instalador de Rufin"
 
 #~ msgid "Download quality"
 #~ msgstr "Calidad de descarga"
-
-#~ msgid "Lyrics cache cleared"
-#~ msgstr "Las letras en caché se han borrado"
 
 #~ msgid "Refresh source"
 #~ msgstr "Refrescar fuente"

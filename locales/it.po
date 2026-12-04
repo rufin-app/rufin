@@ -32,6 +32,11 @@ msgid ""
 msgstr ""
 
 msgid ""
+"A video plays its subtitles in this language, as its file names it: en, eng, "
+"ja"
+msgstr ""
+
+msgid ""
 "Albums and artists are grouped again from your files' tags, which can take a "
 "while in a large library."
 msgstr ""
@@ -367,6 +372,9 @@ msgid "A new update is available, restart to apply"
 msgstr ""
 
 msgid "A server reached at its local address is not cached"
+msgstr ""
+
+msgid "A track's synced lyrics show as the subtitle on its video"
 msgstr ""
 
 msgid "A"
@@ -926,6 +934,9 @@ msgstr ""
 msgid "Brightness (%)"
 msgstr ""
 
+msgid "Brightness {}"
+msgstr ""
+
 msgid "By Lyrics"
 msgstr ""
 
@@ -1183,6 +1194,9 @@ msgstr "Rimuovi artista"
 
 msgid "Clear title"
 msgstr "Rimuovi titolo"
+
+msgid "Clear video previews"
+msgstr ""
 
 #, fuzzy
 #| msgid "Clear artist"
@@ -2827,6 +2841,11 @@ msgstr ""
 msgid "Leave empty for an unencrypted archive."
 msgstr ""
 
+#, fuzzy
+#| msgid "Close fullscreen player"
+msgid "Leave fullscreen"
+msgstr "Chiudi player a schermo intero"
+
 msgid "Leave out tracks rated two stars or lower"
 msgstr ""
 
@@ -2837,6 +2856,9 @@ msgid "Leave the password empty to keep the saved credential"
 msgstr ""
 
 msgid "Leave this room first"
+msgstr ""
+
+msgid "Leaving the app during a video keeps its picture in a small window"
 msgstr ""
 
 #, fuzzy
@@ -3053,6 +3075,9 @@ msgid "Lyrics loaded"
 msgstr ""
 
 msgid "Lyrics offset (ms)"
+msgstr ""
+
+msgid "Lyrics on the picture"
 msgstr ""
 
 msgid "Lyrics storage"
@@ -3523,6 +3548,14 @@ msgstr ""
 msgid "No tracks here yet"
 msgstr ""
 
+#, fuzzy
+#| msgid "All tracks"
+msgid "No tracks"
+msgstr "Tutte le Tracce"
+
+msgid "No videos"
+msgstr ""
+
 msgid "No"
 msgstr ""
 
@@ -3601,6 +3634,9 @@ msgid "October {year}"
 msgstr ""
 
 msgid "Off only for a server you control"
+msgstr ""
+
+msgid "Off plays videos as audio and hides the pairing entries"
 msgstr ""
 
 msgid "Off"
@@ -3769,6 +3805,14 @@ msgstr ""
 msgid "Page links"
 msgstr ""
 
+#, fuzzy
+#| msgid "Artist tracks"
+msgid "Pair with a track"
+msgstr "Tracce dell'artista"
+
+msgid "Pair with a video"
+msgstr ""
+
 msgid "Parametric"
 msgstr ""
 
@@ -3829,6 +3873,9 @@ msgid "Personal API key"
 msgstr "Chiave API"
 
 msgid "Pick"
+msgstr ""
+
+msgid "Picture-in-picture"
 msgstr ""
 
 msgid "Pink"
@@ -3968,6 +4015,11 @@ msgstr ""
 msgid "Port"
 msgstr ""
 
+#, fuzzy
+#| msgid "Collection"
+msgid "Position"
+msgstr "Collezione"
+
 msgid "Preamp"
 msgstr ""
 
@@ -3978,6 +4030,9 @@ msgid "Prefer server lyrics"
 msgstr ""
 
 msgid "Preferences"
+msgstr ""
+
+msgid "Preferred subtitle language"
 msgstr ""
 
 msgid "Preparing library..."
@@ -4349,6 +4404,11 @@ msgstr "Aggiungi cartella"
 msgid "Remove unavailable tracks"
 msgstr "Album non disponibile"
 
+#, fuzzy
+#| msgid "Add folder"
+msgid "Remove video"
+msgstr "Aggiungi cartella"
+
 msgid "Remove"
 msgstr ""
 
@@ -4387,6 +4447,9 @@ msgid "Replace file contents"
 msgstr ""
 
 msgid "Replace saved custom headers"
+msgstr ""
+
+msgid "Replaces the visualizer"
 msgstr ""
 
 msgid "ReplayGain tags"
@@ -4905,6 +4968,11 @@ msgstr ""
 msgid "Show header"
 msgstr ""
 
+#, fuzzy
+#| msgid "Default right sidebar"
+msgid "Show in right sidebar"
+msgstr "Barra laterale di destra predefinita"
+
 msgid "Show lyrics in the right panel"
 msgstr ""
 
@@ -4932,6 +5000,12 @@ msgid "Show star ratings"
 msgstr ""
 
 msgid "Show tray icon"
+msgstr ""
+
+msgid "Show video in sidebar"
+msgstr ""
+
+msgid "Show video"
 msgstr ""
 
 msgid "Show visualizer and lyrics in the right panel"
@@ -5273,6 +5347,14 @@ msgstr "Audio"
 msgid "Style"
 msgstr ""
 
+msgid "Subtitles and audio"
+msgstr ""
+
+#, fuzzy
+#| msgid "Disc number"
+msgid "Subtitles"
+msgstr "Numero di disco"
+
 #, fuzzy
 #| msgid "Delete Playlist"
 msgid "Suggested stations"
@@ -5538,6 +5620,11 @@ msgstr ""
 msgid "Track unavailable"
 msgstr "Artista non disponibile"
 
+#, fuzzy
+#| msgid "Disc {number}"
+msgid "Track {number}"
+msgstr "Disco {number}"
+
 msgid "Track"
 msgstr ""
 
@@ -5777,6 +5864,20 @@ msgstr ""
 msgid "Via relay"
 msgstr ""
 
+#, fuzzy
+#| msgid "Clear artist"
+msgid "Video at this place"
+msgstr "Rimuovi artista"
+
+msgid "Video previews"
+msgstr ""
+
+msgid "Video"
+msgstr ""
+
+msgid "Videos"
+msgstr ""
+
 msgid "View all"
 msgstr ""
 
@@ -5799,6 +5900,9 @@ msgid "Volume scale"
 msgstr ""
 
 msgid "Volume step"
+msgstr ""
+
+msgid "Volume {}"
 msgstr ""
 
 msgid "Volume"

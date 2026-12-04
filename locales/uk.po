@@ -36,6 +36,11 @@ msgid ""
 msgstr ""
 
 msgid ""
+"A video plays its subtitles in this language, as its file names it: en, eng, "
+"ja"
+msgstr ""
+
+msgid ""
 "Albums and artists are grouped again from your files' tags, which can take a "
 "while in a large library."
 msgstr ""
@@ -337,6 +342,9 @@ msgid "A new update is available, restart to apply"
 msgstr ""
 
 msgid "A server reached at its local address is not cached"
+msgstr ""
+
+msgid "A track's synced lyrics show as the subtitle on its video"
 msgstr ""
 
 msgid "A"
@@ -813,6 +821,9 @@ msgstr ""
 msgid "Brightness (%)"
 msgstr ""
 
+msgid "Brightness {}"
+msgstr ""
+
 msgid "By Lyrics"
 msgstr ""
 
@@ -1017,6 +1028,9 @@ msgid "Clear this cache?"
 msgstr ""
 
 msgid "Clear title"
+msgstr ""
+
+msgid "Clear video previews"
 msgstr ""
 
 msgid "Clear waveform cache"
@@ -2462,6 +2476,9 @@ msgstr ""
 msgid "Leave empty for an unencrypted archive."
 msgstr ""
 
+msgid "Leave fullscreen"
+msgstr ""
+
 msgid "Leave out tracks rated two stars or lower"
 msgstr ""
 
@@ -2472,6 +2489,9 @@ msgid "Leave the password empty to keep the saved credential"
 msgstr ""
 
 msgid "Leave this room first"
+msgstr ""
+
+msgid "Leaving the app during a video keeps its picture in a small window"
 msgstr ""
 
 msgid "Left sidebar"
@@ -2666,6 +2686,9 @@ msgid "Lyrics loaded"
 msgstr ""
 
 msgid "Lyrics offset (ms)"
+msgstr ""
+
+msgid "Lyrics on the picture"
 msgstr ""
 
 msgid "Lyrics storage"
@@ -3106,6 +3129,12 @@ msgstr ""
 msgid "No tracks here yet"
 msgstr ""
 
+msgid "No tracks"
+msgstr ""
+
+msgid "No videos"
+msgstr ""
+
 msgid "No"
 msgstr ""
 
@@ -3182,6 +3211,9 @@ msgid "October {year}"
 msgstr ""
 
 msgid "Off only for a server you control"
+msgstr ""
+
+msgid "Off plays videos as audio and hides the pairing entries"
 msgstr ""
 
 msgid "Off"
@@ -3346,6 +3378,12 @@ msgstr ""
 msgid "Page links"
 msgstr ""
 
+msgid "Pair with a track"
+msgstr ""
+
+msgid "Pair with a video"
+msgstr ""
+
 msgid "Parametric"
 msgstr ""
 
@@ -3404,6 +3442,9 @@ msgid "Personal API key"
 msgstr ""
 
 msgid "Pick"
+msgstr ""
+
+msgid "Picture-in-picture"
 msgstr ""
 
 msgid "Pink"
@@ -3541,6 +3582,9 @@ msgstr ""
 msgid "Port"
 msgstr ""
 
+msgid "Position"
+msgstr ""
+
 msgid "Preamp"
 msgstr ""
 
@@ -3551,6 +3595,9 @@ msgid "Prefer server lyrics"
 msgstr ""
 
 msgid "Preferences"
+msgstr ""
+
+msgid "Preferred subtitle language"
 msgstr ""
 
 msgid "Preparing library..."
@@ -3886,6 +3933,9 @@ msgstr ""
 msgid "Remove unavailable tracks"
 msgstr ""
 
+msgid "Remove video"
+msgstr ""
+
 msgid "Remove"
 msgstr ""
 
@@ -3920,6 +3970,9 @@ msgid "Replace file contents"
 msgstr ""
 
 msgid "Replace saved custom headers"
+msgstr ""
+
+msgid "Replaces the visualizer"
 msgstr ""
 
 msgid "ReplayGain tags"
@@ -4410,6 +4463,9 @@ msgstr ""
 msgid "Show header"
 msgstr ""
 
+msgid "Show in right sidebar"
+msgstr ""
+
 msgid "Show lyrics in the right panel"
 msgstr ""
 
@@ -4435,6 +4491,12 @@ msgid "Show star ratings"
 msgstr ""
 
 msgid "Show tray icon"
+msgstr ""
+
+msgid "Show video in sidebar"
+msgstr ""
+
+msgid "Show video"
 msgstr ""
 
 msgid "Show visualizer and lyrics in the right panel"
@@ -4734,6 +4796,12 @@ msgstr ""
 msgid "Style"
 msgstr ""
 
+msgid "Subtitles and audio"
+msgstr ""
+
+msgid "Subtitles"
+msgstr ""
+
 msgid "Suggested stations"
 msgstr ""
 
@@ -4971,6 +5039,9 @@ msgstr ""
 msgid "Track unavailable"
 msgstr ""
 
+msgid "Track {number}"
+msgstr ""
+
 msgid "Track"
 msgstr ""
 
@@ -5190,6 +5261,18 @@ msgstr ""
 msgid "Via relay"
 msgstr ""
 
+msgid "Video at this place"
+msgstr ""
+
+msgid "Video previews"
+msgstr ""
+
+msgid "Video"
+msgstr ""
+
+msgid "Videos"
+msgstr ""
+
 msgid "View all"
 msgstr ""
 
@@ -5212,6 +5295,9 @@ msgid "Volume scale"
 msgstr ""
 
 msgid "Volume step"
+msgstr ""
+
+msgid "Volume {}"
 msgstr ""
 
 msgid "Volume"

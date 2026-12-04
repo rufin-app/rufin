@@ -34,6 +34,11 @@ msgid ""
 msgstr ""
 
 msgid ""
+"A video plays its subtitles in this language, as its file names it: en, eng, "
+"ja"
+msgstr ""
+
+msgid ""
 "Albums and artists are grouped again from your files' tags, which can take a "
 "while in a large library."
 msgstr ""
@@ -392,6 +397,9 @@ msgid "A new update is available, restart to apply"
 msgstr "Saadaval on uuendus, selle kasutamiseks käivita rakendus uuesti"
 
 msgid "A server reached at its local address is not cached"
+msgstr ""
+
+msgid "A track's synced lyrics show as the subtitle on its video"
 msgstr ""
 
 msgid "A"
@@ -890,6 +898,11 @@ msgstr "Lõppeb umbes {time}"
 msgid "Brightness (%)"
 msgstr "Eredus (%)"
 
+#, fuzzy
+#| msgid "Brightness (%)"
+msgid "Brightness {}"
+msgstr "Eredus (%)"
+
 msgid "By Lyrics"
 msgstr "Laulusõnade alusel"
 
@@ -1107,6 +1120,9 @@ msgstr "Kas kustutad selle vahemälu?"
 
 msgid "Clear title"
 msgstr "Eemalda pealkiri"
+
+msgid "Clear video previews"
+msgstr ""
 
 msgid "Clear waveform cache"
 msgstr "Tühjenda helilainete puhver"
@@ -2643,6 +2659,11 @@ msgstr "Paigutus"
 msgid "Leave empty for an unencrypted archive."
 msgstr "Krüptimata arhiivi jaoks jäta tühjaks."
 
+#, fuzzy
+#| msgid "Fullscreen"
+msgid "Leave fullscreen"
+msgstr "Täisekraanivaade"
+
 msgid "Leave out tracks rated two stars or lower"
 msgstr "Jäta välja kahe või vähema tärniga lood"
 
@@ -2653,6 +2674,9 @@ msgid "Leave the password empty to keep the saved credential"
 msgstr "Salvestatud salasõna säilitamiseks jäta väli tühjaks"
 
 msgid "Leave this room first"
+msgstr ""
+
+msgid "Leaving the app during a video keeps its picture in a small window"
 msgstr ""
 
 #, fuzzy
@@ -2876,6 +2900,11 @@ msgstr "Laulusõnad on laaditud"
 
 msgid "Lyrics offset (ms)"
 msgstr "Laulusõnade nihe (msek)"
+
+#, fuzzy
+#| msgid "Lyrics cache cleared"
+msgid "Lyrics on the picture"
+msgstr "Laulusõnade vahemälu on kustutatud"
 
 msgid "Lyrics storage"
 msgstr "Laulusõnade andmeruum"
@@ -3350,6 +3379,16 @@ msgstr "Ühtegi andmeallikat pole seadistatud"
 msgid "No tracks here yet"
 msgstr "Siin pole veel ühtegi lugu"
 
+#, fuzzy
+#| msgid "Top tracks"
+msgid "No tracks"
+msgstr "Populaarsemad lood"
+
+#, fuzzy
+#| msgid "Provider"
+msgid "No videos"
+msgstr "Teenusepakkuja"
+
 msgid "No"
 msgstr "Ei"
 
@@ -3433,6 +3472,9 @@ msgstr "Oktoober {year}"
 
 msgid "Off only for a server you control"
 msgstr "Lülita välja vaid enda kontrollitava serveri jaoks"
+
+msgid "Off plays videos as audio and hides the pairing entries"
+msgstr ""
 
 msgid "Off"
 msgstr "Väljas"
@@ -3614,6 +3656,16 @@ msgstr "Ülevaade"
 msgid "Page links"
 msgstr ""
 
+#, fuzzy
+#| msgid "Finish the last track"
+msgid "Pair with a track"
+msgstr "Lõpeta viimane lugu"
+
+#, fuzzy
+#| msgid "Sign in with a code"
+msgid "Pair with a video"
+msgstr "Logi sisse koodiga"
+
 msgid "Parametric"
 msgstr "Parameetriline"
 
@@ -3678,6 +3730,9 @@ msgid "Personal API key"
 msgstr "Kasuta API-võtit"
 
 msgid "Pick"
+msgstr ""
+
+msgid "Picture-in-picture"
 msgstr ""
 
 msgid "Pink"
@@ -3821,6 +3876,9 @@ msgstr "Poppmuusika"
 msgid "Port"
 msgstr "Port"
 
+msgid "Position"
+msgstr "Asukoht"
+
 msgid "Preamp"
 msgstr "Eelvõimendus"
 
@@ -3832,6 +3890,9 @@ msgstr "Eelista laulusõnu serverist"
 
 msgid "Preferences"
 msgstr "Eelistused"
+
+msgid "Preferred subtitle language"
+msgstr ""
 
 msgid "Preparing library..."
 msgstr "Valmistan meediumikogu ette…"
@@ -4204,6 +4265,11 @@ msgstr "Eemalda otsing"
 msgid "Remove unavailable tracks"
 msgstr "Eemalda lood, mis pole saadaval"
 
+#, fuzzy
+#| msgid "Remove device"
+msgid "Remove video"
+msgstr "Eemalda seade"
+
 msgid "Remove"
 msgstr "Eemalda"
 
@@ -4239,6 +4305,11 @@ msgstr "Asenda faili sisu"
 
 msgid "Replace saved custom headers"
 msgstr "Asenda salvestatud sinumääratud päised"
+
+#, fuzzy
+#| msgid "Expand lyrics and visualizer"
+msgid "Replaces the visualizer"
+msgstr "Laienda laulusõnu ja visualiseerijat"
 
 msgid "ReplayGain tags"
 msgstr "Esitusvaljuse tundlikkuse sildid"
@@ -4772,6 +4843,11 @@ msgstr "Kuva välised veebisaidilingid"
 msgid "Show header"
 msgstr "Näita päist"
 
+#, fuzzy
+#| msgid "Show/hide right sidebar"
+msgid "Show in right sidebar"
+msgstr "Kuva/peida parempoolne külgriba"
+
 msgid "Show lyrics in the right panel"
 msgstr "Näita laulusõnu paremal külgribal"
 
@@ -4800,6 +4876,16 @@ msgstr "Näita süsteemisalve ikooni"
 
 msgid "Show tray icon"
 msgstr "Näita süsteemisalve ikooni"
+
+#, fuzzy
+#| msgid "Show/hide right sidebar"
+msgid "Show video in sidebar"
+msgstr "Kuva/peida parempoolne külgriba"
+
+#, fuzzy
+#| msgid "Show sidebar"
+msgid "Show video"
+msgstr "Näita külgriba"
 
 msgid "Show visualizer and lyrics in the right panel"
 msgstr "Näita visualiseerijat ja laulusõnu paremal külgribal"
@@ -5140,6 +5226,14 @@ msgstr "Stuudiod"
 msgid "Style"
 msgstr "Stiil"
 
+msgid "Subtitles and audio"
+msgstr ""
+
+#, fuzzy
+#| msgid "Disc number"
+msgid "Subtitles"
+msgstr "Plaadi number"
+
 #, fuzzy
 #| msgid "Search Again"
 msgid "Suggested stations"
@@ -5406,6 +5500,11 @@ msgstr "Lugudepõhine raadio"
 msgid "Track unavailable"
 msgstr "Rada pole saadaval"
 
+#, fuzzy
+#| msgid "Track number"
+msgid "Track {number}"
+msgstr "Loo number"
+
 msgid "Track"
 msgstr "Lugu"
 
@@ -5655,6 +5754,22 @@ msgstr "Versioonide ajalugu"
 msgid "Via relay"
 msgstr "Edastusserveri vahendusel"
 
+#, fuzzy
+#| msgid "Inactive at this sample rate"
+msgid "Video at this place"
+msgstr "Pole selle diskreetimissageduse puhul aktiivne"
+
+#, fuzzy
+#| msgid "Needs review"
+msgid "Video previews"
+msgstr "Eeldab ülevaatamist"
+
+msgid "Video"
+msgstr ""
+
+msgid "Videos"
+msgstr ""
+
 msgid "View all"
 msgstr "Vaata lugusid"
 
@@ -5680,6 +5795,11 @@ msgstr "Helivaljuse skaala"
 #| msgid "Volume Up"
 msgid "Volume step"
 msgstr "Heli valjemaks"
+
+#, fuzzy
+#| msgid "Volume"
+msgid "Volume {}"
+msgstr "Helivaljus"
 
 msgid "Volume"
 msgstr "Helivaljus"
@@ -6376,9 +6496,6 @@ msgstr "Tere tulemast, see on Rufini paigaldusprogramm"
 #~ msgid "Pins"
 #~ msgstr "Esiletõstmised"
 
-#~ msgid "Position"
-#~ msgstr "Asukoht"
-
 #~ msgid "Source to use for cover images and song/artist links"
 #~ msgstr "Allikas kaanepiltide ning lugude ja esitajate linkide jaoks"
 
@@ -6434,9 +6551,6 @@ msgstr "Tere tulemast, see on Rufini paigaldusprogramm"
 
 #~ msgid "Download quality"
 #~ msgstr "Allalaadimiste kvaliteet"
-
-#~ msgid "Lyrics cache cleared"
-#~ msgstr "Laulusõnade vahemälu on kustutatud"
 
 #~ msgid "Refresh source"
 #~ msgstr "Uuenda allikat"
