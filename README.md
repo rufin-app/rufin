@@ -16,7 +16,7 @@ Rufin Connect securely syncs your devices and moves playback between them, and R
   <a href="https://f-droid.org/packages/app.rufin.rufin/"><img height="60" align="middle" alt="Get it on F-Droid" src="https://f-droid.org/badge/get-it-on.png"></a>
   <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22app.rufin.rufin%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Frufin-app%2Frufin%22%2C%22author%22%3A%22screwys%22%2C%22name%22%3A%22Rufin%22%7D"><img height="60" align="middle" alt="Get it on Obtainium" src="https://raw.githubusercontent.com/ImranR98/Obtainium/main/assets/graphics/badge_obtainium.png"></a>
   <br>
-  <a href="#aur">AUR</a> · <a href="#windows">Windows</a> · <a href="#macos">macOS</a> · <a href="https://rufin.app/download">all downloads</a>
+  <a href="https://rufin.app/docs">Documentation</a> · <a href="#aur">AUR</a> · <a href="#windows">Windows</a> · <a href="#macos">macOS</a> · <a href="https://rufin.app/download">all downloads</a>
 </p>
 
 ![Rufin](resources/screenshots/Rufin_full.png)
