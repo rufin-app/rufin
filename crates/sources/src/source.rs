@@ -3081,6 +3081,26 @@ impl Source {
         .await
     }
 
+    /// Counts a play of the track at `media_uri` that started at `started_at`, in Unix seconds.
+    pub async fn record_play(&self, media_uri: &str, started_at: i64) -> SourceResult<()> {
+        self.reach(async {
+            let object_id = self.track_object_id(media_uri)?;
+            match &self.implementation {
+                Implementation::Plex(source) => source.record_play(&object_id).await,
+                Implementation::JellyfinEmby(source) => {
+                    source.record_play(&object_id, started_at).await
+                }
+                Implementation::OpenSubsonic(source) => {
+                    source.record_play(&object_id, started_at).await
+                }
+                Implementation::Local(_) | Implementation::Files(_) | Implementation::Peer(_) => {
+                    Ok(())
+                }
+            }
+        })
+        .await
+    }
+
     /// Checks a mapping against a representative track: its root, and the server prefix that
     /// maps the track to a file. Tracks resolve through the saved mapping when they are read.
     pub async fn check_local_mapping(

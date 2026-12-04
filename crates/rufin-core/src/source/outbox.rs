@@ -1,7 +1,7 @@
-//! Delivers favorites and ratings to their servers while a configured server takes them, and
-//! ratings into the files of a file source that writes them. A queued delivery wakes it, and
-//! so does a refresh that may have made a source reachable. It retries deferred ones when they
-//! are due.
+//! Delivers favorites and ratings to their servers while a configured server takes them,
+//! ratings into the files of a file source that writes them, and the plays that wait for their
+//! servers. A queued delivery wakes it, and so does a refresh that may have made a source
+//! reachable. It retries deferred ones when they are due.
 
 use std::collections::HashSet;
 use std::sync::{Arc, Mutex, Weak};
@@ -74,9 +74,13 @@ impl Feature for Outbox {
                     return;
                 };
                 owner.shared.count_waiting_ratings().await;
-                let next = match owner.shared.catalog.next_delivery_at().await {
-                    Ok(next) => next,
-                    Err(error) => {
+                let catalog = &owner.shared.catalog;
+                let next = match (
+                    catalog.next_delivery_at().await,
+                    catalog.next_server_play_at().await,
+                ) {
+                    (Ok(delivery), Ok(play)) => delivery.into_iter().chain(play).min(),
+                    (Err(error), _) | (_, Err(error)) => {
                         owner.shared.warn_nonfatal(&error.to_string());
                         Some(unix_seconds().saturating_add(RETRY_SECONDS))
                     }
@@ -84,6 +88,7 @@ impl Feature for Outbox {
                 let delay = next.map(|next| next.saturating_sub(unix_seconds()).max(0) as u64);
                 if delay == Some(0) {
                     owner.deliver_due().await;
+                    owner.deliver_plays().await;
                     continue;
                 }
                 let retry = delay.map(|delay| {
@@ -171,6 +176,62 @@ impl SourceOwner {
         }
     }
 
+    /// One pass over the plays that wait for their servers and are due. A server that cannot
+    /// take one now keeps its later plays waiting too, and so does private listening.
+    async fn deliver_plays(&self) {
+        let catalog = &self.shared.catalog;
+        let now = unix_seconds();
+        let due = match catalog.due_server_plays(now, PAGE).await {
+            Ok(due) => due,
+            Err(error) => {
+                self.shared.warn_nonfatal(&error.to_string());
+                return;
+            }
+        };
+        let private = self.shared.settings.load().ui.private();
+        let mut unavailable = HashSet::new();
+        for play in due {
+            let source_id = SourceId::new(&play.source_id);
+            let sent = if private || unavailable.contains(&source_id) {
+                Sent::Later
+            } else if self.configuration(&source_id).is_none() {
+                Sent::Undeliverable
+            } else {
+                match self.open_client(source_id.clone()).await {
+                    Ok(source) => {
+                        match source.record_play(&play.media_uri, play.started_at).await {
+                            Ok(()) => Sent::Accepted { keep_copy: false },
+                            Err(error) => refusal(&error),
+                        }
+                    }
+                    Err(_) => Sent::Later,
+                }
+            };
+            let stored = match sent {
+                Sent::Later => {
+                    unavailable.insert(source_id);
+                    catalog
+                        .defer_listen_delivery(
+                            play.outbox_key,
+                            now.saturating_add(RETRY_SECONDS),
+                            None,
+                        )
+                        .await
+                }
+                sent => {
+                    info!(
+                        accepted = matches!(sent, Sent::Accepted { .. }),
+                        "Play left its server's queue"
+                    );
+                    catalog.complete_listen_delivery(play.outbox_key).await
+                }
+            };
+            if let Err(error) = stored {
+                self.shared.warn_nonfatal(&error.to_string());
+            }
+        }
+    }
+
     /// Writes a rating into its file, unless the file already has it. A file that takes no
     /// rating leaves it Rufin's own.
     async fn write(&self, source_id: &SourceId, written: Option<i64>, delivery: &Delivery) -> Sent {
@@ -254,15 +315,7 @@ impl SourceOwner {
             Ok(()) => Sent::Accepted {
                 keep_copy: keeps_copy(kind, delivery),
             },
-            // A login that expired is fixed by signing in again, not by dropping the value.
-            Err(
-                SourceError::Auth(_)
-                | SourceError::Server {
-                    status: 401 | 403, ..
-                },
-            ) => Sent::Later,
-            Err(error) if source_error_is_temporary(&error) => Sent::Later,
-            Err(_) => Sent::Refused,
+            Err(error) => refusal(&error),
         }
     }
 
@@ -283,6 +336,19 @@ impl SourceOwner {
             Ok(_) => {}
             Err(error) => self.shared.warn_nonfatal(&error.to_string()),
         }
+    }
+}
+
+/// What a server's error means for a delivery.
+fn refusal(error: &SourceError) -> Sent {
+    match error {
+        // A login that expired is fixed by signing in again, not by dropping the value.
+        SourceError::Auth(_)
+        | SourceError::Server {
+            status: 401 | 403, ..
+        } => Sent::Later,
+        error if source_error_is_temporary(error) => Sent::Later,
+        _ => Sent::Refused,
     }
 }
 

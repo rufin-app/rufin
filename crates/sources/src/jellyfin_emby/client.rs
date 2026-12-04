@@ -761,7 +761,6 @@ impl JellyfinEmbySource {
         let path = match report.phase {
             SourceReportPhase::Started => "Sessions/Playing",
             SourceReportPhase::Progress => "Sessions/Playing/Progress",
-            SourceReportPhase::QualifiedPlay => return Ok(()),
             SourceReportPhase::Ended => "Sessions/Playing/Stopped",
         };
         if report.phase != SourceReportPhase::Progress {
@@ -785,6 +784,38 @@ impl JellyfinEmbySource {
             }
         }
         self.send_unit(self.client.post(url).json(&body)).await
+    }
+
+    /// Marks the track played at `started_at`, in Unix seconds, which counts one more play.
+    pub(crate) async fn record_play(&self, object_id: &str, started_at: i64) -> SourceResult<()> {
+        let played = time::OffsetDateTime::from_unix_timestamp(started_at)
+            .ok()
+            .and_then(|date| {
+                date.format(time::macros::format_description!(
+                    "[year][month][day][hour][minute][second]"
+                ))
+                .ok()
+            })
+            .ok_or(SourceError::InvalidRequest(
+                "playback start time is outside the server's range",
+            ))?;
+        let mut url = endpoint(
+            &self.base_url(),
+            &match self.kind {
+                ServerKind::Jellyfin => format!("UserPlayedItems/{}", raw_item_id(object_id)),
+                ServerKind::Emby => {
+                    format!(
+                        "Users/{}/PlayedItems/{}",
+                        self.user_id,
+                        raw_item_id(object_id)
+                    )
+                }
+            },
+        )?;
+        url.query_pairs_mut()
+            .append_pair("userId", &self.user_id)
+            .append_pair("DatePlayed", &played);
+        self.send_unit(self.client.post(url)).await
     }
 }
 

@@ -3219,13 +3219,6 @@ impl Player {
         if let Some(listen) = current.listen(false) {
             self.owner().record_activity(Some(key), Box::new(listen));
         }
-        if let Some(current) = self.current_run.as_ref() {
-            self.owner().report_source(self.source_report(
-                current,
-                SourceReportPhase::QualifiedPlay,
-                false,
-            ));
-        }
     }
 
     fn finish_current(&mut self, reason: RunEndReason, sample: &ClockSample) {

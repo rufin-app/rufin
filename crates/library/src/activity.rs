@@ -70,6 +70,20 @@ pub enum CalendarActivityPeriod {
     Lifetime,
 }
 
+/// The delivery service of plays that wait for the server of their track, whose source id is
+/// the account. Scrobbling leaves these to the source outbox.
+pub const SERVER_PLAY: &str = "server-play";
+
+/// A play that waits for the server of its track.
+#[derive(Clone, Debug, FromRow, PartialEq)]
+pub struct PendingServerPlay {
+    pub outbox_key: ListenOutboxKey,
+    pub source_id: String,
+    pub media_uri: String,
+    pub started_at: i64,
+    pub attempts: i64,
+}
+
 #[derive(Clone, Debug, FromRow, PartialEq)]
 pub struct PendingListenDelivery {
     pub outbox_key: ListenOutboxKey,
@@ -318,24 +332,41 @@ impl Catalog {
                     listen.started_at,listen.duration_millis,listen.listened_millis,listen.skipped
              FROM listen_outbox outbox JOIN listens listen USING(listen_key)
              WHERE outbox.next_attempt_at IS NOT NULL AND outbox.next_attempt_at<=?1
+               AND outbox.service<>?3
              ORDER BY outbox.next_attempt_at,outbox.outbox_key LIMIT ?2",
         )
         .bind(now)
         .bind(limit)
+        .bind(SERVER_PLAY)
         .fetch_all(&mut *connection)
         .await?)
     }
 
-    /// When the next waiting scrobble is due; None when none waits.
     /// When the next scrobble deferred past `now` is due, if any waits.
     pub async fn next_listen_delivery_at(&self, now: i64) -> LibraryResult<Option<i64>> {
         let mut connection = self.acquire_reader().await?;
         Ok(sqlx::query_scalar(
-            "SELECT min(next_attempt_at) FROM listen_outbox WHERE next_attempt_at>?1",
+            "SELECT min(next_attempt_at) FROM listen_outbox WHERE next_attempt_at>?1 AND service<>?2",
         )
         .bind(now)
+        .bind(SERVER_PLAY)
         .fetch_one(&mut *connection)
         .await?)
+    }
+
+    /// Makes the scrobbles deferred past `now` due now; those held for a sign-in stay held.
+    pub async fn retry_listen_deliveries(&self, now: i64) -> LibraryResult<u64> {
+        let mut write = self.write().await?;
+        let due = sqlx::query(
+            "UPDATE listen_outbox SET next_attempt_at=?1 WHERE next_attempt_at>?1 AND service<>?2",
+        )
+        .bind(now)
+        .bind(SERVER_PLAY)
+        .execute(write.connection().await?)
+        .await?
+        .rows_affected();
+        write.commit().await?;
+        Ok(due)
     }
 
     pub async fn complete_listen_delivery(&self, outbox: ListenOutboxKey) -> LibraryResult<bool> {
@@ -399,6 +430,63 @@ impl Catalog {
             .rows_affected();
         write.commit().await?;
         Ok(removed)
+    }
+
+    /// Queues the play of `listen` for the server of `source`, which counts it once it gets it.
+    pub async fn queue_server_play(
+        &self,
+        listen: ListenKey,
+        source: &SourceId,
+        now: i64,
+    ) -> LibraryResult<()> {
+        let mut write = self.write().await?;
+        let queued: Option<String> = sqlx::query_scalar(
+            "INSERT OR IGNORE INTO listen_outbox(listen_key,service,account_id,next_attempt_at)
+             VALUES (?1,?2,?3,?4)
+             RETURNING (SELECT media_uri FROM listens WHERE listen_key=?1)",
+        )
+        .bind(listen)
+        .bind(SERVER_PLAY)
+        .bind(source.as_str())
+        .bind(now)
+        .fetch_optional(write.connection().await?)
+        .await?;
+        // The source outbox hears that a play waits for its server.
+        write.held(queued.into_iter().collect());
+        write.commit().await?;
+        Ok(())
+    }
+
+    /// Plays due at `now` that wait for their servers, oldest first.
+    pub async fn due_server_plays(
+        &self,
+        now: i64,
+        limit: usize,
+    ) -> LibraryResult<Vec<PendingServerPlay>> {
+        let mut connection = self.acquire_reader().await?;
+        Ok(sqlx::query_as(
+            "SELECT outbox.outbox_key,outbox.account_id AS source_id,listen.media_uri,
+                    listen.started_at,outbox.attempts
+             FROM listen_outbox outbox JOIN listens listen USING(listen_key)
+             WHERE outbox.service=?1 AND outbox.next_attempt_at<=?2
+             ORDER BY outbox.next_attempt_at,outbox.outbox_key LIMIT ?3",
+        )
+        .bind(SERVER_PLAY)
+        .bind(now)
+        .bind(limit as i64)
+        .fetch_all(&mut *connection)
+        .await?)
+    }
+
+    /// When the next play that waits for its server is due, if any waits.
+    pub async fn next_server_play_at(&self) -> LibraryResult<Option<i64>> {
+        let mut connection = self.acquire_reader().await?;
+        Ok(
+            sqlx::query_scalar("SELECT min(next_attempt_at) FROM listen_outbox WHERE service=?1")
+                .bind(SERVER_PLAY)
+                .fetch_one(&mut *connection)
+                .await?,
+        )
     }
 
     pub async fn wake_listen_deliveries(

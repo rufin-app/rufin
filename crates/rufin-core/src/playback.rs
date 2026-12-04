@@ -113,7 +113,7 @@ pub struct PlaybackOwner {
     pending_queue: Mutex<Option<QueueUpdate>>,
     equalizer: Mutex<equalizer::EqualizerState>,
     store_sender: async_channel::Sender<PlaybackStoreWork>,
-    report_sender: async_channel::Sender<(sources::SourceId, playback::SourceReportFact)>,
+    report_sender: async_channel::Sender<ServerWork>,
     monotonic_origin: Instant,
     start_backend: Box<
         dyn Fn(
@@ -459,17 +459,58 @@ impl PlaybackOwner {
             }
         });
         owner.runtime.spawn(async move {
-            while let Ok((source_id, report)) = report_receiver.recv().await {
+            // Runs, as track and start time, whose start report did not reach the server.
+            let mut unreported = std::collections::VecDeque::new();
+            while let Ok(work) = report_receiver.recv().await {
                 let Some(owner) = weak.upgrade() else { break };
-                if owner.settings.load().ui.private() {
-                    continue;
-                }
-                let source = Arc::clone(&owner.source);
-                if let Ok(Ok(source)) =
-                    tokio::task::spawn_blocking(move || source.client(&source_id)).await
-                    && let Err(error) = source.report_playback(&report).await
-                {
-                    debug!(%error, "could not report playback to source");
+                match work {
+                    ServerWork::Report(source_id, report) => {
+                        if owner.settings.load().ui.private() {
+                            continue;
+                        }
+                        let run = (report.media_uri.clone(), report.started_at_unix_seconds);
+                        let started = report.phase == playback::SourceReportPhase::Started;
+                        if let Err(error) = owner.report_playback(source_id, report).await {
+                            debug!(%error, "could not report playback to source");
+                            if started {
+                                if unreported.len() == UNREPORTED_RUNS {
+                                    unreported.pop_front();
+                                }
+                                unreported.push_back(run);
+                            }
+                        }
+                    }
+                    ServerWork::Played {
+                        source_id,
+                        media_uri,
+                        started_at,
+                        listen,
+                    } => {
+                        let unreported_start = unreported
+                            .iter()
+                            .position(|run| run.0 == media_uri && run.1 == started_at)
+                            .and_then(|index| unreported.remove(index))
+                            .is_some();
+                        let queued = owner
+                            .source
+                            .configuration(&source_id)
+                            .and_then(|configuration| configuration.source_kind())
+                            .is_some_and(|kind| {
+                                kind.subsonic() || (kind.counts_started_plays() && unreported_start)
+                            });
+                        if queued
+                            && let Err(error) = owner
+                                .catalog
+                                .queue_server_play(
+                                    listen,
+                                    &source_id,
+                                    unix_seconds(SystemTime::now()),
+                                )
+                                .await
+                        {
+                            warn!(%error, "could not queue a play for its server");
+                        }
+                    }
                 }
             }
         });
@@ -691,8 +732,22 @@ impl PlaybackOwner {
             && let Some((source_id, kind, _)) = library::source_entity_parts(&report.media_uri)
             && kind == "track"
         {
-            let _ = self.report_sender.try_send((source_id, report));
+            let _ = self
+                .report_sender
+                .try_send(ServerWork::Report(source_id, report));
         }
+    }
+
+    async fn report_playback(
+        &self,
+        source_id: sources::SourceId,
+        report: playback::SourceReportFact,
+    ) -> Result<(), String> {
+        let source = self.source.open_client(source_id).await?;
+        source
+            .report_playback(&report)
+            .await
+            .map_err(|error| error.to_string())
     }
 
     fn request_auto_dj(&self, playback: WeakPlayback, request: AutoDjRequest) {
@@ -744,12 +799,30 @@ impl PlaybackOwner {
 
     async fn store_activity(&self, current_track: Option<library::TrackKey>, listen: ListenWrite) {
         let deliveries = self.scrobbler.listen_delivery_targets(&listen);
-        if let Err(error) = self
+        let key = match self
             .catalog
             .record_listen(&listen, current_track, &deliveries)
             .await
         {
-            warn!(%error, "could not record Rufin Activity");
+            Ok(key) => key,
+            Err(error) => {
+                warn!(%error, "could not record Rufin Activity");
+                return;
+            }
+        };
+        // A play of a server's track: the report task knows whether the server counted it,
+        // once it sent the run's earlier reports.
+        if !listen.skipped
+            && external_source_reporting_enabled(self.settings.load().ui.private())
+            && let Some((source_id, kind, _)) = library::source_entity_parts(&listen.media_uri)
+            && kind == "track"
+        {
+            let _ = self.report_sender.try_send(ServerWork::Played {
+                source_id,
+                media_uri: listen.media_uri,
+                started_at: listen.started_at,
+                listen: key,
+            });
         }
     }
 
@@ -1972,6 +2045,22 @@ fn empty_clock_sample() -> ClockSample {
         local_period: "1970-01".to_string(),
     }
 }
+/// How many runs whose start report did not reach their server are remembered.
+const UNREPORTED_RUNS: usize = 256;
+
+/// What the report task sends to servers, in the order it happened.
+enum ServerWork {
+    /// A live playback report.
+    Report(sources::SourceId, playback::SourceReportFact),
+    /// Rufin recorded a qualified listen of a server's track that started at `started_at`.
+    Played {
+        source_id: sources::SourceId,
+        media_uri: String,
+        started_at: i64,
+        listen: library::ListenKey,
+    },
+}
+
 fn external_source_reporting_enabled(private_mode: bool) -> bool {
     !private_mode
 }

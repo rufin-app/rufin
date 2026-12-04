@@ -123,6 +123,8 @@ pub(crate) struct Shared {
     operation: tokio::sync::watch::Sender<SourceOperation>,
     feed: feed::Feed,
     configuration_changed: tokio::sync::watch::Sender<()>,
+    /// Marked each time the device joins a network.
+    network_joined: tokio::sync::watch::Sender<()>,
     /// The last lyrics an edit saved: the track's URI and the text.
     lyrics_edited: tokio::sync::watch::Sender<Option<(String, String)>>,
     discovery: tokio::sync::watch::Sender<Option<DiscoveryUpdate>>,
@@ -495,6 +497,7 @@ impl SourceOwner {
                 saved_dir,
                 feed,
                 configuration_changed: tokio::sync::watch::channel(()).0,
+                network_joined: tokio::sync::watch::channel(()).0,
                 lyrics_edited: tokio::sync::watch::channel(None).0,
                 home_showcase_position: std::sync::atomic::AtomicI64::new(home_variation),
                 home_explore_variation: std::sync::atomic::AtomicI64::new(home_variation),
@@ -2123,6 +2126,9 @@ impl SourceOwner {
     /// The device joined a network, where each open server may answer again and checks whether
     /// it answers at its local address, or left its last one, where no server answers.
     pub fn network_changed(&self, available: bool) {
+        if available {
+            self.shared.network_joined.send_replace(());
+        }
         let clients = self
             .shared
             .clients
@@ -2872,6 +2878,11 @@ impl SourceOwner {
         &self,
     ) -> async_channel::Receiver<(SourceId, sources::ServerControl)> {
         self.shared.server_controls.1.clone()
+    }
+
+    /// Marked each time the device joins a network.
+    pub(crate) fn network_joined(&self) -> tokio::sync::watch::Receiver<()> {
+        self.shared.network_joined.subscribe()
     }
 
     /// The tracks Delete permanently deleted, each time it deletes.

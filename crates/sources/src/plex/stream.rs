@@ -239,9 +239,6 @@ impl PlexSource {
         report: &SourceReportFact,
     ) -> SourceResult<()> {
         let raw = crate::policy::raw_item_id(object);
-        if report.phase == SourceReportPhase::QualifiedPlay {
-            return Ok(());
-        }
         let state = if report.phase == SourceReportPhase::Ended {
             "stopped"
         } else if report.paused {
@@ -290,6 +287,16 @@ impl PlexSource {
             params.push(("playQueueItemID", item.to_string()));
         }
         self.unit(Method::POST, "/:/timeline", &params).await
+    }
+
+    /// Marks the track played, which counts one more play. Plex takes no date: the play counts
+    /// when it arrives.
+    pub(crate) async fn record_play(&self, object: &str) -> SourceResult<()> {
+        let params = [
+            ("key", crate::policy::raw_item_id(object).to_string()),
+            ("identifier", "com.plexapp.plugins.library".to_string()),
+        ];
+        self.unit(Method::GET, "/:/scrobble", &params).await
     }
 }
 struct TranscodeResource {
@@ -401,11 +408,6 @@ mod tests {
         report.session_identifier = "incoming".into();
         report.phase = SourceReportPhase::Started;
         report.position_millis = 0;
-        source
-            .report_playback("plex:track:two", &report)
-            .await
-            .unwrap();
-        report.phase = SourceReportPhase::QualifiedPlay;
         source
             .report_playback("plex:track:two", &report)
             .await

@@ -97,7 +97,7 @@ pub use tracks::AudioProperties;
 
 pub use activity::{
     ActivityExportFormat, ActivityRecord, CalendarActivityPeriod, ListenDeliveryTarget,
-    ListenWrite, PendingListenDelivery, PlayCount, PlayCountKey,
+    ListenWrite, PendingListenDelivery, PendingServerPlay, PlayCount, PlayCountKey, SERVER_PLAY,
 };
 pub use activity_import::ActivityImportReport;
 pub use artwork::{

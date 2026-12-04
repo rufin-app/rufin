@@ -85,13 +85,18 @@ mod duration_tests {
     }
 }
 
+/// A listen as a service takes it.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) struct Scrobble {
+    pub(crate) track: SubmissionTrack,
+    pub(crate) started_at_unix_seconds: i64,
+}
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) enum Submission {
     NowPlaying(SubmissionTrack),
-    Scrobble {
-        track: SubmissionTrack,
-        started_at_unix_seconds: i64,
-    },
+    /// One account's listens, oldest first, at most `DELIVERY_BATCH_SIZE`.
+    Scrobbles(Vec<Scrobble>),
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -223,16 +228,12 @@ impl DeliveryState {
     }
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-enum DeliveryFlow {
-    Continue,
-    StopAccount,
-}
-
 #[derive(Default)]
 struct PendingWork {
     now_playing: Option<(SubmissionTrack, Instant)>,
     wake: bool,
+    /// The device joined a network: deferred scrobbles are due now.
+    network_joined: bool,
     closed: bool,
 }
 
@@ -247,7 +248,8 @@ fn take_stable_now_playing(
 }
 
 /// The delivery thread, which runs while an account exists. It wakes for recorded listens,
-/// for now-playing updates and when a deferred scrobble is due.
+/// for now-playing updates, when a deferred scrobble is due and when the device joins a
+/// network.
 struct Worker {
     sender: SyncSender<()>,
     pending: Arc<Mutex<PendingWork>>,
@@ -314,6 +316,10 @@ impl Worker {
         self.update(|pending| pending.wake = true);
     }
 
+    fn network_joined(&self) {
+        self.update(|pending| pending.network_joined = true);
+    }
+
     fn shutdown(&self) {
         if let Ok(mut pending) = self.pending.lock() {
             pending.closed = true;
@@ -367,6 +373,13 @@ impl Scrobbler {
     pub fn wake(&self) {
         if let Some(worker) = &*self.worker.lock().unwrap_or_else(|p| p.into_inner()) {
             worker.wake();
+        }
+    }
+
+    /// Sends the scrobbles deferred after failed sends now that the device joined a network.
+    pub(crate) fn network_joined(&self) {
+        if let Some(worker) = &*self.worker.lock().unwrap_or_else(|p| p.into_inner()) {
+            worker.network_joined();
         }
     }
 
@@ -510,16 +523,24 @@ fn run_worker(
     let mut retry_at = Some(Instant::now());
     loop {
         let now = Instant::now();
-        let wake = match pending.lock() {
+        let (wake, joined) = match pending.lock() {
             Ok(mut pending) => {
                 if pending.closed {
                     return;
                 }
-                std::mem::take(&mut pending.wake)
+                (
+                    std::mem::take(&mut pending.wake),
+                    std::mem::take(&mut pending.network_joined),
+                )
             }
             Err(_) => return,
         };
-        if wake || retry_at.is_some_and(|at| now >= at) {
+        if joined
+            && let Err(error) = runtime.block_on(catalog.retry_listen_deliveries(unix_seconds()))
+        {
+            warn!(%error, "could not retry external scrobbling work");
+        }
+        if wake || joined || retry_at.is_some_and(|at| now >= at) {
             retry_at = if deliver_due(&client, &catalog, &runtime, &state, &pending) {
                 Some(Instant::now())
             } else {
@@ -596,7 +617,8 @@ fn deliver_now_playing(
     }
 }
 
-/// One pass over the due scrobbles. Whether it settled any, so more may be due at once.
+/// One pass over the due scrobbles, one request per account. Whether it settled any, so
+/// more may be due at once.
 fn deliver_due(
     client: &Client,
     catalog: &Catalog,
@@ -609,130 +631,129 @@ fn deliver_due(
     }
     let now = unix_seconds();
     let cancellation = ReadCancellation::new();
-    let pending = match runtime.block_on(catalog.due_listen_deliveries(
+    let due = match runtime.block_on(catalog.due_listen_deliveries(
         now,
         DELIVERY_BATCH_SIZE,
         &cancellation,
     )) {
-        Ok(pending) => pending,
+        Ok(due) => due,
         Err(error) => {
             warn!(%error, "could not read external scrobbling work");
             return false;
         }
     };
+    let mut batches: Vec<Vec<PendingListenDelivery>> = Vec::new();
+    for pending in due {
+        match batches.iter_mut().find(|batch| {
+            batch[0].service == pending.service && batch[0].account_id == pending.account_id
+        }) {
+            Some(batch) => batch.push(pending),
+            None => batches.push(vec![pending]),
+        }
+    }
     let mut settled = false;
-    let mut stopped = std::collections::HashSet::new();
-    for pending in pending {
+    for batch in batches {
         if work.lock().map_or(true, |work| work.closed) {
             return false;
         }
-        let account = (pending.service.clone(), pending.account_id.clone());
-        if stopped.contains(&account) {
-            continue;
-        }
-        let Some(current) = current_target(state, &pending.service, &pending.account_id) else {
+        let Some(current) = current_target(state, &batch[0].service, &batch[0].account_id) else {
             // Scrobbles for a service no account names any more, such as a removed server.
             if state.sending().is_some_and(|settings| {
                 !accounts(&settings)
                     .iter()
-                    .any(|account| account.service == pending.service)
+                    .any(|account| account.service == batch[0].service)
             }) {
-                let _ = runtime.block_on(catalog.complete_listen_delivery(pending.outbox_key));
+                for pending in batch {
+                    let _ = runtime.block_on(catalog.complete_listen_delivery(pending.outbox_key));
+                }
                 settled = true;
             }
             continue;
         };
-        let submission = Submission::Scrobble {
-            track: SubmissionTrack::from_pending(&pending),
-            started_at_unix_seconds: pending.started_at,
-        };
-        match finish_delivery(
-            state,
-            catalog,
-            runtime,
-            pending,
-            now,
-            submit(client, &current, &submission),
-        ) {
-            DeliveryFlow::Continue => settled = true,
-            DeliveryFlow::StopAccount => {
-                stopped.insert(account);
-            }
-        }
+        settled |= deliver_batch(client, catalog, runtime, state, &current, batch, now);
     }
     settled
 }
 
-fn finish_delivery(
-    state: &DeliveryState,
+/// Sends one account's scrobbles in one request. A batch the service rejects as a whole goes
+/// again one by one, so one listen it refuses does not discard the others. Whether the account
+/// took them, so it can take more now.
+fn deliver_batch(
+    client: &Client,
     catalog: &Catalog,
     runtime: &tokio::runtime::Handle,
-    pending: PendingListenDelivery,
+    state: &DeliveryState,
+    target: &DeliveryTarget,
+    batch: Vec<PendingListenDelivery>,
     now: i64,
-    result: Result<(), DeliveryError>,
-) -> DeliveryFlow {
-    match result {
-        Ok(()) => {
-            if let Err(error) =
-                runtime.block_on(catalog.complete_listen_delivery(pending.outbox_key))
-            {
-                warn!(%error, "could not complete external scrobbling work");
-            }
-            DeliveryFlow::Continue
+) -> bool {
+    let scrobbles = batch
+        .iter()
+        .map(|pending| Scrobble {
+            track: SubmissionTrack::from_pending(pending),
+            started_at_unix_seconds: pending.started_at,
+        })
+        .collect();
+    let complete = |pending: &PendingListenDelivery| {
+        if let Err(error) = runtime.block_on(catalog.complete_listen_delivery(pending.outbox_key)) {
+            warn!(%error, "could not complete external scrobbling work");
         }
-        Err(DeliveryError::Retry(error)) => {
-            let service = pending.service.clone();
-            let next_attempt_at = now.saturating_add(retry_delay(
-                u32::try_from(pending.attempts).unwrap_or(u32::MAX),
-            ));
-            if let Err(store_error) = runtime.block_on(catalog.defer_listen_delivery(
-                pending.outbox_key,
-                next_attempt_at,
-                Some(&error),
-            )) {
-                warn!(%store_error, "could not defer external scrobbling work");
+    };
+    let defer = |pending: &PendingListenDelivery, error: &str| {
+        let attempts = u32::try_from(pending.attempts).unwrap_or(u32::MAX);
+        if let Err(store_error) = runtime.block_on(catalog.defer_listen_delivery(
+            pending.outbox_key,
+            now.saturating_add(retry_delay(attempts)),
+            Some(error),
+        )) {
+            warn!(%store_error, "could not defer external scrobbling work");
+        }
+    };
+    match submit(client, target, &Submission::Scrobbles(scrobbles)) {
+        Ok(put_off) => {
+            for (index, pending) in batch.iter().enumerate() {
+                if put_off.contains(&index) {
+                    defer(pending, "the service put the scrobble off");
+                } else {
+                    complete(pending);
+                }
             }
-            warn!(
-                %error,
-                ?service,
-                "external scrobble will be retried"
-            );
-            DeliveryFlow::StopAccount
+            true
+        }
+        Err(DeliveryError::Stop(_)) if batch.len() > 1 => batch.into_iter().all(|pending| {
+            deliver_batch(client, catalog, runtime, state, target, vec![pending], now)
+        }),
+        Err(DeliveryError::Retry(error)) => {
+            for pending in &batch {
+                defer(pending, &error);
+            }
+            warn!(%error, service = target.service, "external scrobbles will be retried");
+            false
         }
         Err(DeliveryError::CredentialBlocked(error)) => {
-            let service = pending.service.clone();
             if let Err(store_error) = runtime.block_on(catalog.block_listen_deliveries(
-                &pending.service,
-                &pending.account_id,
+                &target.service,
+                &target.account_id,
                 &error,
             )) {
                 warn!(%store_error, "could not preserve credential-blocked scrobbles");
             }
             warn!(
                 %error,
-                ?service,
+                service = target.service,
                 "external scrobbling credentials need attention"
             );
             state
                 .held
                 .lock()
                 .unwrap_or_else(|p| p.into_inner())
-                .insert((service, pending.account_id));
-            DeliveryFlow::StopAccount
+                .insert((target.service.clone(), target.account_id.clone()));
+            false
         }
         Err(DeliveryError::Stop(error)) => {
-            let service = pending.service.clone();
-            warn!(
-                %error,
-                ?service,
-                "external scrobble was rejected"
-            );
-            if let Err(store_error) =
-                runtime.block_on(catalog.complete_listen_delivery(pending.outbox_key))
-            {
-                warn!(%store_error, "could not discard rejected external scrobble");
-            }
-            DeliveryFlow::Continue
+            warn!(%error, service = target.service, "external scrobble was rejected");
+            batch.iter().for_each(complete);
+            true
         }
     }
 }
@@ -749,11 +770,13 @@ fn current_target(
     })
 }
 
+/// Sends `submission` to `target`. On success, the positions of the scrobbles the service put
+/// off, to be sent again later.
 fn submit(
     client: &Client,
     target: &DeliveryTarget,
     submission: &Submission,
-) -> Result<(), DeliveryError> {
+) -> Result<Vec<usize>, DeliveryError> {
     match &target.endpoint {
         Endpoint::Audioscrobbler { service, settings } => {
             audioscrobbler::submit(client, service, settings, submission)

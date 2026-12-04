@@ -4,7 +4,6 @@ use crate::{QueueRepeatMode, RunId};
 pub enum SourceReportPhase {
     Started,
     Progress,
-    QualifiedPlay,
     Ended,
 }
 
