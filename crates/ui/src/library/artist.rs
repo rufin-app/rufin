@@ -66,7 +66,13 @@ impl CatalogUi {
             ));
         };
         let page = Rc::new(std::cell::OnceCell::new());
-        let header = artist_detail_header_restored(self, &summary, album_artist, Rc::clone(&page));
+        let header = artist_detail_header_restored(
+            self,
+            &summary,
+            album_artist,
+            read.view.artist_videos(),
+            Rc::clone(&page),
+        );
         let favorite_count = read.view.favorites_len().unwrap_or(0);
         let favorite_model =
             Rows::favorites(self.products.runtime.clone(), &read.view, favorite_rows);
@@ -487,6 +493,7 @@ fn artist_detail_header_restored(
     shell: &Rc<CatalogUi>,
     artist: &ArtistView,
     album_artist: bool,
+    videos: Option<rufin_core::saved::SavedList>,
     page: Rc<std::cell::OnceCell<Rows<library::Row>>>,
 ) -> ArtistDetailHeaderProjection {
     let current = Rc::new(RefCell::new(artist.clone()));
@@ -526,6 +533,13 @@ fn artist_detail_header_restored(
         track_shell.open_route(artist_tracks_route(track_uri.clone(), album_artist))
     });
     showcase.append_fact(&tracks);
+    // An artist with videos has their tracks with one a press away.
+    if let Some(videos) = videos {
+        let (button, _) = artist_count_button(crate::widgets::controls::VIDEO_ICON, &tr("Videos"));
+        let video_shell = Rc::clone(shell);
+        button.connect_clicked(move |_| video_shell.shell().open_saved(&videos));
+        showcase.append_fact(&button);
+    }
 
     // Header Play plays the artist's tracks on the releases the page shows.
     let playback = shell.products.playback.clone();

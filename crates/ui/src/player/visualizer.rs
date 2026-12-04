@@ -935,6 +935,7 @@ impl crate::player::PlayerUi {
         let Some(shell) = self.shell() else {
             return;
         };
+        self.sync_picture();
         self.apply_visualizer_appearance();
         if let Some(lyrics) = self.selected_lyrics() {
             lyrics
@@ -949,7 +950,8 @@ impl crate::player::PlayerUi {
             && self.views.fullscreen_player.visualizer_enabled.get();
         let sidebar_visible = !self.fullscreen_player_visible()
             && self.right_sidebar_visible()
-            && self.right_panel.visualizer_visible.get();
+            && self.right_panel.visualizer_visible.get()
+            && !self.right_panel.video.is_visible();
         let playing = self
             .selected_playback()
             .as_deref()

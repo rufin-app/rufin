@@ -115,6 +115,16 @@
         <property name="spacing">6</property>
         <property name="hexpand">true</property>
         <property name="width-request">1</property>
+        <!-- The Video toggle stands before the album. -->
+        <child>
+          <object class="GtkToggleButton" id="video_button">
+            <property name="visible">false</property>
+            <property name="icon-name">rufin-video-x-generic-symbolic</property>
+            <property name="valign">center</property>
+            <property name="focus-on-click">false</property>
+            <style><class name="icon-button"/><class name="flat"/><class name="circular"/><class name="player-title-menu-button"/></style>
+          </object>
+        </child>
         <child>
           <!-- A station's name follows the radio icon; both open the Radio page. -->
           <object class="GtkImage" id="station_icon">
@@ -248,8 +258,22 @@
     <property name="position">top</property>
     <style><class name="slider-value-popover"/><class name="player-slider-preview"/></style>
     <property name="child">
-      <object class="GtkLabel" id="seek_preview_time">
-        <style><class name="tabular-numeric"/></style>
+      <object class="GtkBox">
+        <property name="orientation">vertical</property>
+        <property name="spacing">4</property>
+        <child>
+          <object class="GtkPicture" id="seek_preview_frame">
+            <property name="visible">false</property>
+            <property name="can-shrink">false</property>
+            <accessibility><property name="label" translatable="yes">Video at this place</property></accessibility>
+            <style><class name="seek-frame"/></style>
+          </object>
+        </child>
+        <child>
+          <object class="GtkLabel" id="seek_preview_time">
+            <style><class name="tabular-numeric"/></style>
+          </object>
+        </child>
       </object>
     </property>
   </object>

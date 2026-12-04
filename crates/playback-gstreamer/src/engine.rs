@@ -1,8 +1,8 @@
 use super::audio::{
-    SharedQueuedLoudness, audio_output_change, audio_output_is_available, passthrough_allowed,
+    audio_output_change, audio_output_is_available, passthrough_allowed,
     selected_output_unavailable, watch_audio_outputs,
 };
-use super::pipeline::{AboutToFinishAction, PlayerPipeline, SourceClock, set_playbin_stream};
+use super::pipeline::{AboutToFinishAction, Picture, PlayerPipeline, SourceClock};
 #[cfg(test)]
 use super::visualizer::visualizer_pipeline_is_live;
 use super::visualizer::{VisualizerAnalyzer, VisualizerTap};
@@ -162,6 +162,8 @@ fn telemetry_key(event: &BackendEvent) -> Option<(RunId, TelemetryKind)> {
         | BackendEvent::ProcessingFailed { .. }
         | BackendEvent::ProcessingMeter { .. }
         | BackendEvent::Visualizer { .. }
+        | BackendEvent::Picture { .. }
+        | BackendEvent::Tracks { .. }
         | BackendEvent::OperationFailed { .. }
         | BackendEvent::TransportRejected { .. }
         | BackendEvent::TransportObserved { .. }
@@ -178,6 +180,7 @@ pub struct GStreamerPlaybackBackend {
 impl GStreamerPlaybackBackend {
     pub fn new(
         mut processing: tokio::sync::watch::Receiver<ProcessingRequest>,
+        picture: Option<Arc<dyn PictureHost>>,
     ) -> Result<Self, BackendError> {
         let runtime = tokio::runtime::Handle::try_current()
             .map_err(|error| BackendError::Backend(error.to_string()))?;
@@ -187,7 +190,7 @@ impl GStreamerPlaybackBackend {
         let (ready_sender, ready_receiver) = sync_channel(1);
         let thread = thread::Builder::new()
             .name("rufin-gstreamer-playback".to_string())
-            .spawn(move || run_gstreamer_thread(thread_events, ready_sender, initial))
+            .spawn(move || run_gstreamer_thread(thread_events, ready_sender, initial, picture))
             .map_err(|error| BackendError::Backend(error.to_string()))?;
         match ready_receiver.recv() {
             Ok(Ok(commands)) => Ok(Self {
@@ -453,22 +456,33 @@ pub(super) struct GstEngine {
     next_pipeline_number: u64,
     transition: Transition,
     audio_warnings: AudioWarnings,
+    picture: Option<Picture>,
+    /// The picture the host shows and the run it was reported for.
+    shown_picture: Option<(RunId, PictureSize)>,
+    /// The tracks last reported and the run they were reported for.
+    shown_tracks: Option<(RunId, MediaTracks)>,
 }
 impl GstEngine {
-    fn new(events: Arc<Mutex<EventMailbox>>) -> Self {
+    fn new(events: Arc<Mutex<EventMailbox>>, picture: Option<Arc<dyn PictureHost>>) -> Self {
         let shared = Arc::new(Mutex::new(SharedBackendState::new()));
         let (input_sender, inputs) = channel();
+        let picture = picture.map(|host| Picture {
+            host,
+            wanted: Arc::default(),
+        });
         let primary = PlayerPipeline::new(
             "rufin-primary-player",
             Slot::Primary,
             Arc::clone(&shared),
             input_sender.clone(),
+            picture.clone(),
         );
         let secondary = PlayerPipeline::new(
             "rufin-secondary-player",
             Slot::Secondary,
             Arc::clone(&shared),
             input_sender.clone(),
+            picture.clone(),
         );
         let visualizer = VisualizerAnalyzer::new(Arc::clone(&events), Arc::clone(&shared));
         Self {
@@ -490,6 +504,9 @@ impl GstEngine {
             next_pipeline_number: 1,
             transition: Transition::None,
             audio_warnings: AudioWarnings::default(),
+            picture,
+            shown_picture: None,
+            shown_tracks: None,
         }
     }
 
@@ -1176,6 +1193,10 @@ impl GstEngine {
             }
             BackendCommand::SetPlaybackRate(rate) => self.set_playback_rate(rate),
             BackendCommand::SetVisualizerEnabled(enabled) => self.set_visualizer_enabled(enabled),
+            BackendCommand::SetPictureEnabled(enabled) => {
+                self.set_picture_enabled(enabled);
+                Ok(())
+            }
             BackendCommand::Play { run } => {
                 if self.run_is_current(run) {
                     let result = self.start_status_resume();
@@ -1950,6 +1971,19 @@ impl GstEngine {
         }
 
         match message.view() {
+            MessageView::StreamCollection(collection) => {
+                self.pipeline_for_slot_mut(slot)
+                    .stream_collection(&collection.stream_collection());
+                return;
+            }
+            MessageView::StreamsSelected(selected) => {
+                self.pipeline_for_slot_mut(slot).streams_selected(selected);
+                return;
+            }
+            MessageView::Toc(toc) => {
+                self.pipeline_for_slot_mut(slot).toc(&toc.toc().0);
+                return;
+            }
             MessageView::StreamStart(_) if self.message_source_is_pipeline(slot, message) => {
                 let initial = !self.pipeline_for_slot(slot).initial_stream_started;
                 self.pipeline_for_slot_mut(slot).initial_stream_started = true;
@@ -3258,6 +3292,50 @@ impl GstEngine {
         Ok(())
     }
 
+    /// What starts from here on plays with its picture or without. The owner starts what
+    /// plays now again where it is: a picture that joins a stream that already plays stalls
+    /// the Android decoders.
+    fn set_picture_enabled(&mut self, enabled: bool) {
+        if let Some(picture) = &self.picture {
+            picture.wanted.store(enabled, Ordering::Release);
+        }
+    }
+
+    /// Tells the host and the run's owner which picture plays and which tracks the file has,
+    /// when that changed.
+    fn sync_picture(&mut self) {
+        let run = lock_recover(&self.shared)
+            .current
+            .as_ref()
+            .map(|current| current.run);
+        let tracks = run.map(|run| (run, self.active_pipeline().tracks().clone()));
+        if tracks != self.shown_tracks {
+            if let Some((run, tracks)) = tracks.clone() {
+                push_event(&self.events, BackendEvent::Tracks { run, tracks });
+            }
+            self.shown_tracks = tracks;
+        }
+        let Some(host) = self.picture.as_ref().map(|picture| &picture.host) else {
+            return;
+        };
+        let picture = self.active_pipeline().picture();
+        let shown = run.zip(picture.map(|(_, size)| size));
+        if shown == self.shown_picture {
+            return;
+        }
+        host.show(picture.filter(|_| run.is_some()).map(|(sink, _)| sink));
+        if let Some(run) = run {
+            push_event(
+                &self.events,
+                BackendEvent::Picture {
+                    run,
+                    size: shown.map(|(_, size)| size),
+                },
+            );
+        }
+        self.shown_picture = shown;
+    }
+
     fn active_pipeline(&self) -> &PlayerPipeline {
         self.pipeline_for_slot(self.active_slot())
     }
@@ -3339,6 +3417,7 @@ impl GstEngine {
         self.transition = Transition::None;
         self.stop_pipeline(Slot::Primary);
         self.stop_pipeline(Slot::Secondary);
+        self.sync_picture();
     }
 }
 
@@ -3351,11 +3430,12 @@ fn audio_output_change_requires_restart() -> bool {
 fn audio_output_change_requires_restart() -> bool {
     false
 }
-#[instrument(skip(events))]
+#[instrument(skip(events, picture))]
 fn run_gstreamer_thread(
     events: Arc<Mutex<EventMailbox>>,
     ready: SyncSender<Result<Sender<WorkerInput>, String>>,
     processing: ProcessingRequest,
+    picture: Option<Arc<dyn PictureHost>>,
 ) {
     let startup_started_at = Instant::now();
     if let Err(error) = ensure_gstreamer_initialized() {
@@ -3365,7 +3445,7 @@ fn run_gstreamer_thread(
 
     // These clock corrections and device underruns are debug-log warnings, not
     // bus messages. Count them so diagnostic file/terminal I/O cannot block audio.
-    let mut engine = GstEngine::new(Arc::clone(&events));
+    let mut engine = GstEngine::new(Arc::clone(&events), picture);
     let warning_wake = engine.input_sender.clone();
     let warnings = Arc::clone(&engine.audio_warnings);
     let audio_log = gst::log::add_log_function(move |category, level, _, _, _, object, message| {
@@ -3439,21 +3519,21 @@ fn run_gstreamer_thread(
         }
         engine.log_audio_warnings();
         engine.tick();
+        engine.sync_picture();
     }
     engine.shutdown();
     gst::log::remove_log_function(audio_log);
 }
+/// The stream to queue behind the one that ends, when it follows in the same player.
 pub(super) fn handle_about_to_finish(
     pipeline: &gst::Element,
     shared: &Arc<Mutex<SharedBackendState>>,
     gapless: &Arc<Mutex<GaplessPlayback>>,
-    queued_loudness: &SharedQueuedLoudness,
-    trust_invalid_certificate: &AtomicBool,
     slot: Slot,
     id: PipelineId,
-) {
+) -> Option<PreparedStream> {
     if !about_to_finish_may_query(&lock_recover(shared), slot, id) {
-        return;
+        return None;
     }
     let has_position = pipeline
         .query_position::<gst::ClockTime>()
@@ -3477,14 +3557,9 @@ pub(super) fn handle_about_to_finish(
                 uri = %next.stream.redacted_uri(),
                 "preloading gapless next stream"
             );
-            *queued_loudness
-                .lock()
-                .unwrap_or_else(|poisoned| poisoned.into_inner()) = next.stream.loudness.clone();
-            trust_invalid_certificate
-                .store(next.stream.trust_invalid_certificate(), Ordering::SeqCst);
-            set_playbin_stream(pipeline, &next.stream);
+            Some(next.stream)
         }
-        AboutToFinishAction::Ignore => {}
+        AboutToFinishAction::Ignore => None,
     }
 }
 
@@ -3570,8 +3645,13 @@ fn inactive_slot(slot: Slot) -> Slot {
 }
 
 fn gapless_uses_separate_pipeline(current: &PreparedRun, next: &PreparedNext) -> bool {
-    (current.stream.window().is_some() || next.stream.window().is_some())
-        && (current.stream.window().is_none() || current.stream.uri() != next.stream.uri())
+    // A video plays in a player of its own. playbin makes and takes away an output for each
+    // kind of stream a queued file has while the file before still plays, which stops the
+    // player where the two differ, and decodebin3 fails on the inputs a queued file with
+    // fewer streams leaves over.
+    (current.stream.video || next.stream.video)
+        || (current.stream.window().is_some() || next.stream.window().is_some())
+            && (current.stream.window().is_none() || current.stream.uri() != next.stream.uri())
 }
 
 fn crossfade_start_remaining_millis(crossfade_millis: u64, playback_rate: f64) -> u64 {
@@ -3653,7 +3733,7 @@ mod tests {
     impl HandoffFixture {
         fn separate(transition: NextTransition) -> Self {
             let events = Arc::new(Mutex::new(EventMailbox::default()));
-            let mut engine = GstEngine::new(Arc::clone(&events));
+            let mut engine = GstEngine::new(Arc::clone(&events), None);
             let old_run = RunId::new(1);
             let next_run = RunId::new(2);
             let (current_stream, next_stream) = if transition == NextTransition::Gapless {
@@ -3812,7 +3892,7 @@ mod tests {
             (VolumeScale::Perceptual, true, 0.056_234_132_519_034_91),
         ] {
             let events = Arc::new(Mutex::new(EventMailbox::default()));
-            let mut engine = GstEngine::new(events);
+            let mut engine = GstEngine::new(events, None);
             let settings = BackendAudioSettings {
                 volume: 0.5,
                 volume_scale,
@@ -3871,7 +3951,7 @@ mod tests {
         write_long_silent_wave(&path);
         let uri = gst::glib::filename_to_uri(&path, None).expect("playback fixture URI");
         let events = Arc::new(Mutex::new(EventMailbox::default()));
-        let mut engine = GstEngine::new(Arc::clone(&events));
+        let mut engine = GstEngine::new(Arc::clone(&events), None);
         lock_recover(&engine.shared).settings = BackendAudioSettings {
             audio_output: Some("fakesink".to_string()),
             ..BackendAudioSettings::default()
@@ -3925,7 +4005,7 @@ mod tests {
     #[test]
     fn visualizer_enablement_resets_the_current_run() {
         let events = Arc::new(Mutex::new(EventMailbox::default()));
-        let mut engine = GstEngine::new(Arc::clone(&events));
+        let mut engine = GstEngine::new(Arc::clone(&events), None);
         let run = RunId::new(1);
         {
             let mut shared = lock_recover(&engine.shared);
@@ -3953,7 +4033,7 @@ mod tests {
     #[test]
     fn seeks_wait_for_the_running_seek_and_keep_only_the_latest_target() {
         let events = Arc::new(Mutex::new(EventMailbox::default()));
-        let mut engine = GstEngine::new(events);
+        let mut engine = GstEngine::new(events, None);
         lock_recover(&engine.shared).current = Some(PreparedRun {
             run: RunId::new(1),
             stream: ResolvedStream::new("file:///music/current.flac").into(),
@@ -3979,7 +4059,7 @@ mod tests {
         write_long_silent_wave(&path);
         let uri = gst::glib::filename_to_uri(&path, None).expect("playback fixture URI");
         let events = Arc::new(Mutex::new(EventMailbox::default()));
-        let mut engine = GstEngine::new(Arc::clone(&events));
+        let mut engine = GstEngine::new(Arc::clone(&events), None);
         let current = PreparedRun {
             run: RunId::new(1),
             stream: ResolvedStream::new(uri.as_str()).into(),
@@ -4043,7 +4123,7 @@ mod tests {
         write_long_silent_wave(&path);
         let uri = gst::glib::filename_to_uri(&path, None).expect("playback fixture URI");
         let events = Arc::new(Mutex::new(EventMailbox::default()));
-        let mut engine = GstEngine::new(Arc::clone(&events));
+        let mut engine = GstEngine::new(Arc::clone(&events), None);
         let current = PreparedRun {
             run: RunId::new(1),
             stream: ResolvedStream::new(uri.as_str()).into(),
@@ -4102,7 +4182,7 @@ mod tests {
         write_long_silent_wave(&path);
         let uri = gst::glib::filename_to_uri(&path, None).expect("playback fixture URI");
         let events = Arc::new(Mutex::new(EventMailbox::default()));
-        let mut engine = GstEngine::new(events);
+        let mut engine = GstEngine::new(events, None);
         let current = PreparedRun {
             run: RunId::new(1),
             stream: ResolvedStream::new(uri.as_str()).into(),
@@ -4361,7 +4441,7 @@ mod tests {
         write_silent_wave(&path);
         let uri = gst::glib::filename_to_uri(&path, None).expect("playback fixture URI");
         let events = Arc::new(Mutex::new(EventMailbox::default()));
-        let mut engine = GstEngine::new(Arc::clone(&events));
+        let mut engine = GstEngine::new(Arc::clone(&events), None);
         let old_run = RunId::new(1);
         let new_run = RunId::new(2);
         let current = PreparedRun {
@@ -4491,7 +4571,7 @@ mod tests {
                 })
             };
             let events = Arc::new(Mutex::new(EventMailbox::default()));
-            let mut engine = GstEngine::new(Arc::clone(&events));
+            let mut engine = GstEngine::new(Arc::clone(&events), None);
             engine.handle_command(BackendCommand::ConfigureAudio(BackendAudioSettings {
                 audio_output: Some("appsink".into()),
                 fade_on_status_change: false,
@@ -4608,7 +4688,7 @@ mod tests {
                       next: Option<(&ResolvedStream, NextTransition)>,
                       last: RunId| {
             let events = Arc::new(Mutex::new(EventMailbox::default()));
-            let mut engine = GstEngine::new(Arc::clone(&events));
+            let mut engine = GstEngine::new(Arc::clone(&events), None);
             engine.handle_command(BackendCommand::ConfigureAudio(BackendAudioSettings {
                 audio_output: Some("appsink".into()),
                 fade_on_status_change: false,
@@ -4762,7 +4842,7 @@ mod tests {
         let uri = gst::glib::filename_to_uri(&path, None).unwrap();
         for paused_seek in [false, true] {
             let events = Arc::new(Mutex::new(EventMailbox::default()));
-            let mut engine = GstEngine::new(Arc::clone(&events));
+            let mut engine = GstEngine::new(Arc::clone(&events), None);
             engine.handle_command(BackendCommand::ConfigureAudio(BackendAudioSettings {
                 audio_output: Some("appsink".into()),
                 fade_on_status_change: false,
@@ -4883,7 +4963,7 @@ mod tests {
         let mut reference = Vec::new();
         for runs in [1_u64, 4] {
             let events = Arc::new(Mutex::new(EventMailbox::default()));
-            let mut engine = GstEngine::new(Arc::clone(&events));
+            let mut engine = GstEngine::new(Arc::clone(&events), None);
             engine.handle_command(BackendCommand::ConfigureAudio(BackendAudioSettings {
                 audio_output: Some("appsink".into()),
                 fade_on_status_change: false,
@@ -5012,7 +5092,7 @@ mod tests {
         std::fs::write(&path, wav).unwrap();
         for (fade_enabled, disable_after_pause) in [(true, false), (false, false), (true, true)] {
             let events = Arc::new(Mutex::new(EventMailbox::default()));
-            let mut engine = GstEngine::new(Arc::clone(&events));
+            let mut engine = GstEngine::new(Arc::clone(&events), None);
             let settings = BackendAudioSettings {
                 audio_output: Some("appsink".into()),
                 fade_on_status_change: fade_enabled,
@@ -5275,7 +5355,7 @@ mod tests {
     #[test]
     fn failed_incoming_pipeline_keeps_the_current_and_reserved_next() {
         let events = Arc::new(Mutex::new(EventMailbox::default()));
-        let mut engine = GstEngine::new(Arc::clone(&events));
+        let mut engine = GstEngine::new(Arc::clone(&events), None);
         let current_run = RunId::new(1);
         let next = PreparedNext::new(
             RunId::new(2),
@@ -5325,7 +5405,7 @@ mod tests {
     fn synchronous_next_preparation_failure_is_not_a_current_playback_error() {
         ensure_gstreamer_initialized().expect("initialize GStreamer");
         let events = Arc::new(Mutex::new(EventMailbox::default()));
-        let mut engine = GstEngine::new(Arc::clone(&events));
+        let mut engine = GstEngine::new(Arc::clone(&events), None);
         let current_run = RunId::new(1);
         let current_pipeline = PipelineId(7);
         let next = PreparedNext::new(
@@ -5386,7 +5466,7 @@ mod tests {
             (None, next_uri, false),
         ] {
             let events = Arc::new(Mutex::new(EventMailbox::default()));
-            let mut engine = GstEngine::new(Arc::clone(&events));
+            let mut engine = GstEngine::new(Arc::clone(&events), None);
             let current_run = RunId::new(1);
             let current = PreparedRun {
                 run: current_run,
@@ -5559,7 +5639,7 @@ mod tests {
             .unwrap();
         let _runtime = runtime.enter();
         let (requests, receiver) = tokio::sync::watch::channel(ProcessingRequest::default());
-        let mut backend = GStreamerPlaybackBackend::new(receiver).unwrap();
+        let mut backend = GStreamerPlaybackBackend::new(receiver, None).unwrap();
         let (woke, wakes) = std::sync::mpsc::channel();
         backend.set_event_waker(Arc::new(move || {
             let _ = woke.send(());
@@ -5735,7 +5815,7 @@ mod tests {
         ensure_gstreamer_initialized().unwrap();
         let directory = tempfile::tempdir().unwrap();
         let events = Arc::new(Mutex::new(EventMailbox::default()));
-        let mut engine = GstEngine::new(Arc::clone(&events));
+        let mut engine = GstEngine::new(Arc::clone(&events), None);
         engine.handle_command(BackendCommand::ConfigureAudio(BackendAudioSettings {
             audio_output: Some("appsink".into()),
             volume: 1.0,
@@ -5827,7 +5907,7 @@ mod tests {
         ensure_gstreamer_initialized().unwrap();
         let directory = tempfile::tempdir().unwrap();
         let events = Arc::new(Mutex::new(EventMailbox::default()));
-        let mut engine = GstEngine::new(Arc::clone(&events));
+        let mut engine = GstEngine::new(Arc::clone(&events), None);
         engine.handle_command(BackendCommand::ConfigureAudio(BackendAudioSettings {
             audio_output: Some("appsink".into()),
             ..BackendAudioSettings::default()
@@ -5898,7 +5978,7 @@ mod tests {
             std::fs::write(path, wav).unwrap();
         }
         let events = Arc::new(Mutex::new(EventMailbox::default()));
-        let mut engine = GstEngine::new(Arc::clone(&events));
+        let mut engine = GstEngine::new(Arc::clone(&events), None);
         engine.handle_command(BackendCommand::ConfigureAudio(BackendAudioSettings {
             audio_output: Some("appsink".into()),
             fade_on_status_change: false,
@@ -5983,7 +6063,7 @@ mod tests {
     fn gapless_preload_cannot_relabel_the_next_duration_as_current() {
         ensure_gstreamer_initialized().expect("initialize GStreamer");
         let events = Arc::new(Mutex::new(EventMailbox::default()));
-        let mut engine = GstEngine::new(Arc::clone(&events));
+        let mut engine = GstEngine::new(Arc::clone(&events), None);
         let current_run = RunId::new(1);
         let next_run = RunId::new(2);
         let current = PreparedRun {

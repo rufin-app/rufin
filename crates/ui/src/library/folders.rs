@@ -347,6 +347,7 @@ fn folder_merged_column(shell: &Rc<CatalogUi>, rows: Rows<Row>) -> gtk::ColumnVi
                         ),
                     );
                 }
+                cell.set_video(track.has_video);
             }
             _ => {}
         }

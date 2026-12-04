@@ -34,6 +34,7 @@ import {
   sections,
   openName,
   openPlaylistTransfer,
+  videoAction,
   playlistMenu,
   radioMenu,
   showMenu,
@@ -973,6 +974,7 @@ function rowMenu(row, kind, media, play, place = {}) {
       : [tr("Add to Favorites"), () => setFavorite(row, kind), "rufin-heart-outline-symbolic"]);
   if (options.edit_metadata && row.header)
     menu.add("details", [tr("Edit metadata"), () => openMetadata({ kind, uri: row.uri }), "rufin-document-edit-symbolic"]);
+  if (options.video) menu.add("details", videoAction(row.uri, options.video));
   if (options.go_to) menu.add("details", goToMenu(row));
   if (options.share) menu.add("details", shareAction(options.share));
   for (const entry of playlistActions(row, kind, options)) menu.add("fixed", entry);

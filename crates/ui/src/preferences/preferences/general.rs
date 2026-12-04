@@ -61,6 +61,10 @@ pub fn playback_page(shell: &Rc<Shell>) -> gtk::Box {
         clear_queue_row: adw::SwitchRow,
         audio_group: adw::PreferencesGroup,
         speed_group: adw::PreferencesGroup,
+        show_video_row: adw::SwitchRow,
+        video_in_sidebar_row: adw::SwitchRow,
+        lyrics_on_video_row: adw::SwitchRow,
+        subtitle_language_row: adw::EntryRow,
         stream_quality_group: adw::PreferencesGroup,
         stream_cache_enabled: adw::SwitchRow,
         stream_cache_size: gtk::SpinButton,
@@ -81,6 +85,48 @@ pub fn playback_page(shell: &Rc<Shell>) -> gtk::Box {
 
     let pitch_row = preserve_pitch_row(&shell.player_ui, settings.preserve_pitch);
     speed_group.add(&pitch_row);
+
+    show_video_row.set_active(settings.show_video);
+    video_in_sidebar_row.set_active(settings.video_in_sidebar);
+    lyrics_on_video_row.set_active(settings.lyrics_on_video);
+    for row in [
+        video_in_sidebar_row.upcast_ref::<gtk::Widget>(),
+        lyrics_on_video_row.upcast_ref(),
+        subtitle_language_row.upcast_ref(),
+    ] {
+        show_video_row
+            .bind_property("active", row, "sensitive")
+            .sync_create()
+            .build();
+    }
+    subtitle_language_row.set_text(&settings.subtitle_language);
+    let video_shell = Rc::clone(shell);
+    subtitle_language_row.connect_apply(move |row| {
+        let language = row.text().trim().to_owned();
+        video_shell.player_ui.update_playback_settings(|settings| {
+            settings.subtitle_language = language;
+        });
+    });
+    let video_shell = Rc::clone(shell);
+    lyrics_on_video_row.connect_active_notify(move |row| {
+        video_shell.player_ui.update_playback_settings(|settings| {
+            settings.lyrics_on_video = row.is_active();
+        });
+    });
+    let video_shell = Rc::clone(shell);
+    show_video_row.connect_active_notify(move |row| {
+        video_shell.player_ui.update_playback_settings(|settings| {
+            settings.show_video = row.is_active();
+        });
+        video_shell.player_ui.sync_picture();
+    });
+    let video_shell = Rc::clone(shell);
+    video_in_sidebar_row.connect_active_notify(move |row| {
+        video_shell.player_ui.update_playback_settings(|settings| {
+            settings.video_in_sidebar = row.is_active();
+        });
+        video_shell.player_ui.sync_picture();
+    });
 
     audio_fade_row.set_active(settings.audio_fade_on_status_change);
     let audio_fade_shell = Rc::clone(shell);

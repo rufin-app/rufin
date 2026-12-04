@@ -10,7 +10,7 @@ use sqlx::sqlite::{SqliteArguments, SqliteRow};
 use super::merge::Touched;
 use super::records::*;
 use super::snapshot::{
-    CACHED_LOCAL, INDEXED, INPUT, NATIVE, Packed, SORT_LOWER, SORT_TITLE, Snapshot, UserItem,
+    CACHED_LOCAL, INDEXED, INPUT, NATIVE, Packed, SORT_LOWER, SORT_TITLE, Snapshot, UserItem, VIDEO,
 };
 use super::strings::StrId;
 use super::write::{Family, Overlay, Write};
@@ -97,6 +97,7 @@ pub(crate) static TRACK_DETAILS: Table = Table {
     columns: columns![
         Read native_artwork, Read source_path, Read cue_path, Read cue_start_millis,
         Read cue_end_millis, Json metadata, Read audio_revision, Read audio_hash,
+        Read video_uri, Read video_origin,
     ],
     details: None,
     tagged: false,
@@ -656,6 +657,8 @@ impl Row for Track {
             json_cell(self.writes.metadata.as_ref().map(Some)),
             blob(self.audio_revision.as_deref()),
             blob(self.audio_hash.as_deref()),
+            text(self.video_uri.as_deref()),
+            text(self.video_origin.as_deref()),
         ]);
         cells
     }
@@ -722,6 +725,7 @@ impl Row for Track {
                     row.try_get("channels")?,
                 ],
                 modified: row.try_get("modified_at")?,
+                video: record.flags & VIDEO != 0,
             },
             first_seen: row.try_get("first_seen_at")?,
             state: native_state(row)?,
@@ -732,6 +736,8 @@ impl Row for Track {
             cue_end: row.try_get("cue_end_millis")?,
             audio_revision: row.try_get("audio_revision")?,
             audio_hash: row.try_get("audio_hash")?,
+            video_uri: row.try_get("video_uri")?,
+            video_origin: row.try_get("video_origin")?,
             artists: links.artists,
             album_artists: links.album_artists,
             tags: links.tags,

@@ -22,6 +22,43 @@ pub use sleep_timer::{
 #[cfg(test)]
 mod queue_tests;
 
+/// The player's Video toggle, which shows while the playing track has a video, its own or
+/// a paired one, and videos are offered: whether every such track plays its video.
+pub fn video_toggle(
+    settings: &crate::settings::app::Settings,
+    current: Option<&::playback::CurrentMedia>,
+) -> Option<bool> {
+    let track = &current.filter(|_| settings.playback.show_video)?.row.track;
+    (track.metadata.video || track.access.video_uri.is_some())
+        .then_some(settings.playback.video_mode)
+}
+
+/// The subtitle file beside a video on this device: one named as the video, or as the video
+/// and a language after it.
+fn subtitles_beside(uri: &str) -> Option<String> {
+    let video = url::Url::parse(uri).ok()?.to_file_path().ok()?;
+    let stem = video.file_stem()?.to_str()?;
+    let mut beside = std::fs::read_dir(video.parent()?)
+        .ok()?
+        .filter_map(|entry| Some(entry.ok()?.path()))
+        .filter(|path| {
+            let kind = path.extension().and_then(|kind| kind.to_str());
+            kind.is_some_and(|kind| {
+                ["srt", "ass", "ssa", "vtt"]
+                    .iter()
+                    .any(|known| kind.eq_ignore_ascii_case(known))
+            }) && (path.file_stem().and_then(|name| name.to_str()))
+                .and_then(|name| name.strip_prefix(stem))
+                .is_some_and(|rest| rest.is_empty() || rest.starts_with('.'))
+        })
+        .collect::<Vec<_>>();
+    // The one named as the video comes before one that names a language.
+    beside.sort_by_key(|path| path.as_os_str().len());
+    url::Url::from_file_path(beside.first()?)
+        .ok()
+        .map(String::from)
+}
+
 pub fn seek_preview_matches_position(target_millis: u64, position_millis: u64) -> bool {
     const TOLERANCE_MILLIS: u64 = 1_500;
     (target_millis.saturating_sub(TOLERANCE_MILLIS)
@@ -51,6 +88,7 @@ use crate::loudness::LoudnessAnalysisOwner;
 use crate::lyrics::LyricsService;
 use crate::settings::SettingsFile;
 use crate::source::SourceOwner;
+use crate::video_previews::{VideoPreviewOwner, VideoPreviews};
 use crate::waveform::{WaveformMedia, WaveformOwner};
 
 #[cfg_attr(feature = "bindings", derive(uniffi::Object))]
@@ -64,6 +102,7 @@ pub struct PlaybackOwner {
     visualizer_events: EventSender<crate::runtime::VisualizerPublication>,
     visualizer_drain: Receiver<VisualizerPublication>,
     waveform: Arc<WaveformOwner>,
+    video_previews: Arc<VideoPreviewOwner>,
     pub(crate) loudness: Arc<LoudnessAnalysisOwner>,
     pub(crate) lyrics: Arc<LyricsService>,
     audio_outputs: fn() -> Vec<playback::AudioOutput>,
@@ -322,6 +361,7 @@ impl PlaybackOwner {
         visualizer_events: EventSender<crate::runtime::VisualizerPublication>,
         visualizer_drain: Receiver<VisualizerPublication>,
         waveform: Arc<WaveformOwner>,
+        video_previews: Arc<VideoPreviewOwner>,
         lyrics: Arc<LyricsService>,
         audio_outputs: fn() -> Vec<playback::AudioOutput>,
         scrobbler: Arc<Scrobbler>,
@@ -358,6 +398,7 @@ impl PlaybackOwner {
             visualizer_events,
             visualizer_drain,
             waveform,
+            video_previews,
             lyrics,
             audio_outputs,
             scrobbler,
@@ -713,9 +754,14 @@ impl PlaybackOwner {
     }
 
     /// A library track's stream as its source gives it for `request`, and what plays it.
+    /// `video` is the media URI of the track's paired video when that plays in its place.
+    /// A stream that plays with its picture is the file itself: a server's encoding of it
+    /// is sound alone.
     fn track_stream(
         &self,
         track: library::TrackKey,
+        video: Option<String>,
+        picture: bool,
         mut request: StreamRequest,
     ) -> impl Future<
         Output = Result<
@@ -727,11 +773,25 @@ impl PlaybackOwner {
         let catalog = Arc::clone(&self.catalog);
         let source_owner = Arc::clone(&self.source);
         let local = self.settings.local_configuration();
-        request.quality = self.settings.stream_quality();
+        if !picture {
+            request.quality = self.settings.stream_quality();
+        }
         // With the stream cache on, a stream is kept whole while it plays.
         let buffer =
             stream_buffer_directory().filter(|_| self.settings.load().ui.stream_cache_limit() > 0);
         async move {
+            let track = match video {
+                Some(video) => catalog
+                    .track_keys(&[video], &library::ReadCancellation::default())
+                    .await
+                    .ok()
+                    .and_then(|keys| keys.first().copied())
+                    .ok_or_else(|| {
+                        let kind = playback::FailureKind::UnavailableMedia;
+                        playback::BackendFailure::with_kind(kind, kind.summary())
+                    })?,
+                None => track,
+            };
             let playable = match catalog.playable(track).await {
                 Ok(Some(playable)) => Arc::new(playable),
                 Ok(None) => {
@@ -764,7 +824,16 @@ impl PlaybackOwner {
         occurrence: Arc<playback::QueueRow>,
         request: StreamRequest,
     ) -> tokio::task::JoinHandle<()> {
-        let track = self.track_stream(occurrence.track.track_key, request);
+        // The request names the track's paired video when that plays in the track's place.
+        let video =
+            (occurrence.track.access.video_uri.clone()).filter(|video| *video == request.media_uri);
+        let paired = video.is_some();
+        let picture = paired
+            || occurrence.track.metadata.video && {
+                let settings = self.settings.load();
+                settings.ui.playback.show_video && settings.ui.playback.video_mode
+            };
+        let track = self.track_stream(occurrence.track.track_key, video, picture, request);
         // A cast receiver shows the cover the cache holds.
         let cast_artwork = (!self.playback_output().is_local()).then(|| {
             (
@@ -799,9 +868,19 @@ impl PlaybackOwner {
                 });
                 return;
             }
-            let result = track.await.map(|(stream, playable)| {
+            let result = track.await.map(|(mut stream, playable)| {
+                if paired && stream.content_type.is_none() {
+                    // The format that plays is the video's, not the track's.
+                    stream.content_type = (playable.format.as_deref()).map(|format| {
+                        audio_mime(format).unwrap_or_else(|| format!("video/{format}"))
+                    });
+                }
                 let mut stream =
                     prepare_media_stream(stream, track_loudness(&playable), occurrence);
+                stream.video |= paired;
+                if stream.video {
+                    stream.subtitles = subtitles_beside(stream.stream.uri());
+                }
                 if let Some((artwork, policy)) = cast_artwork {
                     stream.artwork_path = stream
                         .row
@@ -1056,6 +1135,7 @@ impl PlaybackOwner {
             .as_ref()
             .filter(|media| media.live.is_none())
             .map(|media| self.waveform_media(Arc::clone(media)));
+        self.video_previews.current_changed(waveform.clone());
         self.waveform.current_changed(waveform);
         self.lyrics.set_current(media);
     }
@@ -1438,6 +1518,34 @@ impl PlaybackOwner {
         if let Some(active) = self.active() {
             active.downgrade().post(move |player, sample| {
                 let _ = player.handle_command(Command::SetVisualizerEnabled(enabled), sample);
+            });
+        }
+    }
+    /// The pictures a seek bar shows of the video that plays, once they are made.
+    pub fn video_previews(&self) -> Option<VideoPreviews> {
+        self.video_previews.current()
+    }
+    /// Plays another audio track of the playing file, by its id.
+    pub fn set_audio_track(&self, track: String) {
+        if let Some(active) = self.active() {
+            active.downgrade().post(move |player, sample| {
+                let _ = player.handle_command(Command::SetAudioTrack(track), sample);
+            });
+        }
+    }
+    /// Plays a subtitle track of the playing file, by its id, or none.
+    pub fn set_subtitle_track(&self, track: Option<String>) {
+        if let Some(active) = self.active() {
+            active.downgrade().post(move |player, sample| {
+                let _ = player.handle_command(Command::SetSubtitleTrack(track), sample);
+            });
+        }
+    }
+    /// Whether a picture shows somewhere on this device.
+    pub fn set_picture_enabled(&self, enabled: bool) {
+        if let Some(active) = self.active() {
+            active.downgrade().post(move |player, sample| {
+                let _ = player.handle_command(Command::SetPictureEnabled(enabled), sample);
             });
         }
     }

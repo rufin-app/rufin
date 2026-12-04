@@ -480,6 +480,7 @@ pub fn track_column_for_key<T: crate::widgets::library_fields::TrackPresentation
             TrackMergedColumnValues {
                 track: T::track_row,
                 downloaded: |item: &T| item.download_badge(),
+                video: |item: &T| item.video(),
                 artwork: |item: &T| opaque_artwork(item.artwork()),
                 title: |item: &T| item.title().to_string(),
                 subtitle: |item: &T| item.artist().to_string(),
@@ -1240,9 +1241,19 @@ where
     column
 }
 
-pub struct TrackMergedColumnValues<ItemTrack, Downloaded, Artwork, Title, Subtitle, SubtitleLinks> {
+pub struct TrackMergedColumnValues<
+    T,
+    ItemTrack,
+    Downloaded,
+    Artwork,
+    Title,
+    Subtitle,
+    SubtitleLinks,
+> {
     pub track: ItemTrack,
     pub downloaded: Downloaded,
+    /// The track has a picture to play, which its row marks.
+    pub video: fn(&T) -> bool,
     pub artwork: Artwork,
     pub title: Title,
     pub subtitle: Subtitle,
@@ -1255,7 +1266,15 @@ pub fn track_merged_column<T, ItemTrack, Downloaded, Artwork, Title, Subtitle, S
     title: &'static str,
     width: i32,
     playing: TrackRowPlayingIndicator,
-    values: TrackMergedColumnValues<ItemTrack, Downloaded, Artwork, Title, Subtitle, SubtitleLinks>,
+    values: TrackMergedColumnValues<
+        T,
+        ItemTrack,
+        Downloaded,
+        Artwork,
+        Title,
+        Subtitle,
+        SubtitleLinks,
+    >,
 ) -> gtk::ColumnViewColumn
 where
     T: Clone + 'static,
@@ -1271,6 +1290,7 @@ where
     let TrackMergedColumnValues {
         track: item_track,
         downloaded: downloaded_value,
+        video: video_value,
         artwork: artwork_value,
         title: title_value,
         subtitle: subtitle_value,
@@ -1324,7 +1344,7 @@ where
         };
         let cover = cell.cover();
         let title = cell.title();
-        let Some((artwork, text, subtitle, links, downloaded, track)) =
+        let Some((artwork, text, subtitle, links, downloaded, video, track)) =
             item.item().and_then(|object| {
                 object_item::<T, _>(object, |row| {
                     (
@@ -1333,6 +1353,7 @@ where
                         subtitle_value(row),
                         subtitle_links(row),
                         downloaded_value(row),
+                        video_value(row),
                         item_track(row).map(|track| track.media_uri.clone()),
                     )
                 })
@@ -1342,6 +1363,7 @@ where
             cell.downloaded()
                 .expect("track cell badge")
                 .set_visible(false);
+            cell.set_video(false);
             bind_playing.unbind(title.upcast_ref());
             cell.clear_subtitle();
             clear_merged_artwork(&bind_shell, &cover);
@@ -1353,6 +1375,7 @@ where
         bind_shell
             .downloads
             .bind_download_badge(&cell.downloaded().expect("track cell badge"), downloaded);
+        cell.set_video(video);
         if let Some(uri) = track {
             bind_playing.bind(title.upcast_ref(), item.position(), &uri);
         }
@@ -1374,6 +1397,7 @@ where
             cell.downloaded()
                 .expect("track cell badge")
                 .set_visible(false);
+            cell.set_video(false);
             playing.unbind(title.upcast_ref());
             cell.clear_subtitle();
             clear_merged_artwork(&unbind_shell, &cell.cover());

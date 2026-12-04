@@ -65,6 +65,11 @@
                     <property name="title" translatable="yes">Downloaded</property>
                   </object>
                 </child>
+                <child>
+                  <object class="AdwSwitchRow" id="videos">
+                    <property name="title" translatable="yes">Videos</property>
+                  </object>
+                </child>
               </object>
             </child>
             <child>

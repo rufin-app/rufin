@@ -32,21 +32,22 @@ class RufinPlayerTest {
                 title = "Track", artist = "", album = "", albumDisplayArtist = null, sortText = "track",
                 durationMillis = 60_000L, discNumber = 0L, trackNumber = 0L, year = null,
                 releaseDate = null, dateAdded = null, modifiedAt = null, sourceFormat = null,
-                audioProperties = AudioProperties(null, null, null, null), comment = null, bpm = null,
+                audioProperties = AudioProperties(null, null, null, null), video = false, comment = null,
+                bpm = null,
                 musicbrainzRecordingId = null, musicbrainzReleaseTrackId = null, musicbrainzAlbumId = null,
                 musicbrainzReleaseGroupId = null, primaryArtistMusicbrainzId = null,
                 artists = emptyList(), albumArtists = emptyList(), genres = emptyList(), moods = emptyList(),
                 albumTags = null, sourceLoudness = null, albumLoudness = null, groupings = emptyList(),
             ),
             state = TrackState(false, null, null, 0L, 0L),
-            access = TrackAccess(null, "", null, null, null, false),
+            access = TrackAccess(null, "", null, null, null, false, null, null),
             links = TrackLinks(null, null, emptyList(), emptyList(), emptyList()),
         )
     }
     private val playing = AndroidPlaybackUpdate(
         queueLoading = false,
         queue = QueueSummaryView(1UL, 1UL, 0UL, null, true),
-        notices = emptyList(), favorite = false, sourceLabels = listOf("WAV", "44.1 kHz"),
+        notices = emptyList(), favorite = false, sourceLabels = listOf("WAV", "44.1 kHz"), videoToggle = null,
         transport = TransportView(
             current = CurrentMedia(null, CurrentMediaId(1UL, "file:///test/track.wav"), row, null),
             state = TransportStatus.PLAYING, desiredPlaying = true,

@@ -120,6 +120,11 @@ pub(super) const CHOICES: &[(&str, &str)] = &[
     ),
     ("playback.playback_rate", "/playback/playback_rate"),
     ("playback.preserve_pitch", "/playback/preserve_pitch"),
+    ("playback.show_video", "/playback/show_video"),
+    ("playback.video_mode", "/playback/video_mode"),
+    ("playback.video_in_sidebar", "/playback/video_in_sidebar"),
+    ("playback.lyrics_on_video", "/playback/lyrics_on_video"),
+    ("playback.subtitle_language", "/playback/subtitle_language"),
     (
         "playback.audio_fade_on_status_change",
         "/playback/audio_fade_on_status_change",

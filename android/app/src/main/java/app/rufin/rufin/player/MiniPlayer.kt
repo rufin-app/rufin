@@ -13,6 +13,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import app.rufin.rufin.ui.CoverShape
 import androidx.compose.material3.*
@@ -73,6 +74,19 @@ internal fun PlayerIconButton(
         colors = IconButtonDefaults.iconButtonColors(contentColor = tint)) {
         if (favorite != null) FavoriteHeart(favorite, motion, translate(label), Modifier.size(iconSize), glyph = glyph)
         else RufinIcon(icon, translate(label), Modifier.size(iconSize), glyph = glyph)
+    }
+}
+
+/** A player bar's Video toggle, for a track with a video to offer: the mark rows show left of the artist, here pressed. */
+@Composable
+private fun VideoToggle(player: PlayerConnection) {
+    val on = player.videoToggle ?: return
+    val label = translate("Video")
+    Box(Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(6.dp))
+        .toggleable(on, role = androidx.compose.ui.semantics.Role.Switch) { player.toggleVideo() }
+        .semantics { contentDescription = label }.padding(horizontal = 4.dp, vertical = 2.dp)) {
+        RufinIcon("rufin-video-x-generic-symbolic", null, Modifier.size(16.dp),
+            if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -144,7 +158,18 @@ internal fun MiniPlayer(player: PlayerConnection, onOpen: () -> Unit, onOutput: 
             Row(Modifier.heightIn(min = if (tablet) 68.dp else 56.dp).padding(horizontal = if (tablet) 10.dp else 8.dp, vertical = 4.dp),
                 verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                 // The cover stays and cross-fades; the title slides with the finger inside its own faded area.
-                CoverCrossfade(artwork, Modifier.size(if (compact) 40.dp else if (tablet) 52.dp else 48.dp))
+                val side = if (compact) 40.dp else if (tablet) 52.dp else 48.dp
+                // A video plays in the cover's place, in its own shape at the cover's height.
+                val picture = rememberPicture(player, PicturePlace.MINI, !player.pictures.covered)
+                val shown = rememberCoverSlot(player, picture, artwork)
+                when (val slot = shown.slot) {
+                    is CoverSlot.Picture -> {
+                        val (held, drawn) = rememberCoverUntilDrawn(shown.before)
+                        VideoPicture(Modifier.height(side).aspectRatio(if (held != null) 1f else slot.shape).clip(app.rufin.rufin.ui.CoverShape),
+                            held, drawn, androidx.compose.ui.unit.DpSize(side * slot.shape, side))
+                    }
+                    is CoverSlot.Art -> CoverCrossfade(slot.cover, Modifier.size(side))
+                }
                 AnimatedContent(Triple(current.title, current.subtitle, current.live), Modifier.weight(1f).padding(start = 10.dp, end = 4.dp)
                     .trackSlide(offset.value),
                     transitionSpec = { (slideInHorizontally(tween(if (reduceMotion) 0 else 180)) { it / 3 } + fadeIn(tween(if (reduceMotion) 0 else 180))) togetherWith
@@ -153,8 +178,11 @@ internal fun MiniPlayer(player: PlayerConnection, onOpen: () -> Unit, onOutput: 
                     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text(metadata.first, Modifier.fillMaxWidth().basicMarquee(), maxLines = 1,
                             fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyLarge)
-                        BarSubtitle(metadata.second, metadata.third, MaterialTheme.typography.bodyMedium, Modifier.fillMaxWidth(),
-                            listeners = player.model.room.room?.members?.size)
+                        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                            VideoToggle(player)
+                            BarSubtitle(metadata.second, metadata.third, MaterialTheme.typography.bodyMedium, Modifier.weight(1f),
+                                listeners = player.model.room.room?.members?.size)
+                        }
                     }
                 }
                 // Folded into the dock, the mini player keeps only Play.
@@ -295,8 +323,11 @@ internal fun SidebarPlayer(player: PlayerConnection, onOpen: () -> Unit, onOutpu
                 Column(Modifier.weight(1f).padding(start = 12.dp).trackSlide(offset.value)) {
                     Text(player.currentItem?.metadata?.title.orEmpty(), Modifier.basicMarquee(), maxLines = 1, fontWeight = FontWeight.SemiBold,
                         style = MaterialTheme.typography.bodyMedium)
-                    BarSubtitle(player.currentItem?.metadata?.artist.orEmpty(), player.live, MaterialTheme.typography.bodySmall,
-                        listeners = player.model.room.room?.members?.size)
+                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        VideoToggle(player)
+                        BarSubtitle(player.currentItem?.metadata?.artist.orEmpty(), player.live, MaterialTheme.typography.bodySmall,
+                            Modifier.weight(1f), listeners = player.model.room.room?.members?.size)
+                    }
                 }
                 val favorite = player.favorite
                 PlayerIconButton("rufin-heart-outline-symbolic", "Favorite current track", player::favorite,

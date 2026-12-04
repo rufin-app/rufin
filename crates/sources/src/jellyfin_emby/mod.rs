@@ -7,9 +7,9 @@ use crate::{
 };
 use audio_processing::ResolvedStream;
 use item::{
-    ALBUM_FIELDS, ImageRef, MIXED_ITEM_FIELDS, PLAYLIST_FIELDS, TRACK_FIELDS, album_from_item,
-    artist_from_item, genre_from_item, home_entry_from_item, is_audio_item, playlist_from_item,
-    primary_image_ref, track_from_item,
+    ALBUM_FIELDS, ImageRef, MIXED_ITEM_FIELDS, PLAYLIST_FIELDS, TRACK_FIELDS, TRACK_TYPES,
+    album_from_item, artist_from_item, genre_from_item, home_entry_from_item, is_audio_item,
+    playlist_from_item, primary_image_ref, track_from_item,
 };
 use lyrics::{LyricsBundle, LyricsDocument, LyricsLine, LyricsOrigin, LyricsRole};
 use playback::{QueueRepeatMode, SourceReportFact, SourceReportPhase};

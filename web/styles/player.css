@@ -1167,6 +1167,13 @@ button.lyric-row:hover {
   height: 24px;
   padding: 4px;
 }
+/* The Video toggle stands before the album. */
+#player-video {
+  flex: 0 0 18px;
+  width: 18px;
+  height: 18px;
+  padding: 2px;
+}
 
 /* The album's row, which a radio station ends with Live where the bar shows no times. */
 .player-album-row {

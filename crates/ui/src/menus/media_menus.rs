@@ -13,7 +13,9 @@ use rufin_core::playback::{
 
 use crate::downloads::{OperationArtwork, OperationFeedback, OperationFeedbackKind};
 use crate::ratings::context_rating_row;
-use crate::widgets::controls::{ADD_ICON, DELETE_ICON, EDIT_ICON, REMOVE_ICON, TRASH_ICON};
+use crate::widgets::controls::{
+    ADD_ICON, DELETE_ICON, EDIT_ICON, REMOVE_ICON, TRASH_ICON, VIDEO_ICON,
+};
 use crate::widgets::interactions::{
     ALBUM_ICON, ARTIST_ICON, ContextMenuSurface, DOWNLOAD_ICON, GO_TO_ICON, SHARE_ICON,
 };
@@ -379,6 +381,15 @@ fn row_surface(
             EDIT_ICON,
             move || crate::editors::metadata::present_metadata_dialog(&shell, item.clone(), false),
         );
+    }
+    if let (Some(entry), Row::Track(track) | Row::AlbumTrack { track, .. }) = (menu.video, row) {
+        let (shell, uri) = (Rc::clone(shell), track.media_uri.clone());
+        let target = surface.target().downgrade();
+        surface.append_fixed_action(entry.title(), VIDEO_ICON, move || {
+            if let Some(target) = target.upgrade() {
+                crate::menus::video_pair::activate(&shell, &target, entry, uri.clone());
+            }
+        });
     }
     if menu.go_to {
         append_go_to(&surface, shell, row);

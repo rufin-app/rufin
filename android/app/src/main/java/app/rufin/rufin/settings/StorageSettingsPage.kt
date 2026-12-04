@@ -154,6 +154,7 @@ private fun CacheKind.title() = when (this) {
     CacheKind.LYRICS -> "Lyrics"
     CacheKind.JAPANESE_DICTIONARY -> "Japanese dictionary"
     CacheKind.STREAM_CACHE -> "Stream cache"
+    CacheKind.VIDEO_PREVIEWS -> "Video previews"
 }
 
 private fun CacheKind.clearTitle() = when (this) {
@@ -165,4 +166,5 @@ private fun CacheKind.clearTitle() = when (this) {
     CacheKind.LYRICS -> "Clear lyrics cache"
     CacheKind.JAPANESE_DICTIONARY -> "Clear Japanese dictionary"
     CacheKind.STREAM_CACHE -> "Clear stream cache"
+    CacheKind.VIDEO_PREVIEWS -> "Clear video previews"
 }

@@ -12,6 +12,8 @@ use std::{
 };
 use tracing::info;
 
+mod video;
+
 const UPDATED_RESTART_VERSION_ENV: &str = "RUFIN_UPDATED_RESTART_VERSION";
 
 fn main() -> ExitCode {
@@ -67,13 +69,14 @@ fn main() -> ExitCode {
     info!("starting Rufin native shell");
 
     let initial_settings = settings.load().ui.clone();
+    let picture = video::picture_host();
     let bootstrap = move || async move {
         app::runtime_inputs(
             diagnostics,
             !updated_restart,
             settings,
             paths::roots(),
-            playback_gstreamer::start_backend,
+            move |processing| playback_gstreamer::start_backend(processing, Some(picture.clone())),
             playback_gstreamer::available_audio_outputs,
         )
         .await

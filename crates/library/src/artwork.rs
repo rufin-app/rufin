@@ -93,6 +93,10 @@ impl AlbumCover {
     }
 }
 
+/// The picture index of a video's cover: a frame of the video, which its file holds as no
+/// picture of its own.
+pub const VIDEO_FRAME: u32 = u32::MAX;
+
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum ArtworkImage {

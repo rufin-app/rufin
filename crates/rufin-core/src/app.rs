@@ -206,6 +206,7 @@ where
         visualizer_events,
         visualizer_receiver.clone(),
         Arc::clone(&waveform),
+        crate::video_previews::VideoPreviewOwner::new(runtime.clone(), &paths.playback_dir()),
         Arc::clone(&lyrics),
         audio_outputs,
         Arc::clone(&scrobbler),

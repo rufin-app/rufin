@@ -95,6 +95,13 @@ pub struct ArtworkTile {
     animated: Rc<Cell<bool>>,
     /// Set while an animation frame is shown, so texture listeners keep the still cover.
     presenting_frame: Rc<Cell<bool>>,
+    /// The video that plays over the cover, with what follows its size.
+    video: Rc<RefCell<Option<(gtk::Picture, glib::SignalHandlerId, gtk::WidgetPaintable)>>>,
+    /// What the tile showed before a video's picture came or went, kept over the cover until
+    /// what follows is there, with the video shape it had and the cover it lay over; and
+    /// whether a picture follows.
+    held: Rc<RefCell<Option<(gtk::Picture, Option<f32>, u64)>>>,
+    awaited: Rc<Cell<bool>>,
 }
 
 #[derive(Clone)]
@@ -115,6 +122,12 @@ pub struct ArtworkTileWeak {
     animated: Rc<Cell<bool>>,
     /// Set while an animation frame is shown, so texture listeners keep the still cover.
     presenting_frame: Rc<Cell<bool>>,
+    video: Rc<RefCell<Option<(gtk::Picture, glib::SignalHandlerId, gtk::WidgetPaintable)>>>,
+    /// What the tile showed before a video's picture came or went, kept over the cover until
+    /// what follows is there, with the video shape it had and the cover it lay over; and
+    /// whether a picture follows.
+    held: Rc<RefCell<Option<(gtk::Picture, Option<f32>, u64)>>>,
+    awaited: Rc<Cell<bool>>,
 }
 
 impl ArtworkTile {
@@ -187,6 +200,9 @@ impl ArtworkTile {
             transition: Rc::new(RefCell::new(None)),
             animated: Rc::new(Cell::new(false)),
             presenting_frame: Rc::new(Cell::new(false)),
+            video: Rc::default(),
+            held: Rc::default(),
+            awaited: Rc::default(),
         };
         tile.install_lifecycle();
         tile
@@ -218,16 +234,144 @@ impl ArtworkTile {
 
     /// Shown whole, a cover's frame takes the picture's shape inside its square, up to
     /// `SHAPE_LIMIT`; a cover that fills its frame and a missing one keep the square.
-    fn sync_shape(&self) {
-        let ratio = self
-            .image
-            .paintable()
-            .filter(|_| self.hugs.get() && self.image.content_fit() == gtk::ContentFit::Contain)
+    /// Width over height of the video that plays over the cover. While one is about to play,
+    /// the tile keeps the shape it had: it changes once, when the picture is there.
+    pub fn video_ratio(&self) -> Option<f32> {
+        if let Some((_, before, _)) = self.held.borrow().as_ref() {
+            return *before;
+        }
+        (self.video.borrow().as_ref())
+            .and_then(|(video, ..)| video.paintable())
             .map(|picture| picture.intrinsic_aspect_ratio() as f32)
             .filter(|ratio| *ratio > 0.0)
-            .map_or(1.0, |ratio| ratio.clamp(1.0 / SHAPE_LIMIT, SHAPE_LIMIT));
+            .map(|ratio| ratio.clamp(0.1, 10.0))
+    }
+
+    fn sync_shape(&self) {
+        if self.held.borrow().is_some() {
+            return;
+        }
+        let video = self.video_ratio();
+        let ratio = video.unwrap_or_else(|| {
+            self.image
+                .paintable()
+                .filter(|_| self.hugs.get() && self.image.content_fit() == gtk::ContentFit::Contain)
+                .map(|picture| picture.intrinsic_aspect_ratio() as f32)
+                .filter(|ratio| *ratio > 0.0)
+                .map_or(1.0, |ratio| ratio.clamp(1.0 / SHAPE_LIMIT, SHAPE_LIMIT))
+        });
         if self.slot.ratio() != ratio {
             self.slot.set_ratio(ratio);
+        }
+        self.slot.set_wide(video.is_some());
+    }
+
+    /// Whether a video plays over the cover.
+    pub fn shows_video(&self) -> bool {
+        self.video.borrow().is_some()
+    }
+
+    /// Plays `video` over the cover, the frame taking the video's own shape at the cover's
+    /// height, or shows the cover again. A picture that is `awaited`, and one that leaves,
+    /// keep the tile as it shows now until what follows is there: the awaited picture, or the
+    /// cover of what plays next. The cover of a video about to play never shows between.
+    pub fn set_video(&self, video: Option<&gtk::gdk::Paintable>, awaited: bool) {
+        let shown = self
+            .video
+            .borrow()
+            .as_ref()
+            .and_then(|(picture, ..)| picture.paintable());
+        let leaves = shown.is_some() && shown.as_ref() != video;
+        self.awaited.set(awaited && video.is_none());
+        if leaves || self.awaited.get() {
+            self.hold();
+        }
+        if shown.as_ref() != video {
+            self.show_video(shown, video);
+        }
+        // The cover of what plays next may be there already; one still loading fades in.
+        let covered = (self.held.borrow().as_ref()).is_some_and(|(.., cover)| {
+            *cover != self.generation.get() && self.request_complete.get()
+        });
+        if video.is_some() || !self.awaited.get() && covered {
+            self.release_held();
+        }
+        self.sync_shape();
+    }
+
+    /// Shows the cover the tile has, once it has it: no picture follows.
+    pub fn show_cover(&self) {
+        self.awaited.set(false);
+        if self.request_complete.get() {
+            self.release_held();
+        }
+    }
+
+    /// Keeps the tile as it was last drawn over what it shows next.
+    fn hold(&self) {
+        if self.held.borrow().is_some() {
+            return;
+        }
+        let (still, before) = match self.video.borrow().as_ref() {
+            // A video that ended has an empty picture: its last frame is what was drawn last.
+            Some((_, _, drawn)) => (drawn.current_image(), Some(self.slot.ratio())),
+            None => (
+                gtk::WidgetPaintable::new(Some(&self.area)).current_image(),
+                None,
+            ),
+        };
+        if still.intrinsic_width() > 0 {
+            let picture = cover_picture(gtk::ContentFit::Fill);
+            picture.set_paintable(Some(&still));
+            self.area.add_overlay(&picture);
+            self.area.set_measure_overlay(&picture, false);
+            self.area.set_clip_overlay(&picture, true);
+            self.held
+                .replace(Some((picture, before, self.generation.get())));
+        }
+    }
+
+    /// Shows the tile as it is again.
+    fn release_held(&self) {
+        let held = self.held.borrow_mut().take();
+        if let Some((picture, ..)) = held {
+            self.area.remove_overlay(&picture);
+            self.sync_shape();
+        }
+    }
+
+    /// What is held lies over the cover as it loads and fades in under it.
+    fn raise_held(&self) {
+        if let Some((picture, ..)) = self.held.borrow().as_ref() {
+            picture.insert_before(&self.area, gtk::Widget::NONE);
+        }
+    }
+
+    fn show_video(&self, shown: Option<gtk::gdk::Paintable>, video: Option<&gtk::gdk::Paintable>) {
+        if let Some((picture, sized, _)) = self.video.borrow_mut().take() {
+            if let Some(shown) = shown {
+                shown.disconnect(sized);
+            }
+            self.area.remove_overlay(&picture);
+        }
+        if let Some(video) = video {
+            let picture = cover_picture(gtk::ContentFit::Contain);
+            picture.add_css_class("cover-video");
+            picture.set_paintable(Some(video));
+            self.area.add_overlay(&picture);
+            self.area.set_measure_overlay(&picture, false);
+            self.area.set_clip_overlay(&picture, true);
+            let tile = self.downgrade();
+            let sized = video.connect_invalidate_size(move |video| {
+                if let Some(tile) = tile.upgrade() {
+                    if video.intrinsic_width() == 0 {
+                        tile.hold();
+                    }
+                    tile.sync_shape();
+                }
+            });
+            let drawn = gtk::WidgetPaintable::new(Some(&self.area));
+            self.video.replace(Some((picture, sized, drawn)));
         }
     }
 
@@ -259,6 +403,9 @@ impl ArtworkTile {
             transition: Rc::clone(&self.transition),
             animated: Rc::clone(&self.animated),
             presenting_frame: Rc::clone(&self.presenting_frame),
+            video: Rc::clone(&self.video),
+            held: Rc::clone(&self.held),
+            awaited: Rc::clone(&self.awaited),
         }
     }
 
@@ -417,6 +564,9 @@ impl ArtworkTile {
             });
         if same_request {
             self.start_artwork_request();
+            if self.request_complete.get() && !self.awaited.get() {
+                self.release_held();
+            }
             return;
         }
         if !same_artwork {
@@ -595,6 +745,9 @@ impl ArtworkTile {
         self.request_complete.set(request_complete);
         self.bound_request.borrow_mut().take();
         self.sync_presentation(has_texture, true);
+        if request_complete && !self.awaited.get() {
+            self.release_held();
+        }
         generation
     }
 
@@ -625,9 +778,11 @@ impl ArtworkTile {
         if self.generation.get() != generation {
             return false;
         }
-        let reveal = self.transition_pending.replace(false);
         // The cover fades in over what it replaces: its own preview, or the track's before it.
-        let before = (reveal || complete && self.image_is_preview.get())
+        // Under a held picture it loads unseen, and shows whole when that leaves.
+        let holding = self.held.borrow().is_some();
+        let reveal = self.transition_pending.replace(false) && !holding;
+        let before = (!holding && (reveal || complete && self.image_is_preview.get()))
             .then(|| self.image.paintable())
             .flatten();
         self.image.set_paintable(Some(&texture));
@@ -636,6 +791,9 @@ impl ArtworkTile {
         self.sync_presentation(true, true);
         if complete {
             self.complete_reveal();
+            if !self.awaited.get() {
+                self.release_held();
+            }
         }
         match before {
             Some(before) if reveal => self.fade_from(&before, TRACK_FADE_MS),
@@ -657,6 +815,7 @@ impl ArtworkTile {
         self.area.add_overlay(&over);
         self.area.set_measure_overlay(&over, false);
         self.area.set_clip_overlay(&over, true);
+        self.raise_held();
         let picture = over.downgrade();
         let fade = adw::TimedAnimation::new(
             &self.area,
@@ -737,6 +896,7 @@ impl ArtworkTile {
         self.area.add_overlay(&softened);
         self.area.set_measure_overlay(&softened, false);
         self.area.set_clip_overlay(&softened, true);
+        self.raise_held();
         let picture = softened.downgrade();
         let complete = Rc::clone(&self.request_complete);
         let target = adw::CallbackAnimationTarget::new(move |opacity| {
@@ -813,6 +973,9 @@ impl ArtworkTile {
         self.image.set_paintable(Option::<&gtk::gdk::Texture>::None);
         self.request_complete.set(true);
         self.sync_presentation(false, true);
+        if !self.awaited.get() {
+            self.release_held();
+        }
         true
     }
 
@@ -846,6 +1009,9 @@ impl ArtworkTileWeak {
             transition: Rc::clone(&self.transition),
             animated: Rc::clone(&self.animated),
             presenting_frame: Rc::clone(&self.presenting_frame),
+            video: Rc::clone(&self.video),
+            held: Rc::clone(&self.held),
+            awaited: Rc::clone(&self.awaited),
         })
     }
 }

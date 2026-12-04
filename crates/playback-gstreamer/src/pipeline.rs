@@ -66,11 +66,36 @@ impl SourceClock {
             .map(|end_millis| end_millis.saturating_sub(self.origin_millis))
     }
 }
+/// Where the players' pictures go, and whether one shows somewhere.
+#[derive(Clone)]
+pub(super) struct Picture {
+    pub(super) host: Arc<dyn PictureHost>,
+    pub(super) wanted: Arc<AtomicBool>,
+}
+
+/// The picture that reaches a player's sink.
+#[derive(Default)]
+struct PictureState {
+    size: Option<PictureSize>,
+    /// Its stream's tags turn it on its side.
+    turned: bool,
+}
+
 pub(super) struct PlayerPipeline {
     name: String,
     slot: Slot,
     shared: Arc<Mutex<SharedBackendState>>,
     inputs: Sender<WorkerInput>,
+    picture: Option<Picture>,
+    video_sink: Option<gst::Element>,
+    picture_state: Arc<Mutex<PictureState>>,
+    /// What plays of the stream the player holds.
+    played: Arc<Mutex<Played>>,
+    /// The tracks and chapters of the file that plays, and that file's address.
+    tracks: MediaTracks,
+    tracks_of: String,
+    /// What the file queued behind it told of its own before it plays.
+    queued_tracks: MediaTracks,
     native: Option<(gst::Element, gst::Bus)>,
     id: Option<PipelineId>,
     // The bus handler runs on streaming threads and tags messages with this session.
@@ -130,12 +155,20 @@ impl PlayerPipeline {
         slot: Slot,
         shared: Arc<Mutex<SharedBackendState>>,
         inputs: Sender<WorkerInput>,
+        picture: Option<Picture>,
     ) -> Self {
         Self {
             name: name.to_string(),
             slot,
             shared,
             inputs,
+            picture,
+            video_sink: None,
+            picture_state: Arc::default(),
+            played: Arc::default(),
+            tracks: MediaTracks::default(),
+            tracks_of: String::new(),
+            queued_tracks: MediaTracks::default(),
             native: None,
             id: None,
             session: Arc::new(AtomicU64::new(0)),
@@ -200,6 +233,7 @@ impl PlayerPipeline {
                 self.slot,
                 Arc::clone(&self.shared),
                 self.inputs.clone(),
+                self.picture.clone(),
             );
             replacement.play_item(
                 id,
@@ -223,11 +257,26 @@ impl PlayerPipeline {
         self.id = Some(id);
         self.session.store(id.0, Ordering::Release);
         self.current_stream = Some(item.stream.clone());
+        // A file that starts again keeps what it told of its tracks.
+        if self.tracks_of != item.stream.uri() {
+            self.tracks = MediaTracks::default();
+            self.tracks_of = item.stream.uri().to_owned();
+        }
+        self.queued_tracks = MediaTracks::default();
         self.playback_rate = sanitize_playback_rate(playback_rate);
         lock_recover(&self.segment).time_reopened = item.stream.time_offset_millis().is_some();
         self.connect_about_to_finish(id, slot, Arc::clone(&self.shared));
         let result = (|| {
             self.configure_audio(settings)?;
+            let wanted = (self.picture.as_ref())
+                .is_some_and(|picture| picture.wanted.load(Ordering::Acquire));
+            let (picture, subtitle) =
+                stream_kinds(wanted && self.video_sink.is_some(), &item.stream);
+            lock_recover(&self.played).picture = picture;
+            let pipeline = &self.native()?.0;
+            set_playbin_kinds(pipeline, picture, subtitle);
+            // The player takes a subtitle file for the stream it starts with alone.
+            pipeline.set_property("suburi", item.stream.subtitles.as_deref());
             self.set_stream(&item.stream)?;
             self.set_output_volume(volume, muted);
             // Installed before preroll so the first samples already follow the curve.
@@ -242,6 +291,121 @@ impl PlayerPipeline {
             self.stop();
         }
         result
+    }
+
+    /// The sink this session's picture plays in and its size as it shows.
+    pub(super) fn picture(&self) -> Option<(&gst::Element, PictureSize)> {
+        self.id?;
+        let state = lock_recover(&self.picture_state);
+        let size = state.size?;
+        let size = if state.turned {
+            PictureSize {
+                width: size.height,
+                height: size.width,
+            }
+        } else {
+            size
+        };
+        Some((self.video_sink.as_ref()?, size))
+    }
+
+    /// The tracks and chapters of the file that plays, and which tracks play.
+    pub(super) fn tracks(&self) -> &MediaTracks {
+        &self.tracks
+    }
+
+    /// Whose tracks the decoder tells of: the file queued behind the one that plays, once
+    /// there is one.
+    fn told_tracks(&mut self) -> &mut MediaTracks {
+        if self.has_pending_gapless() {
+            &mut self.queued_tracks
+        } else {
+            &mut self.tracks
+        }
+    }
+
+    /// The file's streams: its audio and subtitle tracks. A track keeps the language and
+    /// title it told of before: a stream that plays has its decoder's tags in their place.
+    pub(super) fn stream_collection(&mut self, streams: &gst::StreamCollection) {
+        let tracks = self.told_tracks();
+        let before = std::mem::take(tracks);
+        let told =
+            |id: &str| (before.audio.iter().chain(&before.subtitles)).find(|track| track.id == id);
+        let of = |kind| {
+            streams
+                .iter()
+                .filter(|stream| stream.stream_type().contains(kind))
+                .filter_map(|stream| {
+                    let id = stream.stream_id()?.to_string();
+                    let tags = stream.tags();
+                    let tags = tags.as_ref();
+                    let language = tags
+                        .and_then(|tags| tags.get::<gst::tags::LanguageCode>())
+                        .map(|language| language.get().to_owned())
+                        .or_else(|| told(&id)?.language.clone());
+                    let title = tags
+                        .and_then(|tags| tags.get::<gst::tags::Title>())
+                        .map(|title| title.get().to_owned())
+                        .or_else(|| told(&id)?.title.clone());
+                    Some(MediaTrack {
+                        id,
+                        language,
+                        title,
+                    })
+                })
+                .collect::<Vec<_>>()
+        };
+        let (audio, subtitles) = (of(gst::StreamType::AUDIO), of(gst::StreamType::TEXT));
+        *tracks = MediaTracks {
+            audio,
+            subtitles,
+            chapters: before.chapters,
+            ..MediaTracks::default()
+        };
+    }
+
+    /// The file's chapters.
+    pub(super) fn toc(&mut self, toc: &gst::Toc) {
+        fn chapters(entries: Vec<gst::TocEntry>, found: &mut Vec<Chapter>) {
+            for entry in entries {
+                if entry.entry_type() == gst::TocEntryType::Chapter
+                    && let Some((start, _)) = entry.start_stop_times()
+                    && let Ok(start) = u64::try_from(start)
+                {
+                    found.push(Chapter {
+                        start_millis: start / 1_000_000,
+                        title: (entry.tags()).and_then(|tags| {
+                            tags.get::<gst::tags::Title>()
+                                .map(|title| title.get().to_owned())
+                        }),
+                    });
+                }
+                chapters(entry.sub_entries(), found);
+            }
+        }
+        let mut found = Vec::new();
+        chapters(toc.entries(), &mut found);
+        found.sort_by_key(|chapter| chapter.start_millis);
+        self.told_tracks().chapters = found;
+    }
+
+    /// The decoder plays other streams from here on.
+    pub(super) fn streams_selected(&mut self, selected: &gst::message::StreamsSelected) {
+        let playing = |kind| {
+            selected
+                .streams()
+                .find(|stream| stream.stream_type().contains(kind))
+                .and_then(|stream| stream.stream_id().map(|id| id.to_string()))
+        };
+        let tracks = self.told_tracks();
+        tracks.audio_playing = playing(gst::StreamType::AUDIO);
+        tracks.subtitle_playing = playing(gst::StreamType::TEXT);
+        if !selected
+            .streams()
+            .any(|stream| stream.stream_type().contains(gst::StreamType::VIDEO))
+        {
+            lock_recover(&self.picture_state).size = None;
+        }
     }
 
     pub(super) fn gapless(&self) -> Option<&Arc<Mutex<GaplessPlayback>>> {
@@ -411,6 +575,12 @@ impl PlayerPipeline {
             .queued_loudness
             .lock()
             .unwrap_or_else(|p| p.into_inner()) = stream.loudness.clone();
+        // A part of the same file tells of nothing again.
+        let queued = std::mem::take(&mut self.queued_tracks);
+        if self.tracks_of != stream.uri() {
+            self.tracks = queued;
+            self.tracks_of = stream.uri().to_owned();
+        }
     }
 
     pub(super) fn has_session(&self) -> bool {
@@ -452,7 +622,44 @@ impl PlayerPipeline {
         let bus = pipeline
             .bus()
             .ok_or_else(|| "GStreamer playbin did not expose a bus".to_string())?;
-        configure_playbin_for_audio(&pipeline);
+        self.video_sink = self
+            .picture
+            .as_ref()
+            .and_then(|picture| match picture.host.sink() {
+                Ok(sink) => Some(sink),
+                Err(error) => {
+                    warn!(%error, "The host gave no picture output");
+                    None
+                }
+            });
+        configure_playbin(&pipeline, self.video_sink.as_ref(), &self.played);
+        if let Some(pad) = self
+            .video_sink
+            .as_ref()
+            .and_then(|sink| sink.static_pad("sink"))
+        {
+            let (state, inputs) = (Arc::clone(&self.picture_state), self.inputs.clone());
+            pad.add_probe(gst::PadProbeType::EVENT_DOWNSTREAM, move |_, info| {
+                let Some(event) = info.event() else {
+                    return gst::PadProbeReturn::Ok;
+                };
+                let mut state = lock_recover(&state);
+                match event.view() {
+                    gst::EventView::StreamStart(_) => state.turned = false,
+                    gst::EventView::Tag(tags) => {
+                        if let Some(orientation) = tags.tag().get::<gst::tags::ImageOrientation>() {
+                            state.turned = orientation.get().ends_with("-90")
+                                || orientation.get().ends_with("-270");
+                        }
+                    }
+                    gst::EventView::Caps(caps) => state.size = picture_size(caps.caps()),
+                    _ => return gst::PadProbeReturn::Ok,
+                }
+                drop(state);
+                let _ = inputs.send(WorkerInput::Wake);
+                gst::PadProbeReturn::Ok
+            });
+        }
         let (slot, inputs) = (self.slot, self.inputs.clone());
         let (session, last_error) = (Arc::clone(&self.session), Arc::clone(&self.last_error));
         bus.set_sync_handler(move |_, message| {
@@ -679,18 +886,19 @@ impl PlayerPipeline {
         let queued_loudness = Arc::clone(&self.queued_loudness);
         let gapless = Arc::clone(&self.gapless);
         let certificate_policy = Arc::clone(&self.trust_invalid_certificate);
+        let played = Arc::clone(&self.played);
         let inputs = self.inputs.clone();
         self.about_to_finish_id = Some(element.connect("about-to-finish", false, move |_| {
             let pipeline = pipeline.upgrade()?;
-            handle_about_to_finish(
-                &pipeline,
-                &shared,
-                &gapless,
-                &queued_loudness,
-                &certificate_policy,
-                slot,
-                id,
-            );
+            if let Some(next) = handle_about_to_finish(&pipeline, &shared, &gapless, slot, id) {
+                queue_stream(
+                    &pipeline,
+                    &queued_loudness,
+                    &certificate_policy,
+                    &played,
+                    &next,
+                );
+            }
             // Deferred preloads and next-track requests are finished by the worker.
             let _ = inputs.send(WorkerInput::Wake);
             None
@@ -792,9 +1000,9 @@ impl PlayerPipeline {
             .downcast_ref::<gst::Bin>()
             .and_then(|playbin| playbin.by_name("uridecodebin3"))
             .ok_or("playbin3 has no URI decoder")?;
-        let mut caps = "audio/x-raw(ANY)"
+        let mut caps = "audio/x-raw(ANY); video/x-raw(ANY)"
             .parse::<gst::Caps>()
-            .expect("raw audio caps");
+            .expect("raw caps");
         if let Some(name) = format
             .and_then(|format| format.structure(0))
             .map(|format| format.name())
@@ -957,14 +1165,16 @@ impl PlayerPipeline {
         Ok(changed)
     }
 
+    /// Hands the player a stream: the one it starts with, or the one that follows the one
+    /// it plays.
     pub(super) fn set_stream(&mut self, stream: &PreparedStream) -> Result<(), BackendFailure> {
-        *self
-            .queued_loudness
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner()) = stream.loudness.clone();
-        self.trust_invalid_certificate
-            .store(stream.trust_invalid_certificate(), Ordering::SeqCst);
-        set_playbin_stream(&self.native()?.0, stream);
+        queue_stream(
+            &self.native()?.0,
+            &self.queued_loudness,
+            &self.trust_invalid_certificate,
+            &self.played,
+            stream,
+        );
         Ok(())
     }
 
@@ -1219,6 +1429,7 @@ impl PlayerPipeline {
         *lock_recover(&self.gapless) = GaplessPlayback::default();
         *lock_recover(&self.segment) = SegmentPlayback::default();
         self.buffering_percent.set(None);
+        *lock_recover(&self.picture_state) = PictureState::default();
         self.requested_state.set(gst::State::Null);
         self.live.set(false);
         self.held.set(false);
@@ -1493,9 +1704,24 @@ pub(super) fn make_playbin(name: &str) -> Result<gst::Element, String> {
         .build()
         .map_err(|error| error.to_string())
 }
+/// Hands playbin a stream with what plays of it: its loudness, its certificate and its
+/// tracks.
+fn queue_stream(
+    pipeline: &gst::Element,
+    loudness: &SharedQueuedLoudness,
+    trust_invalid_certificate: &AtomicBool,
+    played: &Mutex<Played>,
+    stream: &PreparedStream,
+) {
+    *lock_recover(loudness) = stream.loudness.clone();
+    trust_invalid_certificate.store(stream.trust_invalid_certificate(), Ordering::SeqCst);
+    lock_recover(played).tracks = stream.tracks.clone();
+    set_playbin_stream(pipeline, stream);
+}
+
 /// Hands playbin a stream. One with a download buffer is kept whole in a file there while it
 /// plays, where its server tells its length; any other stream keeps playbin's queue.
-pub(super) fn set_playbin_stream(pipeline: &gst::Element, stream: &PreparedStream) {
+fn set_playbin_stream(pipeline: &gst::Element, stream: &PreparedStream) {
     let directory = stream.download_buffer();
     if let Some(directory) = directory
         && let Some(decoder) = pipeline
@@ -1525,40 +1751,129 @@ pub(super) fn set_playbin_stream(pipeline: &gst::Element, stream: &PreparedStrea
     pipeline.set_property("uri", stream.uri());
 }
 
-pub(super) fn configure_playbin_for_audio(pipeline: &gst::Element) {
-    // playbin3 still selects a file's video, and playsink drops it when the video flag is
-    // off. Stopping decoding at what the video decoders read hands it over undecoded.
+/// The streams of a file that play: the chosen audio track or else its first and, while a
+/// picture shows somewhere, its first video stream and the chosen subtitle track.
+fn played_streams(
+    streams: &gst::StreamCollection,
+    picture: bool,
+    choice: &TrackChoice,
+) -> Vec<gst::Stream> {
+    let of = |kind| {
+        streams
+            .iter()
+            .filter(move |stream| stream.stream_type().contains(kind))
+    };
+    let named = |stream: &gst::Stream, id: &str| stream.stream_id().is_some_and(|own| own == id);
+    let audio = (choice.audio.as_deref())
+        .and_then(|id| of(gst::StreamType::AUDIO).find(|stream| named(stream, id)))
+        .or_else(|| of(gst::StreamType::AUDIO).next());
+    let subtitle = match &choice.subtitle {
+        SubtitleChoice::Off => None,
+        SubtitleChoice::Track(id) => of(gst::StreamType::TEXT).find(|stream| named(stream, id)),
+        SubtitleChoice::Language(language) => of(gst::StreamType::TEXT).find(|stream| {
+            (stream.tags())
+                .and_then(|tags| {
+                    tags.get::<gst::tags::LanguageCode>()
+                        .map(|code| code.get().eq_ignore_ascii_case(language))
+                })
+                .unwrap_or(false)
+        }),
+    };
+    audio
+        .into_iter()
+        .chain(of(gst::StreamType::VIDEO).next().filter(|_| picture))
+        .chain(subtitle.filter(|_| picture))
+        .collect()
+}
+
+/// A picture's size as it shows: its pixels are not always square.
+fn picture_size(caps: &gst::CapsRef) -> Option<PictureSize> {
+    let caps = caps.structure(0)?;
+    let (width, height) = (
+        u32::try_from(caps.get::<i32>("width").ok()?).ok()?,
+        u32::try_from(caps.get::<i32>("height").ok()?).ok()?,
+    );
+    let shape = caps
+        .get::<gst::Fraction>("pixel-aspect-ratio")
+        .ok()
+        .filter(|shape| shape.numer() > 0 && shape.denom() > 0)
+        .unwrap_or_else(|| gst::Fraction::new(1, 1));
+    Some(PictureSize {
+        width: (u64::from(width) * shape.numer() as u64 / shape.denom() as u64) as u32,
+        height,
+    })
+    .filter(|size| size.width > 0 && size.height > 0)
+}
+
+/// What plays of a player's stream besides its sound: its picture, and which of its tracks.
+#[derive(Default)]
+struct Played {
+    picture: bool,
+    tracks: TrackChoice,
+}
+
+/// The kinds of stream a stream plays besides its sound, while a picture shows somewhere or
+/// none does: its picture, and a subtitle track on it.
+fn stream_kinds(picture: bool, stream: &PreparedStream) -> (bool, bool) {
+    let picture = picture && stream.video;
+    let subtitle = stream.subtitles.is_some() || stream.tracks.subtitle != SubtitleChoice::Off;
+    (picture, picture && subtitle)
+}
+
+/// A player is built for the kinds of stream its stream plays: playbin makes an output for
+/// each kind it may play, and takes away those the stream then leaves out.
+fn set_playbin_kinds(pipeline: &gst::Element, picture: bool, subtitle: bool) {
+    let flags = pipeline.property_value("flags");
+    let Some(class) = glib::FlagsClass::with_type(flags.type_()) else {
+        return;
+    };
+    let Some(mut flags) = class.builder_with_value(flags) else {
+        return;
+    };
+    for (nick, plays) in [("video", picture), ("text", subtitle)] {
+        flags = match plays {
+            true => flags.set_by_nick(nick),
+            false => flags.unset_by_nick(nick),
+        };
+    }
+    if let Some(flags) = flags.build() {
+        pipeline.set_property_from_value("flags", &flags);
+    }
+}
+
+/// `picture` is the sink a file's video plays in.
+fn configure_playbin(
+    pipeline: &gst::Element,
+    picture: Option<&gst::Element>,
+    played: &Arc<Mutex<Played>>,
+) {
+    let played = Arc::clone(played);
+    if let Some(sink) = picture {
+        pipeline.set_property("video-sink", sink);
+    }
     if let Some(decoder) = pipeline
         .downcast_ref::<gst::Bin>()
         .and_then(|playbin| playbin.by_name("uridecodebin3"))
     {
-        let mut caps = decoder.property::<gst::Caps>("caps");
-        let stop = caps.make_mut();
-        let video = gst::ElementFactoryType::DECODER | gst::ElementFactoryType::MEDIA_VIDEO;
-        for factory in gst::ElementFactory::factories_with_type(video, gst::Rank::NONE) {
-            for template in factory.static_pad_templates() {
-                if template.direction() == gst::PadDirection::Sink {
-                    for structure in template.caps().iter() {
-                        if structure.name().starts_with("video/") {
-                            stop.append_structure(structure.to_owned());
-                        }
-                    }
-                }
-            }
-        }
-        decoder.set_property("caps", caps);
+        // An answer for every stream: the decoder adds one of each kind it was not told of.
+        decoder.connect("select-stream", false, move |values| {
+            let streams = values[1].get::<gst::StreamCollection>().ok()?;
+            let stream = values[2].get::<gst::Stream>().ok()?;
+            let played = lock_recover(&played);
+            let plays = played_streams(&streams, played.picture, &played.tracks).contains(&stream);
+            Some(i32::from(plays).to_value())
+        });
     }
     let current = pipeline.property_value("flags");
     let Some(flags_class) = glib::FlagsClass::with_type(current.type_()) else {
         return;
     };
-    let Some(flags) = flags_class
+    let flags = flags_class
         .builder()
         .set_by_nick("audio")
         .set_by_nick("soft-volume")
-        .set_by_nick("buffering")
-        .build()
-    else {
+        .set_by_nick("buffering");
+    let Some(flags) = flags.build() else {
         return;
     };
     pipeline.set_property_from_value("flags", &flags);
@@ -1585,8 +1900,13 @@ mod tests {
         std::fs::write(&path, module).unwrap();
         let uri = glib::filename_to_uri(&path, None).unwrap();
         let shared = Arc::new(Mutex::new(SharedBackendState::new()));
-        let mut player =
-            PlayerPipeline::new("tracker-decoder-check", Slot::Primary, shared, channel().0);
+        let mut player = PlayerPipeline::new(
+            "tracker-decoder-check",
+            Slot::Primary,
+            shared,
+            channel().0,
+            None,
+        );
         let item = PreparedRun {
             run: RunId::new(1),
             stream: ResolvedStream::new(uri.as_str()).into(),
@@ -1661,6 +1981,100 @@ mod tests {
     }
 
     #[test]
+    fn a_video_ends_when_its_audio_ends_before_its_picture() {
+        ensure_gstreamer_initialized().unwrap();
+        struct Shown;
+        impl PictureHost for Shown {
+            fn sink(&self) -> Result<gst::Element, String> {
+                gst::ElementFactory::make("fakesink")
+                    .property("sync", true)
+                    .build()
+                    .map_err(|error| error.to_string())
+            }
+            fn show(&self, _: Option<&gst::Element>) {}
+        }
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("clip.mkv");
+        // Half a second of audio beside a second of picture.
+        let producer = gst::parse::launch(
+            "matroskamux name=mux ! filesink name=output \
+             videotestsrc num-buffers=10 ! video/x-raw,width=32,height=32,framerate=10/1 ! mux. \
+             audiotestsrc num-buffers=5 samplesperbuffer=4410 ! audio/x-raw,rate=44100,channels=1 ! mux.",
+        )
+        .unwrap();
+        producer
+            .downcast_ref::<gst::Bin>()
+            .unwrap()
+            .by_name("output")
+            .unwrap()
+            .set_property("location", &path);
+        producer.set_state(gst::State::Playing).unwrap();
+        let done = producer
+            .bus()
+            .unwrap()
+            .timed_pop_filtered(
+                gst::ClockTime::from_seconds(10),
+                &[gst::MessageType::Eos, gst::MessageType::Error],
+            )
+            .unwrap();
+        producer.set_state(gst::State::Null).unwrap();
+        assert!(matches!(done.view(), gst::MessageView::Eos(_)));
+
+        let (sender, receiver) = channel();
+        let mut player = PlayerPipeline::new(
+            "video-end-check",
+            Slot::Primary,
+            Arc::new(Mutex::new(SharedBackendState::new())),
+            sender,
+            Some(Picture {
+                host: Arc::new(Shown),
+                wanted: Arc::new(AtomicBool::new(true)),
+            }),
+        );
+        let item = PreparedRun {
+            run: RunId::new(1),
+            stream: PreparedStream {
+                video: true,
+                ..ResolvedStream::new(glib::filename_to_uri(&path, None).unwrap().as_str()).into()
+            },
+        };
+        let settings = BackendAudioSettings {
+            audio_output: Some("fakesink".to_string()),
+            ..BackendAudioSettings::default()
+        };
+        player
+            .play_item(
+                PipelineId(1),
+                Slot::Primary,
+                &item,
+                &settings,
+                1.0,
+                false,
+                1.0,
+                gst::State::Playing,
+                None,
+                None,
+            )
+            .unwrap();
+        let started = Instant::now();
+        let (mut picture, mut ended) = (false, false);
+        while started.elapsed() < Duration::from_secs(10) && !ended {
+            if let Ok(WorkerInput::Bus(_, _, message)) =
+                receiver.recv_timeout(Duration::from_millis(100))
+            {
+                match message.view() {
+                    gst::MessageView::Eos(_) => ended = true,
+                    gst::MessageView::Error(error) => panic!("{error:?}"),
+                    _ => {}
+                }
+            }
+            picture |= player.picture().is_some();
+        }
+        assert!(picture, "the video showed no picture");
+        assert!(ended, "the video never ended");
+    }
+
+    #[test]
     fn repeated_tracks_release_streams_and_reuse_the_player() {
         ensure_gstreamer_initialized().unwrap();
         let directory = tempfile::tempdir().unwrap();
@@ -1699,7 +2113,8 @@ mod tests {
             },
             ..Default::default()
         });
-        let mut player = PlayerPipeline::new("retention-check", Slot::Primary, shared, channel().0);
+        let mut player =
+            PlayerPipeline::new("retention-check", Slot::Primary, shared, channel().0, None);
         let settings = BackendAudioSettings {
             audio_output: Some("fakesink".to_string()),
             ..BackendAudioSettings::default()

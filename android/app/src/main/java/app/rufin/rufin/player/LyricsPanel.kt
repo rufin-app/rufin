@@ -54,12 +54,14 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.ResolvedTextDirection
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.input.KeyboardType
@@ -339,6 +341,35 @@ internal fun CurrentLyricsPreview(player: PlayerConnection) {
     }
 }
 
+/**
+ * The sung line on a video's picture: the track's synced lyrics as its subtitles, white on a dark box, with the sung
+ * words lit when the lyrics time their words and karaoke is on. Nothing while Lyrics on the picture is off, a subtitle track plays or no line is sung.
+ */
+@Composable
+internal fun PictureLyricsLine(player: PlayerConnection, modifier: Modifier, style: TextStyle) {
+    // A subtitle track of the file is drawn into the picture, in the line's place.
+    if (player.settings?.playback?.lyricsOnVideo == false || player.tracks?.subtitlePlaying != null) return
+    LaunchedEffect(player.currentId, player.bridge, player.lyrics?.mediaId) { player.requestLyrics() }
+    val current = player.currentLyrics
+    val preferences = player.settings?.lyrics
+    val karaoke = preferences?.karaokeMode == true
+    val frame by rememberLyricsFrame(player, current?.snapshot, karaoke)
+    val index = frame?.activeLine ?: return
+    val line = current?.document?.lines?.getOrNull(index.toInt()) ?: return
+    // Words that are timed light up as they are sung: white, over the dimmer white of the words to come.
+    val timed = karaoke && line.cueLines.any { it.cues.size > 1 }
+    Column(modifier.background(Color.Black.copy(alpha = .6f), RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally) {
+        if (timed) line.cueLines.forEachIndexed { cue, cueLine ->
+            HighlightedLyricsText(cueLine.text, cueRanges(cueLine), frame?.highlights?.get(index)?.getOrNull(cue)?.cues.orEmpty(), Color.White,
+                color = Color.White.copy(alpha = .55f), style = style, fontSize = style.fontSize, textAlign = TextAlign.Center, maxLines = 2,
+                fill = true)
+        } else line.text.trim().takeIf { it.isNotEmpty() }?.let {
+            Text(it, color = Color.White, style = style, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
 /** The line's romaji: its reading's, else the lyrics' own for a line without a reading. */
 private fun lineRomanization(line: AndroidLyricsLine) =
     line.reading?.romanization?.takeIf { it.isNotBlank() } ?: line.pronunciation?.takeIf { it.isNotBlank() }
@@ -361,7 +392,7 @@ private fun lyricsPlacement(alignment: LyricsAlignment?): LyricsPlacement {
 }
 
 @Composable
-private fun rememberLyricsFrame(player: PlayerConnection, snapshot: AndroidLyricsSnapshot?, karaoke: Boolean,
+internal fun rememberLyricsFrame(player: PlayerConnection, snapshot: AndroidLyricsSnapshot?, karaoke: Boolean,
     state: LazyListState? = null,
 ): State<AndroidLyricsFrame?> {
     val frame = remember(snapshot) { mutableStateOf<AndroidLyricsFrame?>(null) }
@@ -582,6 +613,8 @@ private fun romanizationRanges(reading: AndroidJapaneseReading): List<LyricsText
 private fun HighlightedLyricsText(text: String, ranges: List<LyricsTextRange>, progress: List<Double>, highlightColor: Color,
     modifier: Modifier = Modifier, color: Color, style: TextStyle, fontFamily: FontFamily? = null,
     fontSize: TextUnit, fontWeight: FontWeight? = null, textAlign: TextAlign? = null, maxLines: Int = Int.MAX_VALUE,
+    /** A word fills with the highlight from where its writing starts, as it is sung, instead of turning to it whole. */
+    fill: Boolean = false,
     onPress: ((Int) -> Unit)? = null,
 ) {
     var layout by remember(text) { mutableStateOf<TextLayoutResult?>(null) }
@@ -605,7 +638,15 @@ private fun HighlightedLyricsText(text: String, ranges: List<LyricsTextRange>, p
             ranges.forEachIndexed { index, range ->
                 val amount = progress.getOrNull(range.index) ?: return@forEachIndexed
                 if (amount > 0.0) paths.getOrNull(index)?.let { path ->
-                    clipPath(path) { drawText(result, color = lerp(color, highlightColor, amount.toFloat())) }
+                    clipPath(path) {
+                        if (fill) {
+                            val word = path.getBounds()
+                            val sung = word.width * amount.toFloat()
+                            val rtl = result.getBidiRunDirection(range.start) == ResolvedTextDirection.Rtl
+                            clipRect(if (rtl) word.right - sung else word.left, word.top,
+                                if (rtl) word.right else word.left + sung, word.bottom) { drawText(result, color = highlightColor) }
+                        } else drawText(result, color = lerp(color, highlightColor, amount.toFloat()))
+                    }
                 }
             }
         }

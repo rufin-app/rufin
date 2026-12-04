@@ -229,6 +229,20 @@
         </style>
       </object>
     </child>
+    <child>
+      <object class="GtkToggleButton" id="video_tab">
+        <property name="visible">false</property>
+        <property name="icon-name">rufin-video-x-generic-symbolic</property>
+        <property name="tooltip-text" translatable="yes">Video</property>
+        <property name="focus-on-click">false</property>
+        <accessibility>
+          <property name="label" translatable="yes">Video</property>
+        </accessibility>
+        <style>
+          <class name="flat" />
+        </style>
+      </object>
+    </child>
   </object>
   <object class="GtkOverlay" id="experience">
     <property name="hexpand">true</property>

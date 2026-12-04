@@ -315,6 +315,22 @@ impl Shell {
         if lyrics_shown {
             self.player_ui.render_lyrics_presentation();
         }
+        // Whether videos play, where their picture does, and what rows mark.
+        let video = |settings: &rufin_core::settings::app::Settings| {
+            let playback = &settings.playback;
+            (
+                playback.show_video,
+                playback.video_mode,
+                playback.video_in_sidebar,
+                playback.lyrics_on_video,
+            )
+        };
+        if video(previous) != video(&current) {
+            self.player_ui.sync_picture();
+            if previous.playback.show_video != current.playback.show_video {
+                self.refresh_page_displays();
+            }
+        }
         // Private mode, or the first run's setup ending.
         if previous.private() != current.private() {
             self.refresh_tray();

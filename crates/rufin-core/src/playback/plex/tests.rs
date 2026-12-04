@@ -164,6 +164,10 @@ async fn external_server_change_uses_the_configured_profile_and_preserves_unavai
         &root.path().join("playback"),
         &settings,
     );
+    let video_previews = crate::video_previews::VideoPreviewOwner::new(
+        runtime.clone(),
+        &root.path().join("playback"),
+    );
     settings
         .update(|stored| {
             stored.ui.lyrics.preferences.external_lyrics_enabled = false;
@@ -191,6 +195,7 @@ async fn external_server_change_uses_the_configured_profile_and_preserves_unavai
         visualizer,
         visualizer_drain,
         waveform,
+        video_previews,
         lyrics,
         Vec::new,
         scrobbler,

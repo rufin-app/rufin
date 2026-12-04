@@ -6,7 +6,8 @@ set(GSTREAMER_JAVA_SRC_DIR "${CMAKE_BINARY_DIR}/java")
 set(GSTREAMER_ASSETS_DIR "${CMAKE_BINARY_DIR}/assets")
 include("${GStreamer_ROOT_DIR}/share/gst-android/ndk-build/plugins.cmake")
 set(RUFIN_CODECS ${GSTREAMER_PLUGINS_CODECS})
-# Keep audio, containers and cover-image codecs; omit standalone video components.
+# Keep audio, containers and cover-image codecs. A video's picture is decoded by the device
+# (androidmedia) or by libav; omit the other standalone video components.
 list(REMOVE_ITEM RUFIN_CODECS
     svtav1 rav1e dav1d vpx openh264 lcevcdecoder theora ffv1 flxdec y4m
     codecalpha codectimestamper ivfparse hsv rfbsrc cdg)
@@ -14,6 +15,7 @@ include(audio-plugins.cmake)
 set(G_IO_MODULES openssl)
 set(GStreamer_EXTRA_DEPS gio-2.0 gstreamer-controller-1.0)
 find_package(GStreamerMobile REQUIRED COMPONENTS ca_certificates api_app api_audio api_pbutils
+    api_video api_gl opengl videoconvertscale pango
     coreelements adder app audioconvert audiomixer audiorate audioresample audiotestsrc gio
     pbtypes rawparse typefindfunctions volume autodetect ${GSTREAMER_PLUGINS_PLAYBACK}
     ${RUFIN_CODECS} ${GSTREAMER_PLUGINS_CODECS_GPL} ${GSTREAMER_PLUGINS_CODECS_RESTRICTED}

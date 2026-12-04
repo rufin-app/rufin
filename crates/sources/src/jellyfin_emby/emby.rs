@@ -265,7 +265,7 @@ mod tests {
         let track = json!({"Id":"11","Type":"Audio","Name":"Song","AlbumId":"10","Album":"Album","AlbumArtists":[{"Id":"artist","Name":"Artist"}],"ArtistItems":[{"Id":"artist","Name":"Artist"}],"GenreItems":[{"Id":"genre","Name":"Genre"}],"UserData":{"LastPlayedDate":"2026-01-01T00:00:00Z","Rating":7},"ParentBackdropItemId":"10","ParentBackdropImageTags":["cover"]});
         for (kind, item) in [
             ("MusicAlbum", album),
-            ("Audio", track),
+            ("Audio,MusicVideo", track),
             (
                 "Playlist",
                 json!({"Id":"playlist","Name":"Playlist","Type":"Playlist"}),
@@ -372,7 +372,7 @@ mod tests {
         let source = source(server.uri());
         let album = json!({"Id":"10","Type":"MusicAlbum","Name":"Album","AlbumArtists":[{"Id":"artist","Name":"Artist"}]});
         let track = json!({"Id":"11","Type":"Audio","Name":"Song","AlbumId":"10","Album":"Album","AlbumArtists":[{"Id":"artist","Name":"Artist"}],"ArtistItems":[{"Id":"artist","Name":"Artist"}]});
-        for (kind, item) in [("MusicAlbum", album), ("Audio", track)] {
+        for (kind, item) in [("MusicAlbum", album), ("Audio,MusicVideo", track)] {
             Mock::given(path("/emby/Items"))
                 .and(query_param("IncludeItemTypes", kind))
                 .respond_with(

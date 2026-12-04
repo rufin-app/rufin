@@ -184,6 +184,12 @@ internal fun settingsSearchItems(model: RufinConnection, preferences: Preference
             "Audio fade on play/pause")
         rows("Speed", "Playback speed", "Preserve pitch")
     }
+    page(MoreDestination.Playback, PlaybackTab.Video) {
+        row(translate("Show video"), summary = translate("Off plays videos as audio and hides the pairing entries"))
+        row(translate("Lyrics on the picture"), summary = translate("A track's synced lyrics show as the subtitle on its video"))
+        row(translate("Preferred subtitle language"), summary = translate("A video plays its subtitles in this language, as its file names it: en, eng, ja"))
+        row(translate("Picture-in-picture"), summary = translate("Leaving the app during a video keeps its picture in a small window"))
+    }
     page(MoreDestination.Equalizer) {
         rows(null, "Equalizer", "Preset", "Output", "Mode", "Use for this output", "Automatic preamp", "Preamp")
         rows("Audio effects", "Bass", "Treble", "Balance", "Crossfeed", "Mono")

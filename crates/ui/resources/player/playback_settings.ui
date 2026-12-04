@@ -120,4 +120,8 @@
   <object class="AdwSwitchRow" id="combine">
     <property name="title" translatable="yes">Combine lyrics and visualizer</property>
   </object>
+  <object class="AdwSwitchRow" id="video">
+    <property name="title" translatable="yes">Show video in sidebar</property>
+    <property name="subtitle" translatable="yes">Replaces the visualizer</property>
+  </object>
 </interface>

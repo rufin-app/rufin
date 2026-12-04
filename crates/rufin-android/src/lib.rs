@@ -26,6 +26,8 @@ mod preferences;
 mod radio;
 #[cfg(target_os = "android")]
 mod storage;
+#[cfg(target_os = "android")]
+mod video;
 
 uniffi::setup_scaffolding!();
 #[cfg(target_os = "android")]

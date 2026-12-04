@@ -124,12 +124,18 @@ pub(super) fn read_items<'a>(
                     };
                     albums.push(input);
                 }
-                "track" => {
+                // A clip is a track's music video: a video of its artist, in no album.
+                "track" | "clip" => {
+                    let clip = kind == "clip";
                     let artist = item["originalTitle"]
                         .as_str()
                         .or(item["grandparentTitle"].as_str())
                         .unwrap_or("Unknown Artist");
-                    let album = item["parentTitle"].as_str().unwrap_or("Unknown Album");
+                    let album = (item["parentTitle"].as_str()).unwrap_or(if clip {
+                        ""
+                    } else {
+                        "Unknown Album"
+                    });
                     let album_id = id(&item["parentRatingKey"]).map(|raw| plex_id("album", &raw));
                     let media = &item["Media"][0];
                     let part = &media["Part"][0];
@@ -225,6 +231,7 @@ pub(super) fn read_items<'a>(
                             artists: artists,
                             genres: std::mem::take(&mut item_genres),
                             moods: moods(item),
+                            video: clip,
                             ..Default::default()
                         },
                         user_data: library::NativeUserState {

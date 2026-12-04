@@ -696,6 +696,13 @@ pub(crate) fn connect_lyrics_settings_controls(shell: &Rc<Shell>) {
     let Some(lyrics) = shell.player_ui.selected_lyrics() else {
         return;
     };
+    // Over the sidebar's picture the lyrics are its subtitle, except while they are synced.
+    let picture_shell = Rc::downgrade(shell);
+    lyrics.right_pane.connect_syncing(move || {
+        if let Some(shell) = picture_shell.upgrade() {
+            shell.player_ui.sync_picture();
+        }
+    });
     for (pane, fullscreen) in [
         (lyrics.right_pane.clone(), false),
         (lyrics.fullscreen_pane.clone(), true),

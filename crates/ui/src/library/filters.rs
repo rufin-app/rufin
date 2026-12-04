@@ -222,7 +222,10 @@ impl ToolbarFilters {
                 .filter(|_| kind == ListFilter::Rating)
                 .map(rating_label);
             // A switch has nothing to pick: its chip only turns it off.
-            if matches!(kind, ListFilter::Favorites | ListFilter::Downloaded) {
+            if matches!(
+                kind,
+                ListFilter::Favorites | ListFilter::Downloaded | ListFilter::Videos
+            ) {
                 label.add_css_class("filter-chip-label");
                 widget.append(&label);
             } else {
@@ -327,7 +330,7 @@ impl ToolbarFilters {
         let (_, set) = self.shown().unwrap_or_default();
         let popover = gtk::Popover::new();
         let content: gtk::Widget = match kind {
-            ListFilter::Favorites | ListFilter::Downloaded => return,
+            ListFilter::Favorites | ListFilter::Downloaded | ListFilter::Videos => return,
             ListFilter::Genre => {
                 let set = Rc::new(RefCell::new(set));
                 let change = self.changer(&set);
@@ -454,6 +457,7 @@ impl ToolbarFilters {
         }
         let favorites: adw::SwitchRow = object(&builder, RESOURCE, "favorites");
         let downloaded: adw::SwitchRow = object(&builder, RESOURCE, "downloaded");
+        let videos: adw::SwitchRow = object(&builder, RESOURCE, "videos");
         let genre: adw::ActionRow = object(&builder, RESOURCE, "genre");
         let genre_value: gtk::Label = object(&builder, RESOURCE, "genre_value");
         let years: adw::ActionRow = object(&builder, RESOURCE, "years");
@@ -468,7 +472,8 @@ impl ToolbarFilters {
         let values: gtk::ListBox = object(&builder, RESOURCE, "values");
         favorites.set_visible(support.favorites);
         downloaded.set_visible(support.downloaded);
-        switches.set_visible(support.favorites || support.downloaded);
+        videos.set_visible(support.videos);
+        switches.set_visible(support.favorites || support.downloaded || support.videos);
         genre.set_visible(support.genres);
         years.set_visible(support.years);
         rating.set_visible(support.rating);
@@ -480,6 +485,7 @@ impl ToolbarFilters {
 
         favorites.set_active(set.favorites);
         downloaded.set_active(set.downloaded);
+        videos.set_active(set.videos);
         genre_value.set_label(&set.value(ListFilter::Genre));
         for (entry, year) in [(&year_from, set.year_from), (&year_to, set.year_to)] {
             entry.set_text(&year.map(|year| year.to_string()).unwrap_or_default());
@@ -504,6 +510,10 @@ impl ToolbarFilters {
         downloaded.connect_active_notify({
             let change = Rc::clone(&change);
             move |row| change(&|set| set.downloaded = row.is_active())
+        });
+        videos.connect_active_notify({
+            let change = Rc::clone(&change);
+            move |row| change(&|set| set.videos = row.is_active())
         });
         connect_years(&year_from, &year_to, &change);
         // The Rating row shows the ratings kept as their chip does, and opens the chip's

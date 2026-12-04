@@ -13,10 +13,12 @@ pub enum CacheKind {
     JapaneseDictionary,
     /// The tracks the stream cache keeps for playback.
     StreamCache,
+    /// The pictures a seek bar shows of a video's places.
+    VideoPreviews,
 }
 
 impl CacheKind {
-    pub(crate) const ALL: [Self; 8] = [
+    pub(crate) const ALL: [Self; 9] = [
         Self::Waveforms,
         Self::Loudness,
         Self::Fingerprints,
@@ -25,6 +27,7 @@ impl CacheKind {
         Self::Lyrics,
         Self::JapaneseDictionary,
         Self::StreamCache,
+        Self::VideoPreviews,
     ];
 
     /// Clears this cache in place, while the runtime runs.
@@ -43,6 +46,7 @@ impl CacheKind {
             Self::Artwork => return downloads.clear_artwork_cache().await.map_err(string),
             Self::Lyrics => return downloads.clear_lyrics_cache().await.map_err(string),
             Self::StreamCache => return downloads.clear_stream_cache().await,
+            Self::VideoPreviews => return crate::video_previews::clear_cache(),
         }
         .map_err(string)
     }
@@ -173,6 +177,7 @@ impl ProductHandles {
                 .stream_cache_usage()
                 .await
                 .map_err(|error| error.to_string()),
+            CacheKind::VideoPreviews => Ok(crate::video_previews::cache_usage()),
         }
     }
 

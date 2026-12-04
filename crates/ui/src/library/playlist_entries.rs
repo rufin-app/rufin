@@ -692,6 +692,7 @@ fn playlist_entry_title_column(
             &cell.downloaded().expect("playlist title badge"),
             crate::downloads::media_download_badge(&entry.media_uri, entry.is_downloaded),
         );
+        cell.set_video(entry.has_video);
         bind_playing.bind(title.upcast_ref(), item.position(), &entry.media_uri);
     });
     let clear_shell = Rc::clone(shell);

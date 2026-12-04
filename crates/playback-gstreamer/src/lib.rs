@@ -25,11 +25,21 @@ mod visualizer;
 pub use audio::available_audio_outputs;
 pub use engine::GStreamerPlaybackBackend;
 
-/// Starts the GStreamer backend that every Rufin host plays through.
+/// Where a host shows the picture of what plays.
+pub trait PictureHost: Send + Sync {
+    /// A sink for one player's picture.
+    fn sink(&self) -> Result<gst::Element, String>;
+    /// The sink whose picture shows now; None while what plays has none.
+    fn show(&self, sink: Option<&gst::Element>);
+}
+
+/// Starts the GStreamer backend that every Rufin host plays through. A host with nowhere to
+/// show a picture gives none, and a video plays as its audio.
 pub fn start_backend(
     processing: tokio::sync::watch::Receiver<ProcessingRequest>,
+    picture: Option<Arc<dyn PictureHost>>,
 ) -> Result<Box<dyn PlaybackBackend>, String> {
-    GStreamerPlaybackBackend::new(processing)
+    GStreamerPlaybackBackend::new(processing, picture)
         .map(|backend| Box::new(backend) as Box<dyn PlaybackBackend>)
         .map_err(|error| error.to_string())
 }

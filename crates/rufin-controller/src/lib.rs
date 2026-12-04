@@ -94,7 +94,7 @@ fn run_inner(arguments: impl Iterator<Item = std::ffi::OsString>) -> Result<(), 
             false,
             settings,
             paths,
-            playback_gstreamer::start_backend,
+            |processing| playback_gstreamer::start_backend(processing, None),
             playback_gstreamer::available_audio_outputs,
         ))?;
         // An unattached presentation has no event backlog to retain.

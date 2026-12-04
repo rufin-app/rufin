@@ -302,6 +302,8 @@ internal fun PlayerQueue(player: PlayerConnection, modifier: Modifier = Modifier
                     val metadata = remember(row) { row.track().metadata }
                     // A room's song this library has no copy of: named, and nothing to play.
                     val lacking = remember(row) { row.track().mediaUri.startsWith("rufin-room:") }
+                    // A video, or a track with a paired one.
+                    val video = remember(row) { metadata.video || row.track().access.videoUri != null }
                     val isReleased = releasedIndex == index
                     val isDragging = dragged == position && !isReleased
                     val placement = if (reduceMotion || isDragging || isReleased || reordered) Modifier
@@ -363,10 +365,13 @@ internal fun PlayerQueue(player: PlayerConnection, modifier: Modifier = Modifier
                                                 color = if (playing) MaterialTheme.colorScheme.secondary else if (current) MaterialTheme.colorScheme.primary
                                                     else MaterialTheme.colorScheme.onSurface)
                                         }
-                                        Text(if (lacking) translate("Not in your library")
-                                            else listOf(metadata.artist, metadata.album).filter(String::isNotBlank).joinToString(" · "),
-                                            maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                            if (video && !lacking) app.rufin.rufin.ui.VideoMark()
+                                            Text(if (lacking) translate("Not in your library")
+                                                else listOf(metadata.artist, metadata.album).filter(String::isNotBlank).joinToString(" · "),
+                                                maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        }
                                     }
                                     if (room != null) QueueRoomMarks(room, position)
                                     if (metadata.durationMillis > 0) Text(clockText(metadata.durationMillis.toULong()),

@@ -3382,6 +3382,84 @@
     {
         "type": "archive",
         "archive-type": "tar-gzip",
+        "url": "https://static.crates.io/crates/gdk4-wayland/gdk4-wayland-0.11.5.crate",
+        "sha256": "99cc5266dc4e8745a4c4683b26a0c54977a452809d572c940e39c6844663c0ec",
+        "dest": "cargo/vendor/gdk4-wayland-0.11.5"
+    },
+    {
+        "type": "inline",
+        "contents": "{\"package\": \"99cc5266dc4e8745a4c4683b26a0c54977a452809d572c940e39c6844663c0ec\", \"files\": {}}",
+        "dest": "cargo/vendor/gdk4-wayland-0.11.5",
+        "dest-filename": ".cargo-checksum.json"
+    },
+    {
+        "type": "archive",
+        "archive-type": "tar-gzip",
+        "url": "https://static.crates.io/crates/gdk4-wayland-sys/gdk4-wayland-sys-0.11.5.crate",
+        "sha256": "bb55bc5225519d34fdf1412db3755af88d1388a1c2a053d92e6751db13d96e68",
+        "dest": "cargo/vendor/gdk4-wayland-sys-0.11.5"
+    },
+    {
+        "type": "inline",
+        "contents": "{\"package\": \"bb55bc5225519d34fdf1412db3755af88d1388a1c2a053d92e6751db13d96e68\", \"files\": {}}",
+        "dest": "cargo/vendor/gdk4-wayland-sys-0.11.5",
+        "dest-filename": ".cargo-checksum.json"
+    },
+    {
+        "type": "archive",
+        "archive-type": "tar-gzip",
+        "url": "https://static.crates.io/crates/gdk4-win32/gdk4-win32-0.11.5.crate",
+        "sha256": "dc22bb56e61bb3c8a18d3fb565f58a497caf01fdc05e7f0cf7993f85dedb8c9b",
+        "dest": "cargo/vendor/gdk4-win32-0.11.5"
+    },
+    {
+        "type": "inline",
+        "contents": "{\"package\": \"dc22bb56e61bb3c8a18d3fb565f58a497caf01fdc05e7f0cf7993f85dedb8c9b\", \"files\": {}}",
+        "dest": "cargo/vendor/gdk4-win32-0.11.5",
+        "dest-filename": ".cargo-checksum.json"
+    },
+    {
+        "type": "archive",
+        "archive-type": "tar-gzip",
+        "url": "https://static.crates.io/crates/gdk4-win32-sys/gdk4-win32-sys-0.11.5.crate",
+        "sha256": "fd81f5145c5203b3852c4b02af462322b19311772f7d84f68084b18df055789c",
+        "dest": "cargo/vendor/gdk4-win32-sys-0.11.5"
+    },
+    {
+        "type": "inline",
+        "contents": "{\"package\": \"fd81f5145c5203b3852c4b02af462322b19311772f7d84f68084b18df055789c\", \"files\": {}}",
+        "dest": "cargo/vendor/gdk4-win32-sys-0.11.5",
+        "dest-filename": ".cargo-checksum.json"
+    },
+    {
+        "type": "archive",
+        "archive-type": "tar-gzip",
+        "url": "https://static.crates.io/crates/gdk4-x11/gdk4-x11-0.11.5.crate",
+        "sha256": "519725adee2c62e6ae4cc39e2ec9137b04f0c894f1c673ce17ab8753850534a3",
+        "dest": "cargo/vendor/gdk4-x11-0.11.5"
+    },
+    {
+        "type": "inline",
+        "contents": "{\"package\": \"519725adee2c62e6ae4cc39e2ec9137b04f0c894f1c673ce17ab8753850534a3\", \"files\": {}}",
+        "dest": "cargo/vendor/gdk4-x11-0.11.5",
+        "dest-filename": ".cargo-checksum.json"
+    },
+    {
+        "type": "archive",
+        "archive-type": "tar-gzip",
+        "url": "https://static.crates.io/crates/gdk4-x11-sys/gdk4-x11-sys-0.11.5.crate",
+        "sha256": "cbf4849da10d077290e2bb8805278a0afd980af7928fbbb5a915821eb4b2b099",
+        "dest": "cargo/vendor/gdk4-x11-sys-0.11.5"
+    },
+    {
+        "type": "inline",
+        "contents": "{\"package\": \"cbf4849da10d077290e2bb8805278a0afd980af7928fbbb5a915821eb4b2b099\", \"files\": {}}",
+        "dest": "cargo/vendor/gdk4-x11-sys-0.11.5",
+        "dest-filename": ".cargo-checksum.json"
+    },
+    {
+        "type": "archive",
+        "archive-type": "tar-gzip",
         "url": "https://static.crates.io/crates/generator/generator-0.8.10.crate",
         "sha256": "54ade96dc9003043bce7c035c85a9df5a858bfb2039c5a2e6fdf00f324f6c551",
         "dest": "cargo/vendor/generator-0.8.10"
@@ -3746,6 +3824,32 @@
     {
         "type": "archive",
         "archive-type": "tar-gzip",
+        "url": "https://static.crates.io/crates/gst-plugin-gtk4/gst-plugin-gtk4-0.15.2.crate",
+        "sha256": "9d22a27972c25e706b428e78356458446314c70eb31aef07d4a32b843a6dea94",
+        "dest": "cargo/vendor/gst-plugin-gtk4-0.15.2"
+    },
+    {
+        "type": "inline",
+        "contents": "{\"package\": \"9d22a27972c25e706b428e78356458446314c70eb31aef07d4a32b843a6dea94\", \"files\": {}}",
+        "dest": "cargo/vendor/gst-plugin-gtk4-0.15.2",
+        "dest-filename": ".cargo-checksum.json"
+    },
+    {
+        "type": "archive",
+        "archive-type": "tar-gzip",
+        "url": "https://static.crates.io/crates/gst-plugin-version-helper/gst-plugin-version-helper-0.8.4.crate",
+        "sha256": "94668bc2592732b8c2b653668ae41211d45988fb61264888b9c2d545d4bd826d",
+        "dest": "cargo/vendor/gst-plugin-version-helper-0.8.4"
+    },
+    {
+        "type": "inline",
+        "contents": "{\"package\": \"94668bc2592732b8c2b653668ae41211d45988fb61264888b9c2d545d4bd826d\", \"files\": {}}",
+        "dest": "cargo/vendor/gst-plugin-version-helper-0.8.4",
+        "dest-filename": ".cargo-checksum.json"
+    },
+    {
+        "type": "archive",
+        "archive-type": "tar-gzip",
         "url": "https://static.crates.io/crates/gstreamer/gstreamer-0.25.4.crate",
         "sha256": "f4237e2066a25ecb7e54be6c066409e30615920265b9799b8d560ef8ac9857c6",
         "dest": "cargo/vendor/gstreamer-0.25.4"
@@ -3754,6 +3858,32 @@
         "type": "inline",
         "contents": "{\"package\": \"f4237e2066a25ecb7e54be6c066409e30615920265b9799b8d560ef8ac9857c6\", \"files\": {}}",
         "dest": "cargo/vendor/gstreamer-0.25.4",
+        "dest-filename": ".cargo-checksum.json"
+    },
+    {
+        "type": "archive",
+        "archive-type": "tar-gzip",
+        "url": "https://static.crates.io/crates/gstreamer-allocators/gstreamer-allocators-0.25.4.crate",
+        "sha256": "58945dc4d271f16e99fdea35cdbb1161c6cbfa0db9b8511d4e4ccf34bd4e8ef9",
+        "dest": "cargo/vendor/gstreamer-allocators-0.25.4"
+    },
+    {
+        "type": "inline",
+        "contents": "{\"package\": \"58945dc4d271f16e99fdea35cdbb1161c6cbfa0db9b8511d4e4ccf34bd4e8ef9\", \"files\": {}}",
+        "dest": "cargo/vendor/gstreamer-allocators-0.25.4",
+        "dest-filename": ".cargo-checksum.json"
+    },
+    {
+        "type": "archive",
+        "archive-type": "tar-gzip",
+        "url": "https://static.crates.io/crates/gstreamer-allocators-sys/gstreamer-allocators-sys-0.25.4.crate",
+        "sha256": "1c56f6a624f91b9cffbfcab33ce87743836ab36a1d14c1bb743c4fc3849bbe7c",
+        "dest": "cargo/vendor/gstreamer-allocators-sys-0.25.4"
+    },
+    {
+        "type": "inline",
+        "contents": "{\"package\": \"1c56f6a624f91b9cffbfcab33ce87743836ab36a1d14c1bb743c4fc3849bbe7c\", \"files\": {}}",
+        "dest": "cargo/vendor/gstreamer-allocators-sys-0.25.4",
         "dest-filename": ".cargo-checksum.json"
     },
     {
@@ -3858,6 +3988,84 @@
         "type": "inline",
         "contents": "{\"package\": \"6d00dcc3d8d6055c10b691cf44790be166dc6a00f2b6f1dab677d75748b7ed25\", \"files\": {}}",
         "dest": "cargo/vendor/gstreamer-controller-sys-0.25.4",
+        "dest-filename": ".cargo-checksum.json"
+    },
+    {
+        "type": "archive",
+        "archive-type": "tar-gzip",
+        "url": "https://static.crates.io/crates/gstreamer-gl/gstreamer-gl-0.25.4.crate",
+        "sha256": "653f035dde811c0c63d0f6b180f30213614d870732848f93c53203a2f3baffb8",
+        "dest": "cargo/vendor/gstreamer-gl-0.25.4"
+    },
+    {
+        "type": "inline",
+        "contents": "{\"package\": \"653f035dde811c0c63d0f6b180f30213614d870732848f93c53203a2f3baffb8\", \"files\": {}}",
+        "dest": "cargo/vendor/gstreamer-gl-0.25.4",
+        "dest-filename": ".cargo-checksum.json"
+    },
+    {
+        "type": "archive",
+        "archive-type": "tar-gzip",
+        "url": "https://static.crates.io/crates/gstreamer-gl-egl/gstreamer-gl-egl-0.25.0.crate",
+        "sha256": "ff3c29e6d4b92ef22b0bacc2cff02902d40516942fead63c656d7fccc75221e8",
+        "dest": "cargo/vendor/gstreamer-gl-egl-0.25.0"
+    },
+    {
+        "type": "inline",
+        "contents": "{\"package\": \"ff3c29e6d4b92ef22b0bacc2cff02902d40516942fead63c656d7fccc75221e8\", \"files\": {}}",
+        "dest": "cargo/vendor/gstreamer-gl-egl-0.25.0",
+        "dest-filename": ".cargo-checksum.json"
+    },
+    {
+        "type": "archive",
+        "archive-type": "tar-gzip",
+        "url": "https://static.crates.io/crates/gstreamer-gl-egl-sys/gstreamer-gl-egl-sys-0.25.4.crate",
+        "sha256": "3ed05197968a7377c9ca94bf53a24915c9d763d16e7a264044627d3a74b93b7e",
+        "dest": "cargo/vendor/gstreamer-gl-egl-sys-0.25.4"
+    },
+    {
+        "type": "inline",
+        "contents": "{\"package\": \"3ed05197968a7377c9ca94bf53a24915c9d763d16e7a264044627d3a74b93b7e\", \"files\": {}}",
+        "dest": "cargo/vendor/gstreamer-gl-egl-sys-0.25.4",
+        "dest-filename": ".cargo-checksum.json"
+    },
+    {
+        "type": "archive",
+        "archive-type": "tar-gzip",
+        "url": "https://static.crates.io/crates/gstreamer-gl-sys/gstreamer-gl-sys-0.25.4.crate",
+        "sha256": "f533eaf84f0155f105cadddc61e4191e933bd9cf784dcb121dc503ecefc0bc9e",
+        "dest": "cargo/vendor/gstreamer-gl-sys-0.25.4"
+    },
+    {
+        "type": "inline",
+        "contents": "{\"package\": \"f533eaf84f0155f105cadddc61e4191e933bd9cf784dcb121dc503ecefc0bc9e\", \"files\": {}}",
+        "dest": "cargo/vendor/gstreamer-gl-sys-0.25.4",
+        "dest-filename": ".cargo-checksum.json"
+    },
+    {
+        "type": "archive",
+        "archive-type": "tar-gzip",
+        "url": "https://static.crates.io/crates/gstreamer-gl-wayland/gstreamer-gl-wayland-0.25.0.crate",
+        "sha256": "9a83ca3d2030846f01be738b8b867ecb4b95269497bcfa459b8fc1ce897ad9f4",
+        "dest": "cargo/vendor/gstreamer-gl-wayland-0.25.0"
+    },
+    {
+        "type": "inline",
+        "contents": "{\"package\": \"9a83ca3d2030846f01be738b8b867ecb4b95269497bcfa459b8fc1ce897ad9f4\", \"files\": {}}",
+        "dest": "cargo/vendor/gstreamer-gl-wayland-0.25.0",
+        "dest-filename": ".cargo-checksum.json"
+    },
+    {
+        "type": "archive",
+        "archive-type": "tar-gzip",
+        "url": "https://static.crates.io/crates/gstreamer-gl-wayland-sys/gstreamer-gl-wayland-sys-0.25.4.crate",
+        "sha256": "b9a3cdb454672cc1d50483bec972142bf450c42c1586f199115c0e75b8b35694",
+        "dest": "cargo/vendor/gstreamer-gl-wayland-sys-0.25.4"
+    },
+    {
+        "type": "inline",
+        "contents": "{\"package\": \"b9a3cdb454672cc1d50483bec972142bf450c42c1586f199115c0e75b8b35694\", \"files\": {}}",
+        "dest": "cargo/vendor/gstreamer-gl-wayland-sys-0.25.4",
         "dest-filename": ".cargo-checksum.json"
     },
     {

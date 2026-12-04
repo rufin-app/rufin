@@ -97,6 +97,8 @@ impl Part {
                     "details.cue_path".into(),
                     "details.cue_start_millis".into(),
                     "details.cue_end_millis".into(),
+                    "details.video_uri".into(),
+                    "(SELECT video.duration_millis FROM tracks video WHERE video.media_uri=details.video_uri)".into(),
                 ],
                 "JOIN tracks track ON track.track_key=requested.value LEFT JOIN track_details details ON details.track_key=track.track_key LEFT JOIN albums album ON album.album_key=track.album_key".into(),
             ),
@@ -447,6 +449,8 @@ pub(crate) async fn run(
                             cue_path: text(&rows, 3),
                             cue_start_millis: rows.optional_int(4),
                             cue_end_millis: rows.optional_int(5),
+                            video_uri: text(&rows, 6),
+                            video_duration_millis: rows.optional_int(7),
                             ..TrackAccess::default()
                         },
                     ),

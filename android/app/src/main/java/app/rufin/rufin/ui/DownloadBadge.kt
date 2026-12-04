@@ -13,6 +13,15 @@ import androidx.compose.ui.unit.dp
 import app.rufin.rufin.core.translate
 
 internal val LocalShowDownloadedBadges = staticCompositionLocalOf { true }
+/** The Show video setting: rows mark their videos while it is on. */
+internal val LocalShowVideo = staticCompositionLocalOf { true }
+
+/** The mark of a track with a video. */
+@Composable
+internal fun VideoMark(modifier: Modifier = Modifier) {
+    if (LocalShowVideo.current) RufinIcon("rufin-video-x-generic-symbolic", translate("Video"), modifier.size(16.dp),
+        MaterialTheme.colorScheme.onSurfaceVariant)
+}
 
 /** The downloaded badge of a row, as `item` shows its downloads. */
 @Composable
@@ -23,11 +32,12 @@ internal fun DownloadBadge(item: BrowseItem, modifier: Modifier = Modifier) {
         modifier.size(16.dp), MaterialTheme.colorScheme.primary)
 }
 
-/** A row's line under its title, led by the row's downloaded badge. */
+/** A row's line under its title, led by the row's downloaded badge and the mark of its video. */
 @Composable
 internal fun DownloadedLine(item: BrowseItem, modifier: Modifier = Modifier, line: @Composable RowScope.() -> Unit) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         DownloadBadge(item)
+        if (item.row.video) VideoMark()
         line()
     }
 }

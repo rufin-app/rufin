@@ -803,6 +803,21 @@ fn store_image(
                 request.fetch_size,
                 encoded.as_deref().unwrap_or(&bytes),
             )?;
+            // A video's frame is kept as it was read, for the other sizes it shows at:
+            // reading it again decodes the video.
+            if fetched
+                && matches!(
+                    candidate.image,
+                    library::ArtworkImage::Local {
+                        picture_index: Some(library::VIDEO_FRAME),
+                        ..
+                    }
+                )
+            {
+                shared
+                    .cache
+                    .write_ready(candidate, ImageSize::Original, &bytes)?;
+            }
             (path, image)
         }
         ImageSize::Original => {

@@ -17,6 +17,8 @@ pub(super) struct Playlist {
 
 pub(super) const ALBUM_FIELDS: &str = "SortName,Genres,DateCreated,PremiereDate,ProductionYear,RunTimeTicks,AlbumArtists,ArtistItems,ProviderIds,UserData,ImageTags,ImageBlurHashes,BackdropImageTags,ParentBackdropItemId,ParentBackdropImageTags,ChildCount";
 pub(super) const TRACK_FIELDS: &str = "SortName,Path,Overview,Container,MediaStreams,Genres,DateCreated,PremiereDate,ProductionYear,RunTimeTicks,AlbumId,AlbumPrimaryImageTag,AlbumArtists,ArtistItems,ProviderIds,UserData,ImageTags,ImageBlurHashes,BackdropImageTags,ParentBackdropItemId,ParentBackdropImageTags,NormalizationGain,AlbumNormalizationGain";
+/// The items that are tracks: songs, and music videos, which play with their picture.
+pub(super) const TRACK_TYPES: &str = "Audio,MusicVideo";
 pub(super) const PLAYLIST_FIELDS: &str = "ImageTags,ImageBlurHashes";
 pub(super) const MIXED_ITEM_FIELDS: &str = "SortName,Path,Overview,Container,MediaStreams,Genres,DateCreated,PremiereDate,ProductionYear,RunTimeTicks,ParentId,AlbumId,AlbumPrimaryImageTag,AlbumArtists,ArtistItems,ProviderIds,UserData,ImageTags,ImageBlurHashes,BackdropImageTags,ParentBackdropItemId,ParentBackdropImageTags,ChildCount,AlbumCount,SongCount,NormalizationGain,AlbumNormalizationGain";
 
@@ -82,9 +84,22 @@ pub(super) fn track_from_item(
         .or_else(|| alternate_primary_image_ref(server, item))
         .or_else(|| backdrop_image_ref(server, item));
     let artists = artist_credits_from_pairs(server, &item["ArtistItems"]);
+    // A music video is a track of its artists, in no album. One without sound is no track,
+    // and one whose only picture is its cover plays as a song.
+    let streams = items(&item["MediaStreams"]);
+    let has = |kind| {
+        streams
+            .iter()
+            .any(|stream| stream["Type"].as_str() == Some(kind))
+    };
+    let music_video = item["Type"].as_str() == Some("MusicVideo");
+    if music_video && !has("Audio") {
+        return Ok(None);
+    }
+    let video = music_video && has("Video");
     let album_object_id = id(&item["AlbumId"])
         .as_deref()
-        .filter(|id| !id.trim().is_empty())
+        .filter(|id| !music_video && !id.trim().is_empty())
         .map(|id| server.object_id("album", id));
     let source_path = field::<String>(item, "Path");
     let source_format = source_format_from_item(
@@ -126,6 +141,7 @@ pub(super) fn track_from_item(
             musicbrainz_recording_id: source_id(&item["ProviderIds"], "MusicBrainzRecording"),
             musicbrainz_release_track_id: source_id(&item["ProviderIds"], "MusicBrainzTrack"),
             source_format: source_format,
+            video,
             comment: field::<String>(item, "Overview").filter(|value| !value.trim().is_empty()),
             source_loudness: field::<f64>(item, "NormalizationGain")
                 .filter(|value| value.is_finite())
@@ -254,9 +270,9 @@ fn source_format_from_item(container: Option<&str>, path: Option<&str>) -> Optio
 }
 
 pub(super) fn is_audio_item(item: &Value) -> bool {
-    item["Type"]
-        .as_str()
-        .is_some_and(|kind| kind.eq_ignore_ascii_case("Audio"))
+    item["Type"].as_str().is_some_and(|kind| {
+        kind.eq_ignore_ascii_case("Audio") || kind.eq_ignore_ascii_case("MusicVideo")
+    })
 }
 
 pub(super) fn artist_from_item(

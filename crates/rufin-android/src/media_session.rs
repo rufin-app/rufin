@@ -11,6 +11,8 @@ pub struct AndroidPlaybackUpdate {
     pub notices: Vec<playback::PlaybackNotice>,
     pub favorite: bool,
     pub source_labels: Vec<String>,
+    /// The player's Video toggle: absent while it does not show, else whether it is on.
+    pub video_toggle: Option<bool>,
 }
 
 #[derive(uniffi::Object)]
@@ -75,7 +77,10 @@ impl AndroidPlaybackSubscription {
             transport.current.as_ref(),
             output_name,
         );
+        let video_toggle =
+            rufin_core::playback::video_toggle(&self.settings.load(), transport.current.as_ref());
         Ok(AndroidPlaybackUpdate {
+            video_toggle,
             transport,
             controls,
             queue,

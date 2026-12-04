@@ -1471,6 +1471,7 @@ impl PlaybackOwner {
                 | Command::SetAutoDj { .. }
                 | Command::SetSleepTimer(_)
                 | Command::SetVisualizerEnabled(_)
+                | Command::SetPictureEnabled(_)
         ) {
             return Some(command);
         }

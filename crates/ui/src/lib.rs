@@ -12,7 +12,9 @@ mod preferences;
 mod ratings;
 mod shell;
 mod ui_resource;
+mod video;
 pub(crate) use ui_resource::{composite_box, objects};
+pub use video::show_picture;
 mod widgets;
 
 pub use shell::{

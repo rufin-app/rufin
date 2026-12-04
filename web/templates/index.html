@@ -273,6 +273,10 @@
               <span class="pref-label"><span>{{ localization::tr("Downloaded") }}</span></span>
               <input id="filter-downloaded" type="checkbox" role="switch" />
             </label>
+            <label class="pref-row" data-filter="Videos">
+              <span class="pref-label"><span>{{ localization::tr("Videos") }}</span></span>
+              <input id="filter-videos" type="checkbox" role="switch" />
+            </label>
           </div>
           <div class="pref-group" id="filter-values">
             <div class="pref-row" data-filter="Genre">
@@ -394,7 +398,7 @@
               <input type="hidden" name="return" value="{{ page.here }}" />
               <input type="hidden" name="position" value="{{ row.position }}" />
               <button class="queue-select" formaction="/api/queue/activate"><strong>{{ row.title }}</strong></button>
-              <span class="metadata-link queue-artist">{{ row.artist }}</span>
+              {% if row.video %}{% call m::video_mark() %}{% endcall %}{% endif %}<span class="metadata-link queue-artist">{{ row.artist }}</span>
             </form>
           </li>
           {% endfor %}
@@ -479,6 +483,7 @@
             <button type="button" class="icon-button" data-view="queue" aria-pressed="false" title="{{ localization::tr("Queue") }}" aria-label="{{ localization::tr("Queue") }}">{% call m::icon("rufin-queue-symbolic") %}{% endcall %}</button>
             <button type="button" class="icon-button" data-view="related" aria-pressed="false" title="{{ localization::tr("Related") }}" aria-label="{{ localization::tr("Related") }}">{% call m::icon("rufin-compass-symbolic") %}{% endcall %}</button>
             <button type="button" class="icon-button" data-view="equalizer" aria-pressed="false" title="{{ localization::tr("Equalizer") }}" aria-label="{{ localization::tr("Equalizer") }}">{% call m::icon("rufin-sliders-vertical-symbolic") %}{% endcall %}</button>
+            <button type="button" class="icon-button" id="fullscreen-video" aria-pressed="false" aria-label="{{ localization::tr("Video") }}" title="{{ localization::tr("Video") }}" hidden>{% call m::icon("rufin-video-x-generic-symbolic") %}{% endcall %}</button>
           </div>
           <button type="button" class="cover mini" id="mini-cover" title="{{ localization::tr("Open fullscreen player") }}" aria-label="{{ localization::tr("Open fullscreen player") }}">
             {% if page.preview.is_empty() %}{% call m::icon("rufin-symbolic") %}{% endcall %}{% else %}<img src="{{ page.preview }}" alt="" />{% endif %}
@@ -492,6 +497,7 @@
             </div>
             <button class="metadata-link" id="player-artist">{{ page.artist }}</button>
             <div class="player-album-row">
+              <button type="button" class="icon-button" id="player-video" aria-pressed="false" aria-label="{{ localization::tr("Video") }}" title="{{ localization::tr("Video") }}" hidden>{% call m::icon("rufin-video-x-generic-symbolic") %}{% endcall %}</button>
               <button class="metadata-link" id="player-album">{{ page.album }}</button>
               <span class="live-mark" id="player-live"><span class="live-dot"></span>{{ localization::tr("LIVE") }}</span>
             </div>
@@ -955,6 +961,12 @@
           <div class="pref-row"><span class="pref-label"><span>{{ localization::tr("Reset lyrics display") }}</span><small>{{ localization::tr("Restore readings, karaoke, fonts and layout; storage stays") }}</small></span><button type="button" data-reset-section="lyrics_display" hidden>{{ localization::tr("Reset") }}</button></div>
         </div>
       </div>
+    </dialog>
+    <dialog id="video-pair-dialog" aria-labelledby="video-pair-title">
+      <header><h2 id="video-pair-title"></h2><button type="button" class="icon-button" data-close="video-pair-dialog" aria-label="{{ localization::tr("Close") }}">{% call m::icon("rufin-window-close-symbolic") %}{% endcall %}</button></header>
+      <input id="video-pair-search" type="search" placeholder="{{ localization::tr("Search") }}" aria-label="{{ localization::tr("Search") }}" />
+      <ul id="video-pair-list" class="video-pair-list"></ul>
+      <p id="video-pair-empty" class="pref-note" hidden></p>
     </dialog>
     <dialog id="name-dialog" aria-labelledby="name-title">
       <form id="name-form">

@@ -120,6 +120,23 @@ macro_rules! playback_preference_fields {
                 visualizer_ignore_volume: bool = true => set_visualizer_ignore_volume;
                 #[serde(default = "default_visualizer_fft_size")]
                 visualizer_fft_size: u32 = default_visualizer_fft_size() => set_visualizer_fft_size;
+                /// Videos are offered: their marks, the Video toggle and pairing.
+                #[serde(default = "default_true")]
+                show_video: bool = true => set_show_video;
+                /// The Video toggle: every track with a video plays it, a video with its
+                /// picture and a track with a paired video as that video.
+                #[serde(default = "default_true")]
+                video_mode: bool = true => set_video_mode;
+                /// The picture plays in the right sidebar, where the visualizer is.
+                #[serde(default)]
+                video_in_sidebar: bool = false => set_video_in_sidebar;
+                /// A track's synced lyrics show as the line on its picture.
+                #[serde(default = "default_true")]
+                lyrics_on_video: bool = true => set_lyrics_on_video;
+                /// A video plays its subtitle track in this language, as the file names
+                /// languages; with none it plays no subtitle track by itself.
+                #[serde(default)]
+                subtitle_language: String = String::new() => set_subtitle_language;
             }
             migrated {
                 loudness_normalization: LoudnessNormalization = LoudnessNormalization::ReplayGain => set_loudness_normalization;

@@ -300,6 +300,21 @@ impl super::Observation<'_> {
                 write.changed(Scope::Collections { source });
             }
         }
+        // A track and the video named after it pair in the folders this batch read or lost.
+        let folders = batch
+            .files
+            .iter()
+            .chain(&batch.removed)
+            .filter(|file| file.kind == LocalFileKind::Media)
+            .map(|file| {
+                let directory = file
+                    .relative_path
+                    .rsplit_once('/')
+                    .map_or("", |(directory, _)| directory);
+                (file.root.clone(), directory.to_owned())
+            })
+            .collect();
+        super::video_pairs::pair_folders(&mut write, source, &folders, &mut touched).await?;
         super::merge::resolve(&mut write, &mut touched).await?;
         self.commit(write).await?;
         Ok(released)
@@ -361,7 +376,7 @@ impl Catalog {
 }
 
 /// Admits or withdraws file tracks.
-async fn write_track_membership(
+pub(super) async fn write_track_membership(
     write: &mut Write<'_>,
     tracks: &[i64],
     indexed: bool,
@@ -577,6 +592,12 @@ pub(super) async fn merge_local_file_uris_on(
             state.rating = state.rating.or(previous_track.state.rating);
             state.play_count = state.play_count.or(previous_track.state.play_count);
             state.last_played = state.last_played.or(previous_track.state.last_played);
+            if canonical.video_uri.is_none() && canonical.video_origin.is_none() {
+                canonical.video_uri.clone_from(&previous_track.video_uri);
+                canonical
+                    .video_origin
+                    .clone_from(&previous_track.video_origin);
+            }
             // Credits, tags and folders move when both rows describe the same metadata.
             if copies_edges {
                 for (target, edges) in [
@@ -645,6 +666,29 @@ pub(super) async fn merge_local_file_uris_on(
             merged = true;
         }
         move_user_state(write, previous, &[current]).await?;
+        // The video someone chose for the track follows it, and a track follows its video.
+        sqlx::query("UPDATE OR REPLACE video_pairs SET media_uri=?2 WHERE media_uri=?1")
+            .bind(previous)
+            .bind(current)
+            .execute(write.connection().await?)
+            .await?;
+        sqlx::query("UPDATE video_pairs SET video_uri=?2 WHERE video_uri=?1")
+            .bind(previous)
+            .bind(current)
+            .execute(write.connection().await?)
+            .await?;
+        let paired: Vec<i64> =
+            sqlx::query_scalar("SELECT track_key FROM track_details WHERE video_uri=?1")
+                .bind(previous)
+                .fetch_all(write.connection().await?)
+                .await?;
+        write.read_keys::<Track>(&paired).await?;
+        for key in paired {
+            if let Some(mut track) = write.get::<Track>(key).await? {
+                track.video_uri = Some(current.clone());
+                write.put(track);
+            }
+        }
         sqlx::query("UPDATE listens SET media_uri=?2 WHERE media_uri=?1")
             .bind(previous)
             .bind(current)

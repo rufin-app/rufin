@@ -36,7 +36,7 @@ import app.rufin.rufin.ui.ChoiceChip
 import app.rufin.rufin.ui.RufinIcon
 
 /** A page with no filter on. */
-internal val noFilters = ListFilters(false, false, emptyList(), null, null, null, null, null)
+internal val noFilters = ListFilters(false, false, false, emptyList(), null, null, null, null, null)
 
 /** The Filter tab of a page's sheet: a switch or a value for each filter the page offers. */
 @Composable
@@ -47,9 +47,10 @@ internal fun FilterTab(browse: BrowseConnection, page: BrowsePage, options: Brow
     if (set != noFilters) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
         TextButton({ options.filters = noFilters }) { Text(translate("Reset")) }
     }
-    if (support.favorites || support.downloaded) SettingsGroup {
+    if (support.favorites || support.downloaded || support.videos) SettingsGroup {
         if (support.favorites) SettingsSwitch(translate("Favorites"), set.favorites) { options.filters = set.copy(favorites = it) }
         if (support.downloaded) SettingsSwitch(translate("Downloaded"), set.downloaded) { options.filters = set.copy(downloaded = it) }
+        if (support.videos) SettingsSwitch(translate("Videos"), set.videos) { options.filters = set.copy(videos = it) }
     }
     val values = listOf(
         Triple(ListFilter.GENRE, "Genre", support.genres), Triple(ListFilter.YEAR, "Year", support.years),
@@ -254,7 +255,7 @@ internal fun FilterChipRow(browse: BrowseConnection, page: BrowsePage, options: 
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         chips.forEach { chip ->
             val rating = page.filters?.set?.rating
-            val toggle = chip.kind == ListFilter.FAVORITES || chip.kind == ListFilter.DOWNLOADED
+            val toggle = chip.kind == ListFilter.FAVORITES || chip.kind == ListFilter.DOWNLOADED || chip.kind == ListFilter.VIDEOS
             ChoiceChip(true, { if (!toggle) picking = chip.kind }, label = {
                 if (chip.kind == ListFilter.RATING && rating != null) FilterRating(rating, chip.label, LocalTextStyle.current)
                 else Text(chip.label, maxLines = 1)

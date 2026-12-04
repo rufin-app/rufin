@@ -92,6 +92,12 @@ function showPlayback(value) {
   if (!$("fullscreen-player").hidden && $("fullscreen-player").dataset.view === "related")
     void import("./related.js").then(({ showRelated }) => showRelated());
   $("player-menu").disabled = !track;
+  // The Video toggle, beside More in the bar and among Now Playing's toggles.
+  const video = value?.current?.video;
+  for (const toggle of [$("player-video"), $("fullscreen-video")]) {
+    toggle.hidden = video == null;
+    toggle.setAttribute("aria-pressed", String(video === true));
+  }
   for (const [id, text] of [
     ["player-title", track?.title || tr("Nothing playing")],
     ["player-artist", track?.artist || ""],
@@ -705,7 +711,13 @@ function init() {
   });
   $("close-fullscreen").addEventListener("click", closeFullscreen);
   $("fullscreen-pane").addEventListener("click", switchPane);
-  for (const toggle of $("fullscreen-views").children) toggle.addEventListener("click", () => toggleView(toggle.dataset.view));
+  for (const toggle of $("fullscreen-views").querySelectorAll("[data-view]")) toggle.addEventListener("click", () => toggleView(toggle.dataset.view));
+  // Video: every track with a video plays it, until it is turned off again.
+  for (const toggle of [$("player-video"), $("fullscreen-video")]) toggle.addEventListener("click", () => run(async () => {
+    const video = state.playback?.current?.video;
+    if (video == null) return;
+    await api("/preferences", "POST", { operation: "set", path: "/playback/video_mode", value: !video });
+  }));
   addEventListener("keydown", (event) => {
     if (event.key === "Escape" && !event.defaultPrevented && !document.querySelector("dialog[open], :popover-open"))
       closeFullscreen();

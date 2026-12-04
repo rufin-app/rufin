@@ -12,6 +12,7 @@ use localization::{msgid, tr, tr_with, trn_with};
 pub struct ListFilters {
     pub favorites: bool,
     pub downloaded: bool,
+    pub videos: bool,
     /// Genre names: a row in any of them stays.
     pub genres: Vec<String>,
     pub year_from: Option<i16>,
@@ -28,6 +29,7 @@ pub struct ListFilters {
 pub struct FilterSupport {
     pub favorites: bool,
     pub downloaded: bool,
+    pub videos: bool,
     pub genres: bool,
     pub years: bool,
     pub rating: bool,
@@ -48,6 +50,7 @@ impl ListFilters {
         Self {
             favorites: self.favorites && support.favorites,
             downloaded: self.downloaded && support.downloaded,
+            videos: self.videos && support.videos,
             genres: if support.genres {
                 self.genres.clone()
             } else {
@@ -77,6 +80,7 @@ impl ListFilters {
                         | Route::AlbumArtistFavoriteTracks(_)
                 ),
             downloaded: offered.downloaded,
+            videos: offered.videos,
             genres: offered
                 .genres
                 .iter()
@@ -100,6 +104,7 @@ pub fn filter_support(route: &Route, category: CollectionCategory) -> FilterSupp
     let tracks = FilterSupport {
         favorites: true,
         downloaded: true,
+        videos: true,
         genres: true,
         years: true,
         rating: true,
@@ -156,6 +161,7 @@ pub fn filter_support(route: &Route, category: CollectionCategory) -> FilterSupp
 pub enum ListFilter {
     Favorites,
     Downloaded,
+    Videos,
     Genre,
     Year,
     Rating,
@@ -175,9 +181,10 @@ pub struct FilterChip {
 }
 
 impl ListFilter {
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 8] = [
         Self::Favorites,
         Self::Downloaded,
+        Self::Videos,
         Self::Genre,
         Self::Year,
         Self::Rating,
@@ -190,6 +197,7 @@ impl ListFilter {
         match self {
             Self::Favorites => msgid("Favorites"),
             Self::Downloaded => msgid("Downloaded"),
+            Self::Videos => msgid("Videos"),
             Self::Genre => msgid("Genre"),
             Self::Year => msgid("Year"),
             Self::Rating => msgid("Rating"),
@@ -204,6 +212,7 @@ impl FilterSupport {
         match kind {
             ListFilter::Favorites => self.favorites,
             ListFilter::Downloaded => self.downloaded,
+            ListFilter::Videos => self.videos,
             ListFilter::Genre => self.genres,
             ListFilter::Year => self.years,
             ListFilter::Rating => self.rating,
@@ -356,6 +365,7 @@ impl ListFilters {
         match kind {
             ListFilter::Favorites => self.favorites,
             ListFilter::Downloaded => self.downloaded,
+            ListFilter::Videos => self.videos,
             ListFilter::Genre => !self.genres.is_empty(),
             ListFilter::Year => self.year_from.is_some() || self.year_to.is_some(),
             ListFilter::Rating => self.rating.is_some(),
@@ -370,6 +380,7 @@ impl ListFilters {
         match kind {
             ListFilter::Favorites => filters.favorites = false,
             ListFilter::Downloaded => filters.downloaded = false,
+            ListFilter::Videos => filters.videos = false,
             ListFilter::Genre => filters.genres.clear(),
             ListFilter::Year => (filters.year_from, filters.year_to) = (None, None),
             ListFilter::Rating => filters.rating = None,
@@ -382,7 +393,7 @@ impl ListFilters {
     /// What a filter shows as its value: what it keeps, or that it keeps anything.
     pub fn value(&self, kind: ListFilter) -> String {
         match kind {
-            ListFilter::Favorites | ListFilter::Downloaded => String::new(),
+            ListFilter::Favorites | ListFilter::Downloaded | ListFilter::Videos => String::new(),
             ListFilter::Genre if self.genres.is_empty() => tr("Any"),
             ListFilter::Genre => self.genres.join(", "),
             ListFilter::Year => match (self.year_from, self.year_to) {
@@ -406,7 +417,7 @@ impl ListFilters {
             .map(|kind| {
                 let title = tr(kind.title());
                 let label = match kind {
-                    ListFilter::Favorites | ListFilter::Downloaded => title,
+                    ListFilter::Favorites | ListFilter::Downloaded | ListFilter::Videos => title,
                     _ => tr_with(
                         "{filter}: {value}",
                         &[("filter", &title), ("value", &self.value(kind))],

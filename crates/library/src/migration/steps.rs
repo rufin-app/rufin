@@ -57,6 +57,9 @@ pub(crate) async fn upgrade(path: &Path) -> LibraryResult<Option<bool>> {
         if version < 69 {
             to_69(&mut *transaction).await?;
         }
+        if version < 70 {
+            to_70(&mut *transaction).await?;
+        }
         sqlx::query(sqlx::AssertSqlSafe(format!(
             "PRAGMA user_version={STORE_VERSION}"
         )))
@@ -313,6 +316,26 @@ async fn to_69(connection: &mut SqliteConnection) -> LibraryResult<()> {
     sqlx::raw_sql(
         "ALTER TABLE playlists DROP COLUMN provider_revision;
         ALTER TABLE playlists DROP COLUMN valid_until;",
+    )
+    .execute(connection)
+    .await?;
+    Ok(())
+}
+
+/// A track can be paired with a video, and servers are read whole again for their music
+/// videos and the videos of their tracks.
+async fn to_70(connection: &mut SqliteConnection) -> LibraryResult<()> {
+    sqlx::raw_sql(
+        "ALTER TABLE track_details ADD COLUMN video_uri TEXT;
+        ALTER TABLE track_details ADD COLUMN video_origin TEXT;
+        CREATE INDEX track_details_video_idx ON track_details(video_uri) WHERE video_uri IS NOT NULL;
+        CREATE TABLE video_pairs (
+            media_uri TEXT PRIMARY KEY CHECK (media_uri <> ''),
+            video_uri TEXT,
+            changed_at INTEGER NOT NULL
+        ) STRICT;
+        UPDATE sources SET synced_at=NULL, freshness=NULL
+        WHERE kind IN('jellyfin','emby','plex');",
     )
     .execute(connection)
     .await?;

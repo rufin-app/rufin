@@ -47,6 +47,8 @@ pub enum Fidelity {
 pub struct Filters {
     pub favorites: bool,
     pub downloaded: bool,
+    /// Tracks with a picture to play.
+    pub videos: bool,
     /// Lowercased genre names: a row in any of them stays.
     pub genres: Vec<String>,
     pub year_from: Option<i16>,

@@ -160,6 +160,7 @@ private fun PlayerPlaybackSettings(player: PlayerConnection) {
     SettingsGroup {
         Transition(player)
         Speed(player)
+        PictureInPictureSwitch()
     }
 }
 
@@ -204,7 +205,7 @@ private fun Speed(player: PlayerConnection) {
     PreferenceSwitch("Preserve pitch", playback.preservePitch) { change { setPreservePitch(it) } }
 }
 
-internal enum class PlaybackTab(override val title: String) : SettingsTab { Queue("Queue"), AutoDj("Auto DJ"), Audio("Audio") }
+internal enum class PlaybackTab(override val title: String) : SettingsTab { Queue("Queue"), AutoDj("Auto DJ"), Audio("Audio"), Video("Video") }
 
 @Composable
 internal fun PlaybackPreferences(player: PlayerConnection, preferences: PreferencesConnection, sources: List<SourceSummary>, output: () -> Unit) {
@@ -299,6 +300,17 @@ internal fun PlaybackPreferences(player: PlayerConnection, preferences: Preferen
                         PreferenceSwitch("Audio fade on play/pause", playback.audioFadeOnStatusChange) { change { setAudioFadeOnStatusChange(it) } }
                     }
                     SettingsGroup(translate("Speed")) { Speed(player) }
+                }
+                PlaybackTab.Video -> SettingsGroup {
+                    SettingsSwitch(translate("Show video"), playback.showVideo,
+                        summary = translate("Off plays videos as audio and hides the pairing entries")) { change { setShowVideo(it) } }
+                    SettingsSwitch(translate("Lyrics on the picture"), playback.lyricsOnVideo,
+                        summary = translate("A track's synced lyrics show as the subtitle on its video")) { change { setLyricsOnVideo(it) } }
+                    SettingsText(translate("Preferred subtitle language"), playback.subtitleLanguage,
+                        playback.subtitleLanguage.ifBlank { translate("A video plays its subtitles in this language, as its file names it: en, eng, ja") }) {
+                        value -> change { setSubtitleLanguage(value.trim()) }
+                    }
+                    PictureInPictureSwitch()
                 }
             }
         }

@@ -576,8 +576,10 @@ fn finish_playback_projection(
     if previous_player.as_ref().is_none_or(|previous| {
         previous.transport.current != next_player.transport.current
             || previous.transport.desired_playing != next_player.transport.desired_playing
+            || previous.transport.state != next_player.transport.state
     }) {
         shell.refresh_mounted_radio();
+        shell.player_ui.sync_picture();
     }
     shell
         .player_ui

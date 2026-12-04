@@ -468,7 +468,7 @@ function applyFullscreen(width, height) {
   section.dataset.view = pane.view || "";
   section.toggleAttribute("data-under", lyricsBelow);
   section.toggleAttribute("data-beside", single);
-  for (const toggle of $("fullscreen-views").children) {
+  for (const toggle of $("fullscreen-views").querySelectorAll("[data-view]")) {
     const view = toggle.dataset.view;
     const shown = view === "lyrics" && under ? lyricsBelow : pane.view === view;
     toggle.setAttribute("aria-pressed", String(shown));
@@ -572,6 +572,8 @@ function closeFullscreen() {
 
 function applyLayout() {
   const app = $("app");
+  // Rows mark their videos while Show video is on.
+  document.documentElement.classList.toggle("no-video", appLayout.show_video === false);
   const width = app.clientWidth - 2 * GAP;
   const mini = innerHeight < MINI_HEIGHT ? "short" : innerWidth < MINI_WIDTH ? "tall" : null;
   const layout = resolveLayout(width);

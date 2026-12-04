@@ -5,7 +5,7 @@ import { openLinks, removeEntries, rowMenu } from "./library.js";
 
 import { showMenu } from "./menus.js";
 
-import { $, button, el, run } from "./ui.js";
+import { $, button, el, icon, run } from "./ui.js";
 import { decorate } from "./rooms.js";
 import {
   bindDrag,
@@ -117,7 +117,14 @@ function showQueue(value) {
       null,
       "metadata-link queue-artist",
     );
-    metadata.append(open, artist);
+    if (row.track.video) {
+      const mark = icon("rufin-video-x-generic-symbolic");
+      mark.classList.add("video-mark");
+      mark.role = "img";
+      mark.ariaHidden = "false";
+      mark.ariaLabel = mark.title = tr("Video");
+      metadata.append(open, mark, artist);
+    } else metadata.append(open, artist);
     open.setAttribute("aria-pressed", String(queueSelection === row.position));
     li.classList.toggle("selected", queueSelection === row.position);
     open.addEventListener("dblclick", () =>

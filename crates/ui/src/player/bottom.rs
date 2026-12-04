@@ -143,6 +143,8 @@ pub struct PlayerControls {
     pub cover: ArtworkTile,
     pub title: gtk::Label,
     pub menu_button: gtk::Button,
+    /// Plays a paired track's video in its place, and shows or hides a video's picture.
+    pub video_button: gtk::ToggleButton,
     pub artist: gtk::Label,
     pub artist_links: RefCell<Option<DetailLinkBinding>>,
     pub album: gtk::Label,
@@ -207,6 +209,7 @@ pub struct NowPlayingControls {
     pub cover: ArtworkTile,
     pub title: gtk::Label,
     pub menu_button: gtk::Button,
+    pub video_button: gtk::ToggleButton,
     pub artist: gtk::Label,
     pub album: gtk::Label,
     album_fade: crate::widgets::edge_fade::TextFade,
@@ -532,6 +535,7 @@ pub fn build_bottom_player() -> PlayerControls {
         cover,
         title,
         menu_button,
+        video_button,
         artist,
         album,
         album_fade,
@@ -625,6 +629,7 @@ pub fn build_bottom_player() -> PlayerControls {
         cover,
         title,
         menu_button,
+        video_button,
         artist,
         artist_links: RefCell::new(None),
         album,
@@ -692,6 +697,7 @@ pub fn build_now_playing_controls(builder: &gtk::Builder, resource: &str) -> Now
         album_fade: crate::widgets::edge_fade::TextFade,
         title: gtk::Label,
         menu_button: gtk::Button,
+        video_button: gtk::ToggleButton,
         artist: gtk::Label,
         album: gtk::Label,
         live: gtk::Label,
@@ -711,10 +717,15 @@ pub fn build_now_playing_controls(builder: &gtk::Builder, resource: &str) -> Now
     now_playing.append(&cover.widget());
 
     bind_widget_accessible_label(&menu_button, "More actions");
-    menu_button.set_size_request(
-        BOTTOM_PLAYER_TITLE_MENU_BUTTON_SIZE,
-        BOTTOM_PLAYER_TITLE_MENU_BUTTON_SIZE,
-    );
+    for button in [
+        menu_button.upcast_ref::<gtk::Widget>(),
+        video_button.upcast_ref(),
+    ] {
+        button.set_size_request(
+            BOTTOM_PLAYER_TITLE_MENU_BUTTON_SIZE,
+            BOTTOM_PLAYER_TITLE_MENU_BUTTON_SIZE,
+        );
+    }
     title_row.set_height_request(BOTTOM_PLAYER_TITLE_ROW_HEIGHT);
     crate::widgets::text_slide::install(&title_slide, &title_viewport, &title);
     crate::widgets::text_slide::install(&artist_slide, &artist_viewport, &artist);
@@ -729,6 +740,7 @@ pub fn build_now_playing_controls(builder: &gtk::Builder, resource: &str) -> Now
         cover,
         title,
         menu_button,
+        video_button,
         artist,
         album,
         album_fade,
@@ -783,6 +795,7 @@ pub fn build_transport_controls(builder: &gtk::Builder, resource: &str) -> Trans
         progress: gtk::Scale,
         duration: gtk::Label,
         seek_preview: gtk::Popover,
+        seek_preview_frame: gtk::Picture,
         seek_preview_time: gtk::Label,
     });
     transport.set_width_request(BOTTOM_PLAYER_TRANSPORT_WIDTH);
@@ -915,6 +928,7 @@ pub fn build_transport_controls(builder: &gtk::Builder, resource: &str) -> Trans
             };
             let center = child
                 .compute_point(stack, &gtk::graphene::Point::new(point.x(), track_center_y))?;
+            crate::video::show_seek_frame(&seek_preview_frame, (seconds * 1_000.0) as u64);
             Some((
                 format_duration(seconds.round() as u32),
                 f64::from(center.y()),
@@ -2802,6 +2816,73 @@ mod tests {
     }
 }
 
+/// Makes `scale` a seek bar: it counts seconds, a drag shows where a release would land, and
+/// the release seeks there. A key or a click on its trough seeks at once.
+pub(super) fn connect_seek_scale(shell: &Rc<crate::player::PlayerUi>, scale: &gtk::Scale) {
+    let seek_shell = Rc::downgrade(shell);
+    scale.connect_change_value(move |scale, _, value| {
+        let Some(seek_shell) = seek_shell.upgrade() else {
+            return glib::Propagation::Stop;
+        };
+        if seek_shell.controls.updating_controls.get() {
+            return glib::Propagation::Proceed;
+        }
+        let duration_seconds = {
+            let player = seek_shell.selected_playback();
+            let Some(player) = player.as_ref() else {
+                return glib::Propagation::Stop;
+            };
+            let duration_seconds =
+                (player.transport.duration_millis / 1_000).min(u64::from(u32::MAX)) as u32;
+            if player.transport.current.is_none()
+                || !player.transport.can_seek
+                || duration_seconds == 0
+            {
+                return glib::Propagation::Stop;
+            }
+            duration_seconds
+        };
+
+        let seconds = seekbar_target_seconds(value, duration_seconds);
+        preview_player_seek(&seek_shell, seconds);
+        scale.set_value(f64::from(seconds));
+        if !seek_shell.controls.seek_pointer_active.get() {
+            commit_player_seek_preview_now(&seek_shell);
+        }
+        glib::Propagation::Stop
+    });
+    watch_seek_release(shell, scale.upcast_ref());
+}
+
+/// Seeks to the previewed place when the pointer lets go of `widget`.
+fn watch_seek_release(shell: &Rc<crate::player::PlayerUi>, widget: &gtk::Widget) {
+    // Observe release even after the scale's own gesture claims the drag.
+    let events = gtk::EventControllerLegacy::new();
+    events.set_propagation_phase(gtk::PropagationPhase::Capture);
+    let seek_shell = Rc::downgrade(shell);
+    events.connect_event(move |_, event| {
+        let Some(shell) = seek_shell.upgrade() else {
+            return glib::Propagation::Proceed;
+        };
+        match event.event_type() {
+            gtk::gdk::EventType::ButtonPress | gtk::gdk::EventType::TouchBegin => {
+                shell.controls.seek_pointer_active.set(true);
+            }
+            gtk::gdk::EventType::ButtonRelease | gtk::gdk::EventType::TouchEnd => {
+                if shell.controls.seek_pointer_active.replace(false) {
+                    commit_player_seek_preview_now(&shell);
+                }
+            }
+            gtk::gdk::EventType::TouchCancel | gtk::gdk::EventType::GrabBroken => {
+                shell.clear_player_seek_preview();
+            }
+            _ => {}
+        }
+        glib::Propagation::Proceed
+    });
+    widget.add_controller(events);
+}
+
 fn connect_transport_controls(shell: &Rc<crate::player::PlayerUi>) {
     let Some(app) = shell.shell() else {
         return;
@@ -2926,82 +3007,11 @@ fn connect_transport_controls(shell: &Rc<crate::player::PlayerUi>) {
         .player_controls
         .output_button
         .connect_clicked(move |button| present_output_popover(button, &output_shell));
-    let seek_shell = Rc::downgrade(shell);
-    shell
-        .views
-        .player_controls
-        .progress
-        .connect_change_value(move |scale, _, value| {
-            let Some(seek_shell) = seek_shell.upgrade() else {
-                return glib::Propagation::Stop;
-            };
-            if seek_shell.controls.updating_controls.get() {
-                return glib::Propagation::Proceed;
-            }
-            let duration_seconds = {
-                let player = seek_shell.selected_playback();
-                let Some(player) = player.as_ref() else {
-                    return glib::Propagation::Stop;
-                };
-                let duration_seconds =
-                    (player.transport.duration_millis / 1_000).min(u64::from(u32::MAX)) as u32;
-                if player.transport.current.is_none()
-                    || !player.transport.can_seek
-                    || duration_seconds == 0
-                {
-                    return glib::Propagation::Stop;
-                }
-                duration_seconds
-            };
-
-            let seconds = seekbar_target_seconds(value, duration_seconds);
-            preview_player_seek(&seek_shell, seconds);
-            scale.set_value(f64::from(seconds));
-            if !seek_shell.controls.seek_pointer_active.get() {
-                commit_player_seek_preview_now(&seek_shell);
-            }
-            glib::Propagation::Stop
-        });
-
-    for widget in [
-        shell
-            .views
-            .player_controls
-            .progress
-            .upcast_ref::<gtk::Widget>(),
-        shell
-            .views
-            .player_controls
-            .waveform
-            .widget()
-            .upcast_ref::<gtk::Widget>(),
-    ] {
-        // Observe release even after the scale's own gesture claims the drag.
-        let events = gtk::EventControllerLegacy::new();
-        events.set_propagation_phase(gtk::PropagationPhase::Capture);
-        let seek_shell = Rc::downgrade(shell);
-        events.connect_event(move |_, event| {
-            let Some(shell) = seek_shell.upgrade() else {
-                return glib::Propagation::Proceed;
-            };
-            match event.event_type() {
-                gtk::gdk::EventType::ButtonPress | gtk::gdk::EventType::TouchBegin => {
-                    shell.controls.seek_pointer_active.set(true);
-                }
-                gtk::gdk::EventType::ButtonRelease | gtk::gdk::EventType::TouchEnd => {
-                    if shell.controls.seek_pointer_active.replace(false) {
-                        commit_player_seek_preview_now(&shell);
-                    }
-                }
-                gtk::gdk::EventType::TouchCancel | gtk::gdk::EventType::GrabBroken => {
-                    shell.clear_player_seek_preview();
-                }
-                _ => {}
-            }
-            glib::Propagation::Proceed
-        });
-        widget.add_controller(events);
-    }
+    connect_seek_scale(shell, &shell.views.player_controls.progress);
+    watch_seek_release(
+        shell,
+        shell.views.player_controls.waveform.widget().upcast_ref(),
+    );
 
     let seek_shell = Rc::downgrade(shell);
     let commit_shell = Rc::downgrade(shell);
@@ -3095,6 +3105,23 @@ fn install_now_playing_drag_source(
 }
 pub(crate) fn connect_player_controls(shell: &Rc<Shell>) {
     connect_transport_controls(&shell.player_ui);
+    let player = Rc::downgrade(&shell.player_ui);
+    crate::video::watch_picture(move || {
+        if let Some(player) = player.upgrade() {
+            player.sync_picture();
+        }
+    });
+    super::video_fullscreen::connect_video_controls(&shell.player_ui);
+    let player = Rc::downgrade(&shell.player_ui);
+    (shell.player_ui.views.player_controls.video_button).connect_clicked(move |toggle| {
+        if let Some(player) = player.upgrade() {
+            player.set_video(toggle.is_active());
+        }
+    });
+    let playback = shell.products.playback.clone();
+    crate::video::set_seek_frames(move |millis| playback.video_previews()?.frame(millis));
+    // Playback knows a picture shows before the first track starts.
+    shell.player_ui.sync_picture();
     let controls = &shell.player_ui.views.player_controls;
     let drag_artwork = controls.cover.drag_paintable_source();
     install_now_playing_drag_source(&controls.cover.area, &drag_artwork, shell);

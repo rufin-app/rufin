@@ -1426,7 +1426,7 @@ async fn complete_kind(
 }
 
 /// Forgets a source's tracks that were hidden longer than the expiry and that no playlist
-/// entry, queue entry or download holds. Albums, artists, tags and folders the expired tracks
+/// entry, queue entry, download or pair with a track holds. Albums, artists, tags and folders the expired tracks
 /// named go with them when nothing else names them.
 async fn expire(write: &mut Write<'_>, source: SourceKey) -> LibraryResult<bool> {
     let cutoff = time::OffsetDateTime::now_utc().unix_timestamp() - EXPIRY_SECONDS;
@@ -1434,6 +1434,7 @@ async fn expire(write: &mut Write<'_>, source: SourceKey) -> LibraryResult<bool>
             AND NOT EXISTS(SELECT 1 FROM playlist_entries entry WHERE entry.track_key=track.track_key)
             AND NOT EXISTS(SELECT 1 FROM queue_entries entry WHERE entry.track_key=track.track_key)
             AND NOT EXISTS(SELECT 1 FROM downloads download WHERE download.media_uri=track.media_uri)
+            AND NOT EXISTS(SELECT 1 FROM track_details pair WHERE pair.video_uri=track.media_uri)
             ORDER BY track_key LIMIT ?3")
         .bind(source)
         .bind(cutoff)
@@ -2111,6 +2112,11 @@ impl Observation<'_> {
                     self.commit(write).await?;
                 }
             }
+            let mut write = self.write().await?;
+            let mut touched = Touched::default();
+            super::video_pairs::show_choices(&mut write, self.source, &mut touched).await?;
+            resolve(&mut write, &mut touched).await?;
+            self.commit(write).await?;
             let mut write = self.write().await?;
             if let Some(mut source) = write.get::<Source>(self.source.raw()).await? {
                 source.complete = true;

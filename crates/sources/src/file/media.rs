@@ -264,6 +264,11 @@ pub(crate) fn read_media_input(
             .filter(|(file, _)| lofty_supplies_required_audio(file));
     }
     let (tagged_file, raw) = read.unzip();
+    let video = match (&discovered, &tagged_file) {
+        (Some(metadata), _) => metadata.video,
+        (None, Some(tagged)) => tagged_video(&mut worker.discovery, tagged, file, &path, uri),
+        (None, None) => false,
+    };
     let mut track = if let Some(tagged_file) = tagged_file.as_ref() {
         let properties = tagged_file.properties();
         let facts = Facts {
@@ -320,7 +325,33 @@ pub(crate) fn read_media_input(
             .or_else(|| tagged_file.is_none().then_some(-1));
     }
     track.flac_md5 = md5;
+    track.track.metadata.video = video;
+    if video {
+        // A video's cover is a frame of it, which shows before its picture plays.
+        track.picture_index = Some(i64::from(super::artwork::VIDEO_FRAME));
+    }
     MediaRead::Accepted(Box::new(track))
+}
+
+/// Whether a file Lofty read plays a picture. Lofty reads an MP4 file's audio and tags and
+/// says nothing of its picture, so the discoverer looks at one named as a video; `.m4a`
+/// and `.m4b` files are audio.
+pub(crate) fn tagged_video(
+    discoverer: &mut super::discovery::Reader,
+    tagged: &lofty::file::TaggedFile,
+    file: &mut (impl Read + Seek),
+    path: &Path,
+    uri: &str,
+) -> bool {
+    tagged.file_type() == lofty::file::FileType::Mp4
+        && (path.extension())
+            .and_then(|extension| extension.to_str())
+            .is_some_and(|extension| {
+                ["mp4", "m4v", "mov"]
+                    .iter()
+                    .any(|video| extension.eq_ignore_ascii_case(video))
+            })
+        && (discoverer.read_input(file, uri).ok().flatten()).is_some_and(|metadata| metadata.video)
 }
 
 fn lofty_duration_seconds(tagged_file: &lofty::file::TaggedFile) -> u32 {

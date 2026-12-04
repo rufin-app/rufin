@@ -102,7 +102,7 @@ pub use activity::{
 pub use activity_import::ActivityImportReport;
 pub use artwork::{
     AlbumCover, ArtworkCacheRetention, ArtworkCandidate, ArtworkImage, RepresentativeArtworkScope,
-    authored_playlist_artwork, automatic_playlist_artwork, normalize_artwork_binding,
+    VIDEO_FRAME, authored_playlist_artwork, automatic_playlist_artwork, normalize_artwork_binding,
     station_artwork, station_picture_url, station_song_artwork, station_song_cover,
 };
 pub use backup::{BackupRestoreReport, StateGroups};

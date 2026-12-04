@@ -476,7 +476,7 @@ pub(super) fn row_json(
         Row::Track(track) | Row::AlbumTrack { track, .. } => {
             let mut value = json!({"kind":"track","uri":track.media_uri,"object_id":track.object_id,"title":track.title,"artist":track.artist,"album":track.album,
                 "duration_ms":track.duration_millis,"track_number":track.track_number,"disc_number":track.disc_number,
-                "year":track.year,"favorite":track.state.favorite,"rating":track.state.rating,"source_id":track.source_id});
+                "year":track.year,"favorite":track.state.favorite,"rating":track.state.rating,"source_id":track.source_id,"video":track.has_video});
             if let Some(entry) = &track.entry {
                 value["id"] = json!(entry.key);
                 value["position"] = json!(entry.position);

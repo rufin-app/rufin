@@ -2905,6 +2905,34 @@ impl SourceOwner {
     }
 }
 
+impl SourceOwner {
+    /// What the track at `uri` can pair with, the likeliest first: videos for a track, tracks
+    /// for a video. `query` narrows them by title and artist.
+    pub async fn pair_candidates(
+        &self,
+        uri: String,
+        query: String,
+    ) -> Result<Vec<library::TrackRow>, String> {
+        let found = (self.shared.catalog)
+            .pair_candidates(&uri, &query, 200)
+            .await
+            .map_err(string_error)?;
+        Ok(found.into_iter().map(library::TrackRow::from).collect())
+    }
+
+    /// Pairs the track at `track_uri` with the video at `video_uri`, or takes its video away.
+    pub async fn pair_video(
+        &self,
+        track_uri: String,
+        video_uri: Option<String>,
+    ) -> Result<(), String> {
+        (self.shared.catalog)
+            .pair_video(&track_uri, video_uri.as_deref())
+            .await
+            .map_err(string_error)
+    }
+}
+
 #[cfg_attr(feature = "bindings", uniffi::export)]
 impl SourceOwner {
     pub async fn set_favorite_with_result(

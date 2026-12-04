@@ -115,6 +115,11 @@ pub enum Command {
     },
     UpdateSettings(PlaybackSettings),
     SetVisualizerEnabled(bool),
+    SetPictureEnabled(bool),
+    /// The playing file plays this audio track.
+    SetAudioTrack(String),
+    /// The playing file plays this subtitle track, or none.
+    SetSubtitleTrack(Option<String>),
     StreamInputsChanged,
     ResolveCurrentAgain(String),
     SetSleepTimer(SleepTimerRequest),
@@ -206,6 +211,9 @@ struct RunContext {
     /// The run stopped to buffer after it was heard, which put it further behind.
     stalled: bool,
     bitstream: bool,
+    picture: Option<playback::PictureSize>,
+    /// The tracks and chapters of the file that plays.
+    tracks: playback::MediaTracks,
     /// A seek was sent; the position that answers it is saved.
     seeking: bool,
     /// The local copy that failed to open or decode; the run tries the next one only once.
@@ -271,6 +279,8 @@ impl RunContext {
             heard_from_millis: None,
             stalled: false,
             bitstream: false,
+            picture: None,
+            tracks: playback::MediaTracks::default(),
             seeking: false,
             failed_local: None,
             resolving_again: false,
@@ -409,6 +419,10 @@ pub(super) struct Player {
     playback_output: PlaybackOutput,
     output_volume: f64,
     output_muted: bool,
+    /// The host has somewhere to show a picture now.
+    picture_shown: bool,
+    /// The backend plays pictures: one shows and videos play.
+    picture_plays: bool,
     auto_dj_enabled: bool,
     auto_dj_refill_threshold: usize,
     auto_dj_in_flight: Option<AutoDjRequest>,
@@ -478,6 +492,8 @@ impl Player {
             playback_output,
             output_volume,
             output_muted,
+            picture_shown: false,
+            picture_plays: false,
             auto_dj_enabled,
             auto_dj_refill_threshold: auto_dj_refill_threshold.max(1),
             auto_dj_in_flight: None,
@@ -1114,6 +1130,18 @@ impl Player {
             Command::SetVisualizerEnabled(enabled) => Ok({
                 self.send_backend(BackendCommand::SetVisualizerEnabled(enabled));
             }),
+            Command::SetPictureEnabled(shown) => Ok({
+                self.picture_shown = shown;
+                self.send_picture_enabled();
+            }),
+            Command::SetAudioTrack(track) => Ok(self.choose_tracks(|choice| {
+                choice.audio = Some(track);
+            })),
+            Command::SetSubtitleTrack(track) => Ok(self.choose_tracks(|choice| {
+                choice.subtitle = track.map_or(playback::SubtitleChoice::Off, |track| {
+                    playback::SubtitleChoice::Track(track)
+                });
+            })),
             Command::StreamInputsChanged => Ok(self.stream_inputs_changed()),
             Command::ResolveCurrentAgain(media_uri) => Ok(self.resolve_current_again(&media_uri)),
             Command::SetSleepTimer(request) => Ok(self.set_sleep_timer(request, sample)),
@@ -1175,6 +1203,7 @@ impl Player {
 
     pub(super) fn stream_resolved(&mut self, run: RunId, stream: impl Into<PreparedStream>) {
         let mut stream = stream.into();
+        stream.tracks = self.chosen_tracks();
         self.stream_tasks.remove(&run);
         if self.current_run.as_mut().is_some_and(|current| {
             current.id == run
@@ -1219,6 +1248,7 @@ impl Player {
         if self.current_run.as_mut().is_some_and(|current| {
             current.id == run && std::mem::take(&mut current.resolving_again)
         }) {
+            // What plays goes on.
             return;
         }
         if self.rejoin_live(run, sample) {
@@ -1369,6 +1399,28 @@ impl Player {
                     .filter(|current| current.id == run && current.bitstream != active)
                 {
                     current.bitstream = active;
+                    self.dirty = true;
+                }
+            }
+            BackendEvent::Picture { run, size } => {
+                if let Some(current) = self
+                    .current_run
+                    .as_mut()
+                    .filter(|current| current.id == run && current.picture != size)
+                {
+                    current.picture = size;
+                    // What follows the playing media learns that it shows a picture.
+                    self.current_media_changed = true;
+                    self.dirty = true;
+                }
+            }
+            BackendEvent::Tracks { run, tracks } => {
+                if let Some(current) = self
+                    .current_run
+                    .as_mut()
+                    .filter(|current| current.id == run && current.tracks != tracks)
+                {
+                    current.tracks = tracks;
                     self.dirty = true;
                 }
             }
@@ -1776,6 +1828,8 @@ impl Player {
                 self.set_playing(false, sample);
             }
         } else {
+            // A pair made or removed while its track plays.
+            self.play_video_stream();
             self.replan_next_if_changed();
         }
         if self.current_run.is_some() {
@@ -2379,8 +2433,13 @@ impl Player {
             || settings.visualizer_ignore_volume != self.settings.visualizer_ignore_volume;
         let visualizer_fft_changed =
             settings.visualizer_fft_size != self.settings.visualizer_fft_size;
+        let plays_videos = self.plays_videos();
         self.settings = settings.clone();
         self.dirty = true;
+        if self.plays_videos() != plays_videos {
+            self.send_picture_enabled();
+            self.play_video_stream();
+        }
         if self.playback_output.is_local() {
             self.output_volume = settings.volume;
             self.output_muted = settings.muted;
@@ -2436,6 +2495,10 @@ impl Player {
             return;
         };
         stream.row = Some(current.row.clone());
+        // The tracks someone chose for this file stay chosen.
+        if let Some(playing) = &current.resolved_stream {
+            stream.tracks = playing.tracks.clone();
+        }
         if !current.desired_playing {
             current.status = TransportStatus::Paused;
             current.resolved_stream = Some(stream);
@@ -2962,7 +3025,7 @@ impl Player {
             }
             return;
         };
-        let request = StreamRequest::original((&next.track).media_uri.clone());
+        let request = StreamRequest::original(self.stream_uri(&next));
         let transition = decided_transition(
             &self.settings,
             self.sequence.selected().map(|entry| &entry.track.metadata),
@@ -3010,8 +3073,9 @@ impl Player {
         current.backend_loaded = false;
         current.failed_local = Some(failed.clone());
         let (run, row) = (current.id, current.row.clone());
-        let mut request = StreamRequest::original(row.track.media_uri.clone());
-        request.session_identifier = Some(current.play_id.clone());
+        let play_id = current.play_id.clone();
+        let mut request = StreamRequest::original(self.stream_uri(&row));
+        request.session_identifier = Some(play_id);
         request.failed_local = Some(failed);
         self.dirty = true;
         self.resolve_stream(run, row, request);
@@ -3034,8 +3098,63 @@ impl Player {
         self.resolve_stream(next_run, row, request);
     }
 
+    /// Every track with a video plays it: the Video toggle is on while videos are offered.
+    fn plays_videos(&self) -> bool {
+        self.settings.show_video && self.settings.video_mode
+    }
+
+    /// What a row's stream is asked for by: its paired video while videos play.
+    fn stream_uri(&self, row: &QueueRow) -> String {
+        (row.track.access.video_uri.clone())
+            .filter(|_| self.plays_videos())
+            .unwrap_or_else(|| row.track.media_uri.clone())
+    }
+
+    /// Plays what the current track is while videos play or do not, from where playback is:
+    /// its paired video in its place or the track itself, from the start when the other one
+    /// ends before that, and a video as its own file.
+    fn play_video_stream(&mut self) {
+        // The queue's row is the track as the library has it now: a pair made while the
+        // track plays is on it, and not on the row the run started with.
+        let Some((run, row, plays, encoded)) = (self.current_run.as_mut()).and_then(|run| {
+            let row = (self.sequence.selected())
+                .filter(|row| row.track.media_uri == run.row.track.media_uri)?;
+            run.row = row.clone();
+            // A switch under way is not started again.
+            let stream = run
+                .resolved_stream
+                .as_ref()
+                .filter(|_| !run.resolving_again)?;
+            let plays = stream.video && !row.track.metadata.video;
+            let encoded = stream.stream.transcoded() && row.track.metadata.video;
+            Some((run.id, row.clone(), plays, encoded))
+        }) else {
+            return;
+        };
+        let access = &row.track.access;
+        let video = self.plays_videos() && access.video_uri.is_some();
+        // A video a server encodes is sound alone: with its picture it is the file itself.
+        if plays == video && !(encoded && self.plays_videos()) {
+            return;
+        }
+        let length = if video {
+            access.video_duration_millis.unwrap_or_default()
+        } else {
+            row.track.metadata.duration_millis
+        };
+        if length > 0 && self.sequence.progress_millis() >= length as u64 {
+            self.sequence.set_progress_millis(0);
+        }
+        if let Some(current) = self.current_run.as_mut() {
+            current.resolving_again = true;
+        }
+        self.current_media_changed = true;
+        self.dirty = true;
+        self.resolve_current(run, &row);
+    }
+
     fn resolve_current(&mut self, run: RunId, entry: &std::sync::Arc<QueueRow>) {
-        let mut request = StreamRequest::original((&entry.track).media_uri.clone());
+        let mut request = StreamRequest::original(self.stream_uri(entry));
         request.session_identifier = Some(
             self.current_run
                 .as_ref()
@@ -3479,6 +3598,9 @@ impl Player {
                                 bitrate_kbps: stream.bitrate_kbps,
                                 transcoded: stream.transcoded(),
                                 bitstream: run.bitstream,
+                                picture: run.picture,
+                                paired_video: stream.video && !run.row.track.metadata.video,
+                                tracks: run.tracks.clone(),
                             })
                     }),
                     id: CurrentMediaId {
@@ -3572,11 +3694,79 @@ impl Player {
     /// The backend, started now when nothing used it yet.
     fn backend(&mut self) -> Result<&mut Box<dyn PlaybackBackend>, String> {
         if self.backend.is_none() {
-            let mut backend = self.owner().start_output_backend(&self.playback_output)?;
-            backend.set_event_waker(event_waker(&self.playback));
-            self.backend = Some(backend);
+            let backend = self.owner().start_output_backend(&self.playback_output)?;
+            self.install_backend(backend);
         }
         Ok(self.backend.as_mut().expect("the backend was just started"))
+    }
+
+    /// A video's picture is decoded while the host shows one and videos play. A backend
+    /// learns of it when it starts.
+    fn send_picture_enabled(&mut self) {
+        let plays = self.picture_shown && self.plays_videos();
+        if self.backend.is_none() || std::mem::replace(&mut self.picture_plays, plays) == plays {
+            return;
+        }
+        self.send_backend(BackendCommand::SetPictureEnabled(plays));
+        self.restart_video();
+    }
+
+    /// The playing file plays other tracks of its own.
+    fn choose_tracks(&mut self, choose: impl FnOnce(&mut playback::TrackChoice)) {
+        let Some(stream) =
+            (self.current_run.as_mut()).and_then(|current| current.resolved_stream.as_mut())
+        else {
+            return;
+        };
+        let before = stream.tracks.clone();
+        choose(&mut stream.tracks);
+        if stream.tracks != before {
+            self.restart_video();
+        }
+    }
+
+    /// The tracks a file plays before anyone chose: the subtitle track in the preferred
+    /// language, where the file has one.
+    fn chosen_tracks(&self) -> playback::TrackChoice {
+        let language = self.settings.subtitle_language.trim();
+        playback::TrackChoice {
+            audio: None,
+            subtitle: if language.is_empty() {
+                playback::SubtitleChoice::Off
+            } else {
+                playback::SubtitleChoice::Language(language.to_owned())
+            },
+        }
+    }
+
+    /// A video that plays starts again where it is, as it now plays: with its picture or
+    /// without it, with other tracks. A picture or a track that joins a stream that already
+    /// plays stalls the Android decoders.
+    fn restart_video(&mut self) {
+        let Some(current) = self.current_run.as_mut() else {
+            return;
+        };
+        let Some(stream) = (current.resolved_stream.clone())
+            .filter(|stream| stream.video && current.backend_loaded)
+        else {
+            return;
+        };
+        if !current.desired_playing {
+            current.backend_loaded = false;
+            return;
+        }
+        current.status = TransportStatus::Buffering;
+        let run = current.id;
+        let next = self.prepared_next(run);
+        self.send_backend(BackendCommand::ConfigureAudio(self.settings.clone().into()));
+        self.send_backend(BackendCommand::Start {
+            run,
+            current: stream,
+            next,
+            start_position_millis: self.start_position_millis(),
+            playback_rate: self.settings.playback_rate,
+        });
+        self.dirty = true;
     }
 
     pub(super) fn start_backend(&mut self) {
@@ -3828,6 +4018,13 @@ impl Player {
         mut backend: Box<dyn PlaybackBackend>,
     ) -> Option<Box<dyn PlaybackBackend>> {
         backend.set_event_waker(event_waker(&self.playback));
+        // A backend starts without a picture.
+        self.picture_plays = self.picture_shown && self.plays_videos();
+        if self.picture_plays
+            && let Err(error) = backend.send(BackendCommand::SetPictureEnabled(true))
+        {
+            self.report_error(error.to_string());
+        }
         self.backend.replace(backend)
     }
 

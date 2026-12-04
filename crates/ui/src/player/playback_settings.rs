@@ -54,6 +54,7 @@ fn playback_settings_popover(
         lyrics: adw::SwitchRow,
         visualizer: adw::SwitchRow,
         combine: adw::SwitchRow,
+        video: adw::SwitchRow,
         audio_output: adw::ActionRow,
         pages: gtk::Stack,
         settings_page: gtk::ScrolledWindow,
@@ -180,6 +181,28 @@ fn playback_settings_popover(
         }
     });
     settings_group.add(&combine);
+    // A video plays in the sidebar while videos are offered at all.
+    video.set_visible(playback.show_video);
+    video.set_active(playback.video_in_sidebar);
+    let weak = Rc::downgrade(shell);
+    video.connect_active_notify(move |row| {
+        let Some(player) = weak.upgrade() else {
+            return;
+        };
+        let Some(shell) = player.shell() else {
+            return;
+        };
+        let on = row.is_active();
+        shell
+            .settings
+            .update_app_settings("video in sidebar", |settings| {
+                let changed = settings.playback.video_in_sidebar != on;
+                settings.playback.video_in_sidebar = on;
+                changed
+            });
+        player.sync_picture();
+    });
+    settings_group.add(&video);
     popover
 }
 

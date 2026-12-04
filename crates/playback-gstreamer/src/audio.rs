@@ -98,10 +98,16 @@ impl AudioGraph {
             .add_probe(
                 gst::PadProbeType::EVENT_DOWNSTREAM | gst::PadProbeType::BUFFER,
                 move |_, info| {
-                    if info
-                        .event()
-                        .is_some_and(|event| matches!(event.view(), gst::EventView::Segment(_)))
+                    let event = info.event().map(|event| event.view());
+                    if let Some(gst::EventView::Gap(gap)) = event
+                        && gap.get().1.is_none()
                     {
+                        // The splitter drops a gap without a length and reports it as
+                        // failed. playsink sends one on the stream of a video that ends
+                        // first, and after a failed one never ends that stream.
+                        return gst::PadProbeReturn::Handled;
+                    }
+                    if matches!(event, Some(gst::EventView::Segment(_))) {
                         new_segment.store(true, Ordering::Relaxed);
                     } else if let Some(buffer) = info.buffer_mut()
                         && new_segment.swap(false, Ordering::Relaxed)

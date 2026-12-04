@@ -316,8 +316,9 @@ pub fn stage_backup(
     }
     for name in manifest.contents.members() {
         let name = match name {
-            // Backups of 0.17 and earlier have no stations or playlist folders.
-            "playlist-folders.jsonl" | "stations.jsonl" => continue,
+            // Backups of 0.17 and earlier have no stations or playlist folders, and ones of
+            // 0.21 and earlier no video pairs.
+            "playlist-folders.jsonl" | "stations.jsonl" | "video-pairs.jsonl" => continue,
             "play-counts.jsonl" if !directory.path().join(name).is_file() => {
                 "legacy-activity.jsonl"
             }

@@ -22,6 +22,7 @@ impl StateGroups {
             ("smart.jsonl", self.playlists),
             ("stations.jsonl", self.playlists),
             ("user-state.jsonl", self.favorites),
+            ("video-pairs.jsonl", self.favorites),
             ("local-locators.jsonl", self.local_imports),
             ("activity.jsonl", self.activity),
             ("play-counts.jsonl", self.activity),
@@ -97,6 +98,9 @@ impl Catalog {
             let mut output = private_file(&directory.join("user-state.jsonl"))?;
             crate::favorites::export_user_media_state_jsonl_on(&mut transaction, &mut output)
                 .await?;
+            output.flush()?;
+            let mut output = private_file(&directory.join("video-pairs.jsonl"))?;
+            crate::catalog::video_pairs::export_jsonl_on(&mut transaction, &mut output).await?;
             output.flush()?;
         }
         if contents.queue {
@@ -180,6 +184,15 @@ impl Catalog {
             )
             .await?;
         }
+        // A backup made before Rufin paired tracks with videos has no choices of them, and
+        // leaves this device's alone.
+        if contents.favorites && directory.join("video-pairs.jsonl").exists() {
+            crate::catalog::video_pairs::import_jsonl_on(
+                write.connection().await?,
+                open("video-pairs.jsonl")?,
+            )
+            .await?;
+        }
         if contents.queue {
             crate::queue::import_queue_jsonl_on(&mut write, open("queue.jsonl")?).await?;
         }
@@ -219,6 +232,11 @@ impl Catalog {
     pub async fn clear_state(&self, contents: StateGroups) -> LibraryResult<()> {
         let mut write = self.write().await?;
         clear_groups(&mut write, contents).await?;
+        if contents.favorites {
+            sqlx::query("DELETE FROM video_pairs")
+                .execute(write.connection().await?)
+                .await?;
+        }
         write.commit().await?;
         Ok(())
     }
