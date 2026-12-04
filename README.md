@@ -1,27 +1,23 @@
 <h1>
-  Rufin
+  <img alt="" src="resources/icons/hicolor/512x512/apps/app.rufin.rufin.png" width="40" height="40" align="absmiddle">&nbsp;Rufin
 </h1>
-<p align="center">
+<p>
   <a href="https://matrix.to/#/#rufin:rufin.app"><img alt="Matrix" src="https://img.shields.io/badge/matrix-%23rufin-red?logo=matrix"></a>
-  <a href="LICENSE"><img alt="License: GPL-3.0+" src="https://img.shields.io/badge/license-GPL--3.0%2B-blue.svg"></a>
-  <a href="Cargo.toml"><img alt="Rust 1.96+" src="https://img.shields.io/badge/rust-1.96%2B-f74c00?logo=rust"></a>
-  <a href="https://gstreamer.freedesktop.org/"><img alt="GStreamer 1.26+" src="https://img.shields.io/badge/GStreamer-1.26%2B-3584E4?logo=gstreamer&amp;logoColor=white&amp;labelColor=2E3436"></a>
-  <br>
-  <a href="https://flathub.org/apps/app.rufin.rufin"><img alt="Flathub installs" src="https://img.shields.io/flathub/downloads/app.rufin.rufin?logo=flathub&amp;label=flathub&amp;color=4A86CF"></a>
-  <a href="https://aur.archlinux.org/packages/rufin-bin"><img alt="AUR version" src="https://img.shields.io/aur/version/rufin-bin?logo=archlinux&amp;label=AUR&amp;color=1793D1"></a>
-  <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22app.rufin.rufin%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Frufin-app%2Frufin%22%2C%22author%22%3A%22screwys%22%2C%22name%22%3A%22Rufin%22%7D"><img alt="Obtainium version" src="https://img.shields.io/github/v/release/rufin-app/rufin?logo=obtainium&amp;label=Obtainium&amp;color=6750A4"></a>
   <a href="https://hosted.weblate.org/projects/rufin/"><img alt="Translate Rufin on Weblate" src="https://img.shields.io/badge/translate-Weblate-2ECCAA?logo=weblate&amp;logoColor=white"></a>
+  <a href="LICENSE"><img alt="License: GPL-3.0+" src="https://img.shields.io/badge/license-GPL--3.0%2B-blue.svg"></a>
 </p>
 
-<img align="right" alt="Rufin" src="resources/icons/hicolor/512x512/apps/app.rufin.rufin.png" width="80" height="196">
+Rufin is a fast, native music player for local folders, network shares and music servers, on <a href="#installation">Linux</a>, <a href="#windows">Windows</a>, <a href="#macos">macOS</a> and <a href="#android">Android</a>. It offers deep customization for its appearance and behavior, rich library browsing and management experience with in-app lyrics/metadata/artwork searching & editing, and a careful playback engine powered by GStreamer.
 
-<p align="left">
-  Rufin is a fast, native music player for local folders, network shares and music servers, on <a href="#installation">Linux</a>, <a href="#windows">Windows</a>, <a href="#macos">macOS</a> and <a href="#android">Android</a>. It offers deep customization for its appearance and behavior, rich library browsing and management experience with in-app lyrics/metadata/artwork searching & editing, and a careful playback engine powered by GStreamer.
+Rufin Connect securely syncs your devices and moves playback between them, and Rooms let you listen together with friends; Rufin can also run headless, be scripted, or be controlled from its Web UI.
 
-  Rufin Connect securely syncs your devices and moves playback between them, and Rooms let you listen together with friends; Rufin can also run headless, be scripted, or be controlled from its Web UI.
+<p align="center">
+  <a href="https://flathub.org/apps/app.rufin.rufin"><img height="40" align="middle" alt="Get it on Flathub" src="https://flathub.org/api/badge?svg&locale=en"></a>&nbsp;&nbsp;
+  <a href="https://f-droid.org/packages/app.rufin.rufin/"><img height="60" align="middle" alt="Get it on F-Droid" src="https://f-droid.org/badge/get-it-on.png"></a>
+  <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22app.rufin.rufin%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Frufin-app%2Frufin%22%2C%22author%22%3A%22screwys%22%2C%22name%22%3A%22Rufin%22%7D"><img height="60" align="middle" alt="Get it on Obtainium" src="https://raw.githubusercontent.com/ImranR98/Obtainium/main/assets/graphics/badge_obtainium.png"></a>
+  <br>
+  <a href="#aur">AUR</a> · <a href="#windows">Windows</a> · <a href="#macos">macOS</a> · <a href="https://rufin.app/download">all downloads</a>
 </p>
-
-<br clear="all">
 
 ![Rufin](resources/screenshots/Rufin_full.png)
 
@@ -228,18 +224,26 @@ You can also download `.dmg` files directly from
 ## Android
 
 <p>
+  <a href="https://f-droid.org/packages/app.rufin.rufin/">
+    <img width="240" alt="Get it on F-Droid" src="https://f-droid.org/badge/get-it-on.png">
+  </a>
   <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22app.rufin.rufin%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Frufin-app%2Frufin%22%2C%22author%22%3A%22screwys%22%2C%22name%22%3A%22Rufin%22%7D">
     <img width="240" alt="Get it on Obtainium" src="https://raw.githubusercontent.com/ImranR98/Obtainium/main/assets/graphics/badge_obtainium.png">
   </a>
 </p>
 
-Rufin for Android is installed and kept up to date with [Obtainium](https://obtainium.imranr.dev/). Open the badge on your
+Rufin for Android is on [F-Droid](https://f-droid.org/packages/app.rufin.rufin/), or installed and kept up to date with [Obtainium](https://obtainium.imranr.dev/): open the badge on your
 phone, or add `https://github.com/rufin-app/rufin` in Obtainium yourself. Android 7.0 or newer is required.
 
 Android Auto lists apps from outside the Play Store once it allows them: in the Android Auto settings, tap **Version**
 ten times to turn on developer mode, then open **Developer settings** from the menu and check **Unknown sources**.
 
 ## Building locally
+
+<p>
+  <a href="Cargo.toml"><img alt="Rust 1.96+" src="https://img.shields.io/badge/rust-1.96%2B-f74c00?logo=rust"></a>
+  <a href="https://gstreamer.freedesktop.org/"><img alt="GStreamer 1.26+" src="https://img.shields.io/badge/GStreamer-1.26%2B-3584E4?logo=gstreamer&amp;logoColor=white&amp;labelColor=2E3436"></a>
+</p>
 
 Start by cloning the repository. You can build Rufin natively or use our Linux development container if you want to keep dependencies outside of your system and have Docker or Podman available.
 
