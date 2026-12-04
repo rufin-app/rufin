@@ -190,64 +190,6 @@
                           </object>
                         </child>
                         <child>
-                          <object class="GtkBox" id="verify_section">
-                            <property name="orientation">vertical</property>
-                            <property name="spacing">12</property>
-                            <property name="visible">false</property>
-                            <child>
-                              <object class="AdwPreferencesGroup" id="verification">
-                                <property name="title" translatable="yes">Compare these emoji on both devices</property>
-                                <property name="visible">true</property>
-                                <property name="description" translatable="yes">Approving gives this device access to your profile and saved source logins.</property>
-                                <child>
-                                  <object class="GtkLabel" id="pair_name">
-                                    <property name="wrap">true</property>
-                                    <style>
-                                      <class name="title-2" />
-                                    </style>
-                                  </object>
-                                </child>
-                                <child>
-                                  <object class="GtkLabel" id="emoji">
-                                    <property name="wrap">true</property>
-                                    <property name="margin-top">24</property>
-                                    <property name="margin-bottom">24</property>
-                                    <style>
-                                      <class name="title-1" />
-                                    </style>
-                                  </object>
-                                </child>
-                                <child>
-                                  <object class="GtkBox">
-                                    <property name="spacing">8</property>
-                                    <property name="halign">end</property>
-                                    <child>
-                                      <object class="GtkButton" id="reject">
-                                        <property name="label" translatable="yes">Cancel</property>
-                                      </object>
-                                    </child>
-                                    <child>
-                                      <object class="GtkButton" id="approve">
-                                        <property name="label" translatable="yes">These emoji match</property>
-                                        <style>
-                                          <class name="suggested-action" />
-                                        </style>
-                                      </object>
-                                    </child>
-                                  </object>
-                                </child>
-                                <child>
-                                  <object class="GtkLabel" id="approval_status">
-                                    <property name="label" translatable="yes">Waiting for the other device to approve</property>
-                                    <property name="wrap">true</property>
-                                    <property name="visible">false</property>
-                                  </object>
-                                </child>
-                              </object>
-                            </child>
-                          </object>
-                        </child>
-                        <child>
                           <object class="GtkBox" id="connecting_section">
                             <property name="orientation">vertical</property>
                             <property name="spacing">18</property>
@@ -392,8 +334,5 @@
   </object>
   <object class="GtkFileDialog" id="folder_chooser">
     <property name="title" translatable="yes">Choose folder</property>
-  </object>
-  <object class="GtkLabel" id="membership_status_text">
-    <property name="label" translatable="yes">Connecting devices</property>
   </object>
 </interface>

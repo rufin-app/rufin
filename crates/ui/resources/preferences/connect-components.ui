@@ -71,4 +71,38 @@
       <response id="join" appearance="destructive" translatable="yes">Join profile</response>
     </responses>
   </object>
+  <object class="AdwAlertDialog" id="pairing_prompt">
+    <property name="body" translatable="yes">Compare these emoji on both devices</property>
+    <property name="default-response">approve</property>
+    <property name="close-response">cancel</property>
+    <property name="extra-child">
+      <object class="GtkBox">
+        <property name="orientation">vertical</property>
+        <property name="spacing">12</property>
+        <child>
+          <object class="GtkLabel" id="pairing_emoji">
+            <property name="wrap">true</property>
+            <property name="justify">center</property>
+            <style>
+              <class name="title-1" />
+            </style>
+          </object>
+        </child>
+        <child>
+          <object class="GtkLabel" id="pairing_access">
+            <property name="label" translatable="yes">Approving gives this device access to your profile and saved source logins.</property>
+            <property name="wrap">true</property>
+            <property name="justify">center</property>
+            <style>
+              <class name="dim-label" />
+            </style>
+          </object>
+        </child>
+      </object>
+    </property>
+    <responses>
+      <response id="cancel" translatable="yes">Cancel</response>
+      <response id="approve" appearance="suggested" translatable="yes">These emoji match</response>
+    </responses>
+  </object>
 </interface>

@@ -72,8 +72,13 @@ pub(crate) async fn run(
         .lock()
         .await
         .retain(|_, approval| !approval.is_closed());
-    if let Err(error) = &result {
+    if result.is_err() {
         connection.close(1u32.into(), b"pairing ended");
+    }
+    // A device that dialed in and ended before its prompt showed was never seen here.
+    if let Err(error) = &result
+        && (initiating || session.is_some())
+    {
         let _ = network
             .events
             .send(NetworkEvent::PairingFailed {
@@ -139,17 +144,27 @@ async fn exchange(
     let transcript =
         serde_json::to_string(&("Rufin Connect SAS 1", joiner, host, joiner_key, host_key))?;
     let session = blake3::hash(transcript.as_bytes()).to_hex().to_string();
-    *attempt = Some(session.clone());
     let emoji = sas
         .bytes(&transcript)
         .emoji_indices()
         .map(|index| EMOJI[index as usize].to_string());
     let (approve, mut decision) = watch::channel(None);
-    network
-        .approvals
-        .lock()
-        .await
-        .insert(session.clone(), approve);
+    {
+        let mut approvals = network.approvals.lock().await;
+        approvals.retain(|_, approval| !approval.is_closed());
+        // A device that dials in while another pairing is under way is refused, so it cannot
+        // take that pairing's prompt.
+        let busy = !approvals.is_empty()
+            || network
+                .pairing_task
+                .lock()
+                .await
+                .as_ref()
+                .is_some_and(|task| !task.is_finished());
+        ensure!(initiating || !busy, "Another device is pairing");
+        approvals.insert(session.clone(), approve);
+    }
+    *attempt = Some(session.clone());
     network
         .events
         .send(NetworkEvent::Pairing {

@@ -2,7 +2,7 @@ use crate::shell::shell::Shell;
 use crate::widgets::popup::present_light_dismiss_dialog;
 use adw::prelude::*;
 use rufin_core::connect::{
-    Action, ActionError, CollectionProgress, Confirmation, Continuation, Control, Status,
+    Action, ActionError, CollectionProgress, Confirmation, Continuation, Control, Pairing, Status,
     SyncFolder,
 };
 use rufin_core::settings::IrohRelay;
@@ -11,26 +11,71 @@ use std::{
     rc::Rc,
 };
 
+/// What Connect shows outside its page: the pairing prompt, the profile being received and
+/// the devices being connected, and another device's offer to continue.
 pub fn install(shell: &Rc<Shell>) {
     let mut updates = shell.products.connect.subscribe();
     let weak = Rc::downgrade(shell);
-    let pairing = gtk::glib::spawn_future_local(async move {
-        let mut previous = None;
-        let mut working = updates.borrow().connecting;
+    let task = gtk::glib::spawn_future_local(async move {
+        let mut completed = updates.borrow().completed_pairings;
+        let mut prompt: Option<(String, gtk::glib::WeakRef<adw::AlertDialog>)> = None;
+        let mut receiving: Option<adw::Toast> = None;
         let mut offered = None;
         loop {
             let state = updates.borrow_and_update().clone();
-            let session = state
-                .pairing
-                .as_ref()
-                .map(|pairing| pairing.session.clone());
-            let active = state.connecting;
-            if (session.is_some() && session != previous) || (active && !working) {
-                let Some(shell) = weak.upgrade() else { return };
-                present(&shell);
+            let Some(shell) = weak.upgrade() else { return };
+            let page_open = connect_page(&shell).is_some();
+            let session = state.pairing.as_ref().map(|pairing| &pairing.session);
+            if prompt.as_ref().map(|(shown, _)| shown) != session {
+                if let Some((_, dialog)) = prompt.take() {
+                    if let Some(dialog) = dialog.upgrade() {
+                        dialog.force_close();
+                    }
+                    if session.is_none()
+                        && !page_open
+                        && let Some(error) = &state.error
+                    {
+                        show_feedback(&shell, error.clone());
+                    }
+                }
+                prompt = state.pairing.as_ref().map(|pairing| {
+                    let dialog = pairing_prompt(&shell, pairing);
+                    (pairing.session.clone(), dialog.downgrade())
+                });
             }
-            previous = session;
-            working = active;
+            if state.receiving_collection && receiving.is_none() && !page_open {
+                let toast = adw::Toast::builder()
+                    .button_label(localization::tr("Open Rufin Connect"))
+                    .timeout(0)
+                    .build();
+                let weak = Rc::downgrade(&shell);
+                toast.connect_button_clicked(move |_| {
+                    if let Some(shell) = weak.upgrade() {
+                        present(&shell);
+                    }
+                });
+                shell.chrome.toast_overlay.add_toast(toast.clone());
+                receiving = Some(toast);
+            }
+            if let Some(toast) = receiving.take() {
+                if state.receiving_collection {
+                    toast.set_title(state.error.as_deref().unwrap_or(&state.profile_status));
+                    receiving = Some(toast);
+                } else {
+                    toast.set_title(
+                        &state
+                            .error
+                            .clone()
+                            .unwrap_or_else(|| localization::tr("Connected")),
+                    );
+                    toast.set_timeout(5);
+                }
+            } else if state.completed_pairings != completed {
+                shell
+                    .control_feedback
+                    .show_feedback_toast(localization::tr("Connected"));
+            }
+            completed = state.completed_pairings;
             // A device's next track or pause is no new offer.
             let offer = state
                 .continuation
@@ -39,7 +84,6 @@ pub fn install(shell: &Rc<Shell>) {
             if let Some(continuation) = &state.continuation
                 && offer != offered
             {
-                let Some(shell) = weak.upgrade() else { return };
                 offer_continuation(&shell, continuation);
             }
             offered = offer;
@@ -48,10 +92,63 @@ pub fn install(shell: &Rc<Shell>) {
             }
         }
     });
+    shell.chrome.window.connect_destroy(move |_| task.abort());
+}
+
+/// The Connect page's dialog, while it is shown.
+fn connect_page(shell: &Shell) -> Option<adw::Dialog> {
     shell
-        .chrome
-        .window
-        .connect_destroy(move |_| pairing.abort());
+        .preferences
+        .connect_dialog
+        .upgrade()
+        .filter(|dialog| dialog.is_mapped())
+}
+
+/// Asks to compare a pairing's emoji, over the Connect page when it is shown.
+fn pairing_prompt(shell: &Rc<Shell>, pairing: &Pairing) -> adw::AlertDialog {
+    let resource = "preferences/connect-components.ui";
+    let builder = crate::ui_resource::builder(resource);
+    crate::objects!(builder, resource, {
+        pairing_prompt: adw::AlertDialog, pairing_emoji: gtk::Label, pairing_access: gtk::Label,
+    });
+    pairing_prompt.set_heading(Some(&pairing.name));
+    pairing_emoji.set_text(&pairing.emoji.join(" "));
+    pairing_access.set_visible(!pairing.joining);
+    let weak = Rc::downgrade(shell);
+    let session = pairing.session.clone();
+    pairing_prompt.connect_response(None, move |_, response| {
+        let Some(shell) = weak.upgrade() else { return };
+        // The prompt also closes once its pairing has ended.
+        let pending = shell
+            .products
+            .connect
+            .status()
+            .pairing
+            .is_some_and(|pairing| pairing.session == session && !pairing.approved);
+        if !pending {
+            return;
+        }
+        let approve = response == "approve";
+        run(
+            &shell,
+            Action::Pair {
+                session: session.clone(),
+                approve,
+                replace: false,
+            },
+        );
+        if approve {
+            show_feedback(
+                &shell,
+                localization::tr("Waiting for the other device to approve"),
+            );
+        }
+    });
+    let parent = connect_page(shell)
+        .map(|dialog| dialog.upcast::<gtk::Widget>())
+        .unwrap_or_else(|| shell.chrome.window.clone().upcast());
+    pairing_prompt.present(Some(&parent));
+    pairing_prompt
 }
 
 fn offer_continuation(shell: &Rc<Shell>, continuation: &Continuation) {
@@ -80,42 +177,6 @@ fn show_feedback(shell: &Shell, message: String) {
         .as_ref()
         .unwrap_or(&shell.control_feedback)
         .show_feedback_toast(message);
-}
-
-fn show_connected(shell: &Rc<Shell>, connected: &str) {
-    if !shell.products.connect.status().receiving_collection {
-        shell
-            .control_feedback
-            .show_feedback_toast(connected.to_owned());
-        return;
-    }
-    let toast = adw::Toast::builder()
-        .title(shell.products.connect.status().profile_status)
-        .button_label(localization::tr("Open Rufin Connect"))
-        .timeout(0)
-        .build();
-    let weak = Rc::downgrade(shell);
-    toast.connect_button_clicked(move |_| {
-        if let Some(shell) = weak.upgrade() {
-            present(&shell);
-        }
-    });
-    shell.chrome.toast_overlay.add_toast(toast.clone());
-    let mut updates = shell.products.connect.subscribe();
-    gtk::glib::spawn_future_local(async move {
-        loop {
-            let state = updates.borrow_and_update().clone();
-            toast.set_title(state.error.as_deref().unwrap_or(&state.profile_status));
-            if !state.receiving_collection {
-                toast.set_timeout(5);
-                return;
-            }
-            if updates.changed().await.is_err() {
-                toast.dismiss();
-                return;
-            }
-        }
-    });
 }
 
 fn flash_success(button: &gtk::Button, original: &'static str) {
@@ -434,22 +495,20 @@ pub(super) fn page(shell: &Rc<Shell>, connect_dialog: &adw::Dialog, embedded: bo
         choose_join: gtk::ToggleButton, choose_invite: gtk::ToggleButton,
         connection_choices: gtk::Box,
         start_section: gtk::Box, join_section: gtk::Box, invite_section: adw::ActionRow,
-        verify_section: gtk::Box, connecting_section: gtk::Box, devices_section: gtk::Box,
-        network_section: gtk::Box, approval_status: gtk::Label,
-        membership_status_text: gtk::Label, connecting_status: gtk::Label,
+        connecting_section: gtk::Box, devices_section: gtk::Box,
+        network_section: gtk::Box, connecting_status: gtk::Label,
         collection_progress: gtk::ProgressBar, collection_spinner: gtk::Spinner,
         collection_counter: gtk::Label,
         feedback_label: gtk::Label, connection_error: adw::Banner,
         device_name: adw::EntryRow,
         devices: adw::PreferencesGroup, nearby_devices: adw::PreferencesGroup,
-        no_nearby_devices: adw::ActionRow, verification: adw::PreferencesGroup,
-        pair_name: gtk::Label, emoji: gtk::Label,
+        no_nearby_devices: adw::ActionRow,
         peer: adw::EntryRow, nearby: adw::SwitchRow,
         sync_folder: adw::PreferencesGroup, storage: adw::ComboRow,
         choose_connection: gtk::Button,
         folder: adw::EntryRow,
         create: gtk::Button, copy_invitation: gtk::Button, join: gtk::Button,
-        approve: gtk::Button, reject: gtk::Button, refresh: gtk::Button, discover: gtk::Button,
+        refresh: gtk::Button, discover: gtk::Button,
         cancel_pairing: gtk::Button,
         browse_folder: gtk::Button, clear_folder: gtk::Button,
         leave: gtk::Button, folder_chooser: gtk::FileDialog,
@@ -492,7 +551,6 @@ pub(super) fn page(shell: &Rc<Shell>, connect_dialog: &adw::Dialog, embedded: bo
         let start_section = start_section.downgrade();
         let join_section = join_section.downgrade();
         let invite_section = invite_section.downgrade();
-        let verify_section = verify_section.downgrade();
         let connecting_section = connecting_section.downgrade();
         let devices_section = devices_section.downgrade();
         let network_section = network_section.downgrade();
@@ -500,12 +558,6 @@ pub(super) fn page(shell: &Rc<Shell>, connect_dialog: &adw::Dialog, embedded: bo
         let leave = leave.downgrade();
         let nearby_devices = nearby_devices.downgrade();
         let no_nearby_devices = no_nearby_devices.downgrade();
-        let access_description = verification.description();
-        let verification = verification.downgrade();
-        let approve = approve.downgrade();
-        let waiting_for_approval = approval_status.text();
-        let connecting_devices = membership_status_text.text();
-        let approval_status = approval_status.downgrade();
         let title = page_title.downgrade();
         let dialog = connect_dialog.downgrade();
         let reach = reach.downgrade();
@@ -517,9 +569,8 @@ pub(super) fn page(shell: &Rc<Shell>, connect_dialog: &adw::Dialog, embedded: bo
             if let Some(reach) = reach.upgrade() {
                 reach.set_title(&state.settings.reach);
             }
-            let working = state.connecting || state.collection_progress.is_some();
-            let busy = state.pairing.is_some() || working;
-            let progress_visible = working && state.pairing.is_none() && state.error.is_none();
+            let busy = state.connecting || state.collection_progress.is_some();
+            let progress_visible = busy && state.pairing.is_none() && state.error.is_none();
             let has_profile = state.settings.profile.is_some();
             let joining = choice.is_active() && !has_profile;
             if let Some(dialog) = dialog.upgrade() {
@@ -543,7 +594,6 @@ pub(super) fn page(shell: &Rc<Shell>, connect_dialog: &adw::Dialog, embedded: bo
             for (section, visible) in [
                 (&start_section, !busy),
                 (&join_section, joining && !busy),
-                (&verify_section, state.pairing.is_some()),
                 (&connecting_section, progress_visible),
                 (&network_section, !busy && !embedded),
                 (
@@ -564,43 +614,9 @@ pub(super) fn page(shell: &Rc<Shell>, connect_dialog: &adw::Dialog, embedded: bo
             if let Some(row) = no_nearby_devices.upgrade() {
                 row.set_visible(!state.devices.iter().any(|device| !device.enrolled));
             }
-            if let Some(group) = verification.upgrade() {
-                group.set_description(
-                    if state
-                        .pairing
-                        .as_ref()
-                        .is_some_and(|pairing| pairing.joining)
-                    {
-                        None
-                    } else {
-                        access_description.as_deref()
-                    },
-                );
-            }
             if let Some(button) = leave.upgrade() {
                 button.set_visible(
                     profile_controls && state.devices.iter().any(|device| device.enrolled),
-                );
-            }
-            let approved = state
-                .pairing
-                .as_ref()
-                .is_some_and(|pairing| pairing.approved);
-            if let Some(button) = approve.upgrade() {
-                button.set_visible(!approved);
-            }
-            if let Some(label) = approval_status.upgrade() {
-                label.set_visible(approved);
-                label.set_text(
-                    if state
-                        .pairing
-                        .as_ref()
-                        .is_some_and(|pairing| pairing.verified)
-                    {
-                        &connecting_devices
-                    } else {
-                        &waiting_for_approval
-                    },
                 );
             }
         })
@@ -793,23 +809,6 @@ pub(super) fn page(shell: &Rc<Shell>, connect_dialog: &adw::Dialog, embedded: bo
             join_profile(&shell, &parent, peer.text().into());
         }
     });
-    for (button, approve) in [(approve, true), (reject, false)] {
-        let weak = Rc::downgrade(shell);
-        button.connect_clicked(move |_| {
-            if let Some(shell) = weak.upgrade()
-                && let Some(pairing) = shell.products.connect.status().pairing
-            {
-                run(
-                    &shell,
-                    Action::Pair {
-                        session: pairing.session,
-                        approve,
-                        replace: false,
-                    },
-                );
-            }
-        });
-    }
     let weak = Rc::downgrade(shell);
     let updating = updating_network.clone();
     nearby.connect_active_notify(move |row| {
@@ -889,8 +888,6 @@ pub(super) fn page(shell: &Rc<Shell>, connect_dialog: &adw::Dialog, embedded: bo
         let retry_label = retry_label.clone();
         let create = create.clone();
         let copy_invitation = copy_invitation.clone();
-        let pair_name = pair_name.clone();
-        let emoji = emoji.clone();
         let devices = devices.clone();
         let nearby_devices = nearby_devices.clone();
         *running.borrow_mut() = Some(gtk::glib::spawn_future_local(async move {
@@ -903,10 +900,10 @@ pub(super) fn page(shell: &Rc<Shell>, connect_dialog: &adw::Dialog, embedded: bo
                 let (Some(shell), Some(parent)) = (weak.upgrade(), parent.upgrade()) else {
                     return;
                 };
+                // `install` says the devices are connected.
                 if state.completed_pairings != completed_pairings {
                     parent.set_can_close(true);
                     parent.close();
-                    show_connected(&shell, &localization::tr("Connected"));
                     return;
                 }
                 completed_pairings = state.completed_pairings;
@@ -956,10 +953,6 @@ pub(super) fn page(shell: &Rc<Shell>, connect_dialog: &adw::Dialog, embedded: bo
                 );
                 copy_invitation
                     .set_visible(state.invitation.is_some() && state.settings.profile.is_some());
-                if let Some(pairing) = &state.pairing {
-                    pair_name.set_text(&pairing.name);
-                    emoji.set_text(&pairing.emoji.join(" "));
-                }
                 let membership: Vec<_> = state
                     .devices
                     .iter()

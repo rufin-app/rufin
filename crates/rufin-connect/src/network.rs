@@ -278,7 +278,7 @@ pub struct ConnectNetwork {
     stop: CancellationToken,
     relay: IrohRelay,
     router: Mutex<Option<Router>>,
-    pairing_task: Mutex<Option<tokio::task::JoinHandle<()>>>,
+    pub(crate) pairing_task: Mutex<Option<tokio::task::JoinHandle<()>>>,
     // The devices already reported as incompatible.
     incompatible: std::sync::Mutex<BTreeSet<EndpointId>>,
     // The devices whose last media request found no path that may carry media, and when one
