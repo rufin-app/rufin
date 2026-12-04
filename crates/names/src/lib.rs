@@ -51,6 +51,23 @@ pub fn combining_mark(character: char) -> bool {
     GeneralCategoryGroup::Mark.contains(CodePointMapData::<GeneralCategory>::new().get(character))
 }
 
+/// Whether a character's script writes words without spaces between them, as Chinese,
+/// Japanese and Thai do, so that one character is a word inside a longer run.
+pub fn unspaced(character: char) -> bool {
+    use icu_properties::props::Script;
+    [
+        Script::Han,
+        Script::Hiragana,
+        Script::Katakana,
+        Script::Hangul,
+        Script::Thai,
+        Script::Lao,
+        Script::Khmer,
+        Script::Myanmar,
+    ]
+    .contains(&CodePointMapData::<Script>::new().get(character))
+}
+
 /// Folds a word character as `unicode61 remove_diacritics=2` does: lower case, and a Latin
 /// letter with diacritics becomes its base letter.
 pub fn fold(character: char, folded: &mut String) {

@@ -75,6 +75,22 @@ pub struct SearchFound {
     pub lyrics: Option<Arc<crate::lyrics_search::LyricsFound>>,
 }
 
+/// A query's terms, each with whether it must be a whole word: a lone letter must, unless its
+/// script runs words together, as a kanji does inside a Japanese title.
+fn terms(query: &str) -> Vec<(&str, bool)> {
+    query
+        .split_whitespace()
+        .map(|term| {
+            let mut characters = term.chars();
+            let lone = characters.next().filter(|_| characters.next().is_none());
+            (
+                term,
+                lone.is_some_and(|character| !names::unspaced(character)),
+            )
+        })
+        .collect()
+}
+
 /// How well a row named `name` answers `query`, best first: its name is the query, starts with
 /// it, has a word that starts with it, or holds it; then a name that holds more of the query's
 /// `terms`, each a text and whether it must be a whole word. A row whose name holds none of
@@ -214,12 +230,7 @@ impl Catalog {
         if request.query.is_empty() {
             return Ok(SearchFound::default());
         }
-        // A one-letter term matches a whole word; a longer one matches anywhere.
-        let terms = request
-            .query
-            .split_whitespace()
-            .map(|term| (term, term.chars().count() == 1))
-            .collect::<Vec<_>>();
+        let terms = terms(&request.query);
         let tracks = MemberRead {
             folder,
             filters: Filters {
@@ -295,13 +306,7 @@ impl Catalog {
 mod tests {
     #[test]
     fn a_name_ranks_by_how_it_holds_the_query() {
-        let rank = |name, query: &str| {
-            let terms = query
-                .split_whitespace()
-                .map(|term| (term, term.chars().count() == 1))
-                .collect::<Vec<_>>();
-            super::rank(name, query, &terms)
-        };
+        let rank = |name, query: &str| super::rank(name, query, &super::terms(query));
         let mut names = [
             "Zombie",
             "Glove",
@@ -325,5 +330,8 @@ mod tests {
         // A name that holds more of the query's terms comes first among the rest.
         assert!(rank("The Wall", "pink wall") < rank("Animals", "pink wall"));
         assert_eq!(rank("Beyoncé", "beyonce").0, 0);
+        // A lone letter is a whole word, but a lone kanji holds inside a title.
+        assert_eq!(rank("Abba", "a").1, 1);
+        assert_eq!(rank("君の名は", "君").1, 0);
     }
 }
