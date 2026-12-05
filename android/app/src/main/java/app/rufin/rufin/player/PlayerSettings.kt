@@ -47,6 +47,7 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import app.rufin.rufin.shared.playback.PlaybackTransitionMode
+import app.rufin.rufin.shared.playback.PlaybackOutput
 import app.rufin.rufin.shared.playback.LoudnessNormalization
 import app.rufin.rufin.shared.playback.LoudnessNormalizationScope
 import app.rufin.rufin.shared.playback.VolumeScale
@@ -144,55 +145,57 @@ private fun SettingsStage(player: PlayerConnection, page: PlayerSettingsPage) {
     }
 }
 
-/** As GTK's player settings popover. */
+/** As GTK's player settings popover: audio processing stays with the receiver while casting. */
 @Composable
 private fun PlayerPlaybackSettings(player: PlayerConnection) {
-    SettingsGroup {
-        Transition(player)
-        Speed(player)
+    val local = player.playback?.controls?.playbackOutput !is PlaybackOutput.Remote
+    SettingsGroup(description = if (local) null else translate("Audio processing is unavailable while casting")) {
+        Transition(player, local)
+        Speed(player, local)
         PictureInPictureSwitch()
     }
 }
 
 @Composable
-internal fun TransitionMode(player: PlayerConnection) {
+internal fun TransitionMode(player: PlayerConnection, enabled: Boolean = true) {
     val playback = player.settings?.playback ?: return
     PreferenceChoice(translate("Transition mode"), playback.transitionMode.name,
         listOf(PlaybackTransitionMode.GAPLESS.name to translate("Gapless"), PlaybackTransitionMode.CROSSFADE.name to translate("Crossfade")),
-        select = { player.editPreferences { setTransitionMode(PlaybackTransitionMode.valueOf(it)) } })
+        enabled = { enabled }, select = { player.editPreferences { setTransitionMode(PlaybackTransitionMode.valueOf(it)) } })
 }
 
 /** Transition and crossfade: the first rows of both GTK's playback page and its player settings. */
 @Composable
-private fun Transition(player: PlayerConnection) {
+private fun Transition(player: PlayerConnection, enabled: Boolean = true) {
     val playback = player.settings?.playback ?: return
     val options = player.preferenceOptions ?: return
     val transitionDuration = if (LocalReduceMotion.current) 0 else 180
     fun change(edit: SettingsOwner.() -> Unit) { player.editPreferences(edit) }
-    TransitionMode(player)
-    AnimatedVisibility(playback.transitionMode == PlaybackTransitionMode.CROSSFADE,
+    TransitionMode(player, enabled)
+    val rows = player.playbackRows ?: return
+    AnimatedVisibility(rows.crossfade,
         enter = expandVertically(tween(transitionDuration)) + fadeIn(tween(transitionDuration)),
         exit = shrinkVertically(tween(transitionDuration)) + fadeOut(tween(transitionDuration))) {
         Column {
             SettingsSliderNumber(translate("Crossfade duration"), playback.crossfadeSeconds.toDouble(),
                 options.minCrossfadeSeconds.toDouble()..options.maxCrossfadeSeconds.toDouble(), 1.0, unit = "s",
-                default = options.defaultCrossfadeSeconds.toDouble(), marks = options.crossfadeMarks) {
+                default = options.defaultCrossfadeSeconds.toDouble(), marks = options.crossfadeMarks, enabled = enabled) {
                 change { setCrossfadeSeconds(it.toInt().toUByte()) }
             }
-            PreferenceSwitch("Skip same-album crossfade", playback.skipSameAlbumCrossfade) { change { setSkipSameAlbumCrossfade(it) } }
+            PreferenceSwitch("Skip same-album crossfade", playback.skipSameAlbumCrossfade, enabled) { change { setSkipSameAlbumCrossfade(it) } }
         }
     }
 }
 
 /** Speed and pitch: in the player settings, and under Speed on the playback page's Audio tab. */
 @Composable
-private fun Speed(player: PlayerConnection) {
+private fun Speed(player: PlayerConnection, enabled: Boolean = true) {
     val playback = player.settings?.playback ?: return
     val options = player.preferenceOptions ?: return
     fun change(edit: SettingsOwner.() -> Unit) { player.editPreferences(edit) }
     SettingsSliderNumber(translate("Playback speed"), playback.playbackRate, options.minPlaybackRate..options.maxPlaybackRate, .05,
-        unit = "×", default = options.defaultPlaybackRate, marks = options.playbackRateMarks) { change { setPlaybackRate(it) } }
-    PreferenceSwitch("Preserve pitch", playback.preservePitch) { change { setPreservePitch(it) } }
+        unit = "×", default = options.defaultPlaybackRate, marks = options.playbackRateMarks, enabled = enabled) { change { setPlaybackRate(it) } }
+    PreferenceSwitch("Preserve pitch", playback.preservePitch, enabled) { change { setPreservePitch(it) } }
 }
 
 internal enum class PlaybackTab(override val title: String) : SettingsTab { Queue("Queue"), AutoDj("Auto DJ"), Audio("Audio"), Video("Video") }
@@ -278,13 +281,14 @@ internal fun PlaybackPreferences(player: PlayerConnection, preferences: Preferen
                     SettingsGroup {
                         SettingsRow(translate("Audio output"), modifier = Modifier.clickable(onClick = output))
                         LoudnessNormalizationChoice(player)
-                        PreferenceChoice(translate("Normalization scope"), playback.loudnessNormalizationScope.name,
+                        val rows = player.playbackRows
+                        if (rows?.normalizationScope == true) PreferenceChoice(translate("Normalization scope"), playback.loudnessNormalizationScope.name,
                             listOf(LoudnessNormalizationScope.TRACK.name to translate("Track"), LoudnessNormalizationScope.ALBUM.name to translate("Album")),
                             select = { change { setLoudnessNormalizationScope(LoudnessNormalizationScope.valueOf(it)) } })
-                        SettingsSliderNumber(translate("Target loudness"), playback.ebuR128TargetLufs,
+                        if (rows?.targetLoudness == true) SettingsSliderNumber(translate("Target loudness"), playback.ebuR128TargetLufs,
                             options.minEbuR128TargetLufs..options.maxEbuR128TargetLufs, .1, unit = "LUFS",
                             default = options.defaultEbuR128TargetLufs, marks = options.ebuR128TargetMarks) { change { setEbuR128TargetLufs(it) } }
-                        PreferenceSwitch("Write EBU R128 tags to files", playback.writeEbuR128Tags) { change { setWriteEbuR128Tags(it) } }
+                        if (rows?.writeEbuR128Tags == true) PreferenceSwitch("Write EBU R128 tags to files", playback.writeEbuR128Tags) { change { setWriteEbuR128Tags(it) } }
                         PreferenceChoice(translate("Volume scale"), playback.volumeScale.name,
                             listOf(VolumeScale.PERCEPTUAL.name to translate("Perceptual"), VolumeScale.LINEAR.name to translate("Linear")),
                             select = { change { setVolumeScale(VolumeScale.valueOf(it)) } })
@@ -610,8 +614,8 @@ private fun ColorSetting(label: String, color: Color, edit: () -> Unit) {
 }
 
 @Composable
-private fun PreferenceSwitch(label: String, checked: Boolean, change: (Boolean) -> Unit) {
-    SettingsSwitch(translate(label), checked, change = change)
+private fun PreferenceSwitch(label: String, checked: Boolean, enabled: Boolean = true, change: (Boolean) -> Unit) {
+    SettingsSwitch(translate(label), checked, enabled = enabled, change = change)
 }
 
 @Composable

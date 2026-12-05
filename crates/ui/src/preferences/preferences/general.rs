@@ -24,18 +24,6 @@ use playback::{
     MAX_AUTO_DJ_REFILL_COUNT, MAX_AUTO_DJ_REFILL_THRESHOLD, MAX_EBU_R128_TARGET_LUFS,
     MIN_AUTO_DJ_REFILL_COUNT, MIN_AUTO_DJ_REFILL_THRESHOLD, MIN_EBU_R128_TARGET_LUFS,
 };
-fn selected_source_is_local(shell: &Shell) -> bool {
-    let configured = shell.source.configured.borrow();
-    let Some(selected) = configured.selected_source_id.as_ref() else {
-        return false;
-    };
-    configured
-        .sources
-        .iter()
-        .find(|source| &source.id == selected)
-        .is_some_and(|source| source.kind == sources::LOCAL_SOURCE_ID)
-}
-
 pub fn playback_page(shell: &Rc<Shell>) -> gtk::Box {
     let resource = "preferences/playback.ui";
     let builder = crate::ui_resource::builder(resource);
@@ -347,10 +335,15 @@ pub fn playback_page(shell: &Rc<Shell>) -> gtk::Box {
         let target = ebu_target_row.clone();
         let write = write_ebu_tags_row.clone();
         move |mode| {
-            scope.set_visible(mode != LoudnessNormalization::Off);
-            let ebu = mode == LoudnessNormalization::EbuR128;
-            target.set_visible(ebu);
-            write.set_visible(ebu && selected_source_is_local(&shell));
+            let mut playback = shell.settings.current.borrow().playback.clone();
+            playback.loudness_normalization = mode;
+            let rows = rufin_core::settings::playback_rows(
+                playback,
+                shell.source.configured.borrow().clone(),
+            );
+            scope.set_visible(rows.normalization_scope);
+            target.set_visible(rows.target_loudness);
+            write.set_visible(rows.write_ebu_r128_tags);
         }
     };
     show_loudness_rows(settings.loudness_normalization);

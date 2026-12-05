@@ -7,7 +7,8 @@ pub use app::{
     PlayerDisplayPreferences,
 };
 pub use player::{
-    ExternalLyricsProvider, PlayerPreferenceOptions, PlayerPreferences, SettingsError,
+    ExternalLyricsProvider, PlaybackRows, PlayerPreferenceOptions, PlayerPreferences,
+    SettingsError, playback_rows,
 };
 pub use preferences::{CommittedPreferences, PreferenceSubscription};
 pub use rufin_connect::IrohRelay;

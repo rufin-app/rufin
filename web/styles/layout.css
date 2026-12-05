@@ -227,6 +227,10 @@ main {
   border-top: 1px solid var(--line);
   margin: 5px 0;
 }
+#playback-casting {
+  margin: 0;
+  padding: 6px 12px 0;
+}
 #logout-form {
   display: none;
 }

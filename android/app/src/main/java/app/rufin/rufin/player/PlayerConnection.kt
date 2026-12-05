@@ -36,6 +36,10 @@ internal class PlayerConnection(private val connection: RufinConnection) {
     internal val artworkCache = ArtworkCache()
     private val readings = Executors.newSingleThreadExecutor { Thread(it, "Rufin lyrics") }.asCoroutineDispatcher()
     val settings by derivedStateOf(structuralEqualityPolicy()) { connection.preferences?.player }
+    /** Which playback preference rows show, as on every client. */
+    val playbackRows by derivedStateOf(structuralEqualityPolicy()) {
+        settings?.playback?.let { playback -> connection.sources?.let { playbackRows(playback, it) } }
+    }
     var preferenceOptions by mutableStateOf<PlayerPreferenceOptions?>(null)
         private set
     private var settingsOwner: SettingsOwner? = null

@@ -48,7 +48,7 @@ function rangeReset(node) {
   node.parentElement.append(reset);
 }
 
-function setSensitive(row, sensitive) {
+export function setSensitive(row, sensitive) {
   row.classList.toggle("insensitive", !sensitive);
   for (const input of row.querySelectorAll("input, select, button")) input.disabled = !sensitive;
 }
@@ -74,10 +74,8 @@ function show(preferences) {
   $("pref-server-recommendations").hidden = !preferences.server_recommendations_shown;
   for (const button of document.querySelectorAll("[data-reset-section]"))
     button.hidden = preferences.sections[button.dataset.resetSection] !== false;
-  for (const node of document.querySelectorAll("[data-when]")) {
-    const [, path, not, expected] = node.dataset.when.match(/^(.*?)(!?)=(.*)$/);
-    node.hidden = (values[path] === expected) === !!not;
-  }
+  for (const node of document.querySelectorAll("[data-playback-row]"))
+    node.hidden = !preferences.playback_rows[node.dataset.playbackRow];
   for (const [path, owners] of Object.entries(dependencies))
     for (const node of document.querySelectorAll(`[data-setting="${path}"]`))
       setSensitive(node.closest(".pref-row"), [owners].flat().every((owner) => values[owner] !== false));

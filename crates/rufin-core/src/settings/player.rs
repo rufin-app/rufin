@@ -85,6 +85,40 @@ pub struct PlayerPreferenceOptions {
     pub max_auto_dj_refill_count: u8,
 }
 
+/// Which playback preference rows show, on every client's playback page and player settings.
+#[cfg_attr(feature = "bindings", derive(uniffi::Record))]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
+pub struct PlaybackRows {
+    /// Crossfade duration and Skip same-album crossfade: while tracks crossfade.
+    pub crossfade: bool,
+    /// Normalization scope: while loudness is normalized.
+    pub normalization_scope: bool,
+    /// Target loudness: while normalization is EBU R128.
+    pub target_loudness: bool,
+    /// Write EBU R128 tags to files: while normalization is EBU R128 and the selected source is
+    /// a file library, whose files Rufin writes.
+    pub write_ebu_r128_tags: bool,
+}
+
+#[cfg_attr(feature = "bindings", uniffi::export)]
+pub fn playback_rows(
+    playback: PlaybackSettings,
+    sources: crate::runtime::source::ConfiguredSources,
+) -> PlaybackRows {
+    let ebu = playback.loudness_normalization == LoudnessNormalization::EbuR128;
+    let selected_file_library = sources
+        .sources
+        .iter()
+        .find(|source| Some(&source.id) == sources.selected_source_id.as_ref())
+        .is_some_and(|source| source.file_library);
+    PlaybackRows {
+        crossfade: playback.transition_mode == PlaybackTransitionMode::Crossfade,
+        normalization_scope: playback.loudness_normalization != LoudnessNormalization::Off,
+        target_loudness: ebu,
+        write_ebu_r128_tags: ebu && selected_file_library,
+    }
+}
+
 #[cfg_attr(feature = "bindings", uniffi::export)]
 impl SettingsOwner {
     pub fn set_cast_network_interface(&self, value: Option<String>) -> Result<(), SettingsError> {

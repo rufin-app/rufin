@@ -224,6 +224,9 @@ async fn values(products: &ProductHandles) -> Result<Value, Error> {
         "inactive_scales": [rufin_core::lyrics::INACTIVE_LYRICS_SCALES.start() * 100.0, rufin_core::lyrics::INACTIVE_LYRICS_SCALES.end() * 100.0],
         "line_spacings": [*rufin_core::lyrics::LYRICS_LINE_SPACINGS.start(), *rufin_core::lyrics::LYRICS_LINE_SPACINGS.end()],
     });
+    let sources = products.source.list_sources();
+    let playback_rows =
+        rufin_core::settings::playback_rows(settings.playback.clone(), sources.clone());
     drop(settings);
     let blocks = products
         .settings
@@ -240,15 +243,14 @@ async fn values(products: &ProductHandles) -> Result<Value, Error> {
         "/artist_image_providers": rufin_core::settings::ArtistImageProvider::all().into_iter().map(|provider| provider_json(json!(provider), String::new())).collect::<Vec<_>>(),
         "/external_lyrics_providers": lyrics_providers,
     });
-    let server_recommendations_shown = rufin_core::runtime::source::shows_server_recommendations(
-        products.source.list_sources().sources,
-    );
+    let server_recommendations_shown =
+        rufin_core::runtime::source::shows_server_recommendations(sources.sources);
     let quick_mix = json!({
         "choices": quick_mix.choices.into_iter().map(quick_mix_choice).collect::<Vec<_>>(),
         "playlists": quick_mix.playlists.into_iter().map(quick_mix_choice).collect::<Vec<_>>(),
     });
     Ok(
-        json!({"values": values, "defaults": defaults, "sections": sections, "iroh_relay": products.settings.iroh_relay(), "stream_quality": stream_quality, "routes": routes, "home_blocks": blocks, "quick_mix": quick_mix, "providers": providers, "themes": themes, "theme_preview": rufin_core::themes::preview(), "pane_styles": rufin_core::settings::PaneStyle::ALL.map(|style| json!({"style": style, "title": localization::tr(style.title())})), "theme_errors": theme_errors, "server_recommendations_shown": server_recommendations_shown, "page_size": page_size, "queue_size": queue_size, "lyrics": lyrics}),
+        json!({"values": values, "defaults": defaults, "sections": sections, "iroh_relay": products.settings.iroh_relay(), "stream_quality": stream_quality, "routes": routes, "home_blocks": blocks, "quick_mix": quick_mix, "providers": providers, "themes": themes, "theme_preview": rufin_core::themes::preview(), "pane_styles": rufin_core::settings::PaneStyle::ALL.map(|style| json!({"style": style, "title": localization::tr(style.title())})), "theme_errors": theme_errors, "server_recommendations_shown": server_recommendations_shown, "playback_rows": playback_rows, "page_size": page_size, "queue_size": queue_size, "lyrics": lyrics}),
     )
 }
 
