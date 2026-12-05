@@ -61,16 +61,9 @@ runtime_is_podman() {
 prepare_directories() {
     mkdir -p \
         "${state_dir}/home" \
-        "${state_dir}/nix" \
         "${state_dir}/xdg-runtime" \
         "${state_dir}/target"
     chmod 0700 "${state_dir}/xdg-runtime"
-}
-
-make_private_nix_writable() {
-    if [[ -d "${state_dir}/nix" && ! -L "${state_dir}/nix" ]]; then
-        find "${state_dir}/nix" -type d -exec chmod u+rwx {} +
-    fi
 }
 
 unmount_project_build_state() {
@@ -155,7 +148,7 @@ require_host() {
 }
 
 run_usage() {
-    echo "usage: scripts/container run SHELL PROFILE COMMAND [ARG...]" >&2
+    echo "usage: scripts/container run PROFILE COMMAND [ARG...]" >&2
     exit 2
 }
 
@@ -219,20 +212,15 @@ engine_side_socket_gid() {
 }
 
 container_run() {
-    local container_uid dev_shell engine_socket_gid environment_name flake_path git_dir image profile runtime
+    local container_uid engine_socket_gid environment_name git_dir image profile runtime
     local podman_runtime=false
     local worktree_git_file=""
     local -a git_mounts=()
     local -a runtime_args=(run --rm)
 
-    [[ $# -ge 3 ]] || run_usage
-    dev_shell="$1"
-    profile="$2"
-    shift 2
-    case "${dev_shell}" in
-        default|packaging) ;;
-        *) run_usage ;;
-    esac
+    [[ $# -ge 2 ]] || run_usage
+    profile="$1"
+    shift
     case "${profile}" in
         none|engine|sandbox|interactive) ;;
         *) run_usage ;;
@@ -320,26 +308,20 @@ container_run() {
         git_mounts+=(--volume "$(host_volume "${worktree_git_file}" "${repo_root}/.git" ro)")
     fi
 
-    flake_path="${repo_root//%/%25}"
-    flake_path="${flake_path// /%20}"
-    flake_path="${flake_path//#/%23}"
-    flake_path="${flake_path//\?/%3F}"
     exec "${runtime_prefix[@]}" "${runtime}" "${runtime_args[@]}" \
         --workdir "${repo_root}" \
         --env "CARGO_TARGET_DIR=${repo_root}/target" \
         --env HOME=/home/rufin \
-        --env NIX_REMOTE=local \
         --env RUFIN_CONTAINER=1 \
         --env USER=rufin \
         --env "XDG_RUNTIME_DIR=/run/user/${container_uid}" \
         --volume "$(host_volume "${repo_root}" "${repo_root}" rw)" \
         --volume "$(host_volume "${state_dir}/home" /home/rufin rw)" \
-        --volume "$(host_volume "${state_dir}/nix" /nix rw)" \
         --volume "$(host_volume "${state_dir}/xdg-runtime" "/run/user/${container_uid}" rw)" \
         --volume "$(host_volume "${state_dir}/target" "${repo_root}/target" rw)" \
         "${git_mounts[@]}" \
         "${image}" \
-        nix --accept-flake-config develop "git+file://${flake_path}#${dev_shell}" --command "$@"
+        "$@"
 }
 
 action="${1:-status}"
@@ -384,7 +366,7 @@ case "${action}" in
             echo "Run 'just container setup' first." >&2
             exit 1
         fi
-        container_run default interactive bash
+        container_run interactive bash
         ;;
     disable)
         require_host disable
@@ -393,7 +375,9 @@ case "${action}" in
         ;;
     reset)
         require_host reset
-        make_private_nix_writable
+        if [[ -d "${state_dir}" ]]; then
+            chmod -R u+w "${state_dir}"
+        fi
         rm -rf "${state_dir}"
         echo "Container cache removed."
         ;;
@@ -406,9 +390,9 @@ case "${action}" in
         echo "Project build state removed."
         ;;
     run)
-        [[ $# -ge 3 ]] || run_usage
+        [[ $# -ge 2 ]] || run_usage
         if [[ "${RUFIN_CONTAINER:-0}" == "1" || ! -f "${enabled_file}" ]]; then
-            shift 2
+            shift
             exec "$@"
         fi
         container_run "$@"

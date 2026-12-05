@@ -14,8 +14,9 @@ on:
       - CMakePresets.json
       - cmake/**
       - crates/**
-      - flake.lock
-      - flake.nix
+      - justfile
+      - packaging/container/**
+      - scripts/container
       - scripts/rust-cache-command
       - sgconfig.yml
       - '!**/*.md'
@@ -34,9 +35,6 @@ concurrency:
   group: checks-${{ github.ref }}
   cancel-in-progress: true
 
-env:
-  CACHIX_CACHE_NAME: rufin
-
 jobs:
   changes:
     name: Changes
@@ -45,7 +43,6 @@ jobs:
       build_container_image: ${{ steps.select.outputs.build_container_image }}
       check_workflows: ${{ steps.select.outputs.check_workflows }}
       jobs: ${{ steps.select.outputs.jobs }}
-      use_current_nix: ${{ steps.select.outputs.use_current_nix }}
 
     steps:
       - name: Check out repository
@@ -92,15 +89,13 @@ jobs:
 
           build_container_image=false
           check_workflows=false
-          use_current_nix=false
 
           if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then
-            add_jobs "${package_jobs[@]}" aur_git container
+            add_jobs "${package_jobs[@]}" aur_git
             add_jobs source_checks "${workspace_jobs[@]}" cargo-deny
             add_jobs android
             build_container_image=true
             check_workflows=true
-            use_current_nix=true
           elif [[ "$GITHUB_EVENT_NAME" == "push" ]]; then
             git cat-file -e "${BASE_SHA}^{commit}"
             git cat-file -e "${HEAD_SHA}^{commit}"
@@ -109,8 +104,12 @@ jobs:
               case "$path" in
                 android/*|*.kt|*.kts|crates/rufin-android/*|.github/workflows/android-build.yml)
                   ;;
-                crates/ui/*|crates/rufin/*|xtask/*)
+                crates/ui/*|crates/rufin/*|xtask/*|justfile|scripts/container)
                   add_jobs source_checks workspace
+                  ;;
+                packaging/container/*)
+                  add_jobs source_checks workspace
+                  build_container_image=true
                   ;;
                 *)
                   add_jobs source_checks "${workspace_jobs[@]}"
@@ -168,13 +167,13 @@ jobs:
                   ;;
                 CMakeLists.txt|CMakePresets.json|cmake/*)
                   # Package builds otherwise run manually or for a draft release.
-                  add_jobs "${workspace_jobs[@]}" "${package_jobs[@]}" container
+                  add_jobs "${workspace_jobs[@]}" "${package_jobs[@]}"
                   ;;
                 .github/workflows/container-image.yml|scripts/container|justfile)
-                  add_jobs container
+                  add_jobs source_checks workspace
                   ;;
                 nextest.toml)
-                  add_jobs container "${workspace_jobs[@]}"
+                  add_jobs "${workspace_jobs[@]}"
                   ;;
                 .github/workflows/checks.yml)
                   add_jobs "${workspace_jobs[@]}"
@@ -185,8 +184,7 @@ jobs:
                 ast-grep/*|sgconfig.yml)
                   ;;
                 flake.lock|flake.nix)
-                  add_jobs container
-                  use_current_nix=true
+                  add_jobs nix
                   ;;
                 scripts/rust-cache-command)
                   add_jobs workspace workspace_windows
@@ -195,7 +193,7 @@ jobs:
                   add_jobs cargo-deny
                   ;;
                 packaging/container/*)
-                  add_jobs container
+                  add_jobs source_checks workspace
                   build_container_image=true
                   ;;
                 packaging/*|scripts/*|.github/workflows/*.yml|.github/workflows/*.yaml)
@@ -209,11 +207,7 @@ jobs:
             done
           fi
 
-          if [[ -n "${selected_jobs[container]+selected}" ]]; then
-            unset 'selected_jobs[workspace]' 'selected_jobs[source_checks]'
-          fi
-
-          for job in "${package_jobs[@]}" aur_git android container "${workspace_jobs[@]}"; do
+          for job in "${package_jobs[@]}" aur_git android "${workspace_jobs[@]}"; do
             if [[ -n "${selected_jobs[$job]+selected}" ]]; then
               add_jobs cargo-deny
               break
@@ -233,7 +227,6 @@ jobs:
             echo "build_container_image=$build_container_image"
             echo "check_workflows=$check_workflows"
             echo "jobs=$jobs"
-            echo "use_current_nix=$use_current_nix"
           } >> "$GITHUB_OUTPUT"
           echo "Selected build jobs: $jobs"
 
@@ -324,36 +317,6 @@ jobs:
     with:
       ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
-  container:
-    name: Container
-    needs: changes
-    if: contains(fromJSON(needs.changes.outputs.jobs), 'container')
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-          persist-credentials: false
-
-      - name: Build container image
-        if: needs.changes.outputs.build_container_image == 'true'
-        run: |
-          docker build \
-            --file packaging/container/Containerfile \
-            --tag localhost/rufin-dev:ci \
-            packaging/container
-
-      - name: Check Rufin through container
-        env:
-          RUFIN_CONTAINER_IMAGE: ${{ needs.changes.outputs.build_container_image == 'true' && 'localhost/rufin-dev:ci' || 'ghcr.io/rufin-app/rufin-dev:latest' }}
-          RUFIN_CONTAINER_RUNTIME: docker
-        run: |
-          set -euo pipefail
-          scripts/container setup
-          scripts/container run default none just _ci
-
   source_checks:
     name: Source checks
     needs: changes
@@ -367,30 +330,38 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
 
-      - name: Install Nix
-        uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # v31
-        with:
-          extra_nix_config: |
-            extra-substituters = https://rufin.cachix.org
-            extra-trusted-public-keys = rufin.cachix.org-1:7+XHqna/b9jZpCorYvZIoE0UjLju4IKbXlJGt35+SNc=
+      - name: Set up development container
+        env:
+          BUILD_CONTAINER_IMAGE: ${{ needs.changes.outputs.build_container_image }}
+        run: |
+          set -euo pipefail
+          image=ghcr.io/rufin-app/rufin-dev:latest
+          if [[ "$BUILD_CONTAINER_IMAGE" == "true" ]]; then
+            image=localhost/rufin-dev:ci
+            docker build --file packaging/container/Containerfile --tag "$image" packaging/container
+          fi
+          RUFIN_CONTAINER_IMAGE="$image" RUFIN_CONTAINER_RUNTIME=docker scripts/container setup
 
       - name: Check Rust formatting
-        run: nix --accept-flake-config develop .#checks --command cargo fmt --all -- --check
+        run: scripts/container run none cargo fmt --all -- --check
 
       - name: Check translation template
-        run: nix --accept-flake-config develop .#checks --command cargo run --locked -p xtask -- generate i18n-template --check
+        run: scripts/container run none cargo run --locked -p xtask -- generate i18n-template --check
 
       - name: Check Linux Cargo sources
-        run: nix --accept-flake-config develop .#checks --command cargo run --locked -p xtask -- generate flatpak-sources --check
+        run: scripts/container run none cargo run --locked -p xtask -- generate flatpak-sources --check
 
       - name: Check RefCell borrows
-        run: nix --accept-flake-config develop .#checks --command just _ast-grep
+        run: scripts/container run none just _ast-grep
 
   workspace:
     name: Workspace
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.jobs), 'workspace')
     runs-on: ubuntu-latest
+    env:
+      # The container's Cargo home, so the build cache keeps the registry it uses.
+      CARGO_HOME: ${{ github.workspace }}/.local/container/home/.cargo
 
     steps:
       - name: Check out repository
@@ -399,59 +370,48 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
 
-      - name: Select Nix environment
-        id: nix-environment
+      - name: Set up development container
         env:
-          BASE_REF: ${{ github.event.pull_request.base.sha || '' }}
-          USE_CURRENT_NIX: ${{ needs.changes.outputs.use_current_nix }}
+          BUILD_CONTAINER_IMAGE: ${{ needs.changes.outputs.build_container_image }}
         run: |
           set -euo pipefail
-          if [[ "$USE_CURRENT_NIX" == "true" || -z "$BASE_REF" ]]; then
-            echo "target=." >> "$GITHUB_OUTPUT"
-          else
-            echo "target=github:rufin-app/rufin/$BASE_REF" >> "$GITHUB_OUTPUT"
+          image=ghcr.io/rufin-app/rufin-dev:latest
+          if [[ "$BUILD_CONTAINER_IMAGE" == "true" ]]; then
+            image=localhost/rufin-dev:ci
+            docker build --file packaging/container/Containerfile --tag "$image" packaging/container
           fi
-
-      - name: Install Nix
-        uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # v31
-        with:
-          extra_nix_config: |
-            connect-timeout = 10
-            download-attempts = 5
-            extra-substituters = https://rufin.cachix.org
-            extra-trusted-public-keys = rufin.cachix.org-1:7+XHqna/b9jZpCorYvZIoE0UjLju4IKbXlJGt35+SNc=
-            max-substitution-jobs = 4
-            stalled-download-timeout = 90
+          RUFIN_CONTAINER_IMAGE="$image" RUFIN_CONTAINER_RUNTIME=docker scripts/container setup
 
       - name: Restore Rust build cache
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           cache-bin: "false"
           prefix-key: v2-rust
+          workspaces: ". -> .local/container/target"
           save-if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/master' }}
-          cmd-format: bash scripts/rust-cache-command nix "${{ steps.nix-environment.outputs.target }}" {0}
+          cmd-format: bash scripts/container run none {0}
 
       - name: Check Rust lints
         if: github.event_name != 'push'
         run: >-
-          nix --accept-flake-config develop "${{ steps.nix-environment.outputs.target }}" --command
+          scripts/container run none
           cargo clippy --workspace --all-targets --locked
           --features app-identity/development
 
       - name: Run Rust tests
         if: github.event_name != 'push'
         run: >-
-          nix --accept-flake-config develop "${{ steps.nix-environment.outputs.target }}" --command
+          scripts/container run none
           cargo nextest run --config-file nextest.toml --workspace --all-targets --locked
           --features app-identity/development --test-threads 4
 
       - name: Warm Rust build cache
         if: github.event_name == 'push'
         run: |
-          nix --accept-flake-config develop "${{ steps.nix-environment.outputs.target }}" --command \
+          scripts/container run none \
             cargo check --workspace --all-targets --locked \
               --features app-identity/development
-          nix --accept-flake-config develop "${{ steps.nix-environment.outputs.target }}" --command \
+          scripts/container run none \
             cargo test --workspace --all-targets --locked --no-run \
               --features app-identity/development
 
@@ -593,7 +553,7 @@ jobs:
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           cache-bin: "false"
-          cmd-format: msys2 -c "bash scripts/rust-cache-command direct {0}"
+          cmd-format: msys2 -c "bash scripts/rust-cache-command {0}"
           prefix-key: v1-rust
           save-if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/master' }}
           shared-key: windows-ucrt64
@@ -641,7 +601,6 @@ jobs:
       - flatpak
       - macos
       - windows
-      - container
       - source_checks
       - workspace
       - workspace_macos

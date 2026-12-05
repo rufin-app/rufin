@@ -1,37 +1,96 @@
-FROM registry.fedoraproject.org/fedora-minimal:44
+FROM registry.fedoraproject.org/fedora-minimal:45 AS tools
+
+# renovate: crate=cargo-nextest
+ARG CARGO_NEXTEST_VERSION=0.9.152
+# renovate: crate=ast-grep
+ARG AST_GREP_VERSION=0.51.3
+
+RUN dnf -y --setopt='*.countme=0' --setopt=install_weak_deps=False install cargo gcc gcc-c++ \
+    && cargo install --locked --root /opt/tools \
+        "cargo-nextest@${CARGO_NEXTEST_VERSION}" \
+        "ast-grep@${AST_GREP_VERSION}"
+
+FROM registry.fedoraproject.org/fedora-minimal:45
 
 LABEL org.opencontainers.image.source="https://github.com/rufin-app/rufin" \
       org.opencontainers.image.description="Rufin development environment"
 
-RUN sed -i 's/^countme=1$/countme=0/' /etc/yum.repos.d/*.repo \
-    && dnf -y \
+RUN dnf -y \
+        --setopt='*.countme=0' \
         --setopt=install_weak_deps=False \
         --setopt=tsflags=nodocs \
         install \
+            appstream \
             bash \
+            bsdtar \
+            bubblewrap \
             ca-certificates \
+            cargo \
+            cargo-deny \
+            clippy \
+            cmake \
             curl \
+            dbus-daemon \
+            debugedit \
+            desktop-file-utils \
+            docker-cli \
+            fakeroot \
+            file \
             findutils \
+            flatpak \
+            flatpak-builder \
+            gcc \
+            gettext \
             git-core \
+            glib-networking \
+            gstreamer1-plugin-libav \
+            gstreamer1-plugins-bad-free \
+            gstreamer1-plugins-bad-free-extras \
+            gstreamer1-plugins-base \
+            gstreamer1-plugins-good \
+            gstreamer1-plugins-ugly-free \
             gzip \
-            nix \
+            jq \
+            just \
+            ninja-build \
+            pacman \
+            perl-interpreter \
+            pkgconf-pkg-config \
+            'pkgconfig(gdk-pixbuf-2.0)' \
+            'pkgconfig(glib-2.0)' \
+            'pkgconfig(gstreamer-1.0)' \
+            'pkgconfig(gstreamer-allocators-1.0)' \
+            'pkgconfig(gstreamer-app-1.0)' \
+            'pkgconfig(gstreamer-audio-1.0)' \
+            'pkgconfig(gstreamer-controller-1.0)' \
+            'pkgconfig(gstreamer-gl-1.0)' \
+            'pkgconfig(gstreamer-gl-egl-1.0)' \
+            'pkgconfig(gstreamer-gl-wayland-1.0)' \
+            'pkgconfig(gstreamer-pbutils-1.0)' \
+            'pkgconfig(gstreamer-tag-1.0)' \
+            'pkgconfig(gstreamer-video-1.0)' \
+            'pkgconfig(gtk4)' \
+            'pkgconfig(libadwaita-1)' \
+            rust \
+            rustfmt \
             shadow-utils \
             tar \
+            wavpack \
             which \
             xz \
+            zstd \
     && dnf clean all \
     && rm -rf /var/cache/dnf
 
+COPY --from=tools /opt/tools/bin/ /usr/local/bin/
+
 RUN groupadd --gid 1000 rufin \
     && useradd --uid 1000 --gid 1000 --create-home rufin \
-    && mkdir -p /nix /workspace \
-    && chown -R rufin:rufin /nix /workspace
-
-COPY --chmod=0644 nix.conf /etc/nix/nix.conf
+    && mkdir -p /workspace \
+    && chown rufin:rufin /workspace
 
 ENV DO_NOT_TRACK=1 \
     HOME=/home/rufin \
-    NIX_REMOTE=local \
     USER=rufin
 
 USER rufin

@@ -51,36 +51,25 @@ Native development uses CMake 3.25 or newer and Ninja. For the complete host
 package requirements, see
 [README.md#building-locally](README.md#building-locally).
 
-If you have nix available, it is easier to:
-
-```bash
-git clone https://github.com/rufin-app/rufin.git
-cd Rufin
-nix develop
-```
-
-The cache for `master` and release tags is available through Cachix:
-
-```bash
-nix-shell -p cachix --run "cachix use rufin"
-```
-
-If you do not want to install Linux dependencies on your host or do not have
-Nix available, Rufin also provides a minimal Fedora container that enters the
-same Nix development shell. It can run checks and build the Linux app, Arch
-package, Flatpak, and RPMs, but it cannot start Rufin or build the native macOS
-and Windows packages.
+If you do not want to install Linux dependencies on your host, Rufin provides a
+Fedora development container, the same environment CI uses. It can run checks
+and build the Linux app, Arch package, Flatpak, and RPMs, but it cannot start
+Rufin or build the native macOS and Windows packages.
 
 ```bash
 just container setup
 ```
 
+A binary built in the container runs only on a host at least as new as its
+Fedora base, with GTK, libadwaita and the GStreamer plugins installed. To run
+Rufin without installing them, build the Flatpak with `just build flatpak`.
+
 ### Android
 
 Android development runs on Linux or macOS. Install rustup, a Gradle-compatible
 JDK 17 or newer, `just`, CMake 3.25 or newer, Make, `pkg-config`, gettext, curl,
-tar, xz, and the Android SDK command-line tools. On Linux, `nix develop`
-provides the host build tools. Set `ANDROID_HOME` to your SDK directory, then install:
+tar, xz, and the Android SDK command-line tools. Set `ANDROID_HOME` to your SDK
+directory, then install:
 
 ```bash
 sdkmanager "platforms;android-37.2" "build-tools;36.1.0" "ndk;29.0.14206865" "platform-tools"

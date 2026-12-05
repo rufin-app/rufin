@@ -338,7 +338,7 @@ platform behavior testing.
 On Windows, `just build` creates the isolated versioned
 `.local/artifacts/Rufin.Devel-*-setup.exe` installer.
 
-Testing, Nix, and container controls are documented in
+Testing and container controls are documented in
 [CONTRIBUTING.md](CONTRIBUTING.md#development-environment).
 
 # Troubleshooting

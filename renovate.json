@@ -1,11 +1,20 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "description": "Renovate owns dependency updates for Cargo crates, GitHub Actions, and Nix inputs.",
+  "description": "Renovate owns dependency updates for Cargo crates, GitHub Actions, Nix inputs and the development image.",
   "extends": ["config:recommended"],
-  "enabledManagers": ["cargo", "github-actions", "nix"],
+  "enabledManagers": ["cargo", "custom.regex", "dockerfile", "github-actions", "nix"],
   "nix": {
     "enabled": true
   },
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "Cargo tools the development image installs.",
+      "managerFilePatterns": ["/^packaging/container/Containerfile$/"],
+      "matchStrings": ["# renovate: crate=(?<depName>\\S+)\\nARG \\w+=(?<currentValue>\\S+)"],
+      "datasourceTemplate": "crate"
+    }
+  ],
   "cargo": {
     "ignorePaths": ["packaging/linux/**"]
   },

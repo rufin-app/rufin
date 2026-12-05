@@ -33,18 +33,9 @@ jobs:
           image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/rufin-dev"
           docker build \
             --file packaging/container/Containerfile \
-            --tag localhost/rufin-dev:ci \
             --tag "$image:latest" \
             --tag "$image:$GITHUB_SHA" \
             packaging/container
-
-      - name: Check Rufin through image
-        env:
-          RUFIN_CONTAINER_IMAGE: localhost/rufin-dev:ci
-          RUFIN_CONTAINER_RUNTIME: docker
-        run: |
-          scripts/container setup
-          scripts/container run default none just _ci
 
       - name: Log in to GHCR
         if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master')

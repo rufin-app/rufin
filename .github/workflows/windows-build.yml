@@ -98,7 +98,7 @@ jobs:
         with:
           cache-bin: "false"
           cache-on-failure: true
-          cmd-format: msys2 -c "bash scripts/rust-cache-command direct {0}"
+          cmd-format: msys2 -c "bash scripts/rust-cache-command {0}"
           prefix-key: v1-rust
           save-if: ${{ github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master') }}
           shared-key: windows-package-ucrt64
