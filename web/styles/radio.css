@@ -140,20 +140,18 @@
   font-variant-numeric: tabular-nums;
   color: rgba(255, 255, 255, 0.6);
 }
-.radio-heard b {
-  flex: 0 1 auto;
+/* The title and the artist slide as one line when it is wider than the row (ui.js slideText). */
+.radio-heard-line {
+  flex: 1;
   min-width: 0;
-  overflow: hidden;
+}
+.radio-heard b {
   font-weight: 500;
-  text-overflow: ellipsis;
   color: rgba(255, 255, 255, 0.86);
 }
 .radio-heard i {
-  flex: 0 3 auto;
-  min-width: 0;
-  overflow: hidden;
+  margin-inline-start: 8px;
   font-style: normal;
-  text-overflow: ellipsis;
   color: rgba(255, 255, 255, 0.62);
 }
 
@@ -161,14 +159,19 @@
   .radio-card {
     padding: 20px;
   }
+  /* As GTK: the text keeps its buttons' width and Heard takes the rest, up to 340px. */
   .radio-card:has(.radio-heard) {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 340px);
+    grid-template-columns: minmax(min-content, 1fr) minmax(0, 340px);
     align-items: center;
     gap: 24px;
   }
   .radio-top {
+    grid-template-columns: auto minmax(min-content, 1fr);
     gap: 24px;
+  }
+  .radio-text > :not(.detail-actions) {
+    contain: inline-size;
   }
   .radio-logo {
     width: 164px;

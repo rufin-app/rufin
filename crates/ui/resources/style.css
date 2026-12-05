@@ -4324,15 +4324,9 @@ button.menu-preview-entry:not(.menu-preview-shown) label {
   color: rgba(255, 255, 255, 0.6);
 }
 
-.radio-heard-title {
+.radio-heard-line {
   font-size: 10.5pt;
-  font-weight: 500;
   color: rgba(255, 255, 255, 0.86);
-}
-
-.radio-heard-artist {
-  font-size: 10.5pt;
-  color: rgba(255, 255, 255, 0.62);
 }
 
 /* A station's card: a click plays it, so it answers the pointer as a button does. */

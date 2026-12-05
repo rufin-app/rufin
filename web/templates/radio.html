@@ -29,7 +29,7 @@
       </div>
       {% if !air.heard.is_empty() %}<div class="radio-heard">
         <h3>{{ localization::tr("Heard") }}</h3>
-        <ol>{% for song in air.heard %}<li><time data-at="{{ song.at_unix_seconds }}"></time><b>{{ song.title }}</b><i>{{ song.artist }}</i></li>{% endfor %}</ol>
+        <ol>{% for song in air.heard %}<li><time data-at="{{ song.at_unix_seconds }}"></time><span class="radio-heard-line"><b>{{ song.title }}</b><i>{{ song.artist }}</i></span></li>{% endfor %}</ol>
       </div>{% endif %}
     </div>
     </form>

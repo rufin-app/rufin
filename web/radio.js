@@ -143,6 +143,7 @@ async function loadRadio(path, signal, opening) {
   const page = $("content").querySelector(".radio-page");
   savedOn = page.dataset.savedOn;
   for (const node of page.querySelectorAll("time[data-at]")) node.textContent = clock(Number(node.dataset.at));
+  for (const node of page.querySelectorAll(".radio-heard-line")) slideText(node);
   for (const node of page.querySelectorAll(".detail-meta")) {
     slideText(node.querySelector(".detail-facts"));
     bindGenres(node);
