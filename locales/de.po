@@ -3836,6 +3836,12 @@ msgstr "Ausführender"
 msgid "Personal API key"
 msgstr "Persönlicher API-Schlüssel"
 
+msgid "Pick each line as it starts"
+msgstr ""
+
+msgid "Pick each line as it starts, or press Enter for the next"
+msgstr ""
+
 msgid "Pick"
 msgstr ""
 

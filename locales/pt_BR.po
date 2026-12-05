@@ -3812,6 +3812,12 @@ msgstr "Intérprete"
 msgid "Personal API key"
 msgstr "Usar chave de API"
 
+msgid "Pick each line as it starts"
+msgstr ""
+
+msgid "Pick each line as it starts, or press Enter for the next"
+msgstr ""
+
 msgid "Pick"
 msgstr ""
 

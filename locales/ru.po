@@ -3790,6 +3790,14 @@ msgstr "Исполнитель"
 msgid "Personal API key"
 msgstr "Персональный ключ API"
 
+#, fuzzy
+#| msgid "Drag the ruler, or pick a line as it starts"
+msgid "Pick each line as it starts"
+msgstr "Перетащите линейку или выберите линию в начале"
+
+msgid "Pick each line as it starts, or press Enter for the next"
+msgstr ""
+
 msgid "Pick"
 msgstr ""
 

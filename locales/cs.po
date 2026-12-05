@@ -4372,6 +4372,12 @@ msgstr ""
 msgid "Personal API key"
 msgstr "Použít API klíč"
 
+msgid "Pick each line as it starts"
+msgstr ""
+
+msgid "Pick each line as it starts, or press Enter for the next"
+msgstr ""
+
 msgid "Pick"
 msgstr ""
 

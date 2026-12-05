@@ -3640,6 +3640,12 @@ msgstr ""
 msgid "Personal API key"
 msgstr ""
 
+msgid "Pick each line as it starts"
+msgstr ""
+
+msgid "Pick each line as it starts, or press Enter for the next"
+msgstr ""
+
 msgid "Pick"
 msgstr ""
 

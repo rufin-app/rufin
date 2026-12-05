@@ -3704,6 +3704,14 @@ msgstr "İcracı"
 msgid "Personal API key"
 msgstr "Kişisel API anahtarı"
 
+#, fuzzy
+#| msgid "Drag the ruler, or pick a line as it starts"
+msgid "Pick each line as it starts"
+msgstr "Cetveli sürükleyin ya da çizginin başlangıç noktasını seçin"
+
+msgid "Pick each line as it starts, or press Enter for the next"
+msgstr ""
+
 msgid "Pick"
 msgstr "Seç"
 

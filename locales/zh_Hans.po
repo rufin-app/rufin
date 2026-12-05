@@ -3610,6 +3610,14 @@ msgstr "表演者"
 msgid "Personal API key"
 msgstr "个人 API 密钥"
 
+#, fuzzy
+#| msgid "Drag the ruler, or pick a line as it starts"
+msgid "Pick each line as it starts"
+msgstr "拖动标尺，或在某句开始时选中它"
+
+msgid "Pick each line as it starts, or press Enter for the next"
+msgstr ""
+
 msgid "Pick"
 msgstr ""
 

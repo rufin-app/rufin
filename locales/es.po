@@ -3734,6 +3734,14 @@ msgstr "Intérprete"
 msgid "Personal API key"
 msgstr "Clave de API personal"
 
+#, fuzzy
+#| msgid "Drag the ruler, or pick a line as it starts"
+msgid "Pick each line as it starts"
+msgstr "Arrastra la regla, o toma una donde inicia"
+
+msgid "Pick each line as it starts, or press Enter for the next"
+msgstr ""
+
 msgid "Pick"
 msgstr "Tomar"
 

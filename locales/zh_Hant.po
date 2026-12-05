@@ -4274,6 +4274,12 @@ msgstr ""
 msgid "Personal API key"
 msgstr "使用 API 金鑰"
 
+msgid "Pick each line as it starts"
+msgstr ""
+
+msgid "Pick each line as it starts, or press Enter for the next"
+msgstr ""
+
 msgid "Pick"
 msgstr ""
 
