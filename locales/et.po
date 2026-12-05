@@ -5380,7 +5380,9 @@ msgstr "Lõpeta"
 msgid "Storage"
 msgstr "Andmeruum"
 
-msgid "Store calculated loudness in supported Local music files"
+#, fuzzy
+#| msgid "Store calculated loudness in supported Local music files"
+msgid "Store calculated loudness in supported music files"
 msgstr ""
 "Salvesta arvutatud valjus toetatud muusikafailidesse kohalikus meediumikogus"
 

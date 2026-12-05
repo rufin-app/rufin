@@ -5548,7 +5548,7 @@ msgstr "Pysäytä"
 msgid "Storage"
 msgstr "Tallennustila"
 
-msgid "Store calculated loudness in supported Local music files"
+msgid "Store calculated loudness in supported music files"
 msgstr ""
 
 msgid "Stream address"

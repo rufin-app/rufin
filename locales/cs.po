@@ -6101,7 +6101,7 @@ msgstr ""
 msgid "Storage"
 msgstr "Tajné úložiště"
 
-msgid "Store calculated loudness in supported Local music files"
+msgid "Store calculated loudness in supported music files"
 msgstr ""
 
 #, fuzzy

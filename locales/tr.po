@@ -5104,7 +5104,9 @@ msgstr "Durdur"
 msgid "Storage"
 msgstr "Depolama"
 
-msgid "Store calculated loudness in supported Local music files"
+#, fuzzy
+#| msgid "Store calculated loudness in supported Local music files"
+msgid "Store calculated loudness in supported music files"
 msgstr "Hesaplanan ses yüksekliğini desteklenen Yerel müzik dosyalarında sakla"
 
 msgid "Stream address"

@@ -5205,7 +5205,9 @@ msgstr "Остановить"
 msgid "Storage"
 msgstr "Хранилище"
 
-msgid "Store calculated loudness in supported Local music files"
+#, fuzzy
+#| msgid "Store calculated loudness in supported Local music files"
+msgid "Store calculated loudness in supported music files"
 msgstr ""
 "Сохранять рассчитанную громкость в поддерживаемых локальных музыкальных "
 "файлах"

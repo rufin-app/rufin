@@ -5009,7 +5009,9 @@ msgstr "停止"
 msgid "Storage"
 msgstr "存储"
 
-msgid "Store calculated loudness in supported Local music files"
+#, fuzzy
+#| msgid "Store calculated loudness in supported Local music files"
+msgid "Store calculated loudness in supported music files"
 msgstr "将计算出的响度写入兼容的本地音乐文件"
 
 msgid "Stream address"

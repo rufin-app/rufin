@@ -5933,7 +5933,9 @@ msgstr "Apturēt"
 msgid "Storage"
 msgstr "Slēptā krātuve"
 
-msgid "Store calculated loudness in supported Local music files"
+#, fuzzy
+#| msgid "Store calculated loudness in supported Local music files"
+msgid "Store calculated loudness in supported music files"
 msgstr "Saglabāt aprēķināto skaļumu atbalstītajos lokālajos mūzikas failos"
 
 #, fuzzy

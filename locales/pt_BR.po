@@ -5242,7 +5242,9 @@ msgstr "Parar"
 msgid "Storage"
 msgstr "Armazenamento"
 
-msgid "Store calculated loudness in supported Local music files"
+#, fuzzy
+#| msgid "Store calculated loudness in supported Local music files"
+msgid "Store calculated loudness in supported music files"
 msgstr "Armazenar loudness calculada em arquivos de música local compatíveis"
 
 msgid "Stream address"

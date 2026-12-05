@@ -5086,7 +5086,9 @@ msgstr "Arrêter"
 msgid "Storage"
 msgstr "Stockage"
 
-msgid "Store calculated loudness in supported Local music files"
+#, fuzzy
+#| msgid "Store calculated loudness in supported Local music files"
+msgid "Store calculated loudness in supported music files"
 msgstr ""
 "Stocker le volume sonore calculé dans les fichiers de musique Local pris en "
 "charge"
