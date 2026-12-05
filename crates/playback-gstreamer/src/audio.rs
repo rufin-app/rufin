@@ -876,9 +876,59 @@ pub(super) fn watch_audio_outputs(changed: impl Fn() + Send + 'static) {
     let mut outputs = super::lock_recover(&OUTPUTS);
     outputs.seen = outputs.list().into_iter().map(|output| output.id).collect();
     drop(outputs);
+    #[cfg(target_os = "macos")]
+    watch_default_output();
     // The first check reports the default device.
     outputs_changed();
 }
+
+/// osxaudio's device provider hears of devices that come and go, not of a new default.
+#[cfg(target_os = "macos")]
+#[allow(unsafe_code)]
+fn watch_default_output() {
+    use objc2_core_audio::{
+        AudioObjectAddPropertyListener, AudioObjectID, AudioObjectPropertyAddress,
+        kAudioHardwarePropertyDefaultOutputDevice, kAudioObjectPropertyElementMain,
+        kAudioObjectPropertyScopeGlobal, kAudioObjectSystemObject,
+    };
+    use std::{ffi::c_void, ptr::NonNull};
+
+    unsafe extern "C-unwind" fn changed(
+        _: AudioObjectID,
+        _: u32,
+        _: NonNull<AudioObjectPropertyAddress>,
+        _: *mut c_void,
+    ) -> i32 {
+        // The provider tells which device is the default as it lists them.
+        super::lock_recover(&OUTPUTS).list();
+        outputs_changed();
+        0
+    }
+
+    static WATCHED: std::sync::Once = std::sync::Once::new();
+    WATCHED.call_once(|| {
+        let address = AudioObjectPropertyAddress {
+            mSelector: kAudioHardwarePropertyDefaultOutputDevice,
+            mScope: kAudioObjectPropertyScopeGlobal,
+            mElement: kAudioObjectPropertyElementMain,
+        };
+        // SAFETY: CoreAudio copies the address, and the listener takes no client data.
+        let status = unsafe {
+            AudioObjectAddPropertyListener(
+                kAudioObjectSystemObject as AudioObjectID,
+                NonNull::from(&address),
+                Some(changed),
+                std::ptr::null_mut(),
+            )
+        };
+        if status != 0 {
+            tracing::warn!(status, "Could not watch the default audio output");
+        }
+    });
+}
+
+/// With no device selected, osxaudiosink keeps playing to the default it opened.
+const DEFAULT_OUTPUT_STAYS: bool = cfg!(target_os = "macos");
 
 pub(super) struct OutputChange {
     /// The selected device is gone.
@@ -887,6 +937,8 @@ pub(super) struct OutputChange {
     pub returned: bool,
     /// The system's default device, when it is another than last reported.
     pub default: Option<Option<String>>,
+    /// The system's default moved to another device that the output has to open anew.
+    pub reopen: bool,
 }
 
 /// What happened to the `selected` output since the engine last asked.
@@ -909,6 +961,13 @@ pub(super) fn audio_output_change(selected: Option<&str>) -> OutputChange {
             None => now.difference(&outputs.seen).next().is_some(),
         },
         default: (outputs.default.as_ref() != Some(&default)).then(|| default.clone()),
+        reopen: DEFAULT_OUTPUT_STAYS
+            && selected.is_none()
+            && default.is_some()
+            && outputs
+                .default
+                .as_ref()
+                .is_some_and(|last| *last != default),
     };
     outputs.default = Some(default);
     outputs.seen = now;
@@ -1033,11 +1092,17 @@ pub(super) fn selected_output_unavailable(selected: &str) -> BackendFailure {
 }
 
 fn set_output_target(output: &gst::Element, target: Option<&str>) -> bool {
+    // osxaudiosink's `device` is a number: that sink plays to the device it was made for.
+    let named = |element: &gst::glib::Object, property: &str| {
+        element
+            .find_property(property)
+            .is_some_and(|property| property.value_type() == String::static_type())
+    };
     let apply = |element: &gst::glib::Object| {
-        if element.find_property("device").is_some() {
+        if named(element, "device") {
             element.set_property("device", target.unwrap_or("@DEFAULT_SINK@"));
             true
-        } else if element.find_property("target-object").is_some() {
+        } else if named(element, "target-object") {
             element.set_property("target-object", target);
             true
         } else {

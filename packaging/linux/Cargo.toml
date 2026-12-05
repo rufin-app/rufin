@@ -100,6 +100,7 @@ mpris-server = "0.10.0"
 notify = "8.2.0"
 objc2 = "0.6.4"
 objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "NSImage"] }
+objc2-core-audio = { version = "0.3.2", default-features = false, features = ["std", "AudioHardware"] }
 objc2-foundation = { version = "0.3.2", default-features = false, features = [
     "std",
     "NSDictionary",
