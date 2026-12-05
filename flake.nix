@@ -47,6 +47,7 @@
                 ./cmake
                 ./crates
                 ./vendor
+                ./resources/avatars
                 ./resources/icons/hicolor
                 ./resources/app.rufin.rufin.desktop
                 ./resources/app.rufin.rufin.metainfo.xml
