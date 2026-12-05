@@ -303,8 +303,7 @@ impl super::PlayerUi {
         // The window's header is not part of the picture.
         shell.chrome.topbar.header.set_visible(false);
         let window = &shell.chrome.window;
-        let took_screen =
-            cfg!(not(any(target_os = "windows", target_os = "macos"))) && !window.is_fullscreen();
+        let took_screen = !window.is_fullscreen();
         if took_screen {
             window.fullscreen();
         }
