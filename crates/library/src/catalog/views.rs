@@ -270,12 +270,15 @@ pub(crate) struct Totals {
     pub(crate) plays: u64,
     pub(crate) last_played: Option<u32>,
     pub(crate) albums: u32,
+    /// Tracks that are a video or have one paired.
+    pub(crate) videos: u32,
 }
 
 impl Totals {
     fn add(&mut self, record: &TrackRec) {
         self.tracks += 1;
         self.duration += u64::from(record.duration_ms);
+        self.videos += u32::from(record.flags & (VIDEO | VIDEO_PAIR) != 0);
     }
 
     /// Adds a playlist's or smart playlist's track with its download.
@@ -295,6 +298,7 @@ impl Totals {
             track_count: i64::from(self.tracks),
             duration_millis: self.duration as i64,
             downloaded_count: i64::from(self.downloaded),
+            video_count: i64::from(self.videos),
         }
     }
 }

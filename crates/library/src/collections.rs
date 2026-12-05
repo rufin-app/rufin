@@ -105,6 +105,8 @@ pub struct CollectionSummary {
     pub track_count: i64,
     pub duration_millis: i64,
     pub downloaded_count: i64,
+    /// Tracks that are a video or have one paired.
+    pub video_count: i64,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]

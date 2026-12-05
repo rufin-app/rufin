@@ -802,11 +802,11 @@ fn page_head<'a>(
     }
     // An artist with videos has their tracks with one a press away.
     if let Some(videos) = opened.view.artist_videos() {
-        let mut page = token.at(videos.route);
-        page.options.filters = videos.filters;
+        let mut page = token.at(videos.list.route);
+        page.options.filters = videos.list.filters;
         head.counts.push((
             "rufin-video-x-generic-symbolic",
-            localization::tr("Videos"),
+            localization::video_count_text(videos.count),
             page.json(),
         ));
     }

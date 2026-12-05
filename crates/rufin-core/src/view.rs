@@ -106,6 +106,14 @@ pub struct View {
     read: u64,
 }
 
+/// An artist's tracks that have a video: the list their button opens, and how many there are.
+#[derive(Clone, Debug, PartialEq)]
+#[cfg_attr(feature = "bindings", derive(uniffi::Record))]
+pub struct ArtistVideos {
+    pub list: crate::saved::SavedList,
+    pub count: u64,
+}
+
 enum Body {
     /// Lists, detail tracks, History, playlist entries and albums with their tracks, in the
     /// order they opened with: it keeps a Smart Playlist page's members. An album page holds
@@ -174,8 +182,9 @@ enum Plan {
         favorites: Option<MemberRead>,
         /// The favorite tracks a reread of the releases keeps.
         kept: Option<(MemberRead, usize)>,
-        /// The artist's tracks with a video, or how many a reread of the releases keeps.
-        videos: Result<Box<MemberRead>, usize>,
+        /// How many of the artist's tracks have a video, which a reread of the releases keeps;
+        /// otherwise the header's count.
+        videos: Option<usize>,
     },
     Folders {
         projection: FolderProjection,
@@ -703,33 +712,11 @@ impl SourceOwner {
                                 };
                                 member_read(&page, folder, &options, settings, tracks.collection)
                             });
-                            let page = if album_artist {
-                                Route::AlbumArtistTracks(uri.clone())
-                            } else {
-                                Route::ArtistTracks(uri.clone())
-                            };
-                            let with_video = OpenOptions {
-                                filters: crate::filters::ListFilters {
-                                    videos: settings.playback.show_video,
-                                    ..Default::default()
-                                },
-                                ..OpenOptions::default()
-                            };
                             Plan::Releases {
                                 read: release_query(read, route, options, settings),
                                 favorites,
                                 kept: None,
-                                videos: if settings.playback.show_video {
-                                    Ok(Box::new(member_read(
-                                        &page,
-                                        folder,
-                                        &with_video,
-                                        settings,
-                                        Collection::Artist { key, album_artist },
-                                    )))
-                                } else {
-                                    Err(0)
-                                },
+                                videos: None,
                             }
                         } else {
                             Plan::Rows(Read::Members(tracks))
@@ -935,10 +922,6 @@ async fn read(
             kept,
             videos,
         } => {
-            let videos = match videos {
-                Ok(videos) => catalog.order(&Read::Members(*videos), cancel).await?.len(),
-                Err(kept) => kept,
-            };
             let mut unfiltered = read.clone();
             unfiltered.filter.clear();
             if let ListKind::ArtistAlbums { filters, .. } = &mut unfiltered.kind {
@@ -984,6 +967,13 @@ async fn read(
                     cancel,
                 )
                 .await?;
+            // The header counts the artist's videos with their tracks; they show where videos do.
+            let videos = videos.unwrap_or(match &fetched.header {
+                Some(library::Header::Artist(artist)) if view.settings.playback.show_video => {
+                    artist.row.summary.video_count.max(0) as usize
+                }
+                _ => 0,
+            });
             view.body = Body::Releases {
                 read,
                 counts,
@@ -1715,10 +1705,14 @@ impl View {
         }
     }
 
-    /// The list an artist page's Videos button opens: the artist's tracks that have a video.
-    /// None for an artist without one.
-    pub fn artist_videos(&self) -> Option<crate::saved::SavedList> {
-        let Body::Releases { videos: 1.., .. } = &self.body else {
+    /// The list an artist page's videos button opens, the artist's tracks that have a video,
+    /// and how many there are. None for an artist without one.
+    pub fn artist_videos(&self) -> Option<ArtistVideos> {
+        let Body::Releases {
+            videos: count @ 1..,
+            ..
+        } = &self.body
+        else {
             return None;
         };
         let route = match &self.route {
@@ -1726,13 +1720,16 @@ impl View {
             Route::AlbumArtistDetail(uri) => Route::AlbumArtistTracks(uri.clone()),
             _ => return None,
         };
-        Some(crate::saved::SavedList {
-            route,
-            category: CollectionCategory::default(),
-            filters: crate::filters::ListFilters {
-                videos: true,
-                ..Default::default()
+        Some(ArtistVideos {
+            list: crate::saved::SavedList {
+                route,
+                category: CollectionCategory::default(),
+                filters: crate::filters::ListFilters {
+                    videos: true,
+                    ..Default::default()
+                },
             },
+            count: *count as u64,
         })
     }
 
@@ -2093,7 +2090,7 @@ impl View {
                 read: releases,
                 favorites: None,
                 kept: favorites.clone(),
-                videos: Err(*videos),
+                videos: Some(*videos),
             },
             None,
             seed,

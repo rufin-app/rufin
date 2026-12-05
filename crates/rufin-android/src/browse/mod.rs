@@ -309,9 +309,9 @@ impl AndroidView {
         self.view.route().clone()
     }
 
-    /// The list an artist page's Videos button opens: the artist's tracks that have a video.
-    /// None for an artist without one.
-    pub fn artist_videos(&self) -> Option<rufin_core::saved::SavedList> {
+    /// The list an artist page's videos button opens, the artist's tracks that have a video,
+    /// and how many there are. None for an artist without one.
+    pub fn artist_videos(&self) -> Option<rufin_core::view::ArtistVideos> {
         self.view.artist_videos()
     }
 

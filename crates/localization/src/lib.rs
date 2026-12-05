@@ -279,6 +279,17 @@ pub fn track_count_text(count: u64) -> String {
     )
 }
 
+/// How many of an artist's tracks have a video, as their page's button counts them.
+pub fn video_count_text(count: u64) -> String {
+    let label = count.to_string();
+    trn_with(
+        "{count} video",
+        "{count} videos",
+        count,
+        &[("count", &label)],
+    )
+}
+
 /// How many remote folders of a kind there are, as Integrations lists them.
 pub fn folder_count_text(count: u64) -> String {
     if count == 0 {

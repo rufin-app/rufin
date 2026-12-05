@@ -3,7 +3,7 @@ use std::{cell::RefCell, rc::Rc};
 
 use adw::prelude::*;
 use library::ArtistView;
-use localization::{album_count_text, msgid, tr, track_count_text};
+use localization::{album_count_text, msgid, tr, track_count_text, video_count_text};
 use rufin_core::artwork::ArtworkBinding;
 
 use crate::library::CatalogUi;
@@ -493,7 +493,7 @@ fn artist_detail_header_restored(
     shell: &Rc<CatalogUi>,
     artist: &ArtistView,
     album_artist: bool,
-    videos: Option<rufin_core::saved::SavedList>,
+    videos: Option<rufin_core::view::ArtistVideos>,
     page: Rc<std::cell::OnceCell<Rows<library::Row>>>,
 ) -> ArtistDetailHeaderProjection {
     let current = Rc::new(RefCell::new(artist.clone()));
@@ -535,9 +535,12 @@ fn artist_detail_header_restored(
     showcase.append_fact(&tracks);
     // An artist with videos has their tracks with one a press away.
     if let Some(videos) = videos {
-        let (button, _) = artist_count_button(crate::widgets::controls::VIDEO_ICON, &tr("Videos"));
+        let (button, _) = artist_count_button(
+            crate::widgets::controls::VIDEO_ICON,
+            &video_count_text(videos.count),
+        );
         let video_shell = Rc::clone(shell);
-        button.connect_clicked(move |_| video_shell.shell().open_saved(&videos));
+        button.connect_clicked(move |_| video_shell.shell().open_saved(&videos.list));
         showcase.append_fact(&button);
     }
 

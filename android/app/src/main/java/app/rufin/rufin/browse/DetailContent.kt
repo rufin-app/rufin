@@ -11,7 +11,7 @@ import app.rufin.rufin.ui.ChoiceChip
 import app.rufin.rufin.shared.library.QueuePlacement
 import app.rufin.rufin.shared.library.LibraryField
 import app.rufin.rufin.shared.rufin_core.LibraryLayout
-import app.rufin.rufin.shared.rufin_core.SavedList
+import app.rufin.rufin.shared.rufin_core.ArtistVideos
 import app.rufin.rufin.shared.rufin_core.DisplaySize
 import app.rufin.rufin.shared.rufin_core.displayScale
 
@@ -81,6 +81,7 @@ import app.rufin.rufin.core.AndroidBrowseRow
 import app.rufin.rufin.core.AndroidDetailLink
 import app.rufin.rufin.core.albumCountText
 import app.rufin.rufin.core.trackCountText
+import app.rufin.rufin.core.videoCountText
 import app.rufin.rufin.core.AndroidDetailSummary
 import app.rufin.rufin.shared.rufin_core.createPlaylist
 import app.rufin.rufin.core.AndroidArtistReleaseGroup
@@ -352,8 +353,7 @@ private val Route.sectionTitle get() = when (this) {
  *  fold or tablet Rufin's band holds the cover over its lower edge and beside it the title, an album's
  *  artist, the genres and the facts, with only the buttons under the band, beside the cover. On a phone the
  *  band holds a small cover and beside it up to three rows: the title, whole, then the genres and the facts.
- *  Where a fourth would come (an album's artist, or an artist's name, which wraps) the facts take the band's
- *  width under the cover. The facts scroll under a finger when they are wider than their room. An artist's
+ *  Where an album's artist makes a fourth, the facts take the band's width under the cover. The facts scroll under a finger when they are wider than their room. An artist's
  *  sub-pages show a plain band. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -362,8 +362,8 @@ private fun DetailHeader(
     onPlay: (BrowseItem, QueuePlacement, Boolean) -> Unit, onFavorite: (BrowseItem) -> Unit,
     onOpenRoute: (Route, String) -> Unit, onMenu: (BrowseItem) -> Unit,
     onRadio: (BrowseItem) -> Unit, onDownload: (BrowseItem) -> Unit, first: BrowseItem?, quickMix: QuickMixMenu?,
-    /** An artist's tracks that have a video, as the list their Videos chip opens. */
-    videos: SavedList?,
+    /** An artist's tracks that have a video and how many: the list their chip counts and opens. */
+    videos: ArtistVideos?,
     /** A playlist's edit mode: its name, picture and third row are entries, and the buttons give way. */
     edit: PlaylistEdit?, chooseImage: () -> Unit,
 ) {
@@ -448,9 +448,9 @@ private fun DetailHeader(
                     else Route.ArtistTracks((route as Route.ArtistDetail).v1), translate("Tracks")) },
                 label = { Text(trackCountText(item.row.trackCount)) },
                 leadingIcon = { RufinIcon("rufin-tracks-symbolic", null, Modifier.size(16.dp)) }, onBand = true)
-            videos?.let { list ->
-                ChoiceChip(false, { player.model.browse.openList(list, translate("Videos")) },
-                    label = { Text(translate("Videos")) },
+            videos?.let { videos ->
+                ChoiceChip(false, { player.model.browse.openList(videos.list, translate("Videos")) },
+                    label = { Text(videoCountText(videos.count)) },
                     leadingIcon = { RufinIcon("rufin-video-x-generic-symbolic", null, Modifier.size(16.dp)) }, onBand = true)
             }
         } else FactsPill(listOfNotNull(item.row.yearText?.let { Triple("rufin-x-office-calendar-symbolic", "Year", it) },
@@ -484,8 +484,8 @@ private fun DetailHeader(
     }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val phone = maxWidth < 560.dp
-        // A fourth row beside the cover, an album's artist or an artist's name wrapping, sends the facts under it.
-        val factsUnder = credits || artist
+        // An album's artist is a fourth row beside the cover, which sends its facts under it.
+        val factsUnder = credits
         val cover = if (phone) 122.dp else ((maxWidth - 32.dp) * .3f).coerceIn(164.dp, 224.dp)
         // A tap shows the artwork whole, as a click on GTK's cover does; a long press opens the menu, a Quick mix
         // entry's its own.
