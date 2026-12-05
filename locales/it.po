@@ -6481,6 +6481,13 @@ msgid_plural "{count} tracks"
 msgstr[0] ""
 msgstr[1] ""
 
+#, fuzzy
+#| msgid "Connection failed"
+msgid "{count} video"
+msgid_plural "{count} videos"
+msgstr[0] "Connessione fallita"
+msgstr[1] "Connessione fallita"
+
 msgid "{count} week ago"
 msgid_plural "{count} weeks ago"
 msgstr[0] ""

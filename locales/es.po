@@ -6090,6 +6090,14 @@ msgid_plural "{count} tracks"
 msgstr[0] "{count} pista"
 msgstr[1] "{count} pistas"
 
+#, fuzzy
+#| msgid "{count} folder"
+#| msgid_plural "{count} folders"
+msgid "{count} video"
+msgid_plural "{count} videos"
+msgstr[0] "{count} carpeta"
+msgstr[1] "{count} carpetas"
+
 msgid "{count} week ago"
 msgid_plural "{count} weeks ago"
 msgstr[0] "hace {count} semana"

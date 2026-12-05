@@ -6199,6 +6199,15 @@ msgstr[0] "{count} трек"
 msgstr[1] "{count} трека"
 msgstr[2] "{count} треков"
 
+#, fuzzy
+#| msgid "{count} folder"
+#| msgid_plural "{count} folders"
+msgid "{count} video"
+msgid_plural "{count} videos"
+msgstr[0] "{count} папка"
+msgstr[1] "{count} папки"
+msgstr[2] "{count} папок"
+
 msgid "{count} week ago"
 msgid_plural "{count} weeks ago"
 msgstr[0] "{count} неделю назад"

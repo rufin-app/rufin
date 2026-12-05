@@ -6429,6 +6429,14 @@ msgid_plural "{count} tracks"
 msgstr[0] "{count} lugu"
 msgstr[1] "{count} lugu"
 
+#, fuzzy
+#| msgid "{count} folder"
+#| msgid_plural "{count} folders"
+msgid "{count} video"
+msgid_plural "{count} videos"
+msgstr[0] "{count} kaust"
+msgstr[1] "{count} kausta"
+
 msgid "{count} week ago"
 msgid_plural "{count} weeks ago"
 msgstr[0] "{count} nädal tagasi"

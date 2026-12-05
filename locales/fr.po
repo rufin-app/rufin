@@ -6008,6 +6008,14 @@ msgid_plural "{count} tracks"
 msgstr[0] "{count} morceau"
 msgstr[1] "{count} morceaux"
 
+#, fuzzy
+#| msgid "{count} filter"
+#| msgid_plural "{count} filters"
+msgid "{count} video"
+msgid_plural "{count} videos"
+msgstr[0] "{count} filtre"
+msgstr[1] "{count} filtres"
+
 msgid "{count} week ago"
 msgid_plural "{count} weeks ago"
 msgstr[0] "il y a {count} semaine"

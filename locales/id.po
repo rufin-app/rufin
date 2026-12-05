@@ -6421,6 +6421,12 @@ msgid_plural "{count} tracks"
 msgstr[0] ""
 msgstr[1] ""
 
+#, fuzzy
+#| msgid "Excluded folders"
+msgid "{count} video"
+msgid_plural "{count} videos"
+msgstr[0] "Folder yang dikecualikan"
+
 msgid "{count} week ago"
 msgid_plural "{count} weeks ago"
 msgstr[0] ""

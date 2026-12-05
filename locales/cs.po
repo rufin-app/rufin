@@ -7218,6 +7218,15 @@ msgstr[0] "{count} skladba"
 msgstr[1] "{count} skladby"
 msgstr[2] "{count} skladeb"
 
+#, fuzzy
+#| msgid "{count} folder selected"
+#| msgid_plural "{count} folders selected"
+msgid "{count} video"
+msgid_plural "{count} videos"
+msgstr[0] "{count} složka vybrána"
+msgstr[1] "{count} složky vybrány"
+msgstr[2] "{count} složek vybráno"
+
 msgid "{count} week ago"
 msgid_plural "{count} weeks ago"
 msgstr[0] "před {count} týdnem"

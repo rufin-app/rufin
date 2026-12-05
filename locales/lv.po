@@ -7060,6 +7060,15 @@ msgstr[0] "{count} dziesmas"
 msgstr[1] "{count} dziesma"
 msgstr[2] "{count} dziesmas"
 
+#, fuzzy
+#| msgid "{count} folder selected"
+#| msgid_plural "{count} folders selected"
+msgid "{count} video"
+msgid_plural "{count} videos"
+msgstr[0] "izvēlētas {count} mapes"
+msgstr[1] "izvēlētā {count} mape"
+msgstr[2] "izvēlētas {count} mapes"
+
 msgid "{count} week ago"
 msgid_plural "{count} weeks ago"
 msgstr[0] "pirms {count} nedēļām"

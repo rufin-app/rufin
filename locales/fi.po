@@ -6619,6 +6619,14 @@ msgid_plural "{count} tracks"
 msgstr[0] "{count} kappale"
 msgstr[1] "{count} kappaletta"
 
+#, fuzzy
+#| msgid "{count} folder selected"
+#| msgid_plural "{count} folders selected"
+msgid "{count} video"
+msgid_plural "{count} videos"
+msgstr[0] "{count} kansio valittu"
+msgstr[1] "{count} kansiota valittu"
+
 msgid "{count} week ago"
 msgid_plural "{count} weeks ago"
 msgstr[0] "{count} viikko sitten"
