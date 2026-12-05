@@ -13,11 +13,15 @@ import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import app.rufin.rufin.ui.CoverShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.withLink
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -76,6 +80,8 @@ internal fun PlayerQueue(player: PlayerConnection, modifier: Modifier = Modifier
     bottomSpace: Dp = 0.dp,
     /** Takes the list's drags before and after it scrolls: the phone's sheet rises and falls with them. */
     listScroll: NestedScrollConnection? = null,
+    /** The room's chat was picked: the phone's sheet rises for it. */
+    onChat: () -> Unit = {},
     onAutoDjSettings: () -> Unit = {},
     onNavigate: (Route, String, String?) -> Unit = { route, title, _ -> player.model.browse.openRoute(route, title) },
 ) {
@@ -91,6 +97,8 @@ internal fun PlayerQueue(player: PlayerConnection, modifier: Modifier = Modifier
     val rooms = player.model.room
     val room = rooms.room
     var searchVisible by remember { mutableStateOf(false) }
+    // A room's chat, in the queue's place.
+    var chat by remember { mutableStateOf(false) }
     // Select: rows a tap picks, which then move up or down together or leave; dragging still works.
     var selecting by remember { mutableStateOf(false) }
     var picked by remember { mutableStateOf(setOf<ULong>()) }
@@ -259,7 +267,7 @@ internal fun PlayerQueue(player: PlayerConnection, modifier: Modifier = Modifier
             val filled = (player.playback?.queue?.total ?: 0UL) > 0UL
             // Only the host clears a room's queue.
             val clearable = filled && room?.hosting != false
-            val toggleSearch = { searchVisible = !searchVisible; if (!searchVisible) search = "" }
+            val toggleSearch = { searchVisible = !searchVisible; if (!searchVisible) search = ""; chat = false }
             // The sheet names the queue and counts it, then its tools as the player's. The pane beside a page is
             // the desktop's: one row of tools, no title, in the desktop's order; Select, which the desktop needs
             // no button for, ends it.
@@ -287,9 +295,30 @@ internal fun PlayerQueue(player: PlayerConnection, modifier: Modifier = Modifier
                 PlayerIconButton("rufin-selection-mode-symbolic", "Select", { selecting = true }, tool, enabled = filled)
             }
         }
-        if (searchVisible) OutlinedTextField(search, { search = it }, singleLine = true,
+        val chatting = chat && room != null && !selecting
+        // Chat asked for from the Rooms sheet or Actions.
+        LaunchedEffect(rooms.chatAsked, room != null) {
+            if (rooms.chatAsked && room != null) { selecting = false; chat = true; onChat(); rooms.chatAsked = false }
+        }
+        if (room != null && !selecting) {
+            val unread = rooms.unread
+            val last = room.feed.lastOrNull()?.serial ?: 0UL
+            LaunchedEffect(chatting, last) { if (chatting && last > rooms.chatSeen) rooms.chatSeen = last }
+            PrimaryTabRow(if (chatting) 1 else 0, containerColor = androidx.compose.ui.graphics.Color.Transparent) {
+                Tab(!chatting, { chat = false }, text = { Text(translate("Queue"), maxLines = 1) },
+                    unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant)
+                Tab(chatting, { chat = true; onChat() }, text = {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(translate("Chat"), maxLines = 1)
+                        if (unread > 0) Badge { Text(unread.toString()) }
+                    }
+                }, unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        if (searchVisible && !chatting) OutlinedTextField(search, { search = it }, singleLine = true,
             label = { Text(translate("Search")) }, modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 8.dp))
-        LazyColumn(Modifier.fillMaxWidth().weight(1f).then(listScroll?.let { Modifier.nestedScroll(it) } ?: Modifier), state = list,
+        if (chatting) RoomChat(rooms, room, Modifier.fillMaxWidth().weight(1f), bottomSpace, listScroll)
+        else LazyColumn(Modifier.fillMaxWidth().weight(1f).then(listScroll?.let { Modifier.nestedScroll(it) } ?: Modifier), state = list,
             contentPadding = PaddingValues(top = 4.dp, bottom = 8.dp + bottomSpace),
             verticalArrangement = Arrangement.spacedBy(2.dp)) {
             if (first == null) item { Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() } }
@@ -373,7 +402,7 @@ internal fun PlayerQueue(player: PlayerConnection, modifier: Modifier = Modifier
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         }
                                     }
-                                    if (room != null) QueueRoomMarks(room, position)
+                                    if (room != null) QueueRoomMarks(rooms, room, position)
                                     if (metadata.durationMillis > 0) Text(clockText(metadata.durationMillis.toULong()),
                                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     // The handle drags at once; a hold anywhere on the row does too.
@@ -423,9 +452,70 @@ internal fun PlayerQueue(player: PlayerConnection, modifier: Modifier = Modifier
     metadataEditor?.row?.metadataItem?.let { item -> MetadataEditorScreen(player.model, item) { metadataEditor = null } }
 }
 
+/** A room's chat: what its members say and what happens in it, the newest last, over a line to say something. */
+@Composable
+private fun RoomChat(rooms: app.rufin.rufin.room.RoomConnection, room: app.rufin.rufin.shared.rufin_core.RoomView, modifier: Modifier,
+    bottomSpace: Dp, listScroll: NestedScrollConnection?) {
+    var text by rememberSaveable { mutableStateOf("") }
+    val send = { text.trim().takeIf(String::isNotEmpty)?.let { rooms.action(RoomAction.Say(it)); text = "" } }
+    val caption = MaterialTheme.colorScheme.onSurfaceVariant
+    // Over what stands at the list's end, or the keyboard.
+    Column(modifier.windowInsetsPadding(WindowInsets.ime.union(WindowInsets(bottom = bottomSpace)))) {
+        LazyColumn(Modifier.fillMaxWidth().weight(1f).then(listScroll?.let { Modifier.nestedScroll(it) } ?: Modifier),
+            reverseLayout = true, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.Bottom)) {
+            items(room.feed.asReversed(), key = { it.serial.toLong() }) { line ->
+                if (line.activity) Text(line.text, Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    style = MaterialTheme.typography.bodySmall, color = caption)
+                else Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, if (line.you) Alignment.End else Alignment.Start)) {
+                    if (!line.you) app.rufin.rufin.room.RoomAvatar(rooms, line.name, line.avatar, 28.dp)
+                    Column(horizontalAlignment = if (line.you) Alignment.End else Alignment.Start) {
+                        if (!line.you) Text(line.name, Modifier.padding(horizontal = 12.dp, vertical = 2.dp),
+                            style = MaterialTheme.typography.labelMedium, color = caption)
+                        if (line.large) Text(line.text, fontSize = 44.sp, lineHeight = 52.sp)
+                        else Surface(Modifier.widthIn(max = 300.dp), shape = RoundedCornerShape(18.dp),
+                            color = if (line.you) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh) {
+                            Text(linked(line.text, MaterialTheme.colorScheme.primary), Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                                style = MaterialTheme.typography.bodyLarge)
+                        }
+                    }
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TextField(text, { text = it }, Modifier.weight(1f), placeholder = { Text(translate("Message")) }, maxLines = 4,
+                shape = RoundedCornerShape(28.dp),
+                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Send),
+                keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSend = { send() }),
+                colors = TextFieldDefaults.colors(focusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
+                    unfocusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
+                    disabledIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
+                    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh))
+            Button({ send() }, enabled = text.isNotBlank() && rooms.ready) { Text(translate("Send")) }
+        }
+    }
+}
+
+/** A message whose http and https addresses are links that open in the browser; the rest is text. */
+private fun linked(text: String, color: androidx.compose.ui.graphics.Color) = androidx.compose.ui.text.buildAnnotatedString {
+    var rest = 0
+    for (found in Regex("https?://\\S+").findAll(text)) {
+        // Punctuation that closes a sentence is not part of the address.
+        val address = found.value.trimEnd('.', ',', '!', '?', ';', ':', ')', '\'', '"')
+        append(text.substring(rest, found.range.first))
+        withLink(androidx.compose.ui.text.LinkAnnotation.Url(address,
+            androidx.compose.ui.text.TextLinkStyles(androidx.compose.ui.text.SpanStyle(color = color,
+                textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline)))) { append(address) }
+        rest = found.range.first + address.length
+    }
+    append(text.substring(rest))
+}
+
 /** A room's marks on a queue row: how many listeners can play the song, where not all can, and who added it. */
 @Composable
-private fun QueueRoomMarks(room: app.rufin.rufin.shared.rufin_core.RoomView, position: ULong) {
+private fun QueueRoomMarks(rooms: app.rufin.rufin.room.RoomConnection, room: app.rufin.rufin.shared.rufin_core.RoomView, position: ULong) {
     val index = position.coerceAtMost(Int.MAX_VALUE.toULong()).toInt()
     val listeners = room.members.size
     val count = room.counts.getOrNull(index)?.toInt() ?: listeners
@@ -438,7 +528,8 @@ private fun QueueRoomMarks(room: app.rufin.rufin.shared.rufin_core.RoomView, pos
     }
     if (by.isNotEmpty()) {
         val label = translate("Added by {name}").replace("{name}", by)
-        app.rufin.rufin.room.RoomAvatar(by, 22.dp, Modifier.semantics { contentDescription = label })
+        app.rufin.rufin.room.RoomAvatar(rooms, by, room.addedByAvatar.getOrNull(index).orEmpty(), 22.dp,
+            Modifier.semantics { contentDescription = label })
     }
 }
 

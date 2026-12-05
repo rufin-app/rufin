@@ -69,6 +69,7 @@ internal class QueueLift(private val scope: CoroutineScope) {
     }
 
     fun open() = moveTo(stops[1])
+    fun expand() = moveTo(stops.last())
     fun close() = moveTo(0f)
     private fun moveTo(target: Float) {
         scope.launch { stage.animateTo(target, if (reduceMotion) snap() else spring(stiffness = 420f)) }
@@ -113,7 +114,7 @@ internal fun BoxScope.PlayerQueueLift(player: PlayerConnection, lift: QueueLift,
                 Box(Modifier.padding(top = 10.dp, bottom = 2.dp).size(32.dp, 4.dp).align(Alignment.CenterHorizontally)
                     .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = .5f), CircleShape))
                 PlayerQueue(player, Modifier.fillMaxSize().navigationBarsPadding(), sheet = true, modes = false, bottomSpace = 86.dp,
-                    listScroll = lift.scroll, onNavigate = onNavigate)
+                    listScroll = lift.scroll, onChat = lift::expand, onNavigate = onNavigate)
             }
         }
         // The bar stands at the screen's end at either stop, on a fade of the sheet's colour, so it cuts no row.

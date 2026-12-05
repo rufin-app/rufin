@@ -5,10 +5,12 @@ use std::collections::{HashMap, HashSet};
 use library::{QueueRepeatMode, RoomSong};
 use serde::{Deserialize, Serialize};
 
-pub(super) const VERSION: u32 = 1;
+pub(super) const VERSION: u32 = 2;
 pub(super) const MEMBERS: usize = 16;
 pub(crate) const ENTRIES: usize = 3000;
 pub(crate) const ADDED_AT_ONCE: usize = 500;
+/// The most songs a member without control of playback adds before the host is asked.
+pub(crate) const ADDED_UNASKED: usize = 50;
 const TEXT: usize = 300;
 const ADDRESS: usize = 2000;
 /// A song nobody has is passed over this long after its turn came, once members had the time
@@ -79,6 +81,27 @@ pub(crate) enum Ask {
     AutoDj {
         on: bool,
     },
+}
+
+/// What a member may do to the room.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum Rights {
+    Host,
+    /// A member the host lets control playback, or whose request the host allowed.
+    Control,
+    /// A member that adds a few songs at once, changes its own and votes to skip.
+    Member,
+}
+
+impl Ask {
+    /// The songs a member without control asks the host for, and whether they play now.
+    pub(crate) fn asks_host(&self) -> Option<(usize, bool)> {
+        match self {
+            Ask::Add { songs, .. } if songs.len() > ADDED_UNASKED => Some((songs.len(), false)),
+            Ask::Replace { songs, .. } => Some((songs.len(), true)),
+            _ => None,
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -214,6 +237,21 @@ pub(crate) struct Host {
     sorted: Vec<u64>,
     /// What the room's shuffles are drawn from.
     seed: u64,
+    /// Members control playback as the host does.
+    pub control: bool,
+    /// Who voted to skip the current song.
+    votes: HashSet<String>,
+    /// The last change skipped a song by vote.
+    skipped: bool,
+}
+
+/// What a member that takes over hosting needs besides the room it holds.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub(crate) struct Handed {
+    pub next_id: u64,
+    pub sorted: Vec<u64>,
+    pub seed: u64,
+    pub control: bool,
 }
 
 /// A song as the room holds it: its texts within what a room carries.
@@ -242,8 +280,52 @@ impl Host {
     }
 
     fn timeline(&mut self, timeline: Timeline) -> Change {
+        if timeline.current != self.shared.timeline.current {
+            self.votes.clear();
+        }
         self.shared.timeline = timeline;
         Change::Timeline(timeline)
+    }
+
+    /// The room a member that held `shared` hosts from here, as the last host `handed` it.
+    pub(crate) fn taken(shared: Shared, handed: Handed) -> Self {
+        Self {
+            shared,
+            next_id: handed.next_id,
+            sorted: handed.sorted,
+            seed: handed.seed,
+            control: handed.control,
+            ..Default::default()
+        }
+    }
+
+    pub(crate) fn handed(&self) -> Handed {
+        Handed {
+            next_id: self.next_id,
+            sorted: self.sorted.clone(),
+            seed: self.seed,
+            control: self.control,
+        }
+    }
+
+    /// Who voted to skip the current song and how many votes skip it: more than half of the
+    /// members that play it. Only theirs count.
+    pub(crate) fn votes(&self) -> (Vec<String>, u32) {
+        let holders = (self.shared.timeline.current)
+            .and_then(|id| self.holders.get(&id))
+            .cloned()
+            .unwrap_or_default();
+        let mut voters = (self.votes.iter())
+            .filter(|voter| holders.contains(*voter))
+            .cloned()
+            .collect::<Vec<_>>();
+        voters.sort();
+        (voters, holders.len() as u32 / 2 + 1)
+    }
+
+    /// Whether the last change skipped a song by vote; asking again answers no.
+    pub(crate) fn skipped_by_vote(&mut self) -> bool {
+        std::mem::take(&mut self.skipped)
     }
 
     fn start(&mut self, id: Option<u64>, now: u64) -> Change {
@@ -274,6 +356,7 @@ impl Host {
     /// The room becomes `shared`, which members hold again from nothing.
     fn becomes(&mut self, shared: Shared) -> Vec<Change> {
         self.holders.clear();
+        self.votes.clear();
         let mut changes = vec![Change::Cleared];
         if !shared.entries.is_empty() {
             changes.push(Change::Added {
@@ -297,9 +380,9 @@ impl Host {
         ids
     }
 
-    /// What `by` asked changes; the changes are already applied here. `host` says the host
-    /// itself asks.
-    pub(crate) fn decide(&mut self, by: &str, host: bool, ask: Ask, now: u64) -> Vec<Change> {
+    /// What `by` asked changes, as far as its `rights` go; the changes are already applied
+    /// here.
+    pub(crate) fn decide(&mut self, by: &str, rights: Rights, ask: Ask, now: u64) -> Vec<Change> {
         if matches!(ask, Ask::Undo) {
             let undo = (self.undo).take_if(|undo| undo.by == by && now <= undo.until);
             return undo.map_or_else(Vec::new, |undo| {
@@ -315,7 +398,7 @@ impl Host {
             });
         }
         let undo = self.undo.take();
-        let changes = self.decided(by, host, ask, now);
+        let changes = self.decided(by, rights, ask, now);
         // What changed nothing leaves the last play to be taken back.
         if changes.is_empty() {
             self.undo = undo;
@@ -323,9 +406,44 @@ impl Host {
         changes
     }
 
-    fn decided(&mut self, by: &str, host: bool, ask: Ask, now: u64) -> Vec<Change> {
+    fn decided(&mut self, by: &str, rights: Rights, ask: Ask, now: u64) -> Vec<Change> {
         let timeline = self.shared.timeline;
+        let host = rights == Rights::Host;
+        if rights == Rights::Member {
+            // Without control a member adds a few songs, changes its own and votes to skip.
+            let own = |ids: Vec<u64>| {
+                (ids.into_iter())
+                    .filter(|id| {
+                        (self.shared.index(*id))
+                            .is_some_and(|index| self.shared.entries[index].by == by)
+                    })
+                    .collect::<Vec<_>>()
+            };
+            let ask = match ask {
+                Ask::Add { .. } if ask.asks_host().is_some() => return Vec::new(),
+                Ask::Add { .. } | Ask::Undo => ask,
+                Ask::Remove { ids } => Ask::Remove { ids: own(ids) },
+                Ask::Move { ids, after } => Ask::Move {
+                    ids: own(ids),
+                    after,
+                },
+                Ask::Skip { from } if timeline.current == Some(from) => {
+                    if !self.votes.remove(by) {
+                        self.votes.insert(by.to_owned());
+                    }
+                    let (voters, needed) = self.votes();
+                    if (voters.len() as u32) < needed {
+                        return Vec::new();
+                    }
+                    self.skipped = true;
+                    return self.moves_on(now, false);
+                }
+                _ => return Vec::new(),
+            };
+            return self.decided(by, Rights::Control, ask, now);
+        }
         match ask {
+            Ask::Remove { ref ids } | Ask::Move { ref ids, .. } if ids.is_empty() => Vec::new(),
             Ask::Add { songs, after } => {
                 let room = ENTRIES.saturating_sub(self.shared.entries.len());
                 let entries = self.entries(by, songs, room);
@@ -611,6 +729,7 @@ impl Host {
         for members in self.holders.values_mut() {
             members.remove(member);
         }
+        self.votes.remove(member);
     }
 
     /// How many members have each song, in the queue's order.
@@ -659,7 +778,7 @@ mod tests {
     fn playing_in_a_room_replaces_its_queue_and_can_be_undone() {
         let mut host = Host::default();
         let mut guest = Shared::default();
-        let changes = host.decide("ada", true, play(&["a", "b", "c"]), 0);
+        let changes = host.decide("ada", Rights::Host, play(&["a", "b", "c"]), 0);
         guest_follows(&mut guest, &changes, &host);
         let before = host.shared.entries.clone();
         host.has("ada", &[before[0].id], &[]);
@@ -669,7 +788,7 @@ mod tests {
             songs: vec![song("x", 100), song("y", 100)],
             start: 1,
         };
-        let changes = host.decide("mia", false, played, 30_000);
+        let changes = host.decide("mia", Rights::Control, played, 30_000);
         guest_follows(&mut guest, &changes, &host);
         assert_eq!(titles(&host.shared), ["x", "y"]);
         assert_eq!(
@@ -678,9 +797,15 @@ mod tests {
         );
         assert_eq!(host.counts(), [0, 0]);
         // Only the member that played takes it back, and what changes nothing keeps that.
-        assert!(host.decide("ada", true, Ask::Undo, 31_000).is_empty());
-        assert!(host.decide("ada", true, Ask::Play, 31_000).is_empty());
-        let changes = host.decide("mia", false, Ask::Undo, 35_000);
+        assert!(
+            host.decide("ada", Rights::Host, Ask::Undo, 31_000)
+                .is_empty()
+        );
+        assert!(
+            host.decide("ada", Rights::Host, Ask::Play, 31_000)
+                .is_empty()
+        );
+        let changes = host.decide("mia", Rights::Control, Ask::Undo, 35_000);
         guest_follows(&mut guest, &changes, &host);
         assert_eq!(host.shared.entries, before);
         assert_eq!(
@@ -692,21 +817,27 @@ mod tests {
                 playing: true
             }
         );
-        assert!(host.decide("mia", false, Ask::Undo, 36_000).is_empty());
+        assert!(
+            host.decide("mia", Rights::Control, Ask::Undo, 36_000)
+                .is_empty()
+        );
     }
 
     #[test]
     fn a_play_is_not_taken_back_late_or_after_the_room_changed() {
         let mut host = Host::default();
-        host.decide("ada", true, play(&["a"]), 0);
-        host.decide("mia", false, play(&["x"]), 1000);
+        host.decide("ada", Rights::Host, play(&["a"]), 0);
+        host.decide("mia", Rights::Control, play(&["x"]), 1000);
         assert!(
-            host.decide("mia", false, Ask::Undo, 1001 + UNDO_MILLIS)
+            host.decide("mia", Rights::Control, Ask::Undo, 1001 + UNDO_MILLIS)
                 .is_empty()
         );
-        host.decide("mia", false, play(&["y"]), 20_000);
-        host.decide("ada", true, Ask::Pause, 21_000);
-        assert!(host.decide("mia", false, Ask::Undo, 22_000).is_empty());
+        host.decide("mia", Rights::Control, play(&["y"]), 20_000);
+        host.decide("ada", Rights::Host, Ask::Pause, 21_000);
+        assert!(
+            host.decide("mia", Rights::Control, Ask::Undo, 22_000)
+                .is_empty()
+        );
         assert_eq!(titles(&host.shared), ["y"]);
     }
 
@@ -715,18 +846,18 @@ mod tests {
         let mut host = Host::default();
         let mut guest = Shared::default();
         let names = ["a", "b", "c", "d", "e", "f", "g", "h"];
-        let changes = host.decide("ada", true, play(&names), 0);
+        let changes = host.decide("ada", Rights::Host, play(&names), 0);
         guest_follows(&mut guest, &changes, &host);
         let ids = (host.shared.entries.iter())
             .map(|entry| entry.id)
             .collect::<Vec<_>>();
         host.has("ada", &ids, &[]);
-        let changes = host.decide("ada", true, Ask::Jump { id: ids[1] }, 10);
+        let changes = host.decide("ada", Rights::Host, Ask::Jump { id: ids[1] }, 10);
         guest_follows(&mut guest, &changes, &host);
 
         // Shuffling leaves what played and the current song where they are.
         let shuffle = |on| Ask::Shuffle { on, seed: 7 };
-        let changes = host.decide("mia", false, shuffle(true), 20);
+        let changes = host.decide("mia", Rights::Control, shuffle(true), 20);
         guest_follows(&mut guest, &changes, &host);
         assert_eq!(titles(&host.shared)[..2], ["a", "b"]);
         assert_ne!(titles(&host.shared), names);
@@ -736,9 +867,9 @@ mod tests {
             songs: vec![song("x", 200)],
             after: Some(ids[1]),
         };
-        let changes = host.decide("mia", false, added, 30);
+        let changes = host.decide("mia", Rights::Control, added, 30);
         guest_follows(&mut guest, &changes, &host);
-        let changes = host.decide("ada", true, shuffle(false), 40);
+        let changes = host.decide("ada", Rights::Host, shuffle(false), 40);
         guest_follows(&mut guest, &changes, &host);
         assert_eq!(
             titles(&host.shared),
@@ -747,24 +878,29 @@ mod tests {
 
         // Repeating one song starts it again at its end; a skip still moves on.
         let repeat = |mode| Ask::Repeat { mode };
-        host.decide("mia", false, repeat(QueueRepeatMode::One), 50);
+        host.decide("mia", Rights::Control, repeat(QueueRepeatMode::One), 50);
         host.advance(200_000);
         assert_eq!(host.shared.timeline.current, Some(ids[1]));
         assert_eq!(host.shared.timeline.at, 200_000);
-        host.decide("mia", false, Ask::Skip { from: ids[1] }, 200_100);
+        host.decide("mia", Rights::Control, Ask::Skip { from: ids[1] }, 200_100);
         assert_ne!(host.shared.timeline.current, Some(ids[1]));
         // Repeating the queue goes from its last song to its first.
-        host.decide("mia", false, repeat(QueueRepeatMode::All), 200_200);
-        host.decide("mia", false, Ask::Jump { id: ids[7] }, 200_300);
+        host.decide(
+            "mia",
+            Rights::Control,
+            repeat(QueueRepeatMode::All),
+            200_200,
+        );
+        host.decide("mia", Rights::Control, Ask::Jump { id: ids[7] }, 200_300);
         host.advance(400_300);
         assert_eq!(host.shared.timeline.current, Some(ids[0]));
         assert!(host.shared.timeline.playing);
         // Only the host turns Auto DJ on.
         assert!(
-            host.decide("mia", false, Ask::AutoDj { on: true }, 400_400)
+            host.decide("mia", Rights::Control, Ask::AutoDj { on: true }, 400_400)
                 .is_empty()
         );
-        let changes = host.decide("ada", true, Ask::AutoDj { on: true }, 400_400);
+        let changes = host.decide("ada", Rights::Host, Ask::AutoDj { on: true }, 400_400);
         assert_eq!(changes, [Change::Modes(host.shared.modes)]);
         assert!(host.shared.modes.auto_dj);
     }
@@ -772,21 +908,25 @@ mod tests {
     #[test]
     fn two_members_skipping_the_same_song_skip_it_once() {
         let mut host = Host::default();
-        host.decide("ada", true, play(&["a", "b", "c"]), 0);
+        host.decide("ada", Rights::Host, play(&["a", "b", "c"]), 0);
         let [a, b, _] = [0, 1, 2].map(|index| host.shared.entries[index].id);
         assert_eq!(
-            host.decide("mia", false, Ask::Skip { from: a }, 1000).len(),
+            host.decide("mia", Rights::Control, Ask::Skip { from: a }, 1000)
+                .len(),
             1
         );
         assert!(
-            host.decide("sam", false, Ask::Skip { from: a }, 1001)
+            host.decide("sam", Rights::Control, Ask::Skip { from: a }, 1001)
                 .is_empty()
         );
         assert_eq!(host.shared.timeline.current, Some(b));
         // Only the host clears the queue.
-        assert!(host.decide("mia", false, Ask::Clear, 2000).is_empty());
+        assert!(
+            host.decide("mia", Rights::Control, Ask::Clear, 2000)
+                .is_empty()
+        );
         assert_eq!(
-            host.decide("ada", true, Ask::Clear, 2000),
+            host.decide("ada", Rights::Host, Ask::Clear, 2000),
             [Change::Cleared]
         );
     }
@@ -794,15 +934,15 @@ mod tests {
     #[test]
     fn the_room_moves_on_at_the_end_of_a_song_and_past_one_nobody_has() {
         let mut host = Host::default();
-        host.decide("ada", true, play(&["a", "b"]), 0);
+        host.decide("ada", Rights::Host, play(&["a", "b"]), 0);
         let [a, b] = [0, 1].map(|index| host.shared.entries[index].id);
         // Nobody said they have it yet.
         assert_eq!(host.due(), Some(UNHEARD_MILLIS));
         host.has("ada", &[a], &[]);
         assert_eq!(host.due(), Some(200_000));
-        host.decide("ada", true, Ask::Pause, 50_000);
+        host.decide("ada", Rights::Host, Ask::Pause, 50_000);
         assert_eq!(host.due(), None);
-        host.decide("ada", true, Ask::Play, 60_000);
+        host.decide("ada", Rights::Host, Ask::Play, 60_000);
         assert_eq!(host.due(), Some(210_000));
         host.advance(210_000);
         assert_eq!(host.shared.timeline.current, Some(b));
@@ -817,18 +957,145 @@ mod tests {
     fn moved_songs_keep_their_order_and_a_removed_current_gives_way() {
         let mut host = Host::default();
         let mut guest = Shared::default();
-        let changes = host.decide("ada", true, play(&["a", "b", "c", "d"]), 0);
+        let changes = host.decide("ada", Rights::Host, play(&["a", "b", "c", "d"]), 0);
         guest_follows(&mut guest, &changes, &host);
         let [a, b, c, d] = [0, 1, 2, 3].map(|index| host.shared.entries[index].id);
         let moved = Ask::Move {
             ids: vec![d, b],
             after: None,
         };
-        let changes = host.decide("mia", false, moved, 10);
+        let changes = host.decide("mia", Rights::Control, moved, 10);
         guest_follows(&mut guest, &changes, &host);
         assert_eq!(titles(&host.shared), ["b", "d", "a", "c"]);
-        let changes = host.decide("mia", false, Ask::Remove { ids: vec![a] }, 20);
+        let changes = host.decide("mia", Rights::Control, Ask::Remove { ids: vec![a] }, 20);
         guest_follows(&mut guest, &changes, &host);
         assert_eq!(host.shared.timeline.current, Some(c));
+    }
+
+    #[test]
+    fn a_member_without_control_adds_a_few_songs_and_changes_only_its_own() {
+        let mut host = Host::default();
+        host.decide("ada", Rights::Host, play(&["a", "b"]), 0);
+        let add = |count: usize| Ask::Add {
+            songs: (0..count).map(|_| song("m", 200)).collect(),
+            after: None,
+        };
+        // More than a few songs, and a play, ask the host instead.
+        assert_eq!(
+            add(ADDED_UNASKED + 1).asks_host(),
+            Some((ADDED_UNASKED + 1, false))
+        );
+        assert_eq!(play(&["x"]).asks_host(), Some((1, true)));
+        assert!(
+            host.decide("mia", Rights::Member, add(ADDED_UNASKED + 1), 10)
+                .is_empty()
+        );
+        assert!(
+            host.decide("mia", Rights::Member, play(&["x"]), 10)
+                .is_empty()
+        );
+        assert_eq!(host.decide("mia", Rights::Member, add(2), 10).len(), 1);
+        let ada = host
+            .shared
+            .entries
+            .iter()
+            .find(|entry| entry.by == "ada")
+            .unwrap()
+            .id;
+        let mia = host
+            .shared
+            .entries
+            .iter()
+            .find(|entry| entry.by == "mia")
+            .unwrap()
+            .id;
+        let removed = host.decide(
+            "mia",
+            Rights::Member,
+            Ask::Remove {
+                ids: vec![ada, mia],
+            },
+            20,
+        );
+        assert_eq!(removed, [Change::Removed { ids: vec![mia] }]);
+        // Playback stays with the host.
+        assert!(
+            host.decide("mia", Rights::Member, Ask::Pause, 30)
+                .is_empty()
+        );
+        assert!(
+            host.decide("mia", Rights::Member, Ask::Jump { id: ada }, 30)
+                .is_empty()
+        );
+        // A request the host allowed goes through as from a member with control.
+        assert!(
+            !host
+                .decide("mia", Rights::Control, play(&["x", "y"]), 40)
+                .is_empty()
+        );
+        assert_eq!(titles(&host.shared), ["x", "y"]);
+    }
+
+    #[test]
+    fn more_than_half_of_the_members_that_play_a_song_skip_it_by_vote() {
+        let mut host = Host::default();
+        host.decide("ada", Rights::Host, play(&["a", "b"]), 0);
+        let [a, b] = [0, 1].map(|index| host.shared.entries[index].id);
+        for member in ["ada", "mia", "sam", "kai"] {
+            host.has(member, &[a, b], &[]);
+        }
+        // Bo has no copy: its vote does not count.
+        let skip = Ask::Skip { from: a };
+        assert!(
+            host.decide("bo", Rights::Member, skip.clone(), 10)
+                .is_empty()
+        );
+        assert!(
+            host.decide("mia", Rights::Member, skip.clone(), 10)
+                .is_empty()
+        );
+        assert!(
+            host.decide("sam", Rights::Member, skip.clone(), 11)
+                .is_empty()
+        );
+        assert_eq!(host.votes(), (vec!["mia".into(), "sam".into()], 3));
+        // A second skip takes the vote back.
+        assert!(
+            host.decide("sam", Rights::Member, skip.clone(), 12)
+                .is_empty()
+        );
+        assert!(
+            host.decide("sam", Rights::Member, skip.clone(), 13)
+                .is_empty()
+        );
+        assert!(!host.skipped_by_vote());
+        assert_eq!(host.decide("kai", Rights::Member, skip, 14).len(), 1);
+        assert!(host.skipped_by_vote());
+        assert_eq!(host.shared.timeline.current, Some(b));
+        // The next song starts without votes.
+        assert_eq!(host.votes(), (Vec::new(), 3));
+    }
+
+    #[test]
+    fn a_member_that_takes_over_hosting_keeps_the_room_going() {
+        let mut host = Host::default();
+        host.decide("ada", Rights::Host, play(&["a", "b"]), 0);
+        host.control = true;
+        // The member holds the room as every member does.
+        let mut taken = Host::taken(host.shared.clone(), host.handed());
+        assert!(taken.control);
+        let changes = taken.decide("mia", Rights::Host, play(&["c"]), 10);
+        // New entries follow the ones the room holds, so no member mistakes one for another.
+        let ids = host
+            .shared
+            .entries
+            .iter()
+            .map(|entry| entry.id)
+            .collect::<Vec<_>>();
+        let added = changes.iter().find_map(|change| match change {
+            Change::Added { entries, .. } => Some(entries[0].id),
+            _ => None,
+        });
+        assert!(added.is_some_and(|id| ids.iter().all(|old| id > *old)));
     }
 }

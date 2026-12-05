@@ -1547,7 +1547,7 @@ impl PlaybackOwner {
     pub fn toggle_auto_dj(&self) {
         // In a room Auto DJ is the room's, turned on and off by its host.
         if let Some(room) = self.room() {
-            return match room.hosting {
+            return match room.hosting() {
                 true => room.ask(crate::room::Ask::AutoDj {
                     on: !room.read(|shared| shared.modes.auto_dj),
                 }),

@@ -1,10 +1,10 @@
 //! The Rooms button of the top bar and its popover: creating or joining a room, and who is in
 //! the room this device listens in.
-use std::{cell::RefCell, rc::Rc};
+use std::{cell::RefCell, collections::HashMap, rc::Rc};
 
 use adw::prelude::*;
 use localization::{tr, tr_with};
-use rufin_core::room::{RoomAction as Action, RoomStatus as Status};
+use rufin_core::room::{RoomAction as Action, RoomRequest, RoomStatus as Status, RoomView};
 
 use crate::shell::shell::Shell;
 
@@ -14,6 +14,7 @@ const ICON: &str = "rufin-people-symbolic";
 struct Shown {
     pages: gtk::Stack,
     name: adw::EntryRow,
+    avatar: adw::Avatar,
     create: gtk::Button,
     reach: adw::ActionRow,
     invite: adw::EntryRow,
@@ -22,34 +23,100 @@ struct Shown {
     room_group: adw::PreferencesGroup,
     room: adw::ActionRow,
     member_rows: RefCell<Vec<adw::ActionRow>>,
+    new_invite: gtk::Button,
+    control: adw::SwitchRow,
+    keep: adw::SwitchRow,
+    rules: adw::ActionRow,
     room_reach: adw::ActionRow,
     leave: gtk::Button,
 }
 
-/// Asks before the host ends the room for everyone. The question opens over the window, so
-/// it outlasts the popover `from` is in.
-fn confirm_end(shell: &Rc<Shell>, from: &gtk::Button) {
+/// Asks before the host ends the room for everyone, offering to leave it to the member that
+/// has been in it longest instead. The question opens over the window, so it outlasts the
+/// popover `from` is in.
+fn confirm_end(shell: &Rc<Shell>, room: &RoomView, from: &gtk::Button) {
     let dialog = adw::AlertDialog::builder()
         .heading(tr("End the room?"))
         .body(tr("Everyone stops listening together"))
         .build();
     dialog.add_response("cancel", &tr("Cancel"));
+    let next = room.members.iter().find(|member| !member.you);
+    if let Some(next) = next {
+        let label = tr_with("Make {name} host and leave", &[("name", &next.name)]);
+        dialog.add_response("hand", &label);
+    }
     dialog.add_response("end", &tr("End room"));
     dialog.set_default_response(Some("cancel"));
     dialog.set_close_response("cancel");
     dialog.set_response_appearance("end", adw::ResponseAppearance::Destructive);
     let weak = Rc::downgrade(shell);
+    let next = next.map(|member| member.id.clone());
     dialog.choose(
         from.root().as_ref(),
         None::<&gtk::gio::Cancellable>,
         move |response| {
-            if response.as_str() == "end"
-                && let Some(shell) = weak.upgrade()
-            {
-                run(&shell, Action::Leave, None);
+            let Some(shell) = weak.upgrade() else { return };
+            match (response.as_str(), next) {
+                ("end", _) => run(&shell, Action::Leave, None),
+                ("hand", Some(member)) => run(
+                    &shell,
+                    Action::Handover {
+                        member,
+                        leave: true,
+                    },
+                    None,
+                ),
+                _ => {}
             }
         },
     );
+}
+
+/// Asks the host about a member's request, over the window.
+fn request_prompt(shell: &Rc<Shell>, request: &RoomRequest) -> adw::AlertDialog {
+    let count = request.songs.to_string();
+    let values = [("name", request.name.as_str()), ("count", count.as_str())];
+    let (heading, body) = match request.now {
+        true => (
+            tr_with("{name} wants to play {count} songs now", &values),
+            tr("This replaces the room's queue."),
+        ),
+        false => (
+            tr_with("{name} wants to add {count} songs", &values),
+            tr("They go at the end of the queue."),
+        ),
+    };
+    let body = match request.more {
+        0 => body,
+        more => format!(
+            "{body}\n{}",
+            tr_with("{count} more waiting", &[("count", &more.to_string())])
+        ),
+    };
+    let dialog = adw::AlertDialog::builder()
+        .heading(heading)
+        .body(body)
+        .build();
+    dialog.add_response("decline", &tr("Decline"));
+    dialog.add_response("allow", &tr("Allow"));
+    dialog.set_default_response(Some("allow"));
+    // Closing the prompt declines: a request left waiting would hide the ones behind it.
+    dialog.set_close_response("decline");
+    dialog.set_response_appearance("allow", adw::ResponseAppearance::Suggested);
+    let (weak, id) = (Rc::downgrade(shell), request.id);
+    dialog.connect_response(None, move |_, response| {
+        let Some(shell) = weak.upgrade() else { return };
+        // The prompt also closes once its request was answered.
+        let pending = (shell.products.room.status().room)
+            .and_then(|room| room.request)
+            .is_some_and(|request| request.id == id);
+        if pending {
+            let allow = response == "allow";
+            run(&shell, Action::Answer { request: id, allow }, None);
+        }
+    });
+    dialog.present(Some(&shell.chrome.window));
+    dialog
 }
 
 /// An invite link was opened: asks whether to join its room, and under which name.
@@ -122,16 +189,151 @@ fn run(shell: &Rc<Shell>, action: Action, failure: Option<gtk::Label>) {
     });
 }
 
-/// A listener or a room as a row: its name, a line under it and its initial.
-fn named_row(name: &str, line: &str) -> adw::ActionRow {
+/// One of Rufin's avatars as a texture, drawn once; none for one this Rufin lacks.
+pub(crate) fn avatar_texture(avatar: &str) -> Option<gtk::gdk::Texture> {
+    thread_local! {
+        static DRAWN: RefCell<HashMap<String, gtk::gdk::Texture>> = RefCell::default();
+    }
+    if avatar.is_empty() {
+        return None;
+    }
+    // Only avatars Rufin has are kept: a peer's made-up names stay out.
+    if let Some(texture) = DRAWN.with_borrow(|drawn| drawn.get(avatar).cloned()) {
+        return Some(texture);
+    }
+    let png = rufin_core::room::avatar_image(avatar, 128)?;
+    let texture = gtk::gdk::Texture::from_bytes(&gtk::glib::Bytes::from_owned(png)).ok()?;
+    DRAWN.with_borrow_mut(|drawn| drawn.insert(avatar.to_owned(), texture.clone()));
+    Some(texture)
+}
+
+/// An avatar widget showing a listener: its picked avatar, or its initials.
+pub(crate) fn show_avatar(widget: &adw::Avatar, name: &str, avatar: &str) {
+    widget.set_text(Some(name));
+    widget.set_custom_image(avatar_texture(avatar).as_ref());
+}
+
+/// The avatars to pick from: the listener's initials, then each of Rufin's sets.
+fn avatar_picker(shell: &Rc<Shell>, name: &str) -> gtk::Popover {
+    let current = shell.products.room.status().your_avatar;
+    let popover = gtk::Popover::new();
+    let content = gtk::Box::builder()
+        .orientation(gtk::Orientation::Vertical)
+        .spacing(10)
+        .margin_start(6)
+        .margin_end(6)
+        .margin_top(6)
+        .margin_bottom(6)
+        .build();
+    let grid = || {
+        gtk::FlowBox::builder()
+            .selection_mode(gtk::SelectionMode::None)
+            .homogeneous(true)
+            .min_children_per_line(6)
+            .max_children_per_line(6)
+            .column_spacing(4)
+            .row_spacing(4)
+            .build()
+    };
+    let choice = |avatar: &str, label: &str| {
+        let tile = adw::Avatar::new(48, Some(name), true);
+        tile.set_custom_image(avatar_texture(avatar).as_ref());
+        let button = gtk::Button::builder()
+            .child(&tile)
+            .tooltip_text(label)
+            .css_classes(["flat", "avatar-choice"])
+            .build();
+        button.update_property(&[gtk::accessible::Property::Label(label)]);
+        if avatar == current {
+            button.add_css_class("selected");
+        }
+        let (weak, popup, avatar) = (Rc::downgrade(shell), popover.downgrade(), avatar.to_owned());
+        button.connect_clicked(move |_| {
+            if let Some(shell) = weak.upgrade() {
+                run(
+                    &shell,
+                    Action::Avatar {
+                        avatar: avatar.clone(),
+                    },
+                    None,
+                );
+            }
+            if let Some(popover) = popup.upgrade() {
+                popover.popdown();
+            }
+        });
+        button
+    };
+    let initials = grid();
+    initials.append(&choice("", &tr("Initials")));
+    content.append(&initials);
+    for set in rufin_core::room::avatar_sets() {
+        let heading = gtk::Label::builder()
+            .label(&set.title)
+            .xalign(0.0)
+            .css_classes(["heading"])
+            .build();
+        content.append(&heading);
+        let avatars = grid();
+        for avatar in &set.avatars {
+            let label = avatar.rsplit('/').next().unwrap_or(avatar);
+            avatars.append(&choice(avatar, label));
+        }
+        content.append(&avatars);
+    }
+    let scroller = gtk::ScrolledWindow::builder()
+        .child(&content)
+        .hscrollbar_policy(gtk::PolicyType::Never)
+        .propagate_natural_height(true)
+        .max_content_height(420)
+        .build();
+    popover.set_child(Some(&scroller));
+    popover
+}
+
+/// A listener as a row: its name, a line under it and its avatar, which picks the listener's
+/// own avatar on `shell`'s row of it.
+fn named_row(name: &str, line: &str, avatar: &str, picks: Option<&Rc<Shell>>) -> adw::ActionRow {
     let row = adw::ActionRow::builder()
         .use_markup(false)
         .title(name)
         .subtitle(line)
         .title_lines(1)
         .build();
-    row.add_prefix(&adw::Avatar::new(28, Some(name), true));
+    let tile = adw::Avatar::new(28, Some(name), true);
+    show_avatar(&tile, name, avatar);
+    match picks {
+        None => row.add_prefix(&tile),
+        Some(shell) => {
+            let button = avatar_button(shell, name);
+            button.set_child(Some(&tile));
+            row.add_prefix(&button);
+        }
+    }
     row
+}
+
+/// A button over the listener's avatar that opens the avatars to pick from.
+fn avatar_button(shell: &Rc<Shell>, name: &str) -> gtk::MenuButton {
+    let button = gtk::MenuButton::builder()
+        .valign(gtk::Align::Center)
+        .has_frame(false)
+        .tooltip_text(tr("Choose avatar"))
+        .css_classes(["avatar-button"])
+        .build();
+    button.update_property(&[gtk::accessible::Property::Label(&tr("Choose avatar"))]);
+    bind_avatar_button(shell, &button, name);
+    button
+}
+
+/// Builds the picker anew each time `button` opens it, so it marks the current avatar.
+fn bind_avatar_button(shell: &Rc<Shell>, button: &gtk::MenuButton, name: &str) {
+    let (weak, name) = (Rc::downgrade(shell), name.to_owned());
+    button.set_create_popup_func(move |button| {
+        if let Some(shell) = weak.upgrade() {
+            button.set_popover(Some(&avatar_picker(&shell, &name)));
+        }
+    });
 }
 
 /// Puts `rows` in `group` in place of the ones it held.
@@ -156,6 +358,7 @@ fn show(shell: &Rc<Shell>, shown: &Shown, status: &Status) {
         if shown.name.text().is_empty() {
             shown.name.set_text(&status.your_name);
         }
+        show_avatar(&shown.avatar, &shown.name.text(), &status.your_avatar);
         shown.reach.set_title(&status.reach);
         // A join under way is given up from where it was started.
         let joining = status.joining;
@@ -179,6 +382,17 @@ fn show(shell: &Rc<Shell>, shown: &Shown, status: &Status) {
     shown.leave.set_tooltip_text(Some(&leave));
     (shown.leave).update_property(&[gtk::accessible::Property::Label(&leave)]);
     shown.room_reach.set_title(&room.reach);
+    shown.new_invite.set_visible(room.hosting);
+    shown.control.set_visible(room.hosting);
+    shown.rules.set_visible(!room.hosting && !room.control);
+    shown.control.set_active(room.control);
+    shown.keep.set_visible(room.hosting);
+    shown.keep.set_sensitive(!room.local_only);
+    shown.keep.set_subtitle(&match room.local_only {
+        true => tr("Not for rooms on this network only"),
+        false => tr("Rufin opens this room again at the same link whenever it starts"),
+    });
+    shown.keep.set_active(room.kept);
     let rows = (room.members.iter())
         .map(|member| {
             let line = if member.sitting_out {
@@ -186,7 +400,9 @@ fn show(shell: &Rc<Shell>, shown: &Shown, status: &Status) {
             } else {
                 tr("Listening")
             };
-            let row = named_row(&member.name, &line);
+            // The listener changes its avatar from its own row.
+            let picks = member.you.then_some(shell);
+            let row = named_row(&member.name, &line, &member.avatar, picks);
             let tag = match (member.host, member.you) {
                 (true, _) => Some(tr("Host")),
                 (false, true) => Some(tr("You")),
@@ -198,19 +414,26 @@ fn show(shell: &Rc<Shell>, shown: &Shown, status: &Status) {
                 row.add_suffix(&tag);
             }
             if room.hosting && !member.host {
-                let remove = gtk::Button::builder()
-                    .icon_name(crate::widgets::controls::REMOVE_ICON)
-                    .tooltip_text(tr("Remove from room"))
+                let menu = gtk::gio::Menu::new();
+                let target = member.id.to_variant();
+                for (label, action) in [
+                    (tr("Make host"), "room.make-host"),
+                    (tr("Remove from room"), "room.remove"),
+                ] {
+                    let item = gtk::gio::MenuItem::new(Some(&label), None);
+                    item.set_action_and_target_value(Some(action), Some(&target));
+                    menu.append_item(&item);
+                }
+                let more = tr_with("{name}'s menu", &[("name", &member.name)]);
+                let button = gtk::MenuButton::builder()
+                    .icon_name("rufin-view-more-symbolic")
+                    .tooltip_text(&more)
+                    .menu_model(&menu)
                     .valign(gtk::Align::Center)
-                    .css_classes(["flat"])
+                    .has_frame(false)
                     .build();
-                let (weak, id) = (Rc::downgrade(shell), member.id.clone());
-                remove.connect_clicked(move |_| {
-                    if let Some(shell) = weak.upgrade() {
-                        run(&shell, Action::Remove { member: id.clone() }, None);
-                    }
-                });
-                row.add_suffix(&remove);
+                button.update_property(&[gtk::accessible::Property::Label(&more)]);
+                row.add_suffix(&button);
             }
             row
         })
@@ -225,6 +448,8 @@ fn popover(shell: &Rc<Shell>, shared: &Rc<RefCell<String>>) -> (gtk::Popover, Sh
         popover: gtk::Popover,
         pages: gtk::Stack,
         name: adw::EntryRow,
+        avatar_button: gtk::MenuButton,
+        avatar: adw::Avatar,
         create: gtk::Button,
         reach: adw::ActionRow,
         reach_change: gtk::Button,
@@ -235,10 +460,75 @@ fn popover(shell: &Rc<Shell>, shared: &Rc<RefCell<String>>) -> (gtk::Popover, Sh
         room: adw::ActionRow,
         copy_invite: gtk::Button,
         copy_invite_icon: gtk::Image,
+        new_invite: gtk::Button,
+        control: adw::SwitchRow,
+        keep: adw::SwitchRow,
+        rules: adw::ActionRow,
         room_reach: adw::ActionRow,
         leave: gtk::Button,
     });
+    let weak = Rc::downgrade(shell);
+    new_invite.connect_clicked(move |_| {
+        if let Some(shell) = weak.upgrade() {
+            run(&shell, Action::NewInvite, None);
+        }
+    });
+    // What the host does to its members, from their menus in the popover.
+    let actions = gtk::gio::SimpleActionGroup::new();
+    for (name, act) in [
+        (
+            "make-host",
+            (|member| Action::Handover {
+                member,
+                leave: false,
+            }) as fn(String) -> Action,
+        ),
+        ("remove", |member| Action::Remove { member }),
+    ] {
+        let action = gtk::gio::SimpleAction::new(name, Some(gtk::glib::VariantTy::STRING));
+        let weak = Rc::downgrade(shell);
+        action.connect_activate(move |_, member| {
+            let (Some(shell), Some(member)) = (weak.upgrade(), member.and_then(|m| m.str())) else {
+                return;
+            };
+            run(&shell, act(member.to_owned()), None);
+        });
+        actions.add_action(&action);
+    }
+    popover.insert_action_group("room", Some(&actions));
+    let weak = Rc::downgrade(shell);
+    control.connect_active_notify(move |row| {
+        let Some(shell) = weak.upgrade() else { return };
+        // Showing the room sets the switch too: only the listener's turn of it is asked.
+        let on = row.is_active();
+        if (shell.products.room.status().room)
+            .is_some_and(|room| room.hosting && room.control != on)
+        {
+            run(&shell, Action::Control { on }, None);
+        }
+    });
+    let weak = Rc::downgrade(shell);
+    keep.connect_active_notify(move |row| {
+        let Some(shell) = weak.upgrade() else { return };
+        let on = row.is_active();
+        if (shell.products.room.status().room).is_some_and(|room| room.hosting && room.kept != on) {
+            run(&shell, Action::Keep { on }, None);
+        }
+    });
     popover.connect_show(crate::widgets::interactions::align_topbar_popup);
+    // The picker beside the name shows the name as it is typed.
+    let (weak, typed) = (Rc::downgrade(shell), name.downgrade());
+    avatar_button.set_create_popup_func(move |button| {
+        if let (Some(shell), Some(name)) = (weak.upgrade(), typed.upgrade()) {
+            button.set_popover(Some(&avatar_picker(&shell, &name.text())));
+        }
+    });
+    let tile = avatar.downgrade();
+    name.connect_changed(move |name| {
+        if let Some(tile) = tile.upgrade() {
+            tile.set_text(Some(&name.text()));
+        }
+    });
     // It opens on Create, not on the name with its text selected.
     let (first, typed) = (create.downgrade(), name.downgrade());
     popover.connect_show(move |_| {
@@ -305,11 +595,9 @@ fn popover(shell: &Rc<Shell>, shared: &Rc<RefCell<String>>) -> (gtk::Popover, Sh
     let (weak, popup) = (Rc::downgrade(shell), popover.downgrade());
     leave.connect_clicked(move |button| {
         let Some(shell) = weak.upgrade() else { return };
-        let hosting = (shell.products.room.status().room).is_some_and(|room| room.hosting);
-        if hosting {
-            confirm_end(&shell, button);
-        } else {
-            run(&shell, Action::Leave, None);
+        match shell.products.room.status().room {
+            Some(room) if room.hosting => confirm_end(&shell, &room, button),
+            _ => run(&shell, Action::Leave, None),
         }
         if let Some(popover) = popup.upgrade() {
             popover.popdown();
@@ -318,6 +606,7 @@ fn popover(shell: &Rc<Shell>, shared: &Rc<RefCell<String>>) -> (gtk::Popover, Sh
     let shown = Shown {
         pages,
         name,
+        avatar,
         create,
         reach,
         invite,
@@ -326,6 +615,10 @@ fn popover(shell: &Rc<Shell>, shared: &Rc<RefCell<String>>) -> (gtk::Popover, Sh
         room_group,
         room,
         member_rows: RefCell::default(),
+        new_invite,
+        control,
+        keep,
+        rules,
         room_reach,
         leave,
     };
@@ -357,6 +650,8 @@ pub fn bind_popover(shell: &Rc<Shell>, button: &gtk::MenuButton) -> impl Fn(&str
     gtk::glib::spawn_future_local(async move {
         let mut told = updates.borrow().notice.as_ref().map(|notice| notice.serial);
         let mut counted = None::<Option<usize>>;
+        // The host's prompt for the request it answers next, one at a time.
+        let mut prompt: Option<(u64, gtk::glib::WeakRef<adw::AlertDialog>)> = None;
         loop {
             let status = updates.borrow_and_update().clone();
             let (Some(shell), Some(button)) = (weak.upgrade(), button.upgrade()) else {
@@ -399,6 +694,14 @@ pub fn bind_popover(shell: &Rc<Shell>, button: &gtk::MenuButton) -> impl Fn(&str
             );
             if let Some(parts) = shown.borrow().as_ref() {
                 show(&shell, parts, &status);
+            }
+            let request = (status.room.as_ref()).and_then(|room| room.request.as_ref());
+            if prompt.as_ref().map(|(id, _)| *id) != request.map(|request| request.id) {
+                if let Some(dialog) = prompt.take().and_then(|(_, dialog)| dialog.upgrade()) {
+                    dialog.force_close();
+                }
+                prompt = request
+                    .map(|request| (request.id, request_prompt(&shell, request).downgrade()));
             }
             if let Some(notice) = (status.notice.as_ref())
                 .filter(|notice| told.replace(notice.serial) != Some(notice.serial))

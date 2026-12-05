@@ -7,6 +7,40 @@ pub(super) fn routes() -> Router<ProductHandles> {
         .route("/api/connect/continuation", get(continuation))
         .route("/api/room", get(room).post(room_action))
         .route("/api/room/events", get(room_events))
+        .route("/api/room/avatars", get(avatars))
+        .route("/api/room/avatar", get(avatar))
+}
+
+async fn avatars(
+    State(products): State<ProductHandles>,
+) -> axum::Json<Vec<rufin_core::room::RoomAvatarSet>> {
+    axum::Json(products.room.avatars())
+}
+
+/// An avatar as a PNG or JPEG, `id` its name and `size` its side: none for one this Rufin lacks.
+async fn avatar(
+    State(products): State<ProductHandles>,
+    Query(parameters): Query<HashMap<String, String>>,
+) -> Result<Response<Body>, Error> {
+    let id = parameters.get("id").cloned().unwrap_or_default();
+    let size = (parameters.get("size"))
+        .and_then(|size| size.parse().ok())
+        .unwrap_or(64);
+    let png = products.room.avatar_image(id, size);
+    if png.is_empty() {
+        return Err(error(StatusCode::NOT_FOUND, "No such avatar"));
+    }
+    Ok(Response::builder()
+        .header(
+            "content-type",
+            match png.starts_with(b"\xff\xd8\xff") {
+                true => "image/jpeg",
+                false => "image/png",
+            },
+        )
+        .header("cache-control", "max-age=86400")
+        .body(Body::from(png))
+        .map_err(internal)?)
 }
 
 async fn room(State(products): State<ProductHandles>) -> axum::Json<rufin_core::room::RoomStatus> {

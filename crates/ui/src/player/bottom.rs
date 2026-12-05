@@ -1358,6 +1358,13 @@ impl crate::player::PlayerUi {
         controls
             .dj_button
             .set_sensitive((self.room.borrow().as_ref()).is_none_or(|room| room.hosting));
+        // In a room without control, going back and seeking are the host's, and skipping is a
+        // vote.
+        let ruled = (self.room.borrow().clone()).filter(|room| !room.can_control);
+        controls
+            .previous_button
+            .set_sensitive(!live && ruled.is_none());
+        show_skip_vote(&controls.next_button, ruled.as_ref());
 
         set_play_icon(
             &controls.play_icon,
@@ -1396,8 +1403,8 @@ impl crate::player::PlayerUi {
             .set_text(&format_duration(displayed_seconds));
         let max = f64::from(duration_seconds.max(1));
         controls.progress.set_range(0.0, max);
-        let can_seek =
-            player.is_some_and(|player| player.transport.can_seek && duration_seconds > 0);
+        let can_seek = ruled.is_none()
+            && player.is_some_and(|player| player.transport.can_seek && duration_seconds > 0);
         controls.progress.set_sensitive(can_seek);
         controls.waveform.widget().set_sensitive(can_seek);
         controls
@@ -3272,4 +3279,53 @@ fn present_current_track_context_menu(target: &impl IsA<gtk::Widget>, shell: &Rc
 fn current_entry(shell: &Shell) -> Option<Arc<library::QueueRow>> {
     let playback = shell.player_ui.selected_playback()?;
     Some(Arc::clone(&playback.transport.current.as_ref()?.row))
+}
+
+/// The next button in a room the listener does not control: a vote to skip, counted on a
+/// badge over its icon. Outside such a room it is Next again.
+fn show_skip_vote(button: &gtk::Button, room: Option<&rufin_core::room::RoomView>) {
+    let overlay = match button.child().and_downcast::<gtk::Overlay>() {
+        Some(overlay) => overlay,
+        None if room.is_none() => return,
+        None => {
+            let Some(icon) = button.child() else { return };
+            let overlay = gtk::Overlay::new();
+            button.set_child(Some(&overlay));
+            overlay.set_child(Some(&icon));
+            let badge = gtk::Label::builder()
+                .halign(gtk::Align::End)
+                .valign(gtk::Align::Start)
+                .can_target(false)
+                .visible(false)
+                .css_classes(["room-votes"])
+                .build();
+            overlay.add_overlay(&badge);
+            overlay
+        }
+    };
+    let Some(badge) = overlay.last_child().and_downcast::<gtk::Label>() else {
+        return;
+    };
+    let Some(room) = room else {
+        badge.set_visible(false);
+        button.remove_css_class("room-voted");
+        button.set_tooltip_text(Some(&tr("Next")));
+        button.update_property(&[gtk::accessible::Property::Label(&tr("Next"))]);
+        return;
+    };
+    let (votes, needed) = (room.votes.to_string(), room.votes_needed.to_string());
+    let counted = [("votes", votes.as_str()), ("needed", needed.as_str())];
+    let tip = match room.voted {
+        true => tr_with("Take back your vote · {votes} of {needed}", &counted),
+        false => tr_with("Vote to skip · {votes} of {needed}", &counted),
+    };
+    button.set_tooltip_text(Some(&tip));
+    button.update_property(&[gtk::accessible::Property::Label(&tip)]);
+    badge.set_label(&format!("{votes}/{needed}"));
+    badge.set_visible(room.votes > 0);
+    if room.voted {
+        button.add_css_class("room-voted");
+    } else {
+        button.remove_css_class("room-voted");
+    }
 }

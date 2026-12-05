@@ -1,7 +1,8 @@
 //! A room's own endpoint, apart from Connect's: the host accepts members and a guest reaches
-//! the host. Its key lasts as long as the room, so an invite dies with the room and names
-//! nothing of the device's Connect identity. Frames are small: they come from people outside
-//! the profile.
+//! the host. A member's key is the device's for that room alone, so it stays who it was there
+//! while rooms cannot tell it is the same device; the host's is the room's own, so the room is
+//! found at one address whichever member hosts it. Nothing names a Connect identity. Frames are
+//! small: they come from people outside the profile.
 use std::time::Duration;
 
 use anyhow::{Context, Result};
@@ -27,6 +28,26 @@ const REACH: Duration = Duration::from_secs(30);
 /// few seconds, so a member that went away is noticed in this time, and a member that
 /// lost the room looks for the way back.
 const SILENCE_MILLIS: u32 = 15_000;
+
+/// The relays an address names, under the names they are connected through.
+fn relays(host: &EndpointAddr) -> Vec<iroh::RelayUrl> {
+    (canonical_address(host.clone()).addrs.into_iter())
+        .filter_map(|route| match route {
+            TransportAddr::Relay(url) => Some(url),
+            _ => None,
+        })
+        .collect()
+}
+
+/// The relay a room at `host` is reached through, opened by `token` where it is locked.
+pub fn reached_through(host: &EndpointAddr, token: Option<&str>) -> IrohRelay {
+    (relays(host).first()).map_or(IrohRelay::Off, |relay| IrohRelay::of(relay, token))
+}
+
+/// The id an endpoint under `key` has: a member's, or the room's.
+pub fn endpoint_id(key: [u8; 32]) -> String {
+    SecretKey::from_bytes(&key).public().to_string()
+}
 
 /// Takes the host's incoming connections: the members of its room.
 fn accept(endpoint: Endpoint, stop: CancellationToken, members: mpsc::Sender<Link>) {
@@ -76,14 +97,14 @@ impl Drop for Room {
 }
 
 impl Room {
-    /// An endpoint on `mode`. Only the host's takes connections, so only it names the
-    /// room's protocol.
-    async fn bind(mode: RelayMode, alpns: Vec<Vec<u8>>) -> Result<Endpoint> {
+    /// An endpoint on `mode` under this device's `key` for the room. Only the host's takes
+    /// connections, so only it names the room's protocol.
+    async fn bind(mode: RelayMode, alpns: Vec<Vec<u8>>, key: [u8; 32]) -> Result<Endpoint> {
         let transport = QuicTransportConfig::builder()
             .max_idle_timeout(Some(VarInt::from_u32(SILENCE_MILLIS).into()))
             .build();
         let mut builder = Endpoint::builder(presets::Minimal)
-            .secret_key(SecretKey::generate())
+            .secret_key(SecretKey::from_bytes(&key))
             .transport_config(transport)
             .relay_mode(mode)
             .alpns(alpns);
@@ -93,9 +114,20 @@ impl Room {
         Ok(builder.bind().await?)
     }
 
-    /// Opens a room on `relay` and yields each member that connects.
-    pub async fn host(relay: &IrohRelay) -> Result<(Self, mpsc::Receiver<Link>)> {
-        let endpoint = Self::bind(relay.mode()?, vec![ROOM_PROTOCOL.to_vec()]).await?;
+    /// Opens a room on `relay` under the room's `key` and yields each member that connects.
+    /// `at` keeps the room on the relay an address of it names, so that address still finds
+    /// it: otherwise the relay is the nearest one.
+    pub async fn host(
+        relay: &IrohRelay,
+        key: [u8; 32],
+        at: Option<&EndpointAddr>,
+    ) -> Result<(Self, mpsc::Receiver<Link>)> {
+        let kept = at.map(relays).unwrap_or_default();
+        let mode = match kept.is_empty() {
+            true => relay.mode()?,
+            false => opened(kept, relay.token()),
+        };
+        let endpoint = Self::bind(mode, vec![ROOM_PROTOCOL.to_vec()], key).await?;
         let stop = CancellationToken::new();
         let (members, joined) = mpsc::channel(16);
         accept(endpoint.clone(), stop.clone(), members);
@@ -134,34 +166,32 @@ impl Room {
         address
     }
 
-    /// Reaches the room at `host`, through the relay its address names and `token` opens:
-    /// joining a room uses the room's relay, whatever this device's own choice is.
-    pub async fn join(host: EndpointAddr, token: Option<String>) -> Result<(Self, Link)> {
-        // The relay is dialed under the name it is connected through.
-        let host = canonical_address(host);
-        let relays = host
-            .addrs
-            .iter()
-            .filter_map(|route| match route {
-                TransportAddr::Relay(url) => Some(url.clone()),
-                _ => None,
-            })
-            .collect::<Vec<_>>();
-        let relay = (relays.first()).map_or(IrohRelay::Off, |relay| {
-            IrohRelay::of(relay, token.as_deref())
-        });
+    /// Reaches the room at `host` as `key`, through the relay its address names and `token`
+    /// opens: joining a room uses the room's relay, whatever this device's own choice is.
+    pub async fn join(
+        host: EndpointAddr,
+        token: Option<String>,
+        key: [u8; 32],
+    ) -> Result<(Self, Link)> {
+        let room = Self::guest(&host, token, key).await?;
+        let link = room.reach_host(host).await?;
+        Ok((room, link))
+    }
+
+    /// A member's endpoint for the room at `host`, which reaches it later.
+    pub async fn guest(host: &EndpointAddr, token: Option<String>, key: [u8; 32]) -> Result<Self> {
+        let relays = relays(host);
+        let relay = reached_through(host, token.as_deref());
         let mode = if relays.is_empty() {
             RelayMode::Disabled
         } else {
             opened(relays, token)
         };
-        let room = Self {
-            endpoint: Self::bind(mode, Vec::new()).await?,
+        Ok(Self {
+            endpoint: Self::bind(mode, Vec::new(), key).await?,
             stop: CancellationToken::new(),
             relay,
-        };
-        let link = room.reach_host(host).await?;
-        Ok((room, link))
+        })
     }
 
     /// Connects to the room's host, again after the connection to it ended: the member
@@ -259,7 +289,7 @@ mod tests {
         let choice = IrohRelay::Custom {
             url: format!("http://{}/?token=friends", server.http_addr().unwrap()),
         };
-        let (room, mut members) = Room::host(&choice).await.unwrap();
+        let (room, mut members) = Room::host(&choice, [1; 32], None).await.unwrap();
         let address = room.address().await;
         // The relay let the host in, so the invite names the relay alone.
         assert!(
@@ -272,7 +302,7 @@ mod tests {
                 .iter()
                 .any(|route| format!("{route:?}").contains("friends"))
         );
-        let (guest, to_host) = Room::join(address, choice.token()).await.unwrap();
+        let (guest, to_host) = Room::join(address, choice.token(), [2; 32]).await.unwrap();
         assert_eq!(guest.relay().token(), choice.token());
         to_host
             .send
@@ -291,8 +321,10 @@ mod tests {
 
     #[tokio::test]
     async fn a_guest_and_the_host_exchange_frames_and_see_each_other_leave() {
-        let (room, mut members) = Room::host(&IrohRelay::Off).await.unwrap();
-        let (guest, mut to_host) = Room::join(room.address().await, None).await.unwrap();
+        let (room, mut members) = Room::host(&IrohRelay::Off, [1; 32], None).await.unwrap();
+        let (guest, mut to_host) = Room::join(room.address().await, None, [2; 32])
+            .await
+            .unwrap();
         to_host
             .send
             .send(serde_json::json!({"hello": "Robin"}))

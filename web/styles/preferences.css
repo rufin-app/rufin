@@ -273,7 +273,7 @@ label.pref-label {
 .pref-summary strong {
   font-size: 22px;
 }
-#right-panel.without-queue :is(#queue, #queue-lyrics-divider),
+#right-panel.without-queue :is(#queue, #room-chat, #queue-lyrics-divider),
 #right-panel.without-lyrics :is(#lyrics-panel, #queue-lyrics-divider) {
   display: none;
 }

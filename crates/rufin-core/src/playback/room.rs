@@ -126,7 +126,7 @@ impl PlaybackOwner {
             seed: 0,
         });
         self.own(Command::SetAutoDj {
-            enabled: modes.auto_dj && self.room().is_some_and(|room| room.hosting),
+            enabled: modes.auto_dj && self.room().is_some_and(|room| room.hosting()),
             refill_threshold: usize::from(
                 self.settings.load().ui.application.auto_dj_refill_threshold,
             ),
@@ -420,6 +420,29 @@ impl PlaybackOwner {
         Ok((Vec::new(), Vec::new()))
     }
 
+    /// Makes this player's queue the room's new one in one step, at the song the room plays,
+    /// as any play replaces a queue: what plays stays until the new queue is there. Answers the
+    /// songs this library has, and the ones it lacks.
+    pub(crate) async fn room_replaced(
+        &self,
+        entries: &[Entry],
+        start: usize,
+    ) -> Result<(Vec<u64>, Vec<u64>), String> {
+        let (queued, plays) = self.queue_of(entries).await?;
+        let placement = QueuePlacement::Replace {
+            anchor_index: start,
+        };
+        self.own(Command::ApplyQueue(PlayRequest::from_input(
+            queued, placement,
+        )));
+        self.queue_holds(|held| held == entries.len()).await;
+        let (has, lacks): (Vec<_>, Vec<_>) =
+            entries.iter().zip(plays).partition(|(_, plays)| *plays);
+        let ids =
+            |entries: Vec<(&Entry, bool)>| entries.into_iter().map(|(entry, _)| entry.id).collect();
+        Ok((ids(has), ids(lacks)))
+    }
+
     /// The songs this library has, read once for the room this player follows.
     async fn own_songs(&self) -> Result<Arc<library::OwnSongs>, String> {
         let known = self
@@ -592,8 +615,15 @@ impl PlaybackOwner {
                 self.own(Command::Play);
                 return None;
             }
+            // Without control of playback a listener pauses only this device.
+            Command::Play if !room.controls() => return None,
+            Command::Pause | Command::Stop if !room.controls() => {
+                self.own(Command::Pause);
+                return None;
+            }
             Command::Play => Some(Ask::Play),
             Command::Pause | Command::Stop => Some(Ask::Pause),
+            // Without control, skipping is a vote.
             Command::Next => current.map(|from| Ask::Skip { from }),
             Command::Previous => current.map(|from| Ask::Back { from }),
             Command::Seek(millis) => current.map(|id| Ask::Seek { id, millis }),
@@ -654,7 +684,7 @@ impl PlaybackOwner {
             Command::SetAutoDj {
                 refill_threshold, ..
             } => {
-                if room.hosting {
+                if room.hosting() {
                     self.own(Command::SetAutoDj {
                         enabled: room.read(|shared| shared.modes.auto_dj),
                         refill_threshold,

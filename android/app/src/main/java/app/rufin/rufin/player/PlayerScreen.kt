@@ -165,6 +165,10 @@ internal fun PlayerScreen(player: PlayerConnection, preferences: PreferencesConn
     SideEffect { lift.short = short; lift.reduceMotion = reduceMotion }
     // A wide player shows the queue in its pane; a short one has no stop under a squeezed player.
     LaunchedEffect(wide, short) { if (wide) lift.stage.snapTo(0f) else if (short && lift.stage.value == 1f) lift.stage.snapTo(2f) }
+    // Chat asked for from outside the player: the queue opens, where its Chat tab takes the request.
+    LaunchedEffect(player.model.room.chatAsked) {
+        if (player.model.room.chatAsked) if (wide) pickedPane = PlayerPane.QUEUE else { surface = null; lift.expand() }
+    }
     val density = LocalDensity.current
     val statusTop = WindowInsets.statusBars.getTop(density)
     // Where the cover's box and the player's own stand, for the cover's way into the bar.
@@ -283,7 +287,7 @@ internal fun PlayerScreen(player: PlayerConnection, preferences: PreferencesConn
                 when (shown) {
                     // Not over the expanded queue, where no cover shows the track change.
                     null -> if (lift.folding) Unit else if (distance < -threshold && player.playback?.queue?.canNext == true) player.next()
-                        else if (distance > threshold && player.currentId != null && !player.live) player.previous()
+                        else if (distance > threshold && player.currentId != null && !player.live && !player.held) player.previous()
                     PlayerSurface.LYRICS -> if (distance < -threshold && visualizerEnabled && lyricsSelection == null && !lyricsTools.syncing)
                         surface = PlayerSurface.VISUALIZER
                     PlayerSurface.VISUALIZER -> if (distance > threshold && lyricsEnabled) surface = PlayerSurface.LYRICS
@@ -472,12 +476,11 @@ internal fun PlayerScreen(player: PlayerConnection, preferences: PreferencesConn
                             ToolButton("rufin-speaker-front-symbolic", "Output") { output = true }
                             Spacer(Modifier.weight(1f))
                             PlayerIconButton("rufin-media-skip-backward-symbolic", "Previous Track", player::previous,
-                                Modifier.size(48.dp), enabled = player.currentId != null && !player.live, iconSize = 24.dp, glyph = true)
+                                Modifier.size(48.dp), enabled = player.currentId != null && !player.live && !player.held, iconSize = 24.dp, glyph = true)
                             Spacer(Modifier.width(12.dp))
                             PlayerPlayPause(player, play)
                             Spacer(Modifier.width(12.dp))
-                            PlayerIconButton("rufin-media-skip-forward-symbolic", "Next Track", player::next,
-                                Modifier.size(48.dp), enabled = player.playback?.queue?.canNext == true, iconSize = 24.dp, glyph = true)
+                            PlayerNextButton(player, player.playback?.queue?.canNext == true, Modifier.size(48.dp), iconSize = 24.dp, glyph = true)
                             Spacer(Modifier.weight(1f))
                             ToolButton("rufin-queue-symbolic", "Queue") { surface = null; lift.open() }
                         }
@@ -883,6 +886,7 @@ private fun PlayerProgress(player: PlayerConnection) {
     val range = 0f..duration.coerceAtLeast(1f)
     val slider = remember(range) { SliderState(trackRange = range) }
     slider.value = displayedPosition.toFloat().coerceIn(range)
+    val seekable = current.transport.canSeek && duration > 0f && !player.held
     Column(Modifier.fillMaxWidth()) {
         if (dragging) seeking?.let { SeekPreview(player, it.toLong().toULong(), it / duration.coerceAtLeast(1f)) }
         Slider(slider,
@@ -890,9 +894,9 @@ private fun PlayerProgress(player: PlayerConnection) {
                 committed = current
                 dragging = false
                 seeking?.let { player.seek(it.toLong().toULong()) }
-            }, enabled = current.transport.canSeek && duration > 0f,
+            }, enabled = seekable,
             thumb = {
-                val color = if (current.transport.canSeek && duration > 0f) MaterialTheme.colorScheme.primary
+                val color = if (seekable) MaterialTheme.colorScheme.primary
                     else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
                 Canvas(Modifier.width(thumbWidth).height(24.dp)) {
                     if (waveform.isEmpty()) drawCircle(color, radius = 7.dp.toPx(), center = center)
@@ -951,7 +955,7 @@ private data class PlayerTransportState(val shuffle: Boolean, val repeat: QueueR
 private fun PlayerTransport(player: PlayerConnection, play: IconButtonColors) {
     val transport by remember(player) { derivedStateOf {
         player.playback?.let { PlayerTransportState(it.controls.shuffleEnabled, it.controls.repeatMode, it.transport.desiredPlaying,
-            it.transport.current != null && !player.live, it.queue.canNext) }
+            it.transport.current != null && !player.live && !player.held, it.queue.canNext) }
     } }
     val current = transport ?: return
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -968,8 +972,7 @@ private fun PlayerTransport(player: PlayerConnection, play: IconButtonColors) {
             PlayerPlayPause(player, play)
         }
         Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-            PlayerIconButton("rufin-media-skip-forward-symbolic", "Next Track", player::next,
-                Modifier.size(48.dp), enabled = current.canNext, iconSize = 24.dp, glyph = true)
+            PlayerNextButton(player, current.canNext, Modifier.size(48.dp), iconSize = 24.dp, glyph = true)
         }
         Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
             PlayerIconButton(if (current.repeat == QueueRepeatMode.ONE) "rufin-repeat-one-symbolic" else "rufin-repeat-symbolic",

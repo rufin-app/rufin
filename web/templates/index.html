@@ -143,6 +143,7 @@
             <div class="pref-row">{% call m::icon("rufin-globe-symbolic") %}{% endcall %}<span class="pref-label"><span id="rooms-reach"></span></span><button id="rooms-reach-change" class="text-button" type="button">{{ localization::tr("Change") }}</button></div>
           </div>
           <div class="rooms-join">
+            <button id="rooms-avatar" type="button"></button>
             <label class="rooms-field"><span>{{ localization::tr("Your name") }}</span><input id="rooms-name" type="text" autocomplete="off" maxlength="40" /></label>
             <button id="rooms-create" class="primary" type="button">{{ localization::tr("Create a room") }}</button>
           </div>
@@ -156,11 +157,20 @@
         <div id="rooms-room" hidden>
           <strong id="rooms-room-name"></strong>
           <span id="rooms-room-count" class="rooms-caption"></span>
-          <button id="rooms-copy" type="button">{% call m::icon("rufin-edit-copy-symbolic") %}{% endcall %}{{ localization::tr("Copy invite") }}</button>
+          <div class="rooms-invite">
+            <button id="rooms-copy" type="button">{% call m::icon("rufin-edit-copy-symbolic") %}{% endcall %}{{ localization::tr("Copy invite") }}</button>
+            <button id="rooms-new-invite" class="icon-button" type="button" title="{{ localization::tr("New invite link") }}" aria-label="{{ localization::tr("New invite link") }}" hidden>{% call m::icon("rufin-view-refresh-symbolic") %}{% endcall %}</button>
+          </div>
           <ul id="rooms-members"></ul>
+          <div class="pref-group">
+            <label id="rooms-control-row" class="pref-row" hidden><span class="pref-label"><span>{{ localization::tr("Members can control playback") }}</span><small>{{ localization::tr("Off: they add up to 50 songs and vote to skip") }}</small></span><input id="rooms-control" type="checkbox" role="switch" /></label>
+            <label id="rooms-keep-row" class="pref-row" hidden><span class="pref-label"><span>{{ localization::tr("Keep room link persistent") }}</span><small>{{ localization::tr("Rufin opens this room again at the same link whenever it starts") }}</small></span><input id="rooms-keep" type="checkbox" role="switch" /></label>
+            <div id="rooms-controlled-row" class="pref-row" hidden><span class="pref-label"><span>{{ localization::tr("The host controls playback") }}</span><small>{{ localization::tr("Add up to 50 songs at once and vote to skip. More asks the host.") }}</small></span></div>
+          </div>
           <p class="rooms-caption"><span id="rooms-room-reach"></span></p>
           <button id="rooms-leave" class="text-button" type="button">{% call m::icon("rufin-application-exit-symbolic") %}{% endcall %}<span></span></button>
         </div>
+        <div id="rooms-avatar-picker" popover="auto" role="dialog" aria-label="{{ localization::tr("Choose avatar") }}"></div>
       </div>
       <div
         id="source-menu"
@@ -199,6 +209,10 @@
           <img class="rufin-icon" src="/icons/rufin.svg" alt="" />
           <h2 id="about-title">Rufin</h2>
           <p class="version">{{ version }}</p>
+          <section class="about-credits" aria-labelledby="about-avatars">
+            <h3 id="about-avatars">{{ localization::tr("Avatars") }}</h3>
+            {% for set in avatars %}<a class="metadata-link" href="{{ set.source }}" target="_blank" rel="noopener">{{ set.credit }}</a>{% endfor %}
+          </section>
           <div class="dialog-actions"><button class="primary">{{ localization::tr("Close") }}</button></div>
         </form>
       </dialog>
@@ -369,6 +383,10 @@
           <span class="queue-room-text"><strong id="queue-room-name"></strong><span id="queue-room-songs"></span></span>
           <button id="queue-room-undo" class="icon-button" type="button" title="{{ localization::tr("Undo") }}" aria-label="{{ localization::tr("Undo") }}" hidden>{% call m::icon("rufin-edit-undo-symbolic") %}{% endcall %}</button>
         </div>
+        <div id="queue-room-switch" class="segmented" hidden>
+          <button id="queue-room-queue" type="button" aria-pressed="true">{{ localization::tr("Queue") }}</button>
+          <button id="queue-room-chat" type="button" aria-pressed="false"><span>{{ localization::tr("Chat") }}<span id="queue-room-unread" hidden></span></span></button>
+        </div>
         <div class="panel-header">
           <h2>{% call m::icon("rufin-music-queue-symbolic") %}{% endcall %}{{ localization::tr("Queue") }} <span class="queue-total"><span id="queue-count" class="count">{{ page.queue_total }}</span><span id="queue-loading" class="loading" role="status" aria-label="{{ localization::tr("Loading...") }}" hidden><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" pathLength="100"/><circle cx="8" cy="8" pathLength="100"/></svg></span></span></h2>
           <label class="queue-limit" for="queue-limit"
@@ -403,6 +421,13 @@
           </li>
           {% endfor %}
         </ol>
+        <section id="room-chat" aria-label="{{ localization::tr("Chat") }}" hidden>
+          <ol id="room-feed"></ol>
+          <form id="room-composer">
+            <input id="room-message" type="text" autocomplete="off" enterkeyhint="send" placeholder="{{ localization::tr("Message") }}" aria-label="{{ localization::tr("Message") }}" />
+            <button type="submit">{{ localization::tr("Send") }}</button>
+          </form>
+        </section>
         <div id="queue-lyrics-divider" role="separator" tabindex="0" aria-orientation="horizontal" aria-label="{{ localization::tr("Queue") }}" aria-valuemin="10" aria-valuemax="90" aria-valuenow="50"></div>
         <section id="lyrics-panel">
           <div id="lyrics" class="lyrics-view" aria-label="{{ localization::tr("Lyrics") }}">
@@ -537,6 +562,7 @@
             </button>
             <button id="next" form="transport-form" formaction="/api/playback/next" class="icon-button" aria-label="{{ localization::tr("Next") }}" {% if page.live() %}disabled{% endif %}>
               {% call m::icon("rufin-media-skip-forward-symbolic") %}{% endcall %}
+              <span id="next-votes" hidden></span>
             </button>
             <button
               id="repeat" form="transport-form" formaction="/api/playback/repeat" name="payload" value='{"mode":"{% if page.controls["repeat"] == "off" %}all{% else if page.controls["repeat"] == "all" %}one{% else %}off{% endif %}"}'
@@ -961,6 +987,28 @@
           <div class="pref-row"><span class="pref-label"><span>{{ localization::tr("Reset lyrics display") }}</span><small>{{ localization::tr("Restore readings, karaoke, fonts and layout; storage stays") }}</small></span><button type="button" data-reset-section="lyrics_display" hidden>{{ localization::tr("Reset") }}</button></div>
         </div>
       </div>
+    </dialog>
+    <dialog id="room-end-dialog" aria-labelledby="room-end-title">
+      <form method="dialog">
+        <h2 id="room-end-title">{{ localization::tr("End the room?") }}</h2>
+        <p>{{ localization::tr("Everyone stops listening together") }}</p>
+        <div class="dialog-actions">
+          <button value="">{{ localization::tr("Cancel") }}</button>
+          <button id="room-end-handover" hidden></button>
+          <button value="end" class="destructive">{{ localization::tr("End room") }}</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="room-request-dialog" aria-labelledby="room-request-title">
+      <form method="dialog">
+        <h2 id="room-request-title"></h2>
+        <p id="room-request-body"></p>
+        <p id="room-request-more" hidden></p>
+        <div class="dialog-actions">
+          <button value="decline">{{ localization::tr("Decline") }}</button>
+          <button value="allow" class="primary" autofocus>{{ localization::tr("Allow") }}</button>
+        </div>
+      </form>
     </dialog>
     <dialog id="video-pair-dialog" aria-labelledby="video-pair-title">
       <header><h2 id="video-pair-title"></h2><button type="button" class="icon-button" data-close="video-pair-dialog" aria-label="{{ localization::tr("Close") }}">{% call m::icon("rufin-window-close-symbolic") %}{% endcall %}</button></header>

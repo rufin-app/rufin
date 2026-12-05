@@ -46,6 +46,7 @@ async fn translations() -> Response<Body> {
 #[template(path = "index.html")]
 struct Index<'a> {
     pub version: &'static str,
+    pub avatars: &'static [rufin_core::room::RoomAvatarSet],
     pub page: &'a Page,
 }
 
@@ -2027,6 +2028,7 @@ async fn index(
     }
     let html = Index {
         version: env!("CARGO_PKG_VERSION"),
+        avatars: rufin_core::room::avatar_sets(),
         page: &page,
     }
     .render()

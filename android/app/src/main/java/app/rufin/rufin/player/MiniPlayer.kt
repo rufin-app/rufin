@@ -77,6 +77,23 @@ internal fun PlayerIconButton(
     }
 }
 
+/** Next, which in a room the listener does not control votes to skip: highlighted once voted, the votes on it. */
+@Composable
+internal fun PlayerNextButton(player: PlayerConnection, enabled: Boolean, modifier: Modifier = Modifier,
+    iconSize: Dp = LocalToolIconSize.current, glyph: Boolean = false, onClick: () -> Unit = player::next) {
+    val room = player.model.room.room
+    if (room == null || room.canControl) {
+        PlayerIconButton("rufin-media-skip-forward-symbolic", "Next Track", onClick, modifier, enabled, iconSize = iconSize, glyph = glyph)
+        return
+    }
+    val label = translate(if (room.voted) "Take back your vote, {votes} of {needed}" else "Vote to skip, {votes} of {needed}")
+        .replace("{votes}", room.votes.toString()).replace("{needed}", room.votesNeeded.toString())
+    BadgedBox({ if (room.votes > 0u) Badge { Text("${room.votes}/${room.votesNeeded}") } }) {
+        PlayerIconButton("rufin-media-skip-forward-symbolic", label, onClick, modifier, enabled,
+            selected = room.voted, iconSize = iconSize, glyph = glyph)
+    }
+}
+
 /** A player bar's Video toggle, for a track with a video to offer: the mark rows show left of the artist, here pressed. */
 @Composable
 private fun VideoToggle(player: PlayerConnection) {
@@ -194,9 +211,9 @@ internal fun MiniPlayer(player: PlayerConnection, onOpen: () -> Unit, onOutput: 
                 }
                 if (foldable) {
                     PlayerIconButton("rufin-speaker-front-symbolic", "Audio output", onOutput)
-                    PlayerIconButton("rufin-media-skip-backward-symbolic", "Previous Track", player::previous, enabled = !current.live)
+                    PlayerIconButton("rufin-media-skip-backward-symbolic", "Previous Track", player::previous, enabled = !current.live && !player.held)
                     BarPlay(player, current.playing)
-                    PlayerIconButton("rufin-media-skip-forward-symbolic", "Next Track", player::next, enabled = !current.live)
+                    PlayerNextButton(player, !current.live)
                     val favorite = player.favorite
                     PlayerIconButton("rufin-heart-outline-symbolic", "Favorite current track", player::favorite,
                         enabled = !current.live, favorite = favorite)
@@ -245,7 +262,7 @@ private fun rememberTrackSwipe(player: PlayerConnection): Pair<Modifier, Animata
             scope.launch { offset.snapTo(distance) }
         }, onDragEnd = {
             // A station has no track either side.
-            if (!player.live) { if (distance < -threshold) player.next() else if (distance > threshold) player.previous() }
+            if (!player.live) { if (distance < -threshold) player.next() else if (distance > threshold && !player.held) player.previous() }
             settle()
         }, onDragCancel = { settle() })
     }
@@ -336,7 +353,7 @@ internal fun SidebarPlayer(player: PlayerConnection, onOpen: () -> Unit, onOutpu
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                 PlayerIconButton("rufin-speaker-front-symbolic", "Audio output", onOutput)
                 BarPlay(player, playing)
-                PlayerIconButton("rufin-media-skip-forward-symbolic", "Next Track", player::next, enabled = !player.live)
+                PlayerNextButton(player, !player.live)
             }
             if (duration > 0UL) Box(Modifier.padding(top = 4.dp)) {
                 MiniProgress(player, duration, player.playback?.transport?.state == app.rufin.rufin.shared.playback.TransportStatus.PLAYING)

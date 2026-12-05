@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use crate::presence::Activity;
 use serde_json::{Value, json};
-use tracing::debug;
+use tracing::{debug, warn};
 
 use super::{LatestReceiver, LatestSender, latest_slot};
 
@@ -330,7 +330,13 @@ impl Connection {
             .as_mut()
             .ok_or_else(|| "Discord IPC is not connected".to_string())?;
         write_packet(stream, OP_FRAME, payload)?;
-        read_response(stream)
+        // Discord answers an activity it refuses with an error, and keeps showing the last one.
+        let answer = read_response(stream)?;
+        if answer["evt"] == "ERROR" {
+            let refusal = &answer["data"]["message"];
+            warn!(%refusal, "Discord refused the activity");
+        }
+        Ok(())
     }
 
     fn disconnect(&mut self) {
@@ -378,12 +384,12 @@ fn read_packet(stream: &mut IpcStream) -> Result<(u32, Value), String> {
     Ok((opcode, value))
 }
 
-fn read_response(stream: &mut IpcStream) -> Result<(), String> {
+fn read_response(stream: &mut IpcStream) -> Result<Value, String> {
     loop {
         match read_packet(stream)? {
             (OP_PING, _) => {}
             (OP_CLOSE, response) => return Err(format!("Discord IPC closed: {response}")),
-            (OP_FRAME, _) => return Ok(()),
+            (OP_FRAME, response) => return Ok(response),
             (opcode, _) => return Err(format!("unexpected Discord IPC opcode {opcode}")),
         }
     }

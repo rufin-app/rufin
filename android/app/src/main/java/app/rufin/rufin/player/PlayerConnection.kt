@@ -92,6 +92,8 @@ internal class PlayerConnection(private val connection: RufinConnection) {
     val currentId get() = playback?.transport?.current?.id
     /** A radio station plays: nothing to seek, skip, shuffle, repeat or favorite. */
     val live by derivedStateOf { playback?.transport?.current?.live != null }
+    /** A room's host keeps playback: the listener neither goes back nor seeks, and Next is a vote. */
+    val held get() = model.room.room?.canControl == false
     var metadataLinks by mutableStateOf<AndroidPlayerMetadata?>(null)
         private set
     var outputChoices by mutableStateOf<List<RemoteOutput>>(emptyList())

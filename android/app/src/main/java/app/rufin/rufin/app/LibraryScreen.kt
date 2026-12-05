@@ -935,6 +935,8 @@ internal fun LibraryScreen(model: RufinConnection, preferences: PreferencesConne
     if (sort) BrowseSortSheet(browse, { sort = false }, sortPage, beside = splitShown && sortPage != null && sortPage === rootPages[browse.rootId])
     if (mix) MixSheet(model, browse) { mix = false }
     app.rufin.rufin.room.RoomInviteDialog(model.room)
+    app.rufin.rufin.room.RoomRequestDialog(model.room)
+    LaunchedEffect(model.room.chatAsked) { if (model.room.chatAsked) fullPlayer = true }
     if (model.room.sheet) app.rufin.rufin.room.RoomsSheet(model, onRelay = {
         model.room.sheet = false
         fullPlayer = false

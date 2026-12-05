@@ -1,0 +1,4 @@
+title = "GNOME"
+creator = "Pexels photographers, chosen by GNOME"
+license = "CC0-1.0"
+source = "https://gitlab.gnome.org/GNOME/gnome-control-center/-/tree/main/panels/system/users/data/faces"

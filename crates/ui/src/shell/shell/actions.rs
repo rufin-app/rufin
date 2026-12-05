@@ -911,6 +911,13 @@ fn show_about_dialog(shell: &Shell) {
     dialog.set_application_name(DISPLAY_NAME);
     dialog.set_application_icon(APP_ID);
     dialog.set_translator_credits(TRANSLATOR_CREDITS);
+    let avatars = (rufin_core::room::avatar_sets().iter())
+        .map(|set| format!("{} {}", set.credit, set.source))
+        .collect::<Vec<_>>();
+    dialog.add_credit_section(
+        Some(&tr("Avatars")),
+        &avatars.iter().map(String::as_str).collect::<Vec<_>>(),
+    );
     dialog.set_version(env!("CARGO_PKG_VERSION"));
     present_light_dismiss_dialog(&dialog, &shell.chrome.window);
 }

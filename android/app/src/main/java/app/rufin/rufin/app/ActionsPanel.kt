@@ -412,10 +412,11 @@ private fun ActionsContent(panel: AnimatedVisibilityScope, model: RufinConnectio
                                     translate("Host").takeIf { joined.hosting }).joinToString(" · "), { leave { rooms.sheet = true } }, place,
                                 trailing = {
                                     Row(horizontalArrangement = Arrangement.spacedBy((-8).dp)) {
-                                        joined.members.take(5).forEach { RoomAvatar(it.name, 26.dp, Modifier.border(2.dp, card, CircleShape)) }
+                                        joined.members.take(5).forEach { RoomAvatar(rooms, it.name, it.avatar, 26.dp, Modifier.border(2.dp, card, CircleShape)) }
                                     }
                                 }) {
                                 FlowRow(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    CardButton(translate("Chat"), badge = rooms.unread) { leave(rooms::openChat) }
                                     CardButton(translate("Share invite")) {
                                         context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain")
                                             .putExtra(Intent.EXTRA_TEXT, joined.invite), translate("Share invite")))
@@ -535,13 +536,16 @@ private fun FoldArrow(unfolded: Boolean, onClick: () -> Unit) {
 
 /** A card's button: a pill on the card's shade, or in the accent for the one a card is there for. */
 @Composable
-private fun CardButton(label: String, accent: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) {
+private fun CardButton(label: String, accent: Boolean = false, enabled: Boolean = true,
+    /** A count beside the label, such as unread chat lines. */
+    badge: Int = 0, onClick: () -> Unit) {
     val content = LocalContentColor.current
     Surface(onClick, Modifier.height(36.dp).alpha(if (enabled) 1f else .38f).focusRing(CircleShape), enabled = enabled, shape = CircleShape,
         color = if (accent) MaterialTheme.colorScheme.primary else content.copy(alpha = .12f),
         contentColor = if (accent) MaterialTheme.colorScheme.onPrimary else content) {
-        Box(Modifier.padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
+        Row(Modifier.padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(label, maxLines = 1, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+            if (badge > 0) Badge { Text(badge.toString()) }
         }
     }
 }

@@ -182,6 +182,9 @@ impl BackupOwner {
             export.ui.sidebar.pins.clear();
             export.ui.sidebar.playlist_pin_imported_sources.clear();
             export.secret_scope_id.clear();
+            // This device's key in rooms, and the room it hosts, stay with it.
+            export.room_identity.clear();
+            export.kept_room = None;
             export.scrobbling_secrets_present = false;
             for descriptor in crate::scrobbling::secret_descriptors(&export.scrobbling) {
                 descriptor.set(&mut export.scrobbling, String::new());
@@ -754,6 +757,8 @@ fn preserve_destination_settings(
     incoming.secret_scope_id = previous.secret_scope_id.clone();
     incoming.ui.application.secret_storage_mode = previous.ui.application.secret_storage_mode;
     incoming.jellyfin_device_id = previous.jellyfin_device_id.clone();
+    incoming.room_identity = previous.room_identity.clone();
+    incoming.kept_room = previous.kept_room.clone();
     incoming.ui.downloads = previous.ui.downloads.clone();
     incoming.ui.sidebar.pins = previous.ui.sidebar.pins.clone();
     incoming.ui.sidebar.playlist_pin_imported_sources =

@@ -279,6 +279,7 @@ pub struct PlayerDesktopWidgets {
 }
 
 pub mod right_panel;
+pub(crate) mod room_chat;
 impl PlayerUi {
     pub fn right_sidebar_visible(&self) -> bool {
         self.right_panel.right_panel_slot.get_visible()

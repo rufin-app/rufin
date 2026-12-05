@@ -153,6 +153,17 @@ impl SourceSettings {
     }
 }
 
+/// A room whose link lasts: its invite, the key it is hosted under, and what its host decided.
+#[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
+pub(crate) struct KeptRoom {
+    pub(crate) invite: String,
+    pub(crate) key: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) banned: Vec<String>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) control: bool,
+}
+
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 pub struct StoredSettings {
     #[serde(flatten)]
@@ -172,6 +183,16 @@ pub struct StoredSettings {
     /// What the listener is called in rooms.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub(crate) room_name: String,
+    /// What this device's key in each room is drawn from: the same in a room it comes back
+    /// to, unrelated between rooms.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub(crate) room_identity: String,
+    /// The avatar the listener picked for rooms, `set/avatar`.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub(crate) room_avatar: String,
+    /// The room this device opens again whenever it starts, at the same link.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) kept_room: Option<KeptRoom>,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub(crate) secret_scope_id: String,
     #[serde(default)]
@@ -202,6 +223,9 @@ impl Default for StoredSettings {
             sources: SourceSettings::default(),
             iroh_relay: None,
             room_name: String::new(),
+            room_identity: String::new(),
+            room_avatar: String::new(),
+            kept_room: None,
             secret_scope_id: String::new(),
             jellyfin_device_id: String::new(),
             visualizer_preset_bar_counts_updated: true,

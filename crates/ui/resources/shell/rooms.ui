@@ -54,6 +54,17 @@
           <child><object class="AdwPreferencesGroup">
             <child><object class="AdwEntryRow" id="name">
               <property name="title" translatable="yes">Your name</property>
+              <child type="prefix"><object class="GtkMenuButton" id="avatar_button">
+                <property name="valign">center</property>
+                <property name="has-frame">false</property>
+                <property name="tooltip-text" translatable="yes">Choose avatar</property>
+                <property name="child"><object class="AdwAvatar" id="avatar">
+                  <property name="size">32</property>
+                  <property name="show-initials">true</property>
+                </object></property>
+                <accessibility><property name="label" translatable="yes">Choose avatar</property></accessibility>
+                <style><class name="avatar-button"/></style>
+              </object></child>
               <child type="suffix"><object class="GtkButton" id="create">
                 <property name="label" translatable="yes">Create a room</property>
                 <property name="valign">center</property>
@@ -102,11 +113,32 @@
                 <accessibility><property name="label" translatable="yes">Copy invite</property></accessibility>
                 <style><class name="flat"/></style>
               </object></child>
+              <child type="suffix"><object class="GtkButton" id="new_invite">
+                <property name="icon-name">rufin-view-refresh-symbolic</property>
+                <property name="tooltip-text" translatable="yes">New invite link</property>
+                <property name="valign">center</property>
+                <accessibility><property name="label" translatable="yes">New invite link</property></accessibility>
+                <style><class name="flat"/></style>
+              </object></child>
               <child type="suffix"><object class="GtkButton" id="leave">
                 <property name="icon-name">rufin-application-exit-symbolic</property>
                 <property name="valign">center</property>
                 <style><class name="flat"/><class name="error"/></style>
               </object></child>
+            </object></child>
+          </object></child>
+          <!-- What members may do: the host's switch, or what a member is told. -->
+          <child><object class="AdwPreferencesGroup">
+            <child><object class="AdwSwitchRow" id="control">
+              <property name="title" translatable="yes">Members can control playback</property>
+              <property name="subtitle" translatable="yes">Off: they add up to 50 songs and vote to skip</property>
+            </object></child>
+            <child><object class="AdwSwitchRow" id="keep">
+              <property name="title" translatable="yes">Keep room link persistent</property>
+            </object></child>
+            <child><object class="AdwActionRow" id="rules">
+              <property name="title" translatable="yes">The host controls playback</property>
+              <property name="subtitle" translatable="yes">Add up to 50 songs at once and vote to skip. More asks the host.</property>
             </object></child>
           </object></child>
           <child><object class="AdwPreferencesGroup">

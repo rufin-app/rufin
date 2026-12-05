@@ -52,6 +52,8 @@ pub struct RightPanelWidgets {
     pub(crate) queue_room_name: gtk::Label,
     pub(crate) queue_room_songs: gtk::Label,
     pub(crate) queue_room_undo: gtk::Button,
+    /// In a room, its chat beside the queue.
+    pub(crate) room_chat: crate::player::room_chat::RoomChat,
     pub(crate) queue_width_fit: RefCell<Option<crate::widgets::table_sizing::ColumnViewWidthFit>>,
     pub lyrics_host: gtk::Box,
     pub visualizer_settings: gtk::Button,
@@ -93,6 +95,14 @@ pub(crate) fn build_right_panel(
         queue_room_name: gtk::Label,
         queue_room_songs: gtk::Label,
         queue_room_undo: gtk::Button,
+        queue_views: adw::ToggleGroup,
+        queue_chat_toggle: adw::Toggle,
+        queue_toolbar: gtk::Box,
+        queue_chat: gtk::Box,
+        chat_scroller: gtk::ScrolledWindow,
+        chat_lines: gtk::ListBox,
+        chat_entry: gtk::Entry,
+        chat_send: gtk::Button,
         media_overlay: gtk::Overlay,
         lyrics_host: gtk::Box,
         visualizer_module: gtk::Overlay,
@@ -133,6 +143,16 @@ pub(crate) fn build_right_panel(
             root.set_focus(gtk::Widget::NONE);
         }
     });
+    let room_chat = crate::player::room_chat::RoomChat::new(
+        queue_views,
+        queue_chat_toggle,
+        [queue_toolbar.upcast(), queue_panel.clone().upcast()],
+        queue_chat,
+        chat_scroller,
+        chat_lines,
+        chat_entry,
+        chat_send,
+    );
     right_panel_slot.set_child(Some(&root));
     RightPanelWidgets {
         right_split,
@@ -150,6 +170,7 @@ pub(crate) fn build_right_panel(
         queue_room_name,
         queue_room_songs,
         queue_room_undo,
+        room_chat,
         queue_width_fit: RefCell::new(None),
         lyrics_host,
         visualizer_settings,

@@ -35,7 +35,9 @@
         <!-- Android Auto lists the library RufinService browses. -->
         <meta-data android:name="com.google.android.gms.car.application" android:resource="@xml/automotive_app_desc" />
         <!-- One instance: an invite link opened while the app runs comes to it, not to a second one. -->
+        <!-- The window stays put for the keyboard: what is typed into stands above it by the keyboard's insets. -->
         <activity android:name=".RufinActivity" android:exported="false" android:launchMode="singleTask" android:supportsPictureInPicture="true"
+            android:windowSoftInputMode="adjustResize"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode|density" />
         <!-- Launcher entries, one per app icon; AppIcon keeps exactly one enabled. -->
         <activity-alias android:name=".MainActivity" android:targetActivity=".RufinActivity"

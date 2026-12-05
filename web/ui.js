@@ -665,7 +665,7 @@ function initLayout() {
   });
   divider.addEventListener("pointermove", (event) => {
     if (!divider.hasPointerCapture(event.pointerId)) return;
-    const top = $("queue").getBoundingClientRect().top;
+    const top = $(panel.hasAttribute("data-chat") ? "room-chat" : "queue").getBoundingClientRect().top;
     const height =
       panel.getBoundingClientRect().bottom - top - divider.offsetHeight;
     resize(((event.clientY - top) / height) * 100);

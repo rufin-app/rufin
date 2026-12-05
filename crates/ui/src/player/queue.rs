@@ -618,7 +618,11 @@ fn show_room_cell(cell: &gtk::Box, room: &rufin_core::room::RoomView, position: 
     )));
     let name = room.added_by.get(position).map(String::as_str);
     by.set_visible(name.is_some_and(|name| !name.is_empty()));
-    by.set_text(name);
+    let avatar = room
+        .added_by_avatar
+        .get(position)
+        .map_or("", String::as_str);
+    crate::preferences::preferences::rooms::show_avatar(&by, name.unwrap_or_default(), avatar);
     by.set_tooltip_text(
         name.map(|name| tr_with("Added by {name}", &[("name", name)]))
             .as_deref(),
@@ -1596,6 +1600,7 @@ impl crate::player::PlayerUi {
     fn show_room(self: &Rc<Self>, room: Option<rufin_core::room::RoomView>) {
         let panel = &self.right_panel;
         panel.queue_room.set_visible(room.is_some());
+        panel.room_chat.show(room.as_ref());
         // Only the host clears a room's queue.
         (panel.queue_clear_button).set_sensitive(room.as_ref().is_none_or(|room| room.hosting));
         if let Some(room) = &room {
@@ -1616,9 +1621,19 @@ impl crate::player::PlayerUi {
                 cell.is_some()
             });
         }
+        // Votes and control change the player's buttons.
+        let ruled = |room: &Option<rufin_core::room::RoomView>| {
+            (room.as_ref())
+                .map(|room| (room.can_control, room.votes, room.votes_needed, room.voted))
+        };
+        let controls = ruled(&room);
         // Entering or leaving a room changes what the queue's rows show.
         let entered = room.is_some();
-        if self.room.replace(room).is_some() == entered {
+        let before = self.room.replace(room);
+        if ruled(&before) != controls {
+            self.update_bottom_player_transport();
+        }
+        if before.is_some() == entered {
             return;
         }
         self.update_bottom_player_transport();
@@ -1673,6 +1688,7 @@ pub fn connect_queue_panel_controls(shell: &Rc<crate::player::PlayerUi>) {
             window.products.room.clone(),
             window.products.runtime.clone(),
         );
+        crate::player::room_chat::connect(shell, &window);
         (shell.right_panel.queue_room_undo).connect_clicked(move |_| {
             let room = room.clone();
             runtime.spawn(async move {

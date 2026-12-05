@@ -67,11 +67,26 @@ function showRefill(refilling) {
 }
 
 // A radio station has nowhere to skip to and no library track to favorite; a room's Auto DJ is its
-// host's to turn on and off.
+// host's to turn on and off. A room member without control of playback can't go back or seek,
+// and Next votes to skip.
 function showModes() {
-  const live = !!state.playback?.current?.live;
-  for (const id of ["previous", "next"]) $(id).disabled = live;
-  for (const id of ["auto-dj", "welcome-auto-dj"]) $(id).disabled = !!state.room && !state.room.hosting;
+  const playback = state.playback;
+  const live = !!playback?.current?.live;
+  const room = state.room;
+  const voting = !!room && !room.can_control;
+  $("previous").disabled = live || voting;
+  $("next").disabled = live;
+  $("seek").disabled = !playback?.current?.track || !playback.can_seek || voting;
+  for (const id of ["auto-dj", "welcome-auto-dj"]) $(id).disabled = !!room && !room.hosting;
+  const next = $("next");
+  const values = { votes: room?.votes, needed: room?.votes_needed };
+  next.title = !voting ? "" : room.voted
+    ? tr("Take back your vote · {votes} of {needed}", values)
+    : tr("Vote to skip · {votes} of {needed}", values);
+  if (voting) next.setAttribute("aria-pressed", String(room.voted));
+  else next.removeAttribute("aria-pressed");
+  $("next-votes").hidden = !voting || !room.votes;
+  $("next-votes").textContent = voting ? `${room.votes}/${room.votes_needed}` : "";
 }
 
 function showPlayback(value) {
@@ -155,7 +170,6 @@ function showPlayback(value) {
   showModes();
   $("current-favorite").disabled = !track || live;
   $("seek").max = Math.max(1, value?.duration_ms || 0);
-  $("seek").disabled = !track || !value.can_seek;
   $("duration").textContent = time(value?.duration_ms);
   const mediaChanged = state.currentMediaUri !== (value?.current?.media_uri ?? null);
   if (mediaChanged || state.currentRun !== (value?.current?.run ?? null)) {

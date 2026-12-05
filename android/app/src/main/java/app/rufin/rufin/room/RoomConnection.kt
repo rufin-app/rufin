@@ -1,13 +1,17 @@
 package app.rufin.rufin.room
 
+import android.graphics.BitmapFactory
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import app.rufin.rufin.app.RufinConnection
 import app.rufin.rufin.core.translate
 import app.rufin.rufin.shared.rufin_core.ActionException
 import app.rufin.rufin.shared.rufin_core.RoomAction
+import app.rufin.rufin.shared.rufin_core.RoomAvatarSet
 import app.rufin.rufin.shared.rufin_core.RoomOwner
 import app.rufin.rufin.shared.rufin_core.RoomStatus
 import app.rufin.rufin.ui.userMessage
@@ -33,6 +37,12 @@ internal class RoomConnection(private val model: RufinConnection) {
     /** An invite link that opened the app: the app asks whether to join its room. */
     var offered by mutableStateOf<String?>(null)
         private set
+    /** The last chat line shown while the queue's Chat was open: the lines after it are unread. */
+    var chatSeen by mutableStateOf(0UL)
+    /** Chat was asked for from outside the queue: the player opens with its queue raised on Chat. */
+    var chatAsked by mutableStateOf(false)
+    /** Others' chat lines after [chatSeen]. */
+    val unread get() = room?.feed?.count { !it.you && it.serial > chatSeen } ?: 0
     private var bridge by mutableStateOf<RoomOwner?>(null)
     /** Core answers: before it does, nothing can be asked of a room. */
     val ready get() = bridge != null
@@ -54,6 +64,8 @@ internal class RoomConnection(private val model: RufinConnection) {
                         val notice = next.notice
                         if (notice != null && notice.serial != told) model.showFeedback(notice.text)
                         told = notice?.serial
+                        // Another room's lines are counted from its start.
+                        if (next.room == null) chatSeen = 0UL
                         state = next
                     }
                 } catch (cancelled: CancellationException) { throw cancelled }
@@ -86,6 +98,26 @@ internal class RoomConnection(private val model: RufinConnection) {
     }
 
     fun dismissFailure() { failure = null }
+
+    /** Rufin's avatar sets, for the picker. */
+    fun avatarSets(): List<RoomAvatarSet> = bridge?.avatars().orEmpty()
+
+    /** Avatars drawn at a size in pixels; null for none, one this Rufin lacks or one that does not decode. */
+    private val avatarPictures = HashMap<Pair<String, Int>, ImageBitmap?>()
+
+    fun drawnAvatar(avatar: String, pixels: Int): ImageBitmap? = avatarPictures[avatar to pixels]
+
+    suspend fun avatarPicture(avatar: String, pixels: Int): ImageBitmap? {
+        val key = avatar to pixels
+        if (avatar.isEmpty() || key in avatarPictures) return avatarPictures[key]
+        val owner = bridge ?: return null
+        return withContext(Dispatchers.Default) {
+            owner.avatarImage(avatar, pixels.toUInt()).takeIf { it.isNotEmpty() }
+                ?.let { BitmapFactory.decodeByteArray(it, 0, it.size)?.asImageBitmap() }
+        }.also { avatarPictures[key] = it }
+    }
+
+    fun openChat() { sheet = false; chatAsked = true }
 
     fun offer(invite: String) {
         if (room != null) { model.showFeedback(translate("Leave this room first")); return }

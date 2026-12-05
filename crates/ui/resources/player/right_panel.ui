@@ -71,7 +71,30 @@
               </object>
             </child>
             <child>
-              <object class="GtkBox">
+              <!-- In a room, its chat beside the queue. -->
+              <object class="AdwToggleGroup" id="queue_views">
+                <property name="visible">false</property>
+                <property name="active-name">queue</property>
+                <property name="homogeneous">true</property>
+                <property name="margin-start">10</property>
+                <property name="margin-end">8</property>
+                <property name="margin-bottom">6</property>
+                <child>
+                  <object class="AdwToggle">
+                    <property name="name">queue</property>
+                    <property name="label" translatable="yes">Queue</property>
+                  </object>
+                </child>
+                <child>
+                  <object class="AdwToggle" id="queue_chat_toggle">
+                    <property name="name">chat</property>
+                    <property name="label" translatable="yes">Chat</property>
+                  </object>
+                </child>
+              </object>
+            </child>
+            <child>
+              <object class="GtkBox" id="queue_toolbar">
                 <property name="orientation">horizontal</property>
                 <property name="spacing">2</property>
                 <property name="valign">center</property>
@@ -175,6 +198,51 @@
               </object>
             </child>
             <property name="vexpand">true</property>
+          </object>
+        </child>
+        <child>
+          <object class="GtkBox" id="queue_chat">
+            <property name="visible">false</property>
+            <property name="orientation">vertical</property>
+            <property name="vexpand">true</property>
+            <property name="margin-start">10</property>
+            <property name="margin-end">8</property>
+            <child>
+              <object class="GtkScrolledWindow" id="chat_scroller">
+                <property name="hscrollbar-policy">never</property>
+                <property name="vexpand">true</property>
+                <style><class name="right-panel-scroller"/></style>
+                <property name="child">
+                  <object class="GtkListBox" id="chat_lines">
+                    <property name="selection-mode">none</property>
+                    <property name="valign">end</property>
+                    <accessibility><property name="label" translatable="yes">Chat</property></accessibility>
+                    <style><class name="room-chat"/></style>
+                  </object>
+                </property>
+              </object>
+            </child>
+            <child>
+              <object class="GtkBox">
+                <property name="spacing">6</property>
+                <property name="margin-top">8</property>
+                <property name="margin-bottom">8</property>
+                <child>
+                  <object class="GtkEntry" id="chat_entry">
+                    <property name="hexpand">true</property>
+                    <property name="show-emoji-icon">true</property>
+                    <property name="placeholder-text" translatable="yes">Message</property>
+                    <accessibility><property name="label" translatable="yes">Message</property></accessibility>
+                  </object>
+                </child>
+                <child>
+                  <object class="GtkButton" id="chat_send">
+                    <property name="label" translatable="yes">Send</property>
+                    <style><class name="suggested-action"/></style>
+                  </object>
+                </child>
+              </object>
+            </child>
           </object>
         </child>
       </object>

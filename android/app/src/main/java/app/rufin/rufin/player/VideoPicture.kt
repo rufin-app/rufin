@@ -410,8 +410,9 @@ internal fun VideoFullscreen(player: PlayerConnection) {
             if (alone) return@pointerInput
             detectTapGestures(onTap = { controls = !controls; touched++ }, onDoubleTap = { at ->
                 when {
-                    at.x < size.width / 3f -> { seekBy(-10_000); level = "−10 s" }
-                    at.x > size.width * 2f / 3f -> { seekBy(10_000); level = "+10 s" }
+                    // A room's host keeps the position.
+                    at.x < size.width / 3f -> if (!player.held) { seekBy(-10_000); level = "−10 s" }
+                    at.x > size.width * 2f / 3f -> if (!player.held) { seekBy(10_000); level = "+10 s" }
                     else -> player.togglePlayback()
                 }
             })
@@ -489,11 +490,10 @@ internal fun VideoFullscreen(player: PlayerConnection) {
                             Row(Modifier.align(Alignment.Center), verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                 PlayerIconButton("rufin-media-skip-backward-symbolic", "Previous Track", { touched++; player.previous() },
-                                    Modifier.size(48.dp), iconSize = 24.dp, glyph = true)
+                                    Modifier.size(48.dp), enabled = !player.held, iconSize = 24.dp, glyph = true)
                                 PlayerIconButton(if (playing) "rufin-media-playback-pause-symbolic" else "rufin-media-playback-start-symbolic",
                                     if (playing) "Pause" else "Play", { touched++; player.togglePlayback() }, Modifier.size(56.dp), iconSize = 30.dp, glyph = true)
-                                PlayerIconButton("rufin-media-skip-forward-symbolic", "Next Track", { touched++; player.next() },
-                                    Modifier.size(48.dp), iconSize = 24.dp, glyph = true)
+                                PlayerNextButton(player, true, Modifier.size(48.dp), iconSize = 24.dp, glyph = true) { touched++; player.next() }
                             }
                             Row(Modifier.align(Alignment.CenterEnd), verticalAlignment = Alignment.CenterVertically) {
                                 PlayerIconButton("rufin-media-view-subtitles-symbolic", "Subtitles and audio", { touched++; choosing = true },
@@ -575,7 +575,7 @@ private fun VideoPosition(player: PlayerConnection, onTouch: () -> Unit) {
             Slider(slider, onValueChange = { seeking = it; onTouch() }, onValueChangeFinished = {
                 seeking?.let { player.seek(it.toLong().toULong()); position = it.toLong().toULong() }
                 seeking = null
-            }, modifier = Modifier.semantics { contentDescription = label }, enabled = transport.canSeek,
+            }, modifier = Modifier.semantics { contentDescription = label }, enabled = transport.canSeek && !player.held,
                 colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = Color.White,
                     inactiveTrackColor = Color.White.copy(alpha = .3f)))
             // The file's chapters, each marked where it starts.

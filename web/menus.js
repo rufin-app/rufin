@@ -174,6 +174,9 @@ function showMenu(actions, anchor, event) {
   submenuAnchor = null;
   menuCovers = new AbortController();
   const menu = $("track-menu");
+  // A menu from inside a popover nests in it, so choosing an entry leaves that popover open.
+  const host = anchor.closest("[popover]") ?? document.body;
+  if (menu.parentElement !== host) host.append(menu);
   menuItems(menu, actions);
   menu.showPopover();
   const rect = anchor.getBoundingClientRect();

@@ -132,6 +132,8 @@ fn retained_connections(previous: StoredSettings) -> StoredSettings {
         scrobbling_credentials: previous.scrobbling_credentials,
         secret_scope_id: previous.secret_scope_id,
         jellyfin_device_id: previous.jellyfin_device_id,
+        room_identity: previous.room_identity,
+        kept_room: previous.kept_room,
         ..StoredSettings::default()
     };
     next.ui.application.secret_storage_mode = previous.ui.application.secret_storage_mode;
