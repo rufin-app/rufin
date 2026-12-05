@@ -1108,30 +1108,12 @@ impl GstEngine {
                     } else {
                         false
                     };
-                    let restart = if output_changed && !retargeted {
-                        let current = lock_recover(&self.shared).current.clone();
-                        current.map(|current| (current, self.restart_position_millis()))
-                    } else {
-                        None
-                    };
+                    let reopen = output_changed
+                        && !retargeted
+                        && lock_recover(&self.shared).current.is_some();
                     lock_recover(&self.shared).settings = settings.clone();
-                    if let Some((current, position_millis)) = restart {
-                        ended_run = self.cancel_handoff_for_replan();
-                        let target_state = if self.desired_playing {
-                            gst::State::Playing
-                        } else {
-                            gst::State::Paused
-                        };
-                        self.start_item_session_at_millis(
-                            current,
-                            position_millis,
-                            target_state,
-                            None,
-                        )?;
-                        self.push_logical_position(position_millis);
-                        if !self.desired_playing {
-                            self.push_state(BackendState::Paused);
-                        }
+                    if reopen {
+                        ended_run = self.reopen_output()?;
                     } else {
                         self.primary.configure_audio(&settings)?;
                         self.secondary.configure_audio(&settings)?;
@@ -1591,6 +1573,27 @@ impl GstEngine {
         Ok(())
     }
 
+    /// Plays what plays on from where it is, on its output opened anew. Returns the run
+    /// that a handoff in progress ended.
+    fn reopen_output(&mut self) -> Result<Option<RunId>, BackendFailure> {
+        let Some(current) = lock_recover(&self.shared).current.clone() else {
+            return Ok(None);
+        };
+        let position_millis = self.restart_position_millis();
+        let ended_run = self.cancel_handoff_for_replan();
+        let target_state = if self.desired_playing {
+            gst::State::Playing
+        } else {
+            gst::State::Paused
+        };
+        self.start_item_session_at_millis(current, position_millis, target_state, None)?;
+        self.push_logical_position(position_millis);
+        if !self.desired_playing {
+            self.push_state(BackendState::Paused);
+        }
+        Ok(ended_run)
+    }
+
     /// The logical position a restarted session continues from.
     fn restart_position_millis(&self) -> u64 {
         self.seek
@@ -1797,6 +1800,15 @@ impl GstEngine {
         }
         if let Some(device) = change.default {
             push_event(&self.events, BackendEvent::DefaultOutputChanged { device });
+        }
+        if change.reopen && self.active_pipeline().has_session() {
+            // A crossfade tail never moves to the new device.
+            self.finish_overlap();
+            match self.reopen_output() {
+                Ok(Some(ended_run)) => self.emit_ended_once(ended_run),
+                Ok(None) => self.prepare_reserved_incoming(),
+                Err(failure) => self.fail_playback(self.timing_run_id(), failure),
+            }
         }
         if change.lost
             && let Some(run) = self.timing_run_id()
