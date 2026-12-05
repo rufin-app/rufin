@@ -162,6 +162,12 @@ pub(crate) struct KeptRoom {
     pub(crate) banned: Vec<String>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub(crate) control: bool,
+    /// The room opens whenever Rufin starts.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) start: bool,
+    /// The host handed the room to a member, who may host its link now.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) handed: bool,
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]

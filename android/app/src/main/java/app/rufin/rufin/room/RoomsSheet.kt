@@ -153,14 +153,14 @@ internal fun RoomRequestDialog(rooms: RoomConnection) {
 
 /** A row of the room's own settings, with its switch where the listener can change it. */
 @Composable
-private fun RoomSwitchRow(title: String, summary: String, checked: Boolean? = null, enabled: Boolean = true,
+private fun RoomSwitchRow(title: String, summary: String?, checked: Boolean? = null, enabled: Boolean = true,
     change: (Boolean) -> Unit = {}) {
     Surface(Modifier.alpha(if (enabled) 1f else .38f), color = MaterialTheme.colorScheme.surfaceContainer, shape = RoundedCornerShape(18.dp)) {
         Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(start = 16.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(Modifier.weight(1f)) {
                 Text(title, style = MaterialTheme.typography.bodyLarge)
-                Text(summary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                summary?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
             if (checked != null) Switch(checked, change, enabled = enabled)
         }
@@ -322,8 +322,11 @@ private fun RoomMembers(rooms: RoomConnection, room: RoomView, close: () -> Unit
     // A room on this network only is reached at addresses that do not last.
     if (room.hosting) RoomSwitchRow(translate("Keep room link persistent"),
         if (room.localOnly) translate("Not for rooms on this network only")
-        else translate("Rufin opens this room again at the same link whenever it starts"),
+        else translate("Creating a room opens it at this link again"),
         room.kept, enabled = !room.localOnly) { rooms.action(RoomAction.Keep(it)) }
+    if (room.hosting && room.kept) RoomSwitchRow(translate("Open room when Rufin starts"), null, room.starts) {
+        rooms.action(RoomAction.Start(it))
+    }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
         Text(room.reach, Modifier.weight(1f, fill = false), maxLines = 1, overflow = TextOverflow.Ellipsis,
             style = MaterialTheme.typography.bodySmall, color = caption)
