@@ -229,7 +229,7 @@ main {
 }
 #playback-casting {
   margin: 0;
-  padding: 6px 12px 0;
+  padding: 4px 12px 6px;
 }
 #logout-form {
   display: none;

@@ -672,11 +672,9 @@
       </div>
       <div id="playback-settings" popover="auto" role="menu" aria-label="{{ localization::tr("Settings") }}">
         <div id="playback-settings-main">
-        <button class="menu-item" role="menuitem" type="button" id="playback-equalizer"><span>{{ localization::tr("Equalizer") }}</span>{% call m::icon("rufin-go-next-symbolic") %}{% endcall %}</button>
-        <hr />
-        <label class="menu-switch">{{ localization::tr("Show playback queue") }}<input type="checkbox" role="switch" data-setting="/right_panel/queue_visible" /></label>
-        <label class="menu-switch">{{ localization::tr("Show lyrics") }}<input type="checkbox" role="switch" data-setting="/lyrics_panel_visible" /></label>
+        <p class="pref-note" id="playback-casting" hidden>{{ localization::tr("Audio processing is unavailable while casting") }}</p>
         <label class="menu-switch">{{ localization::tr("Audio output") }}<select class="audio-output" data-setting="/playback/audio_output" aria-label="{{ localization::tr("Audio output") }}"></select></label>
+        <button class="menu-item" role="menuitem" type="button" id="playback-equalizer"><span>{{ localization::tr("Equalizer") }}</span>{% call m::icon("rufin-go-next-symbolic") %}{% endcall %}</button>
         <hr />
         <div id="playback-processing">
           <div class="menu-heading">{{ localization::tr("Transition mode") }}</div>
@@ -686,7 +684,9 @@
           <label class="menu-switch">{{ localization::tr("Playback speed") }}<span class="pref-range"><input type="range" min="0.5" max="2" step="0.05" data-setting="/playback/playback_rate" /><output></output></span></label>
           <label class="menu-switch">{{ localization::tr("Preserve pitch") }}<input type="checkbox" role="switch" data-setting="/playback/preserve_pitch" /></label>
         </div>
-        <p class="pref-note" id="playback-casting" hidden>{{ localization::tr("Audio processing is unavailable while casting") }}</p>
+        <hr />
+        <label class="menu-switch">{{ localization::tr("Show playback queue") }}<input type="checkbox" role="switch" data-setting="/right_panel/queue_visible" /></label>
+        <label class="menu-switch">{{ localization::tr("Show lyrics") }}<input type="checkbox" role="switch" data-setting="/lyrics_panel_visible" /></label>
         </div>
         <div id="playback-equalizer-page" hidden><button type="button" class="icon-button" id="eq-back" title="{{ localization::tr("Back") }}" aria-label="{{ localization::tr("Back") }}">{% call m::icon("rufin-go-previous-symbolic") %}{% endcall %}</button></div>
       </div>
