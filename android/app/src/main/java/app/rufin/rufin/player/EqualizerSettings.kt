@@ -221,8 +221,8 @@ internal fun EqualizerSettings(player: PlayerConnection, active: Boolean) {
                 modifier = Modifier.clickable { managing = true })
             outputRow()
             SettingsRow(translate("Mode"), trailing = {
-                app.rufin.rufin.ui.SegmentedPill(listOf(false, true), editingParametric, { parametric = it }) { value, _ ->
-                    Text(translate(if (value) "Parametric" else "Graphic"), style = MaterialTheme.typography.titleSmall, maxLines = 1)
+                app.rufin.rufin.ui.SegmentedChoice(listOf(false, true), editingParametric, { parametric = it }) { value ->
+                    Text(translate(if (value) "Parametric" else "Graphic"), maxLines = 1)
                 }
             })
             SettingsSwitch(translate("Use for this output"), view.assigned) { assigned -> operation { owner.assignEqualizer(output, assigned) } }
@@ -299,9 +299,9 @@ internal fun EqualizerSettings(player: PlayerConnection, active: Boolean) {
                 catch (cancelled: CancellationException) { throw cancelled }
                 catch (error: Exception) { transferError = error.message }
             } }, { transfer = null }) {
-            app.rufin.rufin.ui.SegmentedPill(listOf(EqPresetFormat.JSON, EqPresetFormat.APO), transferFormat, { transferFormat = it },
-                Modifier.weight(1f), equal = true) { format, _ ->
-                Text(if (format == EqPresetFormat.JSON) "JSON" else "AutoEQ / APO", style = MaterialTheme.typography.titleSmall, maxLines = 1)
+            app.rufin.rufin.ui.SegmentedChoice(listOf(EqPresetFormat.JSON, EqPresetFormat.APO), transferFormat, { transferFormat = it },
+                Modifier.weight(1f)) { format ->
+                Text(if (format == EqPresetFormat.JSON) "JSON" else "AutoEQ / APO", maxLines = 1)
             }
         }
     }
@@ -334,8 +334,8 @@ internal fun EqualizerEditor(view: EqView, parametric: Boolean, frequencies: Lis
                     ChoiceChip(spectrum, onSpectrum, label = { Text(translate("Spectrum")) }, enabled = !view.cast)
                 }
                 // The graphic layouts by their band count; a parametric profile picks none of them.
-                app.rufin.rufin.ui.SegmentedPill(listOf(BandLayout.CLASSIC10, BandLayout.BANDS18, BandLayout.BANDS31), view.profile.layout,
-                    { change(EqEdit.Layout(it)) }) { layout, _ ->
+                app.rufin.rufin.ui.SegmentedChoice(listOf(BandLayout.CLASSIC10, BandLayout.BANDS18, BandLayout.BANDS31), view.profile.layout,
+                    { change(EqEdit.Layout(it)) }) { layout ->
                     Text(when (layout) { BandLayout.CLASSIC10 -> "10"; BandLayout.BANDS18 -> "18"; else -> "31" },
                         Modifier.semantics { contentDescription = translate(when (layout) { BandLayout.CLASSIC10 -> "10 bands"; BandLayout.BANDS18 -> "18 bands"; else -> "31 bands" }) },
                         style = MaterialTheme.typography.labelLarge)

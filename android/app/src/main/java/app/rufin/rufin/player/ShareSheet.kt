@@ -12,12 +12,11 @@ import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.ui.unit.IntSize
-import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.expandVertically
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
-import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -68,8 +67,8 @@ import app.rufin.rufin.ui.Artwork
 import app.rufin.rufin.ui.Cover
 import app.rufin.rufin.ui.CoverShape
 import app.rufin.rufin.ui.RufinIcon
-import app.rufin.rufin.ui.SegmentedPill
-import app.rufin.rufin.ui.showPage
+import app.rufin.rufin.ui.SegmentedChoice
+import app.rufin.rufin.ui.PagerTabs
 import androidx.compose.animation.core.Animatable
 import app.rufin.rufin.ui.rememberArtwork
 import app.rufin.rufin.ui.RufinSheet
@@ -174,7 +173,11 @@ internal fun ShareSheet(player: PlayerConnection, subject: ShareSubject, initial
     RufinSheet(onDismissRequest = onDismiss, sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).imePadding().padding(bottom = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally) {
-            // The other card peeks in beside the one shown and grows as it comes in.
+            // The kinds name their cards over the pager; the other card peeks in beside the one shown and grows as
+            // it comes in.
+            if (kinds.size > 1) PagerTabs(pager, kinds.map { kind -> when (kind) { ShareKind.SONG -> translate(subject.card)
+                ShareKind.LYRICS -> translate("Lyrics"); ShareKind.LINK -> translate("Link") } }, fade,
+                Modifier.widthIn(max = 480.dp).padding(bottom = 16.dp))
             HorizontalPager(pager, Modifier.fillMaxWidth().widthIn(max = 480.dp).graphicsLayer { alpha = fade.value }, contentPadding = PaddingValues(horizontal = 44.dp),
                 pageSpacing = 12.dp, verticalAlignment = Alignment.CenterVertically) { page ->
                 val scaled = Modifier.graphicsLayer {
@@ -189,18 +192,12 @@ internal fun ShareSheet(player: PlayerConnection, subject: ShareSubject, initial
                     ShareKind.LINK -> LinkPage(subject, artwork, link, scaled)
                 }
             }
-            Spacer(Modifier.height(20.dp))
-            if (kinds.size > 1) SegmentedPill(kinds, shown, { kind ->
-                scope.launch { pager.showPage(kinds.indexOf(kind), fade, reduceMotion) }
-            }, Modifier.fillMaxWidth().padding(horizontal = 32.dp), equal = true) { kind, _ ->
-                Text(when (kind) { ShareKind.SONG -> translate(subject.card); ShareKind.LYRICS -> translate("Lyrics")
-                    ShareKind.LINK -> translate("Link") }, style = MaterialTheme.typography.titleSmall)
-            }
+            Spacer(Modifier.height(8.dp))
             AnimatedVisibility(shown != ShareKind.LINK, enter = expandVertically(tween(duration)) + fadeIn(tween(duration)),
                 exit = shrinkVertically(tween(duration)) + fadeOut(tween(duration / 2))) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Spacer(Modifier.height(12.dp))
-                    ColourPill(style)
+                    ColourChoice(style)
                 }
             }
             AnimatedVisibility(shown == ShareKind.LYRICS && onEditLyrics != null,
@@ -261,10 +258,22 @@ private fun LinkPage(subject: ShareSubject, artwork: Cover, link: LinkChoices, m
                 }
             }
             if (dialog != null) {
-                Text(translate("Expires"), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
-                SegmentedPill(expiries.map { it.first }, link.expiry, { link.expiry = it }, Modifier.fillMaxWidth(),
-                    scroll = rememberScrollState()) { option, _ ->
-                    Text(translate(expiries.first { it.first == option }.second), style = MaterialTheme.typography.titleSmall)
+                // How long the link lasts, picked from a menu as a form's field, over its description.
+                var choosing by remember { mutableStateOf(false) }
+                ExposedDropdownMenuBox(choosing, { choosing = it }) {
+                    OutlinedTextField(translate(expiries.first { it.first == link.expiry }.second), {},
+                        Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
+                        readOnly = true, singleLine = true, label = { Text(translate("Expires")) },
+                        trailingIcon = { RufinIcon("rufin-pan-down-symbolic", null, Modifier.size(16.dp)) })
+                    ExposedDropdownMenu(choosing, { choosing = false }) {
+                        expiries.forEach { (expiry, title) ->
+                            DropdownMenuItem({ Text(translate(title)) }, { link.expiry = expiry; choosing = false },
+                                leadingIcon = {
+                                    if (expiry == link.expiry) RufinIcon("rufin-object-select-symbolic", null, Modifier.size(18.dp))
+                                    else Spacer(Modifier.size(18.dp))
+                                })
+                        }
+                    }
                 }
                 OutlinedTextField(link.description, { link.description = it }, Modifier.fillMaxWidth(),
                     label = { Text(translate("Description")) }, singleLine = true)
@@ -278,36 +287,28 @@ private fun LinkPage(subject: ShareSubject, artwork: Cover, link: LinkChoices, m
     }
 }
 
-/** Dynamic, Theme and Static in one pill. Picked, Static opens its colours beside its name, and the pill
- *  scrolls so they show; Dynamic and Theme stay a scroll away. */
+/** Dynamic, Theme and Static as segmented buttons; picked, Static opens its colours under them. */
 @Composable
-private fun ColourPill(style: ShareCardStyle) {
+private fun ColourChoice(style: ShareCardStyle) {
     val reduceMotion = LocalReduceMotion.current
     val duration = if (reduceMotion) 0 else 280
     val grow = if (reduceMotion) snap() else spring(dampingRatio = .9f, stiffness = Spring.StiffnessMediumLow,
         visibilityThreshold = IntSize.VisibilityThreshold)
-    val scroll = rememberScrollState()
-    // While Static's colours open the pill stays scrolled to its end with them; leaving, it goes back.
-    LaunchedEffect(style.colours) {
-        if (style.colours == CardColours.STATIC) snapshotFlow { scroll.maxValue }.collect { scroll.scrollTo(it) }
-        else scroll.animateScrollTo(0, if (reduceMotion) snap() else spring(dampingRatio = .9f, stiffness = Spring.StiffnessMediumLow))
-    }
-    SegmentedPill(CardColours.entries, style.colours, { style.colours = it }, Modifier.padding(horizontal = 24.dp), scroll = scroll) { option, picked ->
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(option.title, style = MaterialTheme.typography.titleSmall)
-            if (option == CardColours.STATIC) AnimatedVisibility(picked,
-                enter = expandHorizontally(grow, expandFrom = Alignment.Start) + fadeIn(tween(duration, delayMillis = duration / 4)),
-                exit = shrinkHorizontally(grow, shrinkTowards = Alignment.Start) + fadeOut(tween(duration / 2))) {
-                Row(Modifier.padding(start = 14.dp, end = 2.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    staticColours.forEachIndexed { index, colour ->
-                        val chosen = colour == style.fixed
-                        Box(Modifier.size(26.dp)
-                            .animateEnterExit(enter = scaleIn(if (reduceMotion) snap() else spring(dampingRatio = .6f,
-                                stiffness = Spring.StiffnessMediumLow), initialScale = .4f) + fadeIn(tween(duration, delayMillis = index * 35)))
-                            .clip(CircleShape).background(colour)
-                            .border(if (chosen) BorderStroke(2.dp, MaterialTheme.colorScheme.inverseOnSurface) else BorderStroke(0.dp, Color.Transparent), CircleShape)
-                            .semantics { selected = chosen }.clickable { style.fixed = colour })
-                    }
+    Column(Modifier.padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        SegmentedChoice(CardColours.entries, style.colours, { style.colours = it }) { option -> Text(option.title, maxLines = 1) }
+        // Static's colours open under the choices while it is picked.
+        AnimatedVisibility(style.colours == CardColours.STATIC, enter = expandVertically(grow) + fadeIn(tween(duration, delayMillis = duration / 4)),
+            exit = shrinkVertically(grow) + fadeOut(tween(duration / 2))) {
+            Row(Modifier.padding(top = 14.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                staticColours.forEachIndexed { index, colour ->
+                    val chosen = colour == style.fixed
+                    Box(Modifier.size(32.dp)
+                        .animateEnterExit(enter = scaleIn(if (reduceMotion) snap() else spring(dampingRatio = .6f,
+                            stiffness = Spring.StiffnessMediumLow), initialScale = .4f) + fadeIn(tween(duration, delayMillis = index * 35)))
+                        .clip(CircleShape).background(colour)
+                        .border(if (chosen) BorderStroke(2.dp, MaterialTheme.colorScheme.onSurface) else BorderStroke(0.dp, Color.Transparent), CircleShape)
+                        .semantics { selected = chosen }.clickable { style.fixed = colour })
                 }
             }
         }

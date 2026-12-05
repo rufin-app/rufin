@@ -4,7 +4,7 @@ import app.rufin.rufin.shared.library.QueuePlacement
 import app.rufin.rufin.ui.ErrorRow
 import app.rufin.rufin.ui.ChoiceChip
 import app.rufin.rufin.ui.RufinIcon
-import app.rufin.rufin.ui.SegmentedPill
+import app.rufin.rufin.ui.SegmentedChoice
 import app.rufin.rufin.ui.RufinSheet
 import androidx.compose.ui.draw.clip
 import app.rufin.rufin.app.RufinConnection
@@ -127,8 +127,8 @@ internal fun MixSheet(model: RufinConnection, browse: BrowseConnection, onDismis
             // The title, with Tracks and Albums beside it.
             Row(inset.heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(translate("Quick Mix"), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
-                SegmentedPill(listOf(false, true), albums, { albums = it }, enabled = loaded) { unit, _ ->
-                    Text(translate(if (unit) "Albums" else "Tracks"), style = MaterialTheme.typography.titleSmall, maxLines = 1)
+                SegmentedChoice(listOf(false, true), albums, { albums = it }, enabled = loaded) { unit ->
+                    Text(translate(if (unit) "Albums" else "Tracks"), maxLines = 1)
                 }
             }
             // The kinds, six glyph tiles a page; a swipe pages through them.

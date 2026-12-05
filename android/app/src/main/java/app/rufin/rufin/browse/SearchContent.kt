@@ -1,6 +1,10 @@
 package app.rufin.rufin.browse
 
-import app.rufin.rufin.ui.tabSwipe
+import app.rufin.rufin.ui.PagerTabs
+import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.ui.graphics.graphicsLayer
 import app.rufin.rufin.ui.coverPlace
 import app.rufin.rufin.shared.library.QueuePlacement
 import app.rufin.rufin.shared.rufin_core.Route
@@ -11,7 +15,6 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -64,9 +67,9 @@ internal fun SearchContent(
     }
     Column(Modifier.fillMaxSize()) {
         if (browse.searchQuery.text.isNotBlank()) {
-            app.rufin.rufin.ui.SegmentedPill(listOf(SearchMode.TITLE, SearchMode.LYRICS), browse.searchMode, { browse.searchMode = it },
-                Modifier.padding(horizontal = 12.dp)) { mode, _ ->
-                Text(translate(if (mode == SearchMode.TITLE) "By Title" else "By Lyrics"), style = MaterialTheme.typography.titleSmall, maxLines = 1)
+            app.rufin.rufin.ui.SegmentedChoice(listOf(SearchMode.TITLE, SearchMode.LYRICS), browse.searchMode, { browse.searchMode = it },
+                Modifier.padding(horizontal = 12.dp)) { mode ->
+                Text(translate(if (mode == SearchMode.TITLE) "By Title" else "By Lyrics"), maxLines = 1)
             }
         }
         val settings = preferences.applicationSettings
@@ -163,23 +166,28 @@ private fun SearchResults(
             }
             return
         }
-        // A kind in full reads its rows as it scrolls, as a list page does.
-        val kind = kinds.firstOrNull { it.first.category == browse.searchCategory } ?: kinds.first()
-        Column(Modifier.fillMaxSize()) {
-            app.rufin.rufin.ui.SegmentedPill(kinds.map { it.first.category }, kind.first.category, { browse.searchCategory = it },
-                Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 4.dp), scroll = rememberScrollState()) { category, _ ->
-                Text(kinds.first { it.first.category == category }.first.title, style = MaterialTheme.typography.titleSmall, maxLines = 1)
-            }
-            val category = kind.first.category
-            val searchFlow = remember(browse, category) {
-                snapshotFlow { browse.searchKinds.firstOrNull { it.category == category } }
-                    .flatMapLatest { it?.let(browse::searchPages) ?: flowOf(PagingData.empty<BrowseItem>()) }
-            }
-            val rows = searchFlow.collectAsLazyPagingItems()
-            Box(Modifier.weight(1f).tabSwipe(kinds.map { it.first.category }, kind.first.category) { browse.searchCategory = it }) {
-                BrowseContent(rows, emptyList(), player, false, false, false, browse::open, onMenu,
-                    browse::favorite, onPlaylist, onScrolled,
-                    loading = browse.loading, onRadio = { browse.radio(it, QueuePlacement.Replace(0UL)) })
+        // Each kind in full is a page that reads its rows as it scrolls, as a list page does; the kinds lie side by
+        // side under their tabs, and the one a swipe or a tab settles on is the kind Search shows.
+        val categories = kinds.map { it.first.category }
+        key(categories) {
+            val pager = rememberPagerState(categories.indexOf(browse.searchCategory).coerceAtLeast(0)) { categories.size }
+            val fade = remember { Animatable(1f) }
+            LaunchedEffect(pager) { snapshotFlow { pager.settledPage }.collect { browse.searchCategory = categories[it] } }
+            Column(Modifier.fillMaxSize()) {
+                PagerTabs(pager, kinds.map { it.first.title }, fade)
+                // Where rows take swipe actions the gesture is theirs, and only the tabs switch.
+                HorizontalPager(pager, Modifier.fillMaxWidth().weight(1f).graphicsLayer { alpha = fade.value },
+                    userScrollEnabled = !LocalRowSwipes.current, verticalAlignment = Alignment.Top) { index ->
+                    val category = categories[index]
+                    val searchFlow = remember(browse, category) {
+                        snapshotFlow { browse.searchKinds.firstOrNull { it.category == category } }
+                            .flatMapLatest { it?.let(browse::searchPages) ?: flowOf(PagingData.empty<BrowseItem>()) }
+                    }
+                    val rows = searchFlow.collectAsLazyPagingItems()
+                    BrowseContent(rows, emptyList(), player, false, false, false, browse::open, onMenu,
+                        browse::favorite, onPlaylist, onScrolled,
+                        loading = browse.loading, onRadio = { browse.radio(it, QueuePlacement.Replace(0UL)) })
+                }
             }
         }
         return

@@ -30,7 +30,13 @@ import app.rufin.rufin.ui.RufinIcon
 import app.rufin.rufin.ui.SourceIcon
 import app.rufin.rufin.R
 import app.rufin.rufin.ui.rufinMarquee
-import app.rufin.rufin.ui.SegmentedPill
+import app.rufin.rufin.ui.SegmentedChoice
+import app.rufin.rufin.ui.PagerTabs
+import app.rufin.rufin.ui.PAGE_CHANGE_MILLIS
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import app.rufin.rufin.settings.SettingsGroup
 import app.rufin.rufin.settings.SettingsResetButton
 import app.rufin.rufin.settings.SettingsRow
@@ -44,12 +50,6 @@ import app.rufin.rufin.player.PlayerConnection
 import app.rufin.rufin.player.PlayerIconButton
 import app.rufin.rufin.settings.LocalReduceMotion
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.togetherWith
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.BoundsTransform
 import androidx.compose.animation.ExperimentalSharedTransitionApi
@@ -150,32 +150,18 @@ internal fun BrowseSortSheet(browse: BrowseConnection, onDismiss: () -> Unit, pa
     val offered = page?.filters?.support
     val tabs = if (offered != null && offered != app.rufin.rufin.shared.rufin_core.FilterSupport(false, false, false, false, false, false, false, false))
         listOf("Filter", "Sort", "Display") else listOf("Sort", "Display")
-    var shown by remember { mutableIntStateOf(0) }
+    val pager = rememberPagerState { tabs.size }
+    val fade = remember { Animatable(1f) }
     val reduceMotion = LocalReduceMotion.current
-    val swipe = with(LocalDensity.current) { 48.dp.toPx() }
     RufinSheet(onDismissRequest = onDismiss,
         sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))) {
         // As Mihon's: the sheet is as tall as the tab it shows, up to most of the screen.
         Column(Modifier.fillMaxWidth().heightIn(max = LocalWindowInfo.current.containerDpSize.height * .85f)) {
-            SegmentedPill(tabs, tabs[shown], { shown = tabs.indexOf(it) },
-                Modifier.fillMaxWidth().padding(horizontal = 24.dp), equal = true) { tab, _ ->
-                Text(translate(tab), style = MaterialTheme.typography.titleSmall)
-            }
-            // The picked tab slides straight in, from the side it sits on, while the sheet takes its height;
-            // a swipe moves to the tab beside.
-            val duration = if (reduceMotion) 0 else 280
-            AnimatedContent(shown, Modifier.fillMaxWidth().pointerInput(tabs.size) {
-                var distance = 0f
-                detectHorizontalDragGestures(onDragStart = { distance = 0f }, onHorizontalDrag = { _, amount -> distance += amount },
-                    onDragEnd = { if (distance < -swipe) shown = (shown + 1).coerceAtMost(tabs.lastIndex)
-                        else if (distance > swipe) shown = (shown - 1).coerceAtLeast(0) })
-            }, transitionSpec = {
-                val forward = targetState > initialState
-                val slide = tween<IntOffset>(duration, easing = FastOutSlowInEasing)
-                (slideInHorizontally(slide) { if (forward) it else -it } + fadeIn(tween(duration))) togetherWith
-                    (slideOutHorizontally(slide) { if (forward) -it else it } + fadeOut(tween(duration / 2))) using
-                    SizeTransform(clip = true) { _, _ -> tween(duration, easing = FastOutSlowInEasing) }
-            }, contentAlignment = Alignment.TopStart, label = "sortSheetTab") { tabIndex ->
+            PagerTabs(pager, tabs.map { translate(it) }, fade)
+            // The tabs' pages lie side by side and follow a sideways drag; the sheet takes the height of the one shown.
+            HorizontalPager(pager, Modifier.fillMaxWidth().weight(1f, fill = false)
+                .animateContentSize(tween(if (reduceMotion) 0 else PAGE_CHANGE_MILLIS)).graphicsLayer { alpha = fade.value },
+                verticalAlignment = Alignment.Top) { tabIndex ->
                 Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 24.dp),
                     verticalArrangement = Arrangement.spacedBy(20.dp)) {
                     if (tabs[tabIndex] == "Filter") {
@@ -225,12 +211,12 @@ internal fun BrowseSortSheet(browse: BrowseConnection, onDismiss: () -> Unit, pa
 private fun <T> DisplayChoices(label: String, choices: List<T>, selected: T, title: (T) -> String, choose: (T) -> Unit) {
     // Two choices sit at the end of their row; more take the width under their name.
     if (choices.size == 2) SettingsRow(translate(label), trailing = {
-        SegmentedPill(choices, selected, choose) { option, _ -> Text(title(option), style = MaterialTheme.typography.titleSmall, maxLines = 1) }
+        SegmentedChoice(choices, selected, choose) { option -> Text(title(option), maxLines = 1) }
     })
     else SettingsGroup(translate(label)) {
         // Equal segments: a name wider than its share, as Comfortable on a phone, shrinks to fit.
-        SegmentedPill(choices, selected, choose, Modifier.fillMaxWidth(), equal = true) { option, _ ->
-            val style = MaterialTheme.typography.titleSmall
+        SegmentedChoice(choices, selected, choose, Modifier.fillMaxWidth()) { option ->
+            val style = MaterialTheme.typography.labelLarge
             Text(title(option), style = style, maxLines = 1,
                 autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(10.sp, style.fontSize, .5.sp))
         }

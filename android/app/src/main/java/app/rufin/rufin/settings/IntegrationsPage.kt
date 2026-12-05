@@ -36,7 +36,7 @@ import app.rufin.rufin.shared.rufin_core.ScrobblingServerRequest
 import app.rufin.rufin.shared.rufin_core.SettingsOwner
 import app.rufin.rufin.sources.SourceSetupScreen
 import app.rufin.rufin.ui.RufinIcon
-import app.rufin.rufin.ui.SegmentedPill
+import app.rufin.rufin.ui.SegmentedChoice
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -318,10 +318,10 @@ private fun RelayPage(preferences: PreferencesConnection, saved: IrohRelay) {
         Text(translate("A relay helps your devices and rooms reach each other when they cannot connect directly."), Modifier.padding(horizontal = 8.dp), style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
         // Off and the public relays are saved as they are chosen; a custom relay once its address is saved.
-        SegmentedPill(listOf(IrohRelay.Off, IrohRelay.Public, custom), mode, {
+        SegmentedChoice(listOf(IrohRelay.Off, IrohRelay.Public, custom), mode, {
             mode = it
             if (it !is IrohRelay.Custom) preferences.changePreference { setIrohRelay(it) }
-        }, Modifier.fillMaxWidth(), equal = true) { option, _ -> Text(relayLabel(option)) }
+        }, Modifier.fillMaxWidth()) { option -> Text(relayLabel(option)) }
         if (mode is IrohRelay.Custom) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(address, { address = it }, Modifier.weight(1f), singleLine = true,
                 label = { Text(translate("Relay address")) }, colors = settingsTextFieldColors())
@@ -460,9 +460,9 @@ private fun AddServerPage(accounts: ScrobblingAccounts, open: (IntegrationPage) 
     val listenbrainz = protocol == ScrobblingProtocol.LISTEN_BRAINZ
     IntegrationHero(accounts.status["add_server"] ?: translate("Self-hosted scrobbling"))
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SegmentedPill(listOf(ScrobblingProtocol.LISTEN_BRAINZ, ScrobblingProtocol.AUDIOSCROBBLER), protocol, { protocol = it },
-            Modifier.fillMaxWidth(), equal = true) { option, _ ->
-            Text(protocolTitle(option), style = MaterialTheme.typography.titleSmall, maxLines = 1)
+        SegmentedChoice(listOf(ScrobblingProtocol.LISTEN_BRAINZ, ScrobblingProtocol.AUDIOSCROBBLER), protocol, { protocol = it },
+            Modifier.fillMaxWidth()) { option ->
+            Text(protocolTitle(option), maxLines = 1)
         }
         Text(translate(if (listenbrainz) "Koito, Maloja and other ListenBrainz servers."
             else "GNU FM, Maloja and other Last.fm-style servers. On Maloja, the password is an API key."),

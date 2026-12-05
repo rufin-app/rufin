@@ -42,7 +42,7 @@ import app.rufin.rufin.shared.rufin_core.sleepTimerPresets
 import app.rufin.rufin.shared.rufin_core.sleepTimerText
 import app.rufin.rufin.ui.ChoiceChip
 import app.rufin.rufin.ui.RufinIcon
-import app.rufin.rufin.ui.SegmentedPill
+import app.rufin.rufin.ui.SegmentedChoice
 import app.rufin.rufin.ui.RufinSheet
 import app.rufin.rufin.settings.settingsTextFieldColors
 import androidx.compose.foundation.selection.toggleable
@@ -240,8 +240,8 @@ private fun SleepTimerPanel(player: PlayerConnection, timer: SleepTimerView?, te
                     colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) { Text(translate("Turn off")) }
             }
         }
-        SegmentedPill(listOf(false, true), tracks, { tracks = it }, Modifier.fillMaxWidth(), equal = true) { kind, _ ->
-            Text(translate(if (kind) "Tracks" else "Time"), style = MaterialTheme.typography.titleSmall, maxLines = 1)
+        SegmentedChoice(listOf(false, true), tracks, { tracks = it }, Modifier.fillMaxWidth()) { kind ->
+            Text(translate(if (kind) "Tracks" else "Time"), maxLines = 1)
         }
         val choices = if (tracks) presets.tracks.map { SleepTimerChoice.Tracks(it) to if (it == 1u) translate("End of this track") else it.toString() }
             else presets.minutes.map { SleepTimerChoice.Minutes(it) to translate("{minutes} min").replace("{minutes}", it.toString()) }

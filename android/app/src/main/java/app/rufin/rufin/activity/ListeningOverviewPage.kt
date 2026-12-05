@@ -1,6 +1,6 @@
 package app.rufin.rufin.activity
 
-import app.rufin.rufin.ui.SegmentedPill
+import app.rufin.rufin.ui.SegmentedChoice
 import app.rufin.rufin.ui.ToolButton
 import app.rufin.rufin.ui.PageLoading
 import androidx.compose.foundation.background
@@ -102,9 +102,9 @@ internal fun ListeningOverviewPage(model: RufinConnection, more: MoreConnection,
                         if (more.sharing) CircularProgressIndicator(Modifier.size(40.dp), strokeWidth = 2.dp)
                     }
                 }
-                SegmentedPill(listOf(false, true), more.yearly, more::chooseYearly,
-                    Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp), equal = true) { yearly, _ ->
-                    Text(translate(if (yearly) "Year" else "Month"), style = MaterialTheme.typography.titleSmall)
+                SegmentedChoice(listOf(false, true), more.yearly, more::chooseYearly,
+                    Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp)) { yearly ->
+                    Text(translate(if (yearly) "Year" else "Month"))
                 }
                 if (more.reportLoading && report != null) LinearProgressIndicator(Modifier.fillMaxWidth())
                 if (more.reportError != null) ErrorRow(translate("Could not load listening overview"), translate("Retry"), more::retryOverview)

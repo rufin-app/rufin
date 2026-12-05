@@ -350,10 +350,10 @@ private val Route.sectionTitle get() = when (this) {
 
 /** A detail page's header, starting under the bar, which carries the page's links (`DetailLinks`). On a
  *  fold or tablet Rufin's band holds the cover over its lower edge and beside it the title, an album's
- *  artist and one line of the facts and genres, with only the buttons under the band, beside the cover.
- *  On a phone the band holds a small cover and beside it the title, whole, and the artist; an album's facts
- *  and genres, then the buttons, take the page's width under it, while a page whose band names nothing but
- *  itself (an artist, a playlist, a genre, a mood) keeps its facts on the band, under the name. An artist's
+ *  artist, the genres and the facts, with only the buttons under the band, beside the cover. On a phone the
+ *  band holds a small cover and beside it up to three rows: the title, whole, then the genres and the facts.
+ *  Where a fourth would come (an album's artist, or an artist's name, which wraps) the facts take the band's
+ *  width under the cover. The facts scroll under a finger when they are wider than their room. An artist's
  *  sub-pages show a plain band. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -427,44 +427,36 @@ private fun DetailHeader(
             }
         }
     }
-    val facts: @Composable (Boolean) -> Unit = { onBand ->
-        FactsPill(listOfNotNull(item.row.yearText?.let { Triple("rufin-x-office-calendar-symbolic", "Year", it) },
-            Triple("rufin-tracks-symbolic", "Tracks", trackCountText(item.row.trackCount)),
-            Triple("rufin-preferences-system-time-symbolic", "Duration", item.row.durationText)
-                .takeIf { item.row.durationMillis > 0UL || playlist }), onBand = onBand)
-    }
     val genres = summary.genres.map { it.title }
     val openGenre = { index: Int -> summary.genres[index].let { onOpenRoute(it.route, it.title) } }
-    // A playlist's facts and genres are rows of their own; editing, its linked file or Public takes the genres'.
-    // Other pages' facts and genres are one line, where an artist's counts are chips that open the albums and
-    // tracks, and other pages' facts sit in the showcase's pill.
-    val meta: @Composable (Boolean, Modifier) -> Unit = { onBand, place ->
-        if (playlist) Column(place.animateContentSize(editMotion()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            facts(onBand)
-            EditSwap(edit) { shown ->
-                if (shown != null) PlaylistEditRow(shown)
-                else if (genres.isNotEmpty()) MetaLine(genres, onBand, onOpen = openGenre) {}
+    val artist = route is Route.ArtistDetail || route is Route.AlbumArtistDetail
+    // The genres' row, which unfolds them all; editing a playlist, its linked file or Public takes its place.
+    val genreRow: @Composable (Modifier) -> Unit = { place ->
+        if (playlist) EditSwap(edit, place) { shown ->
+            if (shown != null) PlaylistEditRow(shown)
+            else if (genres.isNotEmpty()) MetaLine(genres, true, onOpen = openGenre) {}
+        } else if (genres.isNotEmpty()) MetaLine(genres, true, place, openGenre) {}
+    }
+    // An artist's counts are chips that open the albums and tracks; other pages' facts sit in the showcase's pill.
+    val factItems: @Composable RowScope.() -> Unit = {
+        if (artist) CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 32.dp) {
+            ChoiceChip(false, { onOpenRoute(if (route is Route.AlbumArtistDetail) Route.AlbumArtistDiscography(route.v1)
+                    else Route.ArtistDiscography((route as Route.ArtistDetail).v1), translate("Albums")) },
+                label = { Text(albumCountText(albumCount)) },
+                leadingIcon = { RufinIcon("rufin-albums-symbolic", null, Modifier.size(16.dp)) }, onBand = true)
+            ChoiceChip(false, { onOpenRoute(if (route is Route.AlbumArtistDetail) Route.AlbumArtistTracks(route.v1)
+                    else Route.ArtistTracks((route as Route.ArtistDetail).v1), translate("Tracks")) },
+                label = { Text(trackCountText(item.row.trackCount)) },
+                leadingIcon = { RufinIcon("rufin-tracks-symbolic", null, Modifier.size(16.dp)) }, onBand = true)
+            videos?.let { list ->
+                ChoiceChip(false, { player.model.browse.openList(list, translate("Videos")) },
+                    label = { Text(translate("Videos")) },
+                    leadingIcon = { RufinIcon("rufin-video-x-generic-symbolic", null, Modifier.size(16.dp)) }, onBand = true)
             }
-        } else MetaLine(genres, onBand, place, openGenre) {
-            // The counts slide, as a pill's facts do, when they are wider than their room.
-            if (route is Route.ArtistDetail || route is Route.AlbumArtistDetail) CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 32.dp) {
-              Row(Modifier.rufinMarquee(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                ChoiceChip(false, { onOpenRoute(if (route is Route.AlbumArtistDetail) Route.AlbumArtistDiscography(route.v1)
-                        else Route.ArtistDiscography((route as Route.ArtistDetail).v1), translate("Albums")) },
-                    label = { Text(albumCountText(albumCount)) },
-                    leadingIcon = { RufinIcon("rufin-albums-symbolic", null, Modifier.size(16.dp)) }, onBand = onBand)
-                ChoiceChip(false, { onOpenRoute(if (route is Route.AlbumArtistDetail) Route.AlbumArtistTracks(route.v1)
-                        else Route.ArtistTracks((route as Route.ArtistDetail).v1), translate("Tracks")) },
-                    label = { Text(trackCountText(item.row.trackCount)) },
-                    leadingIcon = { RufinIcon("rufin-tracks-symbolic", null, Modifier.size(16.dp)) }, onBand = onBand)
-                videos?.let { list ->
-                    ChoiceChip(false, { player.model.browse.openList(list, translate("Videos")) },
-                        label = { Text(translate("Videos")) },
-                        leadingIcon = { RufinIcon("rufin-video-x-generic-symbolic", null, Modifier.size(16.dp)) }, onBand = onBand)
-                }
-              }
-            } else facts(onBand)
-        }
+        } else FactsPill(listOfNotNull(item.row.yearText?.let { Triple("rufin-x-office-calendar-symbolic", "Year", it) },
+            Triple("rufin-tracks-symbolic", "Tracks", trackCountText(item.row.trackCount)),
+            Triple("rufin-preferences-system-time-symbolic", "Duration", item.row.durationText)
+                .takeIf { item.row.durationMillis > 0UL || playlist }))
     }
     val buttons: @Composable (Int) -> Unit = { labels ->
         ShowcasePill("rufin-media-playback-start-symbolic", "Play", true,
@@ -492,8 +484,8 @@ private fun DetailHeader(
     }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val phone = maxWidth < 560.dp
-        // Where the band names nothing but the page, its facts stay on it, under the name.
-        val metaOnBand = !credits
+        // A fourth row beside the cover, an album's artist or an artist's name wrapping, sends the facts under it.
+        val factsUnder = credits || artist
         val cover = if (phone) 122.dp else ((maxWidth - 32.dp) * .3f).coerceIn(164.dp, 224.dp)
         // A tap shows the artwork whole, as a click on GTK's cover does; a long press opens the menu, a Quick mix
         // entry's its own.
@@ -539,28 +531,30 @@ private fun DetailHeader(
         // The cover and the names start under the bar.
         val top = bar + find + 4.dp
         if (phone) Column(Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
-            // The band holds the cover and the names, centred on it or growing the band past it.
-            Row(Modifier.fillMaxWidth().then(showcaseBand(stops)).padding(start = 16.dp, end = 16.dp, top = top, bottom = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                coverBox()
-                Column(Modifier.weight(1f).heightIn(min = cover), verticalArrangement = Arrangement.Center) {
-                    names(true)
-                    if (metaOnBand) meta(true, Modifier.padding(top = 8.dp))
+            // The band holds the cover and its rows, centred on it or growing the band past it, and the facts under
+            // them where they come fourth; the facts beside the cover run on to the screen's edge.
+            Column(Modifier.fillMaxWidth().then(showcaseBand(stops)).padding(top = top, bottom = 16.dp)) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    coverBox()
+                    Column(Modifier.weight(1f).heightIn(min = cover).animateContentSize(editMotion()), verticalArrangement = Arrangement.Center) {
+                        names(true)
+                        genreRow(Modifier.padding(top = 8.dp))
+                        if (!factsUnder) FactsRow(Modifier.padding(top = 8.dp), bleed = 16.dp, content = factItems)
+                    }
                 }
+                if (factsUnder) FactsRow(Modifier.fillMaxWidth().padding(top = 14.dp), PaddingValues(horizontal = 16.dp), content = factItems)
             }
-            Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (!metaOnBand) meta(false, Modifier)
-                actions()
-            }
+            Box(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp)) { actions() }
         } else {
             val textStart = 16.dp + cover + 24.dp
             Column(Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
-                // The band grows with the names and the meta line from its least height; they end just above its edge.
+                // The band grows with the names, the genres and the facts from its least height; they end just above its edge.
                 Column(Modifier.fillMaxWidth().then(showcaseBand(stops))
-                    .padding(start = textStart, end = 16.dp, top = top, bottom = 12.dp).heightIn(min = 112.dp),
-                    verticalArrangement = Arrangement.Bottom) {
+                    .padding(start = textStart, end = 16.dp, top = top, bottom = 12.dp).heightIn(min = 112.dp)
+                    .animateContentSize(editMotion()), verticalArrangement = Arrangement.Bottom) {
                     names(false)
-                    meta(true, Modifier.padding(top = 6.dp))
+                    genreRow(Modifier.padding(top = 6.dp))
+                    FactsRow(Modifier.padding(top = 6.dp), bleed = 16.dp, content = factItems)
                 }
                 // The buttons start under the band's edge, beside the cover.
                 Box(Modifier.padding(start = textStart, end = 16.dp, top = 24.dp)) { actions() }

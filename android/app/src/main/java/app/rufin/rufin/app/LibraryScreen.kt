@@ -42,7 +42,10 @@ import app.rufin.rufin.player.PlayerMenuActions
 import app.rufin.rufin.player.SleepTimerSheet
 import app.rufin.rufin.player.MiniPlayer
 import app.rufin.rufin.player.LocalToolIconSize
-import app.rufin.rufin.ui.SegmentedPill
+import app.rufin.rufin.ui.PagerTabs
+import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import app.rufin.rufin.player.NowPlayingChip
 import app.rufin.rufin.player.PlayerQueue
 import app.rufin.rufin.ui.focusRing
@@ -94,7 +97,6 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -1368,11 +1370,7 @@ private fun BrowsePageContent(model: RufinConnection, browse: BrowseConnection, 
     }
     SideEffect { page.arrived = true }
     val summary = page.summary
-    val choices = when {
-        location.route is Route.Favorites -> browse.categories
-        location.route.showsReleases -> browse.categories.filter { it.category != CollectionCategory.ARTISTS }
-        else -> emptyList()
-    }
+    val choices = if (location.route is Route.Favorites) browse.categories else emptyList()
     val display = options.displaySettings ?: page.displaySettings ?: rows.itemSnapshotList.items.firstOrNull()?.displaySettings
     val covers = !LocalListPane.current && (if (display != null) display.layout == LibraryLayout.GRID else page.covers)
     // A page with a header keeps it in view from its placeholder on: only its rows arrive.
@@ -1408,16 +1406,7 @@ private fun BrowsePageContent(model: RufinConnection, browse: BrowseConnection, 
         val select = LocalSelectMode.current
         if (select.route == location.route && location.route.let { it is Route.Playlists || it is Route.SmartPlaylists || it is Route.PlaylistFolder })
             PlaylistListSelectMode(model, browse, page, rows, player) { select.route = null }
-        val pick: (CollectionCategory) -> Unit = { options.category = it; options.sort = null; options.displaySettings = null }
-        // Favorites' kinds are pages side by side: tabs name them and a sideways swipe moves between them.
-        val pages = location.route is Route.Favorites
-        if (pages) CategoryTabs(choices, options.category, pick)
-        else if (choices.isNotEmpty()) SegmentedPill(choices.map { it.category }, options.category, pick,
-            Modifier.padding(start = 12.dp, end = 12.dp, bottom = 4.dp), scroll = rememberScrollState()) { category, _ ->
-            Text(choices.first { it.category == category }.title, style = MaterialTheme.typography.titleSmall, maxLines = 1)
-        }
-        FilterChipRow(browse, page, options)
-        Box(Modifier.weight(1f).then(if (pages) Modifier.categorySwipe(choices, options.category, pick) else Modifier)) {
+        val list: @Composable () -> Unit = {
             BrowseContent(rows, page.homeSections, player, location.route is Route.Home, location in browse.details, covers,
                 onOpen, onMenu, browse::favorite, onPlaylist, { if (active) onScrolled(it) }, page.scrollSections,
                 display?.size ?: DisplaySize.DEFAULT, display?.gridSpacing ?: DisplaySpacing.DEFAULT, { item, shuffled -> browse.play(item, shuffled = shuffled) }, page.fields,
@@ -1425,6 +1414,31 @@ private fun BrowsePageContent(model: RufinConnection, browse: BrowseConnection, 
                 page.hasActiveFilters, page::resetFilters, page.loading, onRadio = { browse.radio(it, QueuePlacement.Replace(0UL)) },
                 emptyIcon = if (location.route is Route.Folders) "rufin-folders-symbolic" else null,
                 onStepShowcase = { forward -> browse.library?.stepShowcase(forward).orEmpty() })
+        }
+        if (choices.isEmpty()) {
+            FilterChipRow(browse, page, options)
+            Box(Modifier.weight(1f)) { list() }
+            return@Column
+        }
+        // Favorites' kinds are pages side by side under their tabs. The one shown lists its rows; one dragged in shows
+        // the shapes of rows until the swipe settles on it, and it reads its own.
+        val categories = choices.map { it.category }
+        key(categories) {
+            val pager = rememberPagerState(categories.indexOf(options.category).coerceAtLeast(0)) { categories.size }
+            val fade = remember { Animatable(1f) }
+            LaunchedEffect(pager) {
+                snapshotFlow { pager.settledPage }.collect { index ->
+                    val category = categories[index]
+                    if (category != options.category) { options.category = category; options.sort = null; options.displaySettings = null }
+                }
+            }
+            PagerTabs(pager, choices.map { it.title }, fade)
+            FilterChipRow(browse, page, options)
+            // Where rows take swipe actions the gesture is theirs, and only the tabs switch.
+            HorizontalPager(pager, Modifier.fillMaxWidth().weight(1f).graphicsLayer { alpha = fade.value },
+                userScrollEnabled = !LocalRowSwipes.current, verticalAlignment = Alignment.Top) { index ->
+                if (categories[index] == options.category) list() else PageLoading(shape = app.rufin.rufin.ui.PageShape.Rows)
+            }
         }
     }
 }

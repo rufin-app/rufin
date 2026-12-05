@@ -1,7 +1,7 @@
 package app.rufin.rufin.player
 
 
-import app.rufin.rufin.ui.tabSwipe
+import app.rufin.rufin.ui.PagerTabs
 import app.rufin.rufin.shared.rufin_core.SettingsOwner
 import app.rufin.rufin.shared.rufin_core.SettingsSection
 import app.rufin.rufin.settings.LocalSettingsSections
@@ -11,8 +11,6 @@ import app.rufin.rufin.shared.rufin_core.SourceSummary
 import app.rufin.rufin.shared.rufin_core.showsServerRecommendations
 import app.rufin.rufin.shared.library.SameArtist
 import app.rufin.rufin.ui.RufinIcon
-import app.rufin.rufin.ui.SegmentedPill
-import app.rufin.rufin.ui.PagerTabIndicator
 import app.rufin.rufin.ui.showPage
 import androidx.activity.compose.BackHandler
 import app.rufin.rufin.settings.PreferenceChoice
@@ -83,11 +81,8 @@ internal fun PlayerSettingsScreen(player: PlayerConnection, initial: PlayerSetti
     val pager = rememberPagerState(initial.ordinal) { PlayerSettingsPage.entries.size }
     var visited by remember { mutableStateOf(setOf(initial.ordinal)) }
     val settledPage by remember { derivedStateOf { pager.settledPage } }
-    val selectedPage by remember { derivedStateOf { pager.targetPage } }
     LaunchedEffect(settledPage) { visited = visited + settledPage; onPage(PlayerSettingsPage.entries[settledPage]) }
     val fade = remember { Animatable(1f) }
-    val scope = rememberCoroutineScope()
-    val reduceMotion = LocalReduceMotion.current
     BackHandler(onBack = onClose)
     Surface(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().safeDrawingPadding()) {
@@ -95,12 +90,7 @@ internal fun PlayerSettingsScreen(player: PlayerConnection, initial: PlayerSetti
                 IconButton(onClose) { RufinIcon("rufin-go-previous-symbolic", translate("Back")) }
                 Text(translate("Settings"), Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.titleLarge)
             }
-            PrimaryTabRow(selectedPage, containerColor = Color.Transparent, indicator = { PagerTabIndicator(pager) }) {
-                PlayerSettingsPage.entries.forEachIndexed { index, page ->
-                    Tab(selectedPage == index, { scope.launch { pager.showPage(index, fade, reduceMotion) } },
-                        text = { Text(translate(page.title), maxLines = 1) })
-                }
-            }
+            PagerTabs(pager, PlayerSettingsPage.entries.map { translate(it.title) }, fade)
             HorizontalPager(pager, Modifier.fillMaxWidth().weight(1f).graphicsLayer { alpha = fade.value }, verticalAlignment = Alignment.Top,
                 beyondViewportPageCount = PlayerSettingsPage.entries.size - 1) { index ->
                 Box(Modifier.fillMaxSize()) {
@@ -212,16 +202,17 @@ internal fun PlaybackPreferences(player: PlayerConnection, preferences: Preferen
     val state = player.settings ?: return
     val options = player.preferenceOptions ?: return
     val playback = state.playback
-    var tab by rememberSaveable { mutableStateOf(PlaybackTab.Queue) }
-    SearchedTab<PlaybackTab> { tab = it }
+    val pager = rememberPagerState { PlaybackTab.entries.size }
+    val fade = remember { Animatable(1f) }
+    val scope = rememberCoroutineScope()
+    val reduceMotion = LocalReduceMotion.current
+    SearchedTab<PlaybackTab> { scope.launch { pager.showPage(it.ordinal, fade, reduceMotion) } }
     fun change(edit: SettingsOwner.() -> Unit) { player.editPreferences(edit) }
     Column(Modifier.fillMaxSize()) {
-        SegmentedPill(PlaybackTab.entries, tab, { tab = it }, Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 4.dp),
-            equal = true) { option, _ ->
-            Text(translate(option.title), style = MaterialTheme.typography.titleSmall, maxLines = 1)
-        }
-        SettingsPage(Modifier.weight(1f).tabSwipe(PlaybackTab.entries, tab) { tab = it }) {
-            when (tab) {
+        PagerTabs(pager, PlaybackTab.entries.map { translate(it.title) }, fade)
+        HorizontalPager(pager, Modifier.fillMaxWidth().weight(1f).graphicsLayer { alpha = fade.value }, verticalAlignment = Alignment.Top) { index ->
+        SettingsPage(Modifier.fillMaxSize()) {
+            when (PlaybackTab.entries[index]) {
                 PlaybackTab.Queue -> {
                     SettingsGroup {
                         Transition(player)
@@ -313,6 +304,7 @@ internal fun PlaybackPreferences(player: PlayerConnection, preferences: Preferen
                     PictureInPictureSwitch()
                 }
             }
+        }
         }
     }
 }

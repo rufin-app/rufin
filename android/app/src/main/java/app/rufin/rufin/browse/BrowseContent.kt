@@ -59,7 +59,6 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusGroup
 import app.rufin.rufin.ui.focusRing
-import app.rufin.rufin.ui.tabSwipe
 import app.rufin.rufin.ui.CoverShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -70,6 +69,12 @@ import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
@@ -118,9 +123,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
-import app.rufin.rufin.core.AndroidCollectionCategory
 import app.rufin.rufin.settings.LocalReduceMotion
-import app.rufin.rufin.shared.rufin_core.CollectionCategory
 import kotlin.math.abs
 
 @Composable
@@ -602,9 +605,11 @@ private fun HomeBandPage(item: BrowseItem, player: PlayerConnection, onMenu: (Br
                         marquee = true)
                     if (item.row.subtitle.isNotBlank()) Text(item.row.subtitle, Modifier.rufinMarquee().padding(top = 2.dp),
                         style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    FactsPill(listOfNotNull(item.row.yearText?.let { Triple("rufin-x-office-calendar-symbolic", "Year", it) },
-                        Triple("rufin-tracks-symbolic", "Tracks", trackCountText(item.row.trackCount)),
-                        Triple("rufin-preferences-system-time-symbolic", "Duration", item.row.durationText)), Modifier.padding(top = 8.dp))
+                    FactsRow(Modifier.padding(top = 8.dp), bleed = 16.dp) {
+                        FactsPill(listOfNotNull(item.row.yearText?.let { Triple("rufin-x-office-calendar-symbolic", "Year", it) },
+                            Triple("rufin-tracks-symbolic", "Tracks", trackCountText(item.row.trackCount)),
+                            Triple("rufin-preferences-system-time-symbolic", "Duration", item.row.durationText)))
+                    }
                     }
                 }
             }
@@ -970,6 +975,32 @@ private fun HomeShowcase(item: BrowseItem, player: PlayerConnection, onActivate:
     }
 }
 
+/** Facts in a row that scrolls under a finger when it is wider than its room, as a row of Material's chips does,
+ *  fading at an edge that hides more. `bleed` runs it that far past its end, to the screen's edge. */
+@Composable
+internal fun FactsRow(modifier: Modifier = Modifier, contentPadding: PaddingValues = PaddingValues(0.dp), bleed: Dp = 0.dp,
+    content: @Composable RowScope.() -> Unit) {
+    val scroll = rememberScrollState()
+    val layoutDirection = LocalLayoutDirection.current
+    Row(modifier.layout { measurable, constraints ->
+            val extra = bleed.roundToPx()
+            val placeable = measurable.measure(if (constraints.hasBoundedWidth)
+                constraints.copy(minWidth = constraints.minWidth + extra, maxWidth = constraints.maxWidth + extra) else constraints)
+            layout((placeable.width - extra).coerceAtLeast(0), placeable.height) { placeable.placeRelative(0, 0) }
+        }
+        .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+        .drawWithContent {
+            drawContent()
+            val fade = 24.dp.toPx() / size.width.coerceAtLeast(1f)
+            val start = if (scroll.value > 0) Color.Transparent else Color.Black
+            val end = if (scroll.value < scroll.maxValue) Color.Transparent else Color.Black
+            val (left, right) = if (layoutDirection == LayoutDirection.Rtl) end to start else start to end
+            drawRect(Brush.horizontalGradient(0f to left, fade to Color.Black, 1f - fade to Color.Black, 1f to right), blendMode = BlendMode.DstIn)
+        }
+        .horizontalScroll(scroll).padding(contentPadding).padding(end = bleed),
+        horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically, content = content)
+}
+
 /** Year, tracks, duration and the like in a pill, divided by |: the showcase's and the detail headers' one
  *  look. On the band it is dark so it reads on any cover; on the page it is a light tint of the page's text.
  *  Each fact is (icon, label, value); `first` stands before them, for a fact that is not an icon and a
@@ -979,9 +1010,8 @@ internal fun FactsPill(facts: List<Triple<String, String, String>>, modifier: Mo
     first: (@Composable () -> Unit)? = null) {
     val text = if (onBand) OnBand else MaterialTheme.colorScheme.onSurface
     Surface(modifier, shape = RoundedCornerShape(50), color = if (onBand) Color.Black.copy(alpha = .28f) else text.copy(alpha = .1f), contentColor = text) {
-        // The facts slide inside the pill when they are wider than the room.
         // As tall as a genre's chip beside it, in its type.
-        Row(Modifier.height(28.dp).padding(horizontal = 12.dp).rufinMarquee(), verticalAlignment = Alignment.CenterVertically,
+        Row(Modifier.height(28.dp).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             first?.invoke()
             facts.forEachIndexed { index, (icon, label, value) ->
@@ -1045,24 +1075,6 @@ internal fun LyricsSnippetText(snippet: LyricsSnippet) {
         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
-/** Favorites' kinds as underline tabs over their list. */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-internal fun CategoryTabs(choices: List<AndroidCollectionCategory>, picked: CollectionCategory, onPick: (CollectionCategory) -> Unit) {
-    PrimaryTabRow(choices.indexOfFirst { it.category == picked }.coerceAtLeast(0), containerColor = Color.Transparent) {
-        choices.forEach { choice ->
-            Tab(choice.category == picked, { onPick(choice.category) }, text = { Text(choice.title, maxLines = 1) },
-                unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    }
-}
-
-/** The list under [CategoryTabs] follows a sideways swipe to the tab beside. Where rows take swipe actions the
- *  gesture is theirs, and only the tabs switch. */
-internal fun Modifier.categorySwipe(choices: List<AndroidCollectionCategory>, picked: CollectionCategory,
-    onPick: (CollectionCategory) -> Unit): Modifier = composed {
-    if (LocalRowSwipes.current) this else tabSwipe(choices.map { it.category }, picked, onPick)
-}
 
 /** The gap between a grid's cards at `spacing`. */
 internal fun gridGap(spacing: DisplaySpacing?) = when (spacing) { DisplaySpacing.SMALL -> 4.dp; DisplaySpacing.WIDE -> 16.dp; else -> 12.dp }

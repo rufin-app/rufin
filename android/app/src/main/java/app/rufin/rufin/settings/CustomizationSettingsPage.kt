@@ -1,6 +1,12 @@
 package app.rufin.rufin.settings
 
-import app.rufin.rufin.ui.tabSwipe
+import app.rufin.rufin.ui.PagerTabs
+import app.rufin.rufin.ui.showPage
+import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.ui.graphics.graphicsLayer
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -11,7 +17,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -51,28 +56,30 @@ import kotlin.math.roundToInt
 import app.rufin.rufin.shared.rufin_core.SettingsOwner
 import app.rufin.rufin.shared.rufin_core.SettingsSection
 import app.rufin.rufin.ui.RufinIcon
-import app.rufin.rufin.ui.SegmentedPill
+import app.rufin.rufin.ui.SegmentedChoice
 import app.rufin.rufin.ui.RufinSheet
 
 internal enum class CustomizationTab(override val title: String) : SettingsTab { Layout("Layout"), Home("Home"), Player("Player"), Menus("Menus") }
 
 @Composable
 internal fun CustomizationSettingsPage(preferences: PreferencesConnection, browse: BrowseConnection, player: PlayerConnection) {
-    var tab by rememberSaveable { mutableStateOf(CustomizationTab.Layout) }
-    SearchedTab<CustomizationTab> { tab = it }
+    val pager = rememberPagerState { CustomizationTab.entries.size }
+    val fade = remember { Animatable(1f) }
+    val scope = rememberCoroutineScope()
+    val reduceMotion = LocalReduceMotion.current
+    SearchedTab<CustomizationTab> { scope.launch { pager.showPage(it.ordinal, fade, reduceMotion) } }
     Column(Modifier.fillMaxSize()) {
-        SegmentedPill(CustomizationTab.entries, tab, { tab = it }, Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 4.dp),
-            equal = true) { option, _ ->
-            Text(translate(option.title), style = MaterialTheme.typography.titleSmall, maxLines = 1)
-        }
-        SettingsPage(Modifier.weight(1f).tabSwipe(CustomizationTab.entries, tab) { tab = it }) {
-            if (preferences.state == null || player.settings == null)
-                Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-            else when (tab) {
-                CustomizationTab.Layout -> LayoutTab(preferences, browse)
-                CustomizationTab.Home -> HomeTab(preferences, browse)
-                CustomizationTab.Player -> PlayerDisplaySettings(player)
-                CustomizationTab.Menus -> MenusTab(preferences)
+        PagerTabs(pager, CustomizationTab.entries.map { translate(it.title) }, fade)
+        HorizontalPager(pager, Modifier.fillMaxWidth().weight(1f).graphicsLayer { alpha = fade.value }, verticalAlignment = Alignment.Top) { index ->
+            SettingsPage(Modifier.fillMaxSize()) {
+                if (preferences.state == null || player.settings == null)
+                    Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                else when (CustomizationTab.entries[index]) {
+                    CustomizationTab.Layout -> LayoutTab(preferences, browse)
+                    CustomizationTab.Home -> HomeTab(preferences, browse)
+                    CustomizationTab.Player -> PlayerDisplaySettings(player)
+                    CustomizationTab.Menus -> MenusTab(preferences)
+                }
             }
         }
     }
@@ -270,10 +277,10 @@ private fun HomeBlockOptions(preferences: PreferencesConnection, row: HomeBlockR
         }
         Row(Modifier.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(translate("Rows"), Modifier.width(48.dp), style = MaterialTheme.typography.bodyMedium, color = muted)
-            SegmentedPill(listOf(0, 1, 2, 3), row.rows?.toInt() ?: 0, { rows ->
+            SegmentedChoice(listOf(0, 1, 2, 3), row.rows?.toInt() ?: 0, { rows ->
                 preferences.changePreference { setHomeBlockRows(row.block, rows.takeIf { it > 0 }?.toUByte()) }
-            }) { rows, _ ->
-                Text(if (rows == 0) translate("Automatic") else rows.toString(), style = MaterialTheme.typography.titleSmall, maxLines = 1)
+            }) { rows ->
+                Text(if (rows == 0) translate("Automatic") else rows.toString(), maxLines = 1)
             }
         }
     }
@@ -404,8 +411,8 @@ private fun MenuEntryLabel(label: String, shown: Boolean, style: androidx.compos
         textDecoration = if (shown) null else TextDecoration.LineThrough)
 }
 
-/** A setting that takes one of `options`. Two short ones are a pill at the end of the row and three a pill
- *  under the title; more, or longer ones, open a sheet of them. Such a row names the picked one under its
+/** A setting that takes one of `options`. Two short ones are segmented buttons at the end of the row and three
+ *  segmented buttons under the title; more, or longer ones, open a sheet of them. Such a row names the picked one under its
  *  title, or at its end where `summary` says what the setting does. */
 @Composable
 internal fun <T> PreferenceChoice(title: String, selected: T, options: List<Pair<T, String>>,
@@ -415,15 +422,15 @@ internal fun <T> PreferenceChoice(title: String, selected: T, options: List<Pair
     val active = options.any { enabled(it.first) }
     if (preview == null && options.size in 2..3 && options.all { it.second.length <= 12 && enabled(it.first) == active }) {
         val titleColor = MaterialTheme.colorScheme.onSurface.copy(alpha = if (active) 1f else .38f)
-        val pill: @Composable (Modifier, Boolean) -> Unit = { modifier, equal ->
-            SegmentedPill(options.map { it.first }, selected, select, modifier, equal = equal, enabled = active) { id, _ ->
-                Text(options.first { it.first == id }.second, style = MaterialTheme.typography.titleSmall, maxLines = 1)
+        val buttons: @Composable (Modifier) -> Unit = { modifier ->
+            SegmentedChoice(options.map { it.first }, selected, select, modifier, enabled = active) { id ->
+                Text(options.first { it.first == id }.second, maxLines = 1)
             }
         }
-        if (options.size == 2) SettingsRow(title, summary = summary, titleColor = titleColor, trailing = { pill(Modifier, false) })
+        if (options.size == 2) SettingsRow(title, summary = summary, titleColor = titleColor, trailing = { buttons(Modifier) })
         else Column(Modifier.fillMaxWidth().then(searchHighlight(title)).padding(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(title, style = MaterialTheme.typography.bodyLarge, color = titleColor)
-            pill(Modifier.fillMaxWidth(), true)
+            buttons(Modifier.fillMaxWidth())
         }
         return
     }
