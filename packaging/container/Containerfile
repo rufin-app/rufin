@@ -15,11 +15,14 @@ FROM registry.fedoraproject.org/fedora-minimal:45
 LABEL org.opencontainers.image.source="https://github.com/rufin-app/rufin" \
       org.opencontainers.image.description="Rufin development environment"
 
-RUN dnf -y \
+# RPM Fusion's FFmpeg decodes E-AC-3 and the other codecs Fedora's ffmpeg-free leaves out.
+RUN dnf -y --setopt='*.countme=0' install \
+        "https://mirrors.rpmfusion.org/free/fedora/rpmfusion-free-release-$(rpm -E %fedora).noarch.rpm" \
+    && dnf -y \
         --setopt='*.countme=0' \
         --setopt=install_weak_deps=False \
         --setopt=tsflags=nodocs \
-        install \
+        install --allowerasing \
             appstream \
             bash \
             bsdtar \
@@ -35,6 +38,7 @@ RUN dnf -y \
             desktop-file-utils \
             docker-cli \
             fakeroot \
+            ffmpeg-libs \
             file \
             findutils \
             flatpak \
