@@ -354,7 +354,7 @@ internal fun PlayerScreen(player: PlayerConnection, preferences: PreferencesConn
                             val viewportHeight = maxHeight
                             // The line under the cover is the phone's; beside the pane the lyrics show in full.
                             // Tapping it opens the lyrics, as their button does.
-                            val content: @Composable (Modifier) -> Unit = { MainPlayerArtwork(player, artwork, picture, !lyricsShown, currentLineEnabled && !wide && !lift.shown,
+                            val content: @Composable (Modifier) -> Unit = { MainPlayerArtwork(player, artwork, picture, lift.folding, !lyricsShown, currentLineEnabled && !wide && !lift.shown,
                                 { surface = PlayerSurface.LYRICS }.takeIf { lyricsEnabled }, it.clipToBounds(),
                                 trackOffset.value, neighbours) { artworkPixels = it } }
                             val controls: @Composable () -> Unit = {
@@ -489,7 +489,7 @@ internal fun PlayerScreen(player: PlayerConnection, preferences: PreferencesConn
             }
             if (!wide && lift.shown) {
                 PlayerQueueLift(player, lift, { onSettings(app.rufin.rufin.more.MoreDestination.Playback) }, onNavigate)
-                if (lift.folding) PlayerBar(player, artwork, lift, play, coverArea?.translate(-playerOrigin), statusTop)
+                if (lift.folding) PlayerBar(player, artwork, picture, lift, play, coverArea?.translate(-playerOrigin), statusTop)
             }
         }
         }
@@ -537,18 +537,22 @@ private fun Modifier.aboveQueue(lift: QueueLift): Modifier {
     }
 }
 
-/** The player folded over its expanded queue: the cover, which travels here from its place at [from], the
- *  names and Play. A tap brings the player back. */
+/** The player folded over its expanded queue: the cover, or a playing video's picture, which travels here from its
+ *  place at [from], the names and Play. A tap brings the player back. */
 @Composable
-private fun BoxScope.PlayerBar(player: PlayerConnection, artwork: Cover, lift: QueueLift, play: IconButtonColors,
-    from: androidx.compose.ui.geometry.Rect?, statusTop: Int) {
+private fun BoxScope.PlayerBar(player: PlayerConnection, artwork: Cover, picture: app.rufin.rufin.shared.playback.PictureSize?,
+    lift: QueueLift, play: IconButtonColors, from: androidx.compose.ui.geometry.Rect?, statusTop: Int) {
+    val ratio = picture?.let { it.width.toFloat() / it.height.toFloat() }
+    // The cover, or the picture in its own shape: one view that moves from the player's cover to the bar.
+    val shown: @Composable (Modifier) -> Unit = { modifier -> if (ratio == null) Artwork(artwork, modifier) else VideoPicture(modifier) }
     val playing by remember(player) { derivedStateOf { player.playback?.transport?.desiredPlaying == true } }
     Row(Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(top = with(LocalDensity.current) { statusTop.toDp() }).height(64.dp)
         // The names wait for the cover to pass over their place.
         .graphicsLayer { alpha = ((lift.fold() - .7f) / .3f).coerceIn(0f, 1f) }
         .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClickLabel = translate("Close")) { lift.close() }
         .padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        if (from == null) Artwork(artwork, Modifier.size(44.dp)) else Spacer(Modifier.size(44.dp))
+        val slot = Modifier.size(44.dp * (ratio ?: 1f), 44.dp)
+        if (from == null) shown(slot.clip(RoundedCornerShape(8.dp))) else Spacer(slot)
         Column(Modifier.weight(1f)) {
             Text(player.currentItem?.metadata?.title.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis,
                 style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
@@ -561,12 +565,13 @@ private fun BoxScope.PlayerBar(player: PlayerConnection, artwork: Cover, lift: Q
         }
     }
     if (from != null) {
-        val side = minOf(from.width, from.height)
-        Artwork(artwork, Modifier.size(with(LocalDensity.current) { side.toDp() }).graphicsLayer {
+        val wide = if (ratio == null) minOf(from.width, from.height) else minOf(from.width, from.height * ratio)
+        val high = wide / (ratio ?: 1f)
+        shown(Modifier.size(with(LocalDensity.current) { wide.toDp() }, with(LocalDensity.current) { high.toDp() }).graphicsLayer {
             val fold = lift.fold()
-            val scale = 1f + (44.dp.toPx() / side - 1f) * fold
-            val left = from.left + (from.width - side) / 2f
-            val top = from.top + (from.height - side) / 2f
+            val scale = 1f + (44.dp.toPx() / high - 1f) * fold
+            val left = from.left + (from.width - wide) / 2f
+            val top = from.top + (from.height - high) / 2f
             transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0f)
             scaleX = scale
             scaleY = scale
@@ -580,6 +585,8 @@ private fun BoxScope.PlayerBar(player: PlayerConnection, artwork: Cover, lift: Q
 
 @Composable
 private fun MainPlayerArtwork(player: PlayerConnection, artwork: Cover, picture: app.rufin.rufin.shared.playback.PictureSize?,
+    /** The picture travels with the player folding into its bar: its place here stays empty. */
+    pictureAway: Boolean,
     /** The lyrics show nowhere else on the screen: a picture carries the sung line. */
     subtitles: Boolean, currentLine: Boolean,
     onCurrentLine: (() -> Unit)?, modifier: Modifier, offset: Float, neighbours: Pair<ByteArray?, ByteArray?>, onArtworkSize: (Int) -> Unit) {
@@ -624,9 +631,11 @@ private fun MainPlayerArtwork(player: PlayerConnection, artwork: Cover, picture:
                         val full = minOf(maxWidth, maxHeight * slot.shape)
                         Box(Modifier.size(width, width / shape).graphicsLayer { translationX = offset }.clip(CoverShape),
                             contentAlignment = Alignment.BottomCenter) {
-                            VideoPicture(Modifier.fillMaxSize().clickable(onClickLabel = translate("Fullscreen")) { player.pictures.fullscreen = true },
-                                held, drawn, androidx.compose.ui.unit.DpSize(full, full / slot.shape))
-                            if (subtitles) PictureLyricsLine(player, Modifier.padding(horizontal = 12.dp, vertical = 8.dp), MaterialTheme.typography.titleMedium)
+                            if (!pictureAway) {
+                                VideoPicture(Modifier.fillMaxSize().clickable(onClickLabel = translate("Fullscreen")) { player.pictures.fullscreen = true },
+                                    held, drawn, androidx.compose.ui.unit.DpSize(full, full / slot.shape))
+                                if (subtitles) PictureLyricsLine(player, Modifier.padding(horizontal = 12.dp, vertical = 8.dp), MaterialTheme.typography.titleMedium)
+                            }
                         }
                     }
                     is CoverSlot.Art -> PlayerCover(player, slot.cover, Modifier.size(side).graphicsLayer { translationX = offset }

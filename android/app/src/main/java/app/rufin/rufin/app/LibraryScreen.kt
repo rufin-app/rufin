@@ -928,7 +928,8 @@ internal fun LibraryScreen(model: RufinConnection, preferences: PreferencesConne
         }
     }
     // A video's picture over the whole screen, and alone in a picture-in-picture window.
-    if (player.pictures.fullscreen || app.rufin.rufin.player.PictureInPicture.shown && (player.picture != null || player.videoToggle == true)) app.rufin.rufin.player.VideoFullscreen(player)
+    // The picture-in-picture window never shows the app's own screen.
+    if (player.pictures.fullscreen || app.rufin.rufin.player.PictureInPicture.shown) app.rufin.rufin.player.VideoFullscreen(player)
     app.rufin.rufin.player.PictureShownState(player)
     app.rufin.rufin.player.PictureInPictureState(player)
     if (outputs) PlayerOutputSheet(player) { outputs = false }
