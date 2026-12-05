@@ -292,6 +292,15 @@ internal fun PictureInPictureState(player: PlayerConnection) {
     val playing = player.picture.takeIf { wanted && player.pictures.place != null && player.playback?.transport?.desiredPlaying == true }
     val activity = LocalContext.current.activity()
     val bounds = PictureInPicture.bounds
+    // The window closes once what plays has no picture to show, and playback goes on behind the app as when it
+    // is left without one. Between two videos the next one's picture is only awaited.
+    val state = player.playback?.transport?.state
+    val ended = PictureInPicture.shown && (player.videoToggle != true || state == null || state == TransportStatus.STOPPED)
+    LaunchedEffect(ended, activity) {
+        if (!ended || activity == null) return@LaunchedEffect
+        delay(500)
+        activity.moveTaskToBack(true)
+    }
     DisposableEffect(playing, bounds) {
         PictureInPicture.playing = playing != null
         if (activity != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
@@ -367,7 +376,8 @@ internal fun VideoFullscreen(player: PlayerConnection) {
     // the picture changes shape only once the new one is known.
     val held = remember { floatArrayOf(0f) }
     if (picture != null) held[0] = picture.width.toFloat() / picture.height.toFloat()
-    val shape = held[0].takeIf { it > 0f && (picture != null || player.videoToggle == true) }
+    // A picture-in-picture window keeps the last frame until it closes.
+    val shape = held[0].takeIf { it > 0f && (picture != null || player.videoToggle == true || alone) }
     val wide = shape?.let { it >= 1f }
     // The phone turns to the picture, and back when the view leaves; the bars leave the screen to it.
     DisposableEffect(activity, alone) {
