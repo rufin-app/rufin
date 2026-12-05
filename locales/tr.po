@@ -94,6 +94,11 @@ msgstr ""
 "Bu kaynaktan yapılan indirmeler kaldırılacak ve otomatik kurallar kapatılacak"
 
 msgid ""
+"Drag a marker on the waveform to move its line, or pick a line to time it "
+"word by word"
+msgstr ""
+
+msgid ""
 "Files without an album artist tag form one album per folder instead of one "
 "per artist"
 msgstr ""
@@ -182,6 +187,15 @@ msgid ""
 msgstr ""
 "Rufin Connect'i başka bir cihazda açın, Katıl düğmesiyle veya davet kodunu "
 "kopyalayarak bağlanın"
+
+msgid ""
+"Press Time word as each word starts; a word ends where the next one starts"
+msgstr ""
+
+msgid ""
+"Profiles come from AutoEQ, which picks the best measurement of each "
+"headphone. The one you choose becomes this output's equalizer."
+msgstr ""
 
 msgid ""
 "Relative paths start at the music folder or source URL. Local paths can also "
@@ -555,6 +569,9 @@ msgstr "{saved_on} öğesine ekle"
 msgid "Add tracks when fewer than this many remain"
 msgstr "Kalan parça bu sayıdan azaldığında parça ekle"
 
+msgid "Add up to 50 songs at once and vote to skip. More asks the host."
+msgstr ""
+
 msgid "Add"
 msgstr "Ekle"
 
@@ -621,6 +638,11 @@ msgstr "Tüm Müzik"
 msgid "All Playlists"
 msgstr "Tüm Çalma Listeleri"
 
+#, fuzzy
+#| msgid "All Playlists"
+msgid "All pass"
+msgstr "Tüm Çalma Listeleri"
+
 msgid "All time"
 msgstr "Tüm zamanlar"
 
@@ -635,6 +657,11 @@ msgstr "Parçaların kalıcı olarak silinmesine izin ver"
 
 msgid "Allow remote connections"
 msgstr "Uzak bağlantılara izin ver"
+
+#, fuzzy
+#| msgid "Yellow"
+msgid "Allow"
+msgstr "Sarı"
 
 msgid "Already in your library"
 msgstr "Zaten kitaplığınızda"
@@ -790,6 +817,15 @@ msgstr "Otomatik DJ"
 msgid "AutoEQ / APO"
 msgstr "AutoEQ / APO"
 
+msgid "AutoEQ has profiles for these headphones"
+msgstr ""
+
+msgid "AutoEQ headphone profiles"
+msgstr ""
+
+msgid "AutoEQ, import, rename, delete"
+msgstr ""
+
 msgid "Automatic Backups"
 msgstr "Otomatik Yedekler"
 
@@ -805,8 +841,16 @@ msgstr "Otomatik güncellemeler"
 msgid "Automatic"
 msgstr "Otomatik"
 
+msgid "Avatars"
+msgstr ""
+
 msgid "BPM"
 msgstr "BPM"
+
+#, fuzzy
+#| msgid "Back"
+msgid "Back 2 s"
+msgstr "Geri"
 
 msgid "Back in the room"
 msgstr "Odaya geri dönüldü"
@@ -849,6 +893,11 @@ msgstr "Denge"
 
 msgid "Band layout"
 msgstr "Bant düzeni"
+
+#, fuzzy
+#| msgid "Bands"
+msgid "Band pass"
+msgstr "Bantlar"
 
 msgid "Band"
 msgstr "Bant"
@@ -908,6 +957,9 @@ msgstr "Parlaklık (%)"
 #| msgid "Brightness (%)"
 msgid "Brightness {}"
 msgstr "Parlaklık (%)"
+
+msgid "Built in"
+msgstr ""
 
 msgid "By Lyrics"
 msgstr "Şarkı Sözlerine Göre"
@@ -1001,8 +1053,17 @@ msgstr "Değişiklikler Rufin yeniden başlatıldıktan sonra etkili olur"
 msgid "Channels"
 msgstr "Kanallar"
 
+#, fuzzy
+#| msgid "Last {count} day"
+#| msgid_plural "Last {count} days"
+msgid "Chat ({count})"
+msgstr "Son {count} gün"
+
 msgid "Chat on Matrix"
 msgstr "Matrix'te sohbet et"
+
+msgid "Chat"
+msgstr ""
 
 msgid "Check for updates"
 msgstr "Güncellemeleri kontrol et"
@@ -1024,6 +1085,11 @@ msgstr "Bir adres seçin"
 
 msgid "Choose at least one local music folder"
 msgstr "En az bir yerel müzik klasörü seçin"
+
+#, fuzzy
+#| msgid "Choose Server"
+msgid "Choose avatar"
+msgstr "Sunucu Seç"
 
 msgid "Choose connection"
 msgstr "Bağlantı seç"
@@ -1114,6 +1180,11 @@ msgstr "Seçimi temizle"
 
 msgid "Clear stream cache"
 msgstr "Akış önbelleğini temizle"
+
+#, fuzzy
+#| msgid "Clear title"
+msgid "Clear the time"
+msgstr "Başlığı temizle"
 
 msgid "Clear this cache?"
 msgstr "Bu önbellek temizlensin mi?"
@@ -1364,6 +1435,11 @@ msgstr "İlgili parçalar yüklenemedi"
 msgid "Could not load this page"
 msgstr "Bu sayfa yüklenemedi"
 
+#, fuzzy
+#| msgid "Could not update favorites"
+msgid "Could not make a new invite"
+msgstr "Favoriler güncellenemedi"
+
 msgid "Could not open browser"
 msgstr "Tarayıcı açılamadı"
 
@@ -1387,6 +1463,11 @@ msgstr "Tanılama günlüğü kaydedilemedi"
 
 msgid "Could not share: {error}"
 msgstr "Paylaşılamadı: {error}"
+
+#, fuzzy
+#| msgid "Could not open folder: {error}"
+msgid "Could not take over the room"
+msgstr "Klasör açılamadı: {error}"
 
 msgid "Could not update Rufin to {version}"
 msgstr "Rufin {version} sürümüne güncellenemedi"
@@ -1444,6 +1525,9 @@ msgstr "Çalma listesi oluştur"
 
 msgid "Create"
 msgstr "Oluştur"
+
+msgid "Creating a room opens it at this link again"
+msgstr ""
 
 msgid ""
 "Credit the artists a tag names after feat. or ft. as artists of their own"
@@ -1532,6 +1616,11 @@ msgstr "Hata ayıklama günlüğü"
 
 msgid "December {year}"
 msgstr "Aralık {year}"
+
+#, fuzzy
+#| msgid "Spectrum line"
+msgid "Decline"
+msgstr "Spektrum çizgisi"
 
 msgid "Decrease"
 msgstr "Azalt"
@@ -1676,6 +1765,9 @@ msgstr "Discord Rich Presence"
 
 msgid "Discord access in Flatpak"
 msgstr "Flatpak'te Discord erişimi"
+
+msgid "Dismiss"
+msgstr ""
 
 msgid "Display"
 msgstr "Görüntü"
@@ -2159,6 +2251,11 @@ msgid "For this import or export only. Leave empty for an unencrypted archive."
 msgstr ""
 "Yalnızca bu içe veya dışa aktarma için. Şifrelenmemiş arşiv için boş bırakın."
 
+#, fuzzy
+#| msgid "Continue from {device}"
+msgid "For {device}"
+msgstr "{device} cihazından devam et"
+
 msgid "Forget Source"
 msgstr "Kaynağı Unut"
 
@@ -2170,6 +2267,11 @@ msgstr "Format desteklenmiyor"
 
 msgid "Format"
 msgstr "Format"
+
+#, fuzzy
+#| msgid "Forward"
+msgid "Forward 2 s"
+msgstr "İleri"
 
 msgid "Forward"
 msgstr "İleri"
@@ -2303,6 +2405,14 @@ msgstr "Misafir / herkese açık erişim"
 msgid "Halo"
 msgstr "Hale"
 
+msgid "Headphone model"
+msgstr ""
+
+#, fuzzy
+#| msgid "Laptop/Headphones"
+msgid "Headphones"
+msgstr "Dizüstü/Kulaklık"
+
 msgid "Heard"
 msgstr "Dinlendi"
 
@@ -2332,6 +2442,11 @@ msgstr "Yüksek Karşıtlıklı Koyu"
 
 msgid "High Contrast Light"
 msgstr "Yüksek Karşıtlıklı Açık"
+
+#, fuzzy
+#| msgid "High shelf"
+msgid "High pass"
+msgstr "Yüksek raf"
 
 msgid "High shelf"
 msgstr "Yüksek raf"
@@ -2430,6 +2545,9 @@ msgstr "Bu oturuma ayrıntılı Rufin tanılaması ekle"
 msgid "Increase"
 msgstr "Artır"
 
+msgid "Initials"
+msgstr ""
+
 msgid "Install available updates when Rufin starts"
 msgstr "Rufin başladığında mevcut güncellemeleri yükle"
 
@@ -2513,6 +2631,9 @@ msgstr ""
 "Müziği çevrimdışı kullanılabilir tut. Klasör değişiklikleri yalnızca yeni "
 "indirmeleri etkiler"
 
+msgid "Keep room link persistent"
+msgstr ""
+
 msgid "Keep running in the background"
 msgstr "Arka planda çalışmaya devam et"
 
@@ -2520,6 +2641,11 @@ msgid "Keeps your devices in sync"
 msgstr "Cihazlarınızı eşitler"
 
 msgid "Keyboard Shortcuts"
+msgstr "Klavye Kısayolları"
+
+#, fuzzy
+#| msgid "Keyboard Shortcuts"
+msgid "Keyboard shortcuts"
 msgstr "Klavye Kısayolları"
 
 msgid "Koito, Maloja and other ListenBrainz servers."
@@ -2640,6 +2766,11 @@ msgstr "Satır aralığı (px)"
 msgid "Linear"
 msgstr "Doğrusal"
 
+#, fuzzy
+#| msgid "Linear"
+msgid "Lines"
+msgstr "Doğrusal"
+
 msgid "Link copied"
 msgstr "Bağlantı kopyalandı"
 
@@ -2740,9 +2871,6 @@ msgstr "Yerel ağ"
 msgid "Local playback saved"
 msgstr "Yerel oynatma kaydedildi"
 
-msgid "Local storage"
-msgstr "Yerel depolama"
-
 msgid "Local"
 msgstr "Yerel"
 
@@ -2779,6 +2907,9 @@ msgstr "Oda bağlantısı kesildi. Yeniden bağlanılıyor..."
 
 msgid "Loudness normalization"
 msgstr "Ses yüksekliği normalleştirme"
+
+msgid "Low pass"
+msgstr ""
 
 msgid "Low shelf"
 msgstr "Düşük raf"
@@ -2820,6 +2951,17 @@ msgstr "Şarkı sözleri"
 msgid "MP3"
 msgstr "MP3"
 
+msgid "Make host"
+msgstr ""
+
+msgid "Make {name} host and leave"
+msgstr ""
+
+#, fuzzy
+#| msgid "Rename preset"
+msgid "Manage presets"
+msgstr "Ön ayarı yeniden adlandır"
+
 msgid "Manage"
 msgstr "Yönet"
 
@@ -2856,11 +2998,17 @@ msgstr "Maksimum"
 msgid "May {year}"
 msgstr "Mayıs {year}"
 
+msgid "Members can control playback"
+msgstr ""
+
 msgid "Menu"
 msgstr "Menü"
 
 msgid "Menus"
 msgstr "Menüler"
+
+msgid "Message"
+msgstr ""
 
 msgid "Metadata changed before it was saved. Reload it before trying again."
 msgstr ""
@@ -3118,6 +3266,11 @@ msgstr "Yeni dosya"
 msgid "New folder"
 msgstr "Yeni klasör"
 
+#, fuzzy
+#| msgid "Invite link"
+msgid "New invite link"
+msgstr "Davet bağlantısı"
+
 msgid "New playlist"
 msgstr "Yeni çalma listesi"
 
@@ -3177,6 +3330,11 @@ msgstr "Bağlı dosya yok"
 
 msgid "No folders selected"
 msgstr "Klasör seçilmedi"
+
+#, fuzzy
+#| msgid "No artwork found"
+msgid "No headphones found"
+msgstr "Kapak görseli bulunamadı"
 
 msgid "No limit"
 msgstr "Sınır yok"
@@ -3272,6 +3430,11 @@ msgstr "Birlikte dinlerken kullanılamaz"
 msgid "Not connected"
 msgstr "Bağlı değil"
 
+#, fuzzy
+#| msgid "On this network only"
+msgid "Not for rooms on this network only"
+msgstr "Yalnızca bu ağda"
+
 msgid "Not in your library"
 msgstr "Kitaplığınızda yok"
 
@@ -3289,6 +3452,9 @@ msgstr "Ayarlanmadı"
 
 msgid "Not valid"
 msgstr "Geçerli değil"
+
+msgid "Notch"
+msgstr ""
 
 msgid "Nothing here yet"
 msgstr "Burada henüz bir şey yok"
@@ -3340,6 +3506,9 @@ msgstr ""
 
 msgid "Off"
 msgstr "Kapalı"
+
+msgid "Off: they add up to 50 songs and vote to skip"
+msgstr ""
 
 msgid "Offline"
 msgstr "Çevrimdışı"
@@ -3431,6 +3600,9 @@ msgstr "Sunucuda aç"
 
 msgid "Open release notes"
 msgstr "Sürüm notlarını aç"
+
+msgid "Open room when Rufin starts"
+msgstr ""
 
 msgid "Open settings"
 msgstr "Ayarları aç"
@@ -3608,6 +3780,11 @@ msgstr "Sanatçıyı çal"
 msgid "Play count"
 msgstr "Çalma sayısı"
 
+#, fuzzy
+#| msgid "Play/Pause"
+msgid "Play or pause"
+msgstr "Çal/Duraklat"
+
 msgid "Play radio later"
 msgstr "Radyoyu sonra çal"
 
@@ -3616,6 +3793,9 @@ msgstr "Radyoyu sıradaki çal"
 
 msgid "Play radio"
 msgstr "Radyoyu çal"
+
+msgid "Play the song and press Time line as the line marked Next starts"
+msgstr ""
 
 msgid "Play track"
 msgstr "Parçayı çal"
@@ -4191,8 +4371,10 @@ msgstr "Yükselme hızı (%)"
 msgid "Rock"
 msgstr "Rock"
 
-msgid "Romaji"
-msgstr "Roma"
+#, fuzzy
+#| msgid "Customization"
+msgid "Romanization"
+msgstr "Özelleştirme"
 
 msgid "Room"
 msgstr "Oda"
@@ -4492,6 +4674,9 @@ msgstr "Iroh Relay'i kendi sunucunuzda barındırın"
 msgid "Self-hosted scrobbling"
 msgstr "Kendi sunucunuzda barındırılan scrobbling"
 
+msgid "Send"
+msgstr ""
+
 msgid "September {year}"
 msgstr "Eylül {year}"
 
@@ -4761,6 +4946,9 @@ msgstr "Oynatılamayan parçaları atla"
 msgid "Skip"
 msgstr "Atla"
 
+msgid "Skipped by vote"
+msgstr ""
+
 msgid "Slate"
 msgstr "Arduvaz"
 
@@ -4916,7 +5104,9 @@ msgstr "Durdur"
 msgid "Storage"
 msgstr "Depolama"
 
-msgid "Store calculated loudness in supported Local music files"
+#, fuzzy
+#| msgid "Store calculated loudness in supported Local music files"
+msgid "Store calculated loudness in supported music files"
 msgstr "Hesaplanan ses yüksekliğini desteklenen Yerel müzik dosyalarında sakla"
 
 msgid "Stream address"
@@ -5011,6 +5201,9 @@ msgstr "Sistem"
 msgid "Tags"
 msgstr "Etiketler"
 
+msgid "Take back your vote · {votes} of {needed}"
+msgstr ""
+
 msgid "Tap where they go"
 msgstr "Gidecekleri yere dokunun"
 
@@ -5047,6 +5240,14 @@ msgstr "Bağlantı artık mevcut değil"
 msgid "The files are deleted where they are stored. This cannot be undone."
 msgstr "Dosyalar depolandıkları yerden silinir. Bu geri alınamaz."
 
+msgid "The host controls playback"
+msgstr ""
+
+#, fuzzy
+#| msgid "This invite is no longer valid"
+msgid "The old invite no longer lets anyone in"
+msgstr "Bu davet artık geçerli değil"
+
 msgid "The room ended"
 msgstr "Oda kapatıldı"
 
@@ -5055,6 +5256,9 @@ msgstr "Oda dolu"
 
 msgid "The room is unreachable"
 msgstr "Odaya ulaşılamıyor"
+
+msgid "The room stays yours: nobody took it over"
+msgstr ""
 
 msgid "The same Wi-Fi or wired network"
 msgstr "Aynı Wi-Fi veya kablolu ağ"
@@ -5077,6 +5281,9 @@ msgstr "Tema"
 
 msgid "These emoji match"
 msgstr "Bu emojiler eşleşiyor"
+
+msgid "They go at the end of the queue."
+msgstr ""
 
 msgid "This browser"
 msgstr "Bu tarayıcı"
@@ -5102,6 +5309,11 @@ msgstr "Bu davet artık geçerli değil"
 msgid "This is not a room invite"
 msgstr "Bu bir oda daveti değil"
 
+#, fuzzy
+#| msgid "This is not a room invite"
+msgid "This is not one of Rufin's avatars"
+msgstr "Bu bir oda daveti değil"
+
 msgid "This is owned by {source} and synced to it."
 msgstr "Bu {source} kaynağına aittir ve onunla eşitlenir."
 
@@ -5113,6 +5325,12 @@ msgstr "Bu öğenin paylaşılacak bağlantısı yok"
 
 msgid "This playlist only accepts {source} tracks"
 msgstr "Bu çalma listesi yalnızca {source} parçalarını kabul eder"
+
+msgid "This replaces the room's queue."
+msgstr ""
+
+msgid "This room is open on this device already"
+msgstr ""
 
 msgid "This room uses another version of Rufin. Please update Rufin."
 msgstr ""
@@ -5136,8 +5354,24 @@ msgstr "{relay} üzerinden"
 msgid "Thursday"
 msgstr "Perşembe"
 
+#, fuzzy
+#| msgid "Spectrum line"
+msgid "Time line"
+msgstr "Spektrum çizgisi"
+
+msgid "Time the next line or word"
+msgstr ""
+
+#, fuzzy
+#| msgid "Time"
+msgid "Time word"
+msgstr "Zaman"
+
 msgid "Time"
 msgstr "Zaman"
+
+msgid "Timing"
+msgstr ""
 
 msgid "Title (merged)"
 msgstr "Başlık (birleştirilmiş)"
@@ -5262,6 +5496,11 @@ msgid "Turns off lookups, scrobbling, play reporting and update checks"
 msgstr ""
 "Aramaları, scrobbling'i, çalma raporlamayı ve güncelleme kontrollerini "
 "kapatır"
+
+#, fuzzy
+#| msgid "Any time"
+msgid "Type a time"
+msgstr "Herhangi bir zaman"
 
 msgid "Type to search or create a new playlist"
 msgstr "Aramak veya yeni çalma listesi oluşturmak için yazın"
@@ -5466,10 +5705,18 @@ msgstr "Ses düzeyi"
 msgid "Volume"
 msgstr "Ses düzeyi"
 
+msgid "Vote to skip · {votes} of {needed}"
+msgstr ""
+
 msgid "Waiting for connection"
 msgstr "Bağlantı bekleniyor"
 
 msgid "Waiting for device"
+msgstr "Cihaz bekleniyor"
+
+#, fuzzy
+#| msgid "Waiting for device"
+msgid "Waiting for the host"
 msgstr "Cihaz bekleniyor"
 
 msgid "Waiting for the other device to approve"
@@ -5480,6 +5727,11 @@ msgstr "Uyarılar"
 
 msgid "Waveform seekbar"
 msgstr "Dalga biçimi arama çubuğu"
+
+#, fuzzy
+#| msgid "Waveforms"
+msgid "Waveform"
+msgstr "Dalga biçimleri"
 
 msgid "Waveforms"
 msgstr "Dalga biçimleri"
@@ -5529,6 +5781,9 @@ msgstr "Pencere"
 msgid "Without genres and descriptions"
 msgstr "Türler ve açıklamalar olmadan"
 
+msgid "Words"
+msgstr ""
+
 msgid "Write EBU R128 tags to files"
 msgstr "EBU R128 etiketlerini dosyalara yaz"
 
@@ -5559,8 +5814,21 @@ msgstr "Evet"
 msgid "You have {have} of {songs} songs"
 msgstr "{songs} şarkıdan {have} tanesine sahipsiniz"
 
+msgid "You host the room now"
+msgstr ""
+
 msgid "You need to configure a local address"
 msgstr "Yerel bir adres yapılandırmanız gerekiyor"
+
+#, fuzzy
+#| msgid "This device was removed from the profile"
+msgid "You were removed from the room"
+msgstr "Bu cihaz profilden kaldırıldı"
+
+#, fuzzy
+#| msgid "Remove from room"
+msgid "You were removed from this room"
+msgstr "Odadan çıkar"
 
 msgid "You"
 msgstr "Siz"
@@ -5591,6 +5859,12 @@ msgstr "Rufin'deki {period} döneminiz"
 
 msgid "Your {period}"
 msgstr "{period} döneminiz"
+
+msgid "Zoom in"
+msgstr ""
+
+msgid "Zoom out"
+msgstr ""
 
 msgid "above {rating}"
 msgstr "{rating} üstü"
@@ -5738,6 +6012,12 @@ msgid_plural "{count} months ago"
 msgstr[0] "{count} ay önce"
 msgstr[1] "{count} aylar önce"
 
+#, fuzzy
+#| msgid "{count} month ago"
+#| msgid_plural "{count} months ago"
+msgid "{count} more waiting"
+msgstr "{count} ay önce"
+
 msgid "{count} of {members} can play this"
 msgstr "{members} kişiden {count} tanesi bunu çalabilir"
 
@@ -5769,6 +6049,14 @@ msgid_plural "{count} tracks"
 msgstr[0] "{count} parça"
 msgstr[1] "{count} parçalar"
 
+#, fuzzy
+#| msgid "{count} filter"
+#| msgid_plural "{count} filters"
+msgid "{count} video"
+msgid_plural "{count} videos"
+msgstr[0] "{count} filtre"
+msgstr[1] "{count} filtre"
+
 msgid "{count} week ago"
 msgid_plural "{count} weeks ago"
 msgstr[0] "{count} hafta önce"
@@ -5796,14 +6084,45 @@ msgstr "{name}, {count} şarkı ekledi"
 msgid "{name} added {title}"
 msgstr "{name}, {title} ekledi"
 
+#, fuzzy
+#| msgid "{name}'s room"
+msgid "{name} joined"
+msgstr "{name} adlı kişinin odası"
+
+#, fuzzy
+#| msgid "Rename file"
+msgid "{name} left"
+msgstr "Dosyayı yeniden adlandır"
+
 msgid "{name} played {title}"
 msgstr "{name}, {title} çaldı"
+
+#, fuzzy
+#| msgid "{name} added {count} songs"
+msgid "{name} wants to add {count} songs"
+msgstr "{name}, {count} şarkı ekledi"
+
+#, fuzzy
+#| msgid "{name} added {count} songs"
+msgid "{name} wants to play {count} songs now"
+msgstr "{name}, {count} şarkı ekledi"
 
 msgid "{name} will need to sign in again."
 msgstr "{name} adlı cihazın yeniden oturum açması gerekecek."
 
+#, fuzzy
+#| msgid "{name}'s room"
+msgid "{name}'s menu"
+msgstr "{name} adlı kişinin odası"
+
 msgid "{name}'s room"
 msgstr "{name} adlı kişinin odası"
+
+msgid "{n} lines have no time yet"
+msgstr ""
+
+msgid "{room} can't be reached right now"
+msgstr ""
 
 msgid "{stage} ({completed} of {total}, {cached} cached)"
 msgstr "{stage} ({total} içinden {completed}, {cached} önbellekte)"
@@ -5905,11 +6224,19 @@ msgctxt "Windows installer"
 msgid "Welcome to Rufin Setup"
 msgstr "Rufin Kurulumuna Hoş Geldiniz"
 
+#~ msgid "Local storage"
+#~ msgstr "Yerel depolama"
+
+#, fuzzy
+#~| msgid "Drag the ruler, or pick a line as it starts"
+#~ msgid "Pick each line as it starts"
+#~ msgstr "Cetveli sürükleyin ya da çizginin başlangıç noktasını seçin"
+
+#~ msgid "Romaji"
+#~ msgstr "Roma"
+
 #~ msgid "Auto"
 #~ msgstr "Otomatik"
-
-#~ msgid "Bands"
-#~ msgstr "Bantlar"
 
 #~ msgid "Bandwidth"
 #~ msgstr "Bant genişliği"

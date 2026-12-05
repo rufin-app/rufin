@@ -75,6 +75,11 @@ msgid ""
 msgstr "移除该数据源的下载内容，并禁用自动规则"
 
 msgid ""
+"Drag a marker on the waveform to move its line, or pick a line to time it "
+"word by word"
+msgstr ""
+
+msgid ""
 "Files without an album artist tag form one album per folder instead of one "
 "per artist"
 msgstr "无专辑艺人标签的文件按文件夹合并为专辑，而非按艺人"
@@ -142,6 +147,15 @@ msgid ""
 "Open Rufin Connect on another device, connect via Join button or by copying "
 "invitation code"
 msgstr "在另一台设备上打开 Rufin Connect，点击 “加入” 或复制邀请码即可连接"
+
+msgid ""
+"Press Time word as each word starts; a word ends where the next one starts"
+msgstr ""
+
+msgid ""
+"Profiles come from AutoEQ, which picks the best measurement of each "
+"headphone. The one you choose becomes this output's equalizer."
+msgstr ""
 
 msgid ""
 "Relative paths start at the music folder or source URL. Local paths can also "
@@ -465,6 +479,9 @@ msgstr "添加到 {saved_on}"
 msgid "Add tracks when fewer than this many remain"
 msgstr "低于此数时补充曲目"
 
+msgid "Add up to 50 songs at once and vote to skip. More asks the host."
+msgstr ""
+
 msgid "Add"
 msgstr "添加"
 
@@ -531,6 +548,11 @@ msgstr "全部音乐"
 msgid "All Playlists"
 msgstr "全部播放列表"
 
+#, fuzzy
+#| msgid "All Playlists"
+msgid "All pass"
+msgstr "全部播放列表"
+
 msgid "All time"
 msgstr "不限"
 
@@ -545,6 +567,11 @@ msgstr "允许永久删除曲目"
 
 msgid "Allow remote connections"
 msgstr "允许远程连接"
+
+#, fuzzy
+#| msgid "Yellow"
+msgid "Allow"
+msgstr "黄色"
 
 msgid "Already in your library"
 msgstr "已在你的媒体库中"
@@ -701,6 +728,15 @@ msgstr "自动 DJ"
 msgid "AutoEQ / APO"
 msgstr "AutoEQ / APO"
 
+msgid "AutoEQ has profiles for these headphones"
+msgstr ""
+
+msgid "AutoEQ headphone profiles"
+msgstr ""
+
+msgid "AutoEQ, import, rename, delete"
+msgstr ""
+
 msgid "Automatic Backups"
 msgstr "自动备份"
 
@@ -716,8 +752,16 @@ msgstr "自动更新"
 msgid "Automatic"
 msgstr "自动"
 
+msgid "Avatars"
+msgstr ""
+
 msgid "BPM"
 msgstr "BPM"
+
+#, fuzzy
+#| msgid "Back"
+msgid "Back 2 s"
+msgstr "返回"
 
 msgid "Back in the room"
 msgstr "已重新加入房间"
@@ -760,6 +804,11 @@ msgstr "平衡"
 
 msgid "Band layout"
 msgstr "频段布局"
+
+#, fuzzy
+#| msgid "Bands"
+msgid "Band pass"
+msgstr "频段"
 
 msgid "Band"
 msgstr "频段"
@@ -819,6 +868,9 @@ msgstr "亮度 (%)"
 #| msgid "Brightness (%)"
 msgid "Brightness {}"
 msgstr "亮度 (%)"
+
+msgid "Built in"
+msgstr ""
 
 msgid "By Lyrics"
 msgstr "按歌词"
@@ -913,8 +965,17 @@ msgstr "重启 Rufin 后生效"
 msgid "Channels"
 msgstr "声道"
 
+#, fuzzy
+#| msgid "{count} play"
+#| msgid_plural "{count} plays"
+msgid "Chat ({count})"
+msgstr "{count} 次播放"
+
 msgid "Chat on Matrix"
 msgstr "在 Matrix 上聊天"
+
+msgid "Chat"
+msgstr ""
 
 msgid "Check for updates"
 msgstr "检查更新"
@@ -936,6 +997,11 @@ msgstr "请选择地址"
 
 msgid "Choose at least one local music folder"
 msgstr "请至少选择一个本地音乐文件夹"
+
+#, fuzzy
+#| msgid "Choose Server"
+msgid "Choose avatar"
+msgstr "选择服务器"
 
 msgid "Choose connection"
 msgstr "选择连接"
@@ -1020,6 +1086,11 @@ msgstr "选择"
 
 msgid "Clear stream cache"
 msgstr "清除串流缓存"
+
+#, fuzzy
+#| msgid "Clear title"
+msgid "Clear the time"
+msgstr "清除标题"
 
 msgid "Clear this cache?"
 msgstr "清除此缓存？"
@@ -1265,6 +1336,11 @@ msgstr "无法加载相关曲目"
 msgid "Could not load this page"
 msgstr "无法加载页面"
 
+#, fuzzy
+#| msgid "Could not update favorites"
+msgid "Could not make a new invite"
+msgstr "无法更新收藏"
+
 msgid "Could not open browser"
 msgstr "无法打开浏览器"
 
@@ -1288,6 +1364,11 @@ msgstr "无法保存调试日志"
 
 msgid "Could not share: {error}"
 msgstr "无法分享：{error}"
+
+#, fuzzy
+#| msgid "Could not open folder: {error}"
+msgid "Could not take over the room"
+msgstr "无法打开文件夹：{error}"
 
 msgid "Could not update Rufin to {version}"
 msgstr "无法将 Rufin 更新到 {version}"
@@ -1345,6 +1426,9 @@ msgstr "创建播放列表"
 
 msgid "Create"
 msgstr "创建"
+
+msgid "Creating a room opens it at this link again"
+msgstr ""
 
 msgid ""
 "Credit the artists a tag names after feat. or ft. as artists of their own"
@@ -1430,6 +1514,11 @@ msgstr "调试日志"
 
 msgid "December {year}"
 msgstr "{year} 年 12 月"
+
+#, fuzzy
+#| msgid "Spectrum line"
+msgid "Decline"
+msgstr "频谱线"
 
 msgid "Decrease"
 msgstr "调低"
@@ -1577,6 +1666,9 @@ msgstr "Discord Rich Presence"
 
 msgid "Discord access in Flatpak"
 msgstr "Flatpak 中的 Discord 访问权限"
+
+msgid "Dismiss"
+msgstr ""
 
 msgid "Display"
 msgstr "显示"
@@ -2059,6 +2151,11 @@ msgstr "字体大小 (px)"
 msgid "For this import or export only. Leave empty for an unencrypted archive."
 msgstr "仅用于本次导入或导出。留空则不加密。"
 
+#, fuzzy
+#| msgid "Continue from {device}"
+msgid "For {device}"
+msgstr "从 {device} 继续播放"
+
 msgid "Forget Source"
 msgstr "忘记数据源"
 
@@ -2070,6 +2167,11 @@ msgstr "不支持的格式"
 
 msgid "Format"
 msgstr "格式"
+
+#, fuzzy
+#| msgid "Forward"
+msgid "Forward 2 s"
+msgstr "前进"
 
 msgid "Forward"
 msgstr "前进"
@@ -2205,6 +2307,14 @@ msgstr "访客 / 公开访问"
 msgid "Halo"
 msgstr "光环"
 
+msgid "Headphone model"
+msgstr ""
+
+#, fuzzy
+#| msgid "Laptop/Headphones"
+msgid "Headphones"
+msgstr "笔记本电脑/耳机"
+
 msgid "Heard"
 msgstr "已播"
 
@@ -2236,6 +2346,11 @@ msgstr "高对比度深色模式"
 
 msgid "High Contrast Light"
 msgstr "高对比度浅色模式"
+
+#, fuzzy
+#| msgid "High shelf"
+msgid "High pass"
+msgstr "高频搁架"
 
 msgid "High shelf"
 msgstr "高频搁架"
@@ -2333,6 +2448,9 @@ msgstr "记录本次会话的详细诊断信息"
 msgid "Increase"
 msgstr "调高"
 
+msgid "Initials"
+msgstr ""
+
 msgid "Install available updates when Rufin starts"
 msgstr "Rufin 启动时安装可用更新"
 
@@ -2414,6 +2532,9 @@ msgstr "关闭窗口后在后台运行"
 msgid "Keep music available offline. Folder changes only affect new downloads"
 msgstr "供离线收听。更改文件夹仅对后续下载生效"
 
+msgid "Keep room link persistent"
+msgstr ""
+
 msgid "Keep running in the background"
 msgstr "允许后台运行"
 
@@ -2421,6 +2542,11 @@ msgid "Keeps your devices in sync"
 msgstr "在设备间同步数据"
 
 msgid "Keyboard Shortcuts"
+msgstr "键盘快捷键"
+
+#, fuzzy
+#| msgid "Keyboard Shortcuts"
+msgid "Keyboard shortcuts"
 msgstr "键盘快捷键"
 
 msgid "Koito, Maloja and other ListenBrainz servers."
@@ -2549,6 +2675,11 @@ msgstr "柱形间距 (px)"
 msgid "Linear"
 msgstr "线性"
 
+#, fuzzy
+#| msgid "Linear"
+msgid "Lines"
+msgstr "线性"
+
 msgid "Link copied"
 msgstr "已复制链接"
 
@@ -2646,9 +2777,6 @@ msgstr "本地网络"
 msgid "Local playback saved"
 msgstr "已保存本地播放设置"
 
-msgid "Local storage"
-msgstr "本地存储"
-
 msgid "Local"
 msgstr "本地"
 
@@ -2684,6 +2812,9 @@ msgstr "房间连接中断。正在重新连接…"
 
 msgid "Loudness normalization"
 msgstr "响度标准化"
+
+msgid "Low pass"
+msgstr ""
 
 msgid "Low shelf"
 msgstr "低频搁架"
@@ -2724,6 +2855,17 @@ msgstr "歌词"
 msgid "MP3"
 msgstr "MP3"
 
+msgid "Make host"
+msgstr ""
+
+msgid "Make {name} host and leave"
+msgstr ""
+
+#, fuzzy
+#| msgid "Rename preset"
+msgid "Manage presets"
+msgstr "重命名预设"
+
 msgid "Manage"
 msgstr "管理"
 
@@ -2760,11 +2902,17 @@ msgstr "最大值"
 msgid "May {year}"
 msgstr "{year} 年 5 月"
 
+msgid "Members can control playback"
+msgstr ""
+
 msgid "Menu"
 msgstr "菜单"
 
 msgid "Menus"
 msgstr "菜单"
+
+msgid "Message"
+msgstr ""
 
 msgid "Metadata changed before it was saved. Reload it before trying again."
 msgstr "元数据在保存前改变。请重新加载后再试。"
@@ -3024,6 +3172,11 @@ msgstr "更换文件"
 msgid "New folder"
 msgstr "新建文件夹"
 
+#, fuzzy
+#| msgid "Invite link"
+msgid "New invite link"
+msgstr "邀请链接"
+
 msgid "New playlist"
 msgstr "新建播放列表"
 
@@ -3083,6 +3236,11 @@ msgstr "未关联文件"
 
 msgid "No folders selected"
 msgstr "未选中文件夹"
+
+#, fuzzy
+#| msgid "No artwork found"
+msgid "No headphones found"
+msgstr "未找到封面"
 
 msgid "No limit"
 msgstr "无限制"
@@ -3178,6 +3336,11 @@ msgstr "一起收听时不可用"
 msgid "Not connected"
 msgstr "未连接"
 
+#, fuzzy
+#| msgid "On this network only"
+msgid "Not for rooms on this network only"
+msgstr "仅本地网络"
+
 msgid "Not in your library"
 msgstr "不在你的媒体库中"
 
@@ -3195,6 +3358,9 @@ msgstr "未设置"
 
 msgid "Not valid"
 msgstr "无效"
+
+msgid "Notch"
+msgstr ""
 
 msgid "Nothing here yet"
 msgstr "暂无内容"
@@ -3246,6 +3412,9 @@ msgstr ""
 
 msgid "Off"
 msgstr "禁用"
+
+msgid "Off: they add up to 50 songs and vote to skip"
+msgstr ""
 
 msgid "Offline"
 msgstr "离线"
@@ -3336,6 +3505,9 @@ msgstr "在服务器上打开"
 
 msgid "Open release notes"
 msgstr "打开发行日志"
+
+msgid "Open room when Rufin starts"
+msgstr ""
 
 msgid "Open settings"
 msgstr "打开设置"
@@ -3514,6 +3686,11 @@ msgstr "播放艺人"
 msgid "Play count"
 msgstr "播放次数"
 
+#, fuzzy
+#| msgid "Play/Pause"
+msgid "Play or pause"
+msgstr "播放/暂停"
+
 msgid "Play radio later"
 msgstr "最后播放电台"
 
@@ -3522,6 +3699,9 @@ msgstr "下一首播放电台"
 
 msgid "Play radio"
 msgstr "播放电台"
+
+msgid "Play the song and press Time line as the line marked Next starts"
+msgstr ""
 
 msgid "Play track"
 msgstr "播放曲目"
@@ -4100,8 +4280,10 @@ msgstr "上升速度 (%)"
 msgid "Rock"
 msgstr "摇滚"
 
-msgid "Romaji"
-msgstr "罗马音"
+#, fuzzy
+#| msgid "Customization"
+msgid "Romanization"
+msgstr "自定义"
 
 msgid "Room"
 msgstr "房间"
@@ -4398,6 +4580,9 @@ msgstr "自建 Iroh 中继"
 msgid "Self-hosted scrobbling"
 msgstr "自建播放记录"
 
+msgid "Send"
+msgstr ""
+
 msgid "September {year}"
 msgstr "{year} 年 9 月"
 
@@ -4666,6 +4851,9 @@ msgstr "跳过无法播放的曲目"
 msgid "Skip"
 msgstr "跳过"
 
+msgid "Skipped by vote"
+msgstr ""
+
 msgid "Slate"
 msgstr "蓝灰"
 
@@ -4821,7 +5009,9 @@ msgstr "停止"
 msgid "Storage"
 msgstr "存储"
 
-msgid "Store calculated loudness in supported Local music files"
+#, fuzzy
+#| msgid "Store calculated loudness in supported Local music files"
+msgid "Store calculated loudness in supported music files"
 msgstr "将计算出的响度写入兼容的本地音乐文件"
 
 msgid "Stream address"
@@ -4916,6 +5106,9 @@ msgstr "系统"
 msgid "Tags"
 msgstr "标签"
 
+msgid "Take back your vote · {votes} of {needed}"
+msgstr ""
+
 msgid "Tap where they go"
 msgstr ""
 
@@ -4952,6 +5145,14 @@ msgstr "连接已失效"
 msgid "The files are deleted where they are stored. This cannot be undone."
 msgstr "文件将原地删除，且无法撤销。"
 
+msgid "The host controls playback"
+msgstr ""
+
+#, fuzzy
+#| msgid "This invite is no longer valid"
+msgid "The old invite no longer lets anyone in"
+msgstr "邀请已失效"
+
 msgid "The room ended"
 msgstr "房间已结束"
 
@@ -4960,6 +5161,9 @@ msgstr "房间已满"
 
 msgid "The room is unreachable"
 msgstr "无法连接房间"
+
+msgid "The room stays yours: nobody took it over"
+msgstr ""
 
 msgid "The same Wi-Fi or wired network"
 msgstr "同一 Wi-Fi 或有线网络"
@@ -4981,6 +5185,9 @@ msgstr "主题"
 
 msgid "These emoji match"
 msgstr "表情符号一致"
+
+msgid "They go at the end of the queue."
+msgstr ""
 
 msgid "This browser"
 msgstr "此浏览器"
@@ -5006,6 +5213,11 @@ msgstr "邀请已失效"
 msgid "This is not a room invite"
 msgstr "无法识别房间邀请"
 
+#, fuzzy
+#| msgid "This is not a room invite"
+msgid "This is not one of Rufin's avatars"
+msgstr "无法识别房间邀请"
+
 msgid "This is owned by {source} and synced to it."
 msgstr "此播放列表属于 {source}，并与其同步。"
 
@@ -5017,6 +5229,14 @@ msgstr "条目无分享链接"
 
 msgid "This playlist only accepts {source} tracks"
 msgstr "此播放列表仅接受来自 {source} 的曲目"
+
+msgid "This replaces the room's queue."
+msgstr ""
+
+#, fuzzy
+#| msgid "This room uses no relay"
+msgid "This room is open on this device already"
+msgstr "房间未使用中继"
 
 msgid "This room uses another version of Rufin. Please update Rufin."
 msgstr "此房间的 Rufin 版本不同，请更新 Rufin。"
@@ -5039,8 +5259,24 @@ msgstr "通过 {relay}"
 msgid "Thursday"
 msgstr "周四"
 
+#, fuzzy
+#| msgid "Spectrum line"
+msgid "Time line"
+msgstr "频谱线"
+
+msgid "Time the next line or word"
+msgstr ""
+
+#, fuzzy
+#| msgid "Time"
+msgid "Time word"
+msgstr "时间"
+
 msgid "Time"
 msgstr "时间"
+
+msgid "Timing"
+msgstr ""
 
 msgid "Title (merged)"
 msgstr "标题 (合并)"
@@ -5165,6 +5401,11 @@ msgstr "启用无痕模式"
 
 msgid "Turns off lookups, scrobbling, play reporting and update checks"
 msgstr "禁用在线查询、播放记录、播放状态上报和更新检查"
+
+#, fuzzy
+#| msgid "All time"
+msgid "Type a time"
+msgstr "不限"
 
 msgid "Type to search or create a new playlist"
 msgstr "输入以搜索或创建播放列表"
@@ -5369,10 +5610,18 @@ msgstr "音量"
 msgid "Volume"
 msgstr "音量"
 
+msgid "Vote to skip · {votes} of {needed}"
+msgstr ""
+
 msgid "Waiting for connection"
 msgstr "正在等待连接"
 
 msgid "Waiting for device"
+msgstr "正在等待设备"
+
+#, fuzzy
+#| msgid "Waiting for device"
+msgid "Waiting for the host"
 msgstr "正在等待设备"
 
 msgid "Waiting for the other device to approve"
@@ -5383,6 +5632,11 @@ msgstr "警告"
 
 msgid "Waveform seekbar"
 msgstr "波形进度条"
+
+#, fuzzy
+#| msgid "Waveforms"
+msgid "Waveform"
+msgstr "波形图"
 
 msgid "Waveforms"
 msgstr "波形图"
@@ -5432,6 +5686,9 @@ msgstr "窗口"
 msgid "Without genres and descriptions"
 msgstr "隐藏流派和描述"
 
+msgid "Words"
+msgstr ""
+
 msgid "Write EBU R128 tags to files"
 msgstr "将 EBU R128 标签写入文件"
 
@@ -5462,8 +5719,21 @@ msgstr "是"
 msgid "You have {have} of {songs} songs"
 msgstr "你拥有 {have} / {songs} 首曲目"
 
+msgid "You host the room now"
+msgstr ""
+
 msgid "You need to configure a local address"
 msgstr "需要配置本地地址"
+
+#, fuzzy
+#| msgid "This device was removed from the profile"
+msgid "You were removed from the room"
+msgstr "此设备已从配置文件中移除"
+
+#, fuzzy
+#| msgid "Remove from room"
+msgid "You were removed from this room"
+msgstr "从房间中移除"
 
 msgid "You"
 msgstr "你"
@@ -5496,6 +5766,12 @@ msgstr "你在 Rufin 的 {period}"
 
 msgid "Your {period}"
 msgstr "你的 {period}"
+
+msgid "Zoom in"
+msgstr ""
+
+msgid "Zoom out"
+msgstr ""
 
 msgid "above {rating}"
 msgstr ""
@@ -5639,6 +5915,12 @@ msgid "{count} month ago"
 msgid_plural "{count} months ago"
 msgstr[0] "{count} 月前"
 
+#, fuzzy
+#| msgid "{count} month ago"
+#| msgid_plural "{count} months ago"
+msgid "{count} more waiting"
+msgstr "{count} 月前"
+
 msgid "{count} of {members} can play this"
 msgstr "{members} 人中有 {count} 人可播放"
 
@@ -5670,6 +5952,13 @@ msgid "{count} track"
 msgid_plural "{count} tracks"
 msgstr[0] "{count} 首曲目"
 
+#, fuzzy
+#| msgid "{count} folder"
+#| msgid_plural "{count} folders"
+msgid "{count} video"
+msgid_plural "{count} videos"
+msgstr[0] "{count} 个文件夹"
+
 msgid "{count} week ago"
 msgid_plural "{count} weeks ago"
 msgstr[0] "{count} 周前"
@@ -5696,14 +5985,45 @@ msgstr "{name} 添加了 {count} 首曲目"
 msgid "{name} added {title}"
 msgstr "{name} 添加了 {title}"
 
+#, fuzzy
+#| msgid "{name}'s room"
+msgid "{name} joined"
+msgstr "{name} 的房间"
+
+#, fuzzy
+#| msgid "Rename file"
+msgid "{name} left"
+msgstr "重命名文件"
+
 msgid "{name} played {title}"
 msgstr "{name} 播放了 {title}"
+
+#, fuzzy
+#| msgid "{name} added {count} songs"
+msgid "{name} wants to add {count} songs"
+msgstr "{name} 添加了 {count} 首曲目"
+
+#, fuzzy
+#| msgid "{name} added {count} songs"
+msgid "{name} wants to play {count} songs now"
+msgstr "{name} 添加了 {count} 首曲目"
 
 msgid "{name} will need to sign in again."
 msgstr "{name} 需要重新登录。"
 
+#, fuzzy
+#| msgid "{name}'s room"
+msgid "{name}'s menu"
+msgstr "{name} 的房间"
+
 msgid "{name}'s room"
 msgstr "{name} 的房间"
+
+msgid "{n} lines have no time yet"
+msgstr ""
+
+msgid "{room} can't be reached right now"
+msgstr ""
 
 msgid "{stage} ({completed} of {total}, {cached} cached)"
 msgstr "{stage} ({completed} / {total}，已缓存 {cached} 项)"
@@ -5808,11 +6128,19 @@ msgctxt "Windows installer"
 msgid "Welcome to Rufin Setup"
 msgstr "欢迎使用 Rufin 安装程序"
 
+#~ msgid "Local storage"
+#~ msgstr "本地存储"
+
+#, fuzzy
+#~| msgid "Drag the ruler, or pick a line as it starts"
+#~ msgid "Pick each line as it starts"
+#~ msgstr "拖动标尺，或在某句开始时选中它"
+
+#~ msgid "Romaji"
+#~ msgstr "罗马音"
+
 #~ msgid "Auto"
 #~ msgstr "自动"
-
-#~ msgid "Bands"
-#~ msgstr "频段"
 
 #~ msgid "Bandwidth"
 #~ msgstr "带宽"
@@ -5852,9 +6180,6 @@ msgstr "欢迎使用 Rufin 安装程序"
 
 #~ msgid "Queue a track to begin"
 #~ msgstr "将曲目加入队列以开始播放"
-
-#~ msgid "This room uses no relay"
-#~ msgstr "房间未使用中继"
 
 #~ msgid "Use for my rooms"
 #~ msgstr "应用于我的房间"
