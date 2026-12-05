@@ -562,6 +562,9 @@ msgstr "Tambahkan ke Tersimpan"
 msgid "Add tracks when fewer than this many remain"
 msgstr "Tambah lagu jika sisa antrean kurang dari jumlah ini"
 
+msgid "Add up to 50 songs at once and vote to skip. More asks the host."
+msgstr ""
+
 msgid "Add"
 msgstr "Tambah"
 
@@ -648,6 +651,9 @@ msgstr "Izinkan menghapus lagu secara permanen"
 
 msgid "Allow remote connections"
 msgstr "Izinkan koneksi jarak jauh"
+
+msgid "Allow"
+msgstr ""
 
 #, fuzzy
 #| msgid "While your library loads"
@@ -831,6 +837,9 @@ msgstr "Pembaruan otomatis"
 
 msgid "Automatic"
 msgstr "Otomatis"
+
+msgid "Avatars"
+msgstr ""
 
 #, fuzzy
 msgid "BPM"
@@ -1045,7 +1054,15 @@ msgstr "Perubahan berlaku setelah Rufin dimulai ulang"
 msgid "Channels"
 msgstr "Saluran"
 
+#, fuzzy
+#| msgid "Last 7 days"
+msgid "Chat ({count})"
+msgstr "7 Hari terakhir"
+
 msgid "Chat on Matrix"
+msgstr ""
+
+msgid "Chat"
 msgstr ""
 
 msgid "Check for updates"
@@ -1070,6 +1087,11 @@ msgstr "Pilih alamat"
 
 msgid "Choose at least one local music folder"
 msgstr "Pilih minimal satu folder musik lokal"
+
+#, fuzzy
+#| msgid "Choose Server"
+msgid "Choose avatar"
+msgstr "Pilih server"
 
 msgid "Choose connection"
 msgstr "Pilih koneksi"
@@ -1415,6 +1437,11 @@ msgstr "Gagal memuat lagu terkait"
 msgid "Could not load this page"
 msgstr "Gagal memuat halaman ini"
 
+#, fuzzy
+#| msgid "Could not update favorites"
+msgid "Could not make a new invite"
+msgstr "Tidak dapat memperbarui favorit"
+
 msgid "Could not open browser"
 msgstr "Gagal membuka browser"
 
@@ -1438,6 +1465,11 @@ msgstr "Tidak dapat menyimpan log diagnostik"
 
 msgid "Could not share: {error}"
 msgstr "Gagal membagikan: {error}"
+
+#, fuzzy
+#| msgid "Could not open folder: {error}"
+msgid "Could not take over the room"
+msgstr "Tidak dapat membuka folder: {error}"
 
 msgid "Could not update Rufin to {version}"
 msgstr "Gagal memperbarui Rufin ke {version}"
@@ -1609,6 +1641,9 @@ msgstr "Log debug"
 
 msgid "December {year}"
 msgstr "Desember {year}"
+
+msgid "Decline"
+msgstr ""
 
 msgid "Decrease"
 msgstr "Kurangi"
@@ -2589,6 +2624,9 @@ msgstr "Sertakan diagnostik Rufin yang rinci pada sesi ini"
 msgid "Increase"
 msgstr "Perbesar"
 
+msgid "Initials"
+msgstr ""
+
 msgid "Install available updates when Rufin starts"
 msgstr "instal pembaruan yang tersedia saat Rufin dibuka"
 
@@ -2680,6 +2718,9 @@ msgid "Keep music available offline. Folder changes only affect new downloads"
 msgstr ""
 "Simpan musik agar tersedia saat offline. Perubahan folder hanya berlaku "
 "untuk unduhan baru"
+
+msgid "Keep room link persistent"
+msgstr ""
 
 #, fuzzy
 #| msgid "Keep Rufin running after closing the window"
@@ -3026,6 +3067,12 @@ msgstr "Lirik"
 msgid "MP3"
 msgstr "MP3"
 
+msgid "Make host"
+msgstr ""
+
+msgid "Make {name} host and leave"
+msgstr ""
+
 msgid "Manage"
 msgstr "Kelola"
 
@@ -3064,11 +3111,17 @@ msgstr "Maksimum"
 msgid "May {year}"
 msgstr "Mei {year}"
 
+msgid "Members can control playback"
+msgstr ""
+
 msgid "Menu"
 msgstr "Menu"
 
 msgid "Menus"
 msgstr "Menu"
+
+msgid "Message"
+msgstr ""
 
 msgid "Metadata changed before it was saved. Reload it before trying again."
 msgstr "Metadata berubah sebelum disimpan. Muat ulang sebelum mencoba lagi."
@@ -3351,6 +3404,11 @@ msgstr "File baru"
 msgid "New folder"
 msgstr "Folder baru"
 
+#, fuzzy
+#| msgid "Invite"
+msgid "New invite link"
+msgstr "Undang"
+
 msgid "New playlist"
 msgstr "Playlist baru"
 
@@ -3506,6 +3564,11 @@ msgid "Not connected"
 msgstr "Tidak terhubung"
 
 #, fuzzy
+#| msgid "Search this network"
+msgid "Not for rooms on this network only"
+msgstr "Cari di jaringan ini"
+
+#, fuzzy
 #| msgid "While your library loads"
 msgid "Not in your library"
 msgstr "Memuat pustaka anda"
@@ -3576,6 +3639,9 @@ msgstr ""
 
 msgid "Off"
 msgstr "Mati"
+
+msgid "Off: they add up to 50 songs and vote to skip"
+msgstr ""
 
 #, fuzzy
 msgid "Offline"
@@ -4535,6 +4601,9 @@ msgstr "Host Rufin"
 msgid "Rufin needs local access to {path}"
 msgstr "Rufin butuh akses lokal ke {path}"
 
+msgid "Rufin opens this room again at the same link whenever it starts"
+msgstr ""
+
 msgid "Rule actions"
 msgstr "Tindakan aturan"
 
@@ -4805,6 +4874,9 @@ msgstr "Jalankan Iroh Relay sendiri"
 #, fuzzy
 msgid "Self-hosted scrobbling"
 msgstr "Last.fm scrobbling"
+
+msgid "Send"
+msgstr ""
 
 msgid "September {year}"
 msgstr "September {year}"
@@ -5097,6 +5169,9 @@ msgstr ""
 msgid "Skip"
 msgstr ""
 
+msgid "Skipped by vote"
+msgstr ""
+
 msgid "Slate"
 msgstr ""
 
@@ -5361,6 +5436,9 @@ msgstr ""
 msgid "Tags"
 msgstr ""
 
+msgid "Take back your vote · {votes} of {needed}"
+msgstr ""
+
 msgid "Tap where they go"
 msgstr ""
 
@@ -5397,6 +5475,14 @@ msgstr ""
 msgid "The files are deleted where they are stored. This cannot be undone."
 msgstr ""
 
+msgid "The host controls playback"
+msgstr ""
+
+#, fuzzy
+#| msgid "Item is no longer available"
+msgid "The old invite no longer lets anyone in"
+msgstr "Item ini sudah tidak tersedia"
+
 msgid "The room ended"
 msgstr ""
 
@@ -5407,6 +5493,9 @@ msgstr ""
 #| msgid "Server is unreachable"
 msgid "The room is unreachable"
 msgstr "Server tidak dapat dijangkau"
+
+msgid "The room stays yours: nobody took it over"
+msgstr ""
 
 msgid "The same Wi-Fi or wired network"
 msgstr ""
@@ -5427,6 +5516,9 @@ msgid "Theme"
 msgstr ""
 
 msgid "These emoji match"
+msgstr ""
+
+msgid "They go at the end of the queue."
 msgstr ""
 
 msgid "This browser"
@@ -5459,6 +5551,9 @@ msgstr "Item ini sudah tidak tersedia"
 msgid "This is not a room invite"
 msgstr ""
 
+msgid "This is not one of Rufin's avatars"
+msgstr ""
+
 msgid "This is owned by {source} and synced to it."
 msgstr ""
 
@@ -5469,6 +5564,12 @@ msgid "This item has no link to share"
 msgstr ""
 
 msgid "This playlist only accepts {source} tracks"
+msgstr ""
+
+msgid "This replaces the room's queue."
+msgstr ""
+
+msgid "This room is open on this device already"
 msgstr ""
 
 msgid "This room uses another version of Rufin. Please update Rufin."
@@ -5831,10 +5932,16 @@ msgstr ""
 msgid "Volume"
 msgstr ""
 
+msgid "Vote to skip · {votes} of {needed}"
+msgstr ""
+
 msgid "Waiting for connection"
 msgstr ""
 
 msgid "Waiting for device"
+msgstr ""
+
+msgid "Waiting for the host"
 msgstr ""
 
 msgid "Waiting for the other device to approve"
@@ -5926,10 +6033,23 @@ msgstr ""
 msgid "You have {have} of {songs} songs"
 msgstr ""
 
+msgid "You host the room now"
+msgstr ""
+
 #, fuzzy
 #| msgid "Add a source to configure downloads."
 msgid "You need to configure a local address"
 msgstr "Tambahkan sumber untuk mengatur unduhan."
+
+#, fuzzy
+#| msgid "Removed from"
+msgid "You were removed from the room"
+msgstr "Dihapus dari"
+
+#, fuzzy
+#| msgid "Removed from"
+msgid "You were removed from this room"
+msgstr "Dihapus dari"
 
 msgid "You"
 msgstr ""
@@ -6127,6 +6247,12 @@ msgid_plural "{count} months ago"
 msgstr[0] ""
 msgstr[1] ""
 
+#, fuzzy
+#| msgid "Delete {count} playlist?"
+#| msgid_plural "Delete {count} playlists?"
+msgid "{count} more waiting"
+msgstr "Hapus {count} playlist?"
+
 msgid "{count} of {members} can play this"
 msgstr ""
 
@@ -6187,15 +6313,35 @@ msgstr ""
 msgid "{name} added {title}"
 msgstr ""
 
+msgid "{name} joined"
+msgstr ""
+
+#, fuzzy
+#| msgid "Rename file"
+msgid "{name} left"
+msgstr "Ganti nama file"
+
 #, fuzzy
 #| msgid "Select {title}"
 msgid "{name} played {title}"
 msgstr "Pilih {title}"
 
+msgid "{name} wants to add {count} songs"
+msgstr ""
+
+msgid "{name} wants to play {count} songs now"
+msgstr ""
+
 msgid "{name} will need to sign in again."
 msgstr ""
 
+msgid "{name}'s menu"
+msgstr ""
+
 msgid "{name}'s room"
+msgstr ""
+
+msgid "{room} can't be reached right now"
 msgstr ""
 
 msgid "{stage} ({completed} of {total}, {cached} cached)"

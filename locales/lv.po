@@ -550,6 +550,9 @@ msgstr "Pievienot izlasei"
 msgid "Add tracks when fewer than this many remain"
 msgstr "Pievienot dziesmas, kad paliek mazāk par šo skaitu"
 
+msgid "Add up to 50 songs at once and vote to skip. More asks the host."
+msgstr ""
+
 msgid "Add"
 msgstr "Pievienot"
 
@@ -646,6 +649,11 @@ msgstr ""
 
 msgid "Allow remote connections"
 msgstr "Atļaut attālinātās savienojumus"
+
+#, fuzzy
+#| msgid "Yellow"
+msgid "Allow"
+msgstr "Dzeltens"
 
 #, fuzzy
 #| msgid "Add music library"
@@ -846,6 +854,9 @@ msgstr "Automātiskie atjauninājumi"
 
 msgid "Automatic"
 msgstr "Automātisks"
+
+msgid "Avatars"
+msgstr ""
 
 msgid "BPM"
 msgstr "BPM"
@@ -1082,7 +1093,16 @@ msgstr "Izmaiņas stāsies spēkā pēc Rufin restartēšanas"
 msgid "Channels"
 msgstr "Mainīt"
 
+#, fuzzy
+#| msgid "{count} day ago"
+#| msgid_plural "{count} days ago"
+msgid "Chat ({count})"
+msgstr "pirms {count} dienām"
+
 msgid "Chat on Matrix"
+msgstr ""
+
+msgid "Chat"
 msgstr ""
 
 msgid "Check for updates"
@@ -1107,6 +1127,11 @@ msgstr "Izvēlēties adresi"
 
 msgid "Choose at least one local music folder"
 msgstr "Izvēlieties vismaz vienu lokālo mūzikas mapi"
+
+#, fuzzy
+#| msgid "Choose Server"
+msgid "Choose avatar"
+msgstr "Izvēlēties serveri"
 
 #, fuzzy
 #| msgid "Connection"
@@ -1527,6 +1552,11 @@ msgid "Could not load this page"
 msgstr "Šo lapu nevarēja ielādēt"
 
 #, fuzzy
+#| msgid "Could not update favorites"
+msgid "Could not make a new invite"
+msgstr "Nevarēja atjaunināt izlasi"
+
+#, fuzzy
 #| msgid "Could not open folder: {error}"
 msgid "Could not open browser"
 msgstr "Nevar atvērt mapi: {error}"
@@ -1558,6 +1588,11 @@ msgstr "Nevarēja saglabāt diagnostikas žurnālu"
 #, fuzzy
 #| msgid "Could not open folder: {error}"
 msgid "Could not share: {error}"
+msgstr "Nevar atvērt mapi: {error}"
+
+#, fuzzy
+#| msgid "Could not open folder: {error}"
+msgid "Could not take over the room"
 msgstr "Nevar atvērt mapi: {error}"
 
 msgid "Could not update Rufin to {version}"
@@ -1737,6 +1772,11 @@ msgstr "Atkļūdošanas žurnāls"
 
 msgid "December {year}"
 msgstr ""
+
+#, fuzzy
+#| msgid "Spectrum line"
+msgid "Decline"
+msgstr "Spektra līnija"
 
 msgid "Decrease"
 msgstr "Samazināt"
@@ -2809,6 +2849,9 @@ msgstr "Iekļaut detalizētu Rufin diagnostikas informāciju šajā sesijā"
 msgid "Increase"
 msgstr "Palielināt"
 
+msgid "Initials"
+msgstr ""
+
 msgid "Install available updates when Rufin starts"
 msgstr "Instalēt pieejamos atjauninājumus, kad tiek palaists Rufin"
 
@@ -2905,6 +2948,9 @@ msgid "Keep music available offline. Folder changes only affect new downloads"
 msgstr ""
 "Saglabāt mūziku, lai tā būtu pieejama bezsaistē. Mapes izmaiņas ietekmēs "
 "tikai jaunus lejupielādes failus"
+
+msgid "Keep room link persistent"
+msgstr ""
 
 #, fuzzy
 #| msgid "Keep Rufin running after closing the window"
@@ -3276,6 +3322,12 @@ msgstr "Teksti"
 msgid "MP3"
 msgstr ""
 
+msgid "Make host"
+msgstr ""
+
+msgid "Make {name} host and leave"
+msgstr ""
+
 msgid "Manage"
 msgstr "Pārvaldīt"
 
@@ -3324,6 +3376,9 @@ msgstr "Maksimālais gads"
 msgid "May {year}"
 msgstr "Maksimālais gads"
 
+msgid "Members can control playback"
+msgstr ""
+
 msgid "Menu"
 msgstr "Izvēlne"
 
@@ -3331,6 +3386,9 @@ msgstr "Izvēlne"
 #| msgid "Menu"
 msgid "Menus"
 msgstr "Izvēlne"
+
+msgid "Message"
+msgstr ""
 
 msgid "Metadata changed before it was saved. Reload it before trying again."
 msgstr ""
@@ -3637,6 +3695,11 @@ msgid "New folder"
 msgstr "mapes"
 
 #, fuzzy
+#| msgid "External site links"
+msgid "New invite link"
+msgstr "Ārējās saites"
+
+#, fuzzy
 #| msgid "New Playlist"
 msgid "New playlist"
 msgstr "Jauns atskaņošanas saraksts"
@@ -3815,6 +3878,11 @@ msgid "Not connected"
 msgstr "Nav savienots"
 
 #, fuzzy
+#| msgid "Show artwork"
+msgid "Not for rooms on this network only"
+msgstr "Rādīt albuma vāciņu"
+
+#, fuzzy
 #| msgid "Add music library"
 msgid "Not in your library"
 msgstr "Pievienot mūzikas bibliotēku"
@@ -3890,6 +3958,9 @@ msgstr ""
 
 msgid "Off"
 msgstr "Izslēgts"
+
+msgid "Off: they add up to 50 songs and vote to skip"
+msgstr ""
 
 msgid "Offline"
 msgstr ""
@@ -4926,6 +4997,9 @@ msgstr "Rufin serveris"
 msgid "Rufin needs local access to {path}"
 msgstr ""
 
+msgid "Rufin opens this room again at the same link whenever it starts"
+msgstr ""
+
 msgid "Rule actions"
 msgstr "Noteikumu darbības"
 
@@ -5229,6 +5303,9 @@ msgstr ""
 #| msgid "Last.fm scrobbling"
 msgid "Self-hosted scrobbling"
 msgstr "Last.fm skroblēšana"
+
+msgid "Send"
+msgstr ""
 
 msgid "September {year}"
 msgstr ""
@@ -5555,6 +5632,9 @@ msgstr "Tikai neatskaņotās dziesmas"
 msgid "Skip"
 msgstr ""
 
+msgid "Skipped by vote"
+msgstr ""
+
 msgid "Slate"
 msgstr "Pelēks"
 
@@ -5870,6 +5950,9 @@ msgstr "Sistēma"
 msgid "Tags"
 msgstr ""
 
+msgid "Take back your vote · {votes} of {needed}"
+msgstr ""
+
 msgid "Tap where they go"
 msgstr ""
 
@@ -5908,6 +5991,14 @@ msgstr ""
 msgid "The files are deleted where they are stored. This cannot be undone."
 msgstr ""
 
+msgid "The host controls playback"
+msgstr ""
+
+#, fuzzy
+#| msgid "Metadata editing is no longer available"
+msgid "The old invite no longer lets anyone in"
+msgstr "Metadatu rediģēšana vairs nav pieejama"
+
 msgid "The room ended"
 msgstr ""
 
@@ -5918,6 +6009,9 @@ msgstr ""
 #| msgid "Server is unreachable"
 msgid "The room is unreachable"
 msgstr "Serveris nav pieejams"
+
+msgid "The room stays yours: nobody took it over"
+msgstr ""
 
 msgid "The same Wi-Fi or wired network"
 msgstr ""
@@ -5940,6 +6034,9 @@ msgid "Theme"
 msgstr "Tēma"
 
 msgid "These emoji match"
+msgstr ""
+
+msgid "They go at the end of the queue."
 msgstr ""
 
 msgid "This browser"
@@ -5977,6 +6074,11 @@ msgid "This is not a room invite"
 msgstr "Šis nav pieejams"
 
 #, fuzzy
+#| msgid "This isn't available"
+msgid "This is not one of Rufin's avatars"
+msgstr "Šis nav pieejams"
+
+#, fuzzy
 #| msgid ""
 #| "This is owned by {source}. Regular playlists are synced to your remote."
 msgid "This is owned by {source} and synced to it."
@@ -5992,6 +6094,12 @@ msgstr ""
 
 msgid "This playlist only accepts {source} tracks"
 msgstr "Šajā atskaņošanas sarakstā var ievietot tikai {source} dziesmas"
+
+msgid "This replaces the room's queue."
+msgstr ""
+
+msgid "This room is open on this device already"
+msgstr ""
 
 msgid "This room uses another version of Rufin. Please update Rufin."
 msgstr ""
@@ -6410,12 +6518,20 @@ msgstr "Skaļums"
 msgid "Volume"
 msgstr "Skaļums"
 
+msgid "Vote to skip · {votes} of {needed}"
+msgstr ""
+
 msgid "Waiting for connection"
 msgstr "Gaida savienojumu"
 
 #, fuzzy
 #| msgid "Searching for devices..."
 msgid "Waiting for device"
+msgstr "Tiek meklētas ierīces..."
+
+#, fuzzy
+#| msgid "Searching for devices..."
+msgid "Waiting for the host"
 msgstr "Tiek meklētas ierīces..."
 
 msgid "Waiting for the other device to approve"
@@ -6522,10 +6638,23 @@ msgstr "Jā"
 msgid "You have {have} of {songs} songs"
 msgstr ""
 
+msgid "You host the room now"
+msgstr ""
+
 #, fuzzy
 #| msgid "Configure local folder access"
 msgid "You need to configure a local address"
 msgstr "Konfigurēt piekļuvi lokālajām mapēm"
+
+#, fuzzy
+#| msgid "This removes the folder from the Local source"
+msgid "You were removed from the room"
+msgstr "Tas noņem mapi no lokālā avota"
+
+#, fuzzy
+#| msgid "Removed from"
+msgid "You were removed from this room"
+msgstr "Noņemts no"
 
 msgid "You"
 msgstr ""
@@ -6747,6 +6876,12 @@ msgstr[0] "pirms {count} menēšiem"
 msgstr[1] "pirms {count} menēša"
 msgstr[2] "pirms {count} menēšiem"
 
+#, fuzzy
+#| msgid "{count} month ago"
+#| msgid_plural "{count} months ago"
+msgid "{count} more waiting"
+msgstr "pirms {count} menēšiem"
+
 msgid "{count} of {members} can play this"
 msgstr ""
 
@@ -6824,15 +6959,35 @@ msgstr ""
 msgid "{name} added {title}"
 msgstr ""
 
+msgid "{name} joined"
+msgstr ""
+
+#, fuzzy
+#| msgid "Rename file"
+msgid "{name} left"
+msgstr "Pārdēvēt failu"
+
 #, fuzzy
 #| msgid "Select {title}"
 msgid "{name} played {title}"
 msgstr "Atlasiet {title}"
 
+msgid "{name} wants to add {count} songs"
+msgstr ""
+
+msgid "{name} wants to play {count} songs now"
+msgstr ""
+
 msgid "{name} will need to sign in again."
 msgstr ""
 
+msgid "{name}'s menu"
+msgstr ""
+
 msgid "{name}'s room"
+msgstr ""
+
+msgid "{room} can't be reached right now"
 msgstr ""
 
 #, fuzzy

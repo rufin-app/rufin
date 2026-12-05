@@ -506,6 +506,9 @@ msgstr "加入最愛"
 msgid "Add tracks when fewer than this many remain"
 msgstr "當剩餘的曲目數量少於此時新增曲目"
 
+msgid "Add up to 50 songs at once and vote to skip. More asks the host."
+msgstr ""
+
 msgid "Add"
 msgstr "新增"
 
@@ -604,6 +607,11 @@ msgstr ""
 
 msgid "Allow remote connections"
 msgstr ""
+
+#, fuzzy
+#| msgid "Yellow"
+msgid "Allow"
+msgstr "黃色"
 
 #, fuzzy
 #| msgid "Add to Playlist"
@@ -808,6 +816,9 @@ msgstr "自動更新"
 
 msgid "Automatic"
 msgstr "自動"
+
+msgid "Avatars"
+msgstr ""
 
 msgid "BPM"
 msgstr "BPM"
@@ -1052,7 +1063,16 @@ msgstr ""
 msgid "Channels"
 msgstr "變更"
 
+#, fuzzy
+#| msgid "{count} day ago"
+#| msgid_plural "{count} days ago"
+msgid "Chat ({count})"
+msgstr "{count} 天之前"
+
 msgid "Chat on Matrix"
+msgstr ""
+
+msgid "Chat"
 msgstr ""
 
 msgid "Check for updates"
@@ -1083,6 +1103,11 @@ msgstr "定位資料夾"
 
 msgid "Choose at least one local music folder"
 msgstr "選擇至少一個本地音樂資料夾"
+
+#, fuzzy
+#| msgid "Locate Folder"
+msgid "Choose avatar"
+msgstr "定位資料夾"
 
 #, fuzzy
 #| msgid "Connection"
@@ -1512,6 +1537,11 @@ msgstr "無法載入此資料夾"
 
 #, fuzzy
 #| msgid "Could not update favorites"
+msgid "Could not make a new invite"
+msgstr "無法更新最愛"
+
+#, fuzzy
+#| msgid "Could not update favorites"
 msgid "Could not open browser"
 msgstr "無法更新最愛"
 
@@ -1546,6 +1576,11 @@ msgstr "無法儲存診斷記錄"
 #, fuzzy
 #| msgid "Could not update favorites"
 msgid "Could not share: {error}"
+msgstr "無法更新最愛"
+
+#, fuzzy
+#| msgid "Could not update favorites"
+msgid "Could not take over the room"
 msgstr "無法更新最愛"
 
 #, fuzzy
@@ -1722,6 +1757,9 @@ msgid "Debug logging"
 msgstr "除錯記錄"
 
 msgid "December {year}"
+msgstr ""
+
+msgid "Decline"
 msgstr ""
 
 msgid "Decrease"
@@ -2804,6 +2842,9 @@ msgstr ""
 msgid "Increase"
 msgstr "增加"
 
+msgid "Initials"
+msgstr ""
+
 msgid "Install available updates when Rufin starts"
 msgstr "在 Rufin 啟動時安裝可用的更新"
 
@@ -2894,6 +2935,9 @@ msgstr "讓 Rufin 在視窗關閉後仍然保持運行"
 
 msgid "Keep music available offline. Folder changes only affect new downloads"
 msgstr "使音樂在離線時仍然可用。資料夾的變更只會影響新的下載"
+
+msgid "Keep room link persistent"
+msgstr ""
 
 #, fuzzy
 #| msgid "Keep Rufin running after closing the window"
@@ -3253,6 +3297,12 @@ msgstr "歌詞"
 msgid "MP3"
 msgstr ""
 
+msgid "Make host"
+msgstr ""
+
+msgid "Make {name} host and leave"
+msgstr ""
+
 msgid "Manage"
 msgstr "管理"
 
@@ -3301,6 +3351,9 @@ msgstr "最大年份"
 msgid "May {year}"
 msgstr "最大年份"
 
+msgid "Members can control playback"
+msgstr ""
+
 msgid "Menu"
 msgstr "選單"
 
@@ -3308,6 +3361,9 @@ msgstr "選單"
 #| msgid "Menu"
 msgid "Menus"
 msgstr "選單"
+
+msgid "Message"
+msgstr ""
 
 msgid "Metadata changed before it was saved. Reload it before trying again."
 msgstr ""
@@ -3612,6 +3668,11 @@ msgid "New folder"
 msgstr "新增資料夾"
 
 #, fuzzy
+#| msgid "External site links"
+msgid "New invite link"
+msgstr "外部網站連結"
+
+#, fuzzy
 #| msgid "New Playlist"
 msgid "New playlist"
 msgstr "新增播放清單"
@@ -3807,6 +3868,11 @@ msgid "Not connected"
 msgstr "未連接"
 
 #, fuzzy
+#| msgid "Search Lyrics"
+msgid "Not for rooms on this network only"
+msgstr "搜尋歌詞"
+
+#, fuzzy
 #| msgid "Add to Playlist"
 msgid "Not in your library"
 msgstr "加入播放清單"
@@ -3886,6 +3952,9 @@ msgstr ""
 
 msgid "Off"
 msgstr "關閉"
+
+msgid "Off: they add up to 50 songs and vote to skip"
+msgstr ""
 
 msgid "Offline"
 msgstr ""
@@ -4946,6 +5015,9 @@ msgstr ""
 msgid "Rufin needs local access to {path}"
 msgstr ""
 
+msgid "Rufin opens this room again at the same link whenever it starts"
+msgstr ""
+
 msgid "Rule actions"
 msgstr ""
 
@@ -5266,6 +5338,9 @@ msgid "Self-host an Iroh Relay"
 msgstr ""
 
 msgid "Self-hosted scrobbling"
+msgstr ""
+
+msgid "Send"
 msgstr ""
 
 msgid "September {year}"
@@ -5589,6 +5664,9 @@ msgstr "僅未播放過的曲目"
 msgid "Skip"
 msgstr ""
 
+msgid "Skipped by vote"
+msgstr ""
+
 msgid "Slate"
 msgstr ""
 
@@ -5902,6 +5980,9 @@ msgstr "系統"
 msgid "Tags"
 msgstr ""
 
+msgid "Take back your vote · {votes} of {needed}"
+msgstr ""
+
 msgid "Tap where they go"
 msgstr ""
 
@@ -5940,6 +6021,14 @@ msgstr ""
 msgid "The files are deleted where they are stored. This cannot be undone."
 msgstr ""
 
+msgid "The host controls playback"
+msgstr ""
+
+#, fuzzy
+#| msgid "Metadata editing is no longer available"
+msgid "The old invite no longer lets anyone in"
+msgstr "元資料已經不再能編輯"
+
 msgid "The room ended"
 msgstr ""
 
@@ -5947,6 +6036,9 @@ msgid "The room is full"
 msgstr ""
 
 msgid "The room is unreachable"
+msgstr ""
+
+msgid "The room stays yours: nobody took it over"
 msgstr ""
 
 msgid "The same Wi-Fi or wired network"
@@ -5970,6 +6062,9 @@ msgid "Theme"
 msgstr "主題"
 
 msgid "These emoji match"
+msgstr ""
+
+msgid "They go at the end of the queue."
 msgstr ""
 
 msgid "This browser"
@@ -6002,6 +6097,9 @@ msgstr "元資料已經不再能編輯"
 msgid "This is not a room invite"
 msgstr ""
 
+msgid "This is not one of Rufin's avatars"
+msgstr ""
+
 msgid "This is owned by {source} and synced to it."
 msgstr ""
 
@@ -6012,6 +6110,12 @@ msgid "This item has no link to share"
 msgstr ""
 
 msgid "This playlist only accepts {source} tracks"
+msgstr ""
+
+msgid "This replaces the room's queue."
+msgstr ""
+
+msgid "This room is open on this device already"
 msgstr ""
 
 msgid "This room uses another version of Rufin. Please update Rufin."
@@ -6423,12 +6527,20 @@ msgstr ""
 msgid "Volume"
 msgstr ""
 
+msgid "Vote to skip · {votes} of {needed}"
+msgstr ""
+
 msgid "Waiting for connection"
 msgstr "正在等候連線"
 
 #, fuzzy
 #| msgid "Searching for devices..."
 msgid "Waiting for device"
+msgstr "正在尋找裝置..."
+
+#, fuzzy
+#| msgid "Searching for devices..."
+msgid "Waiting for the host"
 msgstr "正在尋找裝置..."
 
 msgid "Waiting for the other device to approve"
@@ -6526,10 +6638,23 @@ msgstr "是"
 msgid "You have {have} of {songs} songs"
 msgstr ""
 
+msgid "You host the room now"
+msgstr ""
+
 #, fuzzy
 #| msgid "No sources configured"
 msgid "You need to configure a local address"
 msgstr "未設置來源"
+
+#, fuzzy
+#| msgid "Remove from Pins"
+msgid "You were removed from the room"
+msgstr "從釘選中移除"
+
+#, fuzzy
+#| msgid "Remove from Pins"
+msgid "You were removed from this room"
+msgstr "從釘選中移除"
 
 msgid "You"
 msgstr ""
@@ -6721,6 +6846,12 @@ msgid "{count} month ago"
 msgid_plural "{count} months ago"
 msgstr[0] "{count} 個月之前"
 
+#, fuzzy
+#| msgid "{count} month ago"
+#| msgid_plural "{count} months ago"
+msgid "{count} more waiting"
+msgstr "{count} 個月之前"
+
 msgid "{count} of {members} can play this"
 msgstr ""
 
@@ -6780,15 +6911,35 @@ msgstr ""
 msgid "{name} added {title}"
 msgstr ""
 
+msgid "{name} joined"
+msgstr ""
+
+#, fuzzy
+#| msgid "Rename"
+msgid "{name} left"
+msgstr "重新命名"
+
 #, fuzzy
 #| msgid "Select All"
 msgid "{name} played {title}"
 msgstr "全選"
 
+msgid "{name} wants to add {count} songs"
+msgstr ""
+
+msgid "{name} wants to play {count} songs now"
+msgstr ""
+
 msgid "{name} will need to sign in again."
 msgstr ""
 
+msgid "{name}'s menu"
+msgstr ""
+
 msgid "{name}'s room"
+msgstr ""
+
+msgid "{room} can't be reached right now"
 msgstr ""
 
 msgid "{stage} ({completed} of {total}, {cached} cached)"

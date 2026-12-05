@@ -519,6 +519,9 @@ msgstr "Přidat do oblíbených"
 msgid "Add tracks when fewer than this many remain"
 msgstr "Přidat skladby, pokud jich zbývá méně než tento počet"
 
+msgid "Add up to 50 songs at once and vote to skip. More asks the host."
+msgstr ""
+
 msgid "Add"
 msgstr "Přidat"
 
@@ -617,6 +620,11 @@ msgstr ""
 
 msgid "Allow remote connections"
 msgstr ""
+
+#, fuzzy
+#| msgid "Yellow"
+msgid "Allow"
+msgstr "Žlutá"
 
 #, fuzzy
 #| msgid "Add to Playlist"
@@ -825,6 +833,9 @@ msgstr "Automatické aktualizace"
 #| msgid "Automatic updates"
 msgid "Automatic"
 msgstr "Automatické aktualizace"
+
+msgid "Avatars"
+msgstr ""
 
 msgid "BPM"
 msgstr "BPM"
@@ -1077,7 +1088,16 @@ msgstr ""
 msgid "Channels"
 msgstr "Změnit"
 
+#, fuzzy
+#| msgid "{count} day ago"
+#| msgid_plural "{count} days ago"
+msgid "Chat ({count})"
+msgstr "{count} dnem"
+
 msgid "Chat on Matrix"
+msgstr ""
+
+msgid "Chat"
 msgstr ""
 
 msgid "Check for updates"
@@ -1108,6 +1128,11 @@ msgstr "Vyhledat složku"
 
 msgid "Choose at least one local music folder"
 msgstr "Zvolte alespoň jednu lokální hudební složku"
+
+#, fuzzy
+#| msgid "Locate Folder"
+msgid "Choose avatar"
+msgstr "Vyhledat složku"
 
 #, fuzzy
 #| msgid "Connection"
@@ -1549,6 +1574,11 @@ msgstr "Nelze načíst tuto složku"
 
 #, fuzzy
 #| msgid "Could not update favorites"
+msgid "Could not make a new invite"
+msgstr "Nelze aktualizovat oblíbené"
+
+#, fuzzy
+#| msgid "Could not update favorites"
 msgid "Could not open browser"
 msgstr "Nelze aktualizovat oblíbené"
 
@@ -1583,6 +1613,11 @@ msgstr "Nelze uložit diagnostický protokol"
 #, fuzzy
 #| msgid "Could not update favorites"
 msgid "Could not share: {error}"
+msgstr "Nelze aktualizovat oblíbené"
+
+#, fuzzy
+#| msgid "Could not update favorites"
+msgid "Could not take over the room"
 msgstr "Nelze aktualizovat oblíbené"
 
 #, fuzzy
@@ -1761,6 +1796,9 @@ msgid "Debug logging"
 msgstr "Protokol ladění"
 
 msgid "December {year}"
+msgstr ""
+
+msgid "Decline"
 msgstr ""
 
 msgid "Decrease"
@@ -2865,6 +2903,9 @@ msgstr "Do této relace zahrňte podrobnou diagnostiku aplikace Rufin"
 msgid "Increase"
 msgstr "Zvýšit"
 
+msgid "Initials"
+msgstr ""
+
 msgid "Install available updates when Rufin starts"
 msgstr "Při spuštění aplikace Rufin nainstalovat dostupné aktualizace"
 
@@ -2961,6 +3002,9 @@ msgid "Keep music available offline. Folder changes only affect new downloads"
 msgstr ""
 "Uchovávejte hudbu k dispozici i v režimu offline. Změny ve složkách se "
 "týkají pouze nově stažených souborů"
+
+msgid "Keep room link persistent"
+msgstr ""
 
 #, fuzzy
 #| msgid "Keep Rufin running after closing the window"
@@ -3334,6 +3378,12 @@ msgstr "Text skladby"
 msgid "MP3"
 msgstr ""
 
+msgid "Make host"
+msgstr ""
+
+msgid "Make {name} host and leave"
+msgstr ""
+
 msgid "Manage"
 msgstr "Spravovat"
 
@@ -3382,6 +3432,9 @@ msgstr "Maximální rok"
 msgid "May {year}"
 msgstr "Maximální rok"
 
+msgid "Members can control playback"
+msgstr ""
+
 msgid "Menu"
 msgstr "Menu"
 
@@ -3389,6 +3442,9 @@ msgstr "Menu"
 #| msgid "Menu"
 msgid "Menus"
 msgstr "Menu"
+
+msgid "Message"
+msgstr ""
 
 msgid "Metadata changed before it was saved. Reload it before trying again."
 msgstr ""
@@ -3697,6 +3753,11 @@ msgid "New folder"
 msgstr "Přidat složku"
 
 #, fuzzy
+#| msgid "External site links"
+msgid "New invite link"
+msgstr "Odkazy na externí stránky"
+
+#, fuzzy
 #| msgid "New Playlist"
 msgid "New playlist"
 msgstr "Nový playlist"
@@ -3895,6 +3956,11 @@ msgid "Not connected"
 msgstr "Není připojeno"
 
 #, fuzzy
+#| msgid "Search Lyrics"
+msgid "Not for rooms on this network only"
+msgstr "Hledat Texty"
+
+#, fuzzy
 #| msgid "Add to Playlist"
 msgid "Not in your library"
 msgstr "Přidat do playlistu"
@@ -3974,6 +4040,9 @@ msgstr ""
 
 msgid "Off"
 msgstr "Vypnuto"
+
+msgid "Off: they add up to 50 songs and vote to skip"
+msgstr ""
 
 msgid "Offline"
 msgstr ""
@@ -5056,6 +5125,9 @@ msgstr ""
 msgid "Rufin needs local access to {path}"
 msgstr ""
 
+msgid "Rufin opens this room again at the same link whenever it starts"
+msgstr ""
+
 msgid "Rule actions"
 msgstr "Akce založené na pravidlech"
 
@@ -5394,6 +5466,9 @@ msgstr ""
 msgid "Self-hosted scrobbling"
 msgstr "Scrobblování na Last.fm"
 
+msgid "Send"
+msgstr ""
+
 msgid "September {year}"
 msgstr ""
 
@@ -5725,6 +5800,9 @@ msgstr "Pouze nepřehrané skladby"
 msgid "Skip"
 msgstr ""
 
+msgid "Skipped by vote"
+msgstr ""
+
 msgid "Slate"
 msgstr "Šedá"
 
@@ -6040,6 +6118,9 @@ msgstr "Systém"
 msgid "Tags"
 msgstr ""
 
+msgid "Take back your vote · {votes} of {needed}"
+msgstr ""
+
 msgid "Tap where they go"
 msgstr ""
 
@@ -6078,6 +6159,14 @@ msgstr ""
 msgid "The files are deleted where they are stored. This cannot be undone."
 msgstr ""
 
+msgid "The host controls playback"
+msgstr ""
+
+#, fuzzy
+#| msgid "Metadata editing is no longer available"
+msgid "The old invite no longer lets anyone in"
+msgstr "Úprava metadat již není k dispozici"
+
 msgid "The room ended"
 msgstr ""
 
@@ -6088,6 +6177,9 @@ msgstr ""
 #| msgid "Server is unreachable"
 msgid "The room is unreachable"
 msgstr "Server je nedostupný"
+
+msgid "The room stays yours: nobody took it over"
+msgstr ""
 
 msgid "The same Wi-Fi or wired network"
 msgstr ""
@@ -6110,6 +6202,9 @@ msgid "Theme"
 msgstr "Téma"
 
 msgid "These emoji match"
+msgstr ""
+
+msgid "They go at the end of the queue."
 msgstr ""
 
 msgid "This browser"
@@ -6144,6 +6239,11 @@ msgstr "Úprava metadat již není k dispozici"
 msgid "This is not a room invite"
 msgstr "Toto není dostupné"
 
+#, fuzzy
+#| msgid "This isn't available"
+msgid "This is not one of Rufin's avatars"
+msgstr "Toto není dostupné"
+
 msgid "This is owned by {source} and synced to it."
 msgstr ""
 
@@ -6154,6 +6254,12 @@ msgid "This item has no link to share"
 msgstr ""
 
 msgid "This playlist only accepts {source} tracks"
+msgstr ""
+
+msgid "This replaces the room's queue."
+msgstr ""
+
+msgid "This room is open on this device already"
 msgstr ""
 
 msgid "This room uses another version of Rufin. Please update Rufin."
@@ -6587,12 +6693,20 @@ msgstr "Zvýšit hlasitost"
 msgid "Volume"
 msgstr "Zvýšit hlasitost"
 
+msgid "Vote to skip · {votes} of {needed}"
+msgstr ""
+
 msgid "Waiting for connection"
 msgstr "Čekání na připojení"
 
 #, fuzzy
 #| msgid "Searching for devices..."
 msgid "Waiting for device"
+msgstr "Hledání zařízení..."
+
+#, fuzzy
+#| msgid "Searching for devices..."
+msgid "Waiting for the host"
 msgstr "Hledání zařízení..."
 
 msgid "Waiting for the other device to approve"
@@ -6692,10 +6806,23 @@ msgstr "Ano"
 msgid "You have {have} of {songs} songs"
 msgstr ""
 
+msgid "You host the room now"
+msgstr ""
+
 #, fuzzy
 #| msgid "No sources configured"
 msgid "You need to configure a local address"
 msgstr "Nejsou nakonfigurovány žádné zdroje"
+
+#, fuzzy
+#| msgid "Remove from Pins"
+msgid "You were removed from the room"
+msgstr "Odepnout"
+
+#, fuzzy
+#| msgid "Remove from Pins"
+msgid "You were removed from this room"
+msgstr "Odepnout"
 
 msgid "You"
 msgstr ""
@@ -6907,6 +7034,12 @@ msgstr[0] "před {count} měsícem"
 msgstr[1] "před {count} měsíci"
 msgstr[2] "před {count} měsíci"
 
+#, fuzzy
+#| msgid "{count} month ago"
+#| msgid_plural "{count} months ago"
+msgid "{count} more waiting"
+msgstr "před {count} měsícem"
+
 msgid "{count} of {members} can play this"
 msgstr ""
 
@@ -6984,15 +7117,35 @@ msgstr ""
 msgid "{name} added {title}"
 msgstr ""
 
+msgid "{name} joined"
+msgstr ""
+
+#, fuzzy
+#| msgid "Rename"
+msgid "{name} left"
+msgstr "Přejmenovat"
+
 #, fuzzy
 #| msgid "Select All"
 msgid "{name} played {title}"
 msgstr "Vybrat vše"
 
+msgid "{name} wants to add {count} songs"
+msgstr ""
+
+msgid "{name} wants to play {count} songs now"
+msgstr ""
+
 msgid "{name} will need to sign in again."
 msgstr ""
 
+msgid "{name}'s menu"
+msgstr ""
+
 msgid "{name}'s room"
+msgstr ""
+
+msgid "{room} can't be reached right now"
 msgstr ""
 
 msgid "{stage} ({completed} of {total}, {cached} cached)"

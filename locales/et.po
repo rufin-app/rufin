@@ -534,6 +534,9 @@ msgstr "Lisa asukohta {saved_on}"
 msgid "Add tracks when fewer than this many remain"
 msgstr "Kui jäänud alla antud piiri lugusid, siis lisa neid juurde"
 
+msgid "Add up to 50 songs at once and vote to skip. More asks the host."
+msgstr ""
+
 msgid "Add"
 msgstr "Lisa"
 
@@ -614,6 +617,11 @@ msgstr "Luba lugude lõplik kustutamine"
 
 msgid "Allow remote connections"
 msgstr "Liba kasutada kaugühendusi"
+
+#, fuzzy
+#| msgid "Yellow"
+msgid "Allow"
+msgstr "Kollane"
 
 #, fuzzy
 #| msgid "Add to library"
@@ -792,6 +800,9 @@ msgstr "Automaatsed uuendused"
 
 msgid "Automatic"
 msgstr "Automaatne"
+
+msgid "Avatars"
+msgstr ""
 
 msgid "BPM"
 msgstr "BPM (lööki minutis)"
@@ -999,7 +1010,16 @@ msgstr "Muudatused jõustuvad Rufini uuesti käivitamisel"
 msgid "Channels"
 msgstr "Kanaleid"
 
+#, fuzzy
+#| msgid "{count} play"
+#| msgid_plural "{count} plays"
+msgid "Chat ({count})"
+msgstr "{count} esitamine"
+
 msgid "Chat on Matrix"
+msgstr ""
+
+msgid "Chat"
 msgstr ""
 
 msgid "Check for updates"
@@ -1024,6 +1044,11 @@ msgstr "Vali aadress"
 
 msgid "Choose at least one local music folder"
 msgstr "Palun vali vähemalt üks kohaliku muusika kaust"
+
+#, fuzzy
+#| msgid "Choose Server"
+msgid "Choose avatar"
+msgstr "Vali server"
 
 msgid "Choose connection"
 msgstr "Vali ühendus"
@@ -1370,6 +1395,11 @@ msgstr "Seotud lugude laadimine ei õnnestunud"
 msgid "Could not load this page"
 msgstr "Selle lehe laadimine ei õnnestunud"
 
+#, fuzzy
+#| msgid "Could not update favorites"
+msgid "Could not make a new invite"
+msgstr "Lemmikute uuendamine ei õnnestunud"
+
 msgid "Could not open browser"
 msgstr "Brauseri avamine ei õnnestunud"
 
@@ -1393,6 +1423,11 @@ msgstr "Diagnostikalogi salvestamine ei õnnestunud"
 
 msgid "Could not share: {error}"
 msgstr "Jagamine ei õnnestunud: {error}"
+
+#, fuzzy
+#| msgid "Could not open folder: {error}"
+msgid "Could not take over the room"
+msgstr "Kausta avamine ei õnnestunud: {error}"
 
 msgid "Could not update Rufin to {version}"
 msgstr "Rufini uuendamine versioonini {version} ei õnnestunud"
@@ -1551,6 +1586,11 @@ msgstr "Silumislogi"
 
 msgid "December {year}"
 msgstr "Detsember {year}"
+
+#, fuzzy
+#| msgid "Spectrum line"
+msgid "Decline"
+msgstr "Spektrijoon"
 
 msgid "Decrease"
 msgstr "Vähenda"
@@ -2484,6 +2524,9 @@ msgstr "Kaasa sellest sessioonist Rufini üksikasjalik statistika"
 msgid "Increase"
 msgstr "Suurenda"
 
+msgid "Initials"
+msgstr ""
+
 msgid "Install available updates when Rufin starts"
 msgstr "Rufini käivitamisel paigalda saadaolevad uuendused"
 
@@ -2576,6 +2619,9 @@ msgid "Keep music available offline. Folder changes only affect new downloads"
 msgstr ""
 "Jäta muusika saadavaks ka ilma võrguühenduseta. Kasutade muudatused "
 "mõjutavad vaid uusi allalaadimisi"
+
+msgid "Keep room link persistent"
+msgstr ""
 
 #, fuzzy
 #| msgid "Keep Rufin running after closing the window"
@@ -2921,6 +2967,12 @@ msgstr "Laulusõnad"
 msgid "MP3"
 msgstr "MP3"
 
+msgid "Make host"
+msgstr ""
+
+msgid "Make {name} host and leave"
+msgstr ""
+
 msgid "Manage"
 msgstr "Halda"
 
@@ -2959,6 +3011,9 @@ msgstr "Maksimaalne"
 msgid "May {year}"
 msgstr "Mai {year}"
 
+msgid "Members can control playback"
+msgstr ""
+
 msgid "Menu"
 msgstr "Menüü"
 
@@ -2966,6 +3021,9 @@ msgstr "Menüü"
 #| msgid "Menu"
 msgid "Menus"
 msgstr "Menüü"
+
+msgid "Message"
+msgstr ""
 
 msgid "Metadata changed before it was saved. Reload it before trying again."
 msgstr ""
@@ -3248,6 +3306,11 @@ msgstr "Uus fail"
 msgid "New folder"
 msgstr "Uus kaust"
 
+#, fuzzy
+#| msgid "Invite"
+msgid "New invite link"
+msgstr "Kutsu"
+
 msgid "New playlist"
 msgstr "Uus esitusloend"
 
@@ -3405,6 +3468,11 @@ msgid "Not connected"
 msgstr "Pole ühendatud"
 
 #, fuzzy
+#| msgid "Search artwork"
+msgid "Not for rooms on this network only"
+msgstr "Otsi kaanepilte"
+
+#, fuzzy
 #| msgid "Add to library"
 msgid "Not in your library"
 msgstr "Lisa meediumikogusse"
@@ -3478,6 +3546,9 @@ msgstr ""
 
 msgid "Off"
 msgstr "Väljas"
+
+msgid "Off: they add up to 50 songs and vote to skip"
+msgstr ""
 
 msgid "Offline"
 msgstr "Pole võrgus"
@@ -4440,6 +4511,9 @@ msgstr "Rufini host"
 msgid "Rufin needs local access to {path}"
 msgstr ""
 
+msgid "Rufin opens this room again at the same link whenever it starts"
+msgstr ""
+
 msgid "Rule actions"
 msgstr "Toiminguid reeglite alusel"
 
@@ -4718,6 +4792,9 @@ msgstr "Sinu enda hallatud Irohi edastusserver"
 #| msgid "Last.fm scrobbling"
 msgid "Self-hosted scrobbling"
 msgstr "Kraasimine Last.fm-i teenusesse"
+
+msgid "Send"
+msgstr ""
 
 msgid "September {year}"
 msgstr "September {year}"
@@ -5018,6 +5095,9 @@ msgstr "Jäta esitamatud lood vahele"
 msgid "Skip"
 msgstr ""
 
+msgid "Skipped by vote"
+msgstr ""
+
 msgid "Slate"
 msgstr "Paekarva"
 
@@ -5300,6 +5380,9 @@ msgstr "Süsteem"
 msgid "Tags"
 msgstr "Sildid"
 
+msgid "Take back your vote · {votes} of {needed}"
+msgstr ""
+
 msgid "Tap where they go"
 msgstr ""
 
@@ -5336,6 +5419,14 @@ msgstr "Seda ühendust pole enam olemas"
 msgid "The files are deleted where they are stored. This cannot be undone."
 msgstr ""
 
+msgid "The host controls playback"
+msgstr ""
+
+#, fuzzy
+#| msgid "Item is no longer available"
+msgid "The old invite no longer lets anyone in"
+msgstr "Objekt pole enam saadaval"
+
 msgid "The room ended"
 msgstr ""
 
@@ -5346,6 +5437,9 @@ msgstr ""
 #| msgid "Server is unreachable"
 msgid "The room is unreachable"
 msgstr "Server pole leitav"
+
+msgid "The room stays yours: nobody took it over"
+msgstr ""
 
 msgid "The same Wi-Fi or wired network"
 msgstr ""
@@ -5367,6 +5461,9 @@ msgstr "Kujundus"
 
 msgid "These emoji match"
 msgstr "Need emojid klapivad"
+
+msgid "They go at the end of the queue."
+msgstr ""
 
 msgid "This browser"
 msgstr ""
@@ -5403,6 +5500,11 @@ msgid "This is not a room invite"
 msgstr "See pole saadaval"
 
 #, fuzzy
+#| msgid "This isn't available"
+msgid "This is not one of Rufin's avatars"
+msgstr "See pole saadaval"
+
+#, fuzzy
 #| msgid ""
 #| "This is owned by {source}. Regular playlists are synced to your remote."
 msgid "This is owned by {source} and synced to it."
@@ -5418,6 +5520,12 @@ msgstr ""
 
 msgid "This playlist only accepts {source} tracks"
 msgstr "Siia esitusloendisse saab lisada vaid lugusid allikast {source}"
+
+msgid "This replaces the room's queue."
+msgstr ""
+
+msgid "This room is open on this device already"
+msgstr ""
 
 msgid "This room uses another version of Rufin. Please update Rufin."
 msgstr ""
@@ -5804,10 +5912,18 @@ msgstr "Helivaljus"
 msgid "Volume"
 msgstr "Helivaljus"
 
+msgid "Vote to skip · {votes} of {needed}"
+msgstr ""
+
 msgid "Waiting for connection"
 msgstr "Oota ühenduse teket"
 
 msgid "Waiting for device"
+msgstr "Ootan seadme järel"
+
+#, fuzzy
+#| msgid "Waiting for device"
+msgid "Waiting for the host"
 msgstr "Ootan seadme järel"
 
 msgid "Waiting for the other device to approve"
@@ -5910,10 +6026,23 @@ msgstr "Jah"
 msgid "You have {have} of {songs} songs"
 msgstr ""
 
+msgid "You host the room now"
+msgstr ""
+
 #, fuzzy
 #| msgid "Configure local folder access"
 msgid "You need to configure a local address"
 msgstr "Seadista ligipääs kohalikele kaustadele"
+
+#, fuzzy
+#| msgid "This removes the folder from the Local source"
+msgid "You were removed from the room"
+msgstr "Järgnevaga eemaldad selle kausta kohalike allikate seast"
+
+#, fuzzy
+#| msgid "Removed from"
+msgid "You were removed from this room"
+msgstr "Eemaldatud asukohast"
 
 msgid "You"
 msgstr ""
@@ -6116,6 +6245,12 @@ msgid_plural "{count} months ago"
 msgstr[0] "{count} kuu tagasi"
 msgstr[1] "{count} kuud tagasi"
 
+#, fuzzy
+#| msgid "{count} month ago"
+#| msgid_plural "{count} months ago"
+msgid "{count} more waiting"
+msgstr "{count} kuu tagasi"
+
 msgid "{count} of {members} can play this"
 msgstr ""
 
@@ -6182,15 +6317,35 @@ msgstr ""
 msgid "{name} added {title}"
 msgstr ""
 
+msgid "{name} joined"
+msgstr ""
+
+#, fuzzy
+#| msgid "Rename file"
+msgid "{name} left"
+msgstr "Muuda failinime"
+
 #, fuzzy
 #| msgid "Select {title}"
 msgid "{name} played {title}"
 msgstr "Vali {title}"
 
+msgid "{name} wants to add {count} songs"
+msgstr ""
+
+msgid "{name} wants to play {count} songs now"
+msgstr ""
+
 msgid "{name} will need to sign in again."
 msgstr ""
 
+msgid "{name}'s menu"
+msgstr ""
+
 msgid "{name}'s room"
+msgstr ""
+
+msgid "{room} can't be reached right now"
 msgstr ""
 
 msgid "{stage} ({completed} of {total}, {cached} cached)"

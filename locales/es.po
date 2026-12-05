@@ -560,6 +560,9 @@ msgstr "Añadir a {saved_on}"
 msgid "Add tracks when fewer than this many remain"
 msgstr "Agregar pistas cuando menos de esto muchos permanecen"
 
+msgid "Add up to 50 songs at once and vote to skip. More asks the host."
+msgstr ""
+
 msgid "Add"
 msgstr "Añadir"
 
@@ -640,6 +643,11 @@ msgstr "Permitir la eliminación permanente de pistas"
 
 msgid "Allow remote connections"
 msgstr "Permitir conexiones en remoto"
+
+#, fuzzy
+#| msgid "Yellow"
+msgid "Allow"
+msgstr "Amarillo"
 
 msgid "Already in your library"
 msgstr "Actualmente en tu biblioteca"
@@ -813,6 +821,9 @@ msgstr "Actualizaciones automáticas"
 
 msgid "Automatic"
 msgstr "Automático"
+
+msgid "Avatars"
+msgstr ""
 
 msgid "BPM"
 msgstr "BPM"
@@ -1010,8 +1021,17 @@ msgstr "Los cambios tomarán efecto después de reiniciar Rufin"
 msgid "Channels"
 msgstr "Canales"
 
+#, fuzzy
+#| msgid "{count} play"
+#| msgid_plural "{count} plays"
+msgid "Chat ({count})"
+msgstr "{count} reproducción"
+
 msgid "Chat on Matrix"
 msgstr "Chatear en Matrix"
+
+msgid "Chat"
+msgstr ""
 
 msgid "Check for updates"
 msgstr "Revisar actualizaciones"
@@ -1033,6 +1053,11 @@ msgstr "Elige una dirección"
 
 msgid "Choose at least one local music folder"
 msgstr "Elige almenos una carpeta local de música"
+
+#, fuzzy
+#| msgid "Choose Server"
+msgid "Choose avatar"
+msgstr "Elegir servidor"
 
 msgid "Choose connection"
 msgstr "Elige una conexión"
@@ -1370,6 +1395,11 @@ msgstr "No se pudieron cargar las pistas relacionadas"
 msgid "Could not load this page"
 msgstr "No se pudo cargar esta página"
 
+#, fuzzy
+#| msgid "Could not update favorites"
+msgid "Could not make a new invite"
+msgstr "No se pudieron actualizar los favoritos"
+
 msgid "Could not open browser"
 msgstr "No se pudo abrir el navegador"
 
@@ -1393,6 +1423,11 @@ msgstr "No se pudo guardar los registros de diagnóstico"
 
 msgid "Could not share: {error}"
 msgstr "No se pudo compartir: {error}"
+
+#, fuzzy
+#| msgid "Could not open folder: {error}"
+msgid "Could not take over the room"
+msgstr "No se pudo abrir la carpeta: {error}"
 
 msgid "Could not update Rufin to {version}"
 msgstr "No se pudo actualizar Rufin a la {version}"
@@ -1538,6 +1573,11 @@ msgstr "Registros de depuración"
 
 msgid "December {year}"
 msgstr "Diciembre {year}"
+
+#, fuzzy
+#| msgid "Spectrum line"
+msgid "Decline"
+msgstr "Linea de espectro"
 
 msgid "Decrease"
 msgstr "Reducir"
@@ -2446,6 +2486,9 @@ msgstr "Incluir diagnósticos detallados de Rufin en esta sesión"
 msgid "Increase"
 msgstr "Incrementar"
 
+msgid "Initials"
+msgstr ""
+
 msgid "Install available updates when Rufin starts"
 msgstr "Instalar actualizaciones disponibles cuando Rufin se inicia"
 
@@ -2528,6 +2571,9 @@ msgid "Keep music available offline. Folder changes only affect new downloads"
 msgstr ""
 "Mantener la música del servidor seleccionado disponible sin conexión. Los "
 "cambios de carpeta se aplican a nuevas descargas"
+
+msgid "Keep room link persistent"
+msgstr ""
 
 msgid "Keep running in the background"
 msgstr "Seguir corriendo de fondo"
@@ -2848,6 +2894,12 @@ msgstr "Letras"
 msgid "MP3"
 msgstr "MP3"
 
+msgid "Make host"
+msgstr ""
+
+msgid "Make {name} host and leave"
+msgstr ""
+
 msgid "Manage"
 msgstr "Administrar"
 
@@ -2884,11 +2936,17 @@ msgstr "Máximo"
 msgid "May {year}"
 msgstr "Mayo del {year}"
 
+msgid "Members can control playback"
+msgstr ""
+
 msgid "Menu"
 msgstr "Menú"
 
 msgid "Menus"
 msgstr "Menús"
+
+msgid "Message"
+msgstr ""
 
 msgid "Metadata changed before it was saved. Reload it before trying again."
 msgstr ""
@@ -3146,6 +3204,11 @@ msgstr "Nuevo archivo"
 msgid "New folder"
 msgstr "Nueva carpeta"
 
+#, fuzzy
+#| msgid "Invite link"
+msgid "New invite link"
+msgstr "Enlace de invitación"
+
 msgid "New playlist"
 msgstr "Nueva lista de reproducción"
 
@@ -3300,6 +3363,11 @@ msgstr "No disponible mientras escuchan juntos"
 msgid "Not connected"
 msgstr "No conectado"
 
+#, fuzzy
+#| msgid "On this network only"
+msgid "Not for rooms on this network only"
+msgstr "Solo en esta red"
+
 msgid "Not in your library"
 msgstr "No en tu biblioteca"
 
@@ -3368,6 +3436,9 @@ msgstr ""
 
 msgid "Off"
 msgstr "Apagado"
+
+msgid "Off: they add up to 50 songs and vote to skip"
+msgstr ""
 
 msgid "Offline"
 msgstr "Sin conexión"
@@ -4260,6 +4331,9 @@ msgstr "Host de Rufin"
 msgid "Rufin needs local access to {path}"
 msgstr "Rufin necesita acceso local a {path}"
 
+msgid "Rufin opens this room again at the same link whenever it starts"
+msgstr ""
+
 msgid "Rule actions"
 msgstr "Acciones de regla"
 
@@ -4520,6 +4594,9 @@ msgstr "Auto alojar un Iroh Relay"
 
 msgid "Self-hosted scrobbling"
 msgstr "Scrobbling auto-hospedado"
+
+msgid "Send"
+msgstr ""
 
 msgid "September {year}"
 msgstr "Septiembre del {year}"
@@ -4790,6 +4867,9 @@ msgstr "Saltar pistas no reproducibles"
 msgid "Skip"
 msgstr "Saltar"
 
+msgid "Skipped by vote"
+msgstr ""
+
 msgid "Slate"
 msgstr "Pizarra"
 
@@ -5045,6 +5125,9 @@ msgstr "Sistema"
 msgid "Tags"
 msgstr "Etiquetas"
 
+msgid "Take back your vote · {votes} of {needed}"
+msgstr ""
+
 msgid "Tap where they go"
 msgstr "Toca donde deban ir"
 
@@ -5083,6 +5166,14 @@ msgstr ""
 "Los archivos son eliminados en donde están guardados. Esto no se puede "
 "deshacer."
 
+msgid "The host controls playback"
+msgstr ""
+
+#, fuzzy
+#| msgid "This invite is no longer valid"
+msgid "The old invite no longer lets anyone in"
+msgstr "Esta invitación ya no es válida"
+
 msgid "The room ended"
 msgstr "La sala finalizó"
 
@@ -5091,6 +5182,9 @@ msgstr "La sala está llena"
 
 msgid "The room is unreachable"
 msgstr "No se puede conectar a esta sala"
+
+msgid "The room stays yours: nobody took it over"
+msgstr ""
 
 msgid "The same Wi-Fi or wired network"
 msgstr "La misma red WiFi o cableada"
@@ -5114,6 +5208,9 @@ msgstr "Tema"
 
 msgid "These emoji match"
 msgstr "Estos emojis concuerdan"
+
+msgid "They go at the end of the queue."
+msgstr ""
 
 msgid "This browser"
 msgstr "Este navegador"
@@ -5139,6 +5236,11 @@ msgstr "Esta invitación ya no es válida"
 msgid "This is not a room invite"
 msgstr "Esta no es una invitación a una sala"
 
+#, fuzzy
+#| msgid "This is not a room invite"
+msgid "This is not one of Rufin's avatars"
+msgstr "Esta no es una invitación a una sala"
+
 msgid "This is owned by {source} and synced to it."
 msgstr "Esto es propiedad de {source}. y se sincroniza con él."
 
@@ -5150,6 +5252,12 @@ msgstr "Este elemento no tiene un enlace para compartir"
 
 msgid "This playlist only accepts {source} tracks"
 msgstr "Esta lista de reproducción solo acepta pistas de {source}"
+
+msgid "This replaces the room's queue."
+msgstr ""
+
+msgid "This room is open on this device already"
+msgstr ""
 
 msgid "This room uses another version of Rufin. Please update Rufin."
 msgstr "Esta sala usa otra versión de Rufin. Por favor actualiza Rufin."
@@ -5506,10 +5614,18 @@ msgstr "Volumen"
 msgid "Volume"
 msgstr "Volumen"
 
+msgid "Vote to skip · {votes} of {needed}"
+msgstr ""
+
 msgid "Waiting for connection"
 msgstr "Esperando una conexión"
 
 msgid "Waiting for device"
+msgstr "Esperando al dispositivo"
+
+#, fuzzy
+#| msgid "Waiting for device"
+msgid "Waiting for the host"
 msgstr "Esperando al dispositivo"
 
 msgid "Waiting for the other device to approve"
@@ -5599,8 +5715,21 @@ msgstr "Sí"
 msgid "You have {have} of {songs} songs"
 msgstr "Tienes {have} de {songs} canciones"
 
+msgid "You host the room now"
+msgstr ""
+
 msgid "You need to configure a local address"
 msgstr "Necesitas configurar una ubicación local"
+
+#, fuzzy
+#| msgid "This device was removed from the profile"
+msgid "You were removed from the room"
+msgstr "Este dispositivo fue quitado del perfil"
+
+#, fuzzy
+#| msgid "Remove from room"
+msgid "You were removed from this room"
+msgstr "Quitar de la sala"
 
 msgid "You"
 msgstr "Tú"
@@ -5781,6 +5910,12 @@ msgid_plural "{count} months ago"
 msgstr[0] "hace {count} mes"
 msgstr[1] "hace {count} meses"
 
+#, fuzzy
+#| msgid "{count} month ago"
+#| msgid_plural "{count} months ago"
+msgid "{count} more waiting"
+msgstr "hace {count} mes"
+
 msgid "{count} of {members} can play this"
 msgstr "{count} de {members} pueden reproducir esto"
 
@@ -5841,14 +5976,42 @@ msgstr "{name} añadió {count} canciones"
 msgid "{name} added {title}"
 msgstr "{name} añadió {title}"
 
+#, fuzzy
+#| msgid "{name}'s room"
+msgid "{name} joined"
+msgstr "Sala de {name}"
+
+#, fuzzy
+#| msgid "Rename file"
+msgid "{name} left"
+msgstr "Renombrar archivo"
+
 msgid "{name} played {title}"
 msgstr "{name} reprodujo {title}"
+
+#, fuzzy
+#| msgid "{name} added {count} songs"
+msgid "{name} wants to add {count} songs"
+msgstr "{name} añadió {count} canciones"
+
+#, fuzzy
+#| msgid "{name} added {count} songs"
+msgid "{name} wants to play {count} songs now"
+msgstr "{name} añadió {count} canciones"
 
 msgid "{name} will need to sign in again."
 msgstr "{name} necesita iniciar sesión de nuevo."
 
+#, fuzzy
+#| msgid "{name}'s room"
+msgid "{name}'s menu"
+msgstr "Sala de {name}"
+
 msgid "{name}'s room"
 msgstr "Sala de {name}"
+
+msgid "{room} can't be reached right now"
+msgstr ""
 
 msgid "{stage} ({completed} of {total}, {cached} cached)"
 msgstr "{stage} ({completed} de {total}, {cached} en caché)"
