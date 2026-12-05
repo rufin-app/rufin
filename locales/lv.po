@@ -3315,11 +3315,6 @@ msgstr "Meklē lokālajā tīklā"
 msgid "Local playback saved"
 msgstr "Lokālā atskaņošana saglabāta"
 
-#, fuzzy
-#| msgid "Lyrics storage"
-msgid "Local storage"
-msgstr "Tekstu krātuve"
-
 msgid "Local"
 msgstr "Lokāls"
 
@@ -7241,6 +7236,11 @@ msgstr "Lietotnes {app_name} automātiskās atjaunināšanas opcija ir nederīga
 msgctxt "Windows installer"
 msgid "Welcome to Rufin Setup"
 msgstr "Laipni lūdzam Rufin instalācijas programmā"
+
+#, fuzzy
+#~| msgid "Lyrics storage"
+#~ msgid "Local storage"
+#~ msgstr "Tekstu krātuve"
 
 #~ msgid "Romaji"
 #~ msgstr "Romadži"

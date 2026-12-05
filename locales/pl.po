@@ -2817,9 +2817,6 @@ msgstr ""
 msgid "Local playback saved"
 msgstr ""
 
-msgid "Local storage"
-msgstr ""
-
 msgid "Local"
 msgstr ""
 

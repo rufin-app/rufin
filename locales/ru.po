@@ -2937,9 +2937,6 @@ msgstr "Локальная сеть"
 msgid "Local playback saved"
 msgstr "Локальное воспроизведение сохранено"
 
-msgid "Local storage"
-msgstr "Локальный источник"
-
 msgid "Local"
 msgstr "Локальный источник"
 
@@ -6379,6 +6376,9 @@ msgstr "Параметр автоматического обновления {ap
 msgctxt "Windows installer"
 msgid "Welcome to Rufin Setup"
 msgstr "Добро пожаловать в программу установки Rufin"
+
+#~ msgid "Local storage"
+#~ msgstr "Локальный источник"
 
 #, fuzzy
 #~| msgid "Drag the ruler, or pick a line as it starts"

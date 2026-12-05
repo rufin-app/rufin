@@ -2869,9 +2869,6 @@ msgstr "Réseau local"
 msgid "Local playback saved"
 msgstr "Lecture locale enregistrée"
 
-msgid "Local storage"
-msgstr "Stockage local"
-
 msgid "Local"
 msgstr "Local"
 
@@ -6170,6 +6167,9 @@ msgstr "L'option de mise à jour automatique de {app_name} est invalide."
 msgctxt "Windows installer"
 msgid "Welcome to Rufin Setup"
 msgstr "Bienvenue dans l’installation de Rufin"
+
+#~ msgid "Local storage"
+#~ msgstr "Stockage local"
 
 #~ msgid "Rufin opens this room again at the same link whenever it starts"
 #~ msgstr "Rufin rouvre ce salon au même lien à chaque démarrage"

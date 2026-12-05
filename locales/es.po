@@ -2897,9 +2897,6 @@ msgstr "Red local"
 msgid "Local playback saved"
 msgstr "Reproducción local guardada"
 
-msgid "Local storage"
-msgstr "Almacenamiento local"
-
 msgid "Local"
 msgstr "Local"
 
@@ -6267,6 +6264,9 @@ msgstr "La opción de actualización automática de {app_name} no es válida."
 msgctxt "Windows installer"
 msgid "Welcome to Rufin Setup"
 msgstr "Bienvenido al instalador de Rufin"
+
+#~ msgid "Local storage"
+#~ msgstr "Almacenamiento local"
 
 #, fuzzy
 #~| msgid "Drag the ruler, or pick a line as it starts"

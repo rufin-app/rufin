@@ -2968,9 +2968,6 @@ msgstr "Lokales Netzwerk"
 msgid "Local playback saved"
 msgstr "Lokale Wiedergabe gespeichert"
 
-msgid "Local storage"
-msgstr "Lokaler Speicher"
-
 msgid "Local"
 msgstr "Lokal"
 
@@ -6435,6 +6432,9 @@ msgstr "Die Option für automatische Updates von {app_name} ist ungültig."
 msgctxt "Windows installer"
 msgid "Welcome to Rufin Setup"
 msgstr "Willkommen beim Rufin-Setup"
+
+#~ msgid "Local storage"
+#~ msgstr "Lokaler Speicher"
 
 #~ msgid "Romaji"
 #~ msgstr "Romaji"

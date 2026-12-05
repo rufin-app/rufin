@@ -2777,9 +2777,6 @@ msgstr "本地网络"
 msgid "Local playback saved"
 msgstr "已保存本地播放设置"
 
-msgid "Local storage"
-msgstr "本地存储"
-
 msgid "Local"
 msgstr "本地"
 
@@ -6121,6 +6118,9 @@ msgstr "{app_name} 的自动更新选项不可用。"
 msgctxt "Windows installer"
 msgid "Welcome to Rufin Setup"
 msgstr "欢迎使用 Rufin 安装程序"
+
+#~ msgid "Local storage"
+#~ msgstr "本地存储"
 
 #, fuzzy
 #~| msgid "Drag the ruler, or pick a line as it starts"

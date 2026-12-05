@@ -2871,9 +2871,6 @@ msgstr "Yerel ağ"
 msgid "Local playback saved"
 msgstr "Yerel oynatma kaydedildi"
 
-msgid "Local storage"
-msgstr "Yerel depolama"
-
 msgid "Local"
 msgstr "Yerel"
 
@@ -6216,6 +6213,9 @@ msgstr "{app_name} otomatik güncelleme seçeneği geçersiz."
 msgctxt "Windows installer"
 msgid "Welcome to Rufin Setup"
 msgstr "Rufin Kurulumuna Hoş Geldiniz"
+
+#~ msgid "Local storage"
+#~ msgstr "Yerel depolama"
 
 #, fuzzy
 #~| msgid "Drag the ruler, or pick a line as it starts"

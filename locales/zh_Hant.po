@@ -3286,11 +3286,6 @@ msgstr "本地資料夾"
 msgid "Local playback saved"
 msgstr "播放速度"
 
-#, fuzzy
-#| msgid "Lyrics loaded"
-msgid "Local storage"
-msgstr "歌詞已載入"
-
 msgid "Local"
 msgstr "本地"
 
@@ -7171,6 +7166,11 @@ msgstr ""
 msgctxt "Windows installer"
 msgid "Welcome to Rufin Setup"
 msgstr ""
+
+#, fuzzy
+#~| msgid "Lyrics loaded"
+#~ msgid "Local storage"
+#~ msgstr "歌詞已載入"
 
 #~ msgid "Romaji"
 #~ msgstr "羅馬拼音"

@@ -3006,9 +3006,6 @@ msgstr "Paikallisverkko"
 msgid "Local playback saved"
 msgstr "Toistonopeus"
 
-msgid "Local storage"
-msgstr "Paikallinen tallennustila"
-
 msgid "Local"
 msgstr "Paikallinen"
 
@@ -6793,6 +6790,9 @@ msgstr ""
 msgctxt "Windows installer"
 msgid "Welcome to Rufin Setup"
 msgstr "Tervetuloa Rufinin asennukseen"
+
+#~ msgid "Local storage"
+#~ msgstr "Paikallinen tallennustila"
 
 #, fuzzy
 #~| msgid "Auto DJ"

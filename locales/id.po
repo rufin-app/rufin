@@ -3060,9 +3060,6 @@ msgstr "Jaringan lokal"
 msgid "Local playback saved"
 msgstr "Pemutaran lokal disimpan"
 
-msgid "Local storage"
-msgstr "Penyimpanan lokal"
-
 msgid "Local"
 msgstr "Lokal"
 
@@ -6584,6 +6581,9 @@ msgstr ""
 msgctxt "Windows installer"
 msgid "Welcome to Rufin Setup"
 msgstr ""
+
+#~ msgid "Local storage"
+#~ msgstr "Penyimpanan lokal"
 
 #, fuzzy
 #~ msgid "Romaji"

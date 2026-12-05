@@ -3369,11 +3369,6 @@ msgstr "Prohledávání místní sítě"
 msgid "Local playback saved"
 msgstr "Rychlost přehrávání"
 
-#, fuzzy
-#| msgid "Lyrics loaded"
-msgid "Local storage"
-msgstr "Texty skladeb načteny"
-
 msgid "Local"
 msgstr "Místní"
 
@@ -7381,6 +7376,11 @@ msgstr ""
 msgctxt "Windows installer"
 msgid "Welcome to Rufin Setup"
 msgstr ""
+
+#, fuzzy
+#~| msgid "Lyrics loaded"
+#~ msgid "Local storage"
+#~ msgstr "Texty skladeb načteny"
 
 #~ msgid "Romaji"
 #~ msgstr "Rómadži (romanizace japonštiny)"
