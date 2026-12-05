@@ -10,6 +10,7 @@ import app.rufin.rufin.shared.library.SearchMode
 import app.rufin.rufin.shared.library.FavoriteTarget
 import app.rufin.rufin.shared.library.RadioSeed
 import app.rufin.rufin.shared.rufin_core.CollectionCategory
+import app.rufin.rufin.shared.rufin_core.ListFilters
 import app.rufin.rufin.shared.rufin_core.RecentSearchKind
 import app.rufin.rufin.shared.rufin_core.RecentSearchResult
 import app.rufin.rufin.shared.rufin_core.QuickMixEditor
@@ -287,6 +288,12 @@ internal class BrowseConnection(private val connection: RufinConnection, private
     }
 
     fun chooseRoot(id: String) { rootId = id; details = emptyList() }
+    /** Opens the root page `id` afresh, as the desktop does: no filter text, and only `filters` on. */
+    fun openRoot(id: String, filters: ListFilters = noFilters) = Snapshot.withMutableSnapshot {
+        optionsFor(id).apply { filter.clearText(); this.filters = filters }
+        chooseRoot(id)
+        section = AppSection.Browse
+    }
     fun back() { details = details.dropLast(1) }
     fun folderAncestor(route: Route, title: String) {
         val index = details.indexOfLast { it.route == route }
@@ -332,9 +339,8 @@ internal class BrowseConnection(private val connection: RufinConnection, private
     fun openSaved(list: app.rufin.rufin.shared.rufin_core.SavedList) {
         val root = routes.firstOrNull { it.route == list.route } ?: return
         Snapshot.withMutableSnapshot {
-            optionsFor(root.id).apply { category = list.category; filters = list.filters }
-            chooseRoot(root.id)
-            section = AppSection.Browse
+            optionsFor(root.id).category = list.category
+            openRoot(root.id, list.filters)
             savedOpens++
         }
     }

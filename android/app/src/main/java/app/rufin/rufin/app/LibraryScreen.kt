@@ -399,7 +399,7 @@ internal fun LibraryScreen(model: RufinConnection, preferences: PreferencesConne
         panel.open = false
         libraryOpen = false
         if (id == "Search") { browse.searchQuery.clearText(); browse.section = AppSection.Search }
-        else { browse.chooseRoot(id); browse.section = AppSection.Browse }
+        else browse.openRoot(id)
         closeDrawer()
     }
     // Reads the routes and the section when a tab is picked, not when it was made: the dock can keep a
