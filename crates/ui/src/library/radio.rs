@@ -189,12 +189,12 @@ fn same_card(shown: &Station, read: &Station) -> bool {
     still(shown) == still(read)
 }
 
-/// A row of Heard: when a song was announced, its title and its artist, on one line.
+/// A row of Heard: when a song was announced, then its title and its artist on one line that
+/// slides when it is wider than the row.
 struct HeardSlot {
     row: gtk::Box,
     time: gtk::Label,
-    title: gtk::Label,
-    artist: gtk::Label,
+    line: gtk::Label,
 }
 
 impl HeardSlot {
@@ -207,24 +207,10 @@ impl HeardSlot {
         time.set_xalign(0.0);
         time.set_width_request(40);
         row.append(&time);
-        let line = |class: &str| {
-            let label = gtk::Label::new(None);
-            label.add_css_class(class);
-            label.set_xalign(0.0);
-            label.set_ellipsize(gtk::pango::EllipsizeMode::End);
-            label.set_width_chars(1);
-            row.append(&label);
-            label
-        };
-        let (title, artist) = (line("radio-heard-title"), line("radio-heard-artist"));
-        // The artist gives way first; what is left of the row is its.
-        artist.set_hexpand(true);
-        Self {
-            row,
-            time,
-            title,
-            artist,
-        }
+        let (slide, line) = crate::widgets::text_slide::new_label();
+        line.add_css_class("radio-heard-line");
+        row.append(&slide);
+        Self { row, time, line }
     }
 
     /// Shows `song`, or hides the row without one.
@@ -238,8 +224,13 @@ impl HeardSlot {
             .map(String::from)
             .unwrap_or_default();
         self.time.set_text(&at);
-        self.title.set_text(&song.title);
-        self.artist.set_text(&song.artist);
+        let title = glib::markup_escape_text(&song.title);
+        self.line.set_markup(&if song.artist.is_empty() {
+            format!("<span weight=\"500\">{title}</span>")
+        } else {
+            let artist = glib::markup_escape_text(&song.artist);
+            format!("<span weight=\"500\">{title}</span>  <span alpha=\"72%\">{artist}</span>")
+        });
     }
 }
 
@@ -319,10 +310,23 @@ impl OnAirHeader {
         } else {
             gtk::Align::Fill
         });
-        self.heard
-            .set_width_request(if wide { HEARD_WIDTH } else { -1 });
         set_class(&self.heard, "radio-heard-side", wide);
         set_class(&self.heard, "radio-heard-below", !wide);
+        self.fit_heard();
+    }
+
+    /// Wide, Heard takes the room the picture and the text leave, up to its own width, so it
+    /// never runs past the card; its lines slide in what it gets.
+    fn fit_heard(&self) {
+        let width = self.width.get();
+        if width < WIDE_WIDTH {
+            self.heard.set_width_request(-1);
+            return;
+        }
+        let body = &self.body;
+        let top = self.top.measure(gtk::Orientation::Horizontal, -1).0;
+        let room = width - body.margin_start() - body.margin_end() - body.spacing() - top;
+        self.heard.set_width_request(room.min(HEARD_WIDTH));
     }
 
     fn show(&self, shell: &Shell, on_air: &OnAir) {
@@ -387,6 +391,8 @@ impl OnAirHeader {
         }
         self.heard
             .set_visible(on_air.heard.len() > usize::from(now));
+        // The buttons and facts the station shows set the text's least width.
+        self.fit_heard();
         self.tuned.replace((!on_air.tuned).then(|| station.clone()));
         self.root.set_visible(true);
     }

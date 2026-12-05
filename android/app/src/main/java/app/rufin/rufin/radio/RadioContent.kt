@@ -515,7 +515,7 @@ private fun Heard(songs: List<HeardSong>, modifier: Modifier) {
                 Text(buildAnnotatedString {
                     withStyle(SpanStyle(fontWeight = FontWeight.Medium)) { append(song.title) }
                     if (song.artist.isNotBlank()) withStyle(SpanStyle(color = dim)) { append("  ${song.artist}") }
-                }, Modifier.weight(1f).alignByBaseline(), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
+                }, Modifier.weight(1f).alignByBaseline().rufinMarquee(), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
             }
         }
     }
