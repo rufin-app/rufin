@@ -108,7 +108,7 @@ macro_rules! playback_preference_fields {
                 /// A source reached at its local address is left out of the stream cache.
                 #[serde(default = "default_true")]
                 stream_cache_skips_local: bool = true => set_stream_cache_skips_local;
-                #[serde(default, skip_serializing_if = "Option::is_none")]
+                #[serde(default)]
                 audio_output: Option<String> = None;
                 #[serde(default = "default_playback_rate")]
                 playback_rate: f64 = DEFAULT_PLAYBACK_RATE => set_playback_rate;
