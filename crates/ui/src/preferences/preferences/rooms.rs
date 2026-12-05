@@ -26,6 +26,7 @@ struct Shown {
     new_invite: gtk::Button,
     control: adw::SwitchRow,
     keep: adw::SwitchRow,
+    starts: adw::SwitchRow,
     rules: adw::ActionRow,
     room_reach: adw::ActionRow,
     leave: gtk::Button,
@@ -390,9 +391,11 @@ fn show(shell: &Rc<Shell>, shown: &Shown, status: &Status) {
     shown.keep.set_sensitive(!room.local_only);
     shown.keep.set_subtitle(&match room.local_only {
         true => tr("Not for rooms on this network only"),
-        false => tr("Rufin opens this room again at the same link whenever it starts"),
+        false => tr("Creating a room opens it at this link again"),
     });
     shown.keep.set_active(room.kept);
+    shown.starts.set_visible(room.hosting && room.kept);
+    shown.starts.set_active(room.starts);
     let rows = (room.members.iter())
         .map(|member| {
             let line = if member.sitting_out {
@@ -463,6 +466,7 @@ fn popover(shell: &Rc<Shell>, shared: &Rc<RefCell<String>>) -> (gtk::Popover, Sh
         new_invite: gtk::Button,
         control: adw::SwitchRow,
         keep: adw::SwitchRow,
+        starts: adw::SwitchRow,
         rules: adw::ActionRow,
         room_reach: adw::ActionRow,
         leave: gtk::Button,
@@ -513,6 +517,15 @@ fn popover(shell: &Rc<Shell>, shared: &Rc<RefCell<String>>) -> (gtk::Popover, Sh
         let on = row.is_active();
         if (shell.products.room.status().room).is_some_and(|room| room.hosting && room.kept != on) {
             run(&shell, Action::Keep { on }, None);
+        }
+    });
+    let weak = Rc::downgrade(shell);
+    starts.connect_active_notify(move |row| {
+        let Some(shell) = weak.upgrade() else { return };
+        let on = row.is_active();
+        if (shell.products.room.status().room).is_some_and(|room| room.hosting && room.starts != on)
+        {
+            run(&shell, Action::Start { on }, None);
         }
     });
     popover.connect_show(crate::widgets::interactions::align_topbar_popup);
@@ -618,6 +631,7 @@ fn popover(shell: &Rc<Shell>, shared: &Rc<RefCell<String>>) -> (gtk::Popover, Sh
         new_invite,
         control,
         keep,
+        starts,
         rules,
         room_reach,
         leave,

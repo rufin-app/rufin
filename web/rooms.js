@@ -266,7 +266,9 @@ function show() {
   $("rooms-keep").checked = room.kept;
   $("rooms-keep-row").querySelector("small").textContent = room.local_only
     ? tr("Not for rooms on this network only")
-    : tr("Rufin opens this room again at the same link whenever it starts");
+    : tr("Creating a room opens it at this link again");
+  $("rooms-starts-row").hidden = !(room.hosting && room.kept);
+  $("rooms-starts").checked = room.starts;
 }
 
 function take(value) {
@@ -321,7 +323,7 @@ function init() {
   );
   $("rooms-new-invite").addEventListener("click", () => run(() => act({ action: "new_invite" })));
   // A switch asks for its state only when it differs from the room's.
-  for (const [id, action, field] of [["rooms-control", "control", "control"], ["rooms-keep", "keep", "kept"]])
+  for (const [id, action, field] of [["rooms-control", "control", "control"], ["rooms-keep", "keep", "kept"], ["rooms-starts", "start", "starts"]])
     $(id).addEventListener("change", () => {
       const on = $(id).checked;
       if (status.room && on !== status.room[field]) run(() => act({ action, on }));

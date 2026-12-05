@@ -136,6 +136,9 @@
             <child><object class="AdwSwitchRow" id="keep">
               <property name="title" translatable="yes">Keep room link persistent</property>
             </object></child>
+            <child><object class="AdwSwitchRow" id="starts">
+              <property name="title" translatable="yes">Open room when Rufin starts</property>
+            </object></child>
             <child><object class="AdwActionRow" id="rules">
               <property name="title" translatable="yes">The host controls playback</property>
               <property name="subtitle" translatable="yes">Add up to 50 songs at once and vote to skip. More asks the host.</property>

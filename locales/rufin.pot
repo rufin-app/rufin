@@ -1412,6 +1412,9 @@ msgstr ""
 msgid "Create"
 msgstr ""
 
+msgid "Creating a room opens it at this link again"
+msgstr ""
+
 msgid "Credit the artists a tag names after feat. or ft. as artists of their own"
 msgstr ""
 
@@ -3464,6 +3467,9 @@ msgstr ""
 msgid "Open release notes"
 msgstr ""
 
+msgid "Open room when Rufin starts"
+msgstr ""
+
 msgid "Open settings"
 msgstr ""
 
@@ -4262,9 +4268,6 @@ msgstr ""
 
 #, rust-format
 msgid "Rufin needs local access to {path}"
-msgstr ""
-
-msgid "Rufin opens this room again at the same link whenever it starts"
 msgstr ""
 
 msgid "Rule actions"

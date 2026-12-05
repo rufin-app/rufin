@@ -77,6 +77,8 @@ enum Local {
     },
     /// This device keeps the room's link, or stops keeping it.
     Keep(bool),
+    /// This device opens the kept room when it starts, or does not.
+    Start(bool),
     /// The listener picked another avatar, or none.
     Avatar(String),
 }
@@ -180,8 +182,10 @@ pub struct RoomView {
     /// The request the host answers next.
     pub request: Option<RoomRequest>,
     pub feed: Vec<RoomLine>,
-    /// This device opens the room again at the same link whenever it starts.
+    /// This device keeps the room's link: the room opens at it again.
     pub kept: bool,
+    /// This device opens the kept room whenever it starts.
+    pub starts: bool,
     /// The room is reached on this network only, so its link cannot last.
     pub local_only: bool,
 }
@@ -257,8 +261,12 @@ pub enum RoomAction {
         member: String,
         leave: bool,
     },
-    /// The host keeps the room's link: this device opens the room again whenever it starts.
+    /// The host keeps the room's link: creating a room on this device opens it at that link.
     Keep {
+        on: bool,
+    },
+    /// The host opens the kept room whenever this device starts.
+    Start {
         on: bool,
     },
     /// The listener's avatar in rooms, `set/avatar`, or none for its initials.
@@ -681,8 +689,9 @@ struct Part {
     returning: HashSet<String>,
     /// The room's own key, which its host holds.
     secret: Option<[u8; 32]>,
-    /// This device keeps the room's link.
+    /// This device keeps the room's link, and opens it when it starts.
     kept: bool,
+    starts: bool,
 }
 
 impl Part {
@@ -744,6 +753,7 @@ impl Part {
             request: self.request.clone().filter(|_| self.hosting),
             feed: self.feed.iter().cloned().collect(),
             kept: self.kept,
+            starts: self.starts,
             local_only: self.relay == IrohRelay::Off,
         };
         self.owner.status.send_if_modified(|status| {
@@ -1058,7 +1068,13 @@ impl RoomOwner {
         let reopening = Arc::clone(&owner);
         owner.runtime.spawn(async move {
             let _action = reopening.actions.lock().await;
-            reopening.reopen().await;
+            let stored = reopening.settings.file().load();
+            if let Some(kept) = stored.kept_room.clone().filter(|kept| kept.start) {
+                let me = named(&stored.room_name);
+                if let Err(error) = reopening.reopen(kept, me, 10).await {
+                    warn!(%error, "could not open the kept room");
+                }
+            }
         });
         owner
     }
@@ -1136,6 +1152,7 @@ impl RoomOwner {
             returning: HashSet::new(),
             secret: None,
             kept: false,
+            starts: false,
         }
     }
 
@@ -1171,6 +1188,9 @@ impl RoomOwner {
 
     async fn create(self: &Arc<Self>, name: String) -> Result<(), String> {
         let me = named(&name);
+        if let Some(kept) = self.settings.file().load().kept_room.clone() {
+            return self.reopen(kept, me, 1).await;
+        }
         let relay = self.settings.iroh_relay();
         let id = random_key("room");
         let secret = random_secret();
@@ -1195,6 +1215,7 @@ impl RoomOwner {
             banned: HashSet::new(),
             control: false,
             kept: false,
+            starts: false,
         };
         self.open(opening).await
     }
@@ -1211,6 +1232,7 @@ impl RoomOwner {
             banned,
             control,
             kept,
+            starts,
         } = opening;
         let member = self.key(&invite.id)?;
         let you = rufin_connect::room::endpoint_id(member);
@@ -1231,6 +1253,7 @@ impl RoomOwner {
         );
         part.secret = Some(secret);
         part.kept = kept;
+        part.starts = starts;
         part.members = vec![RoomMember {
             id: you.clone(),
             name: me,
@@ -1285,24 +1308,27 @@ impl RoomOwner {
         Ok(())
     }
 
-    /// Opens the room this device keeps, as its link has it: where a member still hosts it,
-    /// this device follows it there.
-    async fn reopen(self: &Arc<Self>) {
-        let stored = self.settings.file().load();
-        let Some(kept) = stored.kept_room.clone() else {
-            return;
-        };
+    /// Opens the room this device keeps at its link, as `me`: where the member it was handed
+    /// to hosts it now, this device follows it there. Hosting is tried `tries` times, as
+    /// playback may still be starting.
+    async fn reopen(
+        self: &Arc<Self>,
+        kept: crate::settings::KeptRoom,
+        me: String,
+        tries: usize,
+    ) -> Result<(), String> {
         let (Ok(invite), Some(secret)) = (Invite::read(&kept.invite), decoded(&kept.key)) else {
-            return;
+            return Err(localization::tr("This is not a room invite"));
         };
-        let me = named(&stored.room_name);
-        let followed = tokio::time::timeout(PROBE, self.follow(invite.clone(), me.clone())).await;
-        if matches!(followed, Ok(Ok(()))) {
-            return;
+        if kept.handed {
+            let followed = tokio::time::timeout(PROBE, self.follow(invite.clone(), me.clone()));
+            if matches!(followed.await, Ok(Ok(()))) {
+                return Ok(());
+            }
         }
         let relay = rufin_connect::room::reached_through(&invite.host, invite.token.as_deref());
-        // Playback may still be starting: the room opens once it can.
-        for _ in 0..10 {
+        let mut tried = 0;
+        loop {
             let opened = async {
                 let (room, joined) =
                     (Room::host(&relay, secret, Some(&invite.host)).await).map_err(string_error)?;
@@ -1316,11 +1342,28 @@ impl RoomOwner {
                     banned: kept.banned.iter().cloned().collect(),
                     control: kept.control,
                     kept: true,
+                    starts: kept.start,
                 };
                 self.open(opening).await
             };
+            tried += 1;
             match opened.await {
-                Ok(()) => return,
+                Ok(()) => {
+                    // Hosted here again, the link is this device's own.
+                    if kept.handed {
+                        let saved = self.settings.file().update(|stored| {
+                            if let Some(kept) = &mut stored.kept_room {
+                                kept.handed = false;
+                            }
+                            Ok(())
+                        });
+                        if let Err(error) = saved {
+                            warn!(%error, "could not take the room back");
+                        }
+                    }
+                    return Ok(());
+                }
+                Err(error) if tried >= tries => return Err(error),
                 Err(error) => warn!(%error, "could not open the kept room yet"),
             }
             tokio::time::sleep(Duration::from_secs(3)).await;
@@ -1438,6 +1481,7 @@ impl RoomOwner {
             RoomAction::NewInvite => Ok(local(Local::NewInvite)),
             RoomAction::Handover { member, leave } => Ok(local(Local::Handover { member, leave })),
             RoomAction::Keep { on } => Ok(local(Local::Keep(on))),
+            RoomAction::Start { on } => Ok(local(Local::Start(on))),
             RoomAction::Avatar { avatar } => {
                 if !(avatar.is_empty() || avatars::named(&avatar)) {
                     return Err(localization::tr("This is not one of Rufin's avatars"));
@@ -1685,6 +1729,7 @@ struct Opening {
     banned: HashSet<String>,
     control: bool,
     kept: bool,
+    starts: bool,
 }
 
 /// Saves the room this device keeps as it stands now, or forgets it.
@@ -1696,6 +1741,8 @@ fn keep(part: &Part, banned: &HashSet<String>, control: bool) {
             key: encoded(secret),
             banned: banned.iter().cloned().collect(),
             control,
+            start: part.starts,
+            handed: false,
         });
     if !part.kept || kept.is_some() {
         let saved = part.owner.settings.file().update(|stored| {
@@ -1988,9 +2035,16 @@ async fn host_room(hosting: Hosting) -> Option<Role> {
                     part.avatar = avatar;
                     (None, Vec::new())
                 }
+                Local::Start(on) => {
+                    part.starts = on && part.kept;
+                    keep(&part, &banned, state.control);
+                    part.show();
+                    continue;
+                }
                 Local::Keep(on) => {
                     // A room reached on this network only has no link that could last.
                     part.kept = on && part.relay != IrohRelay::Off;
+                    part.starts &= part.kept;
                     keep(&part, &banned, state.control);
                     part.show();
                     continue;
@@ -2063,6 +2117,18 @@ async fn host_room(hosting: Hosting) -> Option<Role> {
                         leave,
                     };
                     if tell(send, &takes) {
+                        if part.kept {
+                            // The link is the new host's now: opening it here looks for them first.
+                            let handed = part.owner.settings.file().update(|stored| {
+                                if let Some(kept) = &mut stored.kept_room {
+                                    kept.handed = true;
+                                }
+                                Ok(())
+                            });
+                            if let Err(error) = handed {
+                                warn!(%error, "could not note the handed room");
+                            }
+                        }
                         break Some((member, leave));
                     }
                     continue;
@@ -2418,7 +2484,8 @@ async fn guest_room(guesting: Guesting) -> Option<Role> {
                 | Local::Answer { .. }
                 | Local::NewInvite
                 | Local::Handover { .. }
-                | Local::Keep(_) => {}
+                | Local::Keep(_)
+                | Local::Start(_) => {}
             },
             _ = tick.tick() => {
                 tell(&link.send, &ToHost::Ping { sent: part.here() });
