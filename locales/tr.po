@@ -1526,6 +1526,9 @@ msgstr "Çalma listesi oluştur"
 msgid "Create"
 msgstr "Oluştur"
 
+msgid "Creating a room opens it at this link again"
+msgstr ""
+
 msgid ""
 "Credit the artists a tag names after feat. or ft. as artists of their own"
 msgstr ""
@@ -3601,6 +3604,9 @@ msgstr "Sunucuda aç"
 msgid "Open release notes"
 msgstr "Sürüm notlarını aç"
 
+msgid "Open room when Rufin starts"
+msgstr ""
+
 msgid "Open settings"
 msgstr "Ayarları aç"
 
@@ -4411,9 +4417,6 @@ msgstr "Rufin ana bilgisayarı"
 
 msgid "Rufin needs local access to {path}"
 msgstr "Rufin'in {path} için yerel erişime ihtiyacı var"
-
-msgid "Rufin opens this room again at the same link whenever it starts"
-msgstr ""
 
 msgid "Rule actions"
 msgstr "Kural eylemleri"

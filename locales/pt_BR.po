@@ -1543,6 +1543,9 @@ msgstr "Criar playlist"
 msgid "Create"
 msgstr "Criar"
 
+msgid "Creating a room opens it at this link again"
+msgstr ""
+
 msgid ""
 "Credit the artists a tag names after feat. or ft. as artists of their own"
 msgstr "Ordenar artistas e álbuns por suas tags de ordenação em vez dos nomes"
@@ -3703,6 +3706,9 @@ msgstr "Abrir no servidor"
 msgid "Open release notes"
 msgstr "Abrir notas de lançamento"
 
+msgid "Open room when Rufin starts"
+msgstr ""
+
 msgid "Open settings"
 msgstr "Abrir configurações"
 
@@ -4532,9 +4538,6 @@ msgstr "Host do Rufin"
 
 msgid "Rufin needs local access to {path}"
 msgstr "O Rufin precisa de acesso local a {path}"
-
-msgid "Rufin opens this room again at the same link whenever it starts"
-msgstr ""
 
 msgid "Rule actions"
 msgstr "Ações de regra"

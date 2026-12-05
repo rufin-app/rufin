@@ -1525,6 +1525,9 @@ msgstr "Créer une playlist"
 msgid "Create"
 msgstr "Créer"
 
+msgid "Creating a room opens it at this link again"
+msgstr ""
+
 msgid ""
 "Credit the artists a tag names after feat. or ft. as artists of their own"
 msgstr ""
@@ -3599,6 +3602,9 @@ msgstr "Ouvrir sur le serveur"
 msgid "Open release notes"
 msgstr "Ouvrir les notes de version"
 
+msgid "Open room when Rufin starts"
+msgstr ""
+
 msgid "Open settings"
 msgstr "Ouvrir les paramètres"
 
@@ -4407,9 +4413,6 @@ msgstr "Hôte Rufin"
 
 msgid "Rufin needs local access to {path}"
 msgstr "Rufin a besoin d’un accès local à {path}"
-
-msgid "Rufin opens this room again at the same link whenever it starts"
-msgstr "Rufin rouvre ce salon au même lien à chaque démarrage"
 
 msgid "Rule actions"
 msgstr "Actions des règles"
@@ -6183,6 +6186,9 @@ msgstr "L'option de mise à jour automatique de {app_name} est invalide."
 msgctxt "Windows installer"
 msgid "Welcome to Rufin Setup"
 msgstr "Bienvenue dans l’installation de Rufin"
+
+#~ msgid "Rufin opens this room again at the same link whenever it starts"
+#~ msgstr "Rufin rouvre ce salon au même lien à chaque démarrage"
 
 #, fuzzy
 #~| msgid "Drag the ruler, or pick a line as it starts"

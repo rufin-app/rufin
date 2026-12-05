@@ -1427,6 +1427,9 @@ msgstr "创建播放列表"
 msgid "Create"
 msgstr "创建"
 
+msgid "Creating a room opens it at this link again"
+msgstr ""
+
 msgid ""
 "Credit the artists a tag names after feat. or ft. as artists of their own"
 msgstr "将 feat. 或 ft. 后的艺人视为单独的艺人"
@@ -3506,6 +3509,9 @@ msgstr "在服务器上打开"
 msgid "Open release notes"
 msgstr "打开发行日志"
 
+msgid "Open room when Rufin starts"
+msgstr ""
+
 msgid "Open settings"
 msgstr "打开设置"
 
@@ -4318,9 +4324,6 @@ msgstr "Rufin 主机"
 
 msgid "Rufin needs local access to {path}"
 msgstr "Rufin 需要本地路径 {path} 的访问权限"
-
-msgid "Rufin opens this room again at the same link whenever it starts"
-msgstr ""
 
 msgid "Rule actions"
 msgstr "规则操作"

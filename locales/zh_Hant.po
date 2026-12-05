@@ -1704,6 +1704,9 @@ msgstr "智慧播放清單"
 msgid "Create"
 msgstr "建立"
 
+msgid "Creating a room opens it at this link again"
+msgstr ""
+
 msgid ""
 "Credit the artists a tag names after feat. or ft. as artists of their own"
 msgstr ""
@@ -4158,6 +4161,9 @@ msgstr "在 Navidrome 上打開"
 msgid "Open release notes"
 msgstr "開啟更新記錄"
 
+msgid "Open room when Rufin starts"
+msgstr ""
+
 #, fuzzy
 #| msgid "App settings"
 msgid "Open settings"
@@ -5115,9 +5121,6 @@ msgid "Rufin host"
 msgstr ""
 
 msgid "Rufin needs local access to {path}"
-msgstr ""
-
-msgid "Rufin opens this room again at the same link whenever it starts"
 msgstr ""
 
 msgid "Rule actions"
