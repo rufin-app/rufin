@@ -184,6 +184,11 @@ msgstr ""
 "kopyalayarak bağlanın"
 
 msgid ""
+"Profiles come from AutoEQ, which picks the best measurement of each "
+"headphone. The one you choose becomes this output's equalizer."
+msgstr ""
+
+msgid ""
 "Relative paths start at the music folder or source URL. Local paths can also "
 "be absolute."
 msgstr ""
@@ -624,6 +629,11 @@ msgstr "Tüm Müzik"
 msgid "All Playlists"
 msgstr "Tüm Çalma Listeleri"
 
+#, fuzzy
+#| msgid "All Playlists"
+msgid "All pass"
+msgstr "Tüm Çalma Listeleri"
+
 msgid "All time"
 msgstr "Tüm zamanlar"
 
@@ -798,6 +808,15 @@ msgstr "Otomatik DJ"
 msgid "AutoEQ / APO"
 msgstr "AutoEQ / APO"
 
+msgid "AutoEQ has profiles for these headphones"
+msgstr ""
+
+msgid "AutoEQ headphone profiles"
+msgstr ""
+
+msgid "AutoEQ, import, rename, delete"
+msgstr ""
+
 msgid "Automatic Backups"
 msgstr "Otomatik Yedekler"
 
@@ -861,6 +880,11 @@ msgstr "Denge"
 msgid "Band layout"
 msgstr "Bant düzeni"
 
+#, fuzzy
+#| msgid "Bands"
+msgid "Band pass"
+msgstr "Bantlar"
+
 msgid "Band"
 msgstr "Bant"
 
@@ -919,6 +943,9 @@ msgstr "Parlaklık (%)"
 #| msgid "Brightness (%)"
 msgid "Brightness {}"
 msgstr "Parlaklık (%)"
+
+msgid "Built in"
+msgstr ""
 
 msgid "By Lyrics"
 msgstr "Şarkı Sözlerine Göre"
@@ -1717,6 +1744,9 @@ msgstr "Discord Rich Presence"
 msgid "Discord access in Flatpak"
 msgstr "Flatpak'te Discord erişimi"
 
+msgid "Dismiss"
+msgstr ""
+
 msgid "Display"
 msgstr "Görüntü"
 
@@ -2199,6 +2229,11 @@ msgid "For this import or export only. Leave empty for an unencrypted archive."
 msgstr ""
 "Yalnızca bu içe veya dışa aktarma için. Şifrelenmemiş arşiv için boş bırakın."
 
+#, fuzzy
+#| msgid "Continue from {device}"
+msgid "For {device}"
+msgstr "{device} cihazından devam et"
+
 msgid "Forget Source"
 msgstr "Kaynağı Unut"
 
@@ -2343,6 +2378,14 @@ msgstr "Misafir / herkese açık erişim"
 msgid "Halo"
 msgstr "Hale"
 
+msgid "Headphone model"
+msgstr ""
+
+#, fuzzy
+#| msgid "Laptop/Headphones"
+msgid "Headphones"
+msgstr "Dizüstü/Kulaklık"
+
 msgid "Heard"
 msgstr "Dinlendi"
 
@@ -2372,6 +2415,11 @@ msgstr "Yüksek Karşıtlıklı Koyu"
 
 msgid "High Contrast Light"
 msgstr "Yüksek Karşıtlıklı Açık"
+
+#, fuzzy
+#| msgid "High shelf"
+msgid "High pass"
+msgstr "Yüksek raf"
 
 msgid "High shelf"
 msgstr "Yüksek raf"
@@ -2826,6 +2874,9 @@ msgstr "Oda bağlantısı kesildi. Yeniden bağlanılıyor..."
 msgid "Loudness normalization"
 msgstr "Ses yüksekliği normalleştirme"
 
+msgid "Low pass"
+msgstr ""
+
 msgid "Low shelf"
 msgstr "Düşük raf"
 
@@ -2871,6 +2922,11 @@ msgstr ""
 
 msgid "Make {name} host and leave"
 msgstr ""
+
+#, fuzzy
+#| msgid "Rename preset"
+msgid "Manage presets"
+msgstr "Ön ayarı yeniden adlandır"
 
 msgid "Manage"
 msgstr "Yönet"
@@ -3241,6 +3297,11 @@ msgstr "Bağlı dosya yok"
 msgid "No folders selected"
 msgstr "Klasör seçilmedi"
 
+#, fuzzy
+#| msgid "No artwork found"
+msgid "No headphones found"
+msgstr "Kapak görseli bulunamadı"
+
 msgid "No limit"
 msgstr "Sınır yok"
 
@@ -3357,6 +3418,9 @@ msgstr "Ayarlanmadı"
 
 msgid "Not valid"
 msgstr "Geçerli değil"
+
+msgid "Notch"
+msgstr ""
 
 msgid "Nothing here yet"
 msgstr "Burada henüz bir şey yok"
@@ -6070,9 +6134,6 @@ msgstr "Rufin Kurulumuna Hoş Geldiniz"
 
 #~ msgid "Auto"
 #~ msgstr "Otomatik"
-
-#~ msgid "Bands"
-#~ msgstr "Bantlar"
 
 #~ msgid "Bandwidth"
 #~ msgstr "Bant genişliği"

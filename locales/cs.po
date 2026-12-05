@@ -149,6 +149,11 @@ msgid ""
 msgstr ""
 
 msgid ""
+"Profiles come from AutoEQ, which picks the best measurement of each "
+"headphone. The one you choose becomes this output's equalizer."
+msgstr ""
+
+msgid ""
 "Relative paths start at the music folder or source URL. Local paths can also "
 "be absolute."
 msgstr ""
@@ -604,6 +609,11 @@ msgstr "Všechna hudba"
 msgid "All Playlists"
 msgstr "Všechny playlisty"
 
+#, fuzzy
+#| msgid "All Playlists"
+msgid "All pass"
+msgstr "Všechny playlisty"
+
 msgid "All time"
 msgstr ""
 
@@ -811,6 +821,15 @@ msgstr "Auto DJ"
 msgid "AutoEQ / APO"
 msgstr ""
 
+msgid "AutoEQ has profiles for these headphones"
+msgstr ""
+
+msgid "AutoEQ headphone profiles"
+msgstr ""
+
+msgid "AutoEQ, import, rename, delete"
+msgstr ""
+
 #, fuzzy
 #| msgid "Automatic updates"
 msgid "Automatic Backups"
@@ -896,6 +915,9 @@ msgstr "Taneční hudba"
 msgid "Band layout"
 msgstr ""
 
+msgid "Band pass"
+msgstr ""
+
 msgid "Band"
 msgstr ""
 
@@ -961,6 +983,9 @@ msgid "Brightness (%)"
 msgstr ""
 
 msgid "Brightness {}"
+msgstr ""
+
+msgid "Built in"
 msgstr ""
 
 #, fuzzy
@@ -1992,6 +2017,9 @@ msgstr "Rozšířené informace o přehrávání"
 msgid "Discord access in Flatpak"
 msgstr ""
 
+msgid "Dismiss"
+msgstr ""
+
 msgid "Display"
 msgstr ""
 
@@ -2584,6 +2612,11 @@ msgid "For this import or export only. Leave empty for an unencrypted archive."
 msgstr ""
 
 #, fuzzy
+#| msgid "This device"
+msgid "For {device}"
+msgstr "Toto zařízení"
+
+#, fuzzy
 #| msgid "Forget Server"
 msgid "Forget Source"
 msgstr "Zapomenout server"
@@ -2747,6 +2780,14 @@ msgstr ""
 msgid "Halo"
 msgstr ""
 
+msgid "Headphone model"
+msgstr ""
+
+#, fuzzy
+#| msgid "Laptop/Headphones"
+msgid "Headphones"
+msgstr "Laptop/sluchátka"
+
 msgid "Heard"
 msgstr ""
 
@@ -2777,6 +2818,9 @@ msgid "High Contrast Dark"
 msgstr ""
 
 msgid "High Contrast Light"
+msgstr ""
+
+msgid "High pass"
 msgstr ""
 
 msgid "High shelf"
@@ -3331,6 +3375,9 @@ msgstr "Připojování k {device}..."
 msgid "Loudness normalization"
 msgstr "Normalizace hlasitosti"
 
+msgid "Low pass"
+msgstr ""
+
 msgid "Low shelf"
 msgstr ""
 
@@ -3383,6 +3430,11 @@ msgstr ""
 
 msgid "Make {name} host and leave"
 msgstr ""
+
+#, fuzzy
+#| msgid "Preset"
+msgid "Manage presets"
+msgstr "Předvolba"
 
 msgid "Manage"
 msgstr "Spravovat"
@@ -3837,6 +3889,11 @@ msgstr "Nebyla vybrána žádná složka"
 msgid "No folders selected"
 msgstr "Nebyly vybrány žádné složky"
 
+#, fuzzy
+#| msgid "No network devices found"
+msgid "No headphones found"
+msgstr "Nebyly nalezeny žádné sítové zařízení"
+
 msgid "No limit"
 msgstr "Bez omezení"
 
@@ -3982,6 +4039,9 @@ msgid "Not set"
 msgstr "Není připojeno"
 
 msgid "Not valid"
+msgstr ""
+
+msgid "Notch"
 msgstr ""
 
 msgid "Nothing here yet"
@@ -7487,11 +7547,6 @@ msgstr ""
 #~ msgstr ""
 #~ "Tímto se odstraní server, metadata knihovny uložená v mezipaměti, snímek "
 #~ "fronty a uložený token pro"
-
-#, fuzzy
-#~| msgid "This device"
-#~ msgid "Another device"
-#~ msgstr "Toto zařízení"
 
 #, fuzzy
 #~| msgid "Saved Sources"

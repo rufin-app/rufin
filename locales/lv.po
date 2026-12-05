@@ -162,6 +162,11 @@ msgid ""
 msgstr ""
 
 msgid ""
+"Profiles come from AutoEQ, which picks the best measurement of each "
+"headphone. The one you choose becomes this output's equalizer."
+msgstr ""
+
+msgid ""
 "Relative paths start at the music folder or source URL. Local paths can also "
 "be absolute."
 msgstr ""
@@ -633,6 +638,11 @@ msgstr "Visa mūzika"
 msgid "All Playlists"
 msgstr "Visi atskaņošanas saraksti"
 
+#, fuzzy
+#| msgid "All Playlists"
+msgid "All pass"
+msgstr "Visi atskaņošanas saraksti"
+
 msgid "All time"
 msgstr ""
 
@@ -836,6 +846,15 @@ msgstr "Automātiskais DJ"
 msgid "AutoEQ / APO"
 msgstr ""
 
+msgid "AutoEQ has profiles for these headphones"
+msgstr ""
+
+msgid "AutoEQ headphone profiles"
+msgstr ""
+
+msgid "AutoEQ, import, rename, delete"
+msgstr ""
+
 msgid "Automatic Backups"
 msgstr "Automātiskas dublējumkopijas"
 
@@ -909,6 +928,9 @@ msgstr "Dejas"
 msgid "Band layout"
 msgstr ""
 
+msgid "Band pass"
+msgstr ""
+
 msgid "Band"
 msgstr ""
 
@@ -972,6 +994,9 @@ msgid "Brightness (%)"
 msgstr ""
 
 msgid "Brightness {}"
+msgstr ""
+
+msgid "Built in"
 msgstr ""
 
 #, fuzzy
@@ -1961,6 +1986,9 @@ msgstr "Discord bagātīgā klātbūtne"
 msgid "Discord access in Flatpak"
 msgstr ""
 
+msgid "Dismiss"
+msgstr ""
+
 #, fuzzy
 #| msgid "Reset display"
 msgid "Display"
@@ -2537,6 +2565,11 @@ msgstr ""
 "Piemērojams tikai šai importēšanas vai eksportēšanas operācijai. Atstājiet "
 "tukšu, lai izveidotu nešifrētu arhivu."
 
+#, fuzzy
+#| msgid "On this device"
+msgid "For {device}"
+msgstr "Šajā ierīcē"
+
 msgid "Forget Source"
 msgstr "Aizmirst avotu"
 
@@ -2697,6 +2730,14 @@ msgstr "Viesis / publiska piekļuve"
 msgid "Halo"
 msgstr ""
 
+msgid "Headphone model"
+msgstr ""
+
+#, fuzzy
+#| msgid "Laptop/Headphones"
+msgid "Headphones"
+msgstr "Klēpjdators/Austiņas"
+
 msgid "Heard"
 msgstr ""
 
@@ -2727,6 +2768,9 @@ msgid "High Contrast Dark"
 msgstr ""
 
 msgid "High Contrast Light"
+msgstr ""
+
+msgid "High pass"
 msgstr ""
 
 msgid "High shelf"
@@ -3277,6 +3321,9 @@ msgstr "Savienojums pārtraukts. Atjaunojam savienojumu..."
 msgid "Loudness normalization"
 msgstr "Skaļuma normalizācija"
 
+msgid "Low pass"
+msgstr ""
+
 msgid "Low shelf"
 msgstr ""
 
@@ -3327,6 +3374,11 @@ msgstr ""
 
 msgid "Make {name} host and leave"
 msgstr ""
+
+#, fuzzy
+#| msgid "Paste preset"
+msgid "Manage presets"
+msgstr "Ielīmēt iepriekš iestatīto"
 
 msgid "Manage"
 msgstr "Pārvaldīt"
@@ -3773,6 +3825,11 @@ msgstr "Nav izvēlēta mape"
 msgid "No folders selected"
 msgstr "Nav izvēlētu mapu"
 
+#, fuzzy
+#| msgid "No cached results found."
+msgid "No headphones found"
+msgstr "Kešoti rezultāti nav atrasti."
+
 msgid "No limit"
 msgstr "Nav ierobežojuma"
 
@@ -3902,6 +3959,9 @@ msgid "Not set"
 msgstr "Nav iestatīts"
 
 msgid "Not valid"
+msgstr ""
+
+msgid "Notch"
 msgstr ""
 
 msgid "Nothing here yet"
@@ -7362,11 +7422,6 @@ msgstr "Laipni lūdzam Rufin instalācijas programmā"
 #~ "un saglabāto žetonu priekš"
 
 #, fuzzy
-#~| msgid "On this device"
-#~ msgid "Another device"
-#~ msgstr "Šajā ierīcē"
-
-#, fuzzy
 #~| msgid "Apply"
 #~ msgid "Applied"
 #~ msgstr "Pielietot"
@@ -7862,9 +7917,6 @@ msgstr "Laipni lūdzam Rufin instalācijas programmā"
 
 #~ msgid "Music Server"
 #~ msgstr "Mūzikas serveris"
-
-#~ msgid "No cached results found."
-#~ msgstr "Kešoti rezultāti nav atrasti."
 
 #~ msgid "No cached tracks yet. Sync the server to preview matches."
 #~ msgstr ""

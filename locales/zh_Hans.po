@@ -144,6 +144,11 @@ msgid ""
 msgstr "在另一台设备上打开 Rufin Connect，点击 “加入” 或复制邀请码即可连接"
 
 msgid ""
+"Profiles come from AutoEQ, which picks the best measurement of each "
+"headphone. The one you choose becomes this output's equalizer."
+msgstr ""
+
+msgid ""
 "Relative paths start at the music folder or source URL. Local paths can also "
 "be absolute."
 msgstr "相对路径基于音乐文件夹或数据源 URL，本地支持绝对路径。"
@@ -534,6 +539,11 @@ msgstr "全部音乐"
 msgid "All Playlists"
 msgstr "全部播放列表"
 
+#, fuzzy
+#| msgid "All Playlists"
+msgid "All pass"
+msgstr "全部播放列表"
+
 msgid "All time"
 msgstr "不限"
 
@@ -709,6 +719,15 @@ msgstr "自动 DJ"
 msgid "AutoEQ / APO"
 msgstr "AutoEQ / APO"
 
+msgid "AutoEQ has profiles for these headphones"
+msgstr ""
+
+msgid "AutoEQ headphone profiles"
+msgstr ""
+
+msgid "AutoEQ, import, rename, delete"
+msgstr ""
+
 msgid "Automatic Backups"
 msgstr "自动备份"
 
@@ -772,6 +791,11 @@ msgstr "平衡"
 msgid "Band layout"
 msgstr "频段布局"
 
+#, fuzzy
+#| msgid "Bands"
+msgid "Band pass"
+msgstr "频段"
+
 msgid "Band"
 msgstr "频段"
 
@@ -830,6 +854,9 @@ msgstr "亮度 (%)"
 #| msgid "Brightness (%)"
 msgid "Brightness {}"
 msgstr "亮度 (%)"
+
+msgid "Built in"
+msgstr ""
 
 msgid "By Lyrics"
 msgstr "按歌词"
@@ -1618,6 +1645,9 @@ msgstr "Discord Rich Presence"
 msgid "Discord access in Flatpak"
 msgstr "Flatpak 中的 Discord 访问权限"
 
+msgid "Dismiss"
+msgstr ""
+
 msgid "Display"
 msgstr "显示"
 
@@ -2099,6 +2129,11 @@ msgstr "字体大小 (px)"
 msgid "For this import or export only. Leave empty for an unencrypted archive."
 msgstr "仅用于本次导入或导出。留空则不加密。"
 
+#, fuzzy
+#| msgid "Continue from {device}"
+msgid "For {device}"
+msgstr "从 {device} 继续播放"
+
 msgid "Forget Source"
 msgstr "忘记数据源"
 
@@ -2245,6 +2280,14 @@ msgstr "访客 / 公开访问"
 msgid "Halo"
 msgstr "光环"
 
+msgid "Headphone model"
+msgstr ""
+
+#, fuzzy
+#| msgid "Laptop/Headphones"
+msgid "Headphones"
+msgstr "笔记本电脑/耳机"
+
 msgid "Heard"
 msgstr "已播"
 
@@ -2276,6 +2319,11 @@ msgstr "高对比度深色模式"
 
 msgid "High Contrast Light"
 msgstr "高对比度浅色模式"
+
+#, fuzzy
+#| msgid "High shelf"
+msgid "High pass"
+msgstr "高频搁架"
 
 msgid "High shelf"
 msgstr "高频搁架"
@@ -2731,6 +2779,9 @@ msgstr "房间连接中断。正在重新连接…"
 msgid "Loudness normalization"
 msgstr "响度标准化"
 
+msgid "Low pass"
+msgstr ""
+
 msgid "Low shelf"
 msgstr "低频搁架"
 
@@ -2775,6 +2826,11 @@ msgstr ""
 
 msgid "Make {name} host and leave"
 msgstr ""
+
+#, fuzzy
+#| msgid "Rename preset"
+msgid "Manage presets"
+msgstr "重命名预设"
 
 msgid "Manage"
 msgstr "管理"
@@ -3147,6 +3203,11 @@ msgstr "未关联文件"
 msgid "No folders selected"
 msgstr "未选中文件夹"
 
+#, fuzzy
+#| msgid "No artwork found"
+msgid "No headphones found"
+msgstr "未找到封面"
+
 msgid "No limit"
 msgstr "无限制"
 
@@ -3263,6 +3324,9 @@ msgstr "未设置"
 
 msgid "Not valid"
 msgstr "无效"
+
+msgid "Notch"
+msgstr ""
 
 msgid "Nothing here yet"
 msgstr "暂无内容"
@@ -5975,9 +6039,6 @@ msgstr "欢迎使用 Rufin 安装程序"
 
 #~ msgid "Auto"
 #~ msgstr "自动"
-
-#~ msgid "Bands"
-#~ msgstr "频段"
 
 #~ msgid "Bandwidth"
 #~ msgstr "带宽"

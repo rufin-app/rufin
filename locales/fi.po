@@ -144,6 +144,11 @@ msgid ""
 msgstr ""
 
 msgid ""
+"Profiles come from AutoEQ, which picks the best measurement of each "
+"headphone. The one you choose becomes this output's equalizer."
+msgstr ""
+
+msgid ""
 "Relative paths start at the music folder or source URL. Local paths can also "
 "be absolute."
 msgstr ""
@@ -560,6 +565,11 @@ msgstr "Kaikki musiikki"
 msgid "All Playlists"
 msgstr "Kaikki soittolistat"
 
+#, fuzzy
+#| msgid "All Playlists"
+msgid "All pass"
+msgstr "Kaikki soittolistat"
+
 msgid "All time"
 msgstr ""
 
@@ -753,6 +763,15 @@ msgstr "Automaattinen DJ"
 msgid "AutoEQ / APO"
 msgstr ""
 
+msgid "AutoEQ has profiles for these headphones"
+msgstr ""
+
+msgid "AutoEQ headphone profiles"
+msgstr ""
+
+msgid "AutoEQ, import, rename, delete"
+msgstr ""
+
 msgid "Automatic Backups"
 msgstr "Automaattiset varmuuskopiot"
 
@@ -824,6 +843,9 @@ msgstr "Tasapaino"
 msgid "Band layout"
 msgstr ""
 
+msgid "Band pass"
+msgstr ""
+
 msgid "Band"
 msgstr ""
 
@@ -888,6 +910,9 @@ msgstr "Kirkkaus (%)"
 #| msgid "Brightness (%)"
 msgid "Brightness {}"
 msgstr "Kirkkaus (%)"
+
+msgid "Built in"
+msgstr ""
 
 #, fuzzy
 #| msgid "Lyrics"
@@ -1749,6 +1774,9 @@ msgstr "Discordin rikastettu läsnäolo"
 msgid "Discord access in Flatpak"
 msgstr ""
 
+msgid "Dismiss"
+msgstr ""
+
 msgid "Display"
 msgstr "Näkymä"
 
@@ -2265,6 +2293,11 @@ msgstr "Fonttikoko (px)"
 msgid "For this import or export only. Leave empty for an unencrypted archive."
 msgstr ""
 
+#, fuzzy
+#| msgid "On this device"
+msgid "For {device}"
+msgstr "Tällä laitteella"
+
 msgid "Forget Source"
 msgstr "Unohda lähde"
 
@@ -2415,6 +2448,12 @@ msgstr ""
 msgid "Halo"
 msgstr ""
 
+msgid "Headphone model"
+msgstr ""
+
+msgid "Headphones"
+msgstr ""
+
 msgid "Heard"
 msgstr ""
 
@@ -2445,6 +2484,9 @@ msgid "High Contrast Dark"
 msgstr ""
 
 msgid "High Contrast Light"
+msgstr ""
+
+msgid "High pass"
 msgstr ""
 
 msgid "High shelf"
@@ -2968,6 +3010,9 @@ msgstr "Yhteys katkesi. Yhdistetään uudelleen…"
 msgid "Loudness normalization"
 msgstr ""
 
+msgid "Low pass"
+msgstr ""
+
 msgid "Low shelf"
 msgstr ""
 
@@ -3018,6 +3063,11 @@ msgstr ""
 
 msgid "Make {name} host and leave"
 msgstr ""
+
+#, fuzzy
+#| msgid "Rename preset"
+msgid "Manage presets"
+msgstr "Nimeä esiasetus uudelleen"
 
 msgid "Manage"
 msgstr "Hallitse"
@@ -3428,6 +3478,11 @@ msgstr "Kansiota ei ole valittu"
 msgid "No folders selected"
 msgstr "Kansioita ei ole valittu"
 
+#, fuzzy
+#| msgid "No artwork found"
+msgid "No headphones found"
+msgstr "Kuvitusta ei löytynyt"
+
 msgid "No limit"
 msgstr ""
 
@@ -3560,6 +3615,9 @@ msgstr "Ei yhdistetty"
 
 msgid "Not valid"
 msgstr "Ei kelvollinen"
+
+msgid "Notch"
+msgstr ""
 
 msgid "Nothing here yet"
 msgstr "Täällä ei ole mitään vielä"
@@ -6851,11 +6909,6 @@ msgstr "Tervetuloa Rufinin asennukseen"
 
 #~ msgid "Remove from Pins"
 #~ msgstr "Poista kiinnityksistä"
-
-#, fuzzy
-#~| msgid "On this device"
-#~ msgid "Another device"
-#~ msgstr "Tällä laitteella"
 
 #~ msgid "Applied"
 #~ msgstr "Toteutettu"

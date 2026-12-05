@@ -172,6 +172,11 @@ msgstr ""
 "kopeerides kutsekoodi"
 
 msgid ""
+"Profiles come from AutoEQ, which picks the best measurement of each "
+"headphone. The one you choose becomes this output's equalizer."
+msgstr ""
+
+msgid ""
 "Relative paths start at the music folder or source URL. Local paths can also "
 "be absolute."
 msgstr ""
@@ -603,6 +608,11 @@ msgstr "Kogu muusika"
 msgid "All Playlists"
 msgstr "Kõik esitusloendid"
 
+#, fuzzy
+#| msgid "All Playlists"
+msgid "All pass"
+msgstr "Kõik esitusloendid"
+
 msgid "All time"
 msgstr "Läbi aegade"
 
@@ -786,6 +796,15 @@ msgstr "Automaatne diskor"
 msgid "AutoEQ / APO"
 msgstr "AutoEQ / APO"
 
+msgid "AutoEQ has profiles for these headphones"
+msgstr ""
+
+msgid "AutoEQ headphone profiles"
+msgstr ""
+
+msgid "AutoEQ, import, rename, delete"
+msgstr ""
+
 msgid "Automatic Backups"
 msgstr "Automaatsed varundused"
 
@@ -853,6 +872,11 @@ msgstr "Tasakaal"
 msgid "Band layout"
 msgstr "Sagedusribade paigutus"
 
+#, fuzzy
+#| msgid "Bands"
+msgid "Band pass"
+msgstr "Sagedusribad"
+
 msgid "Band"
 msgstr "Sagedusriba"
 
@@ -913,6 +937,9 @@ msgstr "Eredus (%)"
 #| msgid "Brightness (%)"
 msgid "Brightness {}"
 msgstr "Eredus (%)"
+
+msgid "Built in"
+msgstr ""
 
 msgid "By Lyrics"
 msgstr "Laulusõnade alusel"
@@ -1744,6 +1771,9 @@ msgstr "Andmerikas olekuteave Discordis"
 msgid "Discord access in Flatpak"
 msgstr "Ligipääs Discordile Flatpaki paigalduse puhul"
 
+msgid "Dismiss"
+msgstr ""
+
 msgid "Display"
 msgstr "Ekraan"
 
@@ -2242,6 +2272,11 @@ msgstr ""
 "Vaid selle importimise või eksportimise jaoks. Krüptimata arhiivi jaoks jäta "
 "tühjaks."
 
+#, fuzzy
+#| msgid "Another device"
+msgid "For {device}"
+msgstr "Muu seade"
+
 msgid "Forget Source"
 msgstr "Unusta allikas"
 
@@ -2390,6 +2425,14 @@ msgstr "Avalik ligipääs, sh külalistele"
 msgid "Halo"
 msgstr "Halonähtus"
 
+msgid "Headphone model"
+msgstr ""
+
+#, fuzzy
+#| msgid "Laptop/Headphones"
+msgid "Headphones"
+msgstr "Sülearvuti/kõrvaklapid"
+
 msgid "Heard"
 msgstr ""
 
@@ -2421,6 +2464,11 @@ msgstr ""
 
 msgid "High Contrast Light"
 msgstr ""
+
+#, fuzzy
+#| msgid "High shelf"
+msgid "High pass"
+msgstr "Kõrgsageduste filter"
 
 msgid "High shelf"
 msgstr "Kõrgsageduste filter"
@@ -2922,6 +2970,9 @@ msgstr "Ühendus on katkenud. Proovin uuesti ühendada..."
 msgid "Loudness normalization"
 msgstr "Helivaljuse normaliseerimine"
 
+msgid "Low pass"
+msgstr ""
+
 msgid "Low shelf"
 msgstr "Madalate sageduste filter"
 
@@ -2972,6 +3023,11 @@ msgstr ""
 
 msgid "Make {name} host and leave"
 msgstr ""
+
+#, fuzzy
+#| msgid "Rename preset"
+msgid "Manage presets"
+msgstr "Muuda eelseadistuse nime"
 
 msgid "Manage"
 msgstr "Halda"
@@ -3373,6 +3429,11 @@ msgstr "Ühtegi faili pole seotud"
 msgid "No folders selected"
 msgstr "Kaustad on valimata"
 
+#, fuzzy
+#| msgid "No cached results found."
+msgid "No headphones found"
+msgstr "Puhverdatud sisu ei leidu."
+
 msgid "No limit"
 msgstr "Piirang puudub"
 
@@ -3493,6 +3554,9 @@ msgstr "Määratlemata"
 
 msgid "Not valid"
 msgstr "Pole kehtiv"
+
+msgid "Notch"
+msgstr ""
 
 msgid "Nothing here yet"
 msgstr "Siin pole veel midagi"
@@ -6455,9 +6519,6 @@ msgstr "Tere tulemast, see on Rufini paigaldusprogramm"
 #~ msgid "Auto"
 #~ msgstr "Automaatne"
 
-#~ msgid "Bands"
-#~ msgstr "Sagedusribad"
-
 #~ msgid "Bandwidth"
 #~ msgstr "Ribalaius"
 
@@ -6740,9 +6801,6 @@ msgstr "Tere tulemast, see on Rufini paigaldusprogramm"
 #~ msgstr ""
 #~ "Järgnevaga kustutakse serveriteave, puhverdatud meediumikogu andmed, "
 #~ "esitusjärjekorra hetkvaade ja salvestatud tunnusload teenusest"
-
-#~ msgid "Another device"
-#~ msgstr "Muu seade"
 
 #~ msgid "Applied"
 #~ msgstr "Rakendatud"
@@ -7241,9 +7299,6 @@ msgstr "Tere tulemast, see on Rufini paigaldusprogramm"
 
 #~ msgid "Music Server"
 #~ msgstr "Muusikaserver"
-
-#~ msgid "No cached results found."
-#~ msgstr "Puhverdatud sisu ei leidu."
 
 #~ msgid "No cached tracks yet. Sync the server to preview matches."
 #~ msgstr ""

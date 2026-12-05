@@ -180,6 +180,11 @@ msgstr ""
 "copiando o código de convite"
 
 msgid ""
+"Profiles come from AutoEQ, which picks the best measurement of each "
+"headphone. The one you choose becomes this output's equalizer."
+msgstr ""
+
+msgid ""
 "Relative paths start at the music folder or source URL. Local paths can also "
 "be absolute."
 msgstr ""
@@ -618,6 +623,11 @@ msgstr "Todas as músicas"
 msgid "All Playlists"
 msgstr "Todas as playlists"
 
+#, fuzzy
+#| msgid "All Playlists"
+msgid "All pass"
+msgstr "Todas as playlists"
+
 msgid "All time"
 msgstr "Todo o tempo"
 
@@ -799,6 +809,15 @@ msgstr "Auto DJ"
 msgid "AutoEQ / APO"
 msgstr "AutoEQ / APO"
 
+msgid "AutoEQ has profiles for these headphones"
+msgstr ""
+
+msgid "AutoEQ headphone profiles"
+msgstr ""
+
+msgid "AutoEQ, import, rename, delete"
+msgstr ""
+
 msgid "Automatic Backups"
 msgstr "Backups automáticos"
 
@@ -866,6 +885,11 @@ msgstr "Balanço"
 msgid "Band layout"
 msgstr "Layout da banda"
 
+#, fuzzy
+#| msgid "Bands"
+msgid "Band pass"
+msgstr "Bandas"
+
 msgid "Band"
 msgstr "Banda"
 
@@ -926,6 +950,9 @@ msgstr "Brilho (%)"
 #| msgid "Brightness (%)"
 msgid "Brightness {}"
 msgstr "Brilho (%)"
+
+msgid "Built in"
+msgstr ""
 
 msgid "By Lyrics"
 msgstr "Por letras"
@@ -1751,6 +1778,9 @@ msgstr "Discord Rich Presence"
 msgid "Discord access in Flatpak"
 msgstr "Acesso ao Discord no Flatpak"
 
+msgid "Dismiss"
+msgstr ""
+
 msgid "Display"
 msgstr "Exibição"
 
@@ -2242,6 +2272,11 @@ msgstr ""
 "Apenas para esta importação ou exportação. Deixe em branco para um arquivo "
 "não criptografado."
 
+#, fuzzy
+#| msgid "Another device"
+msgid "For {device}"
+msgstr "Outro dispositivo"
+
 msgid "Forget Source"
 msgstr "Esquecer fonte"
 
@@ -2388,6 +2423,14 @@ msgstr "Acesso de convidado / público"
 msgid "Halo"
 msgstr "Halo"
 
+msgid "Headphone model"
+msgstr ""
+
+#, fuzzy
+#| msgid "Laptop/Headphones"
+msgid "Headphones"
+msgstr "Laptop/Fones de ouvido"
+
 msgid "Heard"
 msgstr "Ouvido"
 
@@ -2419,6 +2462,11 @@ msgstr ""
 
 msgid "High Contrast Light"
 msgstr ""
+
+#, fuzzy
+#| msgid "High shelf"
+msgid "High pass"
+msgstr "Prateleira alta"
 
 msgid "High shelf"
 msgstr "Prateleira alta"
@@ -2905,6 +2953,9 @@ msgstr "Conexão perdida. Reconectando..."
 msgid "Loudness normalization"
 msgstr "Normalização de loudness"
 
+msgid "Low pass"
+msgstr ""
+
 msgid "Low shelf"
 msgstr "Prateleira baixa"
 
@@ -2957,6 +3008,11 @@ msgstr ""
 
 msgid "Make {name} host and leave"
 msgstr ""
+
+#, fuzzy
+#| msgid "Rename preset"
+msgid "Manage presets"
+msgstr "Renomear predefinição"
 
 msgid "Manage"
 msgstr "Gerenciar"
@@ -3337,6 +3393,11 @@ msgstr "Nenhum arquivo vinculado"
 msgid "No folders selected"
 msgstr "Nenhuma pasta selecionada"
 
+#, fuzzy
+#| msgid "No artwork found"
+msgid "No headphones found"
+msgstr "Nenhuma capa encontrada"
+
 msgid "No limit"
 msgstr "Sem limite"
 
@@ -3455,6 +3516,9 @@ msgstr "Não conectado"
 
 msgid "Not valid"
 msgstr "Inválido"
+
+msgid "Notch"
+msgstr ""
 
 msgid "Nothing here yet"
 msgstr "Nada aqui ainda"
@@ -6262,9 +6326,6 @@ msgstr "Bem-vindo à configuração do Rufin"
 #~ msgid "Auto"
 #~ msgstr "Auto"
 
-#~ msgid "Bands"
-#~ msgstr "Bandas"
-
 #~ msgid "Bandwidth"
 #~ msgstr "Largura de banda"
 
@@ -6556,9 +6617,6 @@ msgstr "Bem-vindo à configuração do Rufin"
 #~ msgstr ""
 #~ "Isso remove o servidor, metadados da biblioteca em cache, instantâneo da "
 #~ "fila e token salvo para"
-
-#~ msgid "Another device"
-#~ msgstr "Outro dispositivo"
 
 #~ msgid "Applied"
 #~ msgstr "Aplicado"

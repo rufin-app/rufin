@@ -144,6 +144,11 @@ msgid ""
 msgstr ""
 
 msgid ""
+"Profiles come from AutoEQ, which picks the best measurement of each "
+"headphone. The one you choose becomes this output's equalizer."
+msgstr ""
+
+msgid ""
 "Relative paths start at the music folder or source URL. Local paths can also "
 "be absolute."
 msgstr ""
@@ -591,6 +596,11 @@ msgstr "所有音樂"
 msgid "All Playlists"
 msgstr "所有播放清單"
 
+#, fuzzy
+#| msgid "All Playlists"
+msgid "All pass"
+msgstr "所有播放清單"
+
 msgid "All time"
 msgstr ""
 
@@ -796,6 +806,15 @@ msgstr "自動 DJ"
 msgid "AutoEQ / APO"
 msgstr ""
 
+msgid "AutoEQ has profiles for these headphones"
+msgstr ""
+
+msgid "AutoEQ headphone profiles"
+msgstr ""
+
+msgid "AutoEQ, import, rename, delete"
+msgstr ""
+
 #, fuzzy
 #| msgid "Automatic updates"
 msgid "Automatic Backups"
@@ -877,6 +896,9 @@ msgstr "舞曲"
 msgid "Band layout"
 msgstr ""
 
+msgid "Band pass"
+msgstr ""
+
 msgid "Band"
 msgstr ""
 
@@ -940,6 +962,9 @@ msgid "Brightness (%)"
 msgstr ""
 
 msgid "Brightness {}"
+msgstr ""
+
+msgid "Built in"
 msgstr ""
 
 #, fuzzy
@@ -1947,6 +1972,9 @@ msgstr ""
 msgid "Discord access in Flatpak"
 msgstr ""
 
+msgid "Dismiss"
+msgstr ""
+
 msgid "Display"
 msgstr ""
 
@@ -2531,6 +2559,11 @@ msgid "For this import or export only. Leave empty for an unencrypted archive."
 msgstr ""
 
 #, fuzzy
+#| msgid "This device"
+msgid "For {device}"
+msgstr "此裝置"
+
+#, fuzzy
 #| msgid "Forget Server"
 msgid "Forget Source"
 msgstr "遺忘伺服器"
@@ -2692,6 +2725,12 @@ msgstr ""
 msgid "Halo"
 msgstr ""
 
+msgid "Headphone model"
+msgstr ""
+
+msgid "Headphones"
+msgstr ""
+
 msgid "Heard"
 msgstr ""
 
@@ -2722,6 +2761,9 @@ msgid "High Contrast Dark"
 msgstr ""
 
 msgid "High Contrast Light"
+msgstr ""
+
+msgid "High pass"
 msgstr ""
 
 msgid "High shelf"
@@ -3250,6 +3292,9 @@ msgstr "正在連接到 {device}..."
 msgid "Loudness normalization"
 msgstr "響度正規化"
 
+msgid "Low pass"
+msgstr ""
+
 msgid "Low shelf"
 msgstr ""
 
@@ -3302,6 +3347,11 @@ msgstr ""
 
 msgid "Make {name} host and leave"
 msgstr ""
+
+#, fuzzy
+#| msgid "Preset"
+msgid "Manage presets"
+msgstr "預設集"
 
 msgid "Manage"
 msgstr "管理"
@@ -3752,6 +3802,11 @@ msgstr "無資料夾被選擇"
 msgid "No folders selected"
 msgstr "無資料夾被選擇"
 
+#, fuzzy
+#| msgid "No network devices found"
+msgid "No headphones found"
+msgstr "找不到網路裝置"
+
 msgid "No limit"
 msgstr "無上限"
 
@@ -3894,6 +3949,9 @@ msgid "Not set"
 msgstr "未連接"
 
 msgid "Not valid"
+msgstr ""
+
+msgid "Notch"
 msgstr ""
 
 msgid "Nothing here yet"
@@ -7241,11 +7299,6 @@ msgstr ""
 #~ "saved token for"
 #~ msgstr ""
 #~ "這會移除伺服器，以及其音樂庫元資料快取、播放佇列快照、已儲存的登入憑證"
-
-#, fuzzy
-#~| msgid "This device"
-#~ msgid "Another device"
-#~ msgstr "此裝置"
 
 #, fuzzy
 #~| msgid "Change Secret Storage"

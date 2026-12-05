@@ -186,6 +186,11 @@ msgstr ""
 "«Присоединиться» или путём копирования кода приглашения"
 
 msgid ""
+"Profiles come from AutoEQ, which picks the best measurement of each "
+"headphone. The one you choose becomes this output's equalizer."
+msgstr ""
+
+msgid ""
 "Relative paths start at the music folder or source URL. Local paths can also "
 "be absolute."
 msgstr ""
@@ -628,6 +633,11 @@ msgstr "Вся Музыка"
 msgid "All Playlists"
 msgstr "Все плейлисты"
 
+#, fuzzy
+#| msgid "All Playlists"
+msgid "All pass"
+msgstr "Все плейлисты"
+
 msgid "All time"
 msgstr "Всё время"
 
@@ -806,6 +816,15 @@ msgstr "Авто-DJ"
 msgid "AutoEQ / APO"
 msgstr "AutoEQ / APO"
 
+msgid "AutoEQ has profiles for these headphones"
+msgstr ""
+
+msgid "AutoEQ headphone profiles"
+msgstr ""
+
+msgid "AutoEQ, import, rename, delete"
+msgstr ""
+
 msgid "Automatic Backups"
 msgstr "Автоматическое создание резервных копий"
 
@@ -871,6 +890,11 @@ msgstr "Баланс"
 msgid "Band layout"
 msgstr "Компоновка диапазона"
 
+#, fuzzy
+#| msgid "Bands"
+msgid "Band pass"
+msgstr "Диапазоны"
+
 msgid "Band"
 msgstr "Диапазон"
 
@@ -931,6 +955,9 @@ msgstr "Яркость (%)"
 #| msgid "Brightness (%)"
 msgid "Brightness {}"
 msgstr "Яркость (%)"
+
+msgid "Built in"
+msgstr ""
 
 msgid "By Lyrics"
 msgstr "По текстам песен"
@@ -1753,6 +1780,9 @@ msgstr "Discord Rich Presence"
 msgid "Discord access in Flatpak"
 msgstr "Доступ к Discord в Flatpak"
 
+msgid "Dismiss"
+msgstr ""
+
 msgid "Display"
 msgstr "Отображение"
 
@@ -2242,6 +2272,11 @@ msgstr ""
 "Предназначено только для импорта или экспорта. Оставьте пустым, чтобы "
 "создать незашифрованный архив."
 
+#, fuzzy
+#| msgid "Another device"
+msgid "For {device}"
+msgstr "Другое устройство"
+
 msgid "Forget Source"
 msgstr "Удалить источник"
 
@@ -2388,6 +2423,14 @@ msgstr "Гостевой / публичный доступ"
 msgid "Halo"
 msgstr "Halo"
 
+msgid "Headphone model"
+msgstr ""
+
+#, fuzzy
+#| msgid "Laptop/Headphones"
+msgid "Headphones"
+msgstr "Ноутбук/Наушники"
+
 msgid "Heard"
 msgstr "Услышанное"
 
@@ -2419,6 +2462,11 @@ msgstr ""
 
 msgid "High Contrast Light"
 msgstr ""
+
+#, fuzzy
+#| msgid "High shelf"
+msgid "High pass"
+msgstr "Высокая полка"
 
 msgid "High shelf"
 msgstr "Высокая полка"
@@ -2891,6 +2939,9 @@ msgstr "Соединение с комнатой потеряно. Повтор�
 msgid "Loudness normalization"
 msgstr "Нормализация громкости"
 
+msgid "Low pass"
+msgstr ""
+
 msgid "Low shelf"
 msgstr "Низкая полка"
 
@@ -2938,6 +2989,11 @@ msgstr ""
 
 msgid "Make {name} host and leave"
 msgstr ""
+
+#, fuzzy
+#| msgid "Rename preset"
+msgid "Manage presets"
+msgstr "Переименовать пресет"
 
 msgid "Manage"
 msgstr "Управление"
@@ -3316,6 +3372,11 @@ msgstr "Файл не привязан"
 msgid "No folders selected"
 msgstr "Папки не выбраны"
 
+#, fuzzy
+#| msgid "No cached results found."
+msgid "No headphones found"
+msgstr "Кэшированных результатов не найдено."
+
 msgid "No limit"
 msgstr "Без ограничений"
 
@@ -3432,6 +3493,9 @@ msgstr "Не задано"
 
 msgid "Not valid"
 msgstr "Недействительно"
+
+msgid "Notch"
+msgstr ""
 
 msgid "Nothing here yet"
 msgstr "Здесь пока ничего нет"
@@ -6234,9 +6298,6 @@ msgstr "Добро пожаловать в программу установки
 #~ msgid "Auto"
 #~ msgstr "Авто"
 
-#~ msgid "Bands"
-#~ msgstr "Диапазоны"
-
 #~ msgid "Bandwidth"
 #~ msgstr "Полоса пропускания"
 
@@ -6552,9 +6613,6 @@ msgstr "Добро пожаловать в программу установки
 #~ msgstr ""
 #~ "Это удаляет сервер, кэшированные метаданные библиотеки, снимок очереди и "
 #~ "сохраненный токен для"
-
-#~ msgid "Another device"
-#~ msgstr "Другое устройство"
 
 #~ msgid "Applied"
 #~ msgstr "Применено"
@@ -7161,9 +7219,6 @@ msgstr "Добро пожаловать в программу установки
 
 #~ msgid "No active server"
 #~ msgstr "Активный сервер не найден"
-
-#~ msgid "No cached results found."
-#~ msgstr "Кэшированных результатов не найдено."
 
 #~ msgid "No cached tracks yet. Sync the server to preview matches."
 #~ msgstr ""

@@ -178,6 +178,11 @@ msgstr ""
 "dengan menyalin code undangan"
 
 msgid ""
+"Profiles come from AutoEQ, which picks the best measurement of each "
+"headphone. The one you choose becomes this output's equalizer."
+msgstr ""
+
+msgid ""
 "Relative paths start at the music folder or source URL. Local paths can also "
 "be absolute."
 msgstr ""
@@ -637,6 +642,11 @@ msgstr "Semua Musik"
 msgid "All Playlists"
 msgstr "Semua Playlist"
 
+#, fuzzy
+#| msgid "All Playlists"
+msgid "All pass"
+msgstr "Semua Playlist"
+
 msgid "All time"
 msgstr "Sepanjang waktu"
 
@@ -823,6 +833,15 @@ msgstr "DJ Otomatis"
 msgid "AutoEQ / APO"
 msgstr "AutoEQ / APO"
 
+msgid "AutoEQ has profiles for these headphones"
+msgstr ""
+
+msgid "AutoEQ headphone profiles"
+msgstr ""
+
+msgid "AutoEQ, import, rename, delete"
+msgstr ""
+
 msgid "Automatic Backups"
 msgstr "Cadangan Otomatis"
 
@@ -891,6 +910,11 @@ msgstr "Netral"
 msgid "Band layout"
 msgstr "Tata letak pita"
 
+#, fuzzy
+#| msgid "Bands"
+msgid "Band pass"
+msgstr "Pita"
+
 msgid "Band"
 msgstr "Pita"
 
@@ -956,6 +980,9 @@ msgstr "Kecerahan (%)"
 #| msgid "Brightness (%)"
 msgid "Brightness {}"
 msgstr "Kecerahan (%)"
+
+msgid "Built in"
+msgstr ""
 
 msgid "By Lyrics"
 msgstr "Berdasarkan Lirik"
@@ -1806,6 +1833,9 @@ msgstr "Discord Rich Presence"
 msgid "Discord access in Flatpak"
 msgstr "Akses Discord di Flatpak"
 
+msgid "Dismiss"
+msgstr ""
+
 msgid "Display"
 msgstr "Tampilan"
 
@@ -2321,6 +2351,11 @@ msgid "For this import or export only. Leave empty for an unencrypted archive."
 msgstr ""
 "Hanya untuk impor atau ekspor ini. Biarkan kosong untuk arsip tanpa enkripsi."
 
+#, fuzzy
+#| msgid "Continue from {device}"
+msgid "For {device}"
+msgstr "Lanjutkan dari {device}"
+
 msgid "Forget Source"
 msgstr "Lupakan Sumber"
 
@@ -2482,6 +2517,13 @@ msgstr "Akses tamu / publik"
 msgid "Halo"
 msgstr "Halo"
 
+msgid "Headphone model"
+msgstr ""
+
+#, fuzzy
+msgid "Headphones"
+msgstr "Laptop/Headphones"
+
 msgid "Heard"
 msgstr "Mendengar"
 
@@ -2513,6 +2555,11 @@ msgstr ""
 
 msgid "High Contrast Light"
 msgstr ""
+
+#, fuzzy
+#| msgid "High shelf"
+msgid "High pass"
+msgstr "Shelf tinggi"
 
 msgid "High shelf"
 msgstr "Shelf tinggi"
@@ -3020,6 +3067,9 @@ msgstr "Koneksi terputus. Menyambungkan ulang..."
 msgid "Loudness normalization"
 msgstr "Penyamaan volume"
 
+msgid "Low pass"
+msgstr ""
+
 msgid "Low shelf"
 msgstr "Shelf rendah"
 
@@ -3072,6 +3122,11 @@ msgstr ""
 
 msgid "Make {name} host and leave"
 msgstr ""
+
+#, fuzzy
+#| msgid "Rename preset"
+msgid "Manage presets"
+msgstr "Ganti nama preset"
 
 msgid "Manage"
 msgstr "Kelola"
@@ -3469,6 +3524,11 @@ msgstr "Tidak ada file tertaut"
 msgid "No folders selected"
 msgstr "Tidak ada folder dipilih"
 
+#, fuzzy
+#| msgid "No artwork found"
+msgid "No headphones found"
+msgstr "Sampul tidak ditemukan"
+
 msgid "No limit"
 msgstr "Tanpa batas"
 
@@ -3587,6 +3647,9 @@ msgstr "Belum diatur"
 
 msgid "Not valid"
 msgstr "Tidak valid"
+
+msgid "Notch"
+msgstr ""
 
 msgid "Nothing here yet"
 msgstr "Belum ada apapun di sini"
@@ -6444,9 +6507,6 @@ msgstr ""
 
 #~ msgid "Auto"
 #~ msgstr "Otomatis"
-
-#~ msgid "Bands"
-#~ msgstr "Pita"
 
 #~ msgid "Bandwidth"
 #~ msgstr "Lebar pita"

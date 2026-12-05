@@ -184,6 +184,11 @@ msgstr ""
 "Dołącz lub skopiuj kod zaproszenia"
 
 msgid ""
+"Profiles come from AutoEQ, which picks the best measurement of each "
+"headphone. The one you choose becomes this output's equalizer."
+msgstr ""
+
+msgid ""
 "Relative paths start at the music folder or source URL. Local paths can also "
 "be absolute."
 msgstr ""
@@ -622,6 +627,11 @@ msgstr "Cała Muzyka"
 msgid "All Playlists"
 msgstr "Wszystkie Playlisty"
 
+#, fuzzy
+#| msgid "All Playlists"
+msgid "All pass"
+msgstr "Wszystkie Playlisty"
+
 msgid "All time"
 msgstr "Cały czas"
 
@@ -795,6 +805,15 @@ msgstr ""
 msgid "AutoEQ / APO"
 msgstr ""
 
+msgid "AutoEQ has profiles for these headphones"
+msgstr ""
+
+msgid "AutoEQ headphone profiles"
+msgstr ""
+
+msgid "AutoEQ, import, rename, delete"
+msgstr ""
+
 msgid "Automatic Backups"
 msgstr ""
 
@@ -858,6 +877,9 @@ msgstr ""
 msgid "Band layout"
 msgstr ""
 
+msgid "Band pass"
+msgstr ""
+
 msgid "Band"
 msgstr ""
 
@@ -913,6 +935,9 @@ msgid "Brightness (%)"
 msgstr ""
 
 msgid "Brightness {}"
+msgstr ""
+
+msgid "Built in"
 msgstr ""
 
 msgid "By Lyrics"
@@ -1687,6 +1712,9 @@ msgstr ""
 msgid "Discord access in Flatpak"
 msgstr ""
 
+msgid "Dismiss"
+msgstr ""
+
 msgid "Display"
 msgstr ""
 
@@ -2163,6 +2191,9 @@ msgstr ""
 msgid "For this import or export only. Leave empty for an unencrypted archive."
 msgstr ""
 
+msgid "For {device}"
+msgstr ""
+
 msgid "Forget Source"
 msgstr ""
 
@@ -2309,6 +2340,12 @@ msgstr ""
 msgid "Halo"
 msgstr ""
 
+msgid "Headphone model"
+msgstr ""
+
+msgid "Headphones"
+msgstr ""
+
 msgid "Heard"
 msgstr ""
 
@@ -2337,6 +2374,9 @@ msgid "High Contrast Dark"
 msgstr ""
 
 msgid "High Contrast Light"
+msgstr ""
+
+msgid "High pass"
 msgstr ""
 
 msgid "High shelf"
@@ -2789,6 +2829,9 @@ msgstr ""
 msgid "Loudness normalization"
 msgstr ""
 
+msgid "Low pass"
+msgstr ""
+
 msgid "Low shelf"
 msgstr ""
 
@@ -2832,6 +2875,9 @@ msgid "Make host"
 msgstr ""
 
 msgid "Make {name} host and leave"
+msgstr ""
+
+msgid "Manage presets"
 msgstr ""
 
 msgid "Manage"
@@ -3197,6 +3243,9 @@ msgstr ""
 msgid "No folders selected"
 msgstr ""
 
+msgid "No headphones found"
+msgstr ""
+
 msgid "No limit"
 msgstr ""
 
@@ -3308,6 +3357,9 @@ msgid "Not set"
 msgstr ""
 
 msgid "Not valid"
+msgstr ""
+
+msgid "Notch"
 msgstr ""
 
 msgid "Nothing here yet"
