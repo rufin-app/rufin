@@ -86,9 +86,22 @@ _build-arch:
         packaging/aur/rufin-git/PKGBUILD \
         > "$package_dir/PKGBUILD"
 
+    makepkg_config=/etc/makepkg.conf
+    if [[ ! -r "$makepkg_config" ]]; then
+        if ! command -v nix >/dev/null 2>&1 || ! command -v jq >/dev/null 2>&1; then
+            echo "makepkg.conf was not found." >&2
+            exit 1
+        fi
+        makepkg_config="$(
+            nix profile list --json \
+                | jq -r '[.elements[] | select(.active and (.attrPath | endswith(".pacman"))) | .storePaths[0]][0] // empty'
+        )/etc/makepkg.conf"
+    fi
+
     (
         cd "$package_dir"
         PKGEXT='.pkg.tar.zst' makepkg \
+            --config "$makepkg_config" \
             --cleanbuild \
             --clean \
             --nodeps \
