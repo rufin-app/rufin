@@ -79,6 +79,11 @@ msgid ""
 msgstr "從這個伺服器所下載的內容將被移除，且自動化規則會被關閉"
 
 msgid ""
+"Drag a marker on the waveform to move its line, or pick a line to time it "
+"word by word"
+msgstr ""
+
+msgid ""
 "Files without an album artist tag form one album per folder instead of one "
 "per artist"
 msgstr ""
@@ -141,6 +146,10 @@ msgstr ""
 msgid ""
 "Open Rufin Connect on another device, connect via Join button or by copying "
 "invitation code"
+msgstr ""
+
+msgid ""
+"Press Time word as each word starts; a word ends where the next one starts"
 msgstr ""
 
 msgid ""
@@ -842,6 +851,11 @@ msgstr ""
 msgid "BPM"
 msgstr "BPM"
 
+#, fuzzy
+#| msgid "Back"
+msgid "Back 2 s"
+msgstr "返回"
+
 msgid "Back in the room"
 msgstr ""
 
@@ -1249,6 +1263,11 @@ msgstr "選擇"
 #| msgid "Search lyrics"
 msgid "Clear stream cache"
 msgstr "搜尋歌詞"
+
+#, fuzzy
+#| msgid "Add a title"
+msgid "Clear the time"
+msgstr "新增標題"
 
 #, fuzzy
 #| msgid "Search lyrics"
@@ -2579,6 +2598,11 @@ msgstr ""
 msgid "Format"
 msgstr ""
 
+#, fuzzy
+#| msgid "Forward"
+msgid "Forward 2 s"
+msgstr "前進"
+
 msgid "Forward"
 msgstr "前進"
 
@@ -2993,6 +3017,11 @@ msgid "Keyboard Shortcuts"
 msgstr "快捷鍵"
 
 #, fuzzy
+#| msgid "Keyboard Shortcuts"
+msgid "Keyboard shortcuts"
+msgstr "快捷鍵"
+
+#, fuzzy
 #| msgid "Find your ListenBrainz user token"
 msgid "Koito, Maloja and other ListenBrainz servers."
 msgstr "尋找您的 ListenBrainz 使用者憑證"
@@ -3128,6 +3157,11 @@ msgid "Line spacing (px)"
 msgstr ""
 
 msgid "Linear"
+msgstr "線性"
+
+#, fuzzy
+#| msgid "Linear"
+msgid "Lines"
 msgstr "線性"
 
 msgid "Link copied"
@@ -4274,12 +4308,6 @@ msgstr ""
 msgid "Personal API key"
 msgstr "使用 API 金鑰"
 
-msgid "Pick each line as it starts"
-msgstr ""
-
-msgid "Pick each line as it starts, or press Enter for the next"
-msgstr ""
-
 msgid "Pick"
 msgstr ""
 
@@ -4326,6 +4354,11 @@ msgid "Play count"
 msgstr "播放次數"
 
 #, fuzzy
+#| msgid "Play/Pause"
+msgid "Play or pause"
+msgstr "播放/暫停"
+
+#, fuzzy
 #| msgid "Play radio"
 msgid "Play radio later"
 msgstr "播放電台"
@@ -4337,6 +4370,9 @@ msgstr "播放電台"
 
 msgid "Play radio"
 msgstr "播放電台"
+
+msgid "Play the song and press Time line as the line marked Next starts"
+msgstr ""
 
 msgid "Play track"
 msgstr "播放曲目"
@@ -5037,8 +5073,10 @@ msgstr ""
 msgid "Rock"
 msgstr "搖滾"
 
-msgid "Romaji"
-msgstr "羅馬拼音"
+#, fuzzy
+#| msgid "Collection"
+msgid "Romanization"
+msgstr "收藏"
 
 msgid "Room"
 msgstr ""
@@ -6203,7 +6241,21 @@ msgstr ""
 msgid "Thursday"
 msgstr ""
 
+#, fuzzy
+#| msgid "No folder selected"
+msgid "Time line"
+msgstr "無資料夾被選擇"
+
+msgid "Time the next line or word"
+msgstr ""
+
+msgid "Time word"
+msgstr ""
+
 msgid "Time"
+msgstr ""
+
+msgid "Timing"
 msgstr ""
 
 msgid "Title (merged)"
@@ -6358,6 +6410,9 @@ msgid "Turn on private mode"
 msgstr "開啟無痕模式"
 
 msgid "Turns off lookups, scrobbling, play reporting and update checks"
+msgstr ""
+
+msgid "Type a time"
 msgstr ""
 
 msgid "Type to search or create a new playlist"
@@ -6616,6 +6671,9 @@ msgstr ""
 msgid "Waveform seekbar"
 msgstr ""
 
+msgid "Waveform"
+msgstr ""
+
 msgid "Waveforms"
 msgstr ""
 
@@ -6666,6 +6724,9 @@ msgid "Window"
 msgstr "視窗"
 
 msgid "Without genres and descriptions"
+msgstr ""
+
+msgid "Words"
 msgstr ""
 
 msgid "Write EBU R128 tags to files"
@@ -6754,6 +6815,12 @@ msgid "Your {period} in Rufin"
 msgstr ""
 
 msgid "Your {period}"
+msgstr ""
+
+msgid "Zoom in"
+msgstr ""
+
+msgid "Zoom out"
 msgstr ""
 
 msgid "above {rating}"
@@ -7003,6 +7070,9 @@ msgstr ""
 msgid "{name}'s room"
 msgstr ""
 
+msgid "{n} lines have no time yet"
+msgstr ""
+
 msgid "{room} can't be reached right now"
 msgstr ""
 
@@ -7098,6 +7168,9 @@ msgstr ""
 msgctxt "Windows installer"
 msgid "Welcome to Rufin Setup"
 msgstr ""
+
+#~ msgid "Romaji"
+#~ msgstr "羅馬拼音"
 
 #, fuzzy
 #~| msgid "Auto DJ"

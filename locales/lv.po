@@ -85,6 +85,11 @@ msgstr ""
 "atslēgtas"
 
 msgid ""
+"Drag a marker on the waveform to move its line, or pick a line to time it "
+"word by word"
+msgstr ""
+
+msgid ""
 "Files without an album artist tag form one album per folder instead of one "
 "per artist"
 msgstr ""
@@ -159,6 +164,10 @@ msgstr ""
 msgid ""
 "Open Rufin Connect on another device, connect via Join button or by copying "
 "invitation code"
+msgstr ""
+
+msgid ""
+"Press Time word as each word starts; a word ends where the next one starts"
 msgstr ""
 
 msgid ""
@@ -880,6 +889,11 @@ msgstr ""
 msgid "BPM"
 msgstr "BPM"
 
+#, fuzzy
+#| msgid "Back"
+msgid "Back 2 s"
+msgstr "Atpakaļ"
+
 msgid "Back in the room"
 msgstr ""
 
@@ -1275,6 +1289,11 @@ msgstr "Diapazona atlase"
 #| msgid "Clear Cache"
 msgid "Clear stream cache"
 msgstr "Notīrīt kešatmiņu"
+
+#, fuzzy
+#| msgid "Clear title"
+msgid "Clear the time"
+msgstr "Notīrīt nosaukumu"
 
 #, fuzzy
 #| msgid "Clear Cache"
@@ -2584,6 +2603,11 @@ msgstr ""
 msgid "Format"
 msgstr "Formāts"
 
+#, fuzzy
+#| msgid "Forward"
+msgid "Forward 2 s"
+msgstr "Pārtīt uz priekšu"
+
 msgid "Forward"
 msgstr "Pārtīt uz priekšu"
 
@@ -3008,6 +3032,11 @@ msgid "Keyboard Shortcuts"
 msgstr "Tastatūras saīsnes"
 
 #, fuzzy
+#| msgid "Keyboard Shortcuts"
+msgid "Keyboard shortcuts"
+msgstr "Tastatūras saīsnes"
+
+#, fuzzy
 #| msgid "Find your ListenBrainz user token"
 msgid "Koito, Maloja and other ListenBrainz servers."
 msgstr "Atrodiet savu ListenBrainz lietotāja žetonu"
@@ -3154,6 +3183,11 @@ msgid "Line spacing (px)"
 msgstr "Joslu atstarpe (pikseļos)"
 
 msgid "Linear"
+msgstr "Lineārs"
+
+#, fuzzy
+#| msgid "Linear"
+msgid "Lines"
 msgstr "Lineārs"
 
 #, fuzzy
@@ -4280,12 +4314,6 @@ msgstr ""
 msgid "Personal API key"
 msgstr "Izmantot API atslēgu"
 
-msgid "Pick each line as it starts"
-msgstr ""
-
-msgid "Pick each line as it starts, or press Enter for the next"
-msgstr ""
-
 msgid "Pick"
 msgstr ""
 
@@ -4326,6 +4354,11 @@ msgid "Play count"
 msgstr "Atskaņošanas skaits"
 
 #, fuzzy
+#| msgid "Play/Pause"
+msgid "Play or pause"
+msgstr "Atskaņot/Pauzēt"
+
+#, fuzzy
 #| msgid "Play radio"
 msgid "Play radio later"
 msgstr "Atskaņot radio"
@@ -4337,6 +4370,9 @@ msgstr "Atskaņot radio"
 
 msgid "Play radio"
 msgstr "Atskaņot radio"
+
+msgid "Play the song and press Time line as the line marked Next starts"
+msgstr ""
 
 msgid "Play track"
 msgstr "Atskaņot dziesmu"
@@ -5017,8 +5053,10 @@ msgstr "Pacelšanās ātrums (%)"
 msgid "Rock"
 msgstr "Roks"
 
-msgid "Romaji"
-msgstr "Romadži"
+#, fuzzy
+#| msgid "Collection"
+msgid "Romanization"
+msgstr "Kolekcija"
 
 msgid "Room"
 msgstr ""
@@ -6188,7 +6226,21 @@ msgstr ""
 msgid "Thursday"
 msgstr "Ceturtdiena"
 
+#, fuzzy
+#| msgid "Spectrum line"
+msgid "Time line"
+msgstr "Spektra līnija"
+
+msgid "Time the next line or word"
+msgstr ""
+
+msgid "Time word"
+msgstr ""
+
 msgid "Time"
+msgstr ""
+
+msgid "Timing"
 msgstr ""
 
 msgid "Title (merged)"
@@ -6347,6 +6399,9 @@ msgid "Turn on private mode"
 msgstr "Ieslēgt privāto režīmu"
 
 msgid "Turns off lookups, scrobbling, play reporting and update checks"
+msgstr ""
+
+msgid "Type a time"
 msgstr ""
 
 msgid "Type to search or create a new playlist"
@@ -6611,6 +6666,11 @@ msgstr "Viļņa formas meklēšanas josla"
 
 #, fuzzy
 #| msgid "Waveform seekbar"
+msgid "Waveform"
+msgstr "Viļņa formas meklēšanas josla"
+
+#, fuzzy
+#| msgid "Waveform seekbar"
 msgid "Waveforms"
 msgstr "Viļņa formas meklēšanas josla"
 
@@ -6662,6 +6722,9 @@ msgid "Window"
 msgstr "Logs"
 
 msgid "Without genres and descriptions"
+msgstr ""
+
+msgid "Words"
 msgstr ""
 
 msgid "Write EBU R128 tags to files"
@@ -6760,6 +6823,12 @@ msgid "Your {period} in Rufin"
 msgstr ""
 
 msgid "Your {period}"
+msgstr ""
+
+msgid "Zoom in"
+msgstr ""
+
+msgid "Zoom out"
 msgstr ""
 
 msgid "above {rating}"
@@ -7053,6 +7122,9 @@ msgstr ""
 msgid "{name}'s room"
 msgstr ""
 
+msgid "{n} lines have no time yet"
+msgstr ""
+
 msgid "{room} can't be reached right now"
 msgstr ""
 
@@ -7166,6 +7238,9 @@ msgstr "Lietotnes {app_name} automātiskās atjaunināšanas opcija ir nederīga
 msgctxt "Windows installer"
 msgid "Welcome to Rufin Setup"
 msgstr "Laipni lūdzam Rufin instalācijas programmā"
+
+#~ msgid "Romaji"
+#~ msgstr "Romadži"
 
 #, fuzzy
 #~| msgid "Auto DJ"

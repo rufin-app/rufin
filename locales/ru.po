@@ -96,6 +96,11 @@ msgstr ""
 "отключены"
 
 msgid ""
+"Drag a marker on the waveform to move its line, or pick a line to time it "
+"word by word"
+msgstr ""
+
+msgid ""
 "Files without an album artist tag form one album per folder instead of one "
 "per artist"
 msgstr ""
@@ -184,6 +189,10 @@ msgid ""
 msgstr ""
 "Откройте Rufin Connect на другом устройстве, подключитесь с помощью кнопки "
 "«Присоединиться» или путём копирования кода приглашения"
+
+msgid ""
+"Press Time word as each word starts; a word ends where the next one starts"
+msgstr ""
 
 msgid ""
 "Profiles come from AutoEQ, which picks the best measurement of each "
@@ -846,6 +855,11 @@ msgstr ""
 msgid "BPM"
 msgstr "BPM"
 
+#, fuzzy
+#| msgid "Back"
+msgid "Back 2 s"
+msgstr "Назад"
+
 msgid "Back in the room"
 msgstr "Вернуться в комнату"
 
@@ -1181,6 +1195,11 @@ msgstr "Выбор диапазона"
 
 msgid "Clear stream cache"
 msgstr "Очистить кэш потокового воспроизведения"
+
+#, fuzzy
+#| msgid "Clear title"
+msgid "Clear the time"
+msgstr "Очистить название"
 
 msgid "Clear this cache?"
 msgstr "Очистить этот кэш?"
@@ -2289,6 +2308,11 @@ msgstr "Формат не поддерживается"
 msgid "Format"
 msgstr "Формат"
 
+#, fuzzy
+#| msgid "Forward"
+msgid "Forward 2 s"
+msgstr "Вперед"
+
 msgid "Forward"
 msgstr "Вперед"
 
@@ -2667,6 +2691,11 @@ msgstr "Поддерживает синхронизацию ваших устр�
 msgid "Keyboard Shortcuts"
 msgstr "Сочетания клавиш"
 
+#, fuzzy
+#| msgid "Keyboard Shortcuts"
+msgid "Keyboard shortcuts"
+msgstr "Сочетания клавиш"
+
 msgid "Koito, Maloja and other ListenBrainz servers."
 msgstr "Koito, Maloja и другие серверы ListenBrainz."
 
@@ -2793,6 +2822,11 @@ msgid "Line spacing (px)"
 msgstr "Интервал между панелями (в пикселях)"
 
 msgid "Linear"
+msgstr "Линейная"
+
+#, fuzzy
+#| msgid "Linear"
+msgid "Lines"
 msgstr "Линейная"
 
 msgid "Link copied"
@@ -3790,14 +3824,6 @@ msgstr "Исполнитель"
 msgid "Personal API key"
 msgstr "Персональный ключ API"
 
-#, fuzzy
-#| msgid "Drag the ruler, or pick a line as it starts"
-msgid "Pick each line as it starts"
-msgstr "Перетащите линейку или выберите линию в начале"
-
-msgid "Pick each line as it starts, or press Enter for the next"
-msgstr ""
-
 msgid "Pick"
 msgstr ""
 
@@ -3837,6 +3863,11 @@ msgstr "Воспроизвести исполнителя"
 msgid "Play count"
 msgstr "Количество воспроизведений"
 
+#, fuzzy
+#| msgid "Play/Pause"
+msgid "Play or pause"
+msgstr "Воспроизвести/Приостановить"
+
 msgid "Play radio later"
 msgstr "Воспроизвести радио позже"
 
@@ -3845,6 +3876,9 @@ msgstr "Воспроизвести радио следующим"
 
 msgid "Play radio"
 msgstr "Воспроизвести радио"
+
+msgid "Play the song and press Time line as the line marked Next starts"
+msgstr ""
 
 msgid "Play track"
 msgstr "Воспроизвести трек"
@@ -4429,8 +4463,10 @@ msgstr "Скорость увеличения (%)"
 msgid "Rock"
 msgstr "Рок"
 
-msgid "Romaji"
-msgstr "Ромадзи"
+#, fuzzy
+#| msgid "Customization"
+msgid "Romanization"
+msgstr "Персонализация"
 
 msgid "Room"
 msgstr "Комната"
@@ -5429,8 +5465,24 @@ msgstr "Через {relay}"
 msgid "Thursday"
 msgstr "Четверг"
 
+#, fuzzy
+#| msgid "Spectrum line"
+msgid "Time line"
+msgstr "Линия спектра"
+
+msgid "Time the next line or word"
+msgstr ""
+
+#, fuzzy
+#| msgid "Time"
+msgid "Time word"
+msgstr "Время"
+
 msgid "Time"
 msgstr "Время"
+
+msgid "Timing"
+msgstr ""
 
 msgid "Title (merged)"
 msgstr "Название (объединено)"
@@ -5558,6 +5610,11 @@ msgid "Turns off lookups, scrobbling, play reporting and update checks"
 msgstr ""
 "Отключает поиск, скробблинг, отправку данных о воспроизведении и проверку "
 "обновлений"
+
+#, fuzzy
+#| msgid "All time"
+msgid "Type a time"
+msgstr "Всё время"
 
 msgid "Type to search or create a new playlist"
 msgstr "Ввести текст для поиска или создания нового плейлиста"
@@ -5793,6 +5850,11 @@ msgstr "Предупреждения"
 msgid "Waveform seekbar"
 msgstr "Индикатор прогресса воспроизведения в виде волновой формы"
 
+#, fuzzy
+#| msgid "Waveforms"
+msgid "Waveform"
+msgstr "Волновые формы"
+
 msgid "Waveforms"
 msgstr "Волновые формы"
 
@@ -5840,6 +5902,9 @@ msgstr "Окно"
 
 msgid "Without genres and descriptions"
 msgstr "Без жанров и описаний"
+
+msgid "Words"
+msgstr ""
 
 msgid "Write EBU R128 tags to files"
 msgstr "Записывать теги EBU R128 в файлы"
@@ -5918,6 +5983,12 @@ msgstr "Ваш {period} в Rufin"
 
 msgid "Your {period}"
 msgstr "Ваш {period}"
+
+msgid "Zoom in"
+msgstr ""
+
+msgid "Zoom out"
+msgstr ""
 
 msgid "above {rating}"
 msgstr ""
@@ -6194,6 +6265,9 @@ msgstr "Комната {name}"
 msgid "{name}'s room"
 msgstr "Комната {name}"
 
+msgid "{n} lines have no time yet"
+msgstr ""
+
 msgid "{room} can't be reached right now"
 msgstr ""
 
@@ -6302,6 +6376,14 @@ msgstr "Параметр автоматического обновления {ap
 msgctxt "Windows installer"
 msgid "Welcome to Rufin Setup"
 msgstr "Добро пожаловать в программу установки Rufin"
+
+#, fuzzy
+#~| msgid "Drag the ruler, or pick a line as it starts"
+#~ msgid "Pick each line as it starts"
+#~ msgstr "Перетащите линейку или выберите линию в начале"
+
+#~ msgid "Romaji"
+#~ msgstr "Ромадзи"
 
 #~ msgid "Auto"
 #~ msgstr "Авто"

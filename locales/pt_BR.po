@@ -91,6 +91,11 @@ msgstr ""
 "desativadas"
 
 msgid ""
+"Drag a marker on the waveform to move its line, or pick a line to time it "
+"word by word"
+msgstr ""
+
+msgid ""
 "Files without an album artist tag form one album per folder instead of one "
 "per artist"
 msgstr ""
@@ -178,6 +183,10 @@ msgid ""
 msgstr ""
 "Abra o Rufin Connect em outro dispositivo, conecte-se pelo botão Entrar ou "
 "copiando o código de convite"
+
+msgid ""
+"Press Time word as each word starts; a word ends where the next one starts"
+msgstr ""
 
 msgid ""
 "Profiles come from AutoEQ, which picks the best measurement of each "
@@ -839,6 +848,11 @@ msgstr ""
 msgid "BPM"
 msgstr "BPM"
 
+#, fuzzy
+#| msgid "Back"
+msgid "Back 2 s"
+msgstr "Voltar"
+
 msgid "Back in the room"
 msgstr ""
 
@@ -1177,6 +1191,11 @@ msgstr "Seleção de intervalo"
 
 msgid "Clear stream cache"
 msgstr "Limpar cache de streaming"
+
+#, fuzzy
+#| msgid "Clear title"
+msgid "Clear the time"
+msgstr "Limpar título"
 
 msgid "Clear this cache?"
 msgstr "Limpar este cache?"
@@ -2289,6 +2308,11 @@ msgstr "Formato não suportado"
 msgid "Format"
 msgstr "Formato"
 
+#, fuzzy
+#| msgid "Forward"
+msgid "Forward 2 s"
+msgstr "Avançar"
+
 msgid "Forward"
 msgstr "Avançar"
 
@@ -2675,6 +2699,11 @@ msgstr ""
 msgid "Keyboard Shortcuts"
 msgstr "Atalhos de teclado"
 
+#, fuzzy
+#| msgid "Keyboard Shortcuts"
+msgid "Keyboard shortcuts"
+msgstr "Atalhos de teclado"
+
 msgid "Koito, Maloja and other ListenBrainz servers."
 msgstr "Encontre seu token de usuário do ListenBrainz"
 
@@ -2804,6 +2833,11 @@ msgid "Line spacing (px)"
 msgstr "Espaçamento de barras (px)"
 
 msgid "Linear"
+msgstr "Linear"
+
+#, fuzzy
+#| msgid "Linear"
+msgid "Lines"
 msgstr "Linear"
 
 msgid "Link copied"
@@ -3812,12 +3846,6 @@ msgstr "Intérprete"
 msgid "Personal API key"
 msgstr "Usar chave de API"
 
-msgid "Pick each line as it starts"
-msgstr ""
-
-msgid "Pick each line as it starts, or press Enter for the next"
-msgstr ""
-
 msgid "Pick"
 msgstr ""
 
@@ -3858,6 +3886,11 @@ msgstr "Reproduzir artista"
 msgid "Play count"
 msgstr "Contagem de reproduções"
 
+#, fuzzy
+#| msgid "Play/Pause"
+msgid "Play or pause"
+msgstr "Reproduzir/Pausar"
+
 msgid "Play radio later"
 msgstr "Reproduzir rádio depois"
 
@@ -3866,6 +3899,9 @@ msgstr "Reproduzir rádio em seguida"
 
 msgid "Play radio"
 msgstr "Reproduzir rádio"
+
+msgid "Play the song and press Time line as the line marked Next starts"
+msgstr ""
 
 msgid "Play track"
 msgstr "Reproduzir faixa"
@@ -4455,8 +4491,10 @@ msgstr "Velocidade de subida (%)"
 msgid "Rock"
 msgstr "Rock"
 
-msgid "Romaji"
-msgstr "Romanização do japonês"
+#, fuzzy
+#| msgid "Customization"
+msgid "Romanization"
+msgstr "Personalização"
 
 msgid "Room"
 msgstr ""
@@ -5471,8 +5509,24 @@ msgstr "Via retransmissão"
 msgid "Thursday"
 msgstr "Quinta-feira"
 
+#, fuzzy
+#| msgid "Spectrum line"
+msgid "Time line"
+msgstr "Linha de espectro"
+
+msgid "Time the next line or word"
+msgstr ""
+
+#, fuzzy
+#| msgid "Time"
+msgid "Time word"
+msgstr "Tempo"
+
 msgid "Time"
 msgstr "Tempo"
+
+msgid "Timing"
+msgstr ""
 
 msgid "Title (merged)"
 msgstr "Título (mesclado)"
@@ -5603,6 +5657,11 @@ msgid "Turns off lookups, scrobbling, play reporting and update checks"
 msgstr ""
 "Desativa buscas, scrobbling, relatórios de reprodução e verificações de "
 "atualização"
+
+#, fuzzy
+#| msgid "All time"
+msgid "Type a time"
+msgstr "Todo o tempo"
 
 msgid "Type to search or create a new playlist"
 msgstr "Digite para pesquisar ou criar uma nova playlist"
@@ -5837,6 +5896,11 @@ msgstr ""
 msgid "Waveform seekbar"
 msgstr "Barra de busca em forma de onda"
 
+#, fuzzy
+#| msgid "Waveforms"
+msgid "Waveform"
+msgstr "Formas de onda"
+
 msgid "Waveforms"
 msgstr "Formas de onda"
 
@@ -5886,6 +5950,9 @@ msgstr "Janela"
 
 msgid "Without genres and descriptions"
 msgstr "Sem gêneros e descrições"
+
+msgid "Words"
+msgstr ""
 
 msgid "Write EBU R128 tags to files"
 msgstr "Escrever tags EBU R128 nos arquivos"
@@ -5970,6 +6037,12 @@ msgstr "Seu {period} no Rufin"
 
 msgid "Your {period}"
 msgstr "Seu {period}"
+
+msgid "Zoom in"
+msgstr ""
+
+msgid "Zoom out"
+msgstr ""
 
 msgid "above {rating}"
 msgstr ""
@@ -6225,6 +6298,9 @@ msgstr ""
 msgid "{name}'s room"
 msgstr ""
 
+msgid "{n} lines have no time yet"
+msgstr ""
+
 msgid "{room} can't be reached right now"
 msgstr ""
 
@@ -6328,6 +6404,9 @@ msgstr "A opção de atualização automática do {app_name} é inválida."
 msgctxt "Windows installer"
 msgid "Welcome to Rufin Setup"
 msgstr "Bem-vindo à configuração do Rufin"
+
+#~ msgid "Romaji"
+#~ msgstr "Romanização do japonês"
 
 #~ msgid "Auto"
 #~ msgstr "Auto"

@@ -90,6 +90,11 @@ msgstr ""
 "lülitatakse välja"
 
 msgid ""
+"Drag a marker on the waveform to move its line, or pick a line to time it "
+"word by word"
+msgstr ""
+
+msgid ""
 "Files without an album artist tag form one album per folder instead of one "
 "per artist"
 msgstr ""
@@ -170,6 +175,10 @@ msgid ""
 msgstr ""
 "Ava Rufin Connect muus seadmes, ühenda klõpsides nuppu „Liitu“ või "
 "kopeerides kutsekoodi"
+
+msgid ""
+"Press Time word as each word starts; a word ends where the next one starts"
+msgstr ""
 
 msgid ""
 "Profiles come from AutoEQ, which picks the best measurement of each "
@@ -826,6 +835,11 @@ msgstr ""
 msgid "BPM"
 msgstr "BPM (lööki minutis)"
 
+#, fuzzy
+#| msgid "Back"
+msgid "Back 2 s"
+msgstr "Tagasi"
+
 msgid "Back in the room"
 msgstr ""
 
@@ -1166,6 +1180,11 @@ msgstr "Vahemiku valik"
 #| msgid "Clear all cache"
 msgid "Clear stream cache"
 msgstr "Kustuta kõik vahemälud"
+
+#, fuzzy
+#| msgid "Clear title"
+msgid "Clear the time"
+msgstr "Eemalda pealkiri"
 
 msgid "Clear this cache?"
 msgstr "Kas kustutad selle vahemälu?"
@@ -2289,6 +2308,11 @@ msgstr "Vorming pole toetatud"
 msgid "Format"
 msgstr "Vorming"
 
+#, fuzzy
+#| msgid "Forward"
+msgid "Forward 2 s"
+msgstr "Edasi"
+
 msgid "Forward"
 msgstr "Edasi"
 
@@ -2682,6 +2706,11 @@ msgstr ""
 msgid "Keyboard Shortcuts"
 msgstr "Klaviatuuri kiirklahvid"
 
+#, fuzzy
+#| msgid "Keyboard Shortcuts"
+msgid "Keyboard shortcuts"
+msgstr "Klaviatuuri kiirklahvid"
+
 msgid "Koito, Maloja and other ListenBrainz servers."
 msgstr "Koito, Maloja ja muud ListenBrainzi serverid."
 
@@ -2815,6 +2844,11 @@ msgid "Line spacing (px)"
 msgstr "Ruum riba ümber (pikslites)"
 
 msgid "Linear"
+msgstr "Lineaarne"
+
+#, fuzzy
+#| msgid "Linear"
+msgid "Lines"
 msgstr "Lineaarne"
 
 #, fuzzy
@@ -3864,12 +3898,6 @@ msgstr "Esineja"
 msgid "Personal API key"
 msgstr "Kasuta API-võtit"
 
-msgid "Pick each line as it starts"
-msgstr ""
-
-msgid "Pick each line as it starts, or press Enter for the next"
-msgstr ""
-
 msgid "Pick"
 msgstr ""
 
@@ -3909,6 +3937,11 @@ msgstr "Esita esitajat"
 msgid "Play count"
 msgstr "Esituskordi"
 
+#, fuzzy
+#| msgid "Play/Pause"
+msgid "Play or pause"
+msgstr "Esita/Peata esitus"
+
 msgid "Play radio later"
 msgstr "Esita hiljem raadiorežiimis"
 
@@ -3917,6 +3950,9 @@ msgstr "Esita järgmiseks raadiorežiimis"
 
 msgid "Play radio"
 msgstr "Esita raadiorežiimis"
+
+msgid "Play the song and press Time line as the line marked Next starts"
+msgstr ""
 
 msgid "Play track"
 msgstr "Esita lugu"
@@ -4541,8 +4577,10 @@ msgstr "Tõusu kiirus (%)"
 msgid "Rock"
 msgstr "Rokkmuusika"
 
-msgid "Romaji"
-msgstr "Rōmaji (jaapani keele romaniseerimine)"
+#, fuzzy
+#| msgid "Customization"
+msgid "Romanization"
+msgstr "Kohendamine"
 
 msgid "Room"
 msgstr ""
@@ -5622,7 +5660,21 @@ msgstr "Edastusserveri vahendusel"
 msgid "Thursday"
 msgstr "Neljapäev"
 
+#, fuzzy
+#| msgid "Spectrum line"
+msgid "Time line"
+msgstr "Spektrijoon"
+
+msgid "Time the next line or word"
+msgstr ""
+
+msgid "Time word"
+msgstr ""
+
 msgid "Time"
+msgstr ""
+
+msgid "Timing"
 msgstr ""
 
 msgid "Title (merged)"
@@ -5760,6 +5812,11 @@ msgstr "Lülita privaatne režiim sisse"
 
 msgid "Turns off lookups, scrobbling, play reporting and update checks"
 msgstr ""
+
+#, fuzzy
+#| msgid "All time"
+msgid "Type a time"
+msgstr "Läbi aegade"
 
 msgid "Type to search or create a new playlist"
 msgstr "Sisesta otsimiseks või uue esitusloendi loomiseks"
@@ -6005,6 +6062,11 @@ msgstr ""
 msgid "Waveform seekbar"
 msgstr "Helilainega kerimisriba"
 
+#, fuzzy
+#| msgid "Waveforms"
+msgid "Waveform"
+msgstr "Helilained"
+
 msgid "Waveforms"
 msgstr "Helilained"
 
@@ -6056,6 +6118,9 @@ msgid "Window"
 msgstr "Aken"
 
 msgid "Without genres and descriptions"
+msgstr ""
+
+msgid "Words"
 msgstr ""
 
 msgid "Write EBU R128 tags to files"
@@ -6153,6 +6218,12 @@ msgstr "Sinu {period} Rufinis"
 
 msgid "Your {period}"
 msgstr "Sinu {period}"
+
+msgid "Zoom in"
+msgstr ""
+
+msgid "Zoom out"
+msgstr ""
 
 msgid "above {rating}"
 msgstr ""
@@ -6415,6 +6486,9 @@ msgstr ""
 msgid "{name}'s room"
 msgstr ""
 
+msgid "{n} lines have no time yet"
+msgstr ""
+
 msgid "{room} can't be reached right now"
 msgstr ""
 
@@ -6521,6 +6595,9 @@ msgstr "Rakenduse automaatse uuenduse seadistus on vigane: {app_name}."
 msgctxt "Windows installer"
 msgid "Welcome to Rufin Setup"
 msgstr "Tere tulemast, see on Rufini paigaldusprogramm"
+
+#~ msgid "Romaji"
+#~ msgstr "Rōmaji (jaapani keele romaniseerimine)"
 
 #~ msgid "Auto"
 #~ msgstr "Automaatne"
