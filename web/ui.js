@@ -92,12 +92,20 @@ function noticeError(message) {
   if (message) notice(message);
 }
 
+// A popup opens above its anchor where it fits, else on the roomier side, and grows away from the
+// anchor within the window, scrolling once it fills that room, as GTK's popovers do.
 function openPopup(popup, anchor, align = "start") {
+  popup.style.maxHeight = "";
   popup.showPopover();
   const rect = anchor.getBoundingClientRect();
   const left = align === "end" ? rect.right - popup.offsetWidth : align === "center" ? rect.left + rect.width / 2 - popup.offsetWidth / 2 : rect.left;
   popup.style.left = `${Math.max(8, Math.min(left, innerWidth - popup.offsetWidth - 8))}px`;
-  popup.style.top = `${Math.max(8, rect.top >= popup.offsetHeight + 8 ? rect.top - popup.offsetHeight - 8 : Math.min(rect.bottom + 8, innerHeight - popup.offsetHeight - 8))}px`;
+  const above = rect.top - 16, below = innerHeight - rect.bottom - 16;
+  const up = popup.offsetHeight <= above || (popup.offsetHeight > below && above > below);
+  popup.style.top = up ? "auto" : `${rect.bottom + 8}px`;
+  popup.style.bottom = up ? `${innerHeight - rect.top + 8}px` : "auto";
+  popup.style.maxHeight = `${Math.max(up ? above : below, 0)}px`;
+  popup.style.overflowY = "auto";
 }
 
 function initDialogs() {

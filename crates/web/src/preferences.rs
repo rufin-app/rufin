@@ -243,6 +243,12 @@ async fn values(products: &ProductHandles) -> Result<Value, Error> {
         "/artist_image_providers": rufin_core::settings::ArtistImageProvider::all().into_iter().map(|provider| provider_json(json!(provider), String::new())).collect::<Vec<_>>(),
         "/external_lyrics_providers": lyrics_providers,
     });
+    // What the playback sliders range over and mark under them, as GTK's scales.
+    let ranges = json!({
+        "/playback/crossfade_seconds": {"min": playback::MIN_CROSSFADE_SECONDS, "max": playback::MAX_CROSSFADE_SECONDS, "marks": playback::CROSSFADE_MARKS},
+        "/playback/playback_rate": {"min": playback::MIN_PLAYBACK_RATE, "max": playback::MAX_PLAYBACK_RATE, "marks": playback::PLAYBACK_RATE_MARKS},
+        "/playback/ebu_r128_target_lufs": {"min": playback::MIN_EBU_R128_TARGET_LUFS, "max": playback::MAX_EBU_R128_TARGET_LUFS, "marks": playback::EBU_R128_TARGET_MARKS},
+    });
     let server_recommendations_shown =
         rufin_core::runtime::source::shows_server_recommendations(sources.sources);
     let quick_mix = json!({
@@ -250,7 +256,7 @@ async fn values(products: &ProductHandles) -> Result<Value, Error> {
         "playlists": quick_mix.playlists.into_iter().map(quick_mix_choice).collect::<Vec<_>>(),
     });
     Ok(
-        json!({"values": values, "defaults": defaults, "sections": sections, "iroh_relay": products.settings.iroh_relay(), "stream_quality": stream_quality, "routes": routes, "home_blocks": blocks, "quick_mix": quick_mix, "providers": providers, "themes": themes, "theme_preview": rufin_core::themes::preview(), "pane_styles": rufin_core::settings::PaneStyle::ALL.map(|style| json!({"style": style, "title": localization::tr(style.title())})), "theme_errors": theme_errors, "server_recommendations_shown": server_recommendations_shown, "playback_rows": playback_rows, "page_size": page_size, "queue_size": queue_size, "lyrics": lyrics}),
+        json!({"values": values, "defaults": defaults, "sections": sections, "iroh_relay": products.settings.iroh_relay(), "stream_quality": stream_quality, "routes": routes, "home_blocks": blocks, "quick_mix": quick_mix, "providers": providers, "themes": themes, "theme_preview": rufin_core::themes::preview(), "pane_styles": rufin_core::settings::PaneStyle::ALL.map(|style| json!({"style": style, "title": localization::tr(style.title())})), "theme_errors": theme_errors, "server_recommendations_shown": server_recommendations_shown, "playback_rows": playback_rows, "ranges": ranges, "page_size": page_size, "queue_size": queue_size, "lyrics": lyrics}),
     )
 }
 

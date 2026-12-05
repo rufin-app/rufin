@@ -126,6 +126,26 @@ html:not(.enhanced) #track-menu {
   height: 30px;
   text-overflow: ellipsis;
 }
+/* A slider in a popover row is GTK's 180px; a segmented choice sits at the row's end. */
+.menu-switch > .pref-range {
+  flex: none;
+  width: auto;
+}
+.menu-switch .pref-slider {
+  flex: none;
+  width: 180px;
+}
+.menu-switch > .segmented {
+  flex: none;
+  margin: 0;
+}
+/* What a row that opens a page currently holds, before its arrow. */
+.menu-state {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+}
 .menu-switch:hover {
   background: var(--hover);
 }

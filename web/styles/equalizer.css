@@ -104,7 +104,7 @@
 .eq-transfer .error { margin: 8px 0 0; }
 
 /* The same body on the playback settings popover's page: Back in place of Close. */
-#playback-settings:has(#playback-equalizer-page:not([hidden])) { width: min(440px, calc(100vw - 16px)); max-height: calc(100dvh - 16px); overflow: auto; padding: 10px; box-sizing: border-box; }
+#playback-settings:has(#playback-equalizer-page:not([hidden])) { width: min(440px, calc(100vw - 16px)); padding: 10px; box-sizing: border-box; }
 #playback-settings-main > .menu-item { display: flex; align-items: center; justify-content: space-between; }
 #playback-equalizer-page { position: relative; }
 #eq-back { position: absolute; left: 0; top: 0; }

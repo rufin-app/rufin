@@ -674,17 +674,14 @@
         <div id="playback-settings-main">
         <p class="pref-note" id="playback-casting" hidden>{{ localization::tr("Audio processing is unavailable while casting") }}</p>
         <label class="menu-switch">{{ localization::tr("Audio output") }}<select class="audio-output" data-setting="/playback/audio_output" aria-label="{{ localization::tr("Audio output") }}"></select></label>
-        <button class="menu-item" role="menuitem" type="button" id="playback-equalizer"><span>{{ localization::tr("Equalizer") }}</span>{% call m::icon("rufin-go-next-symbolic") %}{% endcall %}</button>
-        <hr />
+        <button class="menu-item" role="menuitem" type="button" id="playback-equalizer"><span>{{ localization::tr("Equalizer") }}</span><span class="menu-state"><span id="playback-equalizer-state"></span>{% call m::icon("rufin-go-next-symbolic") %}{% endcall %}</span></button>
         <div id="playback-processing">
-          <div class="menu-heading">{{ localization::tr("Transition mode") }}</div>
-          {% call m::transition_mode("transition-mode") %}{% endcall %}
-          <label class="menu-switch" data-playback-row="crossfade">{{ localization::tr("Crossfade duration") }}<span class="pref-range"><input type="range" min="1" max="30" step="1" data-setting="/playback/crossfade_seconds" /><output></output></span></label>
+          <div class="menu-switch">{{ localization::tr("Transition mode") }}{% call m::transition_mode("transition-mode") %}{% endcall %}</div>
+          <label class="menu-switch" data-playback-row="crossfade">{{ localization::tr("Crossfade duration") }}<span class="pref-range"><input type="range" step="1" data-setting="/playback/crossfade_seconds" /><output></output></span></label>
           <label class="menu-switch" data-playback-row="crossfade">{{ localization::tr("Skip same-album crossfade") }}<input type="checkbox" role="switch" data-setting="/playback/skip_same_album_crossfade" /></label>
-          <label class="menu-switch">{{ localization::tr("Playback speed") }}<span class="pref-range"><input type="range" min="0.5" max="2" step="0.05" data-setting="/playback/playback_rate" /><output></output></span></label>
+          <label class="menu-switch">{{ localization::tr("Playback speed") }}<span class="pref-range"><input type="range" step="0.05" data-setting="/playback/playback_rate" /><output></output></span></label>
           <label class="menu-switch">{{ localization::tr("Preserve pitch") }}<input type="checkbox" role="switch" data-setting="/playback/preserve_pitch" /></label>
         </div>
-        <hr />
         <label class="menu-switch">{{ localization::tr("Show playback queue") }}<input type="checkbox" role="switch" data-setting="/right_panel/queue_visible" /></label>
         <label class="menu-switch">{{ localization::tr("Show lyrics") }}<input type="checkbox" role="switch" data-setting="/lyrics_panel_visible" /></label>
         </div>

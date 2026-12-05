@@ -52,6 +52,11 @@ function watch() {
 }
 // This host's audio devices, as GTK's Audio output: System default, the devices, and a chosen
 // device that is away. While casting the bar's picker is insensitive and the equalizer names the receiver.
+// The Equalizer row names the preset that plays, or Off, as GTK's.
+async function showEqualizerState() {
+  const { enabled, name } = await api("/equalizer");
+  document.getElementById("playback-equalizer-state").textContent = enabled ? tr(name) : tr("Off");
+}
 // A host that lists no devices, as Android whose system routes the sound, shows no picker.
 export async function showOutputs() {
   const { devices, selected, casting } = await api("/playback/outputs");
@@ -360,7 +365,7 @@ export function init() {
   const mount = () => { page.append($("body")); place(); void start().then(() => { if (popup.matches(":popover-open")) place(); }); };
   document.getElementById("open-equalizer").addEventListener("click", () => { dialog.append($("body")); dialog.showModal(); void start(); });
   document.getElementById("playback-equalizer").addEventListener("click", () => { turn(true); mount(); });
-  $("back").addEventListener("click", () => { stop(); turn(false); place(); });
+  $("back").addEventListener("click", () => { stop(); turn(false); place(); void showEqualizerState().catch(report); });
   popup.addEventListener("toggle", event => { if (page.hidden) return; if (event.newState === "closed") stop(); else mount(); });
   dialog.addEventListener("close", stop);
   // A modal dialog closes the popover; a preset dialog opened from its page comes back to it.
@@ -383,7 +388,7 @@ export function init() {
     queue("Flatten", null);
     await commit();
   }));
-  document.getElementById("playback-settings-button").addEventListener("click", action(showOutputs));
+  document.getElementById("playback-settings-button").addEventListener("click", action(() => Promise.all([showOutputs(), showEqualizerState()])));
   for (const select of document.querySelectorAll("select.audio-output")) select.addEventListener("change", () => { select.title = select.selectedOptions[0]?.textContent ?? ""; });
   $("assigned").addEventListener("change", action(() => operation("assign", { assigned: $("assigned").checked })));
   $("cast-format").addEventListener("change", action(async () => { queue("CastFormat", { value: $("cast-format").value }); await commit(); }));

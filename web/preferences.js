@@ -32,20 +32,42 @@ const dependencies = {
 
 // A range shows what it stores times its factor, with its unit, and its Reset while it is
 // away from its default, as GTK's.
+// A slider as GTK's scales: Reset before it while it is off its default, its value in a bubble over
+// the knob while it moves, and the marks a setting has labelled under it.
 function showRange(node) {
   node.nextElementSibling.textContent = node.value + (node.dataset.unit || "");
+  node.parentElement.style.setProperty("--at", (node.value - node.min) / (node.max - node.min || 1));
   const fallback = defaults[node.dataset.setting] * (node.dataset.factor || 1);
-  node.parentElement.querySelector(".pref-reset").style.visibility = Math.abs(node.value - fallback) > node.step / 2 ? "" : "hidden";
+  node.closest(".pref-range").querySelector(".pref-reset").style.visibility = Math.abs(node.value - fallback) > node.step / 2 ? "" : "hidden";
 }
 
-function rangeReset(node) {
+function rangeControls(node) {
+  const range = node.parentElement;
+  const slider = el("span", "pref-slider");
+  slider.append(node, range.querySelector("output"));
   const reset = el("button", "icon-button pref-reset");
   reset.type = "button";
   reset.title = tr("Reset");
   reset.setAttribute("aria-label", tr("Reset"));
   reset.append(icon("rufin-view-refresh-symbolic"));
   reset.addEventListener("click", () => set(node.dataset.setting, defaults[node.dataset.setting]));
-  node.parentElement.append(reset);
+  range.append(reset, slider);
+}
+
+function showMarks(ranges) {
+  for (const [path, range] of Object.entries(ranges))
+    for (const node of document.querySelectorAll(`.pref-range input[data-setting="${path}"]`)) {
+      node.min = range.min;
+      node.max = range.max;
+      if (node.parentElement.querySelector(".pref-marks")) continue;
+      const marks = el("span", "pref-marks");
+      marks.append(...range.marks.map((mark) => {
+        const label = el("span", "", String(mark));
+        label.style.setProperty("--at", (mark - range.min) / (range.max - range.min));
+        return label;
+      }));
+      node.parentElement.append(marks);
+    }
 }
 
 export function setSensitive(row, sensitive) {
@@ -59,6 +81,7 @@ function show(preferences) {
   shown = preferences;
   values = preferences.values;
   defaults = preferences.defaults;
+  showMarks(preferences.ranges);
   for (const node of document.querySelectorAll("[data-setting]")) {
     const value = values[node.dataset.setting];
     if (value === undefined) continue;
@@ -760,7 +783,7 @@ function init() {
   initIntegrations();
   initController();
   initLyricsSettings();
-  for (const node of document.querySelectorAll(".pref-range input")) rangeReset(node);
+  for (const node of document.querySelectorAll(".pref-range input")) rangeControls(node);
   for (const button of document.querySelectorAll("[data-reset-section]"))
     button.addEventListener("click", () => {
       const body = button.dataset.resetSection === "behavior"

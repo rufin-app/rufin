@@ -221,8 +221,7 @@ main {
   border-radius: 9px;
   box-shadow: 0 8px 30px #0004;
 }
-#main-menu hr,
-#playback-settings hr {
+#main-menu hr {
   border: 0;
   border-top: 1px solid var(--line);
   margin: 5px 0;

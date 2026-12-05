@@ -14,8 +14,6 @@
   margin: 0;
   padding: 10px 10px 0;
   width: min(340px, calc(100vw - 16px));
-  max-height: calc(100dvh - 16px);
-  overflow: auto;
   background: var(--popover, var(--sidebar));
   color: var(--text);
   border: 1px solid var(--line);
