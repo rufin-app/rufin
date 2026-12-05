@@ -86,8 +86,9 @@ pub struct PreparedStream {
     pub artwork_path: Option<Arc<PathBuf>>,
     /// The stream is a video's: its picture can play.
     pub video: bool,
-    /// The subtitle file beside the video, by its address.
-    pub subtitles: Option<String>,
+    /// The video's text subtitles show as its lyrics: of the file's own tracks, the player
+    /// picks by itself only those it draws as pictures or typeset.
+    pub lyrics_subtitles: bool,
     /// Which of the file's tracks play.
     pub tracks: TrackChoice,
 }
@@ -100,7 +101,7 @@ impl PreparedStream {
             row: None,
             artwork_path: None,
             video: false,
-            subtitles: None,
+            lyrics_subtitles: false,
             tracks: TrackChoice::default(),
         }
     }
@@ -296,6 +297,9 @@ pub enum SubtitleChoice {
     Off,
     /// The file's first subtitle track in this language.
     Language(String),
+    /// The file's first subtitle track in this language that it draws as a picture or as
+    /// typeset text: its other text tracks show as lyrics.
+    DrawnLanguage(String),
     /// The subtitle track with this id.
     Track(String),
 }

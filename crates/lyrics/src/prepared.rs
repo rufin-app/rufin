@@ -1,7 +1,7 @@
 use lindera::{dictionary::load_fs_dictionary, mode::Mode, segmenter::Segmenter};
 use std::{ops::Range, sync::Arc};
 
-use crate::{JapaneseReading, KaraokeTiming, LyricsDocument, LyricsTiming, UserPreferences};
+use crate::{KaraokeTiming, LyricsDocument, LyricsReading, LyricsTiming, UserPreferences};
 
 #[derive(Debug)]
 pub struct PreparedLyrics {
@@ -11,7 +11,7 @@ pub struct PreparedLyrics {
 
 #[derive(Debug)]
 pub struct PreparedLyricsLine {
-    pub reading: Option<Arc<JapaneseReading>>,
+    pub reading: Option<Arc<LyricsReading>>,
     /// The romanization the lyrics give a line Rufin has no reading of, while romaji show.
     pub pronunciation: Option<String>,
     /// The translation shown under the line.
@@ -21,7 +21,7 @@ pub struct PreparedLyricsLine {
 
 #[derive(Debug)]
 pub struct PreparedCueLine {
-    pub reading: Option<Arc<JapaneseReading>>,
+    pub reading: Option<Arc<LyricsReading>>,
     pub surface: Vec<PreparedLyricsSpan>,
     pub cues: Vec<Option<KaraokeTiming>>,
     pub furigana: Vec<Vec<KaraokeTiming>>,
@@ -81,20 +81,24 @@ fn prepare_lines(
     tokenizer: Option<&lindera::segmenter::Segmenter>,
 ) -> Vec<PreparedLyricsLine> {
     let japanese = document.is_japanese_for_readings();
+    // Japanese is read word by word; other scripts are romanized where the lyrics give no
+    // romanization of their own.
     let read = |text: &str, supplied: Option<&str>| {
-        japanese
-            .then(|| {
-                crate::japanese_reading(
-                    text,
-                    Some("ja"),
-                    preferences.show_furigana,
-                    preferences.show_romanization,
-                    supplied,
-                    tokenizer,
-                )
-            })
-            .flatten()
-            .map(Arc::new)
+        if japanese {
+            crate::japanese_reading(
+                text,
+                Some("ja"),
+                preferences.show_furigana,
+                preferences.show_romanization,
+                supplied,
+                tokenizer,
+            )
+        } else if preferences.show_romanization && supplied.is_none() {
+            crate::romanization::reading(text)
+        } else {
+            None
+        }
+        .map(Arc::new)
     };
     // A companion line that only repeats the line says nothing more.
     let adds_to = |line: &str, companion: &str| {

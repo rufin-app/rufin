@@ -802,6 +802,8 @@ impl SubsonicSource {
                 role: LyricsRole::Original,
                 language: None,
                 offset_millis: 0,
+                length_millis: None,
+                label: None,
                 lines: value
                     .lines()
                     .filter(|line| !line.trim().is_empty())
@@ -905,6 +907,8 @@ pub(super) fn native_lyrics_from_structured(entries: &[Value]) -> LyricsBundle {
                     role,
                     language: json::field(entry, "lang"),
                     offset_millis: json::field(entry, "offset").unwrap_or_default(),
+                    length_millis: None,
+                    label: None,
                     lines,
                     agents,
                 };

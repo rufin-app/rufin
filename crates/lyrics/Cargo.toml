@@ -24,6 +24,8 @@ serde_json.workspace = true
 tokio = { workspace = true, features = ["rt", "sync"] }
 tracing.workspace = true
 lindera.workspace = true
+pinyin.workspace = true
+roxmltree.workspace = true
 wana_kana.workspace = true
 tempfile.workspace = true
 zip.workspace = true

@@ -521,21 +521,15 @@ internal fun VideoFullscreen(player: PlayerConnection) {
 }
 
 /**
- * Subtitles and audio: the playing video's subtitles are off, the track's lyrics or one of the
- * file's subtitle tracks, and a file with several audio tracks plays one of them.
+ * Subtitles and audio: the playing video's subtitles are off, the lyrics' own lines, one of its
+ * subtitles or one of the file's subtitle tracks, and a file with several audio tracks plays one of them.
  */
 @Composable
 @OptIn(ExperimentalMaterial3Api::class)
 private fun VideoTracksSheet(player: PlayerConnection, onDismiss: () -> Unit) {
     val tracks = player.tracks
-    val lyrics = player.settings?.playback?.lyricsOnVideo != false
     fun named(index: Int, track: MediaTrack) =
         track.title ?: track.language ?: translate("Track {number}").replace("{number}", (index + 1).toString())
-    // Off or the track's own lyrics, with no subtitle track of the file.
-    fun lyricsShown(shown: Boolean) {
-        player.editPreferences { setLyricsOnVideo(shown) }
-        player.bridge?.setSubtitleTrack(null)
-    }
     @Composable
     fun Choice(label: String, chosen: Boolean, choose: () -> Unit) {
         ListItem(leadingContent = { RadioButton(chosen, null) }, colors = ListItemDefaults.colors(containerColor = Color.Transparent),
@@ -544,10 +538,8 @@ private fun VideoTracksSheet(player: PlayerConnection, onDismiss: () -> Unit) {
     RufinSheet(onDismissRequest = onDismiss) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
             Text(translate("Subtitles"), Modifier.padding(horizontal = 24.dp, vertical = 8.dp), style = MaterialTheme.typography.titleMedium)
-            Choice(translate("Off"), tracks?.subtitlePlaying == null && !lyrics) { lyricsShown(false) }
-            Choice(translate("Lyrics"), tracks?.subtitlePlaying == null && lyrics) { lyricsShown(true) }
-            tracks?.subtitles?.forEachIndexed { index, track ->
-                Choice(named(index, track), tracks.subtitlePlaying == track.id) { player.bridge?.setSubtitleTrack(track.id) }
+            player.videoSubtitles().forEach { choice ->
+                Choice(choice.title, choice.active) { player.showVideoSubtitle(choice.subtitle) }
             }
             if ((tracks?.audio?.size ?: 0) > 1) {
                 Text(translate("Audio"), Modifier.padding(start = 24.dp, end = 24.dp, top = 16.dp, bottom = 8.dp),

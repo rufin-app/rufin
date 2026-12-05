@@ -39,7 +39,7 @@ impl FileSource {
                 .collect();
         }
         let sidecar = self.sidecar_lyrics(&input, &candidates).await?;
-        let bundle = match sidecar {
+        let mut bundle = match sidecar {
             Some(text) => lyrics::lyrics_from_edited_text(&text),
             None if track.track.cue_path.is_none() => track
                 .lyrics
@@ -47,8 +47,62 @@ impl FileSource {
                 .and_then(lyrics::lyrics_with_displayable_content),
             None => None,
         };
+        if track.track.metadata.video && track.track.cue_path.is_none() {
+            let subtitles = self.subtitles(&input, siblings, relative).await?;
+            bundle = crate::file::lyrics::with_subtitles(bundle, subtitles);
+        }
         crate::file::lyrics::set_lyrics(track, bundle);
         Ok(())
+    }
+
+    /// The subtitles beside a video: those `siblings` lists, or else the ones named as the
+    /// video with no language.
+    async fn subtitles(
+        &self,
+        input: &Arc<FileInputServer>,
+        siblings: Option<&std::collections::BTreeMap<String, String>>,
+        relative: &str,
+    ) -> SourceResult<Vec<lyrics::LyricsDocument>> {
+        let relative = crate::file::documents::relative_parts(relative).0;
+        let (parent, name) = relative
+            .rsplit_once('/')
+            .map_or(("", relative), |(parent, name)| (parent, name));
+        let stem = name.rsplit_once('.').map_or(name, |(stem, _)| stem);
+        let names = match siblings {
+            Some(siblings) => siblings
+                .iter()
+                .filter(|(name, _)| lyrics::subtitle_sidecar_language(stem, name).is_some())
+                .map(|(name, native)| (name.clone(), native.clone()))
+                .collect::<Vec<_>>(),
+            None => lyrics::SUBTITLE_SIDECAR_EXTENSIONS
+                .iter()
+                .map(|extension| format!("{stem}.{extension}"))
+                .map(|name| (name.clone(), name))
+                .collect(),
+        };
+        let mut subtitles = Vec::new();
+        for (name, native) in names {
+            let path = if parent.is_empty() {
+                native
+            } else {
+                format!("{parent}/{native}")
+            };
+            let bytes = match self
+                .small_file(input, &path, crate::file::lyrics::SUBTITLE_MAX_BYTES)
+                .await
+            {
+                Ok(bytes) => bytes,
+                Err(SourceError::NotFound) => continue,
+                Err(error) => return Err(error),
+            };
+            if let Some(document) = String::from_utf8(bytes)
+                .ok()
+                .and_then(|content| lyrics::subtitle_sidecar(stem, &name, &content))
+            {
+                subtitles.push(document);
+            }
+        }
+        Ok(subtitles)
     }
 
     async fn sidecar_lyrics(
@@ -74,27 +128,18 @@ impl FileSource {
 
     pub(crate) fn lyrics_candidates(&self, relative: &str, title: &str, cue: bool) -> Vec<String> {
         let relative = crate::file::documents::relative_parts(relative).0;
-        let mut candidates = Vec::new();
-        if !cue {
-            let sidecar = sidecar_path(relative);
-            candidates.push(sidecar.clone());
-            candidates.push(format!(
-                "{}.LRC",
-                sidecar.strip_suffix(".lrc").unwrap_or(&sidecar)
-            ));
-        }
-        if !title.is_empty() && !matches!(title, "." | "..") && !title.contains(['/', '\\', '\0']) {
-            let parent = relative
-                .rsplit_once('/')
-                .map_or(String::new(), |(parent, _)| format!("{parent}/"));
-            for extension in ["lrc", "LRC"] {
-                let path = format!("{parent}{title}.{extension}");
-                if !candidates.contains(&path) {
-                    candidates.push(path);
-                }
-            }
-        }
-        candidates
+        let (parent, name) = relative
+            .rsplit_once('/')
+            .map_or((String::new(), relative), |(parent, name)| {
+                (format!("{parent}/"), name)
+            });
+        let stem = (!cue)
+            .then(|| name.rsplit_once('.').map_or(name, |(stem, _)| stem))
+            .filter(|stem| !stem.is_empty());
+        lyrics::lyrics_sidecar_names(stem, title)
+            .into_iter()
+            .map(|name| format!("{parent}{name}"))
+            .collect()
     }
 
     pub(crate) async fn commit_file(

@@ -1203,7 +1203,7 @@ impl Player {
 
     pub(super) fn stream_resolved(&mut self, run: RunId, stream: impl Into<PreparedStream>) {
         let mut stream = stream.into();
-        stream.tracks = self.chosen_tracks();
+        stream.tracks = self.chosen_tracks(stream.lyrics_subtitles);
         self.stream_tasks.remove(&run);
         if self.current_run.as_mut().is_some_and(|current| {
             current.id == run
@@ -3722,15 +3722,16 @@ impl Player {
     }
 
     /// The tracks a file plays before anyone chose: the subtitle track in the preferred
-    /// language, where the file has one.
-    fn chosen_tracks(&self) -> playback::TrackChoice {
-        let language = self.settings.subtitle_language.trim();
+    /// language, where the file has one. Where the video's text subtitles show as lyrics, only
+    /// a track the player draws is picked.
+    fn chosen_tracks(&self, lyrics_subtitles: bool) -> playback::TrackChoice {
+        let language = self.settings.subtitle_language.trim().to_owned();
         playback::TrackChoice {
             audio: None,
-            subtitle: if language.is_empty() {
-                playback::SubtitleChoice::Off
-            } else {
-                playback::SubtitleChoice::Language(language.to_owned())
+            subtitle: match (language.is_empty(), lyrics_subtitles) {
+                (true, _) => playback::SubtitleChoice::Off,
+                (false, false) => playback::SubtitleChoice::Language(language),
+                (false, true) => playback::SubtitleChoice::DrawnLanguage(language),
             },
         }
     }

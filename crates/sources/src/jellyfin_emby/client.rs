@@ -2,6 +2,7 @@ use super::refresh::check_cancelled;
 use super::*;
 
 use crate::remote_http::{self, BodyLimit, RemoteHttpPolicy, RemoteTimeouts};
+use futures_util::StreamExt;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use std::time::Duration;
 
@@ -749,6 +750,92 @@ impl JellyfinEmbySource {
             ServerKind::Jellyfin => self.jellyfin_lyrics(track_id).await,
             ServerKind::Emby => self.emby_lyrics(track_id).await,
         }
+    }
+
+    /// A video item's text subtitle streams as lyrics, each named by the server's title for
+    /// it: the default stream first, then the others in the server's order. The server
+    /// converts embedded streams to text; a stream it cannot hand over is left out.
+    pub(super) async fn subtitle_lyrics(&self, item: &Value) -> Option<LyricsBundle> {
+        let raw = id(&item["Id"])?;
+        let source = items(&item["MediaSources"]).first()?;
+        let source_id = id(&source["Id"])?;
+        let mut streams = items(&source["MediaStreams"])
+            .iter()
+            .filter(|stream| stream["Type"].as_str() == Some("Subtitle"))
+            .filter_map(|stream| {
+                // The server writes any text stream as SubRip, and an ASS one as it is.
+                let format = match stream["Codec"].as_str()?.to_ascii_lowercase().as_str() {
+                    "ass" | "ssa" => lyrics::SubtitleFormat::Ass,
+                    "srt" | "subrip" | "webvtt" | "vtt" | "mov_text" | "tx3g" | "text" => {
+                        lyrics::SubtitleFormat::Srt
+                    }
+                    _ => return None,
+                };
+                Some((field::<u32>(stream, "Index")?, format, stream))
+            })
+            .collect::<Vec<_>>();
+        streams.sort_by_key(|(_, _, stream)| stream["IsDefault"].as_bool() != Some(true));
+        let policy = http_policy(self.kind);
+        let fetches = streams
+            .into_iter()
+            .map(|(index, format, stream)| {
+                let (raw, source_id) = (&raw, &source_id);
+                async move {
+                    let extension = match format {
+                        lyrics::SubtitleFormat::Ass => "ass",
+                        _ => "srt",
+                    };
+                    let fetched = async {
+                        let url = endpoint(
+                            &self.base_url(),
+                            &format!(
+                                "Videos/{raw}/{source_id}/Subtitles/{index}/Stream.{extension}"
+                            ),
+                        )?;
+                        let response = remote_http::media_response(
+                            self.authenticated(self.client.get(url)).await?,
+                            &self.media_client,
+                            JELLYFIN_REQUEST_TIMEOUT,
+                            policy,
+                        )
+                        .await?;
+                        remote_http::bounded_response_body(
+                            response,
+                            policy,
+                            BodyLimit {
+                                max_bytes: crate::file::lyrics::SUBTITLE_MAX_BYTES,
+                                context: "subtitle stream",
+                            },
+                        )
+                        .await
+                    };
+                    let body = match fetched.await {
+                        Ok(body) => body,
+                        Err(error) => {
+                            tracing::debug!(%error, index, "subtitle stream fetch failed");
+                            return None;
+                        }
+                    };
+                    let lyrics::Subtitles::Text(mut document) =
+                        lyrics::parse_subtitles(format, &String::from_utf8_lossy(&body))?
+                    else {
+                        return None;
+                    };
+                    document.language = field::<String>(stream, "Language")
+                        .as_deref()
+                        .and_then(lyrics::normalize_language_tag);
+                    document.label = field(stream, "DisplayTitle");
+                    Some(document)
+                }
+            })
+            .collect::<Vec<_>>();
+        let documents = futures_util::stream::iter(fetches)
+            .buffered(4)
+            .filter_map(std::future::ready)
+            .collect::<Vec<_>>()
+            .await;
+        (!documents.is_empty())
+            .then(|| LyricsBundle::from_documents(LyricsOrigin::Native, documents))
     }
 }
 

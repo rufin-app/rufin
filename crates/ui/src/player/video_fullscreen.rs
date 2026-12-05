@@ -11,6 +11,7 @@ use localization::tr;
 use playback::TransportStatus;
 use rufin_core::settings::presentation::format_duration;
 
+use crate::player::state::current_playback_media_id;
 use crate::widgets::artwork::ArtworkTile;
 
 /// How long the title and controls stay once the pointer rests.
@@ -348,6 +349,32 @@ impl super::PlayerUi {
         self.sync_picture();
     }
 
+    /// Shows `subtitle` on the playing video's picture.
+    fn show_video_subtitle(self: &Rc<Self>, subtitle: &rufin_core::lyrics::VideoSubtitle) {
+        use rufin_core::lyrics::VideoSubtitle;
+        let lines = !matches!(subtitle, VideoSubtitle::Off | VideoSubtitle::Track { .. });
+        self.update_playback_settings(|settings| {
+            if !matches!(subtitle, VideoSubtitle::Track { .. }) {
+                settings.lyrics_on_video = lines;
+            }
+        });
+        let Some(window) = self.shell() else {
+            return;
+        };
+        window.products.playback.set_subtitle_track(match subtitle {
+            VideoSubtitle::Track { id } => Some(id.clone()),
+            _ => None,
+        });
+        let label = match subtitle {
+            VideoSubtitle::Subtitles { label } => Some(label.clone()),
+            VideoSubtitle::Lyrics => None,
+            VideoSubtitle::Off | VideoSubtitle::Track { .. } => return,
+        };
+        if let Some(media_id) = current_playback_media_id(self.selected_playback().as_deref()) {
+            window.products.lyrics.choose_subtitle(media_id, label);
+        }
+    }
+
     /// The subtitles and the audio tracks the playing file can play, each a choice.
     fn video_tracks_popover(self: &Rc<Self>) -> gtk::Popover {
         let list = gtk::Box::new(gtk::Orientation::Vertical, 2);
@@ -393,44 +420,22 @@ impl super::PlayerUi {
                     tr("Track {number}").replace("{number}", &(index + 1).to_string())
                 })
         };
-        // Off, the track's own lyrics, or one of the file's subtitle tracks.
-        let lyrics_shown = |shown: bool| {
-            move |shell: &Rc<Self>| {
-                shell.update_playback_settings(|settings| settings.lyrics_on_video = shown);
-                if let Some(window) = shell.shell() {
-                    window.products.playback.set_subtitle_track(None);
-                }
-            }
-        };
+        // Off, the lyrics' own lines, one of the video's subtitles, or a track of the file.
+        let current_lyrics = (self.selected_lyrics())
+            .map(|lyrics| lyrics.projection.borrow().clone())
+            .unwrap_or(rufin_core::lyrics::CurrentLyrics::Cleared);
         heading(tr("Subtitles"));
-        let mut subtitles: Vec<(String, bool, Box<dyn Fn(&Rc<Self>)>)> = vec![
-            (
-                tr("Off"),
-                tracks.subtitle_playing.is_none() && !lyrics,
-                Box::new(lyrics_shown(false)),
-            ),
-            (
-                tr("Lyrics"),
-                tracks.subtitle_playing.is_none() && lyrics,
-                Box::new(lyrics_shown(true)),
-            ),
-        ];
-        for (index, track) in tracks.subtitles.iter().enumerate() {
-            let id = track.id.clone();
-            subtitles.push((
-                named(index, track),
-                tracks.subtitle_playing.as_ref() == Some(&track.id),
-                Box::new(move |shell| {
-                    if let Some(window) = shell.shell() {
-                        window
-                            .products
-                            .playback
-                            .set_subtitle_track(Some(id.clone()));
-                    }
-                }),
-            ));
-        }
-        choices(subtitles);
+        choices(
+            rufin_core::lyrics::video_subtitle_choices(&current_lyrics, tracks.clone(), lyrics)
+                .into_iter()
+                .map(|choice| {
+                    let choose: Box<dyn Fn(&Rc<Self>)> = Box::new(move |shell: &Rc<Self>| {
+                        shell.show_video_subtitle(&choice.subtitle);
+                    });
+                    (choice.title, choice.active, choose)
+                })
+                .collect(),
+        );
         if tracks.audio.len() > 1 {
             heading(tr("Audio"));
             choices(

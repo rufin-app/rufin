@@ -49,7 +49,7 @@ impl PlaybackOwner {
         let this = self.this.clone();
         let task = self.runtime.spawn(async move {
             let stream = match stream.await {
-                Ok((stream, playable)) => {
+                Ok((stream, playable, ..)) => {
                     let content_type = playable.format.as_deref().and_then(super::audio_mime);
                     let mut stream =
                         PreparedStream::new(stream, Some(super::track_loudness(&playable)));

@@ -12,7 +12,47 @@ pub enum CurrentLyricsContent {
     Document {
         document: Arc<LyricsDocument>,
         prepared: Arc<::lyrics::PreparedLyrics>,
+        /// The video's subtitles to choose from; the document shows those with its label.
+        subtitles: Vec<LyricsSubtitle>,
+        /// The lyrics have lines of their own besides a video's subtitles.
+        own_lines: bool,
     },
+}
+
+/// What shows on a video's picture, as its Subtitles menu offers it.
+#[derive(Clone, Debug, Eq, PartialEq)]
+#[cfg_attr(feature = "bindings", derive(uniffi::Enum))]
+pub enum VideoSubtitle {
+    Off,
+    /// The lyrics' own lines.
+    Lyrics,
+    /// The video's subtitles with this label, shown as lyrics.
+    Subtitles {
+        label: String,
+    },
+    /// A subtitle track of the file, which the player draws.
+    Track {
+        id: String,
+    },
+}
+
+/// One choice of a video's Subtitles menu.
+#[derive(Clone, Debug, Eq, PartialEq)]
+#[cfg_attr(feature = "bindings", derive(uniffi::Record))]
+pub struct VideoSubtitleChoice {
+    pub subtitle: VideoSubtitle,
+    /// Its name, as the menu shows it.
+    pub title: String,
+    pub active: bool,
+}
+
+/// Subtitles of a video a person can pick: by their label, in their language.
+#[derive(Clone, Debug, Eq, PartialEq)]
+#[cfg_attr(feature = "bindings", derive(uniffi::Record))]
+pub struct LyricsSubtitle {
+    /// The file or the track they came from; empty for a track without a name.
+    pub label: String,
+    pub language: Option<String>,
 }
 
 #[derive(Clone, Debug)]

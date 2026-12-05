@@ -3697,6 +3697,13 @@ headerbar.shared-topbar.fullscreen-idle,
   color: rgba(255, 255, 255, 0.55);
 }
 
+/* A line's romanization and translation, smaller under it. */
+.video-line .video-line-companion {
+  color: rgba(255, 255, 255, 0.8);
+  font-size: 0.72em;
+  font-weight: normal;
+}
+
 /* Over the whole window it sits above where the controls show, and lower once they rest. */
 .video-fullscreen > .video-line {
   margin: 0 48px 104px;

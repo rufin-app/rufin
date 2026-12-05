@@ -73,6 +73,15 @@ pub fn active_lyrics_line_index(lines: &[LyricsLine], position_millis: i128) -> 
         .and_then(|(index, _, _)| index)
 }
 
+/// The line sung at `position_millis` as a subtitle shows it: the active line, until the end
+/// it says it has.
+pub fn sung_lyrics_line_index(lines: &[LyricsLine], position_millis: i128) -> Option<usize> {
+    active_lyrics_line_index(lines, position_millis).filter(|index| {
+        (lines.get(*index).and_then(|line| line.end_millis))
+            .is_none_or(|end| position_millis < i128::from(end))
+    })
+}
+
 pub fn intro_lyrics_line_index(lines: &[LyricsLine], position_millis: i128) -> Option<usize> {
     let (index, start) = lines
         .iter()

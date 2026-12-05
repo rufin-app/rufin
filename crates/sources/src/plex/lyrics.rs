@@ -1,6 +1,7 @@
 use super::*;
 use crate::remote_json::{field, items};
 use ::lyrics::{LyricsBundle, LyricsDocument, LyricsLine, LyricsOrigin, LyricsRole};
+use futures_util::StreamExt;
 
 impl PlexSource {
     pub(crate) async fn lyrics(&self, object: &str) -> SourceResult<Option<LyricsBundle>> {
@@ -16,32 +17,128 @@ impl PlexSource {
                 metadata = item.clone();
             }
         }
-        let Some(key) = lyric_key(&metadata) else {
-            return Ok(None);
+        let lyrics = match lyric_key(&metadata) {
+            Some(key) => match self
+                .stream_file(
+                    key,
+                    &[("format", "xml".into())],
+                    "application/xml",
+                    RESPONSE,
+                )
+                .await
+            {
+                Ok(body) => parse(&body),
+                Err(SourceError::NotFound) => None,
+                Err(error) => return Err(error),
+            },
+            None => None,
         };
+        let subtitles = self.subtitles(&metadata).await;
+        if subtitles.is_empty() {
+            return Ok(lyrics);
+        }
+        let mut documents = lyrics
+            .map(|lyrics| lyrics.documents().to_vec())
+            .unwrap_or_default();
+        documents.extend(subtitles);
+        Ok(Some(LyricsBundle::from_documents(
+            LyricsOrigin::Native,
+            documents,
+        )))
+    }
+
+    /// A video's external text subtitle files as lyrics, each named by the server's title for
+    /// it: the default one first, then the others in the server's order. Plex hands over a
+    /// subtitle stream inside the video only through a transcode, so those are left out, as
+    /// is a file that cannot be read.
+    async fn subtitles(&self, item: &Value) -> Vec<LyricsDocument> {
+        let streams = items(&item["Media"])
+            .iter()
+            .flat_map(|media| items(&media["Part"]))
+            .flat_map(|part| items(&part["Stream"]))
+            .collect::<Vec<_>>();
+        if !streams
+            .iter()
+            .any(|stream| field::<u8>(stream, "streamType") == Some(1))
+        {
+            return Vec::new();
+        }
+        let mut subtitles = streams
+            .into_iter()
+            .filter(|stream| field::<u8>(stream, "streamType") == Some(3))
+            .filter_map(|stream| {
+                let format = match stream["codec"].as_str()?.to_ascii_lowercase().as_str() {
+                    "srt" | "subrip" => ::lyrics::SubtitleFormat::Srt,
+                    "vtt" | "webvtt" => ::lyrics::SubtitleFormat::WebVtt,
+                    "ass" | "ssa" => ::lyrics::SubtitleFormat::Ass,
+                    _ => return None,
+                };
+                Some((stream["key"].as_str()?, format, stream))
+            })
+            .collect::<Vec<_>>();
+        subtitles.sort_by_key(|(_, _, stream)| stream["default"].as_bool() != Some(true));
+        let fetches = subtitles
+            .into_iter()
+            .map(|(key, format, stream)| async move {
+                let limit = BodyLimit {
+                    max_bytes: crate::file::lyrics::SUBTITLE_MAX_BYTES,
+                    context: "Plex subtitle stream",
+                };
+                let body = match self
+                    .stream_file(key, &[("encoding", "utf-8".into())], "*/*", limit)
+                    .await
+                {
+                    Ok(body) => body,
+                    Err(error) => {
+                        tracing::debug!(%error, key, "Plex subtitle stream fetch failed");
+                        return None;
+                    }
+                };
+                let ::lyrics::Subtitles::Text(mut document) =
+                    ::lyrics::parse_subtitles(format, &String::from_utf8_lossy(&body))?
+                else {
+                    return None;
+                };
+                document.language = field::<String>(stream, "languageTag")
+                    .as_deref()
+                    .and_then(::lyrics::normalize_language_tag);
+                document.label = field(stream, "displayTitle");
+                Some(document)
+            });
+        futures_util::stream::iter(fetches.collect::<Vec<_>>())
+            .buffered(4)
+            .filter_map(std::future::ready)
+            .collect()
+            .await
+    }
+
+    /// The file behind a stream's key on the server, read up to `limit`. Plex answers a
+    /// request that accepts JSON with its own reading of the file, so `accept` names the
+    /// answer wanted.
+    async fn stream_file(
+        &self,
+        key: &str,
+        params: &[(&str, String)],
+        accept: &'static str,
+        limit: BodyLimit,
+    ) -> SourceResult<Vec<u8>> {
         let mut request = self
-            .request(Method::GET, key, &[("format", "xml".into())])
+            .request(Method::GET, key, params)
             .await?
             .build()
             .map_err(|error| remote_http::map_reqwest_error(error, HTTP))?;
         request.headers_mut().insert(
             reqwest::header::ACCEPT,
-            reqwest::header::HeaderValue::from_static("application/xml"),
+            reqwest::header::HeaderValue::from_static(accept),
         );
-        let response = match remote_http::media_response(
+        let response = remote_http::media_response(
             RequestBuilder::from_parts(self.client(&self.connection().await).clone(), request),
             &self.media_client,
             Duration::from_secs(60),
             HTTP,
         )
-        .await
-        {
-            Ok(response) => response,
-            Err(SourceError::NotFound) => return Ok(None),
-            Err(error) => return Err(error),
-        };
-        let body = remote_http::bounded_response_body(response, HTTP, RESPONSE).await?;
-        Ok(parse(&body))
+        .await?;
+        remote_http::bounded_response_body(response, HTTP, limit).await
     }
 }
 fn lyric_key(item: &Value) -> Option<&str> {
@@ -160,6 +257,8 @@ fn parse(bytes: &[u8]) -> Option<LyricsBundle> {
                 role: LyricsRole::Original,
                 language: None,
                 offset_millis: 0,
+                length_millis: None,
+                label: None,
                 lines,
                 agents: Vec::new(),
             }],

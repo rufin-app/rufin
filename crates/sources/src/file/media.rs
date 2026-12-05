@@ -173,9 +173,10 @@ pub(crate) fn excluded_from_audio_scan(path: &Path) -> bool {
             .is_some_and(|extension| {
                 [
                     "tmp", "tar", "gz", "bz2", "xz", "tbz", "tgz", "z", "zip", "rar", "wvc", "zst",
-                    "lrc",
                 ]
                 .iter()
+                .chain(&lyrics::LYRICS_SIDECAR_EXTENSIONS)
+                .chain(&lyrics::SUBTITLE_SIDECAR_EXTENSIONS)
                 .any(|excluded| extension.eq_ignore_ascii_case(excluded))
             })
         || path

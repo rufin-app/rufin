@@ -38,6 +38,8 @@ let lyricsOffset = 0;
 let lyricsKey = null;
 // The offset the offset editor opened with, which Cancel restores; null while it is closed.
 let syncStart = null;
+// The lyrics had no times when the offset editor opened: a picked line is timed where it starts.
+let syncStamping = false;
 
 // Milliseconds a pixel of the ruler stands for, and what its steps move by.
 const RULER_MILLIS_PER_PIXEL = 5;
@@ -254,7 +256,8 @@ function showLyrics(value) {
     : null;
   if (key !== lyricsKey) {
     lyricsKey = key;
-    setSyncing(null);
+    // The lines being timed come back with their new times, the offset back at zero.
+    if (!(syncStamping && lyricsDocument)) setSyncing(null);
     setLyricsOffset(0);
   }
   $("lyrics-controls").hidden = !lyricsDocument || syncStart != null;
@@ -325,6 +328,11 @@ function renderLyrics(pane) {
     const highlights = [];
     const karaoke = display.karaoke && line.cue_lines.length > 0;
     const row = el(line.start_millis == null ? "div" : "button", "lyric-row");
+    row.addEventListener("click", (event) => {
+      if (!syncStamping) return;
+      event.stopImmediatePropagation();
+      run(() => stampLine(lineIndex));
+    }, { capture: true });
     if (karaoke)
       for (const cueLine of line.cue_lines)
         row.append(cuePart(cueLine, line, display, highlights, seekTo));
@@ -495,6 +503,14 @@ async function seek(position) {
   }
 }
 
+// Times a line where playback is now: the line at `line`, or with null the next one.
+async function stampLine(line) {
+  await api("/lyrics/stamp", "POST", {
+    line,
+    position_millis: Math.round(currentPosition()),
+  });
+}
+
 // While the offset editor is open a line sets the offset to start now; otherwise it is seeked to.
 async function activateLine(lineStart) {
   if (syncStart == null) return seek(Math.max(0, lineStart - lyricsOffset));
@@ -531,13 +547,15 @@ function setLyricsOffset(millis) {
 }
 
 function showSyncHint(picked) {
-  $("lyrics-sync-hint").hidden = picked;
-  $("lyrics-sync-picked").hidden = !picked;
+  $("lyrics-sync-hint").hidden = picked || syncStamping;
+  $("lyrics-sync-picked").hidden = !picked || syncStamping;
+  $("lyrics-sync-stamping").hidden = !syncStamping;
 }
 
 function setSyncing(start) {
   syncStart = start;
   const open = start != null;
+  syncStamping = open && !!lyricsDocument?.lines.every((line) => line.start_millis == null);
   $("lyrics-panel").toggleAttribute("data-syncing", open);
   $("lyrics-sync-dock").hidden = !open;
   $("lyrics-top-controls").hidden = open;
@@ -580,8 +598,17 @@ function initLyricsOffset() {
   $("lyrics-offset").addEventListener("click", () => setSyncing(lyricsOffset));
   $("lyrics-sync-done").addEventListener("click", () => setSyncing(null));
   $("lyrics-sync-cancel").addEventListener("click", () => {
+    const stamped = syncStamping;
     setLyricsOffset(syncStart);
     setSyncing(null);
+    // The lyrics come back as they were before lines were timed.
+    if (stamped) run(() => api("/lyrics/stamp", "DELETE"));
+  });
+  // Enter times the next line while lines are being timed, wherever the focus is but a field.
+  addEventListener("keydown", (event) => {
+    if (!syncStamping || event.key !== "Enter" || event.target.closest?.("input, textarea, [contenteditable]")) return;
+    event.preventDefault();
+    run(() => stampLine(null));
   });
   $("lyrics-offset-reset").addEventListener("click", () => move(0));
   $("lyrics-save").addEventListener("click", () =>

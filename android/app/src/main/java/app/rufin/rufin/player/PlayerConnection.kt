@@ -305,6 +305,31 @@ internal class PlayerConnection(private val connection: RufinConnection) {
         bridge?.let { refreshLyrics(it) }
     }
     fun requestLyrics() { currentId?.let { lyricsOwner?.load(it) } }
+    /** The playing video's Subtitles menu: off, the lyrics' own lines, its subtitles and the file's tracks. */
+    fun videoSubtitles(): List<VideoSubtitleChoice> {
+        // Read for its state: the menu follows the lyrics as they change.
+        currentLyrics
+        val source = sourceLyrics ?: return emptyList()
+        return videoSubtitleChoices(source, tracks ?: MediaTracks(emptyList(), null, emptyList(), null, emptyList()),
+            settings?.playback?.lyricsOnVideo != false)
+    }
+    /** Shows `subtitle` on the playing video's picture. */
+    fun showVideoSubtitle(subtitle: VideoSubtitle) = action {
+        if (subtitle !is VideoSubtitle.Track) changeSettings { it.setLyricsOnVideo(subtitle !is VideoSubtitle.Off) }
+        bridge?.setSubtitleTrack((subtitle as? VideoSubtitle.Track)?.id)
+        val label = when (subtitle) {
+            is VideoSubtitle.Subtitles -> subtitle.label
+            VideoSubtitle.Lyrics -> null
+            else -> return@action
+        }
+        lyricsToken?.let { lyricsOwner?.chooseSubtitle(it, label) }
+    }
+    /** Shows the lyrics as they were before lines were timed. */
+    fun cancelLyricsStamps() = action { lyricsToken?.let { lyricsOwner?.cancelStamps(it) } }
+    /** Times a line of the shown lyrics where playback is now. */
+    fun stampLyricsLine(line: Int) = action {
+        lyricsToken?.let { lyricsOwner?.stampLine(it, line.toUInt(), positionNow()) }
+    }
     fun prepareDictionary() = action { lyricsOwner?.japaneseDictionary(true) }
     suspend fun lyricsText(token: CurrentMediaId, offset: Long = lyricsOffset): String = withContext(readings) {
         check(currentId == token) { translate("This isn't available") }
