@@ -436,7 +436,8 @@ internal fun PlayerScreen(player: PlayerConnection, preferences: PreferencesConn
                             } else if (maxWidth > maxHeight && maxWidth >= 600.dp) Row(Modifier.fillMaxSize().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                                 content(Modifier.weight(1f).fillMaxHeight())
                                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) { controls() }
-                            } else if (maxHeight >= 360.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)) {
+                            // Squeezed over the open queue, which takes the drags, the cover gives the controls their room.
+                            } else if (lift.squeeze() > 0f || maxHeight >= 360.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)) {
                                 Column(Modifier.fillMaxSize().padding(horizontal = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                                     content(Modifier.weight(1f).fillMaxWidth().onGloballyPositioned { coverArea = it.boundsInRoot() })
                                     controls()
