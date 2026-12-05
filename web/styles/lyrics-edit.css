@@ -1,0 +1,441 @@
+/* GTK's Edit Lyrics: Cancel, Text | Timing and Save over the text or the timing view. */
+#lyrics-edit-dialog {
+  width: min(900px, calc(100vw - 32px));
+  max-width: none;
+  height: min(760px, calc(100dvh - 32px));
+  max-height: none;
+  padding: 0;
+  overflow: hidden;
+}
+#lyrics-edit-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+.lyrics-edit-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+}
+.lyrics-edit-header .segmented {
+  margin: 0;
+}
+.lyrics-edit-header .segmented > label {
+  padding: 5px 18px;
+  font-weight: 600;
+}
+
+/* Text: the LRC text in a card, its times stepping back, over a dock with the offset. */
+.lyrics-edit-text {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+}
+.lyrics-edit-code {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  margin: 4px 12px 0;
+  border-radius: 14px;
+  background: color-mix(in srgb, currentColor 4%, transparent);
+}
+#lyrics-edit-highlight,
+#lyrics-edit-textarea {
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 12px 14px;
+  border: 0;
+  overflow: auto;
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.7;
+  font-variant-numeric: tabular-nums;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+#lyrics-edit-highlight {
+  color: var(--text);
+  pointer-events: none;
+  scrollbar-width: none;
+}
+#lyrics-edit-highlight .time {
+  color: color-mix(in srgb, currentColor 50%, transparent);
+}
+#lyrics-edit-highlight .word {
+  color: color-mix(in srgb, currentColor 35%, transparent);
+  font-size: 0.85em;
+}
+#lyrics-edit-dialog #lyrics-edit-textarea {
+  resize: none;
+  background: transparent;
+  color: transparent;
+  caret-color: var(--text);
+  outline: none;
+  box-shadow: none;
+}
+#lyrics-edit-textarea::selection {
+  background: color-mix(in srgb, var(--accent) 30%, transparent);
+  color: transparent;
+}
+.lyrics-edit-dock.lyrics-edit-offset-dock {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+}
+.lyrics-edit-offset-entry {
+  display: flex;
+  align-items: center;
+}
+#lyrics-edit-dialog #lyrics-edit-offset {
+  width: 9ch;
+  border: 0;
+  background: transparent;
+  text-align: center;
+  font-size: 1.2em;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+
+/* Timing: the waveform, the lines, and the dock that times them. */
+.lyrics-edit-timing {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+}
+.lyrics-edit-wave {
+  position: relative;
+  flex: none;
+  height: 84px;
+  margin: 4px 12px 0;
+  border-radius: 10px;
+  background: var(--surface);
+  overflow: hidden;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.lyrics-edit-wave canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  color: var(--text);
+}
+.lyrics-edit-marker {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  border-left: 2px solid color-mix(in srgb, currentColor 12%, var(--surface));
+  cursor: ew-resize;
+}
+.lyrics-edit-marker > span {
+  display: block;
+  max-width: var(--room, 160px);
+  box-sizing: border-box;
+  margin-left: -2px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, currentColor 12%, var(--surface));
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lyrics-edit-marker.bare > span {
+  visibility: hidden;
+}
+.lyrics-edit-marker.cur {
+  border-left-color: var(--blue);
+}
+.lyrics-edit-marker.cur > span {
+  background: var(--blue);
+  color: white;
+}
+.lyrics-edit-playhead {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(50% - 1px);
+  width: 2px;
+  background: var(--accent);
+  pointer-events: none;
+}
+.lyrics-edit-clock {
+  position: absolute;
+  bottom: 4px;
+  left: 50%;
+  transform: translateX(6px);
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+.lyrics-edit-zoom {
+  position: absolute;
+  right: 4px;
+  bottom: 2px;
+  display: flex;
+}
+.lyrics-edit-zoom .icon-button {
+  width: 26px;
+  height: 26px;
+  padding: 5px;
+  color: var(--muted);
+}
+
+.lyrics-edit-lines {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 6px 0;
+  overflow-y: auto;
+}
+.lyrics-edit-row {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  cursor: default;
+}
+.lyrics-edit-row:hover {
+  background: var(--hover);
+}
+.lyrics-edit-row.selected {
+  background: color-mix(in srgb, currentColor 6%, transparent);
+}
+.lyrics-edit-row.active {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+.lyrics-edit-row.next {
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+.lyrics-edit-chip {
+  flex: none;
+  min-width: 76px;
+  padding: 3px 8px;
+  border-radius: 7px;
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+button.lyrics-edit-chip.untimed {
+  opacity: 0.45;
+}
+.lyrics-edit-row.active button.lyrics-edit-chip {
+  background: var(--blue);
+  color: white;
+}
+#lyrics-edit-dialog input.lyrics-edit-chip {
+  width: 96px;
+}
+#lyrics-edit-dialog input.lyrics-edit-chip[aria-invalid="true"] {
+  outline: 2px solid #e55;
+}
+.lyrics-edit-body {
+  flex: 1;
+  min-width: 0;
+}
+.lyrics-edit-line {
+  font-size: 17px;
+  font-weight: 700;
+  opacity: 0.4;
+  overflow-wrap: anywhere;
+}
+.lyrics-edit-row.next .lyrics-edit-line {
+  opacity: 0.85;
+}
+.lyrics-edit-row:is(.active, .selected) .lyrics-edit-line {
+  opacity: 1;
+}
+.lyrics-edit-row.active .lyrics-edit-line {
+  color: var(--muted);
+}
+.lyrics-edit-line .lit {
+  color: var(--accent);
+}
+.lyrics-edit-next {
+  flex: none;
+  padding: 1px 8px;
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 700;
+}
+.lyrics-edit-tools {
+  display: flex;
+  flex: none;
+  gap: 4px;
+}
+.lyrics-edit-tools .icon-button {
+  width: 28px;
+  height: 28px;
+  padding: 6px;
+  color: var(--muted);
+}
+.lyrics-edit-tools .icon-button[aria-pressed="true"] {
+  background: var(--blue);
+  color: white;
+}
+.lyrics-edit-words {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+.lyrics-edit-word {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 3px 8px;
+  border-radius: 7px;
+  background: color-mix(in srgb, currentColor 10%, transparent);
+  font-size: 13px;
+  font-weight: 700;
+}
+.lyrics-edit-word em {
+  font-size: 11px;
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.6;
+}
+.lyrics-edit-word.done {
+  color: var(--accent);
+}
+.lyrics-edit-word.now {
+  outline: 2px solid var(--accent);
+}
+.lyrics-edit-foot {
+  flex: none;
+  margin: 0;
+  padding: 6px 16px 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+.lyrics-edit-tips {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+.lyrics-edit-tips > .icon {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin-top: 1px;
+}
+#lyrics-edit-tip {
+  flex: 1;
+}
+
+.lyrics-edit-dock {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin: 10px 12px 12px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--surface);
+}
+.lyrics-edit-transport,
+.lyrics-edit-side {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.lyrics-edit-side {
+  gap: 2px;
+}
+.lyrics-edit-transport .round {
+  border-radius: 50%;
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+.lyrics-edit-transport .round.big {
+  width: 40px;
+  height: 40px;
+  padding: 11px;
+  background: var(--text);
+  color: var(--bg);
+}
+.lyrics-edit-speed {
+  min-width: 56px;
+  padding: 5px 9px;
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.lyrics-edit-stamp {
+  flex: 1;
+  min-width: 150px;
+  padding: 10px 16px;
+  border-radius: 10px;
+  font-size: 15px;
+}
+/* A narrow dialog puts the big button on a row of its own above the others. */
+@media (max-width: 640px) {
+  .lyrics-edit-dock {
+    justify-content: center;
+  }
+  .lyrics-edit-stamp {
+    order: -1;
+    flex-basis: 100%;
+  }
+  .lyrics-edit-row {
+    gap: 8px;
+  }
+}
+.lyrics-edit-popover {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  padding: 10px 12px;
+  background: var(--popover, var(--sidebar));
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  box-shadow: 0 8px 30px #0004;
+}
+.lyrics-edit-popover .pref-range {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 240px;
+}
+.lyrics-edit-popover .pref-range input {
+  flex: 1;
+}
+.lyrics-edit-keys:popover-open {
+  display: grid;
+  grid-template-columns: auto auto;
+  align-items: center;
+  gap: 8px 16px;
+  font-size: 13px;
+}
+.lyrics-edit-keys kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 5px;
+  background: color-mix(in srgb, currentColor 14%, transparent);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 600;
+}

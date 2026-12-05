@@ -829,16 +829,12 @@ fn apply_lyrics_event(shell: &Rc<Shell>, event: rufin_core::lyrics::LyricsEvent)
             }
         }
         rufin_core::lyrics::LyricsEvent::SourceSaveFailed { media_id, error } => {
-            if current_playback_media_id(shell.player_ui.selected_playback().as_deref()).as_ref()
-                == Some(&media_id)
+            if current_playback_media_id(shell.player_ui.selected_playback().as_deref())
+                .is_some_and(|current| current.media_uri == media_id.media_uri)
             {
-                shell.control_feedback.show_feedback_toast(match error {
-                    sources::SourceMetadataError::Unavailable
-                    | sources::SourceMetadataError::LocalAccessRequired { .. } => {
-                        tr("Metadata editing is no longer available")
-                    }
-                    error => error.to_string(),
-                });
+                shell
+                    .control_feedback
+                    .show_feedback_toast(rufin_core::lyrics::lyrics_save_failure_text(&error));
             }
         }
     }

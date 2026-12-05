@@ -71,7 +71,7 @@
                 <child><object class="AdwComboRow" id="translations"><property name="title" translatable="yes">Translations</property></object></child>
                 <child><object class="AdwComboRow" id="language_row"><property name="title" translatable="yes">Translation language</property></object></child>
                 <child><object class="AdwSwitchRow" id="furigana"><property name="title" translatable="yes">Furigana</property></object></child>
-                <child><object class="AdwSwitchRow" id="romanization"><property name="title" translatable="yes">Romaji</property></object></child>
+                <child><object class="AdwSwitchRow" id="romanization"><property name="title" translatable="yes">Romanization</property></object></child>
               </object>
             </child>
           </object>

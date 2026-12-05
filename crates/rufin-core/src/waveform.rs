@@ -5,7 +5,7 @@
 //! work from a replaced Track or source session. The UI only receives matching peaks.
 
 use std::path::Path;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
 use crate::runtime::WaveformProjection;
@@ -56,6 +56,12 @@ pub(crate) struct WaveformOwner {
     committed: tokio::sync::watch::Receiver<Arc<crate::settings::StoredSettings>>,
     current: Mutex<Option<CurrentWaveform>>,
     next_request: AtomicU64,
+    /// The lyrics editor shows the waveform, whatever the seekbar setting.
+    held: AtomicBool,
+    /// What plays, kept while no waveform is wanted, for when one is.
+    playing: Mutex<Option<WaveformMedia>>,
+    /// The waveform last published, for clients that read it when they need it.
+    latest: tokio::sync::watch::Sender<Arc<WaveformProjection>>,
 }
 
 #[derive(Clone)]
@@ -88,15 +94,32 @@ impl WaveformOwner {
             committed: settings.changes(),
             current: Mutex::new(None),
             next_request: AtomicU64::new(1),
+            held: AtomicBool::new(false),
+            playing: Mutex::new(None),
+            latest: tokio::sync::watch::Sender::new(Arc::default()),
         })
     }
 
     fn enabled(&self) -> bool {
-        self.committed
-            .borrow()
-            .ui
-            .player_display
-            .seekbar_waveform_enabled
+        self.held.load(Ordering::Acquire)
+            || self
+                .committed
+                .borrow()
+                .ui
+                .player_display
+                .seekbar_waveform_enabled
+    }
+
+    /// The lyrics editor opened or closed: the current track's waveform starts or goes.
+    pub(crate) fn hold(self: &Arc<Self>, held: bool) {
+        if self.held.swap(held, Ordering::AcqRel) != held {
+            let playing = self
+                .playing
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner())
+                .clone();
+            self.settings_changed(playing);
+        }
     }
 
     /// The seekbar waveform setting changed: the current track's waveform starts or goes.
@@ -109,6 +132,10 @@ impl WaveformOwner {
     }
 
     pub(crate) fn current_changed(self: &Arc<Self>, input: Option<WaveformMedia>) {
+        *self
+            .playing
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner()) = input.clone();
         let Some(input) = input.filter(|_| self.enabled()) else {
             self.clear();
             return;
@@ -323,7 +350,13 @@ impl WaveformOwner {
             .is_some_and(|selected| selected.request == request && &selected.key == key)
     }
 
+    /// The current waveform, as it is published.
+    pub(crate) fn subscribe(&self) -> tokio::sync::watch::Receiver<Arc<WaveformProjection>> {
+        self.latest.subscribe()
+    }
+
     fn publish(&self, projection: WaveformProjection) {
+        self.latest.send_replace(Arc::new(projection.clone()));
         let _ = self.events.try_send(projection);
     }
 }

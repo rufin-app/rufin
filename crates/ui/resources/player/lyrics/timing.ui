@@ -1,0 +1,279 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<interface domain="rufin">
+  <requires lib="gtk" version="4.20" />
+  <requires lib="libadwaita" version="1.9" />
+  <object class="GtkBox" id="root">
+    <property name="orientation">vertical</property>
+    <property name="vexpand">true</property>
+    <child>
+      <object class="GtkOverlay">
+        <property name="margin-top">4</property>
+        <property name="margin-start">12</property>
+        <property name="margin-end">12</property>
+        <property name="child">
+          <object class="GtkBox" id="wave_host">
+            <property name="hexpand">true</property>
+          </object>
+        </property>
+        <child type="overlay">
+          <object class="GtkBox">
+            <property name="halign">end</property>
+            <property name="valign">end</property>
+            <property name="margin-end">4</property>
+            <property name="margin-bottom">2</property>
+            <child>
+              <object class="GtkButton" id="zoom_out">
+                <property name="icon-name">rufin-zoom-out-symbolic</property>
+                <property name="tooltip-text" translatable="yes">Zoom out</property>
+                <style>
+                  <class name="flat" />
+                  <class name="circular" />
+                </style>
+              </object>
+            </child>
+            <child>
+              <object class="GtkButton" id="zoom_in">
+                <property name="icon-name">rufin-zoom-in-symbolic</property>
+                <property name="tooltip-text" translatable="yes">Zoom in</property>
+                <style>
+                  <class name="flat" />
+                  <class name="circular" />
+                </style>
+              </object>
+            </child>
+          </object>
+        </child>
+      </object>
+    </child>
+    <child>
+      <object class="GtkScrolledWindow" id="scroller">
+        <property name="vexpand">true</property>
+        <property name="hscrollbar-policy">never</property>
+        <property name="child">
+          <object class="GtkListBox" id="lines">
+            <property name="selection-mode">none</property>
+            <property name="margin-top">6</property>
+            <property name="margin-start">6</property>
+            <property name="margin-end">6</property>
+            <accessibility>
+              <property name="label" translatable="yes">Lines</property>
+            </accessibility>
+            <style>
+              <class name="lyrics-timing-lines" />
+            </style>
+          </object>
+        </property>
+      </object>
+    </child>
+    <child>
+      <object class="GtkBox">
+        <property name="spacing">6</property>
+        <property name="margin-start">16</property>
+        <property name="margin-end">16</property>
+        <property name="margin-top">6</property>
+        <style>
+          <class name="dim-label" />
+        </style>
+        <child>
+          <object class="GtkImage">
+            <property name="icon-name">rufin-info-symbolic</property>
+            <property name="valign">start</property>
+            <property name="pixel-size">14</property>
+          </object>
+        </child>
+        <child>
+          <object class="GtkLabel" id="tip">
+            <property name="xalign">0</property>
+            <property name="hexpand">true</property>
+            <property name="wrap">true</property>
+            <property name="wrap-mode">word-char</property>
+            <style>
+              <class name="caption" />
+            </style>
+          </object>
+        </child>
+        <child>
+          <object class="GtkLabel" id="untimed">
+            <property name="xalign">1</property>
+            <property name="valign">start</property>
+            <style>
+              <class name="caption" />
+            </style>
+          </object>
+        </child>
+      </object>
+    </child>
+    <child>
+      <object class="AdwWrapBox" id="dock">
+        <property name="child-spacing">12</property>
+        <property name="line-spacing">10</property>
+        <property name="justify">fill</property>
+        <property name="margin-top">10</property>
+        <property name="margin-bottom">12</property>
+        <property name="margin-start">12</property>
+        <property name="margin-end">12</property>
+        <style>
+          <class name="lyrics-timing-dock" />
+        </style>
+        <child>
+          <object class="GtkBox">
+            <property name="spacing">6</property>
+            <property name="valign">center</property>
+            <child>
+              <object class="GtkButton" id="back">
+                <property name="icon-name">rufin-media-skip-backward-symbolic</property>
+                <property name="tooltip-text" translatable="yes">Back 2 s</property>
+                <property name="valign">center</property>
+                <style>
+                  <class name="circular" />
+                </style>
+              </object>
+            </child>
+            <child>
+              <object class="GtkButton" id="play">
+                <property name="icon-name">rufin-media-playback-start-symbolic</property>
+                <property name="tooltip-text" translatable="yes">Play</property>
+                <property name="valign">center</property>
+                <style>
+                  <class name="circular" />
+                  <class name="lyrics-timing-play" />
+                </style>
+              </object>
+            </child>
+            <child>
+              <object class="GtkButton" id="forward">
+                <property name="icon-name">rufin-media-skip-forward-symbolic</property>
+                <property name="tooltip-text" translatable="yes">Forward 2 s</property>
+                <property name="valign">center</property>
+                <style>
+                  <class name="circular" />
+                </style>
+              </object>
+            </child>
+            <child>
+              <object class="GtkMenuButton" id="speed">
+                <property name="tooltip-text" translatable="yes">Playback speed</property>
+                <property name="valign">center</property>
+                <property name="always-show-arrow">false</property>
+              </object>
+            </child>
+          </object>
+        </child>
+        <child>
+          <object class="GtkButton" id="time">
+            <property name="hexpand">true</property>
+            <property name="child">
+              <object class="AdwButtonContent" id="time_content">
+                <property name="icon-name">rufin-keyboard-enter-symbolic</property>
+                <property name="label" translatable="yes">Time line</property>
+              </object>
+            </property>
+            <style>
+              <class name="suggested-action" />
+              <class name="pill" />
+            </style>
+          </object>
+        </child>
+        <child>
+          <object class="GtkBox">
+            <property name="spacing">2</property>
+            <property name="valign">center</property>
+            <child>
+              <object class="GtkButton" id="undo">
+                <property name="icon-name">rufin-edit-undo-symbolic</property>
+                <property name="tooltip-text" translatable="yes">Undo</property>
+                <style>
+                  <class name="flat" />
+                </style>
+              </object>
+            </child>
+            <child>
+              <object class="GtkButton" id="redo">
+                <property name="icon-name">rufin-edit-redo-symbolic</property>
+                <property name="tooltip-text" translatable="yes">Redo</property>
+                <style>
+                  <class name="flat" />
+                </style>
+              </object>
+            </child>
+            <child>
+              <object class="GtkMenuButton">
+                <property name="icon-name">rufin-preferences-desktop-keyboard-shortcuts-symbolic</property>
+                <property name="tooltip-text" translatable="yes">Keyboard shortcuts</property>
+                <style>
+                  <class name="flat" />
+                </style>
+                <property name="popover">
+                  <object class="GtkPopover">
+                    <property name="child">
+                      <object class="GtkGrid">
+                        <property name="row-spacing">8</property>
+                        <property name="column-spacing">16</property>
+                        <property name="margin-top">10</property>
+                        <property name="margin-bottom">10</property>
+                        <property name="margin-start">12</property>
+                        <property name="margin-end">12</property>
+                        <child>
+                          <object class="GtkShortcutLabel">
+                            <property name="accelerator">Return</property>
+                            <layout><property name="column">0</property><property name="row">0</property></layout>
+                          </object>
+                        </child>
+                        <child>
+                          <object class="GtkLabel">
+                            <property name="label" translatable="yes">Time the next line or word</property>
+                            <property name="xalign">0</property>
+                            <layout><property name="column">1</property><property name="row">0</property></layout>
+                          </object>
+                        </child>
+                        <child>
+                          <object class="GtkShortcutLabel">
+                            <property name="accelerator">space</property>
+                            <layout><property name="column">0</property><property name="row">1</property></layout>
+                          </object>
+                        </child>
+                        <child>
+                          <object class="GtkLabel">
+                            <property name="label" translatable="yes">Play or pause</property>
+                            <property name="xalign">0</property>
+                            <layout><property name="column">1</property><property name="row">1</property></layout>
+                          </object>
+                        </child>
+                        <child>
+                          <object class="GtkShortcutLabel">
+                            <property name="accelerator">&lt;Control&gt;z</property>
+                            <layout><property name="column">0</property><property name="row">2</property></layout>
+                          </object>
+                        </child>
+                        <child>
+                          <object class="GtkLabel">
+                            <property name="label" translatable="yes">Undo</property>
+                            <property name="xalign">0</property>
+                            <layout><property name="column">1</property><property name="row">2</property></layout>
+                          </object>
+                        </child>
+                        <child>
+                          <object class="GtkShortcutLabel">
+                            <property name="accelerator">&lt;Control&gt;&lt;Shift&gt;z</property>
+                            <layout><property name="column">0</property><property name="row">3</property></layout>
+                          </object>
+                        </child>
+                        <child>
+                          <object class="GtkLabel">
+                            <property name="label" translatable="yes">Redo</property>
+                            <property name="xalign">0</property>
+                            <layout><property name="column">1</property><property name="row">3</property></layout>
+                          </object>
+                        </child>
+                      </object>
+                    </property>
+                  </object>
+                </property>
+              </object>
+            </child>
+          </object>
+        </child>
+      </object>
+    </child>
+  </object>
+</interface>

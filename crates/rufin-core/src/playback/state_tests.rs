@@ -102,6 +102,7 @@ pub(in crate::playback) async fn seeded(
     let lyrics = LyricsService::new(
         catalog.clone(),
         source.clone(),
+        Arc::clone(&waveform),
         runtime.clone(),
         &settings,
         async_channel::unbounded().0,

@@ -413,8 +413,6 @@ pub struct LyricsPane {
     sync: SyncMode,
     offset_set: Rc<RefCell<Option<Rc<dyn Fn(i64)>>>>,
     line_picked: Rc<RefCell<Option<Rc<dyn Fn(u64)>>>>,
-    line_stamped: Rc<RefCell<Option<Rc<dyn Fn(Option<usize>)>>>>,
-    stamps_cancelled: Rc<RefCell<Option<Rc<dyn Fn()>>>>,
     rows: Rc<RefCell<Vec<LyricsRow>>>,
     content: Rc<RefCell<Option<LyricsPaneContent>>>,
     active_index: Rc<Cell<Option<usize>>>,
@@ -439,8 +437,6 @@ struct SyncMode {
     hint: glib::WeakRef<gtk::Label>,
     /// The offset the mode opened with, which Cancel restores.
     start: Rc<Cell<Option<i64>>>,
-    /// The lyrics had no times when the mode opened: a picked line is timed where it starts.
-    stamping: Rc<Cell<bool>>,
     /// Told once the mode has opened or closed.
     changed: Rc<RefCell<Option<Rc<dyn Fn()>>>>,
 }
@@ -450,9 +446,6 @@ impl SyncMode {
         let open = start.is_some();
         if self.start.replace(start).is_some() == open {
             return;
-        }
-        if !open {
-            self.stamping.set(false);
         }
         for (widget, visible) in [
             (&self.dock, open),
@@ -607,7 +600,6 @@ impl LyricsPane {
             dock: sync_dock.downgrade(),
             hint: sync_hint.downgrade(),
             start: Rc::new(Cell::new(None)),
-            stamping: Rc::default(),
             changed: Rc::default(),
         };
 
@@ -635,8 +627,6 @@ impl LyricsPane {
             sync,
             offset_set: Rc::new(RefCell::new(None)),
             line_picked: Rc::new(RefCell::new(None)),
-            line_stamped: Rc::default(),
-            stamps_cancelled: Rc::default(),
             rows: Rc::new(RefCell::new(Vec::new())),
             content: Rc::new(RefCell::new(None)),
             active_index: Rc::new(Cell::new(None)),
@@ -666,56 +656,20 @@ impl LyricsPane {
         };
         let sync = self.sync.clone();
         let ruler = self.offset_ruler.downgrade();
-        let content = Rc::clone(&self.content);
         self.offset_button.connect_clicked(move |_| {
             if let Some(ruler) = ruler.upgrade() {
-                let stamping = matches!(
-                    content.borrow().as_ref(),
-                    Some(LyricsPaneContent::Document { lyrics, .. })
-                        if lyrics.lines.iter().all(|line| line.start_millis.is_none())
-                );
                 sync.set(Some(ruler.value()));
-                sync.stamping.set(stamping);
-                if stamping {
-                    sync.hint(&tr(
-                        "Pick each line as it starts, or press Enter for the next",
-                    ));
-                }
                 ruler.grab_focus();
             }
         });
         let sync = self.sync.clone();
         let restore = set_offset.clone();
-        let cancelled = Rc::clone(&self.stamps_cancelled);
         self.sync_cancel_button.connect_clicked(move |_| {
             if let Some(start) = sync.start.get() {
                 restore(start);
             }
-            let stamped = sync.stamping.get();
             sync.set(None);
-            let cancelled = cancelled.borrow().clone();
-            if let Some(cancelled) = cancelled.filter(|_| stamped) {
-                cancelled();
-            }
         });
-        // Enter times the next line while lines are being timed.
-        let keys = gtk::EventControllerKey::new();
-        keys.set_propagation_phase(gtk::PropagationPhase::Capture);
-        let sync = self.sync.clone();
-        let stamped = Rc::clone(&self.line_stamped);
-        keys.connect_key_pressed(move |_, key, _, _| {
-            if !sync.stamping.get()
-                || !matches!(key, gtk::gdk::Key::Return | gtk::gdk::Key::KP_Enter)
-            {
-                return glib::Propagation::Proceed;
-            }
-            let stamped = stamped.borrow().clone();
-            if let Some(stamped) = stamped {
-                stamped(None);
-            }
-            glib::Propagation::Stop
-        });
-        self.root.add_controller(keys);
         let sync = self.sync.clone();
         self.sync_done_button
             .connect_clicked(move |_| sync.set(None));
@@ -856,17 +810,6 @@ impl LyricsPane {
         self.line_picked.replace(Some(Rc::new(picked)));
     }
 
-    /// `stamped` times a line where it starts while the offset editor times lyrics that had
-    /// no times: the line picked, or with `None` the next one.
-    pub fn connect_line_stamped(&self, stamped: impl Fn(Option<usize>) + 'static) {
-        self.line_stamped.replace(Some(Rc::new(stamped)));
-    }
-
-    /// `cancelled` puts back the lyrics as they were before lines were timed.
-    pub fn connect_stamps_cancelled(&self, cancelled: impl Fn() + 'static) {
-        self.stamps_cancelled.replace(Some(Rc::new(cancelled)));
-    }
-
     pub fn set_search_action(&self, label: &str, enabled: bool) {
         self.search_button.set_tooltip_text(Some(label));
         self.search_button
@@ -942,11 +885,8 @@ impl LyricsPane {
         while let Some(child) = self.body.first_child() {
             self.body.remove(&child);
         }
-        // Other lyrics have their own timing: the open offset editor belongs to the previous ones,
-        // unless it is timing these lines.
-        if !(self.sync.stamping.get() && matches!(content, LyricsPaneContent::Document { .. })) {
-            self.sync.set(None);
-        }
+        // Other lyrics have their own timing: the open offset editor belongs to the previous ones.
+        self.sync.set(None);
         // While the offset editor is open a line sets the offset instead of seeking to it.
         let seek: Rc<dyn Fn(u64)> = {
             let sync = self.sync.clone();
@@ -961,21 +901,6 @@ impl LyricsPane {
                 if let Some(picked) = picked {
                     picked(start_millis);
                 }
-            })
-        };
-        // While lines are being timed a picked line starts now.
-        let stamp: Rc<dyn Fn(usize) -> bool> = {
-            let sync = self.sync.clone();
-            let line_stamped = Rc::clone(&self.line_stamped);
-            Rc::new(move |line_index| {
-                if !sync.stamping.get() {
-                    return false;
-                }
-                let stamped = line_stamped.borrow().clone();
-                if let Some(stamped) = stamped {
-                    stamped(Some(line_index));
-                }
-                true
             })
         };
         self.rows.borrow_mut().clear();
@@ -1001,7 +926,6 @@ impl LyricsPane {
                 *show_romanization,
                 *word_by_word_highlighting,
                 seek,
-                stamp,
             );
         } else if matches!(&content, LyricsPaneContent::Instrumental) {
             let indicator = gtk::Box::new(gtk::Orientation::Vertical, 20);
@@ -1054,7 +978,6 @@ impl LyricsPane {
         show_romanization: bool,
         word_by_word_highlighting: bool,
         seek: Rc<dyn Fn(u64)>,
-        stamp: Rc<dyn Fn(usize) -> bool>,
     ) {
         for (line_index, line) in document.lines.iter().enumerate() {
             if !lyric_line_has_text(line) {
@@ -1196,23 +1119,12 @@ impl LyricsPane {
                 row.set_hexpand(true);
                 row.set_child(Some(&content));
                 let seek = Rc::clone(&seek);
-                let stamp = Rc::clone(&stamp);
-                row.connect_clicked(move |_| {
-                    if !stamp(line_index) {
-                        seek(start_millis);
-                    }
-                });
+                row.connect_clicked(move |_| seek(start_millis));
                 row.upcast()
             } else {
                 let row = gtk::Box::new(gtk::Orientation::Horizontal, 0);
                 row.set_hexpand(true);
                 row.append(&content);
-                let click = gtk::GestureClick::new();
-                let stamp = Rc::clone(&stamp);
-                click.connect_released(move |_, _, _, _| {
-                    stamp(line_index);
-                });
-                row.add_controller(click);
                 row.upcast()
             };
             row.add_css_class("lyrics-row");

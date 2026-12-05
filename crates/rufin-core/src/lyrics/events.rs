@@ -16,7 +16,19 @@ pub enum CurrentLyricsContent {
         subtitles: Vec<LyricsSubtitle>,
         /// The lyrics have lines of their own besides a video's subtitles.
         own_lines: bool,
+        /// The lyrics editor's state while it is open.
+        editing: Option<LyricsEditing>,
     },
+}
+
+/// Where the lyrics editor is in its work.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[cfg_attr(feature = "bindings", derive(uniffi::Record))]
+pub struct LyricsEditing {
+    pub can_undo: bool,
+    pub can_redo: bool,
+    /// The line timing goes to next.
+    pub next_line: Option<u32>,
 }
 
 /// What shows on a video's picture, as its Subtitles menu offers it.
@@ -162,7 +174,7 @@ impl LyricsEvent {
             Self::SearchFinished {
                 result: Err(error), ..
             } => Some(error.clone()),
-            Self::SourceSaveFailed { error, .. } => Some(error.to_string()),
+            Self::SourceSaveFailed { error, .. } => Some(super::lyrics_save_failure_text(error)),
             _ => None,
         }
     }

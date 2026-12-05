@@ -434,6 +434,7 @@
             <p class="empty-note">{{ localization::tr("Lyrics will appear here.") }}</p>
           </div>
           <div id="lyrics-top-controls">
+            <button type="button" id="lyrics-edit" class="icon-button" title="{{ localization::tr("Edit lyrics") }}" aria-label="{{ localization::tr("Edit lyrics") }}" hidden>{% call m::icon("rufin-document-edit-symbolic") %}{% endcall %}</button>
             <button type="button" id="lyrics-settings" class="icon-button" title="{{ localization::tr("Settings") }}" aria-label="{{ localization::tr("Settings") }}">{% call m::icon("rufin-applications-system-symbolic") %}{% endcall %}</button>
           </div>
           <div id="lyrics-controls" hidden>
@@ -449,10 +450,9 @@
               <span>{{ localization::tr("Later") }}</span>
               <p class="lyrics-sync-hint" id="lyrics-sync-hint">{{ localization::tr("Drag the ruler, or pick a line as it starts") }}</p>
               <p class="lyrics-sync-hint" id="lyrics-sync-picked" hidden>{{ localization::tr("Set from the line you picked") }}</p>
-              <p class="lyrics-sync-hint" id="lyrics-sync-stamping" hidden>{{ localization::tr("Pick each line as it starts, or press Enter for the next") }}</p>
               <span>{{ localization::tr("Earlier") }}</span>
             </div>
-            <div id="lyrics-offset-ruler" role="slider" tabindex="0" aria-label="{{ localization::tr("Lyrics offset (ms)") }}"><div class="ruler-tape"></div><div class="ruler-needle"></div></div>
+            <div id="lyrics-offset-ruler" class="lyrics-offset-ruler" role="slider" tabindex="0" aria-label="{{ localization::tr("Lyrics offset (ms)") }}"><div class="ruler-tape"></div><div class="ruler-needle"></div></div>
             <div class="lyrics-sync-actions">
               <button type="button" id="lyrics-offset-reset">{% call m::icon("rufin-view-refresh-symbolic") %}{% endcall %}{{ localization::tr("Reset") }}</button>
               <button type="button" id="lyrics-save" class="primary">{% call m::icon("rufin-download-symbolic") %}{% endcall %}{{ localization::tr("Save Lyrics") }}</button>
@@ -965,7 +965,7 @@
           <label class="pref-row"><span class="pref-label"><span>{{ localization::tr("Translations") }}</span></span><select data-setting="/translations"><option value='"off"'>{{ localization::tr("Off") }}</option><option value='"instead"'>{{ localization::tr("In place of the lyrics") }}</option><option value='"below"'>{{ localization::tr("Below each line") }}</option></select></label>
           <label class="pref-row"><span class="pref-label"><span>{{ localization::tr("Translation language") }}</span></span><select id="lyrics-translation-language" data-setting="/preferred_translation_language"></select></label>
           {% call m::switch("/show_furigana", localization::tr("Furigana"), "") %}{% endcall %}
-          {% call m::switch("/show_romanization", localization::tr("Romaji"), "") %}{% endcall %}
+          {% call m::switch("/show_romanization", localization::tr("Romanization"), "") %}{% endcall %}
         </div>
         <h4>{{ localization::tr("Karaoke Playback") }}</h4>
         <div class="pref-group">
@@ -987,6 +987,68 @@
         <div class="pref-group">
           <div class="pref-row"><span class="pref-label"><span>{{ localization::tr("Reset lyrics display") }}</span><small>{{ localization::tr("Restore readings, karaoke, fonts and layout; storage stays") }}</small></span><button type="button" data-reset-section="lyrics_display" hidden>{{ localization::tr("Reset") }}</button></div>
         </div>
+      </div>
+    </dialog>
+    <dialog id="lyrics-edit-dialog" aria-label="{{ localization::tr("Edit Lyrics") }}">
+      <header class="lyrics-edit-header">
+        <button type="button" id="lyrics-edit-cancel">{{ localization::tr("Cancel") }}</button>
+        <div class="segmented" role="radiogroup" aria-label="{{ localization::tr("Edit Lyrics") }}">
+          <label><input type="radio" name="lyrics-edit-view" value="timing" checked />{{ localization::tr("Timing") }}</label>
+          <label><input type="radio" name="lyrics-edit-view" value="text" />{{ localization::tr("Text") }}</label>
+        </div>
+        <button type="button" id="lyrics-edit-save" class="primary">{{ localization::tr("Save") }}</button>
+      </header>
+      <section id="lyrics-edit-text" class="lyrics-edit-text" hidden>
+        <div class="lyrics-edit-code">
+          <pre id="lyrics-edit-highlight" aria-hidden="true"></pre>
+          <textarea id="lyrics-edit-textarea" spellcheck="false" aria-label="{{ localization::tr("Lyrics") }}"></textarea>
+        </div>
+        <p id="lyrics-edit-text-untimed" class="lyrics-edit-foot" hidden></p>
+        <div class="lyrics-edit-dock lyrics-edit-offset-dock">
+          <div class="lyrics-sync-ends">
+            <span>{{ localization::tr("Later") }}</span>
+            <span class="lyrics-edit-offset-entry"><input id="lyrics-edit-offset" autocomplete="off" aria-label="{{ localization::tr("Lyrics offset (ms)") }}" /><button type="button" id="lyrics-edit-offset-reset" class="icon-button" title="{{ localization::tr("Reset") }}" aria-label="{{ localization::tr("Reset") }}">{% call m::icon("rufin-view-refresh-symbolic") %}{% endcall %}</button></span>
+            <span>{{ localization::tr("Earlier") }}</span>
+          </div>
+          <div class="lyrics-offset-ruler" role="slider" tabindex="0" aria-label="{{ localization::tr("Lyrics offset (ms)") }}"><div class="ruler-tape"></div><div class="ruler-needle"></div></div>
+        </div>
+      </section>
+      <section id="lyrics-edit-timing" class="lyrics-edit-timing">
+        <div id="lyrics-edit-wave" class="lyrics-edit-wave" aria-label="{{ localization::tr("Waveform") }}">
+          <canvas></canvas>
+          <div id="lyrics-edit-markers"></div>
+          <div class="lyrics-edit-playhead"></div>
+          <span id="lyrics-edit-clock" class="lyrics-edit-clock"></span>
+          <div class="lyrics-edit-zoom">
+            <button type="button" id="lyrics-edit-zoom-out" class="icon-button" title="{{ localization::tr("Zoom out") }}" aria-label="{{ localization::tr("Zoom out") }}">{% call m::icon("rufin-zoom-out-symbolic") %}{% endcall %}</button>
+            <button type="button" id="lyrics-edit-zoom-in" class="icon-button" title="{{ localization::tr("Zoom in") }}" aria-label="{{ localization::tr("Zoom in") }}">{% call m::icon("rufin-zoom-in-symbolic") %}{% endcall %}</button>
+          </div>
+        </div>
+        <div id="lyrics-edit-lines" class="lyrics-edit-lines" role="list" aria-label="{{ localization::tr("Lines") }}"></div>
+        <p class="lyrics-edit-foot lyrics-edit-tips">{% call m::icon("rufin-info-symbolic") %}{% endcall %}<span id="lyrics-edit-tip"></span><span id="lyrics-edit-untimed" hidden></span></p>
+        <div class="lyrics-edit-dock">
+          <div class="lyrics-edit-transport">
+            <button type="button" id="lyrics-edit-back" class="icon-button round" title="{{ localization::tr("Back 2 s") }}" aria-label="{{ localization::tr("Back 2 s") }}">{% call m::icon("rufin-media-skip-backward-symbolic") %}{% endcall %}</button>
+            <button type="button" id="lyrics-edit-play" class="icon-button round big" title="{{ localization::tr("Play") }}" aria-label="{{ localization::tr("Play") }}">{% call m::icon("rufin-media-playback-start-symbolic") %}{% endcall %}</button>
+            <button type="button" id="lyrics-edit-forward" class="icon-button round" title="{{ localization::tr("Forward 2 s") }}" aria-label="{{ localization::tr("Forward 2 s") }}">{% call m::icon("rufin-media-skip-forward-symbolic") %}{% endcall %}</button>
+            <button type="button" id="lyrics-edit-speed" class="lyrics-edit-speed" popovertarget="lyrics-edit-speed-popover" title="{{ localization::tr("Playback speed") }}" aria-label="{{ localization::tr("Playback speed") }}">1×</button>
+          </div>
+          <button type="button" id="lyrics-edit-time" class="primary lyrics-edit-stamp">{% call m::icon("rufin-keyboard-enter-symbolic") %}{% endcall %}<span>{{ localization::tr("Time line") }}</span></button>
+          <div class="lyrics-edit-side">
+            <button type="button" id="lyrics-edit-undo" class="icon-button" title="{{ localization::tr("Undo") }}" aria-label="{{ localization::tr("Undo") }}" disabled>{% call m::icon("rufin-edit-undo-symbolic") %}{% endcall %}</button>
+            <button type="button" id="lyrics-edit-redo" class="icon-button" title="{{ localization::tr("Redo") }}" aria-label="{{ localization::tr("Redo") }}" disabled>{% call m::icon("rufin-edit-redo-symbolic") %}{% endcall %}</button>
+            <button type="button" id="lyrics-edit-keys" class="icon-button" popovertarget="lyrics-edit-keys-popover" title="{{ localization::tr("Keyboard shortcuts") }}" aria-label="{{ localization::tr("Keyboard shortcuts") }}">{% call m::icon("rufin-preferences-desktop-keyboard-shortcuts-symbolic") %}{% endcall %}</button>
+          </div>
+        </div>
+      </section>
+      <div id="lyrics-edit-speed-popover" class="lyrics-edit-popover" popover="auto" aria-label="{{ localization::tr("Playback speed") }}">
+        <div class="segmented" role="radiogroup" aria-label="{{ localization::tr("Playback speed") }}">{% for rate in ["0.5", "0.75", "1"] %}<label><input type="radio" name="lyrics-edit-rate" value="{{ rate }}" data-setting="/playback/playback_rate" />{{ rate }}×</label>{% endfor %}</div>
+      </div>
+      <div id="lyrics-edit-keys-popover" class="lyrics-edit-popover lyrics-edit-keys" popover="auto" aria-label="{{ localization::tr("Keyboard shortcuts") }}">
+        <kbd>Enter</kbd><span>{{ localization::tr("Time the next line or word") }}</span>
+        <kbd>Space</kbd><span>{{ localization::tr("Play or pause") }}</span>
+        <kbd>Ctrl+Z</kbd><span>{{ localization::tr("Undo") }}</span>
+        <span><kbd>Ctrl+Shift+Z</kbd> <kbd>Ctrl+Y</kbd></span><span>{{ localization::tr("Redo") }}</span>
       </div>
     </dialog>
     <dialog id="room-end-dialog" aria-labelledby="room-end-title">

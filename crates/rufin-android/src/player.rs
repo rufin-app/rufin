@@ -356,6 +356,7 @@ impl AndroidPlayer {
             loading: matches!(source.as_ref(), CurrentLyrics::Loading { .. }),
             instrumental: false,
             document: None,
+            editing: None,
         };
         let (media_id, content) = match source.as_ref() {
             CurrentLyrics::Cleared => return state,
@@ -379,11 +380,15 @@ impl AndroidPlayer {
         state.media_id = Some(media_id.clone());
         state.instrumental = matches!(content, Some(CurrentLyricsContent::Instrumental));
         let Some(CurrentLyricsContent::Document {
-            document, prepared, ..
+            document,
+            prepared,
+            editing,
+            ..
         }) = content
         else {
             return state;
         };
+        state.editing = *editing;
         state.snapshot = Some(Arc::new(AndroidLyricsSnapshot {
             document: Arc::clone(document),
             prepared: Arc::clone(prepared),
@@ -1029,6 +1034,8 @@ pub struct AndroidLyricsState {
     pub loading: bool,
     pub instrumental: bool,
     pub document: Option<AndroidLyricsDocument>,
+    /// The lyrics editor's state while it is open.
+    pub editing: Option<rufin_core::lyrics::LyricsEditing>,
 }
 
 #[derive(uniffi::Object)]

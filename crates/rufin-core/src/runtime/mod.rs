@@ -39,6 +39,8 @@ pub struct ProductHandles {
     pub playback: std::sync::Arc<crate::playback::PlaybackOwner>,
     pub artwork: artwork::Artwork,
     pub lyrics: crate::lyrics::LyricsHandle,
+    /// The current track's waveform, while one is wanted.
+    pub waveform: tokio::sync::watch::Receiver<Arc<WaveformProjection>>,
     pub release_updates: ReleaseUpdateHandle,
     pub scrobbling: ScrobblingHandle,
 }

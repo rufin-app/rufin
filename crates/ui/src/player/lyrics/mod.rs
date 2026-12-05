@@ -1,3 +1,4 @@
+mod editor;
 pub mod search;
 pub mod state;
 mod subtitle;

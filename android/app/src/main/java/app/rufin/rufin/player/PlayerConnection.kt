@@ -294,7 +294,18 @@ internal class PlayerConnection(private val connection: RufinConnection) {
         lyricsOwner?.search(token, query)
     }
     fun previewLyrics(token: CurrentMediaId, result: LyricsSearchResult) = action { lyricsOwner?.preview(token, result) }
-    fun editLyrics(token: CurrentMediaId, text: String) = action { lyricsOwner?.updateLyricsText(token, text) }
+    /** The lyrics editor: open while it shows, its changes showing until [editEnd] saves or puts them back. */
+    fun editBegin(token: CurrentMediaId) = action { lyricsOwner?.editBegin(token) }
+    fun editText(token: CurrentMediaId, text: String) = action { lyricsOwner?.editText(token, text) }
+    /** Times the line at `line`, or the next one to time, where playback is now. */
+    fun editTimeLine(token: CurrentMediaId, line: Int?) = action { lyricsOwner?.editTimeLine(token, line?.toUInt(), lyricsPositionNow()) }
+    fun editTimeWord(token: CurrentMediaId, line: Int) = action { lyricsOwner?.editTimeWord(token, line.toUInt(), lyricsPositionNow()) }
+    fun editLineStart(token: CurrentMediaId, line: Int, millis: ULong?) = action { lyricsOwner?.editLineStart(token, line.toUInt(), millis) }
+    fun editUndo(token: CurrentMediaId) = action { lyricsOwner?.editUndo(token) }
+    fun editRedo(token: CurrentMediaId) = action { lyricsOwner?.editRedo(token) }
+    fun editEnd(token: CurrentMediaId, save: Boolean) = action { lyricsOwner?.editEnd(token, save) }
+    /** Where playback is in the lyrics' time, with the offset they show at. */
+    fun lyricsPositionNow(): ULong = (positionNow().toLong() + lyricsOffset).coerceAtLeast(0L).toULong()
     fun saveLyrics(token: CurrentMediaId, export: () -> Unit) = action {
         if (lyricsOwner?.saveCurrentToSource(token, lyricsOffset) != true) export()
     }
@@ -323,12 +334,6 @@ internal class PlayerConnection(private val connection: RufinConnection) {
             else -> return@action
         }
         lyricsToken?.let { lyricsOwner?.chooseSubtitle(it, label) }
-    }
-    /** Shows the lyrics as they were before lines were timed. */
-    fun cancelLyricsStamps() = action { lyricsToken?.let { lyricsOwner?.cancelStamps(it) } }
-    /** Times a line of the shown lyrics where playback is now. */
-    fun stampLyricsLine(line: Int) = action {
-        lyricsToken?.let { lyricsOwner?.stampLine(it, line.toUInt(), positionNow()) }
     }
     fun prepareDictionary() = action { lyricsOwner?.japaneseDictionary(true) }
     suspend fun lyricsText(token: CurrentMediaId, offset: Long = lyricsOffset): String = withContext(readings) {

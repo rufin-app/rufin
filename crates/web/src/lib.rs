@@ -835,7 +835,7 @@ fn playback_json(
         playback::TransportStatus::Failed => "failed",
     };
     json!({
-        "state":status,"position_ms":state.transport.position_millis,"duration_ms":state.transport.duration_millis,"can_seek":state.transport.can_seek,
+        "state":status,"position_ms":state.transport.position_millis,"playback_rate":state.transport.playback_rate,"duration_ms":state.transport.duration_millis,"can_seek":state.transport.can_seek,
         "current":state.transport.current.as_ref().map(|current| json!({"position":state.queue.current_index,"media_uri":current.id.media_uri,
             "contexts":match &current.row.provenance {
                 playback::QueueProvenance::Context { context_id, .. } => rufin_core::collection_context::playing_contexts(context_id).collect::<Vec<_>>(),
@@ -1177,6 +1177,8 @@ async fn events(
         stream,
         authorization.sessions(),
         Value::Null,
+        products.waveform.clone(),
+        products.lyrics.save_failures(),
     );
     let stream = futures_util::stream::unfold(
         receivers,
@@ -1195,17 +1197,22 @@ async fn events(
             stream,
             mut signed_in,
             mut lyrics_display,
+            mut waveform,
+            mut save_failures,
         )| async move {
             let values = if first {
                 let publication = playback.recv().await.ok()?;
                 let mut value = playback_event_json(&products, publication, &mut previous, true);
                 value["stream"] = json!(stream.id);
                 value["source"] = json!(*source.borrow_and_update());
+                let current = lyrics.borrow_and_update().clone();
                 value["lyrics"] = media::lyrics_json(
-                    &lyrics.borrow_and_update(),
+                    &products.lyrics,
+                    &current,
                     &products.settings.load().lyrics,
                 );
                 value["appearance"] = json!(*appearance.borrow_and_update());
+                value["waveform"] = media::waveform_json(&waveform.borrow_and_update());
                 pins = sidebar.borrow_and_update().ui.sidebar.clone();
                 lyrics_display = value["lyrics"]["display"].clone();
                 value["pins_changed"] = json!(true);
@@ -1225,8 +1232,19 @@ async fn events(
                     changed = source.changed() => { changed.ok()?; vec![json!({"source":*source.borrow_and_update()})] },
                     // The sources, with whether each one's server answers.
                     changed = sources.changed() => { changed.ok()?; vec![json!({"sources_changed":true})] },
-                    changed = lyrics.changed() => { changed.ok()?; vec![json!({"lyrics":media::lyrics_json(&lyrics.borrow_and_update(), &products.settings.load().lyrics)})] },
+                    changed = lyrics.changed() => {
+                        changed.ok()?;
+                        let current = lyrics.borrow_and_update().clone();
+                        vec![json!({"lyrics":media::lyrics_json(&products.lyrics, &current, &products.settings.load().lyrics)})]
+                    },
                     changed = appearance.changed() => { changed.ok()?; vec![json!({"appearance":*appearance.borrow_and_update()})] },
+                    changed = waveform.changed() => { changed.ok()?; vec![json!({"waveform":media::waveform_json(&waveform.borrow_and_update())})] },
+                    // Lyrics that could not be written to the track's source.
+                    failed = save_failures.recv() => match failed {
+                        Ok((media_id, message)) => vec![json!({"lyrics_save_failed":{"media_uri":media_id.media_uri,"message":message}})],
+                        Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => Vec::new(),
+                        Err(tokio::sync::broadcast::error::RecvError::Closed) => return None,
+                    },
                     // The pins, and the page when it reads in the saved order or lists, or shows which
                     // of its stations are pinned.
                     changed = sidebar.changed() => {
@@ -1244,7 +1262,8 @@ async fn events(
                         let display = media::lyrics_display_json(&now.ui.lyrics.preferences);
                         if display != lyrics_display {
                             lyrics_display = display;
-                            values.push(json!({"lyrics":media::lyrics_json(&lyrics.borrow(), &now.ui.lyrics)}));
+                            let current = lyrics.borrow().clone();
+                            values.push(json!({"lyrics":media::lyrics_json(&products.lyrics, &current, &now.ui.lyrics)}));
                         }
                         values
                     },
@@ -1257,7 +1276,8 @@ async fn events(
                 values,
                 (
                     playback, source, sources, lyrics, appearance, sidebar, catalog, products,
-                    false, previous, pins, stream, signed_in, lyrics_display,
+                    false, previous, pins, stream, signed_in, lyrics_display, waveform,
+                    save_failures,
                 ),
             ))
         },

@@ -1,4 +1,5 @@
 use super::*;
+use playback::CurrentMediaId;
 use rufin_core::lyrics::{CurrentLyrics, CurrentLyricsContent};
 
 pub(super) fn routes() -> Router<ProductHandles> {
@@ -7,10 +8,17 @@ pub(super) fn routes() -> Router<ProductHandles> {
         .route("/api/lyrics/events", get(lyrics_events))
         .route("/api/lyrics/line-offset", get(lyrics_line_offset))
         .route("/api/lyrics/save", post(save_lyrics))
-        .route(
-            "/api/lyrics/stamp",
-            post(stamp_lyrics_line).delete(cancel_lyrics_stamps),
-        )
+        .route("/api/lyrics/edit", post(edit_lyrics))
+        .route("/api/lyrics/edit/text", post(edit_lyrics_text))
+        .route("/api/lyrics/untimed", post(untimed_lines))
+        .route("/api/lyrics/shift", post(shift_lyrics_text))
+        .route("/api/lyrics/edit/time-line", post(edit_time_line))
+        .route("/api/lyrics/edit/time-word", post(edit_time_word))
+        .route("/api/lyrics/edit/line-start", post(edit_line_start))
+        .route("/api/lyrics/edit/undo", post(edit_undo))
+        .route("/api/lyrics/edit/redo", post(edit_redo))
+        .route("/api/lyrics/edit/end", post(edit_end))
+        .route("/api/waveform", get(waveform))
         .route("/api/artwork", get(artwork))
         .route("/api/queue/reorder", post(reorder))
         .route("/api/queue/next", post(play_next))
@@ -414,13 +422,199 @@ pub(super) async fn play_next(
 }
 
 async fn lyrics(State(products): State<ProductHandles>) -> Result<Response<Body>, Error> {
+    let current = products.lyrics.current().borrow().clone();
     Ok(json_response(
         StatusCode::OK,
-        lyrics_json(
-            &products.lyrics.current().borrow(),
-            &products.settings.load().lyrics,
-        ),
+        lyrics_json(&products.lyrics, &current, &products.settings.load().lyrics),
     ))
+}
+
+/// The media of the lyrics on show, which the lyrics editor edits.
+fn edited_media(products: &ProductHandles) -> Result<CurrentMediaId, Error> {
+    match &*products.lyrics.current().borrow() {
+        CurrentLyrics::Ready { media_id, .. } => Ok(media_id.clone()),
+        CurrentLyrics::Loading { .. } | CurrentLyrics::Cleared => {
+            Err(bad_request(localization::tr("No lyrics")))
+        }
+    }
+}
+
+/// Opens the lyrics editor on the lyrics on show, and gives their text as LRC with
+/// `offset_millis` applied, for its Text view.
+async fn edit_lyrics(
+    State(products): State<ProductHandles>,
+    request: Request<Body>,
+) -> Result<Response<Body>, Error> {
+    #[derive(Deserialize)]
+    struct Input {
+        offset_millis: i64,
+    }
+    let input: Input = body(request).await?;
+    let (media_id, text) = match &*products.lyrics.current().borrow() {
+        CurrentLyrics::Ready {
+            media_id,
+            content: Some(CurrentLyricsContent::Document { document, .. }),
+            ..
+        } => (
+            media_id.clone(),
+            rufin_core::lyrics::lyrics_to_lrc_text(document, input.offset_millis),
+        ),
+        _ => return Err(bad_request(localization::tr("No lyrics"))),
+    };
+    products.lyrics.edit_begin(media_id);
+    Ok(json_response(StatusCode::OK, json!({"text": text})))
+}
+
+/// Replaces the lyrics being edited with the Text view's text.
+async fn edit_lyrics_text(
+    State(products): State<ProductHandles>,
+    request: Request<Body>,
+) -> Result<Response<Body>, Error> {
+    #[derive(Deserialize)]
+    struct Input {
+        text: String,
+    }
+    let input: Input = body(request).await?;
+    products
+        .lyrics
+        .edit_text(edited_media(&products)?, input.text);
+    Ok(accepted())
+}
+
+/// How many lines of lyrics text have no time yet, as the editor's Text view counts them.
+async fn untimed_lines(request: Request<Body>) -> Result<Response<Body>, Error> {
+    #[derive(Deserialize)]
+    struct Input {
+        text: String,
+    }
+    let input: Input = body(request).await?;
+    Ok(json_response(
+        StatusCode::OK,
+        json!({"untimed": rufin_core::lyrics::untimed_lyrics_lines(&input.text)}),
+    ))
+}
+
+/// Lyrics text with every time moved by `delta_millis`, as the editor's offset moves them.
+async fn shift_lyrics_text(request: Request<Body>) -> Result<Response<Body>, Error> {
+    #[derive(Deserialize)]
+    struct Input {
+        text: String,
+        delta_millis: i64,
+    }
+    let input: Input = body(request).await?;
+    Ok(json_response(
+        StatusCode::OK,
+        json!({"text": rufin_core::lyrics::shift_lrc_text_timestamps(&input.text, input.delta_millis)}),
+    ))
+}
+
+/// Times a line where playback is at `position_millis`: the line at `line`, or the next one
+/// to time when it is null.
+async fn edit_time_line(
+    State(products): State<ProductHandles>,
+    request: Request<Body>,
+) -> Result<Response<Body>, Error> {
+    #[derive(Deserialize)]
+    struct Input {
+        line: Option<u32>,
+        position_millis: u64,
+    }
+    let input: Input = body(request).await?;
+    products
+        .lyrics
+        .edit_time_line(edited_media(&products)?, input.line, input.position_millis);
+    Ok(accepted())
+}
+
+/// Times the next word of the line at `line` where playback is at `position_millis`.
+async fn edit_time_word(
+    State(products): State<ProductHandles>,
+    request: Request<Body>,
+) -> Result<Response<Body>, Error> {
+    #[derive(Deserialize)]
+    struct Input {
+        line: u32,
+        position_millis: u64,
+    }
+    let input: Input = body(request).await?;
+    products
+        .lyrics
+        .edit_time_word(edited_media(&products)?, input.line, input.position_millis);
+    Ok(accepted())
+}
+
+/// Starts the line at `line` at `millis` (a dragged marker) or at the typed `time`; with
+/// neither its time goes.
+async fn edit_line_start(
+    State(products): State<ProductHandles>,
+    request: Request<Body>,
+) -> Result<Response<Body>, Error> {
+    #[derive(Deserialize)]
+    struct Input {
+        line: u32,
+        millis: Option<u64>,
+        time: Option<String>,
+    }
+    let input: Input = body(request).await?;
+    let millis = match input.time.as_deref().map(str::trim) {
+        Some(time) if !time.is_empty() => Some(
+            rufin_core::lyrics::parse_lyrics_time(time).ok_or_else(|| bad_request("Not a time"))?,
+        ),
+        _ => input.millis,
+    };
+    products
+        .lyrics
+        .edit_line_start(edited_media(&products)?, input.line, millis);
+    Ok(accepted())
+}
+
+async fn edit_undo(State(products): State<ProductHandles>) -> Result<Response<Body>, Error> {
+    products.lyrics.edit_undo(edited_media(&products)?);
+    Ok(accepted())
+}
+
+async fn edit_redo(State(products): State<ProductHandles>) -> Result<Response<Body>, Error> {
+    products.lyrics.edit_redo(edited_media(&products)?);
+    Ok(accepted())
+}
+
+/// Closes the lyrics editor: `save` keeps the edited lyrics where Save Lyrics would, else
+/// they show as before it opened.
+async fn edit_end(
+    State(products): State<ProductHandles>,
+    request: Request<Body>,
+) -> Result<Response<Body>, Error> {
+    #[derive(Deserialize)]
+    struct Input {
+        save: bool,
+    }
+    let input: Input = body(request).await?;
+    products
+        .lyrics
+        .edit_end(edited_media(&products)?, input.save);
+    Ok(accepted())
+}
+
+async fn waveform(State(products): State<ProductHandles>) -> Result<Response<Body>, Error> {
+    let waveform = Arc::clone(&products.waveform.borrow());
+    Ok(json_response(StatusCode::OK, waveform_json(&waveform)))
+}
+
+/// The waveform of the media `media_uri` and `run` name, its loudness at evenly spaced
+/// points of the song from 0 to 1; none while there is none.
+pub(super) fn waveform_json(waveform: &rufin_core::runtime::WaveformProjection) -> Value {
+    match &waveform.media_id {
+        Some(media_id) if waveform.peaks.is_some() => json!({
+            "media_uri": media_id.media_uri,
+            "run": media_id.run.map(playback::RunId::get),
+            "amplitudes": waveform
+                .amplitudes()
+                .into_iter()
+                .map(|amplitude| (amplitude * 100.0).round() / 100.0)
+                .collect::<Vec<_>>(),
+        }),
+        _ => Value::Null,
+    }
 }
 
 async fn load_lyrics(State(products): State<ProductHandles>) -> Result<Response<Body>, Error> {
@@ -446,40 +640,6 @@ async fn lyrics_line_offset(
             millis("position_millis")?,
         )}),
     ))
-}
-
-/// Times a line of the lyrics on show where playback is at `position_millis`: the line at
-/// `line`, or the next one when it is missing.
-async fn stamp_lyrics_line(
-    State(products): State<ProductHandles>,
-    request: Request<Body>,
-) -> Result<Response<Body>, Error> {
-    #[derive(Deserialize)]
-    struct Input {
-        line: Option<u32>,
-        position_millis: u64,
-    }
-    let input: Input = body(request).await?;
-    let media_id = match &*products.lyrics.current().borrow() {
-        CurrentLyrics::Ready { media_id, .. } => media_id.clone(),
-        CurrentLyrics::Loading { .. } | CurrentLyrics::Cleared => {
-            return Err(bad_request(localization::tr("No lyrics")));
-        }
-    };
-    products
-        .lyrics
-        .stamp_line(media_id, input.line, input.position_millis);
-    Ok(accepted())
-}
-
-/// Puts back the lyrics on show as they were before lines were timed.
-async fn cancel_lyrics_stamps(
-    State(products): State<ProductHandles>,
-) -> Result<Response<Body>, Error> {
-    if let Some(media_id) = products.lyrics.current().borrow().media_id() {
-        products.lyrics.cancel_stamps(media_id);
-    }
-    Ok(accepted())
 }
 
 /// Saves the lyrics on show with `offset_millis` applied: to the track's source where it takes
@@ -517,24 +677,28 @@ async fn save_lyrics(
 
 async fn lyrics_events(State(products): State<ProductHandles>) -> Response<Body> {
     let stream = futures_util::stream::unfold(
-        (products.lyrics.current(), products.settings.clone(), true),
-        |(mut current, settings, first)| async move {
+        (products.lyrics.current(), products, true),
+        |(mut current, products, first)| async move {
             if !first && current.changed().await.is_err() {
                 return None;
             }
-            let value = lyrics_json(&current.borrow_and_update(), &settings.load().lyrics);
+            let lyrics = current.borrow_and_update().clone();
+            let value = lyrics_json(&products.lyrics, &lyrics, &products.settings.load().lyrics);
             Some((
                 Ok::<_, Infallible>(Frame::data(Bytes::from(format!(
                     "event: lyrics\ndata: {value}\n\n"
                 )))),
-                (current, settings, false),
+                (current, products, false),
             ))
         },
     );
     event_response(Body::new(StreamBody::new(stream)))
 }
 
+/// The lyrics on show for the browser. `current` is a copy: telling whether they can be saved
+/// takes the lyrics owner's lock, which publishing holds while it waits for the watch.
 pub(super) fn lyrics_json(
+    handle: &rufin_core::lyrics::LyricsHandle,
     current: &CurrentLyrics,
     settings: &rufin_core::lyrics::Settings,
 ) -> Value {
@@ -547,9 +711,16 @@ pub(super) fn lyrics_json(
                 document,
                 prepared,
                 subtitles,
+                editing,
                 ..
             }) => json!({
                 "state": "ready",
+                "editing": editing.map(|editing| json!({
+                    "can_undo": editing.can_undo,
+                    "can_redo": editing.can_redo,
+                    "next_line": editing.next_line,
+                    "text": rufin_core::lyrics::lyrics_to_lrc_text(document, 0),
+                })),
                 "subtitle": document.label,
                 "subtitles": subtitles
                     .iter()
@@ -563,7 +734,7 @@ pub(super) fn lyrics_json(
                         .lines
                         .iter()
                         .zip(&prepared.lines)
-                        .map(|(line, prepared)| lyrics_line_json(line, prepared))
+                        .map(|(line, prepared)| lyrics_line_json(line, prepared, editing.is_some()))
                         .collect::<Vec<_>>(),
                 },
             }),
@@ -574,6 +745,7 @@ pub(super) fn lyrics_json(
     if let CurrentLyrics::Loading { media_id } | CurrentLyrics::Ready { media_id, .. } = current {
         value["media_uri"] = json!(media_id.media_uri);
         value["run"] = json!(media_id.run.map(playback::RunId::get));
+        value["writable"] = json!(handle.current_writable(media_id));
     }
     value
 }
@@ -596,14 +768,18 @@ pub(super) fn lyrics_display_json(preferences: &rufin_core::lyrics::UserPreferen
 }
 
 /// A line as the browser draws it: text positions are UTF-16 offsets into the text they
-/// belong to, and each timing is a `KaraokeTiming` whose progress the browser follows.
+/// belong to, and each timing is a `KaraokeTiming` whose progress the browser follows. While
+/// the lyrics are edited it has its `words` too.
 fn lyrics_line_json(
     line: &rufin_core::lyrics::LyricsLine,
     prepared: &rufin_core::lyrics::PreparedLyricsLine,
+    editing: bool,
 ) -> Value {
     json!({
         "text": line.text,
         "start_millis": line.start_millis,
+        "time_text": line.start_millis.map(rufin_core::lyrics::lyrics_time_text),
+        "words": editing.then(|| edited_words_json(line)),
         "reading": prepared.reading.as_deref().map(|reading| reading_json(&line.text, reading, None)),
         "pronunciation": prepared.pronunciation,
         "translation": prepared.translation,
@@ -627,6 +803,44 @@ fn lyrics_line_json(
             })
         }).collect::<Vec<_>>(),
     })
+}
+
+/// The words of a line as word timing goes through them, in the text of its first cue line
+/// (else its own): those timed already, each with its time, then the words after them.
+fn edited_words_json(line: &rufin_core::lyrics::LyricsLine) -> Vec<Value> {
+    let cue_line = line.cue_lines.first();
+    let text = cue_line.map_or(line.text.as_str(), |cue_line| cue_line.text.as_str());
+    let utf16 = |byte: usize| {
+        text.get(..byte)
+            .map_or(0, |text| text.encode_utf16().count())
+    };
+    let word = |start: usize, end: usize, millis: Option<u64>| {
+        json!({
+            "start": utf16(start),
+            "end": utf16(end),
+            "text": text.get(start..end).unwrap_or_default(),
+            "start_millis": millis,
+            "time_text": millis.map(rufin_core::lyrics::lyrics_time_text),
+        })
+    };
+    let cues = cue_line.map_or(&[][..], |cue_line| cue_line.cues.as_slice());
+    let after = cues.last().map_or(0, |cue| cue.byte_end_exclusive);
+    cues.iter()
+        .map(|cue| {
+            word(
+                cue.byte_start,
+                cue.byte_end_exclusive,
+                Some(cue.start_millis),
+            )
+        })
+        .chain(
+            text.split_whitespace()
+                .map(|piece| piece.as_ptr() as usize - text.as_ptr() as usize)
+                .zip(text.split_whitespace())
+                .filter(|(start, _)| *start >= after)
+                .map(|(start, piece)| word(start, start + piece.len(), None)),
+        )
+        .collect()
 }
 
 fn reading_json(

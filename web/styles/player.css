@@ -1009,23 +1009,25 @@ button.lyric-row:hover {
 #lyrics-panel {
   position: relative;
 }
-/* The pane's tools show while it is pointed at, as GTK's: Settings at the top, the offset at
-   the bottom. */
+/* The pane's tools show while it is pointed at, as GTK's: Edit and Settings at the top, the
+   offset at the bottom. */
 #lyrics-top-controls {
   position: absolute;
   top: 6px;
   right: 8px;
+  display: flex;
+  gap: 2px;
   opacity: 0;
   transition: opacity 160ms ease-out;
 }
-#lyrics-settings {
+:is(#lyrics-settings, #lyrics-edit) {
   width: 30px;
   height: 30px;
   padding: 0;
   border-radius: 50%;
   background: transparent;
 }
-#lyrics-settings:hover {
+:is(#lyrics-settings, #lyrics-edit):hover {
   background: var(--hover);
 }
 #lyrics-controls {
@@ -1112,7 +1114,7 @@ button.lyric-row:hover {
 .lyrics-sync-hint[hidden] {
   display: none;
 }
-#lyrics-offset-ruler {
+.lyrics-offset-ruler {
   position: relative;
   height: 44px;
   overflow: hidden;
@@ -1122,7 +1124,7 @@ button.lyric-row:hover {
   border-radius: 6px;
   mask-image: linear-gradient(90deg, transparent, #000 18%, #000 82%, transparent);
 }
-#lyrics-offset-ruler .ruler-tape {
+.lyrics-offset-ruler .ruler-tape {
   position: absolute;
   inset: 0;
   --tick: color-mix(in srgb, var(--text) 50%, transparent);
@@ -1131,7 +1133,7 @@ button.lyric-row:hover {
     linear-gradient(90deg, var(--text) 2px, transparent 2px) calc(var(--tape-origin, 0px) - 1px) 0 / 50px 16px repeat-x,
     linear-gradient(90deg, var(--tick) 1px, transparent 1px) calc(var(--tape-origin, 0px) - 0.5px) 0 / 10px 8px repeat-x;
 }
-#lyrics-offset-ruler .ruler-tape span {
+.lyrics-offset-ruler .ruler-tape span {
   position: absolute;
   top: 22px;
   transform: translateX(-50%);
@@ -1139,7 +1141,7 @@ button.lyric-row:hover {
   font-variant-numeric: tabular-nums;
   color: var(--muted);
 }
-#lyrics-offset-ruler .ruler-needle {
+.lyrics-offset-ruler .ruler-needle {
   position: absolute;
   left: calc(50% - 2px);
   top: 0;

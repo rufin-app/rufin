@@ -113,6 +113,13 @@ impl crate::Settings {
 }
 
 impl LyricsDocument {
+    /// The line timing goes to next: the first with words that has no time yet.
+    pub fn next_to_time(&self) -> Option<usize> {
+        self.lines
+            .iter()
+            .position(|line| line.start_millis.is_none() && crate::lyric_line_has_text(line))
+    }
+
     pub fn normalize_timing_and_language(&mut self) {
         self.language = self.language.as_deref().and_then(normalize_language_tag);
         let offset = self.offset_millis;
@@ -165,33 +172,104 @@ impl LyricsDocument {
 }
 
 impl Lyrics {
+    /// The lyrics with one line of the document like `shown` changed by `edit`; none where
+    /// there is no such line or `edit` changes nothing. An edited time is a time on this
+    /// recording, which no length stretches.
+    fn edited(
+        &self,
+        shown: &LyricsDocument,
+        edit: impl FnOnce(&mut LyricsDocument) -> Option<()>,
+    ) -> Option<Self> {
+        let mut edited = self.clone();
+        let document = edited
+            .documents_mut()
+            .iter_mut()
+            .find(|document| document.role == shown.role && document.language == shown.language)?;
+        edit(document)?;
+        document.length_millis = None;
+        Some(edited)
+    }
+
     /// The lyrics with a line of the document like `shown` starting at `millis`: the line at
-    /// `line`, or else the next line with text after the last one that has a time.
+    /// `line`, or else the next one to time.
     pub fn stamped(
         &self,
         shown: &LyricsDocument,
         line: Option<usize>,
         millis: u64,
     ) -> Option<Self> {
-        let mut stamped = self.clone();
-        let document = stamped
-            .documents_mut()
-            .iter_mut()
-            .find(|document| document.role == shown.role && document.language == shown.language)?;
-        let index = line.or_else(|| {
-            let after = document
-                .lines
-                .iter()
-                .rposition(|line| line.start_millis.is_some())
-                .map_or(0, |index| index + 1);
-            (document.lines.iter().skip(after))
-                .position(crate::lyric_line_has_text)
-                .map(|index| index + after)
-        })?;
-        document.lines.get_mut(index)?.start_millis = Some(millis);
-        // A stamp is a time on this recording, which no length stretches.
-        document.length_millis = None;
-        Some(stamped)
+        self.edited(shown, |document| {
+            let index = line.or_else(|| document.next_to_time())?;
+            document.lines.get_mut(index)?.start_millis = Some(millis);
+            Some(())
+        })
+    }
+
+    /// The lyrics with the next word of a line of the document like `shown` starting at
+    /// `millis`: it ends the word before it, and starts the line when it is the first.
+    pub fn stamped_word(&self, shown: &LyricsDocument, line: usize, millis: u64) -> Option<Self> {
+        self.edited(shown, |document| {
+            let line = document.lines.get_mut(line)?;
+            if line.cue_lines.is_empty() {
+                line.cue_lines.push(LyricsCueLine {
+                    text: line.text.clone(),
+                    start_millis: None,
+                    end_millis: None,
+                    agent_id: None,
+                    cues: Vec::new(),
+                });
+            }
+            let cue_line = line.cue_lines.first_mut()?;
+            let after = cue_line.cues.last().map_or(0, |cue| cue.byte_end_exclusive);
+            let (start, word) = words(&cue_line.text).find(|(start, _)| *start >= after)?;
+            if let Some(last) = cue_line.cues.last_mut() {
+                last.end_millis.get_or_insert(millis);
+            }
+            cue_line.cues.push(LyricsCue {
+                text: word.to_string(),
+                start_millis: millis,
+                end_millis: None,
+                byte_start: start,
+                byte_end_exclusive: start + word.len(),
+            });
+            cue_line.start_millis.get_or_insert(millis);
+            line.start_millis.get_or_insert(millis);
+            Some(())
+        })
+    }
+
+    /// The lyrics with a line of the document like `shown` starting at `millis`, its words
+    /// moving with it; none takes its time away, its words' times too.
+    pub fn with_line_start(
+        &self,
+        shown: &LyricsDocument,
+        line: usize,
+        millis: Option<u64>,
+    ) -> Option<Self> {
+        self.edited(shown, |document| {
+            let line = document.lines.get_mut(line)?;
+            let Some(millis) = millis else {
+                line.start_millis = None;
+                line.end_millis = None;
+                line.cue_lines.clear();
+                return Some(());
+            };
+            let moved = |time: u64| {
+                let shift = i128::from(millis) - i128::from(line.start_millis.unwrap_or(millis));
+                u64::try_from(i128::from(time) + shift).unwrap_or_default()
+            };
+            for cue_line in &mut line.cue_lines {
+                cue_line.start_millis = cue_line.start_millis.map(moved);
+                cue_line.end_millis = cue_line.end_millis.map(moved);
+                for cue in &mut cue_line.cues {
+                    cue.start_millis = moved(cue.start_millis);
+                    cue.end_millis = cue.end_millis.map(moved);
+                }
+            }
+            line.end_millis = line.end_millis.map(moved);
+            line.start_millis = Some(millis);
+            Some(())
+        })
     }
 
     /// The lyrics stretched onto a recording `duration_millis` long, when any of their
@@ -215,6 +293,12 @@ impl Lyrics {
             ),
         })
     }
+}
+
+/// The words of a line with where each starts.
+fn words(text: &str) -> impl Iterator<Item = (usize, &str)> {
+    text.split_whitespace()
+        .map(move |word| (word.as_ptr() as usize - text.as_ptr() as usize, word))
 }
 
 fn shifted_lyrics_time(time: Option<u64>, offset_millis: i64) -> Option<u64> {
@@ -492,6 +576,38 @@ fn parse_inline_cues(text: &str, line_start_millis: u64) -> (String, Vec<LyricsC
             cues,
         }],
     )
+}
+
+/// A lyrics time as the editor shows it: `01:02.50`.
+#[cfg_attr(feature = "bindings", uniffi::export)]
+pub fn lyrics_time_text(millis: u64) -> String {
+    format!(
+        "{:02}:{:02}.{:02}",
+        millis / 60_000,
+        millis / 1_000 % 60,
+        millis % 1_000 / 10
+    )
+}
+
+/// How many lines of lyrics text have words but no time yet.
+#[cfg_attr(feature = "bindings", uniffi::export)]
+pub fn untimed_lyrics_lines(text: &str) -> u32 {
+    lyrics_from_edited_text(text)
+        .and_then(|lyrics| {
+            let document = lyrics.documents().first()?;
+            let untimed = document
+                .lines
+                .iter()
+                .filter(|line| line.start_millis.is_none() && crate::lyric_line_has_text(line));
+            u32::try_from(untimed.count()).ok()
+        })
+        .unwrap_or_default()
+}
+
+/// A lyrics time typed as `1:02.5`, `01:02.50` or `1:02`; none for other text.
+#[cfg_attr(feature = "bindings", uniffi::export)]
+pub fn parse_lyrics_time(text: &str) -> Option<u64> {
+    parse_lrc_time(text.trim())
 }
 
 fn parse_lrc_time(timestamp: &str) -> Option<u64> {

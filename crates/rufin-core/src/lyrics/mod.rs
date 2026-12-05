@@ -22,9 +22,9 @@ pub use ::lyrics::{
     LyricsDocument, LyricsLine, LyricsQuery, LyricsReading, LyricsRole, LyricsSearchContent,
     LyricsSearchResult, LyricsTranslations, PreparedCueLine, PreparedLyrics, PreparedLyricsLine,
     Settings, UserPreferences, active_lyrics_line_index, companion_lines, intro_lyrics_line_index,
-    lyric_line_has_text, lyrics_offset_for_line_at, lyrics_to_lrc_text,
-    playback_position_for_lyrics_position, shift_lrc_text_timestamps,
-    should_highlight_all_lyrics_lines, sung_lyrics_line_index,
+    lyric_line_has_text, lyrics_offset_for_line_at, lyrics_time_text, lyrics_to_lrc_text,
+    parse_lyrics_time, playback_position_for_lyrics_position, shift_lrc_text_timestamps,
+    should_highlight_all_lyrics_lines, sung_lyrics_line_index, untimed_lyrics_lines,
 };
 use ::lyrics::{
     LyricsBundle, LyricsOrigin, lyrics_from_search_result, save_current_lyrics, search_lyrics,
@@ -36,7 +36,7 @@ use ::lyrics::{
 
 mod events;
 pub use events::{
-    CurrentLyrics, CurrentLyricsContent, LyricsEvent, LyricsSubtitle, VideoSubtitle,
+    CurrentLyrics, CurrentLyricsContent, LyricsEditing, LyricsEvent, LyricsSubtitle, VideoSubtitle,
     VideoSubtitleChoice,
 };
 
@@ -104,8 +104,19 @@ struct CurrentDocument {
     /// The label of the video's subtitles a person picked; none shows those in the preferred
     /// language.
     subtitle: Option<String>,
-    /// The lyrics as they were before lines were timed in them, which cancelling puts back.
-    unstamped: Option<Arc<LyricsBundle>>,
+    /// The lyrics editor's work on these lyrics while it is open.
+    edit: Option<Edit>,
+}
+
+/// What the lyrics editor changed: the lyrics before it opened, which cancelling puts back,
+/// and the steps undo and redo walk.
+struct Edit {
+    original: Arc<LyricsBundle>,
+    /// The lyrics as the last change left them, which the next change builds on: they show
+    /// once they are prepared, and lyrics an earlier change left never replace them.
+    latest: Arc<LyricsBundle>,
+    undo: Vec<Arc<LyricsBundle>>,
+    redo: Vec<Arc<LyricsBundle>>,
 }
 
 impl CurrentDocument {
@@ -168,6 +179,8 @@ pub struct LyricsService {
     dictionary_status: Mutex<::lyrics::JapaneseDictionaryStatus>,
     catalog: Catalog,
     source_owner: Arc<crate::source::SourceOwner>,
+    /// The waveform the lyrics editor shows, held while it is open.
+    waveform: Arc<crate::waveform::WaveformOwner>,
     runtime: tokio::runtime::Handle,
     events: Sender<LyricsEvent>,
     committed: tokio::sync::watch::Receiver<Arc<StoredSettings>>,
@@ -175,6 +188,8 @@ pub struct LyricsService {
     state: Mutex<State>,
     next_request: AtomicU64,
     search_lane: Arc<Semaphore>,
+    /// Saves that failed, for every client that tells the person: the events above reach one.
+    save_failures: tokio::sync::broadcast::Sender<(CurrentMediaId, String)>,
     write_lane: Arc<Semaphore>,
 }
 
@@ -185,9 +200,10 @@ pub struct LyricsHandle {
 }
 
 impl LyricsService {
-    pub fn new(
+    pub(crate) fn new(
         catalog: Catalog,
         source_owner: Arc<crate::source::SourceOwner>,
+        waveform: Arc<crate::waveform::WaveformOwner>,
         runtime: tokio::runtime::Handle,
         settings: &SettingsFile,
         events: Sender<LyricsEvent>,
@@ -198,6 +214,7 @@ impl LyricsService {
             dictionary_status: Mutex::new(::lyrics::JapaneseDictionaryStatus::Idle),
             catalog,
             source_owner,
+            waveform,
             runtime,
             events,
             committed: settings.changes(),
@@ -209,6 +226,7 @@ impl LyricsService {
             }),
             next_request: AtomicU64::new(1),
             search_lane: Arc::new(Semaphore::new(1)),
+            save_failures: tokio::sync::broadcast::Sender::new(8),
             write_lane: Arc::new(Semaphore::new(1)),
         });
         crate::settings::follow(
@@ -300,7 +318,7 @@ impl LyricsService {
                         automatic_attempted: false,
                         writable: false,
                         subtitle: None,
-                        unstamped: None,
+                        edit: None,
                     };
                     let event = Some(current_lyrics(&current));
                     state.current = Some(current);
@@ -556,7 +574,9 @@ impl LyricsService {
             .as_mut()
             .expect("the checked current lyrics document is present");
         current.automatic_attempted = true;
-        current.unstamped = None;
+        if current.edit.take().is_some() {
+            self.waveform.hold(false);
+        }
         current.request = self.next_request.fetch_add(1, Ordering::AcqRel);
         current.loading = true;
         if !keep_visible {
@@ -1030,14 +1050,26 @@ impl LyricsService {
                             .is_some_and(|current| Arc::ptr_eq(current, &bundle)))
             };
             loop {
-                let (preferences, previous, duration_millis, subtitle, subtitle_language) = {
+                let (preferences, previous, duration_millis, subtitle, subtitle_language, edit) = {
                     let settings = service.settings();
                     let state = service.state.lock().unwrap_or_else(|p| p.into_inner());
                     let Some(current) = state.current.as_ref().filter(|current| matches(current))
                     else {
                         return;
                     };
-                    if !refresh && current.bundle.as_deref() == Some(bundle.as_ref()) {
+                    // The same lyrics again need no new projection, unless the editor opened
+                    // or closed since the last one.
+                    let published_editing = matches!(
+                        &current.content,
+                        Some(CurrentLyricsContent::Document {
+                            editing: Some(_),
+                            ..
+                        })
+                    );
+                    if !refresh
+                        && current.bundle.as_deref() == Some(bundle.as_ref())
+                        && published_editing == current.edit.is_some()
+                    {
                         drop(state);
                         if complete {
                             service.finish_current(request);
@@ -1051,6 +1083,10 @@ impl LyricsService {
                             .unwrap_or_default(),
                         current.subtitle.clone(),
                         settings.ui.playback.subtitle_language.clone(),
+                        current
+                            .edit
+                            .as_ref()
+                            .map(|edit| (!edit.undo.is_empty(), !edit.redo.is_empty())),
                     )
                 };
                 // Lyrics timed to another speed of the song stretch onto this recording, and
@@ -1104,11 +1140,19 @@ impl LyricsService {
                     ) else {
                         continue;
                     };
+                    let editing = edit.map(|(can_undo, can_redo)| LyricsEditing {
+                        can_undo,
+                        can_redo,
+                        next_line: document
+                            .next_to_time()
+                            .and_then(|line| u32::try_from(line).ok()),
+                    });
                     Some(CurrentLyricsContent::Document {
                         document,
                         prepared: Arc::new(prepared),
                         subtitles,
                         own_lines,
+                        editing,
                     })
                 } else {
                     None
@@ -1137,6 +1181,14 @@ impl LyricsService {
                 else {
                     return;
                 };
+                // While the editor works, only the lyrics its last change left show.
+                if current
+                    .edit
+                    .as_ref()
+                    .is_some_and(|edit| !Arc::ptr_eq(&edit.latest, &bundle))
+                {
+                    return;
+                }
                 current.content = content;
                 current.bundle = Some(Arc::clone(&bundle));
                 current.loading &= !complete;
@@ -1453,7 +1505,7 @@ impl LyricsService {
         let context = state
             .current
             .as_ref()
-            .filter(|current| &current.context.media.id == media_id)?
+            .filter(|current| current.context.media.id.media_uri == media_id.media_uri)?
             .context
             .clone();
         let plan = settings
@@ -1464,8 +1516,10 @@ impl LyricsService {
         let current = state.current.as_mut()?;
         current.request = self.next_request.fetch_add(1, Ordering::AcqRel);
         current.loading = false;
-        // Saved lyrics keep the lines timed in them.
-        current.unstamped = None;
+        // Saved lyrics close their edit.
+        if current.edit.take().is_some() {
+            self.waveform.hold(false);
+        }
         Some(LyricsRequest::new(current.request, context, plan))
     }
 
@@ -1498,6 +1552,10 @@ impl LyricsService {
         };
         let content = lyrics_to_lrc_text(document, 0);
         let current = self.begin_edited(&media_id);
+        // The edited lyrics show while they are written, an editor's state gone.
+        if let Some(request) = &current {
+            self.accept_bundle(request.id, Arc::new(bundle.clone()), false, false);
+        }
         let service = Arc::clone(self);
         let _task = self.runtime.spawn(async move {
             let uri = &media_id.media_uri;
@@ -1552,36 +1610,126 @@ impl LyricsService {
         });
     }
 
-    fn stamp_line(self: &Arc<Self>, media_id: &CurrentMediaId, line: Option<usize>, millis: u64) {
-        let stamped = {
+    /// Opens the lyrics editor's work on the shown lyrics: the waveform shows meanwhile. The
+    /// editor's calls name the track by its address, which a repeat that plays it again keeps.
+    fn edit_begin(self: &Arc<Self>, media_id: &CurrentMediaId) {
+        let current = {
             let mut state = self.state.lock().unwrap_or_else(|p| p.into_inner());
             state
                 .current
                 .as_mut()
-                .filter(|current| &current.context.media.id == media_id)
+                .filter(|current| {
+                    current.context.media.id.media_uri == media_id.media_uri
+                        && current.edit.is_none()
+                })
                 .and_then(|current| {
                     let bundle = current.bundle.clone()?;
-                    let stamped = bundle.stamped(current.document()?, line, millis)?;
-                    current.unstamped.get_or_insert(bundle);
-                    Some((current.request, stamped))
+                    current.edit = Some(Edit {
+                        original: Arc::clone(&bundle),
+                        latest: Arc::clone(&bundle),
+                        undo: Vec::new(),
+                        redo: Vec::new(),
+                    });
+                    Some((current.request, bundle))
                 })
         };
-        if let Some((request, stamped)) = stamped {
-            self.accept_bundle(request, Arc::new(stamped), false, false);
+        if let Some((request, bundle)) = current {
+            self.waveform.hold(true);
+            self.accept_bundle(request, bundle, false, true);
         }
     }
 
-    fn cancel_stamps(self: &Arc<Self>, media_id: &CurrentMediaId) {
-        let unstamped = {
+    /// Changes the lyrics being edited with `change`, from the lyrics and the document that
+    /// shows, as a step undo takes back.
+    fn edit_step(
+        self: &Arc<Self>,
+        media_id: &CurrentMediaId,
+        change: impl FnOnce(&LyricsBundle, &LyricsDocument) -> Option<LyricsBundle>,
+    ) {
+        let changed = {
             let mut state = self.state.lock().unwrap_or_else(|p| p.into_inner());
             state
                 .current
                 .as_mut()
-                .filter(|current| &current.context.media.id == media_id)
-                .and_then(|current| Some((current.request, current.unstamped.take()?)))
+                .filter(|current| current.context.media.id.media_uri == media_id.media_uri)
+                .and_then(|current| {
+                    let shown = current.document()?.clone();
+                    let edit = current.edit.as_mut()?;
+                    let changed = Arc::new(
+                        change(&edit.latest, &shown).filter(|changed| *changed != *edit.latest)?,
+                    );
+                    edit.undo
+                        .push(std::mem::replace(&mut edit.latest, Arc::clone(&changed)));
+                    edit.redo.clear();
+                    Some((current.request, changed))
+                })
         };
-        if let Some((request, bundle)) = unstamped {
-            self.accept_bundle(request, bundle, false, false);
+        if let Some((request, changed)) = changed {
+            self.accept_bundle(request, changed, false, false);
+        }
+    }
+
+    /// Walks one step back through the edit, or with `forward` again.
+    fn edit_walk(self: &Arc<Self>, media_id: &CurrentMediaId, forward: bool) {
+        let walked = {
+            let mut state = self.state.lock().unwrap_or_else(|p| p.into_inner());
+            state
+                .current
+                .as_mut()
+                .filter(|current| current.context.media.id.media_uri == media_id.media_uri)
+                .and_then(|current| {
+                    let edit = current.edit.as_mut()?;
+                    let (from, to) = if forward {
+                        (&mut edit.redo, &mut edit.undo)
+                    } else {
+                        (&mut edit.undo, &mut edit.redo)
+                    };
+                    let step = from.pop()?;
+                    to.push(std::mem::replace(&mut edit.latest, Arc::clone(&step)));
+                    Some((current.request, step))
+                })
+        };
+        if let Some((request, step)) = walked {
+            self.accept_bundle(request, step, false, false);
+        }
+    }
+
+    /// Closes the lyrics editor's work: saving keeps the edited lyrics, else the lyrics show
+    /// as they were before it opened.
+    fn edit_end(self: &Arc<Self>, media_id: &CurrentMediaId, save: bool) {
+        let ended = {
+            let mut state = self.state.lock().unwrap_or_else(|p| p.into_inner());
+            state
+                .current
+                .as_mut()
+                .filter(|current| current.context.media.id.media_uri == media_id.media_uri)
+                .and_then(|current| {
+                    let shown = current.document().cloned();
+                    let edit = current.edit.take()?;
+                    // The document the edit changed, as the last change left it.
+                    let document = shown.and_then(|shown| {
+                        edit.latest
+                            .documents()
+                            .iter()
+                            .find(|document| {
+                                document.role == shown.role && document.language == shown.language
+                            })
+                            .cloned()
+                    });
+                    Some((current.request, edit.original, document))
+                })
+        };
+        let Some((request, original, document)) = ended else {
+            return;
+        };
+        self.waveform.hold(false);
+        match document.filter(|_| save) {
+            Some(document) => {
+                self.update_lyrics_text(media_id.clone(), lyrics_to_lrc_text(&document, 0));
+            }
+            None => {
+                self.accept_bundle(request, original, false, false);
+            }
         }
     }
 
@@ -1622,6 +1770,11 @@ impl LyricsService {
     }
 
     fn publish(&self, event: LyricsEvent) {
+        if let LyricsEvent::SourceSaveFailed { media_id, error } = &event {
+            let _ = self
+                .save_failures
+                .send((media_id.clone(), lyrics_save_failure_text(error)));
+        }
         let _ = self.events.try_send(event);
     }
 
@@ -1784,6 +1937,11 @@ impl LyricsHandle {
     pub fn save_result(&self, media_id: CurrentMediaId, result: LyricsSearchResult, path: PathBuf) {
         self.service.save_result(media_id, result, Some(path));
     }
+
+    /// Saves to the track's source that failed, each with what to tell the person.
+    pub fn save_failures(&self) -> tokio::sync::broadcast::Receiver<(CurrentMediaId, String)> {
+        self.service.save_failures.subscribe()
+    }
 }
 
 #[cfg_attr(feature = "bindings", uniffi::export)]
@@ -1836,17 +1994,62 @@ impl LyricsHandle {
         saves
     }
 
-    /// Times a line of the shown lyrics at `position_millis` of playback: the line at `line`,
-    /// or the next one after the last timed line. The stamps show until they are cancelled or
-    /// other lyrics show; Save Lyrics keeps them.
-    pub fn stamp_line(&self, media_id: CurrentMediaId, line: Option<u32>, position_millis: u64) {
-        self.service
-            .stamp_line(&media_id, line.map(|line| line as usize), position_millis);
+    /// Opens the lyrics editor on the shown lyrics: its changes show until it saves or
+    /// cancels, and the waveform shows meanwhile.
+    pub fn edit_begin(&self, media_id: CurrentMediaId) {
+        self.service.edit_begin(&media_id);
     }
 
-    /// Shows the lyrics as they were before lines were timed in them.
-    pub fn cancel_stamps(&self, media_id: CurrentMediaId) {
-        self.service.cancel_stamps(&media_id);
+    /// Replaces the lyrics being edited with `text`, as LRC or plain lines.
+    pub fn edit_text(&self, media_id: CurrentMediaId, text: String) {
+        self.service.edit_step(&media_id, |bundle, _| {
+            let edited = lyrics_from_edited_text(&text)?;
+            (edited != *bundle).then_some(edited)
+        });
+    }
+
+    /// Times a line at `position_millis` of playback: the line at `line`, or the next one to
+    /// time.
+    pub fn edit_time_line(
+        &self,
+        media_id: CurrentMediaId,
+        line: Option<u32>,
+        position_millis: u64,
+    ) {
+        self.service.edit_step(&media_id, |bundle, shown| {
+            bundle.stamped(shown, line.map(|line| line as usize), position_millis)
+        });
+    }
+
+    /// Times the next word of the line at `line` at `position_millis` of playback.
+    pub fn edit_time_word(&self, media_id: CurrentMediaId, line: u32, position_millis: u64) {
+        self.service.edit_step(&media_id, |bundle, shown| {
+            bundle.stamped_word(shown, line as usize, position_millis)
+        });
+    }
+
+    /// Starts the line at `line` at `millis` of the lyrics, its words moving with it; none
+    /// takes its times away.
+    pub fn edit_line_start(&self, media_id: CurrentMediaId, line: u32, millis: Option<u64>) {
+        self.service.edit_step(&media_id, |bundle, shown| {
+            bundle.with_line_start(shown, line as usize, millis)
+        });
+    }
+
+    /// Takes the last change back.
+    pub fn edit_undo(&self, media_id: CurrentMediaId) {
+        self.service.edit_walk(&media_id, false);
+    }
+
+    /// Makes the change undone last again.
+    pub fn edit_redo(&self, media_id: CurrentMediaId) {
+        self.service.edit_walk(&media_id, true);
+    }
+
+    /// Closes the lyrics editor: `save` keeps the edited lyrics where Save Lyrics would,
+    /// else they show as before it opened.
+    pub fn edit_end(&self, media_id: CurrentMediaId, save: bool) {
+        self.service.edit_end(&media_id, save);
     }
 
     /// Shows the video's subtitles labelled `label`; none shows those in the preferred
@@ -1954,6 +2157,17 @@ pub fn video_subtitle_choices(
             }),
     );
     choices
+}
+
+/// What a person is told when lyrics could not be saved to the track's source.
+pub fn lyrics_save_failure_text(error: &sources::SourceMetadataError) -> String {
+    match error {
+        sources::SourceMetadataError::Unavailable
+        | sources::SourceMetadataError::LocalAccessRequired { .. } => {
+            localization::tr("Metadata editing is no longer available")
+        }
+        error => error.to_string(),
+    }
 }
 
 fn current_lyrics(current: &CurrentDocument) -> CurrentLyrics {
@@ -2185,9 +2399,16 @@ mod tests {
             },
         )
         .expect("the source owner opens");
+        let waveform = crate::waveform::WaveformOwner::new(
+            tokio::runtime::Handle::current(),
+            async_channel::unbounded().0,
+            &directory.path().join("playback"),
+            &settings,
+        );
         let service = LyricsService::new(
             catalog.clone(),
             source_owner,
+            waveform,
             tokio::runtime::Handle::current(),
             &settings,
             events,

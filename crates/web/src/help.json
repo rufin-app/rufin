@@ -263,9 +263,40 @@
     },
     "POST /api/queue/item": "Remove a queue row with {position}, including from a browser form.",
     "DELETE /api/queue/item": "Remove the queue row {position}.",
-    "GET /api/lyrics": "Lyrics for the current track, with line and word timings when available.",
+    "GET /api/lyrics": "Lyrics for the current track, with line and word timings when available. writable says whether edited lyrics can be saved. While the lyrics editor is open (POST /api/lyrics/edit, which returns {text} as LRC with offset_millis applied, until POST /api/lyrics/edit/end), editing is {can_undo,can_redo,next_line,text} (text as LRC) and each line has words [{start,end,text,start_millis,time_text}] in the order word timing goes.",
     "POST /api/lyrics": "Load lyrics for the current track using your lyrics settings.",
     "GET /api/lyrics/events": "Follow lyrics updates. The media_uri and run match the current playback media.",
+    "POST /api/lyrics/edit": {
+      "offset_millis": 0
+    },
+    "POST /api/lyrics/edit/text": {
+      "text": "[00:12.40]First line\nSecond line"
+    },
+    "POST /api/lyrics/untimed": {
+      "text": "[00:12.40]First line\nSecond line"
+    },
+    "POST /api/lyrics/shift": {
+      "text": "[00:12.40]First line",
+      "delta_millis": -250
+    },
+    "POST /api/lyrics/edit/time-line": {
+      "line": "zero-based line, or null for the next line to time",
+      "position_millis": 12400
+    },
+    "POST /api/lyrics/edit/time-word": {
+      "line": 1,
+      "position_millis": 16050
+    },
+    "POST /api/lyrics/edit/line-start": {
+      "line": 2,
+      "time": "1:02.50, or millis: 62500; neither clears the line's time"
+    },
+    "POST /api/lyrics/edit/undo": "Take back the lyrics editor's last change. Takes no body.",
+    "POST /api/lyrics/edit/redo": "Make the change undone last again. Takes no body.",
+    "POST /api/lyrics/edit/end": {
+      "save": true
+    },
+    "GET /api/waveform": "The waveform of what plays as {media_uri,run,amplitudes:[0..1 at evenly spaced points of the song]}, or null while there is none. It is computed when the seekbar waveform is on or the lyrics editor is open, and /api/events carries it as waveform.",
     "GET /api/artwork?uri=...": "Track or album cover as PNG. Set size to the displayed physical pixel size. Add original=true for the original format, including animation, or animated=true for the original only when it is animated and the PNG otherwise. Returns 404 if unavailable. picture=... in place of uri reads a picture a response named as picture: a radio station's logo or the cover of the song it plays.",
     "POST /api/queue/reorder": {
       "positions": [
@@ -276,7 +307,7 @@
     "POST /api/queue/next": {
       "position": 0
     },
-    "GET /api/events": "Follow playback, source progress, catalog changes and lyrics together on one connection. The first update names the stream as stream. Pass page=TOKEN to follow that page; a library read sent with the header X-Rufin-Events: STREAM becomes the page the stream follows. A catalog change then carries page_refresh (reread: read the page again where it is; reopen: open it again) when it changes what the page shows, and states [{uri,favorite,rating,rating_text}] for tracks, albums and artists whose favorite or rating changed, which rows that show them can patch in.",
+    "GET /api/events": "Follow playback, source progress, catalog changes and lyrics together on one connection. It carries waveform as GET /api/waveform gives it, and lyrics_save_failed {media_uri,message} when edited lyrics could not be written to the track's source. The first update names the stream as stream. Pass page=TOKEN to follow that page; a library read sent with the header X-Rufin-Events: STREAM becomes the page the stream follows. A catalog change then carries page_refresh (reread: read the page again where it is; reopen: open it again) when it changes what the page shows, and states [{uri,favorite,rating,rating_text}] for tracks, albums and artists whose favorite or rating changed, which rows that show them can patch in.",
     "GET /api/artists?source=...": "Browse artists. Use offset, limit (up to 128), q, sort, descending, favorites and album_artists.",
     "GET /api/artists/tracks?id=...": "Browse an artist’s tracks, up to 256 at a time. Use q, sort, descending and album_artists.",
     "Artist pages": "The page an artist row, link or Go to opens (route ArtistDetail or AlbumArtistDetail) lists the artist’s albums by release group. Read with GET /api/artists/albums or GET /api/page, it carries albums, the window of them; release_sections, [{index, title, total}] for each group that has albums, in order, with the zero-based position its first album has in the filtered result; favorite_tracks, the artist’s first favorite tracks; and favorites_page, the token of the page that lists them all. q searches the albums and the favorite tracks, and sort orders the albums. The route ArtistDiscography or AlbumArtistDiscography lists the same albums and release_sections without the favorite tracks, ArtistTracks or AlbumArtistTracks the artist’s tracks and ArtistFavoriteTracks or AlbumArtistFavoriteTracks the favorite ones; each takes the artist’s uri.",

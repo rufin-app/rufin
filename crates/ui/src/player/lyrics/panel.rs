@@ -231,7 +231,10 @@ impl PlayerUi {
         let builder = crate::ui_resource::builder(resource);
         crate::objects!(builder, resource, {
             dialog: adw::Dialog,
+            views: adw::ToggleGroup,
+            pages: gtk::Stack,
             editor_host: gtk::Box,
+            timing_host: gtk::Box,
             cancel: gtk::Button,
             save: gtk::Button,
         });
@@ -248,6 +251,66 @@ impl PlayerUi {
             }),
         ));
         editor_host.append(&editor.content);
+        editor.view.buffer().set_modified(false);
+        // The editor's changes show as they are made, until Save keeps them or they are put back.
+        shell.products.lyrics.edit_begin(media_id.clone());
+        let timing = super::editor::TimingEditor::new(self, media_id.clone());
+        timing_host.append(&timing.root);
+        let lyrics = shell.products.lyrics.clone();
+        let text_media = media_id.clone();
+        let text_editor = Rc::clone(&editor);
+        let text_shell = Rc::downgrade(self);
+        let text_pages = pages.downgrade();
+        views.connect_active_name_notify(move |views| {
+            let Some(pages) = text_pages.upgrade() else {
+                return;
+            };
+            match views.active_name().as_deref() {
+                // The lines as the text has them are the ones to time, once it was changed.
+                Some("timing") => {
+                    let buffer = text_editor.view.buffer();
+                    if buffer.is_modified() {
+                        lyrics.edit_text(text_media.clone(), text_editor.text());
+                        buffer.set_modified(false);
+                    }
+                    pages.set_visible_child_name("timing");
+                }
+                _ => {
+                    if let Some(shell) = text_shell.upgrade()
+                        && let Some(text) = shell.edited_lyrics_text()
+                    {
+                        text_editor.set_content(&text, shell.lyrics_offset());
+                        text_editor.view.buffer().set_modified(false);
+                    }
+                    pages.set_visible_child_name("text");
+                }
+            }
+        });
+        let keys = gtk::EventControllerKey::new();
+        keys.set_propagation_phase(gtk::PropagationPhase::Capture);
+        let key_pages = pages.downgrade();
+        let key_timing = Rc::clone(&timing);
+        keys.connect_key_pressed(move |_, key, _, modifiers| {
+            let timing_shows = key_pages
+                .upgrade()
+                .is_some_and(|pages| pages.visible_child_name().as_deref() == Some("timing"));
+            if !timing_shows {
+                return glib::Propagation::Proceed;
+            }
+            let control = modifiers.contains(gtk::gdk::ModifierType::CONTROL_MASK);
+            let shift = modifiers.contains(gtk::gdk::ModifierType::SHIFT_MASK);
+            match key {
+                gtk::gdk::Key::Return | gtk::gdk::Key::KP_Enter if !control => {
+                    key_timing.time_now()
+                }
+                gtk::gdk::Key::space => key_timing.play_pause(),
+                gtk::gdk::Key::z | gtk::gdk::Key::Z if control => key_timing.walk(shift),
+                gtk::gdk::Key::y if control => key_timing.walk(true),
+                _ => return glib::Propagation::Proceed,
+            }
+            glib::Propagation::Stop
+        });
+        dialog.add_controller(keys);
         let buffer = editor.view.buffer();
         let committed = Rc::new(Cell::new(false));
         let close = dialog.downgrade();
@@ -259,9 +322,13 @@ impl PlayerUi {
         let restore_shell = Rc::downgrade(self);
         let restore_committed = Rc::clone(&committed);
         let restore_media = media_id.clone();
+        let restore_lyrics = shell.products.lyrics.clone();
         dialog.connect_closed(move |_| {
-            if !restore_committed.get()
-                && let Some(shell) = restore_shell.upgrade()
+            if restore_committed.get() {
+                return;
+            }
+            restore_lyrics.edit_end(restore_media.clone(), false);
+            if let Some(shell) = restore_shell.upgrade()
                 && current_playback_media_id(shell.selected_playback().as_deref())
                     == Some(restore_media.clone())
             {
@@ -277,16 +344,47 @@ impl PlayerUi {
         });
         let lyrics = shell.products.lyrics.clone();
         let close = dialog.downgrade();
+        let save_pages = pages.downgrade();
         save.connect_clicked(move |_| {
-            let text = editor.text();
             committed.set(true);
-            lyrics.update_lyrics_text(media_id.clone(), text);
+            let timing_shows = save_pages
+                .upgrade()
+                .is_some_and(|pages| pages.visible_child_name().as_deref() == Some("timing"));
+            if timing_shows {
+                lyrics.edit_end(media_id.clone(), true);
+            } else {
+                // The text as typed, which the Text view saves as it always has.
+                lyrics.edit_text(media_id.clone(), editor.text());
+                lyrics.edit_end(media_id.clone(), true);
+            }
             if let Some(close) = close.upgrade() {
                 close.close();
             }
         });
         present_light_dismiss_dialog(&dialog, &shell.chrome.window);
     }
+    /// The edited lyrics as LRC text, with the offset that shows.
+    fn edited_lyrics_text(&self) -> Option<String> {
+        let lyrics = self.selected_lyrics()?;
+        let projection = lyrics.projection.borrow();
+        let CurrentLyrics::Ready {
+            content: Some(CurrentLyricsContent::Document { document, .. }),
+            ..
+        } = &*projection
+        else {
+            return None;
+        };
+        Some(rufin_core::lyrics::lyrics_to_lrc_text(
+            document,
+            lyrics.offset_millis.get(),
+        ))
+    }
+
+    fn lyrics_offset(&self) -> i64 {
+        self.selected_lyrics()
+            .map_or(0, |lyrics| lyrics.offset_millis.get())
+    }
+
     pub fn present_lyrics_search_dialog(self: &Rc<Self>) {
         let Some(shell) = self.shell() else {
             return;

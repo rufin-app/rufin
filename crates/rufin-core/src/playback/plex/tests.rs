@@ -177,6 +177,7 @@ async fn external_server_change_uses_the_configured_profile_and_preserves_unavai
     let lyrics = LyricsService::new(
         catalog.as_ref().clone(),
         source.clone(),
+        Arc::clone(&waveform),
         runtime.clone(),
         &settings,
         async_channel::unbounded().0,

@@ -369,30 +369,6 @@ impl PlayerUi {
             .map_or(0, |player| player.transport.position_millis)
     }
 
-    /// Times a line of the shown lyrics where playback is now: the line at `line`, or the next.
-    pub(super) fn stamp_lyrics_line(&self, line: Option<usize>) {
-        let Some(media_id) = current_playback_media_id(self.selected_playback().as_deref()) else {
-            return;
-        };
-        if let Some(shell) = self.shell() {
-            shell.products.lyrics.stamp_line(
-                media_id,
-                line.and_then(|line| u32::try_from(line).ok()),
-                self.playback_position_now(),
-            );
-        }
-    }
-
-    /// Shows the lyrics as they were before lines were timed.
-    pub(super) fn cancel_lyrics_stamps(&self) {
-        let Some(media_id) = current_playback_media_id(self.selected_playback().as_deref()) else {
-            return;
-        };
-        if let Some(shell) = self.shell() {
-            shell.products.lyrics.cancel_stamps(media_id);
-        }
-    }
-
     pub fn seek_to_lyrics_position(self: &Rc<Self>, position_millis: u64) {
         let Some(lyrics) = self.selected_lyrics() else {
             return;

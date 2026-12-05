@@ -366,7 +366,7 @@ private fun LyricsSettings(player: PlayerConnection) {
     SettingsText(translate("Translation language"), lyrics.preferredTranslationLanguage, lyrics.preferredTranslationLanguage.ifBlank { translate("System default") },
         enabled = lyrics.translations != LyricsTranslations.OFF) { change { setPreferredTranslationLanguage(it) } }
     PreferenceSwitch("Furigana", lyrics.showFurigana) { change { setShowFurigana(it) } }
-    PreferenceSwitch("Romaji", lyrics.showRomanization) { change { setShowRomanization(it) } }
+    PreferenceSwitch("Romanization", lyrics.showRomanization) { change { setShowRomanization(it) } }
     }
     player.dictionaryState?.let { state ->
         when (state) {

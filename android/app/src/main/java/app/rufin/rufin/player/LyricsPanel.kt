@@ -87,10 +87,8 @@ import app.rufin.rufin.shared.lyrics.LyricsAlignment
 import app.rufin.rufin.shared.lyrics.LyricsAgentRole
 import app.rufin.rufin.shared.lyrics.externalLyricsProviderTitle
 import app.rufin.rufin.shared.lyrics.lyricsOffsetForLineAt
-import app.rufin.rufin.shared.lyrics.shiftLrcTextTimestamps
 import app.rufin.rufin.shared.playback.CurrentMediaId
 import app.rufin.rufin.shared.playback.TransportStatus
-import kotlinx.coroutines.CancellationException
 import app.rufin.rufin.settings.LocalReduceMotion
 import app.rufin.rufin.settings.settingsTextFieldColors
 import kotlin.math.ceil
@@ -130,29 +128,19 @@ internal fun LyricsPanel(player: PlayerConnection, state: LazyListState, selecti
 /** What the lyrics' tools have open: the search or the editor sheet, and the sync mode. */
 internal class LyricsTools {
     var search by mutableStateOf(false)
-    var edit by mutableStateOf(false)
+    /** The lyrics the editor sheet is open on. */
+    var edit by mutableStateOf<CurrentMediaId?>(null)
     var offsetEntry by mutableStateOf(false)
     /** The offset the sync mode opened with, which Cancel puts back; null while the mode is closed. */
     var syncStart by mutableStateOf<Long?>(null)
     /** Whether the offset came from a picked line. */
     var picked by mutableStateOf(false)
-    /** The lyrics had no times when the sync mode opened: a tapped line is timed where it starts. */
-    var stamping by mutableStateOf(false)
     /** Save Lyrics, which [LyricsSheets] owns for the search sheet and the sync mode. */
     var save: () -> Unit = {}
     val syncing get() = syncStart != null
-    fun sync(player: PlayerConnection) {
-        picked = false
-        stamping = player.currentLyrics?.document?.lines?.all { it.startMillis == null } == true
-        syncStart = player.lyricsOffset
-    }
-    fun cancel(player: PlayerConnection) {
-        syncStart?.let { player.lyricsOffset = it }
-        // The lyrics come back as they were before lines were timed.
-        if (stamping) player.cancelLyricsStamps()
-        done()
-    }
-    fun done() { syncStart = null; stamping = false }
+    fun sync(player: PlayerConnection) { picked = false; syncStart = player.lyricsOffset }
+    fun cancel(player: PlayerConnection) { syncStart?.let { player.lyricsOffset = it }; syncStart = null }
+    fun done() { syncStart = null }
 }
 
 /** The lyrics view's two tools: Search, and the offset where the lines are timed. "No lyrics available."
@@ -163,7 +151,7 @@ internal fun LyricsToolButtons(player: PlayerConnection, tools: LyricsTools) {
     val document = current?.document
     if (player.lyricsToken != null && (document != null || current?.loading == true || current?.instrumental == true))
         ToolButton("rufin-lyrics-search-symbolic", "Search lyrics", enabled = player.settings?.application?.privateMode != true) { tools.search = true }
-    if (document != null)
+    if (document?.lines?.any { it.startMillis != null } == true)
         ToolButton("rufin-preferences-system-time-symbolic", "Lyrics offset (ms)") { tools.sync(player) }
 }
 
@@ -191,9 +179,11 @@ internal fun LyricsSheets(player: PlayerConnection, tools: LyricsTools) {
             }
         }
     }
-    if (tools.search && token != null) LyricsSearchSheet(player, token, onEdit = { tools.search = false; tools.edit = true },
+    if (tools.search && token != null) LyricsSearchSheet(player, token, onEdit = { tools.search = false; tools.edit = token },
         onSave = { tools.search = false; tools.save() }) { tools.search = false }
-    if (tools.edit && token != null) LyricsEditSheet(player, token) { tools.edit = false }
+    // The editor closes with the track it was open on, and stays open while it plays again.
+    LaunchedEffect(token?.mediaUri) { if (tools.edit?.mediaUri != token?.mediaUri) tools.edit = null }
+    tools.edit?.takeIf { it.mediaUri == token?.mediaUri }?.let { LyricsEditSheet(player, it) { tools.edit = null } }
     if (tools.offsetEntry) LyricsOffsetDialog(player) { tools.offsetEntry = false }
 }
 
@@ -218,11 +208,7 @@ internal fun LyricsSyncDock(player: PlayerConnection, tools: LyricsTools, needle
             }
             Row(verticalAlignment = Alignment.Bottom) {
                 Text(translate("Later"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(when {
-                    tools.stamping -> translate("Pick each line as it starts")
-                    tools.picked -> translate("Set from the line you picked")
-                    else -> translate("Drag the ruler, or pick a line as it starts")
-                },
+                Text(translate(if (tools.picked) "Set from the line you picked" else "Drag the ruler, or pick a line as it starts"),
                     Modifier.weight(1f).padding(horizontal = 8.dp), style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
                 Text(translate("Earlier"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -248,11 +234,11 @@ internal fun LyricsSyncDock(player: PlayerConnection, tools: LyricsTools, needle
     }
 }
 
-private fun offsetText(millis: Long) = (if (millis > 0) "+" else "") + millis + " ms"
+internal fun offsetText(millis: Long) = (if (millis > 0) "+" else "") + millis + " ms"
 
 /** A tape of milliseconds under a fixed needle: a tick every 50 ms, a labelled one every 250, moved 10 ms at a time. */
 @Composable
-private fun OffsetRuler(value: Long, needle: Color, onChange: (Long) -> Unit) {
+internal fun OffsetRuler(value: Long, needle: Color, onChange: (Long) -> Unit) {
     val haptic = LocalHapticFeedback.current
     val latest by rememberUpdatedState(value)
     val change by rememberUpdatedState(onChange)
@@ -459,7 +445,7 @@ private fun LyricsOffsetDialog(player: PlayerConnection, onDismiss: () -> Unit) 
 }
 
 @Composable
-private fun LyricsOffsetControls(value: Long, enabled: Boolean = true, onApply: (Long) -> Unit) {
+private fun LyricsOffsetControls(value: Long, onApply: (Long) -> Unit) {
     var text by remember(value) { mutableStateOf(value.toString()) }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val fieldWidth = (maxWidth - 200.dp).coerceAtLeast(160.dp)
@@ -467,19 +453,19 @@ private fun LyricsOffsetControls(value: Long, enabled: Boolean = true, onApply: 
             horizontalArrangement = Arrangement.spacedBy(2.dp)) {
             listOf(-100L, -50L).forEach { delta ->
                 TextButton({ onApply((text.toLongOrNull() ?: value) + delta) }, Modifier.widthIn(min = 48.dp),
-                    contentPadding = PaddingValues(horizontal = 2.dp), enabled = enabled) { Text(delta.toString(), maxLines = 1) }
+                    contentPadding = PaddingValues(horizontal = 2.dp)) { Text(delta.toString(), maxLines = 1) }
             }
             OutlinedTextField(text, { input -> text = input; input.toLongOrNull()?.let(onApply) },
                 colors = settingsTextFieldColors(),
-                singleLine = true, enabled = enabled,
+                singleLine = true,
                 label = { Text(translate("Lyrics offset (ms)"), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 suffix = { Text("ms") },
-                trailingIcon = { PlayerIconButton("rufin-view-refresh-symbolic", "Reset", { text = "0"; onApply(0L) }, enabled = enabled) },
+                trailingIcon = { PlayerIconButton("rufin-view-refresh-symbolic", "Reset", { text = "0"; onApply(0L) }) },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 modifier = Modifier.width(fieldWidth))
             listOf(50L, 100L).forEach { delta ->
                 TextButton({ onApply((text.toLongOrNull() ?: value) + delta) }, Modifier.widthIn(min = 48.dp),
-                    contentPadding = PaddingValues(horizontal = 2.dp), enabled = enabled) { Text("+$delta", maxLines = 1) }
+                    contentPadding = PaddingValues(horizontal = 2.dp)) { Text("+$delta", maxLines = 1) }
             }
         }
     }
@@ -564,10 +550,7 @@ private fun LyricsDocumentView(player: PlayerConnection, current: AndroidLyricsS
                 transformOrigin = placement.origin
             }.clip(RoundedCornerShape(14.dp)).background(pick).then(if (selection != null) Modifier.clickable {
                 onSelect(lyricsSelectionAfterTap(shareLines, selection, index))
-            }.padding(vertical = 6.dp) else if (tools?.stamping == true) Modifier.clickable {
-                // While the lines are timed a tap says this line starts now.
-                player.stampLyricsLine(index)
-            } else if (line.startMillis == null) Modifier else Modifier.pointerInput(Unit) {
+            }.padding(vertical = 6.dp) else if (line.startMillis == null) Modifier else Modifier.pointerInput(Unit) {
                 awaitEachGesture {
                     awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
                     pressedWord.startMillis = null
@@ -775,42 +758,6 @@ private fun LyricsSearchSheet(player: PlayerConnection, token: CurrentMediaId, o
                     Text(translate("No results"), Modifier.padding(16.dp))
                 }
             }
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun LyricsEditSheet(player: PlayerConnection, token: CurrentMediaId, onDismiss: () -> Unit) {
-    var text by rememberSaveable(token) { mutableStateOf("") }
-    var appliedOffset by rememberSaveable(token) { mutableLongStateOf(player.lyricsOffset) }
-    var loaded by rememberSaveable(token) { mutableStateOf(false) }
-    LaunchedEffect(token) {
-        if (loaded) return@LaunchedEffect
-        try { text = player.lyricsText(token).orEmpty(); loaded = true }
-        catch (cancelled: CancellationException) { throw cancelled }
-        catch (error: Exception) { player.reportError(error) }
-    }
-    RufinSheet(onDismissRequest = onDismiss, sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))) {
-        Column(Modifier.fillMaxWidth().fillMaxHeight(.9f).imePadding().padding(horizontal = 20.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(translate("Edit Lyrics"), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                TextButton({ player.editLyrics(token, text); onDismiss() },
-                    enabled = loaded && player.lyricsToken == token && text.isNotBlank()) { Text(translate("Save")) }
-            }
-            if (!loaded) LinearProgressIndicator(Modifier.fillMaxWidth())
-            LyricsOffsetControls(appliedOffset, loaded) { offset ->
-                val delta = (offset.toBigInteger() - appliedOffset.toBigInteger()).coerceIn(Long.MIN_VALUE.toBigInteger(), Long.MAX_VALUE.toBigInteger()).toLong()
-                val shifted = shiftLrcTextTimestamps(text, delta)
-                text = shifted
-                appliedOffset = offset
-                player.lyricsOffset = offset
-            }
-            OutlinedTextField(text, { text = it }, modifier = Modifier.fillMaxWidth().weight(1f),
-                colors = settingsTextFieldColors(),
-                textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
-                keyboardOptions = KeyboardOptions(autoCorrectEnabled = false), enabled = loaded)
         }
     }
 }

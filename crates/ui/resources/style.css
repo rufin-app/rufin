@@ -1824,12 +1824,6 @@ headerbar.preferences-header:backdrop,
   margin-bottom: 4px;
 }
 
-.lyrics-offset-controls > button {
-  min-width: 24px;
-  min-height: 24px;
-  padding: 4px 6px;
-}
-
 .preferences-category-content {
   padding: 6px 8px;
 }
@@ -4562,4 +4556,109 @@ headerbar.shared-topbar menubutton.topbar-button.counted > button {
   background: color-mix(in srgb, currentColor 12%, transparent);
   font-size: 0.82em;
   font-weight: 700;
+}
+
+/* Edit Lyrics' Timing view: the waveform strip, the lines with their times, and the dock. */
+timing-wave {
+  border-radius: 10px;
+  background: alpha(currentColor, 0.05);
+}
+
+.lyrics-timing-lines {
+  background: none;
+}
+
+.lyrics-timing-lines > row {
+  border-radius: 10px;
+  padding: 2px 4px;
+}
+
+.lyrics-timing-row {
+  padding: 6px 4px;
+}
+
+.lyrics-timing-line {
+  font-size: 1.15em;
+  font-weight: bold;
+  opacity: 0.45;
+}
+
+.lyrics-timing-lines > row.playing {
+  background: alpha(@accent_bg_color, 0.12);
+}
+
+.lyrics-timing-lines > row.playing .lyrics-timing-line,
+.lyrics-timing-lines > row.selected .lyrics-timing-line,
+.lyrics-timing-lines > row.next .lyrics-timing-line {
+  opacity: 1;
+}
+
+.lyrics-timing-lines > row.selected {
+  background: alpha(currentColor, 0.06);
+}
+
+.lyrics-timing-lines > row.next {
+  box-shadow: inset 3px 0 0 @accent_bg_color;
+}
+
+.lyrics-time-chip > button {
+  min-height: 0;
+  padding: 3px 8px;
+  font-weight: bold;
+  font-feature-settings: "tnum";
+}
+
+.lyrics-timing-lines > row.playing .lyrics-time-chip > button {
+  background: @accent_bg_color;
+  color: @accent_fg_color;
+}
+
+.lyrics-time-chip.untimed > button {
+  opacity: 0.5;
+}
+
+.lyrics-next-badge {
+  font-size: 0.8em;
+  font-weight: bold;
+  color: @accent_color;
+  border: 1px solid @accent_color;
+  border-radius: 999px;
+  padding: 1px 8px;
+}
+
+.lyrics-word-chip {
+  padding: 3px 8px;
+  border-radius: 7px;
+  background: alpha(currentColor, 0.08);
+  font-weight: bold;
+}
+
+.lyrics-word-chip.timed {
+  color: @accent_color;
+}
+
+.lyrics-word-chip.next {
+  box-shadow: inset 0 0 0 2px @accent_bg_color;
+}
+
+.lyrics-text-card {
+  border-radius: 14px;
+  background: alpha(currentColor, 0.04);
+}
+
+.lyrics-text-editor,
+.lyrics-text-editor > text {
+  background: none;
+  font-feature-settings: "tnum";
+}
+
+.lyrics-timing-dock {
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: alpha(currentColor, 0.05);
+}
+
+.lyrics-timing-play {
+  min-width: 40px;
+  min-height: 40px;
 }

@@ -191,9 +191,11 @@ where
         &paths.playback_dir(),
         &settings,
     );
+    let waveform_watch = waveform.subscribe();
     let lyrics = crate::lyrics::LyricsService::new(
         library.as_ref().clone(),
         Arc::clone(&source),
+        Arc::clone(&waveform),
         runtime.clone(),
         &settings,
         lyrics_events,
@@ -313,6 +315,7 @@ where
             playback,
             artwork,
             lyrics: lyrics.handle(),
+            waveform: waveform_watch,
             release_updates,
             scrobbling,
         },

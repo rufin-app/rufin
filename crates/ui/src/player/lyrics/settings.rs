@@ -437,7 +437,7 @@ fn build_lyrics_settings(
 
     let romanization_shell = Rc::clone(shell);
     romanization.connect_active_notify(move |row| {
-        romanization_shell.set_lyrics_setting("lyrics Romaji setting", true, |settings| {
+        romanization_shell.set_lyrics_setting("lyrics Romanization setting", true, |settings| {
             settings.show_romanization = row.is_active()
         });
     });

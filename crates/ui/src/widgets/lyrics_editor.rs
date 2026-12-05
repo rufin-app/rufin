@@ -10,31 +10,60 @@ pub struct LyricsEditor {
     pub view: gtk::TextView,
     offset: Rc<Cell<i64>>,
     offset_entry: gtk::Entry,
-    offset_controls: adw::WrapBox,
+    offset_controls: gtk::Box,
+    offset_ruler: crate::widgets::offset_ruler::OffsetRuler,
     commit_offset: Rc<dyn Fn()>,
 }
 
 impl LyricsEditor {
     pub fn new(text: &str, offset_millis: i64, on_offset: Rc<dyn Fn(i64)>) -> Self {
+        crate::widgets::offset_ruler::OffsetRuler::static_type();
         let resource = "lyrics_editor.ui";
         let builder = crate::ui_resource::builder(resource);
         crate::objects!(builder, resource, {
             content: gtk::Box, editor: gtk::TextView, offset_entry: gtk::Entry,
-            offset_controls: adw::WrapBox,
-            offset_decrease_100: gtk::Button, offset_decrease_50: gtk::Button,
-            offset_increase_50: gtk::Button, offset_increase_100: gtk::Button,
+            offset_controls: gtk::Box, untimed: gtk::Label,
+            offset_ruler: crate::widgets::offset_ruler::OffsetRuler,
         });
         let buffer = editor.buffer();
-        buffer.create_tag(Some("line-time"), &[("foreground", &"#e8962c")]);
-        buffer.create_tag(Some("word-time"), &[("foreground", &"#8ab4f8")]);
+        // Times and tags step back from the words, in the theme's text color.
+        buffer.create_tag(Some("line-time"), &[]);
+        buffer.create_tag(Some("word-time"), &[("scale", &0.85)]);
+        let tint = {
+            let editor = editor.downgrade();
+            move || {
+                let Some(editor) = editor.upgrade() else {
+                    return;
+                };
+                let table = editor.buffer().tag_table();
+                for (name, alpha) in [("line-time", 0.5), ("word-time", 0.35)] {
+                    let mut color = editor.color();
+                    color.set_alpha(alpha);
+                    if let Some(tag) = table.lookup(name) {
+                        tag.set_foreground_rgba(Some(&color));
+                    }
+                }
+            }
+        };
+        tint();
+        editor.connect_map({
+            let tint = tint.clone();
+            move |_| tint()
+        });
+        adw::StyleManager::default().connect_dark_notify(move |_| tint());
         buffer.set_text(text);
         highlight_lrc_timestamps(&buffer);
-        buffer.connect_changed(highlight_lrc_timestamps);
+        count_untimed(&buffer, &untimed);
+        buffer.connect_changed(move |buffer| {
+            highlight_lrc_timestamps(buffer);
+            count_untimed(buffer, &untimed);
+        });
         let offset = Rc::new(Cell::new(offset_millis));
         offset_entry.set_text(&format!("{offset_millis} ms"));
         let apply_offset: Rc<dyn Fn(i64)> = Rc::new({
             let offset = offset.clone();
             let entry = offset_entry.downgrade();
+            let ruler = offset_ruler.downgrade();
             let buffer = buffer.clone();
             move |value| {
                 let previous = offset.replace(value);
@@ -49,6 +78,9 @@ impl LyricsEditor {
                 }
                 if let Some(entry) = entry.upgrade() {
                     entry.set_text(&format!("{value} ms"));
+                }
+                if let Some(ruler) = ruler.upgrade() {
+                    ruler.set_value(value);
                 }
             }
         });
@@ -65,20 +97,11 @@ impl LyricsEditor {
                 }
             }
         });
-        for (button, delta) in [
-            (&offset_decrease_100, -100),
-            (&offset_decrease_50, -50),
-            (&offset_increase_50, 50),
-            (&offset_increase_100, 100),
-        ] {
-            let offset = offset.clone();
+        offset_ruler.set_value(offset_millis);
+        offset_ruler.connect_changed({
             let apply = apply_offset.clone();
-            let commit = commit_offset.clone();
-            crate::widgets::interactions::connect_repeating_button(button, move || {
-                commit();
-                apply(offset.get().saturating_add(delta));
-            });
-        }
+            move |value| apply(value)
+        });
         let commit = commit_offset.clone();
         offset_entry.connect_activate(move |_| commit());
         crate::widgets::forms::connect_entry_reset(&offset_entry, move |_| apply_offset(0));
@@ -92,6 +115,7 @@ impl LyricsEditor {
             offset,
             offset_entry,
             offset_controls,
+            offset_ruler,
             commit_offset,
         }
     }
@@ -99,6 +123,7 @@ impl LyricsEditor {
     pub fn set_content(&self, text: &str, offset: i64) {
         self.offset.set(offset);
         self.offset_entry.set_text(&format!("{offset} ms"));
+        self.offset_ruler.set_value(offset);
         self.view.buffer().set_text(text);
     }
 
@@ -113,6 +138,14 @@ impl LyricsEditor {
         self.view.set_editable(editable);
         self.offset_controls.set_sensitive(editable);
     }
+}
+
+/// The lines that have no time yet, as the Timing view counts them.
+fn count_untimed(buffer: &gtk::TextBuffer, label: &gtk::Label) {
+    let (start, end) = buffer.bounds();
+    let untimed = rufin_core::lyrics::untimed_lyrics_lines(&buffer.text(&start, &end, false));
+    label.set_visible(untimed > 0);
+    label.set_text(&tr("{n} lines have no time yet").replace("{n}", &untimed.to_string()));
 }
 
 fn highlight_lrc_timestamps(buffer: &gtk::TextBuffer) {

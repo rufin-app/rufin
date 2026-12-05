@@ -4,57 +4,105 @@
   <requires lib="libadwaita" version="1.9" />
   <object class="GtkBox" id="content">
     <property name="orientation">vertical</property>
-    <property name="spacing">8</property>
     <property name="vexpand">true</property>
-    <child>
-      <object class="AdwWrapBox" id="offset_controls"><style><class name="lyrics-offset-controls"/></style>
-        <property name="orientation">horizontal</property>
-        <property name="child-spacing">4</property>
-        <property name="line-spacing">4</property>
-        <property name="halign">center</property>
-        <child>
-          <object class="GtkButton" id="offset_decrease_100">
-            <property name="label">-100 ms</property>
-          </object>
-        </child>
-        <child>
-          <object class="GtkButton" id="offset_decrease_50">
-            <property name="label">-50 ms</property>
-          </object>
-        </child>
-        <child>
-          <object class="GtkEntry" id="offset_entry">
-            <property name="tooltip-text" translatable="yes">Lyrics offset (ms)</property>
-            <property name="secondary-icon-name">rufin-view-refresh-symbolic</property>
-            <property name="secondary-icon-tooltip-text" translatable="yes">Reset</property>
-            <property name="secondary-icon-activatable">true</property>
-            <property name="xalign">0.5</property>
-            <property name="width-chars">4</property>
-            <property name="max-width-chars">5</property>
-            <property name="max-length">24</property>
-          </object>
-        </child>
-        <child>
-          <object class="GtkButton" id="offset_increase_50">
-            <property name="label">+50 ms</property>
-          </object>
-        </child>
-        <child>
-          <object class="GtkButton" id="offset_increase_100">
-            <property name="label">+100 ms</property>
-          </object>
-        </child>
-      </object>
-    </child>
     <child>
       <object class="GtkScrolledWindow">
         <property name="vexpand">true</property>
+        <property name="hscrollbar-policy">never</property>
+        <property name="margin-top">4</property>
+        <property name="margin-start">12</property>
+        <property name="margin-end">12</property>
+        <style>
+          <class name="lyrics-text-card" />
+        </style>
         <property name="child">
           <object class="GtkTextView" id="editor">
-            <property name="monospace">true</property>
             <property name="wrap-mode">word-char</property>
+            <property name="top-margin">12</property>
+            <property name="bottom-margin">12</property>
+            <property name="left-margin">14</property>
+            <property name="right-margin">14</property>
+            <property name="pixels-above-lines">3</property>
+            <property name="pixels-below-lines">3</property>
+            <accessibility>
+              <property name="label" translatable="yes">Lyrics</property>
+            </accessibility>
+            <style>
+              <class name="lyrics-text-editor" />
+            </style>
           </object>
         </property>
+      </object>
+    </child>
+    <child>
+      <object class="GtkLabel" id="untimed">
+        <property name="xalign">0</property>
+        <property name="margin-start">16</property>
+        <property name="margin-top">6</property>
+        <property name="visible">false</property>
+        <style>
+          <class name="caption" />
+          <class name="dim-label" />
+        </style>
+      </object>
+    </child>
+    <child>
+      <object class="GtkBox" id="offset_controls">
+        <property name="orientation">vertical</property>
+        <property name="spacing">4</property>
+        <property name="margin-top">10</property>
+        <property name="margin-bottom">12</property>
+        <property name="margin-start">12</property>
+        <property name="margin-end">12</property>
+        <style>
+          <class name="lyrics-timing-dock" />
+        </style>
+        <child>
+          <object class="GtkCenterBox">
+            <child type="start">
+              <object class="GtkLabel">
+                <property name="label" translatable="yes">Later</property>
+                <property name="valign">end</property>
+                <style>
+                  <class name="caption" />
+                  <class name="dim-label" />
+                </style>
+              </object>
+            </child>
+            <child type="center">
+              <object class="GtkEntry" id="offset_entry">
+                <property name="tooltip-text" translatable="yes">Lyrics offset (ms)</property>
+                <property name="secondary-icon-name">rufin-view-refresh-symbolic</property>
+                <property name="secondary-icon-tooltip-text" translatable="yes">Reset</property>
+                <property name="secondary-icon-activatable">true</property>
+                <property name="xalign">0.5</property>
+                <property name="width-chars">8</property>
+                <property name="max-width-chars">10</property>
+                <property name="max-length">24</property>
+                <accessibility>
+                  <property name="label" translatable="yes">Lyrics offset (ms)</property>
+                </accessibility>
+                <style>
+                  <class name="flat" />
+                  <class name="lyrics-offset-value" />
+                </style>
+              </object>
+            </child>
+            <child type="end">
+              <object class="GtkLabel">
+                <property name="label" translatable="yes">Earlier</property>
+                <property name="valign">end</property>
+                <style>
+                  <class name="caption" />
+                  <class name="dim-label" />
+                </style>
+              </object>
+            </child>
+          </object>
+        </child>
+        <child>
+          <object class="RufinOffsetRuler" id="offset_ruler" />
+        </child>
       </object>
     </child>
   </object>
