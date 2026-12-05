@@ -33,32 +33,6 @@ pub fn video_toggle(
         .then_some(settings.playback.video_mode)
 }
 
-/// The subtitle file beside a video on this device: one named as the video, or as the video
-/// and a language after it.
-fn subtitles_beside(uri: &str) -> Option<String> {
-    let video = url::Url::parse(uri).ok()?.to_file_path().ok()?;
-    let stem = video.file_stem()?.to_str()?;
-    let mut beside = std::fs::read_dir(video.parent()?)
-        .ok()?
-        .filter_map(|entry| Some(entry.ok()?.path()))
-        .filter(|path| {
-            let kind = path.extension().and_then(|kind| kind.to_str());
-            kind.is_some_and(|kind| {
-                ["srt", "ass", "ssa", "vtt"]
-                    .iter()
-                    .any(|known| kind.eq_ignore_ascii_case(known))
-            }) && (path.file_stem().and_then(|name| name.to_str()))
-                .and_then(|name| name.strip_prefix(stem))
-                .is_some_and(|rest| rest.is_empty() || rest.starts_with('.'))
-        })
-        .collect::<Vec<_>>();
-    // The one named as the video comes before one that names a language.
-    beside.sort_by_key(|path| path.as_os_str().len());
-    url::Url::from_file_path(beside.first()?)
-        .ok()
-        .map(String::from)
-}
-
 pub fn seek_preview_matches_position(target_millis: u64, position_millis: u64) -> bool {
     const TOLERANCE_MILLIS: u64 = 1_500;
     (target_millis.saturating_sub(TOLERANCE_MILLIS)
@@ -838,7 +812,11 @@ impl PlaybackOwner {
         mut request: StreamRequest,
     ) -> impl Future<
         Output = Result<
-            (audio_processing::ResolvedStream, Arc<library::Playable>),
+            (
+                audio_processing::ResolvedStream,
+                Arc<library::Playable>,
+                bool,
+            ),
             playback::BackendFailure,
         >,
     > + Send
@@ -852,6 +830,7 @@ impl PlaybackOwner {
         // With the stream cache on, a stream is kept whole while it plays.
         let buffer =
             stream_buffer_directory().filter(|_| self.settings.load().ui.stream_cache_limit() > 0);
+        let paired = video.is_some();
         async move {
             let track = match video {
                 Some(video) => catalog
@@ -886,7 +865,33 @@ impl PlaybackOwner {
                 },
             )
             .await?;
-            Ok((stream.with_download_buffer(buffer), playable))
+            // A video's own subtitles read as its lyrics show as them; a paired video plays
+            // in a track's place, with the track's lyrics.
+            let lyrics_subtitles = !paired
+                && catalog
+                    .lyrics_cache_for_role(
+                        &playable.media_uri,
+                        "original",
+                        "",
+                        "",
+                        "source",
+                        &library::ReadCancellation::default(),
+                    )
+                    .await
+                    .ok()
+                    .flatten()
+                    .and_then(|row| ::lyrics::LyricsBundle::from_cache_payload(&row.lyrics))
+                    .is_some_and(|bundle| {
+                        bundle
+                            .documents()
+                            .iter()
+                            .any(|document| document.label.is_some())
+                    });
+            Ok((
+                stream.with_download_buffer(buffer),
+                playable,
+                lyrics_subtitles,
+            ))
         }
     }
 
@@ -941,7 +946,7 @@ impl PlaybackOwner {
                 });
                 return;
             }
-            let result = track.await.map(|(mut stream, playable)| {
+            let result = track.await.map(|(mut stream, playable, lyrics_subtitles)| {
                 if paired && stream.content_type.is_none() {
                     // The format that plays is the video's, not the track's.
                     stream.content_type = (playable.format.as_deref()).map(|format| {
@@ -952,7 +957,7 @@ impl PlaybackOwner {
                     prepare_media_stream(stream, track_loudness(&playable), occurrence);
                 stream.video |= paired;
                 if stream.video {
-                    stream.subtitles = subtitles_beside(stream.stream.uri());
+                    stream.lyrics_subtitles = lyrics_subtitles;
                 }
                 if let Some((artwork, policy)) = cast_artwork {
                     stream.artwork_path = stream

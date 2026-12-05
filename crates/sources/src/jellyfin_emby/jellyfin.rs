@@ -151,7 +151,18 @@ impl JellyfinEmbySource {
         let local_url = endpoint(&self.base_url(), &format!("Audio/{raw_track_id}/Lyrics"))?;
         match self.send_json::<Value>(self.client.get(local_url)).await {
             Ok(item) => Ok(Some(lyrics_from_item(&item))),
-            Err(SourceError::NotFound) => Ok(None),
+            // Jellyfin keeps lyrics for audio alone; a video's are its subtitle streams.
+            Err(SourceError::NotFound) => {
+                let mut url = self.item_url(raw_track_id)?;
+                url.query_pairs_mut().append_pair("Fields", "MediaSources");
+                match self.get_json::<Value>(url).await {
+                    Ok(item) if item["MediaType"].as_str() == Some("Video") => {
+                        Ok(self.subtitle_lyrics(&item).await)
+                    }
+                    Ok(_) | Err(SourceError::NotFound) => Ok(None),
+                    Err(error) => Err(error),
+                }
+            }
             Err(error) => Err(error),
         }
     }
@@ -164,6 +175,8 @@ fn lyrics_from_item(item: &Value) -> LyricsBundle {
             role: LyricsRole::Original,
             language: None,
             offset_millis: 0,
+            length_millis: None,
+            label: None,
             lines: items(&item["Lyrics"])
                 .iter()
                 .filter_map(|line| {

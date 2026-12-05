@@ -136,12 +136,23 @@ internal class LyricsTools {
     var syncStart by mutableStateOf<Long?>(null)
     /** Whether the offset came from a picked line. */
     var picked by mutableStateOf(false)
+    /** The lyrics had no times when the sync mode opened: a tapped line is timed where it starts. */
+    var stamping by mutableStateOf(false)
     /** Save Lyrics, which [LyricsSheets] owns for the search sheet and the sync mode. */
     var save: () -> Unit = {}
     val syncing get() = syncStart != null
-    fun sync(player: PlayerConnection) { picked = false; syncStart = player.lyricsOffset }
-    fun cancel(player: PlayerConnection) { syncStart?.let { player.lyricsOffset = it }; syncStart = null }
-    fun done() { syncStart = null }
+    fun sync(player: PlayerConnection) {
+        picked = false
+        stamping = player.currentLyrics?.document?.lines?.all { it.startMillis == null } == true
+        syncStart = player.lyricsOffset
+    }
+    fun cancel(player: PlayerConnection) {
+        syncStart?.let { player.lyricsOffset = it }
+        // The lyrics come back as they were before lines were timed.
+        if (stamping) player.cancelLyricsStamps()
+        done()
+    }
+    fun done() { syncStart = null; stamping = false }
 }
 
 /** The lyrics view's two tools: Search, and the offset where the lines are timed. "No lyrics available."
@@ -152,7 +163,7 @@ internal fun LyricsToolButtons(player: PlayerConnection, tools: LyricsTools) {
     val document = current?.document
     if (player.lyricsToken != null && (document != null || current?.loading == true || current?.instrumental == true))
         ToolButton("rufin-lyrics-search-symbolic", "Search lyrics", enabled = player.settings?.application?.privateMode != true) { tools.search = true }
-    if (document?.lines?.any { it.startMillis != null } == true)
+    if (document != null)
         ToolButton("rufin-preferences-system-time-symbolic", "Lyrics offset (ms)") { tools.sync(player) }
 }
 
@@ -207,7 +218,11 @@ internal fun LyricsSyncDock(player: PlayerConnection, tools: LyricsTools, needle
             }
             Row(verticalAlignment = Alignment.Bottom) {
                 Text(translate("Later"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(translate(if (tools.picked) "Set from the line you picked" else "Drag the ruler, or pick a line as it starts"),
+                Text(when {
+                    tools.stamping -> translate("Pick each line as it starts")
+                    tools.picked -> translate("Set from the line you picked")
+                    else -> translate("Drag the ruler, or pick a line as it starts")
+                },
                     Modifier.weight(1f).padding(horizontal = 8.dp), style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
                 Text(translate("Earlier"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -354,8 +369,10 @@ internal fun PictureLyricsLine(player: PlayerConnection, modifier: Modifier, sty
     val preferences = player.settings?.lyrics
     val karaoke = preferences?.karaokeMode == true
     val frame by rememberLyricsFrame(player, current?.snapshot, karaoke)
-    val index = frame?.activeLine ?: return
+    val index = frame?.sungLine ?: return
     val line = current?.document?.lines?.getOrNull(index.toInt()) ?: return
+    // A line without words, as the lyrics mark a pause, leaves the picture clear.
+    if (line.text.isBlank() && line.cueLines.all { it.text.isBlank() }) return
     // Words that are timed light up as they are sung: white, over the dimmer white of the words to come.
     val timed = karaoke && line.cueLines.any { it.cues.size > 1 }
     Column(modifier.background(Color.Black.copy(alpha = .6f), RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 4.dp),
@@ -365,6 +382,15 @@ internal fun PictureLyricsLine(player: PlayerConnection, modifier: Modifier, sty
                 color = Color.White.copy(alpha = .55f), style = style, fontSize = style.fontSize, textAlign = TextAlign.Center, maxLines = 2)
         } else line.text.trim().takeIf { it.isNotEmpty() }?.let {
             Text(it, color = Color.White, style = style, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+        // The line's romanization and translation sit under it, as in the lyrics.
+        val romanization = if (preferences?.showRomanization == true)
+            lineRomanization(line) ?: line.cueLines.mapNotNull { it.reading?.romanization?.takeIf(String::isNotBlank) }
+                .takeIf { it.isNotEmpty() }?.joinToString(" ")
+        else null
+        listOfNotNull(romanization, line.translation).forEach {
+            Text(it, color = Color.White.copy(alpha = .8f), style = style, fontSize = style.fontSize * .72f,
+                textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -538,7 +564,10 @@ private fun LyricsDocumentView(player: PlayerConnection, current: AndroidLyricsS
                 transformOrigin = placement.origin
             }.clip(RoundedCornerShape(14.dp)).background(pick).then(if (selection != null) Modifier.clickable {
                 onSelect(lyricsSelectionAfterTap(shareLines, selection, index))
-            }.padding(vertical = 6.dp) else if (line.startMillis == null) Modifier else Modifier.pointerInput(Unit) {
+            }.padding(vertical = 6.dp) else if (tools?.stamping == true) Modifier.clickable {
+                // While the lines are timed a tap says this line starts now.
+                player.stampLyricsLine(index)
+            } else if (line.startMillis == null) Modifier else Modifier.pointerInput(Unit) {
                 awaitEachGesture {
                     awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
                     pressedWord.startMillis = null
@@ -603,7 +632,7 @@ private fun cueRanges(line: AndroidLyricsCueLine): List<LyricsTextRange> = remem
 }
 
 @Composable
-private fun romanizationRanges(reading: AndroidJapaneseReading): List<LyricsTextRange> = remember(reading) {
+private fun romanizationRanges(reading: AndroidLyricsReading): List<LyricsTextRange> = remember(reading) {
     reading.romanizationSpans.mapIndexed { index, span -> LyricsTextRange(span.start.toInt(), span.end.toInt(), index) }
 }
 
@@ -674,7 +703,7 @@ private fun HighlightedLyricsText(text: String, ranges: List<LyricsTextRange>, p
 /** `onPress` takes the index of the cue a press lands on. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun LyricsText(text: String, reading: AndroidJapaneseReading?, preferences: UserPreferences?,
+private fun LyricsText(text: String, reading: AndroidLyricsReading?, preferences: UserPreferences?,
     family: FontFamily, size: Int, color: Color, active: Boolean, style: TextStyle, placement: LyricsPlacement,
     highlights: AndroidLyricsHighlight? = null, highlightColor: Color = color,
     ranges: List<LyricsTextRange> = emptyList(), maxLines: Int = Int.MAX_VALUE, onPress: ((Int) -> Unit)? = null,

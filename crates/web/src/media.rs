@@ -7,6 +7,10 @@ pub(super) fn routes() -> Router<ProductHandles> {
         .route("/api/lyrics/events", get(lyrics_events))
         .route("/api/lyrics/line-offset", get(lyrics_line_offset))
         .route("/api/lyrics/save", post(save_lyrics))
+        .route(
+            "/api/lyrics/stamp",
+            post(stamp_lyrics_line).delete(cancel_lyrics_stamps),
+        )
         .route("/api/artwork", get(artwork))
         .route("/api/queue/reorder", post(reorder))
         .route("/api/queue/next", post(play_next))
@@ -444,6 +448,40 @@ async fn lyrics_line_offset(
     ))
 }
 
+/// Times a line of the lyrics on show where playback is at `position_millis`: the line at
+/// `line`, or the next one when it is missing.
+async fn stamp_lyrics_line(
+    State(products): State<ProductHandles>,
+    request: Request<Body>,
+) -> Result<Response<Body>, Error> {
+    #[derive(Deserialize)]
+    struct Input {
+        line: Option<u32>,
+        position_millis: u64,
+    }
+    let input: Input = body(request).await?;
+    let media_id = match &*products.lyrics.current().borrow() {
+        CurrentLyrics::Ready { media_id, .. } => media_id.clone(),
+        CurrentLyrics::Loading { .. } | CurrentLyrics::Cleared => {
+            return Err(bad_request(localization::tr("No lyrics")));
+        }
+    };
+    products
+        .lyrics
+        .stamp_line(media_id, input.line, input.position_millis);
+    Ok(accepted())
+}
+
+/// Puts back the lyrics on show as they were before lines were timed.
+async fn cancel_lyrics_stamps(
+    State(products): State<ProductHandles>,
+) -> Result<Response<Body>, Error> {
+    if let Some(media_id) = products.lyrics.current().borrow().media_id() {
+        products.lyrics.cancel_stamps(media_id);
+    }
+    Ok(accepted())
+}
+
 /// Saves the lyrics on show with `offset_millis` applied: to the track's source where it takes
 /// them, else as the LRC text the browser saves as a file.
 async fn save_lyrics(
@@ -505,8 +543,18 @@ pub(super) fn lyrics_json(
         CurrentLyrics::Loading { .. } => json!({"state":"loading"}),
         CurrentLyrics::Ready { content, .. } => match content {
             Some(CurrentLyricsContent::Instrumental) => json!({"state":"instrumental"}),
-            Some(CurrentLyricsContent::Document { document, prepared }) => json!({
+            Some(CurrentLyricsContent::Document {
+                document,
+                prepared,
+                subtitles,
+                ..
+            }) => json!({
                 "state": "ready",
+                "subtitle": document.label,
+                "subtitles": subtitles
+                    .iter()
+                    .map(|subtitle| json!({"label": subtitle.label, "language": subtitle.language}))
+                    .collect::<Vec<_>>(),
                 "document": {
                     "role": document.role,
                     "offset_millis": document.offset_millis,
@@ -583,7 +631,7 @@ fn lyrics_line_json(
 
 fn reading_json(
     text: &str,
-    reading: &rufin_core::lyrics::JapaneseReading,
+    reading: &rufin_core::lyrics::LyricsReading,
     timed: Option<&rufin_core::lyrics::PreparedCueLine>,
 ) -> Value {
     let utf16 = |byte: usize| {

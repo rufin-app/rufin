@@ -7,6 +7,7 @@ pub(crate) mod documents;
 pub(crate) mod local;
 pub(crate) mod lofty;
 pub(crate) mod lyrics;
+mod matroska;
 pub(crate) mod media;
 pub(crate) mod metadata;
 pub(crate) mod playlist;

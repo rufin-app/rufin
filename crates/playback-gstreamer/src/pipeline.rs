@@ -275,8 +275,6 @@ impl PlayerPipeline {
             lock_recover(&self.played).picture = picture;
             let pipeline = &self.native()?.0;
             set_playbin_kinds(pipeline, picture, subtitle);
-            // The player takes a subtitle file for the stream it starts with alone.
-            pipeline.set_property("suburi", item.stream.subtitles.as_deref());
             self.set_stream(&item.stream)?;
             self.set_output_volume(volume, muted);
             // Installed before preroll so the first samples already follow the curve.
@@ -1767,17 +1765,34 @@ fn played_streams(
     let audio = (choice.audio.as_deref())
         .and_then(|id| of(gst::StreamType::AUDIO).find(|stream| named(stream, id)))
         .or_else(|| of(gst::StreamType::AUDIO).next());
+    let in_language = |stream: &gst::Stream, language: &str| {
+        (stream.tags())
+            .and_then(|tags| {
+                tags.get::<gst::tags::LanguageCode>()
+                    .map(|code| code.get().eq_ignore_ascii_case(language))
+            })
+            .unwrap_or(false)
+    };
+    // Pictures, and ASS, which may be typeset; other text shows as lyrics.
+    let drawn = |stream: &gst::Stream| {
+        (stream.caps()).is_some_and(|caps| {
+            caps.structure(0).is_some_and(|caps| {
+                let name = caps.name();
+                name.starts_with("subpicture/")
+                    || name == "application/x-ass"
+                    || name == "application/x-ssa"
+            })
+        })
+    };
     let subtitle = match &choice.subtitle {
         SubtitleChoice::Off => None,
         SubtitleChoice::Track(id) => of(gst::StreamType::TEXT).find(|stream| named(stream, id)),
-        SubtitleChoice::Language(language) => of(gst::StreamType::TEXT).find(|stream| {
-            (stream.tags())
-                .and_then(|tags| {
-                    tags.get::<gst::tags::LanguageCode>()
-                        .map(|code| code.get().eq_ignore_ascii_case(language))
-                })
-                .unwrap_or(false)
-        }),
+        SubtitleChoice::Language(language) => {
+            of(gst::StreamType::TEXT).find(|stream| in_language(stream, language))
+        }
+        SubtitleChoice::DrawnLanguage(language) => {
+            of(gst::StreamType::TEXT).find(|stream| drawn(stream) && in_language(stream, language))
+        }
     };
     audio
         .into_iter()
@@ -1816,7 +1831,7 @@ struct Played {
 /// none does: its picture, and a subtitle track on it.
 fn stream_kinds(picture: bool, stream: &PreparedStream) -> (bool, bool) {
     let picture = picture && stream.video;
-    let subtitle = stream.subtitles.is_some() || stream.tracks.subtitle != SubtitleChoice::Off;
+    let subtitle = stream.tracks.subtitle != SubtitleChoice::Off;
     (picture, picture && subtitle)
 }
 

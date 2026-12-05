@@ -16,15 +16,15 @@ use tracing::{debug, warn};
 use crate::settings::{SettingsFile, StoredSettings};
 
 pub use ::lyrics::{
-    DEFAULT_LYRICS_FONT_SIZE, INACTIVE_LYRICS_SCALES, JapaneseDictionaryStatus, JapaneseReading,
+    DEFAULT_LYRICS_FONT_SIZE, INACTIVE_LYRICS_SCALES, JapaneseDictionaryStatus,
     JapaneseReadingSegment, KaraokeTiming, LYRICS_FONT_SIZES, LYRICS_LINE_SPACINGS,
     LYRICS_USER_SCROLL_PAUSE_MS, LyricsAgent, LyricsAgentRole, LyricsAlignment, LyricsCueLine,
-    LyricsDocument, LyricsLine, LyricsQuery, LyricsRole, LyricsSearchContent, LyricsSearchResult,
-    LyricsTranslations, PreparedCueLine, PreparedLyrics, PreparedLyricsLine, Settings,
-    UserPreferences, active_lyrics_line_index, companion_lines, intro_lyrics_line_index,
+    LyricsDocument, LyricsLine, LyricsQuery, LyricsReading, LyricsRole, LyricsSearchContent,
+    LyricsSearchResult, LyricsTranslations, PreparedCueLine, PreparedLyrics, PreparedLyricsLine,
+    Settings, UserPreferences, active_lyrics_line_index, companion_lines, intro_lyrics_line_index,
     lyric_line_has_text, lyrics_offset_for_line_at, lyrics_to_lrc_text,
     playback_position_for_lyrics_position, shift_lrc_text_timestamps,
-    should_highlight_all_lyrics_lines,
+    should_highlight_all_lyrics_lines, sung_lyrics_line_index,
 };
 use ::lyrics::{
     LyricsBundle, LyricsOrigin, lyrics_from_search_result, save_current_lyrics, search_lyrics,
@@ -35,7 +35,10 @@ use ::lyrics::{
 };
 
 mod events;
-pub use events::{CurrentLyrics, CurrentLyricsContent, LyricsEvent};
+pub use events::{
+    CurrentLyrics, CurrentLyricsContent, LyricsEvent, LyricsSubtitle, VideoSubtitle,
+    VideoSubtitleChoice,
+};
 
 #[derive(Clone)]
 pub struct LyricsContext {
@@ -98,6 +101,11 @@ struct CurrentDocument {
     loading: bool,
     automatic_attempted: bool,
     writable: bool,
+    /// The label of the video's subtitles a person picked; none shows those in the preferred
+    /// language.
+    subtitle: Option<String>,
+    /// The lyrics as they were before lines were timed in them, which cancelling puts back.
+    unstamped: Option<Arc<LyricsBundle>>,
 }
 
 impl CurrentDocument {
@@ -291,6 +299,8 @@ impl LyricsService {
                         loading: false,
                         automatic_attempted: false,
                         writable: false,
+                        subtitle: None,
+                        unstamped: None,
                     };
                     let event = Some(current_lyrics(&current));
                     state.current = Some(current);
@@ -546,6 +556,7 @@ impl LyricsService {
             .as_mut()
             .expect("the checked current lyrics document is present");
         current.automatic_attempted = true;
+        current.unstamped = None;
         current.request = self.next_request.fetch_add(1, Ordering::AcqRel);
         current.loading = true;
         if !keep_visible {
@@ -1019,7 +1030,7 @@ impl LyricsService {
                             .is_some_and(|current| Arc::ptr_eq(current, &bundle)))
             };
             loop {
-                let (preferences, previous) = {
+                let (preferences, previous, duration_millis, subtitle, subtitle_language) = {
                     let settings = service.settings();
                     let state = service.state.lock().unwrap_or_else(|p| p.into_inner());
                     let Some(current) = state.current.as_ref().filter(|current| matches(current))
@@ -1036,9 +1047,29 @@ impl LyricsService {
                     (
                         settings.ui.lyrics.preferences.clone(),
                         current.document().cloned(),
+                        u64::try_from(current.context.media.row.track.metadata.duration_millis)
+                            .unwrap_or_default(),
+                        current.subtitle.clone(),
+                        settings.ui.playback.subtitle_language.clone(),
                     )
                 };
-                let document = bundle.selected_document(&preferences).map(|document| {
+                // Lyrics timed to another speed of the song stretch onto this recording, and
+                // a video shows the subtitles picked or else those in the preferred language.
+                let fitted = bundle.fitted_to(duration_millis);
+                let fitted = fitted.as_ref().unwrap_or(&bundle);
+                let chosen = fitted.with_subtitle(subtitle.as_deref(), &subtitle_language);
+                let shown = chosen.as_ref().unwrap_or(fitted);
+                let subtitles = shown
+                    .subtitles()
+                    .map(|document| LyricsSubtitle {
+                        label: document.label.clone().unwrap_or_default(),
+                        language: document.language.clone(),
+                    })
+                    .collect::<Vec<_>>();
+                let own_lines = shown.documents().iter().any(|document| {
+                    document.label.is_none() && document.role == ::lyrics::LyricsRole::Original
+                });
+                let document = shown.selected_document(&preferences).map(|document| {
                     previous
                         .filter(|previous| previous.as_ref() == document)
                         .unwrap_or_else(|| Arc::new(document.clone()))
@@ -1057,8 +1088,8 @@ impl LyricsService {
                 } else if let Some(document) = document {
                     let Some(prepared) = ::lyrics::PreparedLyrics::prepare(
                         &document,
-                        bundle.pronunciation_for(&document),
-                        bundle.translation_for(&document, &preferences),
+                        shown.pronunciation_for(&document),
+                        shown.translation_for(&document, &preferences),
                         &preferences,
                         match &dictionary {
                             ::lyrics::JapaneseDictionaryStatus::Ready(path) => Some(path.as_path()),
@@ -1076,6 +1107,8 @@ impl LyricsService {
                     Some(CurrentLyricsContent::Document {
                         document,
                         prepared: Arc::new(prepared),
+                        subtitles,
+                        own_lines,
                     })
                 } else {
                     None
@@ -1431,6 +1464,8 @@ impl LyricsService {
         let current = state.current.as_mut()?;
         current.request = self.next_request.fetch_add(1, Ordering::AcqRel);
         current.loading = false;
+        // Saved lyrics keep the lines timed in them.
+        current.unstamped = None;
         Some(LyricsRequest::new(current.request, context, plan))
     }
 
@@ -1517,20 +1552,63 @@ impl LyricsService {
         });
     }
 
+    fn stamp_line(self: &Arc<Self>, media_id: &CurrentMediaId, line: Option<usize>, millis: u64) {
+        let stamped = {
+            let mut state = self.state.lock().unwrap_or_else(|p| p.into_inner());
+            state
+                .current
+                .as_mut()
+                .filter(|current| &current.context.media.id == media_id)
+                .and_then(|current| {
+                    let bundle = current.bundle.clone()?;
+                    let stamped = bundle.stamped(current.document()?, line, millis)?;
+                    current.unstamped.get_or_insert(bundle);
+                    Some((current.request, stamped))
+                })
+        };
+        if let Some((request, stamped)) = stamped {
+            self.accept_bundle(request, Arc::new(stamped), false, false);
+        }
+    }
+
+    fn cancel_stamps(self: &Arc<Self>, media_id: &CurrentMediaId) {
+        let unstamped = {
+            let mut state = self.state.lock().unwrap_or_else(|p| p.into_inner());
+            state
+                .current
+                .as_mut()
+                .filter(|current| &current.context.media.id == media_id)
+                .and_then(|current| Some((current.request, current.unstamped.take()?)))
+        };
+        if let Some((request, bundle)) = unstamped {
+            self.accept_bundle(request, bundle, false, false);
+        }
+    }
+
+    fn choose_subtitle(self: &Arc<Self>, media_id: &CurrentMediaId, label: Option<String>) {
+        let current = {
+            let mut state = self.state.lock().unwrap_or_else(|p| p.into_inner());
+            state
+                .current
+                .as_mut()
+                .filter(|current| &current.context.media.id == media_id)
+                .and_then(|current| {
+                    current.subtitle = label;
+                    Some((current.request, current.bundle.clone()?))
+                })
+        };
+        if let Some((request, bundle)) = current {
+            self.accept_bundle(request, bundle, false, true);
+        }
+    }
+
     fn refresh_current(self: &Arc<Self>) {
         let current = {
-            let settings = self.settings();
             let state = self.state.lock().unwrap_or_else(|p| p.into_inner());
             state
                 .current
                 .as_ref()
-                .filter(|current| {
-                    (settings.ui.lyrics.preferences.show_furigana
-                        || settings.ui.lyrics.preferences.show_romanization)
-                        && current
-                            .document()
-                            .is_some_and(|document| document.is_japanese_for_readings())
-                })
+                .filter(|current| current.document().is_some())
                 .and_then(|current| {
                     current
                         .bundle
@@ -1758,6 +1836,25 @@ impl LyricsHandle {
         saves
     }
 
+    /// Times a line of the shown lyrics at `position_millis` of playback: the line at `line`,
+    /// or the next one after the last timed line. The stamps show until they are cancelled or
+    /// other lyrics show; Save Lyrics keeps them.
+    pub fn stamp_line(&self, media_id: CurrentMediaId, line: Option<u32>, position_millis: u64) {
+        self.service
+            .stamp_line(&media_id, line.map(|line| line as usize), position_millis);
+    }
+
+    /// Shows the lyrics as they were before lines were timed in them.
+    pub fn cancel_stamps(&self, media_id: CurrentMediaId) {
+        self.service.cancel_stamps(&media_id);
+    }
+
+    /// Shows the video's subtitles labelled `label`; none shows those in the preferred
+    /// language.
+    pub fn choose_subtitle(&self, media_id: CurrentMediaId, label: Option<String>) {
+        self.service.choose_subtitle(&media_id, label);
+    }
+
     pub fn update_lyrics_text(&self, media_id: CurrentMediaId, text: String) {
         self.service.update_lyrics_text(media_id, text);
     }
@@ -1779,6 +1876,84 @@ impl LyricsHandle {
     pub fn clear_fetched(&self, media_id: CurrentMediaId) {
         self.service.clear_fetched(media_id);
     }
+}
+
+/// The choices of a video's Subtitles menu: off, the lyrics' own lines, each of the video's
+/// subtitles, and the file's subtitle tracks but those already shown as its subtitles.
+#[cfg_attr(feature = "bindings", uniffi::export)]
+pub fn video_subtitle_choices(
+    lyrics: &CurrentLyrics,
+    tracks: playback::MediaTracks,
+    lyrics_on_video: bool,
+) -> Vec<VideoSubtitleChoice> {
+    let (shown, subtitles, own_lines) = match lyrics {
+        CurrentLyrics::Ready {
+            content:
+                Some(CurrentLyricsContent::Document {
+                    document,
+                    subtitles,
+                    own_lines,
+                    ..
+                }),
+            ..
+        } => (document.label.as_deref(), subtitles.as_slice(), *own_lines),
+        _ => (None, [].as_slice(), true),
+    };
+    let lines = tracks.subtitle_playing.is_none() && lyrics_on_video;
+    let mut choices = vec![VideoSubtitleChoice {
+        subtitle: VideoSubtitle::Off,
+        title: localization::tr("Off"),
+        active: tracks.subtitle_playing.is_none() && !lyrics_on_video,
+    }];
+    if own_lines || subtitles.is_empty() {
+        choices.push(VideoSubtitleChoice {
+            subtitle: VideoSubtitle::Lyrics,
+            title: localization::tr("Lyrics"),
+            active: lines && shown.is_none(),
+        });
+    }
+    choices.extend(subtitles.iter().map(|subtitle| {
+        VideoSubtitleChoice {
+            subtitle: VideoSubtitle::Subtitles {
+                label: subtitle.label.clone(),
+            },
+            title: Some(subtitle.label.clone())
+                .filter(|label| !label.is_empty())
+                .or_else(|| subtitle.language.clone())
+                .unwrap_or_else(|| localization::tr("Lyrics")),
+            active: lines && shown == Some(subtitle.label.as_str()),
+        }
+    }));
+    let read = |track: &playback::MediaTrack| {
+        subtitles.iter().any(|subtitle| {
+            subtitle.label == track.title.clone().unwrap_or_default()
+                && subtitle.language
+                    == track
+                        .language
+                        .as_deref()
+                        .and_then(::lyrics::normalize_language_tag)
+        })
+    };
+    choices.extend(
+        tracks
+            .subtitles
+            .iter()
+            .enumerate()
+            .filter(|(_, track)| !read(track))
+            .map(|(index, track)| VideoSubtitleChoice {
+                subtitle: VideoSubtitle::Track {
+                    id: track.id.clone(),
+                },
+                title: (track.title.clone())
+                    .or_else(|| track.language.clone())
+                    .unwrap_or_else(|| {
+                        localization::tr("Track {number}")
+                            .replace("{number}", &(index + 1).to_string())
+                    }),
+                active: tracks.subtitle_playing.as_ref() == Some(&track.id),
+            }),
+    );
+    choices
 }
 
 fn current_lyrics(current: &CurrentDocument) -> CurrentLyrics {
@@ -2296,6 +2471,8 @@ mod tests {
                 role: LyricsRole::Original,
                 language: None,
                 offset_millis: 0,
+                length_millis: None,
+                label: None,
                 lines: vec![LyricsLine {
                     text,
                     start_millis: Some(1_000),

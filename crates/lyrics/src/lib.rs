@@ -17,17 +17,25 @@ pub use timing::{
     KaraokeTiming, LYRICS_USER_SCROLL_PAUSE_MS, LyricsTiming, active_lyrics_line_index,
     effective_cue_end, intro_lyrics_line_index, lyric_line_has_text, lyrics_offset_for_line_at,
     playback_position_for_lyrics_position, should_highlight_all_lyrics_lines,
+    sung_lyrics_line_index,
 };
 
 mod dictionary;
 mod lyrics;
+mod romanization;
+mod subtitles;
+mod ttml;
+pub use subtitles::{
+    SUBTITLE_SIDECAR_EXTENSIONS, SubtitleFormat, Subtitles, is_subtitle_sidecar, parse_subtitles,
+    subtitle_sidecar, subtitle_sidecar_language,
+};
 
 pub use dictionary::{JapaneseDictionaryStatus, japanese_dictionary_path, prepare_dictionary};
 pub use lyrics::{
-    LocalLyricsInput, LyricsLookup, LyricsPlan, cached_lyrics_allowed, external_best_lyrics,
-    local_file_lyrics, local_sidecar_candidates, lyrics_from_edited_text,
-    lyrics_from_search_result, lyrics_to_lrc_text, lyrics_with_displayable_content,
-    save_current_lyrics, search_lyrics, shift_lrc_text_timestamps,
+    LYRICS_SIDECAR_EXTENSIONS, LocalLyricsInput, LyricsLookup, LyricsPlan, cached_lyrics_allowed,
+    external_best_lyrics, is_lyrics_sidecar, local_file_lyrics, local_sidecar_candidates,
+    lyrics_from_edited_text, lyrics_from_search_result, lyrics_sidecar_names, lyrics_to_lrc_text,
+    lyrics_with_displayable_content, save_current_lyrics, search_lyrics, shift_lrc_text_timestamps,
 };
 
 pub const LYRICS_PROVIDER_SETTINGS_VERSION: u8 = 1;
@@ -414,6 +422,15 @@ pub struct LyricsDocument {
     pub language: Option<String>,
     #[serde(default)]
     pub offset_millis: i64,
+    /// The length of the song the lines were timed to (`[length:]`): a recording of another
+    /// length is a sped-up or slowed version, which the lines stretch onto.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub length_millis: Option<u64>,
+    /// What a person knows these lines by among a video's subtitles: the file they came
+    /// from, or the name of the track in it, empty for a track without one. Only a video's
+    /// subtitles have it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub label: Option<String>,
     pub lines: Vec<LyricsLine>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub agents: Vec<LyricsAgent>,
@@ -524,16 +541,66 @@ impl LyricsBundle {
             .or_else(|| documents.first())
     }
 
-    /// The translation each shown line has under it.
+    /// The translation each shown line has under it: a video's subtitles in the preferred
+    /// language are one for the subtitles in another.
     pub fn translation_for(
         &self,
         document: &LyricsDocument,
         settings: &UserPreferences,
     ) -> Option<&LyricsDocument> {
-        (settings.translations == LyricsTranslations::Below
-            && document.role != LyricsRole::Translation)
-            .then(|| self.preferred_translation(settings))
-            .flatten()
+        if settings.translations != LyricsTranslations::Below
+            || document.role == LyricsRole::Translation
+        {
+            return None;
+        }
+        self.preferred_translation(settings).or_else(|| {
+            let target = normalize_language_tag(&settings.preferred_translation_language);
+            document.label.as_ref()?;
+            self.subtitles().find(|candidate| {
+                candidate.label != document.label
+                    && candidate.language.is_some()
+                    && candidate.language != document.language
+                    && language_matches(candidate.language.as_deref(), target.as_deref())
+            })
+        })
+    }
+
+    /// A video's subtitles, each a document.
+    pub fn subtitles(&self) -> impl Iterator<Item = &LyricsDocument> {
+        self.documents()
+            .iter()
+            .filter(|document| document.label.is_some())
+    }
+
+    /// The lyrics with the subtitles that show first: those labelled `label`, else those in
+    /// `language`, the one a person prefers. Lyrics of their own keep their place before
+    /// subtitles that no one picked.
+    pub fn with_subtitle(&self, label: Option<&str>, language: &str) -> Option<Self> {
+        let language = normalize_language_tag(language);
+        let chosen = match label {
+            Some(label) => self
+                .subtitles()
+                .position(|document| document.label.as_deref() == Some(label)),
+            None if self.documents().iter().any(|document| {
+                document.label.is_none() && document.role == LyricsRole::Original
+            }) =>
+            {
+                None
+            }
+            None => language.as_ref().and_then(|language| {
+                self.subtitles()
+                    .position(|document| document.language.as_ref() == Some(language))
+            }),
+        }?;
+        let chosen = self.subtitles().nth(chosen)?.clone();
+        let mut documents = vec![chosen.clone()];
+        documents.extend(
+            self.documents()
+                .iter()
+                .filter(|document| **document != chosen)
+                .cloned(),
+        );
+        Some(Self::from_documents(self.origin, documents))
     }
 
     /// The pronunciation of `document`'s own lines. One without a language is the lyrics'
@@ -659,8 +726,9 @@ pub struct JapaneseReadingSegment {
     pub furigana: Option<String>,
 }
 
+/// How a line reads: the furigana over its Japanese words, and its romanization.
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub struct JapaneseReading {
+pub struct LyricsReading {
     pub segments: Vec<JapaneseReadingSegment>,
     pub romanization: String,
     /// The words of `romanization`, in order, each with the bytes of the line it reads.
@@ -700,12 +768,12 @@ fn japanese_reading(
     show_romanization: bool,
     supplied: Option<&str>,
     tokenizer: Option<&Segmenter>,
-) -> Option<JapaneseReading> {
+) -> Option<LyricsReading> {
     if !japanese_reader_needed(text, language, show_furigana, show_romanization) {
         return None;
     }
     let Some(tokenizer) = tokenizer else {
-        return supplied.map(|supplied| JapaneseReading {
+        return supplied.map(|supplied| LyricsReading {
             segments: show_furigana
                 .then(|| {
                     let segments =
@@ -822,7 +890,7 @@ fn japanese_reading(
                 .collect()
         })
         .unwrap_or_default();
-    Some(JapaneseReading {
+    Some(LyricsReading {
         segments,
         romanization,
         romanization_spans,
@@ -1450,6 +1518,8 @@ mod tests {
             role: LyricsRole::Original,
             language: None,
             offset_millis: 0,
+            length_millis: None,
+            label: None,
             lines: lines
                 .iter()
                 .map(|(text, start)| LyricsLine {
@@ -1673,6 +1743,8 @@ mod tests {
             role,
             language: language.map(str::to_string),
             offset_millis: 0,
+            length_millis: None,
+            label: None,
             lines: vec![LyricsLine {
                 text: text.to_string(),
                 start_millis: None,

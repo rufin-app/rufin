@@ -34,6 +34,12 @@ internal object NativeHost {
             val cache = File(context.cacheDir, "gstreamer/$process")
             check(files.mkdirs() || files.isDirectory) { "Could not create GStreamer files directory" }
             check(cache.mkdirs() || cache.isDirectory) { "Could not create GStreamer cache directory" }
+            // GStreamer looks for fonts where its files are: typeset subtitles are drawn in the device's own.
+            File(files, "fontconfig").apply { mkdirs() }.resolve("fonts.conf").writeText("""
+                <?xml version="1.0"?>
+                <!DOCTYPE fontconfig SYSTEM "fonts.dtd">
+                <fontconfig><dir>/system/fonts</dir><dir>/product/fonts</dir><cachedir>${File(cache, "fontconfig").absolutePath}</cachedir></fontconfig>
+            """.trimIndent())
             GStreamer.init(object : ContextWrapper(context.applicationContext) {
                 override fun getFilesDir(): File = files
                 override fun getCacheDir(): File = cache

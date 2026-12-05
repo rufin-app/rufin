@@ -126,6 +126,10 @@ impl JellyfinEmbySource {
             Err(SourceError::NotFound) => return Ok(None),
             Err(error) => return Err(error),
         };
+        // A video's subtitle streams are subtitles, one document each, not a track's lyrics.
+        if item["MediaType"].as_str() == Some("Video") {
+            return Ok(self.subtitle_lyrics(&item).await);
+        }
         let selected = items(&item["MediaSources"]).iter().find_map(|source| {
             let source_id = id(&source["Id"])?;
             let subtitles = || {
@@ -181,6 +185,8 @@ impl JellyfinEmbySource {
                 role: LyricsRole::Original,
                 language: field(subtitle, "Language"),
                 offset_millis: 0,
+                length_millis: None,
+                label: None,
                 lines,
                 agents: Vec::new(),
             }],

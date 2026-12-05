@@ -7,7 +7,7 @@ use std::sync::Arc;
 use gtk::glib;
 use gtk::prelude::*;
 use rufin_core::lyrics::{
-    CurrentLyrics, CurrentLyricsContent, LyricsAlignment, PreparedLyrics, active_lyrics_line_index,
+    CurrentLyrics, CurrentLyricsContent, LyricsAlignment, PreparedLyrics, sung_lyrics_line_index,
 };
 
 use super::view::{KaraokeText, LyricsCueHighlight};
@@ -23,6 +23,8 @@ impl crate::player::PlayerUi {
         root.set_valign(gtk::Align::End);
         root.set_can_target(false);
         root.add_css_class("video-line");
+        // Empty, its box stays away until a line shows.
+        root.set_opacity(0.0);
         let player = Rc::downgrade(self);
         // The lyrics, the line and whether its words light, of what the subtitle shows.
         let shown = RefCell::new(None::<(Arc<PreparedLyrics>, usize, bool)>);
@@ -63,6 +65,37 @@ impl crate::player::PlayerUi {
                     } else if !line.text.trim().is_empty() {
                         root.append(&KaraokeText::new(line.text.trim(), LyricsAlignment::Center));
                     }
+                    // The line's romanization and translation sit under it, as in the lyrics.
+                    if root.first_child().is_some() {
+                        let shown = &prepared.lines[*index];
+                        let romanization = player
+                            .lyrics_romanization_shown()
+                            .then(|| {
+                                (shown.reading.as_deref())
+                                    .map(|reading| reading.romanization.clone())
+                                    .filter(|romanization| !romanization.is_empty())
+                                    .or_else(|| {
+                                        let words = (shown.cue_lines.iter())
+                                            .filter_map(|cue| cue.reading.as_deref())
+                                            .map(|reading| reading.romanization.as_str())
+                                            .filter(|romanization| !romanization.is_empty())
+                                            .collect::<Vec<_>>();
+                                        (!words.is_empty()).then(|| words.join(" "))
+                                    })
+                                    .or_else(|| shown.pronunciation.clone())
+                            })
+                            .flatten();
+                        for companion in [romanization, shown.translation.clone()]
+                            .into_iter()
+                            .flatten()
+                        {
+                            let label = gtk::Label::new(Some(&companion));
+                            label.set_wrap(true);
+                            label.set_justify(gtk::Justification::Center);
+                            label.add_css_class("video-line-companion");
+                            root.append(&label);
+                        }
+                    }
                 }
                 root.set_opacity(if root.first_child().is_some() {
                     1.0
@@ -81,6 +114,19 @@ impl crate::player::PlayerUi {
             glib::ControlFlow::Continue
         });
         root
+    }
+
+    /// Whether the lyrics show their romanization.
+    fn lyrics_romanization_shown(&self) -> bool {
+        self.shell().is_some_and(|shell| {
+            shell
+                .settings
+                .current
+                .borrow()
+                .lyrics
+                .preferences
+                .show_romanization
+        })
     }
 
     /// The playing track's lyrics with the line sung at `position` and whether its words
@@ -115,7 +161,10 @@ impl crate::player::PlayerUi {
         let lyrics = self.selected_lyrics()?;
         let CurrentLyrics::Ready {
             media_id,
-            content: Some(CurrentLyricsContent::Document { document, prepared }),
+            content:
+                Some(CurrentLyricsContent::Document {
+                    document, prepared, ..
+                }),
             ..
         } = &*lyrics.projection.borrow()
         else {
@@ -124,7 +173,7 @@ impl crate::player::PlayerUi {
         if playing.as_ref() != Some(media_id) {
             return None;
         }
-        let line = active_lyrics_line_index(&document.lines, position)?;
+        let line = sung_lyrics_line_index(&document.lines, position)?;
         Some((Arc::clone(document), Arc::clone(prepared), line, lit))
     }
 }

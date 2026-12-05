@@ -133,6 +133,90 @@ impl LyricsDocument {
     }
 }
 
+impl LyricsDocument {
+    /// The lines stretched onto a recording `duration_millis` long, when they were timed to a
+    /// song of another length: a sped-up or slowed version of it. Lengths within 3% are the
+    /// same recording.
+    pub fn fitted_to(&self, duration_millis: u64) -> Option<Self> {
+        let length = self.length_millis?;
+        if duration_millis == 0 || duration_millis.abs_diff(length) * 100 <= length * 3 {
+            return None;
+        }
+        let scale = |time: u64| {
+            u64::try_from(u128::from(time) * u128::from(duration_millis) / u128::from(length))
+                .unwrap_or(u64::MAX)
+        };
+        let mut fitted = self.clone();
+        fitted.length_millis = None;
+        for line in &mut fitted.lines {
+            line.start_millis = line.start_millis.map(scale);
+            line.end_millis = line.end_millis.map(scale);
+            for cue_line in &mut line.cue_lines {
+                cue_line.start_millis = cue_line.start_millis.map(scale);
+                cue_line.end_millis = cue_line.end_millis.map(scale);
+                for cue in &mut cue_line.cues {
+                    cue.start_millis = scale(cue.start_millis);
+                    cue.end_millis = cue.end_millis.map(scale);
+                }
+            }
+        }
+        Some(fitted)
+    }
+}
+
+impl Lyrics {
+    /// The lyrics with a line of the document like `shown` starting at `millis`: the line at
+    /// `line`, or else the next line with text after the last one that has a time.
+    pub fn stamped(
+        &self,
+        shown: &LyricsDocument,
+        line: Option<usize>,
+        millis: u64,
+    ) -> Option<Self> {
+        let mut stamped = self.clone();
+        let document = stamped
+            .documents_mut()
+            .iter_mut()
+            .find(|document| document.role == shown.role && document.language == shown.language)?;
+        let index = line.or_else(|| {
+            let after = document
+                .lines
+                .iter()
+                .rposition(|line| line.start_millis.is_some())
+                .map_or(0, |index| index + 1);
+            (document.lines.iter().skip(after))
+                .position(crate::lyric_line_has_text)
+                .map(|index| index + after)
+        })?;
+        document.lines.get_mut(index)?.start_millis = Some(millis);
+        // A stamp is a time on this recording, which no length stretches.
+        document.length_millis = None;
+        Some(stamped)
+    }
+
+    /// The lyrics stretched onto a recording `duration_millis` long, when any of their
+    /// documents was timed to a song of another length.
+    pub fn fitted_to(&self, duration_millis: u64) -> Option<Self> {
+        let crate::LyricsContent::Documents(documents) = &self.content else {
+            return None;
+        };
+        let fitted = documents
+            .iter()
+            .map(|document| document.fitted_to(duration_millis))
+            .collect::<Vec<_>>();
+        fitted.iter().any(Option::is_some).then(|| Self {
+            origin: self.origin,
+            content: crate::LyricsContent::Documents(
+                fitted
+                    .into_iter()
+                    .zip(documents)
+                    .map(|(fitted, document)| fitted.unwrap_or_else(|| document.clone()))
+                    .collect(),
+            ),
+        })
+    }
+}
+
 fn shifted_lyrics_time(time: Option<u64>, offset_millis: i64) -> Option<u64> {
     time.map(|time| {
         if offset_millis >= 0 {
@@ -159,22 +243,41 @@ fn lyrics_from_text_content(origin: LyricsOrigin, content: &str) -> Lyrics {
     if content_marks_instrumental(content, provider) {
         return Lyrics::instrumental(origin);
     }
-    Lyrics::from_documents(
-        origin,
-        vec![LyricsDocument {
-            role: LyricsRole::Original,
-            language: None,
-            offset_millis: 0,
-            lines: content
-                .lines()
-                .filter_map(lyric_line_from_text)
-                .filter(|line| {
-                    provider.is_none_or(|provider| provider_line_has_content(provider, line))
-                })
-                .collect(),
-            agents: Vec::new(),
-        }],
-    )
+    let mut offset_millis = 0;
+    let mut length_millis = None;
+    let mut lines = Vec::new();
+    for line in content.lines() {
+        let line = line.trim().trim_start_matches('\u{feff}');
+        if let Some(value) = lrc_tag_value(line, "offset") {
+            offset_millis = value.trim_start_matches('+').parse().unwrap_or_default();
+        } else if let Some(value) = lrc_tag_value(line, "length") {
+            length_millis = parse_lrc_time(value).filter(|length| *length > 0);
+        } else {
+            lines.extend(lyric_lines_from_text(line).into_iter().filter(|line| {
+                provider.is_none_or(|provider| provider_line_has_content(provider, line))
+            }));
+        }
+    }
+    sort_timed_lines(&mut lines);
+    let mut document = LyricsDocument {
+        role: LyricsRole::Original,
+        language: None,
+        offset_millis,
+        length_millis,
+        label: None,
+        lines,
+        agents: Vec::new(),
+    };
+    document.normalize_timing_and_language();
+    Lyrics::from_documents(origin, vec![document])
+}
+
+/// Puts lines that each have a time in the order they are sung: a line sung more than once
+/// is written once with each of its times.
+fn sort_timed_lines(lines: &mut [LyricLine]) {
+    if lines.iter().all(|line| line.start_millis.is_some()) {
+        lines.sort_by_key(|line| line.start_millis);
+    }
 }
 
 pub fn lyrics_with_displayable_content(mut lyrics: Lyrics) -> Option<Lyrics> {
@@ -206,19 +309,17 @@ fn content_marks_instrumental(content: &str, provider: Option<ExternalLyricsProv
         let trimmed = line.trim().trim_start_matches('\u{feff}');
         lrc_tag_value(trimmed, "au").is_some_and(|value| value.eq_ignore_ascii_case("instrumental"))
             || provider == Some(ExternalLyricsProvider::Netease)
-                && lyric_line_from_text(trimmed)
-                    .is_some_and(|line| line.text.trim() == NETEASE_INSTRUMENTAL_TEXT)
+                && lyric_lines_from_text(trimmed)
+                    .iter()
+                    .any(|line| line.text.trim() == NETEASE_INSTRUMENTAL_TEXT)
     });
     has_marker
-        && !content
-            .lines()
-            .filter_map(lyric_line_from_text)
-            .any(|line| {
-                provider.map_or_else(
-                    || !line.text.trim().is_empty(),
-                    |provider| provider_line_has_content(provider, &line),
-                )
-            })
+        && !content.lines().flat_map(lyric_lines_from_text).any(|line| {
+            provider.map_or_else(
+                || !line.text.trim().is_empty(),
+                |provider| provider_line_has_content(provider, &line),
+            )
+        })
 }
 
 fn lrc_tag_value<'a>(line: &'a str, tag: &str) -> Option<&'a str> {
@@ -275,29 +376,41 @@ fn provider_line_has_content(provider: ExternalLyricsProvider, line: &LyricLine)
         })
 }
 
-fn lyric_line_from_text(line: &str) -> Option<LyricLine> {
+/// A text line's lyric lines: one for each time it starts with, or one without a time.
+fn lyric_lines_from_text(line: &str) -> Vec<LyricLine> {
     let trimmed = line.trim();
     if trimmed.is_empty() {
-        return None;
+        return Vec::new();
     }
-    if let Some((start_millis, text)) = parse_lrc_timestamp(trimmed) {
-        let (text, cue_lines) = parse_inline_cues(text, start_millis);
-        return Some(LyricLine {
-            text,
-            start_millis: Some(start_millis),
+    let mut starts = Vec::new();
+    let mut text = trimmed;
+    while let Some((start_millis, rest)) = parse_lrc_timestamp(text) {
+        starts.push(start_millis);
+        text = rest;
+    }
+    if starts.is_empty() {
+        if trimmed.starts_with('[') && trimmed.contains(']') {
+            return Vec::new();
+        }
+        return vec![LyricLine {
+            text: trimmed.to_string(),
+            start_millis: None,
             end_millis: None,
-            cue_lines,
-        });
+            cue_lines: Vec::new(),
+        }];
     }
-    if trimmed.starts_with('[') && trimmed.contains(']') {
-        return None;
-    }
-    Some(LyricLine {
-        text: trimmed.to_string(),
-        start_millis: None,
-        end_millis: None,
-        cue_lines: Vec::new(),
-    })
+    starts
+        .into_iter()
+        .map(|start_millis| {
+            let (text, cue_lines) = parse_inline_cues(text, start_millis);
+            LyricLine {
+                text,
+                start_millis: Some(start_millis),
+                end_millis: None,
+                cue_lines,
+            }
+        })
+        .collect()
 }
 
 fn parse_lrc_timestamp(line: &str) -> Option<(u64, &str)> {
@@ -979,6 +1092,16 @@ async fn netease_fetch_lyrics_bundle(id: &str) -> Result<Option<Lyrics>, String>
         netease_fetch_lyrics_response(id).await?,
     ))
 }
+fn netease_lrc_lines(content: &str) -> Vec<LyricLine> {
+    let mut lines = content
+        .lines()
+        .flat_map(lyric_lines_from_text)
+        .filter(|line| provider_line_has_content(ExternalLyricsProvider::Netease, line))
+        .collect::<Vec<_>>();
+    sort_timed_lines(&mut lines);
+    lines
+}
+
 fn lyrics_from_netease_response(response: Value) -> Option<Lyrics> {
     if response["lrc"]["lyric"].as_str().is_some_and(|content| {
         content_marks_instrumental(content, Some(ExternalLyricsProvider::Netease))
@@ -1005,19 +1128,15 @@ fn lyrics_from_netease_response(response: Value) -> Option<Lyrics> {
     let lrc = response["lrc"]["lyric"].as_str();
     let original_lines = yrc_lines.or_else(|| {
         lrc.filter(|lyrics| !lyrics.trim().is_empty())
-            .map(|content| {
-                content
-                    .lines()
-                    .filter_map(lyric_line_from_text)
-                    .filter(|line| provider_line_has_content(ExternalLyricsProvider::Netease, line))
-                    .collect::<Vec<_>>()
-            })
+            .map(netease_lrc_lines)
     });
     if let Some(lines) = original_lines.filter(|lines| !lines.is_empty()) {
         documents.push(LyricsDocument {
             role: LyricsRole::Original,
             language: None,
             offset_millis: 0,
+            length_millis: None,
+            label: None,
             lines,
             agents: Vec::new(),
         });
@@ -1030,11 +1149,9 @@ fn lyrics_from_netease_response(response: Value) -> Option<Lyrics> {
             role: LyricsRole::Translation,
             language: Some("zh".to_string()),
             offset_millis: 0,
-            lines: content
-                .lines()
-                .filter_map(lyric_line_from_text)
-                .filter(|line| provider_line_has_content(ExternalLyricsProvider::Netease, line))
-                .collect(),
+            length_millis: None,
+            label: None,
+            lines: netease_lrc_lines(content),
             agents: Vec::new(),
         });
     }
@@ -1046,11 +1163,9 @@ fn lyrics_from_netease_response(response: Value) -> Option<Lyrics> {
             role: LyricsRole::Pronunciation,
             language: None,
             offset_millis: 0,
-            lines: content
-                .lines()
-                .filter_map(lyric_line_from_text)
-                .filter(|line| provider_line_has_content(ExternalLyricsProvider::Netease, line))
-                .collect(),
+            length_millis: None,
+            label: None,
+            lines: netease_lrc_lines(content),
             agents: Vec::new(),
         });
     }
@@ -1726,10 +1841,12 @@ pub fn save_current_lyrics(
 }
 
 pub fn lyrics_to_lrc_text(lyrics: &LyricsDocument, offset_millis: i64) -> String {
-    lyrics
-        .lines
-        .iter()
-        .map(|line| {
+    let length = lyrics
+        .length_millis
+        .map(|length| format!("[length:{}]", lrc_timestamp(length, 0)));
+    length
+        .into_iter()
+        .chain(lyrics.lines.iter().map(|line| {
             let inline = line
                 .cue_lines
                 .first()
@@ -1747,7 +1864,7 @@ pub fn lyrics_to_lrc_text(lyrics: &LyricsDocument, offset_millis: i64) -> String
                 }
                 (None, _) => line.text.clone(),
             }
-        })
+        }))
         .collect::<Vec<_>>()
         .join("\n")
 }
@@ -1863,33 +1980,64 @@ fn lyrics_from_local_text(content: &str) -> Option<Lyrics> {
     if content.len() > LOCAL_LYRICS_MAX_BYTES {
         return None;
     }
-    lyrics_with_displayable_content(lyrics_from_text_content(LyricsOrigin::Local, content))
+    let lyrics = if crate::ttml::is_ttml(content) {
+        crate::ttml::lyrics(LyricsOrigin::Local, content)?
+    } else {
+        lyrics_from_text_content(LyricsOrigin::Local, content)
+    };
+    lyrics_with_displayable_content(lyrics)
 }
 
 fn lyrics_from_sidecar_file(path: &Path) -> Option<Lyrics> {
     let content = read_text_file_bounded(path, LOCAL_LYRICS_MAX_BYTES).ok()?;
     lyrics_from_local_text(&content)
 }
-pub fn local_sidecar_candidates(input: &LocalLyricsInput) -> Vec<PathBuf> {
-    let mut paths = Vec::new();
-    if !input.cue_track {
-        paths.push(input.audio_path.with_extension("lrc"));
-        paths.push(input.audio_path.with_extension("LRC"));
-    }
-    if let Some(parent) = input.audio_path.parent().filter(|_| {
-        let title = Path::new(&input.title);
-        title.components().count() == 1 && title.file_name().is_some()
-    }) {
-        for path in [
-            parent.join(format!("{}.lrc", input.title)),
-            parent.join(format!("{}.LRC", input.title)),
-        ] {
-            if !paths.iter().any(|candidate| candidate == &path) {
-                paths.push(path);
+/// The kinds of file beside a track that hold its lyrics, the one to prefer first: LRC, which
+/// Rufin writes, before TTML.
+pub const LYRICS_SIDECAR_EXTENSIONS: [&str; 2] = ["lrc", "ttml"];
+
+/// Whether a file named `name` holds the lyrics of a track beside it.
+pub fn is_lyrics_sidecar(name: &str) -> bool {
+    name.rsplit_once('.').is_some_and(|(_, extension)| {
+        LYRICS_SIDECAR_EXTENSIONS
+            .iter()
+            .any(|known| extension.eq_ignore_ascii_case(known))
+    })
+}
+
+/// The names a track's lyrics file may have in its directory, the one to read first first:
+/// named as the track's file `stem`, else as its `title`, in each kind of lyrics file.
+pub fn lyrics_sidecar_names(stem: Option<&str>, title: &str) -> Vec<String> {
+    let title = Some(title)
+        .filter(|title| !title.is_empty() && !matches!(*title, "." | ".."))
+        .filter(|title| !title.contains(['/', '\\', '\0']));
+    let mut names = Vec::new();
+    for base in [stem, title].into_iter().flatten() {
+        for extension in LYRICS_SIDECAR_EXTENSIONS {
+            for name in [
+                format!("{base}.{extension}"),
+                format!("{base}.{}", extension.to_ascii_uppercase()),
+            ] {
+                if !names.contains(&name) {
+                    names.push(name);
+                }
             }
         }
     }
-    paths
+    names
+}
+
+pub fn local_sidecar_candidates(input: &LocalLyricsInput) -> Vec<PathBuf> {
+    let Some(parent) = input.audio_path.parent() else {
+        return Vec::new();
+    };
+    let stem = (!input.cue_track)
+        .then(|| input.audio_path.file_stem()?.to_str())
+        .flatten();
+    lyrics_sidecar_names(stem, &input.title)
+        .into_iter()
+        .map(|name| parent.join(name))
+        .collect()
 }
 async fn read_response_text_bounded(
     mut response: reqwest::Response,
@@ -2246,8 +2394,12 @@ mod tests {
             vec![
                 PathBuf::from("/music/01 - Track.lrc"),
                 PathBuf::from("/music/01 - Track.LRC"),
+                PathBuf::from("/music/01 - Track.ttml"),
+                PathBuf::from("/music/01 - Track.TTML"),
                 PathBuf::from("/music/Track.lrc"),
                 PathBuf::from("/music/Track.LRC"),
+                PathBuf::from("/music/Track.ttml"),
+                PathBuf::from("/music/Track.TTML"),
             ]
         );
     }

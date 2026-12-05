@@ -67,6 +67,18 @@ pub fn connect_lyrics_search_controls(shell: &Rc<PlayerUi>) {
             }
         });
         let weak = Rc::downgrade(shell);
+        pane.connect_line_stamped(move |line| {
+            if let Some(shell) = weak.upgrade() {
+                shell.stamp_lyrics_line(line);
+            }
+        });
+        let weak = Rc::downgrade(shell);
+        pane.connect_stamps_cancelled(move || {
+            if let Some(shell) = weak.upgrade() {
+                shell.cancel_lyrics_stamps();
+            }
+        });
+        let weak = Rc::downgrade(shell);
         pane.connect_offset_changed(move |value| {
             if let Some(shell) = weak.upgrade() {
                 shell.apply_lyrics_offset_from_text(&value);

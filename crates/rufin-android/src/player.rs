@@ -783,7 +783,7 @@ pub struct AndroidLyricsLine {
     pub pronunciation: Option<String>,
     /// The translation shown under the line.
     pub translation: Option<String>,
-    pub reading: Option<AndroidJapaneseReading>,
+    pub reading: Option<AndroidLyricsReading>,
 }
 
 #[derive(uniffi::Record)]
@@ -793,11 +793,11 @@ pub struct AndroidLyricsCueLine {
     pub end_millis: Option<u64>,
     pub agent_id: Option<String>,
     pub cues: Vec<AndroidLyricsCue>,
-    pub reading: Option<AndroidJapaneseReading>,
+    pub reading: Option<AndroidLyricsReading>,
 }
 
 #[derive(uniffi::Record)]
-pub struct AndroidJapaneseReading {
+pub struct AndroidLyricsReading {
     pub segments: Vec<rufin_core::lyrics::JapaneseReadingSegment>,
     pub romanization: String,
     pub romanization_spans: Vec<AndroidRomanizationSpan>,
@@ -819,14 +819,16 @@ pub struct AndroidLyricsHighlight {
 #[derive(uniffi::Record)]
 pub struct AndroidLyricsFrame {
     pub active_line: Option<u32>,
+    /// The line a picture shows as its subtitle: the active one until the end it says it has.
+    pub sung_line: Option<u32>,
     pub scroll_line: Option<u32>,
     pub highlight_all: bool,
     pub highlights: std::collections::HashMap<u32, Vec<AndroidLyricsHighlight>>,
     pub update_after_millis: Option<u64>,
 }
 
-impl From<&rufin_core::lyrics::JapaneseReading> for AndroidJapaneseReading {
-    fn from(reading: &rufin_core::lyrics::JapaneseReading) -> Self {
+impl From<&rufin_core::lyrics::LyricsReading> for AndroidLyricsReading {
+    fn from(reading: &rufin_core::lyrics::LyricsReading) -> Self {
         let mut remaining = reading.romanization.as_str();
         let mut cursor = 0;
         let romanization_spans = reading
@@ -988,8 +990,14 @@ impl AndroidLyricsSnapshot {
                 );
             }
         }
+        let sung = rufin_core::lyrics::sung_lyrics_line_index(&self.document.lines, position);
+        // The picture clears when a line ends, before the next one starts.
+        let line_end = sung
+            .and_then(|index| self.document.lines.get(index)?.end_millis)
+            .and_then(|end| u64::try_from(i128::from(end) - position).ok());
         AndroidLyricsFrame {
             active_line: active.map(|index| index as u32),
+            sung_line: sung.map(|index| index as u32),
             scroll_line: active
                 .or_else(|| {
                     rufin_core::lyrics::intro_lyrics_line_index(&self.document.lines, position)
@@ -1003,7 +1011,10 @@ impl AndroidLyricsSnapshot {
                 .prepared
                 .timing
                 .next_after(position, karaoke)
-                .and_then(|next| u64::try_from(i128::from(next) - position).ok()),
+                .and_then(|next| u64::try_from(i128::from(next) - position).ok())
+                .into_iter()
+                .chain(line_end)
+                .min(),
         }
     }
 }
