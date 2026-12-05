@@ -1,14 +1,11 @@
 {% import "macros.html" as m %}
 <dialog id="equalizer-dialog" aria-labelledby="equalizer-title"><div id="eq-body">
   <header class="eq-header"><h2 id="equalizer-title">{{ localization::tr("Equalizer") }}</h2><button type="button" class="icon-button" data-close="equalizer-dialog" title="{{ localization::tr("Close") }}" aria-label="{{ localization::tr("Close") }}">{% call m::icon("rufin-window-close-symbolic") %}{% endcall %}</button></header>
-  <div class="pref-group"><label class="pref-row"><span class="pref-label">{{ localization::tr("Equalizer") }}</span><input id="eq-enabled" type="checkbox" role="switch" /></label></div>
+  <div class="pref-group"><label class="pref-row"><span class="pref-label">{{ localization::tr("Equalizer") }}</span><input id="eq-enabled" type="checkbox" role="switch" /></label>
+    <div id="eq-autoeq-offer" class="pref-row" hidden>{% call m::icon("rufin-audio-headphones-symbolic") %}{% endcall %}<span class="pref-label"><span>{{ localization::tr("AutoEQ has profiles for these headphones") }}</span><small id="eq-autoeq-device"></small></span><button id="eq-autoeq-choose" type="button" class="primary">{{ localization::tr("Choose...") }}</button><button id="eq-autoeq-dismiss" type="button" class="icon-button" title="{{ localization::tr("Dismiss") }}" aria-label="{{ localization::tr("Dismiss") }}">{% call m::icon("rufin-window-close-symbolic") %}{% endcall %}</button></div></div>
   <div class="pref-group-header"><h4>{{ localization::tr("Presets") }}</h4><div class="eq-actions">
     <button id="eq-save" type="button" class="icon-button" title="{{ localization::tr("Save preset") }}" aria-label="{{ localization::tr("Save preset") }}">{% call m::icon("rufin-document-save-symbolic") %}{% endcall %}</button>
-    <button id="eq-duplicate" type="button" class="icon-button" title="{{ localization::tr("Duplicate preset") }}" aria-label="{{ localization::tr("Duplicate preset") }}">{% call m::icon("rufin-edit-copy-symbolic") %}{% endcall %}</button>
-    <button id="eq-rename" type="button" class="icon-button" title="{{ localization::tr("Rename preset") }}" aria-label="{{ localization::tr("Rename preset") }}">{% call m::icon("rufin-document-edit-symbolic") %}{% endcall %}</button>
-    <button id="eq-import" type="button" class="icon-button" title="{{ localization::tr("Import preset") }}" aria-label="{{ localization::tr("Import preset") }}">{% call m::icon("rufin-document-open-symbolic") %}{% endcall %}</button>
-    <button id="eq-export" type="button" class="icon-button" title="{{ localization::tr("Export preset") }}" aria-label="{{ localization::tr("Export preset") }}">{% call m::icon("rufin-document-send-symbolic") %}{% endcall %}</button>
-    <button id="eq-delete" type="button" class="icon-button" title="{{ localization::tr("Delete preset") }}" aria-label="{{ localization::tr("Delete preset") }}">{% call m::icon("rufin-user-trash-symbolic") %}{% endcall %}</button>
+    <button id="eq-manage" type="button" title="{{ localization::tr("Manage presets") }}">{{ localization::tr("Manage") }}</button>
   </div></div>
   <div class="pref-group">
     <div class="pref-row"><label class="pref-label" for="eq-preset">{{ localization::tr("Saved preset") }}</label><select id="eq-preset"></select></div>
@@ -62,6 +59,18 @@
   <textarea id="eq-import-text" rows="10" spellcheck="false" aria-label="{{ localization::tr("Preset text") }}"></textarea>
   <p id="eq-import-error" class="error" hidden></p>
   <div class="dialog-actions"><button id="eq-import-accept" type="button" class="primary">{{ localization::tr("Import") }}</button></div>
+</dialog>
+<dialog id="eq-presets-dialog" class="eq-transfer" aria-labelledby="eq-presets-title">
+  <header class="eq-header"><h2 id="eq-presets-title">{{ localization::tr("Presets") }}</h2><button type="button" class="icon-button" data-close="eq-presets-dialog" title="{{ localization::tr("Close") }}" aria-label="{{ localization::tr("Close") }}">{% call m::icon("rufin-window-close-symbolic") %}{% endcall %}</button></header>
+  <div class="eq-controls"><button id="eq-presets-autoeq" type="button" title="{{ localization::tr("AutoEQ headphone profiles") }}">{% call m::icon("rufin-audio-headphones-symbolic") %}{% endcall %}AutoEQ</button><button id="eq-presets-import" type="button" title="{{ localization::tr("Import preset") }}">{% call m::icon("rufin-document-open-symbolic") %}{% endcall %}{{ localization::tr("Import") }}</button></div>
+  <div id="eq-presets-list" class="pref-group" aria-label="{{ localization::tr("Presets") }}"></div>
+</dialog>
+<dialog id="eq-autoeq-dialog" class="eq-transfer" aria-labelledby="eq-autoeq-title">
+  <header class="eq-header"><h2 id="eq-autoeq-title">{{ localization::tr("AutoEQ headphone profiles") }}</h2><button type="button" class="icon-button" data-close="eq-autoeq-dialog" title="{{ localization::tr("Close") }}" aria-label="{{ localization::tr("Close") }}">{% call m::icon("rufin-window-close-symbolic") %}{% endcall %}</button></header>
+  <input id="eq-autoeq-search" type="search" placeholder="{{ localization::tr("Headphone model") }}" aria-label="{{ localization::tr("Headphone model") }}" autocomplete="off" />
+  <p id="eq-autoeq-status" class="pref-note" role="status" hidden></p>
+  <div id="eq-autoeq-results" class="pref-group" aria-label="{{ localization::tr("Headphones") }}" hidden></div>
+  <p class="pref-note">{{ localization::tr("Profiles come from AutoEQ, which picks the best measurement of each headphone. The one you choose becomes this output's equalizer.") }}</p>
 </dialog>
 <dialog id="eq-export-dialog" class="eq-transfer" aria-labelledby="eq-export-title">
   <header class="eq-header"><h2 id="eq-export-title">{{ localization::tr("Export preset") }}</h2><button type="button" class="icon-button" data-close="eq-export-dialog" title="{{ localization::tr("Close") }}" aria-label="{{ localization::tr("Close") }}">{% call m::icon("rufin-window-close-symbolic") %}{% endcall %}</button></header>

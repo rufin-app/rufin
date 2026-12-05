@@ -120,6 +120,8 @@ impl AudioGraph {
                 },
             );
         let resample = make_element("audioresample", "rufin-audio-resample")?;
+        // Only runs when the output refuses the stream's rate; then at its best filter.
+        resample.set_property("quality", 10_i32);
         let output = make_audio_output(settings.audio_output.as_deref(), output_name)?;
         #[cfg(test)]
         configure_test_output(&output);
@@ -754,6 +756,8 @@ struct AudioOutputDevice {
     id: String,
     name: String,
     device: gst::Device,
+    /// The device the system plays to while no output is chosen.
+    default: bool,
 }
 
 /// Where the outputs are listed from. It stays started between listings, so the engine
@@ -822,6 +826,8 @@ struct Outputs {
     source: Option<OutputSource>,
     /// The outputs the engine last saw.
     seen: HashSet<String>,
+    /// The default device the engine last reported, once it has.
+    default: Option<Option<String>>,
 }
 
 impl Outputs {
@@ -855,7 +861,9 @@ fn outputs_changed() {
 fn output_message(_: &gst::Bus, message: &gst::Message) -> gst::BusSyncReply {
     if matches!(
         message.type_(),
-        gst::MessageType::DeviceAdded | gst::MessageType::DeviceRemoved
+        gst::MessageType::DeviceAdded
+            | gst::MessageType::DeviceRemoved
+            | gst::MessageType::DeviceChanged
     ) {
         outputs_changed();
     }
@@ -867,6 +875,9 @@ pub(super) fn watch_audio_outputs(changed: impl Fn() + Send + 'static) {
     *super::lock_recover(&OUTPUTS_CHANGED) = Some(Box::new(changed));
     let mut outputs = super::lock_recover(&OUTPUTS);
     outputs.seen = outputs.list().into_iter().map(|output| output.id).collect();
+    drop(outputs);
+    // The first check reports the default device.
+    outputs_changed();
 }
 
 pub(super) struct OutputChange {
@@ -874,13 +885,19 @@ pub(super) struct OutputChange {
     pub lost: bool,
     /// The selected device is there again; with no device selected, a new one is.
     pub returned: bool,
+    /// The system's default device, when it is another than last reported.
+    pub default: Option<Option<String>>,
 }
 
 /// What happened to the `selected` output since the engine last asked.
 pub(super) fn audio_output_change(selected: Option<&str>) -> OutputChange {
     let mut outputs = super::lock_recover(&OUTPUTS);
-    let now = outputs
-        .listed()
+    let listed = outputs.listed();
+    let default = listed
+        .iter()
+        .find(|output| output.default)
+        .map(|output| output.id.clone());
+    let now = listed
         .into_iter()
         .map(|output| output.id)
         .collect::<HashSet<_>>();
@@ -891,7 +908,9 @@ pub(super) fn audio_output_change(selected: Option<&str>) -> OutputChange {
             Some(device) => now.contains(device) && !outputs.seen.contains(device),
             None => now.difference(&outputs.seen).next().is_some(),
         },
+        default: (outputs.default.as_ref() != Some(&default)).then(|| default.clone()),
     };
+    outputs.default = Some(default);
     outputs.seen = now;
     change
 }
@@ -917,6 +936,9 @@ fn collect_audio_output_devices(
             Some(AudioOutputDevice {
                 id,
                 name: device.display_name().to_string(),
+                default: device
+                    .properties()
+                    .is_some_and(|p| p.get::<bool>("is-default").unwrap_or(false)),
                 device,
             })
         })
@@ -1311,43 +1333,6 @@ mod tests {
             graph.output.property::<Option<String>>("device").as_deref(),
             Some("alsa_output.selected")
         );
-    }
-
-    #[test]
-    fn equalizer_changes_apply_and_bypass_retains_the_bank() {
-        use audio_processing::effects::{EqProfile, Filter, FilterKind, FilterWidth};
-        initialize_gstreamer();
-        let settings = BackendAudioSettings {
-            audio_output: Some("fakesink".into()),
-            ..Default::default()
-        };
-        let mut graph = test_graph(&settings, DEFAULT_PLAYBACK_RATE, empty_stream()).unwrap();
-        let profile = EqProfile {
-            bands: vec![Filter {
-                kind: FilterKind::Peak,
-                frequency_hz: 1000.0,
-                gain_db: 5.0,
-                width: FilterWidth::Hertz { value: 400.0 },
-                enabled: true,
-            }],
-            ..Default::default()
-        };
-        graph
-            .processing
-            .update(&ProcessingConfig {
-                equalizer: Some(profile),
-                ..Default::default()
-            })
-            .unwrap();
-        let sink = graph.sink.downcast_ref::<gst::Bin>().unwrap();
-        let equalizer = sink.by_name("rufin-equalizer").unwrap();
-        assert_eq!(equalizer_band_gain(&equalizer, 0), Some(5.0));
-        graph
-            .processing
-            .update(&ProcessingConfig::default())
-            .unwrap();
-        assert_eq!(equalizer_band_gain(&equalizer, 0), Some(0.0));
-        assert_eq!(sink.by_name("rufin-equalizer"), Some(equalizer));
     }
 
     #[test]
@@ -1786,12 +1771,5 @@ mod tests {
                 );
             }
         }
-    }
-
-    fn equalizer_band_gain(equalizer: &gst::Element, index: usize) -> Option<f64> {
-        equalizer
-            .dynamic_cast_ref::<gst::ChildProxy>()?
-            .child_by_index(index as u32)
-            .map(|band| band.property::<f64>("gain"))
     }
 }

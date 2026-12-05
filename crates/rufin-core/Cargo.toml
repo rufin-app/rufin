@@ -43,6 +43,7 @@ glib.workspace = true
 gio.workspace = true
 playback.workspace = true
 playback-cast.workspace = true
+percent-encoding.workspace = true
 reqwest = { workspace = true, features = ["blocking", "form", "json"] }
 md5_digest.workspace = true
 sources.workspace = true

@@ -1494,6 +1494,9 @@ impl Player {
                 self.owner()
                     .equalizer_applied(output, config, sample_rate, preamp_db);
             }
+            BackendEvent::DefaultOutputChanged { device } => {
+                self.owner().default_output_changed(device.clone());
+            }
             BackendEvent::ProcessingFailed { output, message } => {
                 self.owner().equalizer_failed(output, message.clone());
                 self.report_error(message);

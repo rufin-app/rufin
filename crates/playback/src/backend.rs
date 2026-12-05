@@ -394,6 +394,10 @@ pub enum BackendEvent {
     },
     /// The selected audio output is there again; with none selected, a new one is.
     OutputReturned,
+    /// The device the system plays to while no output is chosen, by its output id.
+    DefaultOutputChanged {
+        device: Option<String>,
+    },
     Visualizer {
         run: RunId,
         levels: Vec<f64>,

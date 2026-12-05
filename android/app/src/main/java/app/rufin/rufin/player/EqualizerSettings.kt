@@ -23,7 +23,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.drag
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.ui.input.pointer.positionChange
@@ -96,6 +98,10 @@ internal fun EqualizerSettings(player: PlayerConnection, active: Boolean) {
     var transferText by rememberSaveable { mutableStateOf("") }
     var transferError by remember { mutableStateOf<String?>(null) }
     var nameAction by rememberSaveable { mutableStateOf<PresetNameAction?>(null) }
+    // The preset a duplicate, rename or export acts on.
+    var target by rememberSaveable { mutableStateOf("") }
+    var managing by rememberSaveable { mutableStateOf(false) }
+    var autoEqQuery by rememberSaveable { mutableStateOf<String?>(null) }
     var name by rememberSaveable { mutableStateOf("") }
     val remote = (player.playback?.controls?.playbackOutput as? PlaybackOutput.Remote)?.v1
     val routes = player.service?.outputs?.routes?.collectAsState()?.value.orEmpty()
@@ -156,10 +162,10 @@ internal fun EqualizerSettings(player: PlayerConnection, active: Boolean) {
         transfer = kind
         transferText = ""
     }
-    LaunchedEffect(transfer, transferFormat) {
+    LaunchedEffect(transfer, transferFormat, target) {
         if (transfer == PresetTransfer.Export) {
             try {
-                transferText = owner.exportEqualizer(transferOutput, transferFormat)
+                transferText = owner.exportEqualizer(transferOutput, target, transferFormat)
                 transferError = null
             } catch (error: Exception) {
                 transferText = ""
@@ -185,26 +191,34 @@ internal fun EqualizerSettings(player: PlayerConnection, active: Boolean) {
                     owner.commitEqualizer(output)
                 }
             })
+        view.autoeqOffer?.let { device ->
+            SettingsRow(translate("AutoEQ has profiles for these headphones"), summary = translate("For {device}").replace("{device}", device),
+                leading = { SettingsIcon("rufin-audio-headphones-symbolic") }, trailing = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Button({ autoEqQuery = device }) { Text(translate("Choose...")) }
+                        PlayerIconButton("rufin-window-close-symbolic", "Dismiss", { operation { owner.dismissAutoeq(output) } })
+                    }
+                })
+        }
     }
     if (!receiverProcessing) {
         SettingsGroup {
             var picker by remember { mutableStateOf(false) }
             SettingsRow(translate("Preset"), summary = presetDisplayName(displayName, view.modified),
-                trailing = { app.rufin.rufin.ui.RufinIcon("rufin-go-next-symbolic", null, Modifier.size(20.dp)) },
+                trailing = {
+                    FilledTonalButton(::savePreset, enabled = view.modified || view.presetId == null) {
+                        app.rufin.rufin.ui.RufinIcon("rufin-document-save-symbolic", null, Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(translate("Save"))
+                    }
+                },
                 modifier = Modifier.clickable { picker = true })
             if (picker) ChoiceSheet(translate("Preset"), view.presetId,
                 listOf<Pair<String?, String>>(null to translate("Custom")) + presets.map { it.id to if (it.builtin) translate(it.name) else it.name },
                 { picker = false }) { id -> operation { owner.selectEqualizerPreset(output, id) } }
-            PresetActions(
-                saveEnabled = view.modified || view.presetId == null,
-                editEnabled = !view.presetBuiltin && (view.presetId ?: view.saveTarget) != null,
-                save = ::savePreset,
-                duplicate = { name = displayName; nameAction = PresetNameAction.Duplicate },
-                rename = { name = displayName; nameAction = PresetNameAction.Rename },
-                importPreset = { openTransfer(PresetTransfer.Import) },
-                exportPreset = { openTransfer(PresetTransfer.Export) },
-                delete = { (view.presetId ?: view.saveTarget)?.let { operation { owner.deleteEqualizerPreset(it) } } },
-            )
+            SettingsRow(translate("Manage presets"), summary = translate("AutoEQ, import, rename, delete"),
+                trailing = { app.rufin.rufin.ui.RufinIcon("rufin-go-next-symbolic", null, Modifier.size(20.dp)) },
+                modifier = Modifier.clickable { managing = true })
             outputRow()
             SettingsRow(translate("Mode"), trailing = {
                 app.rufin.rufin.ui.SegmentedPill(listOf(false, true), editingParametric, { parametric = it }) { value, _ ->
@@ -248,12 +262,24 @@ internal fun EqualizerSettings(player: PlayerConnection, active: Boolean) {
     }
     view.error?.let { Text(it, Modifier.padding(horizontal = 8.dp), color = MaterialTheme.colorScheme.error) }
     if (outputOpen) PlayerOutputSheet(player) { outputOpen = false }
+    if (managing) PresetManagerDialog(presets, { managing = false },
+        autoEq = { autoEqQuery = "" }, importPreset = { openTransfer(PresetTransfer.Import) },
+        duplicate = { id, title -> target = id; name = title; nameAction = PresetNameAction.Duplicate },
+        rename = { id, title -> target = id; name = title; nameAction = PresetNameAction.Rename },
+        export = { id -> target = id; openTransfer(PresetTransfer.Export) },
+        delete = { id -> operation { owner.deleteEqualizerPreset(id) } })
+    autoEqQuery?.let { start ->
+        AutoEqDialog(owner, start, { autoEqQuery = null }) { headphone ->
+            owner.applyAutoeq(output, headphone)
+            presets = owner.equalizerPresets()
+        }
+    }
     if (nameAction != null) PresetNameDialog(nameAction!!.name, name, { name = it }, { nameAction = null }) {
         operation {
             when (nameAction) {
                 PresetNameAction.Save -> owner.saveEqualizerPreset(output, name)
-                PresetNameAction.Duplicate -> owner.duplicateEqualizerPreset(output, name)
-                PresetNameAction.Rename -> (view.presetId ?: view.saveTarget)?.let { owner.renameEqualizerPreset(it, name) }
+                PresetNameAction.Duplicate -> owner.duplicateEqualizerPreset(output, target, name)
+                PresetNameAction.Rename -> owner.renameEqualizerPreset(target, name)
                 null -> Unit
             }
             nameAction = null
@@ -388,7 +414,7 @@ internal fun EqualizerEditor(view: EqView, parametric: Boolean, frequencies: Lis
                     }
                 }
                 SettingsSliderNumber(translate("Gain"), band.gainDb, -24.0..12.0, .1, unit = "dB", default = 0.0, marks = listOf(-24.0, -12.0, 0.0, 12.0), origin = 0.0,
-                    preview = { preview(EqEdit.BandGain(index.toUInt(), it)) }, save = { commit() })
+                    enabled = hasGain(band.kind), preview = { preview(EqEdit.BandGain(index.toUInt(), it)) }, save = { commit() })
                 if (view.sampleRate != null && band.frequencyHz >= view.sampleRate!!.toDouble() / 2) Text(translate("Inactive at this sample rate"), style = MaterialTheme.typography.labelSmall)
             } else TextButton({ change(EqEdit.AddBand) }) { Text(translate("Add band")) }
         }
@@ -399,7 +425,15 @@ private fun filterName(kind: FilterKind) = when (kind) {
     FilterKind.PEAK -> "Peak"
     FilterKind.LOW_SHELF -> "Low shelf"
     FilterKind.HIGH_SHELF -> "High shelf"
+    FilterKind.LOW_PASS -> "Low pass"
+    FilterKind.HIGH_PASS -> "High pass"
+    FilterKind.BAND_PASS -> "Band pass"
+    FilterKind.NOTCH -> "Notch"
+    FilterKind.ALL_PASS -> "All pass"
 }
+
+/// Pass, notch and all-pass filters have no gain.
+private fun hasGain(kind: FilterKind) = kind == FilterKind.PEAK || kind == FilterKind.LOW_SHELF || kind == FilterKind.HIGH_SHELF
 
 @Composable
 private fun EqValue(title: String, value: Double, range: ClosedFloatingPointRange<Double>, unit: String, change: (Double) -> Unit) {
@@ -588,6 +622,79 @@ private fun EqualizerPlot(view: EqView, parametric: Boolean, frequencies: List<D
             drawText(text, topLeft = Offset((x(hz) - text.size.width / 2).coerceIn(left, (size.width - text.size.width).coerceAtLeast(left)), top + height + 6.dp.toPx()))
         }
     }
+}
+
+/** Every preset with what can be done to it, and the ways to add one, as GTK's Presets dialog. */
+@Composable
+private fun PresetManagerDialog(presets: List<EqPresetSummary>, dismiss: () -> Unit,
+    autoEq: () -> Unit, importPreset: () -> Unit, duplicate: (String, String) -> Unit,
+    rename: (String, String) -> Unit, export: (String) -> Unit, delete: (String) -> Unit) {
+    AlertDialog(onDismissRequest = dismiss, title = { Text(translate("Presets")) }, text = {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilledTonalButton(autoEq) {
+                    app.rufin.rufin.ui.RufinIcon("rufin-audio-headphones-symbolic", null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp)); Text("AutoEQ")
+                }
+                FilledTonalButton(importPreset) {
+                    app.rufin.rufin.ui.RufinIcon("rufin-document-open-symbolic", null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp)); Text(translate("Import"))
+                }
+            }
+            LazyColumn(Modifier.fillMaxWidth().heightIn(max = 400.dp)) {
+                // Your presets first, then the built-in ones.
+                items(presets.sortedBy { it.builtin }, key = { it.id }) { preset ->
+                    val title = if (preset.builtin) translate(preset.name) else preset.name
+                    SettingsRow(title, summary = if (preset.builtin) translate("Built in") else null, trailing = {
+                        Row {
+                            PlayerIconButton("rufin-edit-copy-symbolic", "Duplicate preset", { duplicate(preset.id, title) })
+                            if (!preset.builtin) PlayerIconButton("rufin-document-edit-symbolic", "Rename preset", { rename(preset.id, title) })
+                            PlayerIconButton("rufin-document-send-symbolic", "Export preset", { export(preset.id) })
+                            if (!preset.builtin) PlayerIconButton("rufin-user-trash-symbolic", "Delete preset", { delete(preset.id) })
+                        }
+                    })
+                }
+            }
+        }
+    }, confirmButton = {}, dismissButton = { TextButton(dismiss) { Text(translate("Close")) } })
+}
+
+/** AutoEQ's search, as GTK's dialog: the headphone picked becomes this output's equalizer. */
+@Composable
+private fun AutoEqDialog(owner: PlaybackOwner, start: String, dismiss: () -> Unit, apply: suspend (AutoEqHeadphone) -> Unit) {
+    var query by rememberSaveable { mutableStateOf(start) }
+    var found by remember { mutableStateOf<List<AutoEqHeadphone>>(emptyList()) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var applying by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(query) {
+        delay(250)
+        try { found = owner.searchAutoeq(query); error = if (query.isNotBlank() && found.isEmpty()) translate("No headphones found") else null }
+        catch (cancelled: CancellationException) { throw cancelled }
+        catch (failure: Exception) { found = emptyList(); error = failure.message }
+    }
+    AlertDialog(onDismissRequest = dismiss, title = { Text(translate("AutoEQ headphone profiles")) }, text = {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(query, { query = it }, label = { Text(translate("Headphone model")) }, singleLine = true,
+                modifier = Modifier.fillMaxWidth(), colors = settingsTextFieldColors())
+            error?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            LazyColumn(Modifier.fillMaxWidth().heightIn(max = 320.dp)) {
+                items(found) { headphone ->
+                    SettingsRow(headphone.name, summary = headphone.source, modifier = Modifier.clickable(enabled = !applying) {
+                        applying = true
+                        scope.launch {
+                            try { apply(headphone); dismiss() }
+                            catch (cancelled: CancellationException) { throw cancelled }
+                            catch (failure: Exception) { error = failure.message }
+                            finally { applying = false }
+                        }
+                    })
+                }
+            }
+            Text(translate("Profiles come from AutoEQ, which picks the best measurement of each headphone. The one you choose becomes this output's equalizer."),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }, confirmButton = {}, dismissButton = { TextButton(dismiss) { Text(translate("Cancel")) } })
 }
 
 @Composable

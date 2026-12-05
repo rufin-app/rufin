@@ -1,5 +1,5 @@
 use super::*;
-use rufin_core::{EqEdit, EqPresetFormat};
+use rufin_core::{AutoEqHeadphone, EqEdit, EqPresetFormat};
 
 pub(super) fn routes() -> Router<ProductHandles> {
     Router::new()
@@ -7,6 +7,7 @@ pub(super) fn routes() -> Router<ProductHandles> {
         .route("/api/equalizer/presets", get(presets))
         .route("/api/equalizer/events", get(events))
         .route("/api/equalizer/response", get(response))
+        .route("/api/equalizer/autoeq", get(autoeq))
         .route("/api/playback/outputs", get(outputs))
 }
 /// This host's audio devices, as GTK's Audio output lists them, and the receiver's name while casting.
@@ -73,6 +74,7 @@ enum Edit {
     },
     Duplicate {
         output: String,
+        preset: String,
         name: String,
     },
     Rename {
@@ -89,6 +91,7 @@ enum Edit {
     },
     Export {
         output: String,
+        preset: String,
         format: EqPresetFormat,
     },
     Assign {
@@ -96,6 +99,13 @@ enum Edit {
         assigned: bool,
     },
     Apply {
+        output: String,
+    },
+    AutoEq {
+        output: String,
+        headphone: AutoEqHeadphone,
+    },
+    DismissAutoEq {
         output: String,
     },
 }
@@ -123,9 +133,16 @@ async fn edit(
         Edit::Save { output, name } => {
             Some(json!({"id":owner.save_equalizer_preset(output,name).await.map_err(bad_request)?}))
         }
-        Edit::Duplicate { output, name } => Some(
-            json!({"id":owner.duplicate_equalizer_preset(output,name).await.map_err(bad_request)?}),
-        ),
+        Edit::Duplicate {
+            output,
+            preset,
+            name,
+        } => Some(json!({
+            "id": owner
+                .duplicate_equalizer_preset(output, preset, name)
+                .await
+                .map_err(bad_request)?
+        })),
         Edit::Rename { id, name } => {
             owner
                 .rename_equalizer_preset(id, name)
@@ -147,9 +164,15 @@ async fn edit(
         } => Some(
             json!({"id":owner.import_equalizer(output,text,format).await.map_err(bad_request)?}),
         ),
-        Edit::Export { output, format } => {
-            Some(json!({"text":owner.export_equalizer(output,format).map_err(bad_request)?}))
-        }
+        Edit::Export {
+            output,
+            preset,
+            format,
+        } => Some(json!({
+            "text": owner
+                .export_equalizer(output, preset, format)
+                .map_err(bad_request)?
+        })),
         Edit::Assign { output, assigned } => {
             owner
                 .assign_equalizer(output, assigned)
@@ -159,6 +182,13 @@ async fn edit(
         }
         Edit::Apply { output } => {
             owner.apply_equalizer(output).map_err(bad_request)?;
+            None
+        }
+        Edit::AutoEq { output, headphone } => {
+            Some(json!({"id":owner.apply_autoeq(output,headphone).await.map_err(bad_request)?}))
+        }
+        Edit::DismissAutoEq { output } => {
+            owner.dismiss_autoeq(output).await.map_err(internal)?;
             None
         }
     };
@@ -205,4 +235,19 @@ async fn response(
     .await
     .map_err(internal)?;
     Ok(json_response(StatusCode::OK, value))
+}
+#[derive(Deserialize)]
+struct AutoEqQuery {
+    query: String,
+}
+async fn autoeq(
+    State(products): State<ProductHandles>,
+    Query(query): Query<AutoEqQuery>,
+) -> Result<Response<Body>, Error> {
+    let found = products
+        .playback
+        .search_autoeq(query.query)
+        .await
+        .map_err(bad_request)?;
+    Ok(json_response(StatusCode::OK, json!(found)))
 }

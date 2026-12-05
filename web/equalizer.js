@@ -67,7 +67,7 @@ export async function showOutputs() {
 }
 // Custom first, then the presets, as GTK's Saved preset row; a changed preset's name ends in " *".
 let presets = [];
-async function refreshPresets() { presets = await api("/equalizer/presets"); showPresets(); }
+async function refreshPresets() { presets = await api("/equalizer/presets"); showPresets(); fillPresets(); }
 function showPresets() {
   if (document.activeElement === $("preset")) return;
   const title = (p) => (p.builtin ? tr(p.name) : p.name) + (view?.modified && view.preset_id === p.id ? " *" : "");
@@ -95,15 +95,17 @@ function render(next) {
   for (const control of document.querySelectorAll("#eq-body :is(input, select, .eq-actions button, #eq-editor button, #eq-cast button)")) control.disabled = !view.available;
   const saved = !!view.preset_id && !view.preset_builtin;
   $("save").disabled ||= !(view.modified || !view.preset_id);
-  $("rename").disabled ||= !saved; $("delete").disabled ||= !saved;
   $("cast").hidden = !view.cast; value("cast-format", view.cast_format); $("apply").disabled ||= !view.pending;
   $("spectrum").disabled = view.cast || !view.available;
   $("add").disabled = !view.available || profile.bands.length >= 64;
   $("error").hidden = !view.error; $("error").textContent = view.error || "";
+  $("autoeq-offer").hidden = !view.autoeq_offer; $("autoeq-device").textContent = view.autoeq_offer ? tr("For {device}", { device: view.autoeq_offer }) : "";
   showPeak();
   if (!previous || previous.profile.layout !== profile.layout) document.querySelector(`#eq-mode input[value="${profile.layout === "Parametric" ? "parametric" : "graphic"}"]`).checked = true;
   const nextSignature = `${mode()}:${JSON.stringify(profile.bands.map(b => [b.frequency_hz, b.kind, Object.keys(b.width)[0]]))}`;
   if (signature !== nextSignature) { signature = nextSignature; buildBands(); }
+  // Pass, notch and all-pass filters have no gain.
+  for (const gain of document.querySelectorAll('#eq-filters input[data-field="gain"]')) gain.disabled = !view.available || !["Peak", "LowShelf", "HighShelf"].includes(profile.bands[gain.dataset.eqBand]?.kind);
   selected = Math.min(selected, Math.max(0, profile.bands.length - 1));
   value("band-picker", selected); value("band-gain", profile.bands[selected]?.gain_db ?? 0);
   for (const input of document.querySelectorAll("[data-eq-band]")) {
@@ -179,7 +181,7 @@ function buildBands() {
       enabled.addEventListener("change", action(async () => { queue("BandEnabled", { index, value: enabled.checked }); await commit(); }));
       const toggle = element("label"); toggle.className = "checkbox"; toggle.append(enabled, element("span", String(index + 1)));
       const kind = element("select"); kind.dataset.eqBand = index; kind.dataset.field = "kind"; kind.ariaLabel = tr("Filter type");
-      for (const [id, name] of [["Peak", tr("Peak")], ["LowShelf", tr("Low shelf")], ["HighShelf", tr("High shelf")]]) kind.append(Object.assign(element("option", name), { value: id }));
+      for (const [id, name] of [["Peak", tr("Peak")], ["LowShelf", tr("Low shelf")], ["HighShelf", tr("High shelf")], ["LowPass", tr("Low pass")], ["HighPass", tr("High pass")], ["BandPass", tr("Band pass")], ["Notch", tr("Notch")], ["AllPass", tr("All pass")]]) kind.append(Object.assign(element("option", name), { value: id }));
       kind.addEventListener("change", action(async () => { queue("BandKind", { index, value: kind.value }); await commit(); }));
       const hz = bandInput(index, "frequency"); hz.min = 0; hz.title = hz.ariaLabel = tr("Frequency · Hz");
       const gain = bandInput(index, "gain"); gain.min = -24; gain.max = 12; gain.title = gain.ariaLabel = tr("Gain · dB");
@@ -268,26 +270,76 @@ function smooth(points) {
   }
   return d;
 }
-function askName(operation) {
+// Save names the output's edits; duplicate and rename name the copy or preset `preset`.
+function askName(operation, preset = null) {
   const titles = { save: [tr("Save preset"), tr("Save")], duplicate: [tr("Duplicate preset"), tr("Duplicate")], rename: [tr("Rename preset"), tr("Rename")] };
-  nameAction = { operation, output: view.output, id: view.preset_id || view.save_target };
+  nameAction = operation === "duplicate" ? { operation, preset: preset.id } : operation === "rename" ? { operation, id: preset.id } : { operation };
   $("name-title").textContent = titles[operation][0];
   $("name-submit").textContent = titles[operation][1];
-  $("name").value = operation === "save" ? "" : view.name;
+  $("name").value = preset ? preset.title : "";
   $("name-dialog").showModal(); $("name").focus(); $("name").select();
 }
 const format = (name) => document.querySelector(`input[name="eq-${name}-format"]:checked`).value;
 // Each opening starts on Rufin JSON, as GTK builds its dialogs afresh.
 function resetFormat(name) { document.querySelector(`input[name="eq-${name}-format"][value="Json"]`).checked = true; }
 function showError(id, message) { $(id).textContent = message; $(id).hidden = !message; }
+// AutoEQ's search, as GTK's dialog: the headphone picked becomes this output's equalizer.
+let autoEqTimer, autoEqSearch = 0;
+function openAutoEq(query) {
+  $("autoeq-search").value = query; $("autoeq-dialog").showModal(); $("autoeq-search").focus(); void searchAutoEq();
+}
+async function searchAutoEq() {
+  const query = $("autoeq-search").value, search = ++autoEqSearch;
+  let found;
+  try { found = await api(`/equalizer/autoeq?query=${encodeURIComponent(query)}`); }
+  catch (error) { if (search === autoEqSearch) showError("autoeq-status", error.message); return; }
+  if (search !== autoEqSearch) return;
+  showError("autoeq-status", query.trim() && !found.length ? tr("No headphones found") : "");
+  $("autoeq-results").replaceChildren(...found.map(headphone => {
+    const row = element("button"); row.type = "button"; row.className = "pref-row";
+    const label = element("span"); label.className = "pref-label"; label.append(element("span", headphone.name), element("small", headphone.source));
+    row.append(label);
+    row.addEventListener("click", async () => {
+      row.disabled = true;
+      try { await operation("auto_eq", { headphone }); $("autoeq-dialog").close(); }
+      catch (error) { row.disabled = false; showError("autoeq-status", error.message); }
+    });
+    return row;
+  }));
+  $("autoeq-results").hidden = !found.length;
+}
 function setImportText(text) {
   $("import-text").value = text;
   document.querySelector(`input[name="eq-import-format"][value="${text.trimStart().startsWith("{") ? "Json" : "Apo"}"]`).checked = true;
   importChanged();
 }
 function importChanged() { $("import-accept").disabled = !$("import-text").value.trim(); showError("import-error", ""); }
+// Every preset with what can be done to it, as GTK's Presets dialog.
+function fillPresets() {
+  if (!$("presets-dialog").open) return;
+  // Your presets first, then the built-in ones.
+  $("presets-list").replaceChildren(...[...presets.filter(p => !p.builtin), ...presets.filter(p => p.builtin)].map(preset => {
+    const title = preset.builtin ? tr(preset.name) : preset.name;
+    const row = element("div"); row.className = "pref-row";
+    const label = element("span"); label.className = "pref-label"; label.append(element("span", title));
+    if (preset.builtin) label.append(element("small", tr("Built in")));
+    row.append(label);
+    const actions = [["rufin-edit-copy-symbolic", tr("Duplicate preset"), () => askName("duplicate", { id: preset.id, title })]];
+    if (!preset.builtin) actions.push(["rufin-document-edit-symbolic", tr("Rename preset"), () => askName("rename", { id: preset.id, title })]);
+    actions.push(["rufin-document-send-symbolic", tr("Export preset"), async () => { exportPreset = preset.id; resetFormat("export"); await showExport(); $("export-dialog").showModal(); }]);
+    if (!preset.builtin) actions.push(["rufin-user-trash-symbolic", tr("Delete preset"), async () => { if (confirm(`${tr("Delete preset")}\n${title}`)) await operation("delete", { id: preset.id }); }]);
+    for (const [icon, name, act] of actions) {
+      const button = element("button"); button.type = "button"; button.className = "icon-button"; button.title = button.ariaLabel = name;
+      button.append(Object.assign(element("span"), { className: "icon" })); setIcon(button.firstElementChild, icon);
+      button.addEventListener("click", action(async () => { await flush(); await act(); }));
+      row.append(button);
+    }
+    return row;
+  }));
+}
+let exportPreset = null;
 async function showExport() {
-  try { const { text } = await request("export", { format: format("export") }); $("export-text").value = text; showError("export-error", ""); $("export-copy").disabled = $("export-save").disabled = false; }
+  try { const { text } = await request("export", { preset: exportPreset, format: format("export") }); $("export-text").value = text; showError("export-error", ""); $("export-copy").disabled = $("export-save").disabled = false; }
   catch (error) { $("export-text").value = ""; showError("export-error", error.message); $("export-copy").disabled = $("export-save").disabled = true; }
 }
 export function init() {
@@ -307,7 +359,7 @@ export function init() {
   popup.addEventListener("toggle", event => { if (page.hidden) return; if (event.newState === "closed") stop(); else mount(); });
   dialog.addEventListener("close", stop);
   // A modal dialog closes the popover; a preset dialog opened from its page comes back to it.
-  for (const id of ["name-dialog", "import-dialog", "export-dialog"]) $(id).addEventListener("close", () => { if ($("body").parentElement === page && !shown()) place(); });
+  for (const id of ["name-dialog", "import-dialog", "export-dialog", "autoeq-dialog", "presets-dialog"]) $(id).addEventListener("close", () => { if ($("body").parentElement === page && !shown()) place(); });
   $("preset").addEventListener("change", action(() => operation("select", { preset: $("preset").value || null })));
   $("mode").addEventListener("change", () => { signature = ""; render(view); void loadResponse().catch(report); });
   $("layout").addEventListener("change", action(async () => { await flush(); queue("Layout", { value: $("layout").value }); await commit(); }));
@@ -335,17 +387,16 @@ export function init() {
   $("add").addEventListener("click", action(async () => { await flush(); queue("AddBand", null); await commit(); }));
   $("apply").addEventListener("click", action(() => operation("apply")));
   $("save").addEventListener("click", action(async () => { await flush(); if (view.save_target) await operation("save", { name: null }); else askName("save"); }));
-  $("duplicate").addEventListener("click", action(async () => { await flush(); askName("duplicate"); }));
-  $("rename").addEventListener("click", action(async () => { await flush(); askName("rename"); }));
+  $("manage").addEventListener("click", action(async () => { await flush(); $("presets-dialog").showModal(); fillPresets(); }));
   $("name-form").addEventListener("submit", event => {
     event.preventDefault(); const { operation: command, ...target } = nameAction;
     void operation(command, { ...target, name: $("name").value.trim() }).then(() => $("name-dialog").close()).catch(report);
   });
-  $("delete").addEventListener("click", action(async () => {
-    if (!confirm(`${tr("Delete preset")}\n${view.name}`)) return;
-    await operation("delete", { id: view.preset_id || view.save_target });
-  }));
-  $("import").addEventListener("click", action(async () => { await flush(); resetFormat("import"); $("import-text").value = ""; importChanged(); $("import-dialog").showModal(); $("import-text").focus(); }));
+  $("presets-autoeq").addEventListener("click", () => openAutoEq(""));
+  $("autoeq-choose").addEventListener("click", () => openAutoEq(view.autoeq_offer || ""));
+  $("autoeq-dismiss").addEventListener("click", action(() => operation("dismiss_auto_eq")));
+  $("autoeq-search").addEventListener("input", () => { clearTimeout(autoEqTimer); autoEqTimer = setTimeout(() => void searchAutoEq(), 250); });
+  $("presets-import").addEventListener("click", action(async () => { await flush(); resetFormat("import"); $("import-text").value = ""; importChanged(); $("import-dialog").showModal(); $("import-text").focus(); }));
   $("import-text").addEventListener("input", importChanged);
   $("import-open").addEventListener("click", () => $("file").click());
   $("file").addEventListener("change", action(async () => { const file = $("file").files[0]; if (file) setImportText(await file.text()); $("file").value = ""; }));
@@ -355,7 +406,6 @@ export function init() {
     try { await operation("import", { text: $("import-text").value, format: format("import") }); $("import-dialog").close(); }
     catch (error) { $("import-accept").disabled = false; showError("import-error", error.message); }
   });
-  $("export").addEventListener("click", action(async () => { await flush(); resetFormat("export"); await showExport(); $("export-dialog").showModal(); }));
   for (const input of document.querySelectorAll('input[name="eq-export-format"]')) input.addEventListener("change", () => void showExport());
   $("export-copy").addEventListener("click", async () => {
     const icon = $("export-copy").querySelector(".icon");

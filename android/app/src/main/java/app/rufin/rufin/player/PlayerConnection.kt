@@ -156,9 +156,9 @@ internal class PlayerConnection(private val connection: RufinConnection) {
                     withContext(Dispatchers.IO) { owner.playerPreferenceOptions() }.let { preferenceOptions = it }
                     coroutineScope {
                         launch {
-                            service.outputs.routes.map { routes -> routes.firstOrNull { it.selected }?.id }
+                            service.outputs.routes.map { routes -> routes.firstOrNull { it.selected }?.let { it.id to it.name } }
                                 .distinctUntilChanged().collect { route ->
-                                    playbackControls.observeLocalOutput(route?.let { "android:$it" })
+                                    playbackControls.observeLocalOutput(route?.let { "android:${it.first}" }, route?.second)
                                 }
                         }
                         launch { while (isActive) {

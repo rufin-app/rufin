@@ -257,4 +257,119 @@
   <object class="GtkFileDialog" id="file_save">
     <property name="title" translatable="yes">Export preset</property>
   </object>
+  <object class="AdwDialog" id="autoeq_dialog">
+    <property name="title" translatable="yes">AutoEQ headphone profiles</property>
+    <property name="content-width">440</property>
+    <property name="content-height">520</property>
+    <property name="child">
+      <object class="AdwToolbarView">
+        <child type="top"><object class="AdwHeaderBar" /></child>
+        <property name="content">
+          <object class="GtkBox">
+            <property name="orientation">vertical</property>
+            <property name="spacing">12</property>
+            <property name="margin-start">16</property>
+            <property name="margin-end">16</property>
+            <property name="margin-bottom">16</property>
+            <child>
+              <object class="GtkSearchEntry" id="autoeq_search">
+                <property name="placeholder-text" translatable="yes">Headphone model</property>
+                <accessibility><property name="label" translatable="yes">Headphone model</property></accessibility>
+              </object>
+            </child>
+            <child>
+              <object class="GtkLabel" id="autoeq_status">
+                <property name="visible">false</property>
+                <property name="wrap">true</property>
+                <property name="xalign">0</property>
+                <style><class name="dim-label" /></style>
+              </object>
+            </child>
+            <child>
+              <object class="GtkScrolledWindow">
+                <property name="hscrollbar-policy">never</property>
+                <property name="vexpand">true</property>
+                <child>
+                  <object class="GtkListBox" id="autoeq_results">
+                    <property name="selection-mode">none</property>
+                    <property name="valign">start</property>
+                    <accessibility><property name="label" translatable="yes">Headphones</property></accessibility>
+                    <style><class name="boxed-list" /></style>
+                  </object>
+                </child>
+              </object>
+            </child>
+            <child>
+              <object class="GtkLabel">
+                <property name="label" translatable="yes">Profiles come from AutoEQ, which picks the best measurement of each headphone. The one you choose becomes this output's equalizer.</property>
+                <property name="wrap">true</property>
+                <property name="xalign">0</property>
+                <style><class name="dim-label" /><class name="caption" /></style>
+              </object>
+            </child>
+          </object>
+        </property>
+      </object>
+    </property>
+  </object>
+  <object class="AdwDialog" id="presets_dialog">
+    <property name="title" translatable="yes">Presets</property>
+    <property name="content-width">440</property>
+    <property name="child">
+      <object class="AdwToolbarView">
+        <child type="top"><object class="AdwHeaderBar" /></child>
+        <property name="content">
+          <object class="GtkBox">
+            <property name="orientation">vertical</property>
+            <property name="spacing">12</property>
+            <property name="margin-start">16</property>
+            <property name="margin-end">16</property>
+            <property name="margin-bottom">16</property>
+            <child>
+              <object class="GtkBox">
+                <property name="spacing">8</property>
+                <child>
+                  <object class="GtkButton" id="presets_autoeq">
+                    <property name="tooltip-text" translatable="yes">AutoEQ headphone profiles</property>
+                    <property name="child">
+                      <object class="AdwButtonContent">
+                        <property name="icon-name">rufin-audio-headphones-symbolic</property>
+                        <property name="label">AutoEQ</property>
+                      </object>
+                    </property>
+                  </object>
+                </child>
+                <child>
+                  <object class="GtkButton" id="presets_import">
+                    <property name="tooltip-text" translatable="yes">Import preset</property>
+                    <property name="child">
+                      <object class="AdwButtonContent">
+                        <property name="icon-name">rufin-document-open-symbolic</property>
+                        <property name="label" translatable="yes">Import</property>
+                      </object>
+                    </property>
+                  </object>
+                </child>
+              </object>
+            </child>
+            <child>
+              <object class="GtkScrolledWindow">
+                <property name="hscrollbar-policy">never</property>
+                <property name="propagate-natural-height">true</property>
+                <property name="max-content-height">420</property>
+                <child>
+                  <object class="GtkListBox" id="presets_list">
+                    <property name="selection-mode">none</property>
+                    <property name="valign">start</property>
+                    <accessibility><property name="label" translatable="yes">Presets</property></accessibility>
+                    <style><class name="boxed-list" /></style>
+                  </object>
+                </child>
+              </object>
+            </child>
+          </object>
+        </property>
+      </object>
+    </property>
+  </object>
 </interface>

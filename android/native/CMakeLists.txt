@@ -19,7 +19,7 @@ find_package(GStreamerMobile REQUIRED COMPONENTS ca_certificates api_app api_aud
     coreelements adder app audioconvert audiomixer audiorate audioresample audiotestsrc gio
     pbtypes rawparse typefindfunctions volume autodetect ${GSTREAMER_PLUGINS_PLAYBACK}
     ${RUFIN_CODECS} ${GSTREAMER_PLUGINS_CODECS_GPL} ${GSTREAMER_PLUGINS_CODECS_RESTRICTED}
-    soup tcp udp rtsp rtp rtpmanager srtp audiofx equalizer level replaygain spectrum bs2b chromaprint
+    soup tcp udp rtsp rtp rtpmanager srtp audiofx level replaygain spectrum bs2b chromaprint
     aiff audiobuffersplit audiofxbad debugutilsbad insertbin soundtouch opensles)
 target_compile_features(GStreamerMobile PRIVATE cxx_std_17)
 target_link_options(GStreamerMobile PRIVATE -Wl,--no-undefined -Wl,--undefined=gst_audio_sink_get_type)

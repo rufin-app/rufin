@@ -42,6 +42,11 @@
               <item translatable="yes">Peak</item>
               <item translatable="yes">Low shelf</item>
               <item translatable="yes">High shelf</item>
+              <item translatable="yes">Low pass</item>
+              <item translatable="yes">High pass</item>
+              <item translatable="yes">Band pass</item>
+              <item translatable="yes">Notch</item>
+              <item translatable="yes">All pass</item>
             </items>
           </object>
         </property>

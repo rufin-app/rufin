@@ -118,7 +118,7 @@ impl TranscodePipeline {
             "appsink max-buffers=8 drop=false"
         };
         let element = gst::parse::launch(&format!(
-            "uridecodebin name=decoder ! identity name=incoming audioconvert name=outgoing ! audioresample ! {raw}identity name=bounds single-segment=true ! {encoder} ! {sink} name=sink sync=false"
+            "uridecodebin name=decoder ! identity name=incoming audioconvert name=outgoing ! audioresample quality=10 ! {raw}identity name=bounds single-segment=true ! {encoder} ! {sink} name=sink sync=false"
         )).map_err(|error| error.to_string())?;
         let bin = element
             .downcast_ref::<gst::Bin>()

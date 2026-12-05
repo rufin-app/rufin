@@ -6,6 +6,9 @@ use gstreamer_controller::{self as controller, prelude::*};
 use serde::{Deserialize, Serialize};
 use std::f64::consts::PI;
 use std::sync::{Arc, Mutex};
+use svf::{Design, Svf, SvfEqualizer};
+
+mod svf;
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "bindings", derive(uniffi::Enum))]
@@ -13,6 +16,17 @@ pub enum FilterKind {
     Peak,
     LowShelf,
     HighShelf,
+    LowPass,
+    HighPass,
+    BandPass,
+    Notch,
+    AllPass,
+}
+impl FilterKind {
+    /// Kinds whose gain shapes the response; the others ignore it.
+    pub fn has_gain(self) -> bool {
+        matches!(self, Self::Peak | Self::LowShelf | Self::HighShelf)
+    }
 }
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "bindings", derive(uniffi::Enum))]
@@ -110,7 +124,7 @@ impl EqProfile {
             .filter(|&i| filters[i].enabled && filters[i].frequency_hz < nyquist)
             .collect::<Vec<_>>();
         let at_centres = |filter: &Filter| {
-            let response = Coefficients::new(filter, rate);
+            let response = Svf::new(filter, rate);
             active
                 .iter()
                 .map(|&i| response.map_or(0.0, |r| r.db(PI * self.bands[i].frequency_hz / nyquist)))
@@ -151,7 +165,9 @@ impl ProcessingConfig {
                 p.bass_db == 0.0
                     && p.treble_db == 0.0
                     && (p.automatic_preamp || p.manual_preamp_db == 0.0)
-                    && p.bands.iter().all(|b| !b.enabled || b.gain_db == 0.0)
+                    && p.bands
+                        .iter()
+                        .all(|b| !b.enabled || (b.kind.has_gain() && b.gain_db == 0.0))
             })
     }
 }
@@ -195,69 +211,15 @@ fn tone(profile: &EqProfile) -> [Filter; 2] {
         enabled: true,
     })
 }
-#[derive(Clone, Copy)]
-struct Coefficients {
-    numerator: [f64; 3],
-    denominator: [f64; 3],
-}
-impl Coefficients {
-    fn new(filter: &Filter, rate: u32) -> Option<Self> {
-        if !filter.enabled || filter.gain_db == 0.0 || filter.frequency_hz >= f64::from(rate) / 2.0
-        {
-            return None;
-        }
-        let a = 10_f64.powf(filter.gain_db / 40.0);
-        let c = (2.0 * PI * filter.frequency_hz / f64::from(rate)).cos();
-        let width = (2.0 * PI * native_bandwidth_hz(filter, rate) / f64::from(rate)).min(PI - 1e-8);
-        let alpha = (width / 2.0).tan();
-        let p = a + 1.0;
-        let m = a - 1.0;
-        let d = 2.0 * a.sqrt() * alpha;
-        let (numerator, denominator) = match filter.kind {
-            FilterKind::Peak => (
-                [1.0 + alpha * a, -2.0 * c, 1.0 - alpha * a],
-                [1.0 + alpha / a, -2.0 * c, 1.0 - alpha / a],
-            ),
-            FilterKind::LowShelf => (
-                [
-                    a * (p - m * c + d),
-                    2.0 * a * (m - p * c),
-                    a * (p - m * c - d),
-                ],
-                [p + m * c + d, -2.0 * (m + p * c), p + m * c - d],
-            ),
-            FilterKind::HighShelf => (
-                [
-                    a * (p + m * c + d),
-                    -2.0 * a * (m + p * c),
-                    a * (p + m * c - d),
-                ],
-                [p - m * c + d, 2.0 * (m - p * c), p - m * c - d],
-            ),
-        };
-        Some(Self {
-            numerator,
-            denominator,
-        })
-    }
-    fn db(&self, omega: f64) -> f64 {
-        let power = |v: [f64; 3]| {
-            let re = v[0] + v[1] * omega.cos() + v[2] * (2.0 * omega).cos();
-            let im = -v[1] * omega.sin() - v[2] * (2.0 * omega).sin();
-            re * re + im * im
-        };
-        10.0 * (power(self.numerator) / power(self.denominator)).log10()
-    }
-}
-fn coefficients(profile: &EqProfile, rate: u32) -> Vec<Coefficients> {
+fn coefficients(profile: &EqProfile, rate: u32) -> Vec<Svf> {
     profile
         .filters(rate)
         .iter()
         .chain(tone(profile).iter())
-        .filter_map(|f| Coefficients::new(f, rate))
+        .filter_map(|f| Svf::new(f, rate))
         .collect()
 }
-fn response(coefficients: &[Coefficients], rate: u32, frequency: f64) -> f64 {
+fn response(coefficients: &[Svf], rate: u32, frequency: f64) -> f64 {
     coefficients
         .iter()
         .map(|c| c.db(2.0 * PI * frequency / f64::from(rate)))
@@ -272,7 +234,7 @@ pub fn effective_preamp_db(profile: &EqProfile, rate: u32) -> f64 {
     }
     headroom_db(profile, rate, &coefficients(profile, rate))
 }
-fn headroom_db(profile: &EqProfile, rate: u32, filters: &[Coefficients]) -> f64 {
+fn headroom_db(profile: &EqProfile, rate: u32, filters: &[Svf]) -> f64 {
     if filters.is_empty() {
         return 0.0;
     }
@@ -347,83 +309,19 @@ pub fn response_curve_db(profile: &EqProfile, rate: u32, frequencies: &[f64]) ->
         .collect()
 }
 
-#[derive(Clone)]
-struct Control {
-    object: gst::Object,
-    property: &'static str,
-    curve: controller::InterpolationControlSource,
-    target: f64,
-}
-impl Control {
-    fn new(object: &gst::Object, property: &'static str, target: f64) -> Result<Self, String> {
-        if property != "gain" && property != "volume" {
-            object.set_property(property, target);
-        }
-        let curve = controller::InterpolationControlSource::new();
-        curve.set_mode(controller::InterpolationMode::Linear);
-        let binding = controller::DirectControlBinding::new_absolute(object, property, &curve);
-        object
-            .add_control_binding(&binding)
-            .map_err(|e| e.to_string())?;
-        Ok(Self {
-            object: object.clone(),
-            property,
-            curve,
-            target,
-        })
-    }
-    fn set(&mut self, time: gst::ClockTime, target: f64, ramp: bool, delay: bool) {
-        let current = ControlSourceExt::value(&self.curve, time)
-            .unwrap_or_else(|| self.object.property::<f64>(self.property));
-        self.curve.unset_all();
-        if ramp && current != target {
-            self.curve.set(time, current);
-            let start = time
-                + if delay {
-                    gst::ClockTime::from_mseconds(50)
-                } else {
-                    gst::ClockTime::ZERO
-                };
-            if delay {
-                self.curve.set(start, current);
-            }
-            self.curve
-                .set(start + gst::ClockTime::from_mseconds(50), target);
-        } else {
-            self.curve.set(time, target);
-        }
-        self.target = target;
-    }
-    fn rebase(&self, previous: gst::ClockTime, start: gst::ClockTime) {
-        let current = ControlSourceExt::value(&self.curve, previous).unwrap_or(self.target);
-        let remaining = self
-            .curve
-            .list_control_points()
-            .last()
-            .map_or(gst::ClockTime::ZERO, |p| {
-                p.timestamp().saturating_sub(previous)
-            });
-        self.curve.unset_all();
-        self.curve.set(start, current);
-        self.curve.set(start + remaining, self.target);
-    }
-}
 struct Prepared {
     config: ProcessingConfig,
-    stages: [Option<gst::Element>; 5],
-    controls: Vec<Control>,
-    targets: Vec<f64>,
+    stages: [Option<gst::Element>; 2],
+    design: Option<Design>,
     preamp_db: f64,
     rate: Option<u32>,
-    bank_shape: Vec<FilterKind>,
 }
 struct EffectsState {
     config: ProcessingConfig,
-    bank_shape: Vec<FilterKind>,
     balance_curve: controller::InterpolationControlSource,
     last_balance: f64,
-    stages: [Option<gst::Element>; 5],
-    controls: Vec<Control>,
+    /// Crossfeed and meter.
+    stages: [Option<gst::Element>; 2],
     info: Option<audio::AudioInfo>,
     prepared_rate: Option<u32>,
     pending: Option<Prepared>,
@@ -436,7 +334,8 @@ struct EffectsState {
 pub struct EffectsBin {
     root: gst::Element,
     input: gst::Pad,
-    slots: [gst::Element; 5],
+    equalizer: SvfEqualizer,
+    slots: [gst::Element; 2],
     channels: gst::Element,
     mono_caps: gst::Element,
     state: Arc<Mutex<EffectsState>>,
@@ -446,9 +345,6 @@ pub struct EffectsBin {
 impl EffectsBin {
     pub fn validate_available(config: &ProcessingConfig) -> Result<(), String> {
         config.validate()?;
-        if config.equalizer.is_some() && gst::ElementFactory::find("equalizer-nbands").is_none() {
-            return Err("Equalizer is unavailable: equalizer-nbands is not installed".into());
-        }
         if config.crossfeed && gst::ElementFactory::find("bs2b").is_none() {
             return Err("Crossfeed is unavailable: bs2b is not installed".into());
         }
@@ -473,24 +369,29 @@ impl EffectsBin {
                 .field("layout", "interleaved")
                 .build(),
         );
+        let equalizer = SvfEqualizer::new("rufin-equalizer");
         let slots = [
-            element("insertbin", "rufin-preamp-slot")?,
-            element("insertbin", "rufin-eq-slot")?,
-            element("insertbin", "rufin-tone-slot")?,
             element("insertbin", "rufin-crossfeed-slot")?,
             element("insertbin", "rufin-meter-slot")?,
         ];
         let channels = element("audioconvert", "rufin-channel-controls")?;
         let mono = element("audioconvert", "rufin-mono")?;
         let mono_caps = element("capsfilter", "rufin-mono-caps")?;
-        let mut chain = vec![&convert, &floating];
-        chain.extend(slots[..4].iter());
-        chain.extend([&channels, &mono, &mono_caps, &slots[4]]);
+        let chain = [
+            &convert,
+            &floating,
+            equalizer.upcast_ref(),
+            &slots[0],
+            &channels,
+            &mono,
+            &mono_caps,
+            &slots[1],
+        ];
         root.add_many(&chain).map_err(|e| e.to_string())?;
         gst::Element::link_many(&chain).map_err(|e| e.to_string())?;
         for (name, target) in [
             ("sink", convert.static_pad("sink").unwrap()),
-            ("src", slots[4].static_pad("src").unwrap()),
+            ("src", slots[1].static_pad("src").unwrap()),
         ] {
             let pad = gst::GhostPad::builder_with_target(&target)
                 .map_err(|e| e.to_string())?
@@ -501,7 +402,6 @@ impl EffectsBin {
         }
         let state = Arc::new(Mutex::new(EffectsState {
             config: ProcessingConfig::default(),
-            bank_shape: Vec::new(),
             balance_curve: {
                 let curve = controller::InterpolationControlSource::new();
                 curve.set_mode(controller::InterpolationMode::Linear);
@@ -509,7 +409,6 @@ impl EffectsBin {
             },
             last_balance: 0.0,
             stages: std::array::from_fn(|_| None),
-            controls: Vec::new(),
             info: None,
             prepared_rate: None,
             pending: None,
@@ -523,6 +422,7 @@ impl EffectsBin {
         let probe_slots = slots.clone();
         let probe_channels = channels.clone();
         let probe_mono = mono_caps.clone();
+        let probe_equalizer = equalizer.clone();
         input.add_probe(
             gst::PadProbeType::EVENT_DOWNSTREAM | gst::PadProbeType::BUFFER,
             move |pad, probe| {
@@ -564,9 +464,6 @@ impl EffectsBin {
                                     .position()
                                     .and_then(|p| segment.to_stream_time(p))
                                     .unwrap_or(gst::ClockTime::ZERO);
-                                for control in &state.controls {
-                                    control.rebase(state.frontier, start);
-                                }
                                 let current =
                                     ControlSourceExt::value(&state.balance_curve, state.frontier)
                                         .unwrap_or(state.last_balance);
@@ -599,11 +496,14 @@ impl EffectsBin {
                         })
                         .unwrap_or(state.frontier);
                     if let Some(prepared) = state.pending.take() {
-                        install(&mut state, prepared, &probe_slots, &probe_mono, time);
-                    }
-                    // Equalizer passthrough skips its own controller update. Synchronize before its dirty-coefficient check.
-                    for control in &state.controls {
-                        let _ = control.object.sync_values(time);
+                        install(
+                            &mut state,
+                            prepared,
+                            &probe_slots,
+                            &probe_mono,
+                            &probe_equalizer,
+                            time,
+                        );
                     }
                     let balance = ControlSourceExt::value(&state.balance_curve, time)
                         .unwrap_or(state.config.balance);
@@ -622,6 +522,7 @@ impl EffectsBin {
         let mut bin = Self {
             root: root.upcast(),
             input,
+            equalizer,
             slots,
             channels,
             mono_caps,
@@ -663,20 +564,10 @@ impl EffectsBin {
         self.prepare(&self.requested.clone())
     }
     fn prepare(&self, config: &ProcessingConfig) -> Result<(), String> {
-        let (info, mut stages, mut controls, bank_shape) = {
+        let (info, mut stages) = {
             let state = self.state.lock().unwrap_or_else(|p| p.into_inner());
-            let (stages, controls, shape) = state
-                .pending
-                .as_ref()
-                .map_or((&state.stages, &state.controls, &state.bank_shape), |p| {
-                    (&p.stages, &p.controls, &p.bank_shape)
-                });
-            (
-                state.info.clone(),
-                stages.clone(),
-                controls.clone(),
-                shape.clone(),
-            )
+            let stages = state.pending.as_ref().map_or(&state.stages, |p| &p.stages);
+            (state.info.clone(), stages.clone())
         };
         let rate = info.as_ref().map(audio::AudioInfo::rate);
         let processing_rate = rate.unwrap_or(48_000);
@@ -693,114 +584,41 @@ impl EffectsBin {
         }
         let profile = config.equalizer.as_ref();
         let preamp_db = profile.map_or(0.0, |p| effective_preamp_db(p, processing_rate));
-        // Keep a bypassed bank so enabling it again preserves its native filter history.
-        if profile.is_some() && stages[0].is_none() {
-            stages[0] = Some(element("volume", "rufin-eq-preamp")?);
-        }
-        if let Some(profile) = profile {
-            let shape_changed =
-                bank_shape != profile.bands.iter().map(|b| b.kind).collect::<Vec<_>>();
-            if stages[1].is_none() || shape_changed {
-                stages[1] = if profile.bands.is_empty() {
-                    None
-                } else {
-                    Some(bank("rufin-equalizer", &profile.bands)?)
-                };
-            }
-            if stages[2].is_none() {
-                stages[2] = Some(bank("rufin-tone", &tone(profile))?);
-            }
-        }
+        let design = profile.map(|p| {
+            let mut filters = p.filters(processing_rate);
+            filters.extend(tone(p));
+            Design::new(&filters, preamp_db, processing_rate)
+        });
         if config.crossfeed {
             if info.is_some() {
-                if stages[3].is_none() {
-                    stages[3] = Some(element("bs2b", "rufin-crossfeed")?);
+                if stages[0].is_none() {
+                    stages[0] = Some(element("bs2b", "rufin-crossfeed")?);
                 }
             } else {
                 if gst::ElementFactory::find("bs2b").is_none() {
                     return Err("Crossfeed is unavailable: bs2b is not installed".into());
                 }
-                stages[3] = None;
+                stages[0] = None;
             }
         } else {
-            stages[3] = None;
+            stages[0] = None;
         }
         if self.meter {
-            if stages[4].is_none() {
+            if stages[1].is_none() {
                 let level = element("level", "rufin-processing-level")?;
                 level.set_property("interval", 100_000_000_u64);
                 level.set_property("post-messages", true);
-                stages[4] = Some(level);
+                stages[1] = Some(level);
             }
         } else {
-            stages[4] = None;
-        }
-        let mut targets = Vec::new();
-        let mut desired = Vec::new();
-        if let Some(preamp) = &stages[0] {
-            desired.push((
-                preamp.clone().upcast::<gst::Object>(),
-                "volume",
-                10_f64.powf(preamp_db / 20.0),
-            ));
-        }
-        for (index, filters) in [
-            (1, profile.map(|p| p.filters(processing_rate))),
-            (2, profile.map(|p| tone(p).to_vec())),
-        ] {
-            let Some(bank) = &stages[index] else {
-                continue;
-            };
-            let proxy = bank.dynamic_cast_ref::<gst::ChildProxy>().unwrap();
-            for i in 0..proxy.children_count() {
-                let band = proxy
-                    .child_by_index(i)
-                    .unwrap()
-                    .downcast::<gst::Object>()
-                    .unwrap();
-                let filter = filters.as_ref().and_then(|v| v.get(i as usize));
-                let active = filter
-                    .filter(|f| f.enabled && f.frequency_hz < f64::from(processing_rate) / 2.0);
-                desired.push((band.clone(), "gain", active.map_or(0.0, |f| f.gain_db)));
-                if let Some(filter) = filter {
-                    desired.push((band.clone(), "freq", filter.frequency_hz));
-                    desired.push((
-                        band,
-                        "bandwidth",
-                        active.map_or(0.0, |f| native_bandwidth_hz(f, processing_rate)),
-                    ));
-                } else {
-                    for property in ["freq", "bandwidth"] {
-                        let value = controls
-                            .iter()
-                            .find(|c| c.object == band && c.property == property)
-                            .map_or_else(|| band.property::<f64>(property), |c| c.target);
-                        desired.push((band.clone(), property, value));
-                    }
-                }
-            }
-        }
-        let mut next_controls = Vec::with_capacity(desired.len());
-        for (object, property, target) in desired {
-            let control = if let Some(i) = controls
-                .iter()
-                .position(|c| c.object == object && c.property == property)
-            {
-                controls.swap_remove(i)
-            } else {
-                Control::new(&object, property, target)?
-            };
-            targets.push(target);
-            next_controls.push(control);
+            stages[1] = None;
         }
         let prepared = Prepared {
             config: config.clone(),
             stages,
-            controls: next_controls,
-            targets,
+            design,
             preamp_db,
             rate,
-            bank_shape: profile.map_or(bank_shape, |p| p.bands.iter().map(|b| b.kind).collect()),
         };
         let mut state = self.state.lock().unwrap_or_else(|p| p.into_inner());
         if state.info != info {
@@ -813,7 +631,14 @@ impl EffectsBin {
         }
         if self.root.current_state() < gst::State::Paused || state.block.is_some() {
             let time = state.frontier;
-            install(&mut state, prepared, &self.slots, &self.mono_caps, time);
+            install(
+                &mut state,
+                prepared,
+                &self.slots,
+                &self.mono_caps,
+                &self.equalizer,
+                time,
+            );
         } else {
             let structural =
                 state.stages != prepared.stages || state.config.mono != prepared.config.mono;
@@ -822,13 +647,14 @@ impl EffectsBin {
                 let weak = Arc::downgrade(&self.state);
                 let slots = self.slots.clone();
                 let mono = self.mono_caps.clone();
+                let equalizer = self.equalizer.clone();
                 self.input
                     .add_probe(gst::PadProbeType::BLOCK_DOWNSTREAM, move |pad, _| {
                         if let Some(state) = weak.upgrade() {
                             let mut state = state.lock().unwrap_or_else(|p| p.into_inner());
                             if let Some(prepared) = state.pending.take() {
                                 let time = state.frontier;
-                                install(&mut state, prepared, &slots, &mono, time);
+                                install(&mut state, prepared, &slots, &mono, &equalizer, time);
                                 pad.mark_reconfigure();
                             }
                         }
@@ -871,7 +697,7 @@ impl EffectsBin {
     }
     pub fn meter_message(&self, message: &gst::MessageRef) -> Option<Vec<f64>> {
         let state = self.state.lock().unwrap_or_else(|p| p.into_inner());
-        let level = state.stages[4].as_ref()?;
+        let level = state.stages[1].as_ref()?;
         if message.src() != Some(level.upcast_ref()) {
             return None;
         }
@@ -891,28 +717,12 @@ fn element(factory: &str, name: &str) -> Result<gst::Element, String> {
         .build()
         .map_err(|e| format!("{factory} is unavailable: {e}"))
 }
-fn bank(name: &str, filters: &[Filter]) -> Result<gst::Element, String> {
-    let bank = element("equalizer-nbands", name)?;
-    bank.set_property("num-bands", filters.len() as u32);
-    let proxy = bank.dynamic_cast_ref::<gst::ChildProxy>().unwrap();
-    for (i, filter) in filters.iter().enumerate() {
-        let band = proxy.child_by_index(i as u32).unwrap();
-        band.set_property_from_str(
-            "type",
-            match filter.kind {
-                FilterKind::Peak => "peak",
-                FilterKind::LowShelf => "low-shelf",
-                FilterKind::HighShelf => "high-shelf",
-            },
-        );
-    }
-    Ok(bank)
-}
 fn install(
     state: &mut EffectsState,
-    mut prepared: Prepared,
-    slots: &[gst::Element; 5],
+    prepared: Prepared,
+    slots: &[gst::Element; 2],
     mono: &gst::Element,
+    equalizer: &SvfEqualizer,
     time: gst::ClockTime,
 ) {
     let null = std::ptr::null_mut::<std::ffi::c_void>();
@@ -928,38 +738,8 @@ fn install(
             slot.emit_by_name::<()>("append", &[new, &null, &null]);
         }
     }
+    equalizer.set_design(prepared.design);
     let ramp = state.started && !structural;
-    let first_enable = state.stages[1].is_none() && prepared.stages[1].is_some();
-    for (control, target) in prepared.controls.iter_mut().zip(prepared.targets) {
-        let preamp = control.property == "volume";
-        let current = ControlSourceExt::value(&control.curve, time)
-            .unwrap_or_else(|| control.object.property::<f64>(control.property));
-        let automatic = prepared
-            .config
-            .equalizer
-            .as_ref()
-            .is_some_and(|p| p.automatic_preamp)
-            || (prepared.config.equalizer.is_none()
-                && state
-                    .config
-                    .equalizer
-                    .as_ref()
-                    .is_some_and(|p| p.automatic_preamp));
-        control.set(
-            time,
-            target,
-            (ramp
-                || (state.started
-                    && (first_enable
-                        || state
-                            .controls
-                            .iter()
-                            .any(|old| old.object == control.object))))
-                && !(preamp && automatic && target < current),
-            preamp && automatic && target > current,
-        );
-        let _ = control.object.sync_values(time);
-    }
     let current = ControlSourceExt::value(&state.balance_curve, time).unwrap_or(state.last_balance);
     state.balance_curve.unset_all();
     state.balance_curve.set(
@@ -986,10 +766,8 @@ fn install(
             },
         );
     }
-    state.bank_shape = prepared.bank_shape;
     state.config = prepared.config.clone();
     state.stages = prepared.stages;
-    state.controls = prepared.controls;
     state.applied = Some((prepared.config, prepared.rate, prepared.preamp_db));
     notify_changed(&slots[0]);
 }

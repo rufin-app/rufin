@@ -10,9 +10,21 @@ use audio_processing::effects::{
 };
 use gtk::glib;
 use gtk::subclass::prelude::*;
-use localization::tr;
+use localization::{tr, tr_with};
 use rufin_core::playback::PlaybackOwner;
 use rufin_core::{EqCastFormat, EqEdit, EqPresetFormat, EqPresetSummary, EqSubscription, EqView};
+
+/// The filter type menu's entries, in order.
+const FILTER_KINDS: [FilterKind; 8] = [
+    FilterKind::Peak,
+    FilterKind::LowShelf,
+    FilterKind::HighShelf,
+    FilterKind::LowPass,
+    FilterKind::HighPass,
+    FilterKind::BandPass,
+    FilterKind::Notch,
+    FilterKind::AllPass,
+];
 
 pub fn equalizer_preset_title(name: &str) -> String {
     match name {
@@ -197,14 +209,15 @@ struct Editor {
     enabled: gtk::Switch,
     toolbar: gtk::Box,
     editor: gtk::Box,
+    autoeq_offer: adw::ActionRow,
     effects: adw::ExpanderRow,
     unavailable: gtk::Label,
     assigned: gtk::CheckButton,
     preset: adw::ComboRow,
     save: gtk::Button,
     preset_indicator: crate::player::preset_name::PresetIndicator,
-    rename: gtk::Button,
-    delete: gtk::Button,
+    /// The Presets dialog's list while it is open.
+    presets_list: RefCell<glib::WeakRef<gtk::ListBox>>,
     custom_title: String,
     preset_names: gtk::StringList,
     preset_items: RefCell<Vec<EqPresetSummary>>,
@@ -289,8 +302,8 @@ impl EqualizerSurface {
             toolbar: gtk::Box, editor: gtk::Box, effects: adw::ExpanderRow,
             unavailable: gtk::Label,
             preset: adw::ComboRow, save: gtk::Button,
-            rename: gtk::Button, delete: gtk::Button, duplicate: gtk::Button,
-            import: gtk::Button, export: gtk::Button,
+            manage: gtk::Button,
+            autoeq_offer: adw::ActionRow, autoeq_choose: gtk::Button, autoeq_dismiss: gtk::Button,
             custom_title: gtk::Label, preset_names: gtk::StringList,
             output_host: gtk::Box, graphic: gtk::Box, parametric: gtk::Box,
             mode: gtk::Box, graphic_mode: gtk::ToggleButton, parametric_mode: gtk::ToggleButton,
@@ -338,14 +351,14 @@ impl EqualizerSurface {
             enabled,
             toolbar,
             editor: editor_widget,
+            autoeq_offer,
             effects,
             unavailable,
             assigned,
             preset,
             save,
             preset_indicator: crate::player::preset_name::PresetIndicator::default(),
-            rename,
-            delete,
+            presets_list: RefCell::default(),
             custom_title: custom_title.text().to_string(),
             preset_names,
             preset_items: RefCell::new(Vec::new()),
@@ -398,17 +411,6 @@ impl EqualizerSurface {
         });
         editor.connect();
         editor.refresh(view);
-        for (button, kind) in [
-            (duplicate, NameAction::Duplicate),
-            (editor.rename.clone(), NameAction::Rename),
-        ] {
-            let weak = Rc::downgrade(&editor);
-            button.connect_clicked(move |_| {
-                if let Some(editor) = weak.upgrade() {
-                    editor.name_dialog(kind);
-                }
-            });
-        }
         let weak = Rc::downgrade(&editor);
         editor.save.connect_clicked(move |_| {
             let Some(editor) = weak.upgrade() else { return };
@@ -420,26 +422,33 @@ impl EqualizerSurface {
                     async move { owner.save_equalizer_preset(output, None).await.map(|_| ()) },
                 );
             } else {
-                editor.name_dialog(NameAction::Save);
+                let name = editor.view.borrow().name.clone();
+                editor.name_dialog(NameAction::Save, None, &name);
             }
         });
         let weak = Rc::downgrade(&editor);
-        editor.delete.connect_clicked(move |_| {
+        manage.connect_clicked(move |_| {
             if let Some(editor) = weak.upgrade() {
-                editor.confirm_delete();
+                editor.presets_dialog();
             }
         });
         let weak = Rc::downgrade(&editor);
-        import.connect_clicked(move |_| {
-            if let Some(editor) = weak.upgrade() {
-                editor.import_dialog();
-            }
+        autoeq_choose.connect_clicked(move |_| {
+            let Some(editor) = weak.upgrade() else { return };
+            let device = editor
+                .view
+                .borrow()
+                .autoeq_offer
+                .clone()
+                .unwrap_or_default();
+            editor.autoeq_dialog(&device);
         });
         let weak = Rc::downgrade(&editor);
-        export.connect_clicked(move |_| {
-            if let Some(editor) = weak.upgrade() {
-                editor.export_dialog();
-            }
+        autoeq_dismiss.connect_clicked(move |_| {
+            let Some(editor) = weak.upgrade() else { return };
+            let owner = editor.owner.clone();
+            let output = editor.output();
+            editor.run(async move { owner.dismiss_autoeq(output).await });
         });
         let weak = Rc::downgrade(&editor);
         editor.preset.connect_selected_notify(move |row| {
@@ -519,6 +528,7 @@ impl Editor {
         glib::spawn_future_local(async move {
             let result = task.await;
             let Some(editor) = weak.upgrade() else { return };
+            editor.refresh_presets();
             match result {
                 Ok(Ok(())) => {}
                 Ok(Err(error)) => editor.feedback.show_feedback_toast(error),
@@ -981,11 +991,10 @@ impl Editor {
             let weak = Rc::downgrade(self);
             kind.connect_selected_notify(move |dropdown| {
                 if let Some(editor) = weak.upgrade() {
-                    let value = match dropdown.selected() {
-                        1 => FilterKind::LowShelf,
-                        2 => FilterKind::HighShelf,
-                        _ => FilterKind::Peak,
-                    };
+                    let value = FILTER_KINDS
+                        .get(dropdown.selected() as usize)
+                        .copied()
+                        .unwrap_or(FilterKind::Peak);
                     editor.edit(EqEdit::BandKind {
                         index: index as u32,
                         value,
@@ -1052,6 +1061,11 @@ impl Editor {
     fn refresh(self: &Rc<Self>, view: EqView) {
         let first = !self.initialized.replace(true);
         let previous = self.view.replace(view.clone());
+        self.autoeq_offer.set_visible(view.autoeq_offer.is_some());
+        if let Some(device) = &view.autoeq_offer {
+            self.autoeq_offer
+                .set_subtitle(&tr_with("For {device}", &[("device", device)]));
+        }
         self.peak_row.set_title(
             &self
                 .peak_titles
@@ -1176,9 +1190,6 @@ impl Editor {
         self.mode.set_sensitive(view.available);
         self.save
             .set_sensitive(view.modified || view.preset_id.is_none());
-        let saved = view.preset_id.is_some() && !view.preset_builtin;
-        self.rename.set_sensitive(saved);
-        self.delete.set_sensitive(saved);
         self.layout.set_selected(match view.profile.layout {
             BandLayout::Classic10 => 0,
             BandLayout::Bands18 => 1,
@@ -1275,11 +1286,13 @@ impl Editor {
                 .scale
                 .update_property(&[gtk::accessible::Property::Label(&title)]);
             widgets.enabled.set_active(band.enabled);
-            widgets.kind.set_selected(match band.kind {
-                FilterKind::Peak => 0,
-                FilterKind::LowShelf => 1,
-                FilterKind::HighShelf => 2,
-            });
+            widgets.kind.set_selected(
+                FILTER_KINDS
+                    .iter()
+                    .position(|kind| *kind == band.kind)
+                    .unwrap_or(0) as u32,
+            );
+            widgets.gain_value.set_sensitive(band.kind.has_gain());
             if !widgets.frequency_value.has_focus() {
                 widgets
                     .frequency_value
@@ -1433,7 +1446,7 @@ impl Editor {
         self.parametric_plot.queue_draw();
     }
 
-    fn refresh_presets(&self) {
+    fn refresh_presets(self: &Rc<Self>) {
         let presets = self.owner.equalizer_presets();
         let syncing = self.syncing.replace(true);
         if *self.preset_items.borrow() != presets || self.preset_names.n_items() == 0 {
@@ -1446,6 +1459,7 @@ impl Editor {
                 }
             }));
             *self.preset_items.borrow_mut() = presets;
+            self.fill_presets_list();
             self.preset_names.splice(
                 0,
                 self.preset_names.n_items(),
@@ -1476,42 +1490,39 @@ impl Editor {
 use crate::player::preset_name::NameAction;
 
 impl Editor {
-    fn name_dialog(self: &Rc<Self>, action: NameAction) {
+    /// Names a new preset from the output's edits, or the copy or new name of preset `id`.
+    fn name_dialog(self: &Rc<Self>, action: NameAction, id: Option<String>, name: &str) {
         let Some(root) = self.root.upgrade() else {
             return;
         };
-        let view = self.view.borrow().clone();
         let weak = Rc::downgrade(self);
-        crate::player::preset_name::present(&root, action, &view.name.clone(), move |name| {
+        crate::player::preset_name::present(&root, action, name, move |name| {
             let Some(editor) = weak.upgrade() else { return };
             let owner = editor.owner.clone();
-            let view = view.clone();
+            let output = editor.output();
+            let id = id.clone();
             editor.run(async move {
-                match action {
-                    NameAction::Save => owner
-                        .save_equalizer_preset(view.output, Some(name))
+                match (action, id) {
+                    (NameAction::Save, _) => owner
+                        .save_equalizer_preset(output, Some(name))
                         .await
                         .map(|_| ()),
-                    NameAction::Duplicate => owner
-                        .duplicate_equalizer_preset(view.output, name)
+                    (NameAction::Duplicate, Some(id)) => owner
+                        .duplicate_equalizer_preset(output, id, name)
                         .await
                         .map(|_| ()),
-                    NameAction::Rename => match view.preset_id {
-                        Some(id) => owner.rename_equalizer_preset(id, name).await,
-                        None => Ok(()),
-                    },
+                    (NameAction::Rename, Some(id)) => owner.rename_equalizer_preset(id, name).await,
+                    (_, None) => Ok(()),
                 }
             });
         });
     }
 
-    fn confirm_delete(self: &Rc<Self>) {
+    fn confirm_delete(self: &Rc<Self>, id: String, name: &str) {
         let resource = "player/equalizer-dialogs.ui";
         let builder = crate::ui_resource::builder(resource);
         crate::objects!(builder, resource, { confirm: adw::AlertDialog });
-        let view = self.view.borrow().clone();
-        let Some(id) = view.preset_id else { return };
-        confirm.set_body(&view.name);
+        confirm.set_body(name);
         let root = self.root.clone();
         let weak = Rc::downgrade(self);
         glib::spawn_future_local(async move {
@@ -1524,6 +1535,114 @@ impl Editor {
             let owner = editor.owner.clone();
             editor.run(async move { owner.delete_equalizer_preset(id).await });
         });
+    }
+
+    /// Searches AutoEQ, starting from `query`; the headphone picked becomes this output's
+    /// equalizer.
+    fn autoeq_dialog(self: &Rc<Self>, query: &str) {
+        let Some(root) = self.root.upgrade() else {
+            return;
+        };
+        let resource = "player/equalizer-dialogs.ui";
+        let builder = crate::ui_resource::builder(resource);
+        crate::objects!(builder, resource, {
+            autoeq_dialog: adw::Dialog, autoeq_search: gtk::SearchEntry,
+            autoeq_results: gtk::ListBox, autoeq_status: gtk::Label,
+        });
+        let generation = Rc::new(Cell::new(0_u64));
+        let weak = Rc::downgrade(self);
+        let dialog = autoeq_dialog.downgrade();
+        let results = autoeq_results.downgrade();
+        let status = autoeq_status.downgrade();
+        autoeq_search.connect_search_changed(move |entry| {
+            let Some(editor) = weak.upgrade() else { return };
+            let query = entry.text().to_string();
+            let this = generation.get() + 1;
+            generation.set(this);
+            let owner = editor.owner.clone();
+            let searched = !query.trim().is_empty();
+            let task = editor
+                .runtime
+                .spawn(async move { owner.search_autoeq(query).await });
+            let (weak, dialog, results, status) = (
+                weak.clone(),
+                dialog.clone(),
+                results.clone(),
+                status.clone(),
+            );
+            let generation = generation.clone();
+            glib::spawn_future_local(async move {
+                let found = task
+                    .await
+                    .map_err(|e| e.to_string())
+                    .and_then(|r| r.map_err(|e| e.to_string()));
+                let (Some(results), Some(status)) = (results.upgrade(), status.upgrade()) else {
+                    return;
+                };
+                if generation.get() != this {
+                    return;
+                }
+                results.remove_all();
+                let found = match found {
+                    Ok(found) => found,
+                    Err(message) => {
+                        status.set_text(&message);
+                        status.set_visible(true);
+                        return;
+                    }
+                };
+                status.set_text(&tr("No headphones found"));
+                status.set_visible(searched && found.is_empty());
+                for headphone in found {
+                    let row = adw::ActionRow::builder()
+                        .title(&headphone.name)
+                        .subtitle(&headphone.source)
+                        .use_markup(false)
+                        .activatable(true)
+                        .build();
+                    let (weak, dialog, status) = (weak.clone(), dialog.clone(), status.downgrade());
+                    row.connect_activated(move |row| {
+                        let Some(editor) = weak.upgrade() else { return };
+                        let owner = editor.owner.clone();
+                        let output = editor.output();
+                        let headphone = headphone.clone();
+                        let task = editor
+                            .runtime
+                            .spawn(async move { owner.apply_autoeq(output, headphone).await });
+                        row.set_sensitive(false);
+                        let (row, dialog, status) =
+                            (row.downgrade(), dialog.clone(), status.clone());
+                        glib::spawn_future_local(async move {
+                            match task
+                                .await
+                                .map_err(|e| e.to_string())
+                                .and_then(|r| r.map_err(|e| e.to_string()))
+                            {
+                                Ok(_) => {
+                                    if let Some(dialog) = dialog.upgrade() {
+                                        dialog.close();
+                                    }
+                                }
+                                Err(message) => {
+                                    if let Some(row) = row.upgrade() {
+                                        row.set_sensitive(true);
+                                    }
+                                    if let Some(status) = status.upgrade() {
+                                        status.set_text(&message);
+                                        status.set_visible(true);
+                                    }
+                                }
+                            }
+                        });
+                    });
+                    results.append(&row);
+                }
+            });
+        });
+        autoeq_search.set_text(query);
+        autoeq_search.emit_by_name::<()>("search-changed", &[]);
+        autoeq_dialog.set_focus(Some(&autoeq_search));
+        crate::widgets::popup::present_light_dismiss_dialog(&autoeq_dialog, &root);
     }
 
     fn import_dialog(self: &Rc<Self>) {
@@ -1550,7 +1669,7 @@ impl Editor {
         });
     }
 
-    fn export_dialog(self: &Rc<Self>) {
+    fn export_dialog(self: &Rc<Self>, id: String) {
         let Some(root) = self.root.upgrade() else {
             return;
         };
@@ -1561,10 +1680,99 @@ impl Editor {
             &["equalizer.rufin-eq.json", "equalizer.txt"],
             move |apo| {
                 owner
-                    .export_equalizer(output.clone(), preset_format(apo))
+                    .export_equalizer(output.clone(), id.clone(), preset_format(apo))
                     .map_err(|error| error.to_string())
             },
         );
+    }
+
+    /// Every preset with what can be done to it, and the ways to add one.
+    fn presets_dialog(self: &Rc<Self>) {
+        let Some(root) = self.root.upgrade() else {
+            return;
+        };
+        let resource = "player/equalizer-dialogs.ui";
+        let builder = crate::ui_resource::builder(resource);
+        crate::objects!(builder, resource, {
+            presets_dialog: adw::Dialog, presets_list: gtk::ListBox,
+            presets_autoeq: gtk::Button, presets_import: gtk::Button,
+        });
+        let weak = Rc::downgrade(self);
+        presets_autoeq.connect_clicked(move |_| {
+            if let Some(editor) = weak.upgrade() {
+                editor.autoeq_dialog("");
+            }
+        });
+        let weak = Rc::downgrade(self);
+        presets_import.connect_clicked(move |_| {
+            if let Some(editor) = weak.upgrade() {
+                editor.import_dialog();
+            }
+        });
+        self.presets_list.borrow().set(Some(&presets_list));
+        self.fill_presets_list();
+        crate::widgets::popup::present_light_dismiss_dialog(&presets_dialog, &root);
+    }
+
+    fn fill_presets_list(self: &Rc<Self>) {
+        let Some(list) = self.presets_list.borrow().upgrade() else {
+            return;
+        };
+        list.remove_all();
+        let presets = self.preset_items.borrow();
+        // Your presets first, then the built-in ones.
+        for preset in presets
+            .iter()
+            .filter(|p| !p.builtin)
+            .chain(presets.iter().filter(|p| p.builtin))
+        {
+            let title = if preset.builtin {
+                equalizer_preset_title(&preset.name)
+            } else {
+                preset.name.clone()
+            };
+            let row = adw::ActionRow::builder()
+                .title(&title)
+                .use_markup(false)
+                .build();
+            if preset.builtin {
+                row.set_subtitle(&tr("Built in"));
+            }
+            let mut actions = vec![
+                ("rufin-edit-copy-symbolic", tr("Duplicate preset")),
+                ("rufin-document-send-symbolic", tr("Export preset")),
+            ];
+            if !preset.builtin {
+                actions.insert(1, ("rufin-document-edit-symbolic", tr("Rename preset")));
+                actions.push(("rufin-user-trash-symbolic", tr("Delete preset")));
+            }
+            for (icon, label) in actions {
+                let button = gtk::Button::builder()
+                    .icon_name(icon)
+                    .tooltip_text(&label)
+                    .valign(gtk::Align::Center)
+                    .css_classes(["flat"])
+                    .build();
+                button.update_property(&[gtk::accessible::Property::Label(&label)]);
+                let weak = Rc::downgrade(self);
+                let (id, title) = (preset.id.clone(), title.clone());
+                button.connect_clicked(move |_| {
+                    let Some(editor) = weak.upgrade() else { return };
+                    match icon {
+                        "rufin-edit-copy-symbolic" => {
+                            editor.name_dialog(NameAction::Duplicate, Some(id.clone()), &title)
+                        }
+                        "rufin-document-edit-symbolic" => {
+                            editor.name_dialog(NameAction::Rename, Some(id.clone()), &title)
+                        }
+                        "rufin-document-send-symbolic" => editor.export_dialog(id.clone()),
+                        _ => editor.confirm_delete(id.clone(), &title),
+                    }
+                });
+                row.add_suffix(&button);
+            }
+            list.append(&row);
+        }
     }
 
     fn snapshot_plot(&self, area: &EqualizerPlot, snapshot: &gtk::Snapshot, graphic: bool) {

@@ -98,6 +98,9 @@
 .eq-transfer .segmented { margin: 0; }
 .eq-transfer textarea { width: 100%; font-family: ui-monospace, monospace; font-size: 12px; resize: vertical; }
 .eq-transfer .dialog-actions { margin-top: 14px; }
+/* Long lists scroll inside their dialog, as GTK's scrolled lists. */
+#eq-presets-list, #eq-autoeq-results { max-height: min(420px, 60vh); overflow-y: auto; }
+.eq-transfer .eq-controls button { display: inline-flex; align-items: center; gap: 6px; }
 .eq-transfer .error { margin: 8px 0 0; }
 
 /* The same body on the playback settings popover's page: Back in place of Close. */

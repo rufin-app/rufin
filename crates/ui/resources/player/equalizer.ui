@@ -22,6 +22,34 @@
             </child>
           </object>
         </child>
+        <child>
+          <object class="AdwActionRow" id="autoeq_offer">
+            <property name="visible">false</property>
+            <property name="title" translatable="yes">AutoEQ has profiles for these headphones</property>
+            <property name="use-markup">false</property>
+            <child type="prefix">
+              <object class="GtkImage">
+                <property name="icon-name">rufin-audio-headphones-symbolic</property>
+              </object>
+            </child>
+            <child type="suffix">
+              <object class="GtkButton" id="autoeq_choose">
+                <property name="label" translatable="yes">Choose...</property>
+                <property name="valign">center</property>
+                <style><class name="suggested-action" /></style>
+              </object>
+            </child>
+            <child type="suffix">
+              <object class="GtkButton" id="autoeq_dismiss">
+                <property name="icon-name">rufin-window-close-symbolic</property>
+                <property name="valign">center</property>
+                <property name="tooltip-text" translatable="yes">Dismiss</property>
+                <accessibility><property name="label" translatable="yes">Dismiss</property></accessibility>
+                <style><class name="flat" /></style>
+              </object>
+            </child>
+          </object>
+        </child>
       </object>
     </child>
     <child>
@@ -41,43 +69,10 @@
               </object>
             </child>
             <child>
-              <object class="GtkButton" id="duplicate">
-                <property name="icon-name">rufin-edit-copy-symbolic</property>
-                <property name="tooltip-text" translatable="yes">Duplicate preset</property>
-                <accessibility><property name="label" translatable="yes">Duplicate preset</property></accessibility>
-                <style><class name="flat" /></style>
-              </object>
-            </child>
-            <child>
-              <object class="GtkButton" id="rename">
-                <property name="icon-name">rufin-document-edit-symbolic</property>
-                <property name="tooltip-text" translatable="yes">Rename preset</property>
-                <accessibility><property name="label" translatable="yes">Rename preset</property></accessibility>
-                <style><class name="flat" /></style>
-              </object>
-            </child>
-            <child>
-              <object class="GtkButton" id="import">
-                <property name="icon-name">rufin-document-open-symbolic</property>
-                <property name="tooltip-text" translatable="yes">Import preset</property>
-                <accessibility><property name="label" translatable="yes">Import preset</property></accessibility>
-                <style><class name="flat" /></style>
-              </object>
-            </child>
-            <child>
-              <object class="GtkButton" id="export">
-                <property name="icon-name">rufin-document-send-symbolic</property>
-                <property name="tooltip-text" translatable="yes">Export preset</property>
-                <accessibility><property name="label" translatable="yes">Export preset</property></accessibility>
-                <style><class name="flat" /></style>
-              </object>
-            </child>
-            <child>
-              <object class="GtkButton" id="delete">
-                <property name="icon-name">rufin-user-trash-symbolic</property>
-                <property name="tooltip-text" translatable="yes">Delete preset</property>
-                <accessibility><property name="label" translatable="yes">Delete preset</property></accessibility>
-                <style><class name="flat" /></style>
+              <object class="GtkButton" id="manage">
+                <property name="label" translatable="yes">Manage</property>
+                <property name="valign">center</property>
+                <property name="tooltip-text" translatable="yes">Manage presets</property>
               </object>
             </child>
           </object>

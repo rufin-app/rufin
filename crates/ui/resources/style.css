@@ -3821,6 +3821,7 @@ overlay:hover > .video-osd,
 .equalizer-surface flowboxchild { padding: 0; background: none; }
 .equalizer-editor { padding: 12px; }
 .preset-actions > button, .equalizer-mode > button { min-width: 32px; min-height: 32px; padding: 0; }
+.preset-actions > button.text-button { padding: 0 12px; }
 .preset-actions image, .equalizer-mode image { -gtk-icon-size: 20px; }
 .equalizer-filter { padding: 6px 8px; }
 .equalizer-filter entry, entry.equalizer-number {

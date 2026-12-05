@@ -158,6 +158,7 @@ fn telemetry_key(event: &BackendEvent) -> Option<(RunId, TelemetryKind)> {
         | BackendEvent::NextPreparationFailed { .. }
         | BackendEvent::AudioApplied { .. }
         | BackendEvent::OutputReturned
+        | BackendEvent::DefaultOutputChanged { .. }
         | BackendEvent::ProcessingApplied { .. }
         | BackendEvent::ProcessingFailed { .. }
         | BackendEvent::ProcessingMeter { .. }
@@ -1793,6 +1794,9 @@ impl GstEngine {
         let change = audio_output_change(settings.audio_output.as_deref());
         if change.returned {
             push_event(&self.events, BackendEvent::OutputReturned);
+        }
+        if let Some(device) = change.default {
+            push_event(&self.events, BackendEvent::DefaultOutputChanged { device });
         }
         if change.lost
             && let Some(run) = self.timing_run_id()

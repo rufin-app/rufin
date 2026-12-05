@@ -48,7 +48,7 @@ pub mod quick_mix;
 pub mod sharing;
 
 pub use playback::equalizer::{
-    EqCastFormat, EqEdit, EqPresetFormat, EqPresetSummary, EqSubscription, EqView,
+    AutoEqHeadphone, EqCastFormat, EqEdit, EqPresetFormat, EqPresetSummary, EqSubscription, EqView,
     EqualizerPreferences,
 };
 
