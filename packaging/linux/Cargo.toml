@@ -79,7 +79,6 @@ gstreamer-app = "0.25.2"
 gstreamer-audio = "0.25.2"
 gstreamer-controller = "0.25.2"
 gstreamer-pbutils = "0.25.2"
-gstreamer-tag = "0.25.2"
 gst-plugin-gtk4 = "0.15.2"
 gtk = { package = "gtk4", version = "0.11.3" }
 glib = "0.22.7"
@@ -94,7 +93,7 @@ if-addrs = "0.15.0"
 mdns-sd = { version = "0.21.0", default-features = false }
 ksni = "0.3.4"
 keyring-core = "1.0.0"
-lofty = "0.25.1"
+lofty = "0.26.0"
 md5_digest = { package = "md-5", version = "0.11" }
 mpris-server = "0.10.0"
 notify = "8.2.0"
