@@ -1,4 +1,5 @@
 use crate::shell::shell::Shell;
+use crate::widgets::feedback::Notice;
 use crate::widgets::popup::present_light_dismiss_dialog;
 use adw::prelude::*;
 use rufin_core::connect::{
@@ -19,7 +20,7 @@ pub fn install(shell: &Rc<Shell>) {
     let task = gtk::glib::spawn_future_local(async move {
         let mut completed = updates.borrow().completed_pairings;
         let mut prompt: Option<(String, gtk::glib::WeakRef<adw::AlertDialog>)> = None;
-        let mut receiving: Option<adw::Toast> = None;
+        let mut receiving = false;
         let mut offered = None;
         loop {
             let state = updates.borrow_and_update().clone();
@@ -35,7 +36,7 @@ pub fn install(shell: &Rc<Shell>) {
                         && !page_open
                         && let Some(error) = &state.error
                     {
-                        show_feedback(&shell, error.clone());
+                        shell.control_feedback.show_feedback_toast(error.clone());
                     }
                 }
                 prompt = state.pairing.as_ref().map(|pairing| {
@@ -43,33 +44,35 @@ pub fn install(shell: &Rc<Shell>) {
                     (pairing.session.clone(), dialog.downgrade())
                 });
             }
-            if state.receiving_collection && receiving.is_none() && !page_open {
-                let toast = adw::Toast::builder()
-                    .button_label(localization::tr("Open Rufin Connect"))
-                    .timeout(0)
-                    .build();
+            // The profile being received shows while it comes, then says how it ended.
+            const RECEIVING: &str = "connect-receiving";
+            if state.receiving_collection && (receiving || !page_open) {
+                receiving = true;
                 let weak = Rc::downgrade(&shell);
-                toast.connect_button_clicked(move |_| {
-                    if let Some(shell) = weak.upgrade() {
-                        present(&shell);
-                    }
-                });
-                shell.chrome.toast_overlay.add_toast(toast.clone());
-                receiving = Some(toast);
-            }
-            if let Some(toast) = receiving.take() {
-                if state.receiving_collection {
-                    toast.set_title(state.error.as_deref().unwrap_or(&state.profile_status));
-                    receiving = Some(toast);
-                } else {
-                    toast.set_title(
-                        &state
-                            .error
-                            .clone()
-                            .unwrap_or_else(|| localization::tr("Connected")),
-                    );
-                    toast.set_timeout(5);
-                }
+                shell.control_feedback.set_sticky(
+                    RECEIVING,
+                    Notice::working(
+                        state.error.as_deref().unwrap_or(&state.profile_status),
+                        None,
+                    )
+                    .action(
+                        localization::tr("Open Rufin Connect"),
+                        move || {
+                            if let Some(shell) = weak.upgrade() {
+                                present(&shell);
+                            }
+                        },
+                    ),
+                );
+            } else if receiving {
+                receiving = false;
+                shell.control_feedback.clear_sticky(RECEIVING);
+                shell.control_feedback.show_feedback_toast(
+                    state
+                        .error
+                        .clone()
+                        .unwrap_or_else(|| localization::tr("Connected")),
+                );
             } else if state.completed_pairings != completed {
                 shell
                     .control_feedback
@@ -138,10 +141,9 @@ fn pairing_prompt(shell: &Rc<Shell>, pairing: &Pairing) -> adw::AlertDialog {
             },
         );
         if approve {
-            show_feedback(
-                &shell,
-                localization::tr("Waiting for the other device to approve"),
-            );
+            shell
+                .control_feedback
+                .show_feedback_toast(localization::tr("Waiting for the other device to approve"));
         }
     });
     let parent = connect_page(shell)
@@ -152,31 +154,19 @@ fn pairing_prompt(shell: &Rc<Shell>, pairing: &Pairing) -> adw::AlertDialog {
 }
 
 fn offer_continuation(shell: &Rc<Shell>, continuation: &Continuation) {
-    let toast = adw::Toast::builder()
-        .title(localization::tr_with(
+    let weak = Rc::downgrade(shell);
+    let peer = continuation.device.clone();
+    shell.control_feedback.show(
+        Notice::message(localization::tr_with(
             "Continue from {device}",
             &[("device", &continuation.name)],
         ))
-        .button_label(localization::tr("Continue"))
-        .build();
-    let weak = Rc::downgrade(shell);
-    let peer = continuation.device.clone();
-    toast.connect_button_clicked(move |_| {
-        if let Some(shell) = weak.upgrade() {
-            run(&shell, Action::Continue { peer: peer.clone() });
-        }
-    });
-    shell.chrome.toast_overlay.add_toast(toast);
-}
-
-fn show_feedback(shell: &Shell, message: String) {
-    shell
-        .preferences
-        .connect_feedback
-        .borrow()
-        .as_ref()
-        .unwrap_or(&shell.control_feedback)
-        .show_feedback_toast(message);
+        .action(localization::tr("Continue"), move || {
+            if let Some(shell) = weak.upgrade() {
+                run(&shell, Action::Continue { peer });
+            }
+        }),
+    );
 }
 
 fn flash_success(button: &gtk::Button, original: &'static str) {
@@ -251,14 +241,13 @@ fn run_with_feedback(shell: &Rc<Shell>, action: Action, button: Option<&gtk::But
                 }
                 return;
             }
-            show_feedback(
-                &shell,
-                if testing_connection {
+            shell
+                .control_feedback
+                .show_feedback_toast(if testing_connection {
                     localization::tr("Connection test has failed")
                 } else {
                     error.to_string()
-                },
-            );
+                });
         }
     });
 }
@@ -499,7 +488,7 @@ pub(super) fn page(shell: &Rc<Shell>, connect_dialog: &adw::Dialog, embedded: bo
         network_section: gtk::Box, connecting_status: gtk::Label,
         collection_progress: gtk::ProgressBar, collection_spinner: gtk::Spinner,
         collection_counter: gtk::Label,
-        feedback_label: gtk::Label, connection_error: adw::Banner,
+        connection_error: adw::Banner,
         device_name: adw::EntryRow,
         devices: adw::PreferencesGroup, nearby_devices: adw::PreferencesGroup,
         no_nearby_devices: adw::ActionRow,
@@ -524,11 +513,6 @@ pub(super) fn page(shell: &Rc<Shell>, connect_dialog: &adw::Dialog, embedded: bo
         sections.set_margin_top(0);
         sections.set_margin_bottom(6);
     }
-    *shell.preferences.connect_feedback.borrow_mut() =
-        Some(crate::widgets::feedback::ControlFeedbackState::new(
-            &feedback_label,
-            shell.settings.clone(),
-        ));
     shell.preferences.connect_dialog.set(Some(connect_dialog));
     let initial = shell.products.connect.status();
     device_name.set_text(&initial.settings.name);
@@ -1021,7 +1005,6 @@ pub(super) fn page(shell: &Rc<Shell>, connect_dialog: &adw::Dialog, embedded: bo
         }
         if let Some(shell) = weak.upgrade() {
             shell.preferences.connect_dialog.set(None::<&adw::Dialog>);
-            shell.preferences.connect_feedback.borrow_mut().take();
         }
     });
     let state = shell.products.connect.status();

@@ -86,6 +86,8 @@ import app.rufin.rufin.shared.rufin_core.PlaylistFileSettings
 import app.rufin.rufin.shared.rufin_core.SourceSummary
 import app.rufin.rufin.shared.rufin_core.queuedPlaylistEntry
 import app.rufin.rufin.shared.rufin_core.updatePlaylist
+import app.rufin.rufin.shared.rufin_core.playlistFeedback
+import app.rufin.rufin.shared.rufin_core.selectionPreview
 import app.rufin.rufin.shared.sources.ArtworkChange
 import app.rufin.rufin.shared.sources.ImageBytes
 import app.rufin.rufin.sources.hasDocumentPicker
@@ -132,7 +134,9 @@ internal class PlaylistEdit(
     /** Whether the file's options and Public have been read, until when the header keeps their row's place. */
     var loaded by mutableStateOf(false)
         private set
+    /** The last failure, which lets go of a carried track; the toast says what it was. */
     var failure by mutableStateOf<Throwable?>(null)
+        private set
     var conflict by mutableStateOf(false)
     /** The tracks, every one in playlist order, as the page lists them; picks are entries, which keep them as the tracks move. */
     var tracks by mutableStateOf<List<BrowseItem>>(emptyList())
@@ -178,14 +182,17 @@ internal class PlaylistEdit(
             failure = null
             try { work() }
             catch (cancelled: CancellationException) { throw cancelled }
-            catch (error: Exception) {
-                failure = error
-                conflict = library.playlistFileIsConflict(error.userMessage())
-            } finally { busy = false }
+            catch (error: Exception) { fail(error) { action(work) } }
+            finally { busy = false }
         }
     }
 
-    fun retry() = action { load() }
+    /** A changed file asks what to keep; anything else is a toast, with `retry` when there is one. */
+    fun fail(error: Exception, retry: (() -> Unit)? = null) {
+        failure = error
+        conflict = library.playlistFileIsConflict(error.userMessage())
+        if (!conflict) model.showFeedback(error.userMessage(), action = retry?.let { RufinConnection.FeedbackAction(translate("Retry"), it) })
+    }
 
     /** Saves the tracks' draft, then the name, picture, Public and the file's options. */
     suspend fun save() {
@@ -273,10 +280,11 @@ internal class PlaylistEdit(
 /** Removes `selection` from `playlist`, named `name`, and offers Undo in the app's feedback. */
 internal suspend fun removeFromPlaylist(model: RufinConnection, library: AndroidLibrary, playlist: Long, name: String,
     selection: MemberSelection) {
+    val preview = selectionPreview(model.sourceOwner ?: return, selection)
     val removed = library.removePlaylistEntries(playlist, selection)
     val count = removed.count()
     if (count == 0UL) return
-    model.showFeedback("${translate("Removed from")} $name · ${trackCountText(count)}",
+    model.showOperation(playlistFeedback(preview, count, name, true),
         action = RufinConnection.FeedbackAction(translate("Undo")) {
             model.runAction { library.restorePlaylistEntries(playlist, removed) }
         })
@@ -419,7 +427,7 @@ internal fun PlaylistEditHost(edit: PlaylistEdit, model: RufinConnection, player
             val kept = read.mapNotNullTo(HashSet()) { it.entry }
             edit.picked = edit.picked.filterTo(mutableSetOf()) { it in kept }
         } catch (cancelled: CancellationException) { throw cancelled }
-        catch (error: Exception) { edit.failure = error }
+        catch (error: Exception) { edit.fail(error) }
     }
 
     val chooseImage = rememberPictureChooser(edit.library, edit.picture, edit::action)
@@ -521,7 +529,6 @@ private fun PlaylistFileSheet(edit: PlaylistEdit, linkable: Boolean, onLink: () 
             verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Text(translate("Linked file"), style = MaterialTheme.typography.headlineSmall)
             if (edit.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-            edit.failure?.let { ErrorNotice(it) }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(files.displayPath ?: translate("No file linked"), Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -680,15 +687,6 @@ internal fun CoverButton(icon: String, label: String, enabled: Boolean, onClick:
         .semantics { contentDescription = translate(label) }.graphicsLayer { alpha = if (enabled) 1f else .4f },
         contentAlignment = Alignment.Center) {
         RufinIcon(icon, null, Modifier.size(16.dp), Color.White)
-    }
-}
-
-/** What went wrong in edit mode, and Retry when the playlist could not be read. */
-@Composable
-internal fun PlaylistEditStatus(edit: PlaylistEdit) {
-    Column(Modifier.fillMaxWidth().animateContentSize(editMotion()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        edit.failure?.let { ErrorNotice(it) }
-        if (edit.files == null && !edit.busy) TextButton(edit::retry) { Text(translate("Retry")) }
     }
 }
 

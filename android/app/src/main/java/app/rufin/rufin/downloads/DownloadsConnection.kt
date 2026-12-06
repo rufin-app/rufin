@@ -64,8 +64,16 @@ internal class DownloadsConnection(private val model: RufinConnection, scope: Co
                 bridge = owner
                 try {
                     refreshSources()
+                    // The first state's toast was shown before this subscription.
+                    var toasted: ULong? = null
                     while (isActive) {
                         val next = withContext(Dispatchers.Default) { changes.next() }
+                        if (toasted != null && next.toastRevision != toasted) when (val toast = next.toast) {
+                            is DownloadToast.Operation -> model.showOperation(toast.v1)
+                            is DownloadToast.Message -> model.showFeedback(toast.v1)
+                            null -> Unit
+                        }
+                        toasted = next.toastRevision
                         state = next
                     }
                 } catch (cancelled: CancellationException) { throw cancelled }

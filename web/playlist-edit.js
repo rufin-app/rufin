@@ -588,9 +588,9 @@ function init() {
       try {
         await api("/playlists/file", "POST", input);
       } catch (error) {
-        $("playlist-file-error").textContent = error.message;
+        if (!error.conflict || !["save", "reload"].includes(action)) throw error;
         const resolution = action === "save" ? tr("Replace file contents") : tr("Reload from file");
-        if (!error.conflict || !["save", "reload"].includes(action) || !confirm(`${error.message}\n${resolution}?`)) return;
+        if (!confirm(`${error.message}\n${resolution}?`)) return;
         await api("/playlists/file", "POST", { ...input, force: true });
       }
       if (edit) showFile(await api(`/playlists/file?id=${edit.id}`));

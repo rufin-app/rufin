@@ -1,6 +1,8 @@
 package app.rufin.rufin.metadata
 
 import app.rufin.rufin.ui.PageLoading
+import app.rufin.rufin.ui.ErrorRow
+import app.rufin.rufin.ui.userMessage
 
 import app.rufin.rufin.ui.ChoiceChip
 
@@ -58,7 +60,6 @@ internal fun MetadataEditorScreen(model: RufinConnection, item: MetadataItemId?,
     LaunchedEffect(connection) { connection.open() }
     DisposableEffect(connection) { onDispose { connection.close() } }
     var page by remember { mutableIntStateOf(0) }
-    var confirmReload by remember { mutableStateOf(false) }
     val state = connection.state
     val editable = !connection.busy && state?.committed == null
     val drawer = rememberDrawerState(DrawerValue.Closed)
@@ -90,8 +91,8 @@ internal fun MetadataEditorScreen(model: RufinConnection, item: MetadataItemId?,
             }) { padding ->
                 Column(Modifier.fillMaxSize().padding(padding).imePadding()) {
                     if (connection.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-                    connection.failure?.let { error -> MetadataFailure(error,
-                        reload = { confirmReload = true }, retry = { connection.reload() }) }
+                    // An editor that could not open says why in its place.
+                    if (state == null) connection.failure?.let { error -> ErrorRow(metadataFailureText(error), translate("Retry"), connection::reload) }
                     if (state != null) {
                         PrimaryTabRow(page) {
                             Tab(page == 0, { page = 0 }, text = { Text(translate("Metadata")) })
@@ -107,8 +108,7 @@ internal fun MetadataEditorScreen(model: RufinConnection, item: MetadataItemId?,
         }
     }
     }
-    // Without a folder to choose or a mapping to edit, the failure's own line is all there is to show.
-    (connection.failure as? SourceMetadataException.LocalAccessRequired)?.takeIf { app.rufin.rufin.sources.offersLocalAccess(model, context, it.sourceId) }?.let { failure ->
+    connection.localAccess?.let { failure ->
         app.rufin.rufin.sources.LocalAccessDialog(model, failure.sourceId, failure.sourcePath,
             onDismiss = onDismiss, onSaved = { connection.reload() })
     }
@@ -119,11 +119,11 @@ internal fun MetadataEditorScreen(model: RufinConnection, item: MetadataItemId?,
             confirmButton = { TextButton(connection::confirmSave) { Text(translate("Save")) } },
             dismissButton = { TextButton(connection::cancelSave) { Text(translate("Cancel")) } })
     }
-    if (confirmReload) AlertDialog(onDismissRequest = { confirmReload = false },
+    if (connection.confirmReload) AlertDialog(onDismissRequest = { connection.confirmReload = false },
         title = { Text(translate("Discard changes?")) },
         text = { Text(translate("Reload metadata to review the current values.")) },
-        confirmButton = { TextButton({ confirmReload = false; connection.reload() }) { Text(translate("Reload")) } },
-        dismissButton = { TextButton({ confirmReload = false }) { Text(translate("Cancel")) } })
+        confirmButton = { TextButton({ connection.confirmReload = false; connection.reload() }) { Text(translate("Reload")) } },
+        dismissButton = { TextButton({ connection.confirmReload = false }) { Text(translate("Cancel")) } })
 
 }
 
@@ -372,21 +372,14 @@ private fun MetadataArtwork(connection: MetadataConnection, state: MetadataEdito
     }
 }
 
-@Composable
-private fun MetadataFailure(error: Throwable, reload: () -> Unit, retry: () -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        val message = when (error) {
-            is SourceMetadataException.Conflict -> translate("Metadata changed before it was saved. Reload it before trying again.")
-            is SourceMetadataException.LocalAccessRequired -> translate("Local file access is required before these tags can be saved.") + "\n" + error.sourcePath
-            is SourceMetadataException.SavedRefreshFailed -> translate("Metadata was saved, but refreshing the source failed.") + "\n" + error.v1
-            is SourceMetadataException.PartiallySaved -> translate("Some changes were saved. Close this editor and reopen it to review the result.") + "\n" + error.reason
-            is SourceMetadataException.Unavailable -> translate("Metadata editing is no longer available")
-            is SourceMetadataException.InvalidInput -> error.v1
-            is SourceMetadataException.Write -> error.v1
-            else -> error.message.orEmpty()
-        }
-        app.rufin.rufin.ui.ErrorNotice(message)
-        if (error is SourceMetadataException.Conflict) TextButton(reload) { Text(translate("Reload")) }
-        if (error is SourceMetadataException.Unavailable) TextButton(retry) { Text(translate("Retry")) }
-    }
+/** What a failed metadata action says. */
+internal fun metadataFailureText(error: Throwable) = when (error) {
+    is SourceMetadataException.Conflict -> translate("Metadata changed before it was saved. Reload it before trying again.")
+    is SourceMetadataException.LocalAccessRequired -> translate("Local file access is required before these tags can be saved.") + "\n" + error.sourcePath
+    is SourceMetadataException.SavedRefreshFailed -> translate("Metadata was saved, but refreshing the source failed.") + "\n" + error.v1
+    is SourceMetadataException.PartiallySaved -> translate("Some changes were saved. Close this editor and reopen it to review the result.") + "\n" + error.reason
+    is SourceMetadataException.Unavailable -> translate("Metadata editing is no longer available")
+    is SourceMetadataException.InvalidInput -> error.v1
+    is SourceMetadataException.Write -> error.v1
+    else -> error.userMessage()
 }

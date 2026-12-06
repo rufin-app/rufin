@@ -14,8 +14,12 @@ const NOT_DESKTOP_ICONS: [&str; 8] = [
 ];
 
 fn main() {
-    // Embed the checkout path so Cargo rebuilds this script when worktrees share a target directory.
-    let manifest_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
+    // Worktrees sharing a target directory share this script's run: it reads the checkout that
+    // runs it, and runs again when another one does.
+    println!("cargo:rerun-if-env-changed=CARGO_MANIFEST_DIR");
+    let manifest_dir =
+        PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").expect("CARGO_MANIFEST_DIR"));
+    let manifest_dir = manifest_dir.as_path();
     let resources = manifest_dir.join("resources");
     let icons = manifest_dir.join("../../resources/icons");
     for path in [&resources, &icons] {

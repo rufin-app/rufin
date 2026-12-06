@@ -1704,14 +1704,8 @@ msgstr ""
 msgid "Downloading Japanese dictionary..."
 msgstr ""
 
-msgid "Downloading artwork"
-msgstr ""
-
 #, rust-format
 msgid "Downloading artwork... {count} checked"
-msgstr ""
-
-msgid "Downloading lyrics"
 msgstr ""
 
 #, rust-format

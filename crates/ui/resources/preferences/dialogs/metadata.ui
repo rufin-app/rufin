@@ -13,30 +13,6 @@
       <response id="save" translatable="yes" appearance="suggested">Save</response>
     </responses>
   </object>
-  <object class="AdwDialog" id="error_dialog">
-    <property name="title" translatable="yes">Edit metadata</property>
-    <style><class name="preferences"/></style>
-    <property name="child">
-      <object class="AdwToolbarView">
-        <child type="top">
-          <object class="AdwHeaderBar" id="error_header"><style><class name="preferences-header"/><class name="shared-topbar"/></style>
-            <property name="title-widget"><object class="AdwWindowTitle" id="error_title"><property name="title" translatable="yes">Edit metadata</property></object></property>
-          </object>
-        </child>
-        <property name="content">
-          <object class="GtkLabel" id="error_message">
-            <property name="halign">start</property>
-            <property name="wrap">true</property>
-            <property name="margin-start">24</property>
-            <property name="margin-end">24</property>
-            <property name="margin-top">18</property>
-            <property name="margin-bottom">24</property>
-            <style><class name="error"/></style>
-          </object>
-        </property>
-      </object>
-    </property>
-  </object>
   <object class="AdwDialog" id="recovery_dialog">
     <property name="title" translatable="yes">Edit metadata</property>
     <style><class name="preferences"/></style>

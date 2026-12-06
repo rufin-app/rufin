@@ -128,16 +128,6 @@ listview.artist-release-list row:selected .artist-album-table-row {
 }
 
 
-toastoverlay toast {
-  background: color-mix(in srgb, var(--window-bg-color) 88%, var(--card-bg-color) 12%);
-  color: var(--window-fg-color);
-  border: 1px solid color-mix(in srgb, var(--window-fg-color) 16%, transparent);
-  border-radius: 999px;
-  box-shadow:
-    0 10px 28px rgba(0, 0, 0, 0.3),
-    inset 0 1px color-mix(in srgb, white 14%, transparent);
-}
-
 /* A popover is at least twice its corner radius in each direction, so the pill's radius is
    half its single-line height rather than an unbounded one. */
 popover.control-feedback-toast > contents {
@@ -147,47 +137,39 @@ popover.control-feedback-toast > contents {
   border: 1px solid color-mix(in srgb, var(--window-fg-color) 16%, transparent);
   border-radius: 18px;
   padding: 9px 16px;
+  box-shadow:
+    0 10px 28px rgba(0, 0, 0, 0.3),
+    inset 0 1px color-mix(in srgb, white 14%, transparent);
+}
+
+popover.control-feedback-toast .notice-title {
   font-weight: 700;
-  box-shadow:
-    0 10px 28px rgba(0, 0, 0, 0.3),
-    inset 0 1px color-mix(in srgb, white 14%, transparent);
 }
 
-.source-refresh-feedback {
-  min-width: 0;
-  padding: 8px 12px;
-  background: color-mix(in srgb, var(--window-bg-color) 90%, var(--card-bg-color) 10%);
-  color: var(--window-fg-color);
-  border: 1px solid color-mix(in srgb, var(--window-fg-color) 16%, transparent);
-  border-radius: 999px;
-  box-shadow:
-    0 10px 28px rgba(0, 0, 0, 0.3),
-    inset 0 1px color-mix(in srgb, white 14%, transparent);
+/* An operation's card: its tracks' artwork beside what happened to them. */
+popover.control-feedback-toast.operation > contents {
+  min-width: 270px;
+  border-radius: 10px;
+  padding: 8px;
 }
 
-.source-refresh-feedback > button {
+popover.control-feedback-toast > contents > box {
   min-width: 0;
+}
+
+popover.control-feedback-toast button.flat {
   min-height: 0;
-  padding: 0;
+  margin: -4px -8px -4px 0;
 }
 
-.source-refresh-feedback.error {
-  color: var(--error-color);
-  border-color: color-mix(in srgb, var(--error-color) 40%, transparent);
-}
-
-.source-refresh-progress {
-  min-height: 3px;
-}
-
-.source-refresh-progress trough,
-.source-refresh-progress progress {
+.notice-progress,
+.notice-progress trough,
+.notice-progress progress {
   min-height: 3px;
   border-radius: 999px;
 }
 
-/* The picked tracks' bar floats over a playlist page as the operation feedback does. */
-.operation-feedback,
+/* The picked tracks' bar floats over a playlist page as the operation toast does. */
 .playlist-edit-bar {
   padding: 8px;
   background: color-mix(in srgb, var(--window-bg-color) 92%, var(--card-bg-color) 8%);
@@ -217,34 +199,10 @@ button.playlist-edit-count:active {
   background: color-mix(in srgb, var(--accent-bg-color) 76%, var(--accent-fg-color));
 }
 
-.operation-feedback {
-  min-width: 270px;
-}
-
-.operation-feedback:hover {
-  background: color-mix(in srgb, var(--window-bg-color) 86%, var(--card-bg-color) 14%);
-}
-
-.operation-feedback.operation-feedback-notice {
-  min-width: 0;
-}
-
-.operation-feedback > box {
-  min-width: 0;
-}
-
 .downloaded-badge {
   color: var(--accent-color);
   opacity: 0.9;
   -gtk-icon-size: 14px;
-}
-
-toastoverlay toast label {
-  font-weight: 700;
-}
-
-.app-toast-overlay toast {
-  margin-bottom: 109px;
 }
 
 .release-note-selector label {

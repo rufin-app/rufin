@@ -4,6 +4,7 @@ use crate::player::PlayerUi;
 use crate::player::lyrics::search::LyricsSearchDialog;
 use crate::player::lyrics::view::LyricsPane;
 use crate::player::state::{current_playback_media_id, current_playback_track_id};
+use crate::widgets::feedback::Notice;
 use crate::widgets::lyrics_editor::{
     lyrics_result_subtitle_markup, lyrics_result_title_markup, lyrics_search_result_can_save,
     lyrics_search_result_has_content,
@@ -36,28 +37,30 @@ impl PlayerUi {
         };
         use rufin_core::lyrics::JapaneseDictionaryStatus;
 
-        let previous = self.lyrics.dictionary_toast.borrow_mut().take();
-        if let Some(toast) = previous {
-            toast.dismiss();
-        }
-        let id = match status {
-            JapaneseDictionaryStatus::Downloading => "loading",
-            JapaneseDictionaryStatus::Failed => "failed",
-            JapaneseDictionaryStatus::Ready(_) => {
-                self.render_lyrics_panel();
-                return;
+        const KEY: &str = "japanese-dictionary";
+        match status {
+            JapaneseDictionaryStatus::Downloading => shell.control_feedback.set_sticky(
+                KEY,
+                Notice::working(localization::tr("Downloading Japanese dictionary..."), None),
+            ),
+            JapaneseDictionaryStatus::Failed => {
+                let lyrics = shell.products.lyrics.clone();
+                shell.control_feedback.set_sticky(
+                    KEY,
+                    Notice::message(localization::tr("Couldn’t download Japanese dictionary"))
+                        .action(localization::tr("Retry"), move || {
+                            lyrics.japanese_dictionary(true);
+                        }),
+                );
             }
-            JapaneseDictionaryStatus::Idle | JapaneseDictionaryStatus::Loading => return,
-        };
-        let resource = "player/lyrics/dictionary.ui";
-        let builder = crate::ui_resource::builder(resource);
-        let toast: adw::Toast = crate::ui_resource::object(&builder, resource, id);
-        let lyrics = shell.products.lyrics.clone();
-        toast.connect_button_clicked(move |_| {
-            lyrics.japanese_dictionary(true);
-        });
-        shell.chrome.toast_overlay.add_toast(toast.clone());
-        *self.lyrics.dictionary_toast.borrow_mut() = Some(toast);
+            JapaneseDictionaryStatus::Ready(_) => {
+                shell.control_feedback.clear_sticky(KEY);
+                self.render_lyrics_panel();
+            }
+            JapaneseDictionaryStatus::Idle | JapaneseDictionaryStatus::Loading => {
+                shell.control_feedback.clear_sticky(KEY)
+            }
+        }
     }
 
     pub fn render_lyrics_panel(self: &Rc<Self>) {

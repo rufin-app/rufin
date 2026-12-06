@@ -499,7 +499,7 @@ pub(crate) fn play_quick_mix(shell: &Shell, index: u32, placement: QueuePlacemen
 
 /// Says so when a mix matched no tracks.
 fn show_mix_played(
-    feedback: &crate::widgets::feedback::ControlFeedbackState,
+    feedback: &Rc<crate::widgets::feedback::ControlFeedbackState>,
     played: Result<bool, String>,
 ) {
     match played {

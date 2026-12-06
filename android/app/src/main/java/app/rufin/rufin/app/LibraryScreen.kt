@@ -35,7 +35,7 @@ import app.rufin.rufin.browse.BrowsePage
 import app.rufin.rufin.browse.DetailContent
 import app.rufin.rufin.browse.FieldRow
 import app.rufin.rufin.ui.ErrorRow
-import app.rufin.rufin.ui.Toast
+import app.rufin.rufin.ui.ToastHost
 import app.rufin.rufin.ui.RufinIcon
 import app.rufin.rufin.player.PlayerIconButton
 import app.rufin.rufin.player.PlayerMenuActions
@@ -206,20 +206,6 @@ private class DetailBarState {
     var finding by mutableStateOf(false)
 }
 
-/** The feedback toast, `bottom` above the navigation bar: its own window, so it shows over sheets too, and
- *  no bigger than the toast, so it never takes the taps meant for the bar under it. */
-@Composable
-internal fun FeedbackToast(model: RufinConnection, bottom: androidx.compose.ui.unit.Dp) {
-    val feedback = model.feedback ?: return
-    val lift = with(LocalDensity.current) { (bottom + 8.dp).roundToPx() + WindowInsets.navigationBars.getBottom(this) }
-    androidx.compose.ui.window.Popup(alignment = Alignment.BottomCenter, offset = androidx.compose.ui.unit.IntOffset(0, -lift),
-        properties = androidx.compose.ui.window.PopupProperties(focusable = false)) {
-        val action = feedback.action
-        Toast(feedback.message, Modifier.padding(horizontal = 16.dp),
-            action = action?.label, onAction = { model.dismissFeedback(); action?.run?.invoke() })
-    }
-}
-
 @androidx.annotation.OptIn(UnstableApi::class)
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class, ExperimentalLayoutApi::class, androidx.compose.animation.ExperimentalAnimationApi::class)
 @Composable
@@ -233,7 +219,7 @@ internal fun LibraryScreen(model: RufinConnection, preferences: PreferencesConne
     val connectState = model.connect.state
     if (model.connect.operationActive && connectState != null && connectState.pairing == null && (connectState.connecting || model.connect.visibleError != null)) {
         BackHandler { model.connect.dismissOperation() }
-        FeedbackToast(model, 0.dp)
+        ToastHost(model, player, 0.dp) {}
         ConnectProgressScreen(model, preferences)
         return
     }
@@ -497,7 +483,7 @@ internal fun LibraryScreen(model: RufinConnection, preferences: PreferencesConne
         else -> 64.dp + if (hasMedia) 60.dp else 0.dp
     }
     // Over the player it clears the player's own buttons at the bottom.
-    FeedbackToast(model, if (fullPlayer) 64.dp else dockHeight)
+    ToastHost(model, player, if (fullPlayer) 64.dp else dockHeight) { fullPlayer = false; openMore(MoreDestination.Downloads) }
     // The queue pane's opener ends the bar at the window's top right, with the desktop's right-sidebar icons.
     val queueToggle: @Composable () -> Unit = {
         if (tablet) PlayerIconButton(if (queuePanel) "rufin-sidebar-collapse-right-symbolic" else "rufin-sidebar-expand-right-symbolic",
@@ -841,24 +827,6 @@ internal fun LibraryScreen(model: RufinConnection, preferences: PreferencesConne
                     modifier = Modifier.align(Alignment.TopCenter).padding(top = barHeight))
             }
         }
-        }
-        // Connect, startup errors and source progress are toasts over the content, above the bar,
-        // so they never take the status bar or push the page's own bar down.
-        Column(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = dockHeight + 8.dp)
-            .padding(horizontal = 16.dp).widthIn(max = 480.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (!model.connect.operationActive && connectState?.let { it.connecting } == true)
-                Toast(label("Rufin Connect"), action = label("Open Rufin Connect"),
-                    onAction = model.connect::showOperation)
-            model.startupError?.let { failure ->
-                Toast(failure, action = label("Retry"), onAction = model::retryStartup)
-            }
-            // Pages that list the library wait for a switch, and the launch reopening it, with their own spinner.
-            model.sourceStatus?.takeUnless { model.sourceOperation is SourceOperation.Downloading || model.sourceOperation is SourceOperation.Switching }?.let { status ->
-                val progress = model.sourceProgress
-                val total = progress?.total?.takeIf { it > 0UL }
-                Toast(status, working = true,
-                    progress = total?.let { (progress.completed.toFloat() / it.toFloat()).coerceIn(0f, 1f) })
-            }
         }
         // What makes a playlist floats over the playlists' list, clear of the mini player. In Select the
         // list's own bar acts on it.

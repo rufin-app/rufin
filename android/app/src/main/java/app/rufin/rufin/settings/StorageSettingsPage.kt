@@ -32,21 +32,19 @@ internal fun StorageSettingsPage(model: RufinConnection, preferences: Preference
     val scope = rememberCoroutineScope()
     var summary by remember { mutableStateOf<StorageSummary?>(null) }
     var busy by remember { mutableStateOf(true) }
-    var error by remember { mutableStateOf<String?>(null) }
     var confirm by remember { mutableStateOf<StorageReset?>(null) }
     var cacheToClear by remember { mutableStateOf<CacheKind?>(null) }
     var resetting by remember { mutableStateOf(false) }
     suspend fun refresh(clear: CacheKind? = null) {
         busy = true
-        error = null
         try {
             model.connectedService().runtime.value!!.getOrThrow().storage().use { storage ->
                 val next = storage.summary(clear)
                 summary = next
-                error = next.errors.takeIf { it.isNotEmpty() }?.joinToString("\n")
+                if (next.errors.isNotEmpty()) model.showFeedback(next.errors.joinToString("\n"))
             }
         } catch (cancelled: CancellationException) { throw cancelled }
-        catch (failure: Exception) { error = failure.userMessage() }
+        catch (failure: Exception) { model.showFeedback(failure) }
         finally { busy = false }
     }
     LaunchedEffect(model.service, model.ready) { if (model.ready) refresh() }
@@ -100,7 +98,6 @@ internal fun StorageSettingsPage(model: RufinConnection, preferences: Preference
                     })
             }
         }
-        error?.let { app.rufin.rufin.ui.ErrorNotice(it) }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton({ confirm = StorageReset.KEEP_CREDENTIALS }, enabled = model.ready && !busy,
                 modifier = Modifier.weight(1f), colors = settingsButtonColors()) { Text(translate("Clear all cache")) }
@@ -123,7 +120,7 @@ internal fun StorageSettingsPage(model: RufinConnection, preferences: Preference
                 scope.launch {
                     try { model.resetStorage(kind) }
                     catch (cancelled: CancellationException) { throw cancelled }
-                    catch (failure: Exception) { error = failure.userMessage(); resetting = false }
+                    catch (failure: Exception) { model.showFeedback(failure); resetting = false }
                 }
             }) { Text(translate("Clear")) } },
             dismissButton = { TextButton({ confirm = null }) { Text(translate("Cancel")) } })

@@ -25,9 +25,8 @@ pub struct SourceState {
     pub found_servers: RefCell<Option<Vec<rufin_core::runtime::source::FoundServer>>>,
     pub finding_servers: Cell<bool>,
     pub add_server: RefCell<Option<login::SourceSetupViewHandle>>,
-    pub refresh_feedback_generation: Rc<Cell<u64>>,
-    /// The toast up for each Local folder that cannot be read, by the folder's path.
-    pub folder_recovery: RefCell<std::collections::HashMap<String, adw::Toast>>,
+    /// How much of the refresh shown is done, which its stage's counts never take back.
+    pub refresh_fraction: Cell<f64>,
 }
 
 pub(super) fn preference_source_choices(

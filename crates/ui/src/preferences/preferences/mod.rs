@@ -65,7 +65,6 @@ pub struct PreferencesState {
     /// The integration whose page Integrations opens next, where another surface asked.
     pub integration: RefCell<Option<String>>,
     pub connect_dialog: gtk::glib::WeakRef<adw::Dialog>,
-    pub connect_feedback: RefCell<Option<Rc<crate::widgets::feedback::ControlFeedbackState>>>,
     pub secret_storage_row: gtk::glib::WeakRef<adw::ComboRow>,
     pub dialog: gtk::glib::WeakRef<adw::Dialog>,
     pub release_history: RefCell<rufin_core::runtime::ReleaseHistory>,
@@ -73,7 +72,6 @@ pub struct PreferencesState {
     /// Held so the periodic release checks keep running.
     pub _release_checks: std::sync::Arc<rufin_core::release_update::PeriodicReleaseChecks>,
     pub preview_windows_updates: bool,
-    pub release_notification_toast: RefCell<Option<adw::Toast>>,
     pub release_updating: RefCell<Option<String>>,
 }
 

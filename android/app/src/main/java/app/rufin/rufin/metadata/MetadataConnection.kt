@@ -15,6 +15,7 @@ import app.rufin.rufin.shared.rufin_core.MetadataLookupReview
 import app.rufin.rufin.shared.rufin_core.MetadataLookupItem
 import app.rufin.rufin.shared.rufin_core.MetadataLookupProgress
 import app.rufin.rufin.shared.sources.ArtworkStorage
+import app.rufin.rufin.shared.sources.SourceMetadataException
 import app.rufin.rufin.shared.metadata_lookup.ArtworkResult
 import app.rufin.rufin.shared.metadata_lookup.MetadataCandidate
 import app.rufin.rufin.ui.PlayerArtwork
@@ -25,7 +26,7 @@ import kotlinx.coroutines.flow.first
 
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 internal class MetadataConnection(
-    private val model: RufinConnection, context: Context,
+    private val model: RufinConnection, private val context: Context,
     private val item: MetadataItemId?,
     private val scope: CoroutineScope, private val onSaved: () -> Unit,
     /** Tracks selected on a page, edited together instead of one item. */
@@ -52,8 +53,14 @@ internal class MetadataConnection(
         private set
     var busy by mutableStateOf(false)
         private set
+    /** Why the editor could not open, shown in its place. */
     var failure by mutableStateOf<Throwable?>(null)
         private set
+    /** A save that needs a local folder first, which the editor asks for. */
+    var localAccess by mutableStateOf<SourceMetadataException.LocalAccessRequired?>(null)
+        private set
+    /** Reload asks first, as it drops what changed. */
+    var confirmReload by mutableStateOf(false)
     var artwork by mutableStateOf<PlayerArtwork?>(null)
         private set
     var loadingArtwork by mutableStateOf(false)
@@ -88,6 +95,7 @@ internal class MetadataConnection(
     suspend fun open() {
         busy = true
         failure = null
+        localAccess = null
         try {
             artworkTask?.cancelAndJoin()
             searchTask?.cancelAndJoin()
@@ -119,12 +127,29 @@ internal class MetadataConnection(
                 loadingArtwork = true
                 try { editor.loadCurrentArtwork()?.destroy(); refresh(editor) }
                 catch (cancelled: CancellationException) { throw cancelled }
-                catch (error: Exception) { failure = error }
+                catch (error: Exception) { report(error) }
                 finally { loadingArtwork = false }
             }
         } catch (cancelled: CancellationException) { throw cancelled }
-        catch (error: Exception) { failure = error }
+        catch (error: Exception) { if (!asksLocalAccess(error)) failure = error }
         finally { busy = false }
+    }
+
+    private fun asksLocalAccess(error: Exception): Boolean {
+        val access = error as? SourceMetadataException.LocalAccessRequired ?: return false
+        if (!app.rufin.rufin.sources.offersLocalAccess(model, context, access.sourceId)) return false
+        localAccess = access
+        return true
+    }
+
+    /** What went wrong once the editor is open: the folder it needs, or a toast with what fixes it. */
+    private fun report(error: Exception) {
+        if (asksLocalAccess(error)) return
+        model.showFeedback(metadataFailureText(error), action = when (error) {
+            is SourceMetadataException.Conflict -> RufinConnection.FeedbackAction(translate("Reload")) { confirmReload = true }
+            is SourceMetadataException.Unavailable -> RufinConnection.FeedbackAction(translate("Retry"), ::reload)
+            else -> null
+        })
     }
 
     private suspend fun refresh(editor: MetadataEditor) {
@@ -137,8 +162,8 @@ internal class MetadataConnection(
 
     private fun change(action: (MetadataEditor) -> Unit) {
         val editor = bridge ?: return
-        try { action(editor); state = editor.snapshot(); failure = null }
-        catch (error: Exception) { failure = error }
+        try { action(editor); state = editor.snapshot() }
+        catch (error: Exception) { report(error) }
     }
 
     fun setField(id: String, value: String) = change { it.setField(id, value) }
@@ -154,17 +179,16 @@ internal class MetadataConnection(
         val editor = bridge ?: return
         scope.launch {
             if (progress) busy = true
-            failure = null
             try { block(editor); bridge?.let { refresh(it) } }
             catch (cancelled: CancellationException) { throw cancelled }
-            catch (error: Exception) { failure = error; state = bridge?.snapshot() }
+            catch (error: Exception) { report(error); state = bridge?.snapshot() }
             finally { if (progress) busy = false }
         }
     }
 
     suspend fun tracks(offset: ULong, limit: ULong) = try { batch?.tracks(offset, limit).orEmpty() }
         catch (cancelled: CancellationException) { throw cancelled }
-        catch (error: Exception) { failure = error; emptyList() }
+        catch (error: Exception) { report(error); emptyList() }
     suspend fun lookupTracks(offset: ULong, limit: ULong) = try { lookupReview?.tracks(offset, limit).orEmpty() }
         catch (cancelled: CancellationException) { throw cancelled }
         catch (error: Exception) { lookupFailure = error; emptyList() }
@@ -330,10 +354,9 @@ internal class MetadataConnection(
         val editor = bridge ?: return
         searchTask = scope.launch {
             searching = true
-            failure = null
             try { results = editor.searchArtwork(artist, album) }
             catch (cancelled: CancellationException) { throw cancelled }
-            catch (error: Exception) { failure = error }
+            catch (error: Exception) { report(error) }
             finally { searching = false }
         }
     }

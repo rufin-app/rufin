@@ -1,12 +1,12 @@
 use crate::shell::shell::Shell;
+use crate::widgets::feedback::Notice;
 use adw::prelude::*;
 use gtk::glib;
 use localization::tr;
-use localization::track_count_text;
 use rufin_core::artwork::ArtworkBinding;
-use rufin_core::downloads::{DownloadEvent, DownloadFeedbackKind};
+use rufin_core::downloads::DownloadEvent;
+use rufin_core::feedback::OperationFeedback;
 use sources::SourceId;
-use std::time::Duration;
 use std::{
     cell::{Cell, RefCell},
     collections::HashMap,
@@ -20,25 +20,6 @@ struct DownloadBadgeBinding {
 
 pub fn media_download_badge(media_uri: &str, downloaded: bool) -> bool {
     downloaded && !media_uri.starts_with("file:") && !media_uri.starts_with("rufin:cue/")
-}
-
-pub enum OperationFeedbackKind {
-    DownloadStarted,
-    DownloadQueued,
-    PlaylistAdded { destination: String },
-    PlaylistRemoved { destination: String },
-}
-
-pub enum OperationArtwork {
-    MediaUris(Vec<String>),
-    Bindings(Vec<ArtworkBinding>),
-}
-
-pub struct OperationFeedback {
-    pub title: String,
-    pub artwork: OperationArtwork,
-    pub item_count: usize,
-    pub kind: OperationFeedbackKind,
 }
 
 pub struct DownloadsState {
@@ -234,8 +215,6 @@ pub fn download_rule_artwork(
     widget
 }
 
-const OPERATION_FEEDBACK_DURATION: Duration = Duration::from_secs(3);
-
 impl Shell {
     pub(crate) fn apply_download_event(self: &Rc<Self>, event: DownloadEvent) {
         match event {
@@ -243,169 +222,45 @@ impl Shell {
                 self.downloads.refresh_queue(summary.source_id.as_ref())
             }
             DownloadEvent::Feedback(feedback) => {
-                self.show_operation_feedback(&OperationFeedback {
-                    title: rufin_core::downloads::download_subject_title(&feedback.subject),
-                    artwork: OperationArtwork::MediaUris(feedback.preview_uris),
-                    item_count: feedback.item_count,
-                    kind: match feedback.kind {
-                        DownloadFeedbackKind::Started => OperationFeedbackKind::DownloadStarted,
-                        DownloadFeedbackKind::Queued => OperationFeedbackKind::DownloadQueued,
-                    },
-                });
+                self.show_operation(&OperationFeedback::download(&feedback), None, None)
             }
-            DownloadEvent::Notice(message) => self.show_download_notice(&message),
+            DownloadEvent::Notice(message) => self.control_feedback.show_feedback_toast(message),
         }
     }
 
-    pub(crate) fn show_operation_feedback(self: &Rc<Self>, feedback: &OperationFeedback) {
-        self.show_operation_feedback_with_action(feedback, None);
-    }
-
-    pub(crate) fn show_undoable_operation_feedback(
+    /// Shows what an operation did, with its tracks' artwork or `bindings`', and `undo` if it
+    /// can be taken back.
+    pub(crate) fn show_operation(
         self: &Rc<Self>,
         feedback: &OperationFeedback,
-        undo: impl FnOnce() + 'static,
+        bindings: Option<Vec<ArtworkBinding>>,
+        undo: Option<Box<dyn FnOnce()>>,
     ) {
-        self.show_operation_feedback_with_action(feedback, Some(Box::new(undo)));
-    }
-
-    fn show_operation_feedback_with_action(
-        self: &Rc<Self>,
-        feedback: &OperationFeedback,
-        action: Option<Box<dyn FnOnce()>>,
-    ) {
-        crate::preferences::preferences::dialogs::release_notes::dismiss_release_notification(self);
-        let title = &feedback.title;
-        let count = track_count_text(feedback.item_count as u64);
-        let subtitle = operation_feedback_subtitle(&feedback.kind, &count);
-        self.chrome
-            .operation_feedback
-            .remove_css_class("operation-feedback-notice");
-        self.chrome.operation_feedback_artwork.set_visible(true);
-        while let Some(child) = self.chrome.operation_feedback_artwork.first_child() {
-            self.chrome.operation_feedback_artwork.remove(&child);
-        }
-        let artwork = match &feedback.artwork {
-            OperationArtwork::MediaUris(uris) => crate::downloads::media_artwork(
+        let artwork = match bindings {
+            Some(bindings) => self
+                .artwork
+                .cover_group_projection_for_artwork(&bindings, 48, 48, true)
+                .widget(),
+            None => media_artwork(
                 &self.artwork,
                 &self.products.library,
                 &self.products.runtime,
-                uris,
+                &feedback.preview_uris,
                 48,
             ),
-            OperationArtwork::Bindings(bindings) => self
-                .artwork
-                .cover_group_projection_for_artwork(bindings, 48, 48, true)
-                .widget(),
         };
-        self.chrome.operation_feedback_artwork.append(&artwork);
-        self.chrome.operation_feedback_title.set_text(title);
-        self.chrome.operation_feedback_subtitle.set_visible(true);
-        self.chrome.operation_feedback_subtitle.set_text(&subtitle);
-        let opens_queue = matches!(
-            feedback.kind,
-            OperationFeedbackKind::DownloadStarted | OperationFeedbackKind::DownloadQueued
-        );
-        self.download_feedback.feedback_opens_queue.set(opens_queue);
-        self.chrome.operation_feedback_action.set_label(&tr("Undo"));
-        self.chrome
-            .operation_feedback_action
-            .set_visible(action.is_some());
-        self.download_feedback.feedback_action.replace(action);
-        self.present_download_feedback();
-    }
-
-    fn show_download_notice(self: &Rc<Self>, message: &str) {
-        self.chrome
-            .operation_feedback
-            .add_css_class("operation-feedback-notice");
-        self.chrome.operation_feedback_artwork.set_visible(false);
-        self.chrome.operation_feedback_title.set_text(message);
-        self.chrome.operation_feedback_subtitle.set_visible(false);
-        self.download_feedback.feedback_opens_queue.set(false);
-        self.chrome.operation_feedback_action.set_visible(false);
-        self.download_feedback.feedback_action.borrow_mut().take();
-        self.present_download_feedback();
-    }
-
-    fn present_download_feedback(self: &Rc<Self>) {
-        let generation = self
-            .download_feedback
-            .feedback_generation
-            .get()
-            .wrapping_add(1);
-        self.download_feedback.feedback_generation.set(generation);
-        self.chrome.operation_feedback.set_visible(true);
-        let shell = Rc::downgrade(self);
-        glib::timeout_add_local_once(OPERATION_FEEDBACK_DURATION, move || {
-            let Some(shell) = shell.upgrade() else {
-                return;
-            };
-            if shell.download_feedback.feedback_generation.get() == generation {
-                shell.chrome.operation_feedback.set_visible(false);
-                shell.download_feedback.feedback_action.borrow_mut().take();
-            }
-        });
-    }
-
-    pub(crate) fn connect_operation_feedback(self: &Rc<Self>) {
-        let action_shell = Rc::downgrade(self);
-        self.chrome
-            .operation_feedback_action
-            .connect_clicked(move |_| {
-                let Some(shell) = action_shell.upgrade() else {
-                    return;
-                };
-                shell.download_feedback.feedback_generation.set(
-                    shell
-                        .download_feedback
-                        .feedback_generation
-                        .get()
-                        .wrapping_add(1),
-                );
-                shell.chrome.operation_feedback.set_visible(false);
-                let action = shell.download_feedback.feedback_action.borrow_mut().take();
-                if let Some(action) = action {
-                    action();
+        let mut notice = Notice::operation(feedback, artwork);
+        if let Some(undo) = undo {
+            notice = notice.action(tr("Undo"), undo);
+        }
+        if feedback.opens_downloads {
+            let shell = Rc::downgrade(self);
+            notice = notice.on_open(move || {
+                if let Some(shell) = shell.upgrade() {
+                    crate::preferences::preferences::present_downloads_preferences_dialog(&shell);
                 }
             });
-
-        let click = gtk::GestureClick::new();
-        let weak_shell = Rc::downgrade(self);
-        click.connect_released(move |_, _, _, _| {
-            let Some(shell) = weak_shell.upgrade() else {
-                return;
-            };
-            if shell.download_feedback.feedback_opens_queue.get() {
-                crate::preferences::preferences::present_downloads_preferences_dialog(&shell);
-            }
-            shell.chrome.operation_feedback.set_visible(false);
-            shell.download_feedback.feedback_action.borrow_mut().take();
-        });
-        self.chrome.operation_feedback.add_controller(click);
+        }
+        self.control_feedback.show(notice);
     }
-}
-
-fn operation_feedback_subtitle(kind: &OperationFeedbackKind, count: &str) -> String {
-    match kind {
-        OperationFeedbackKind::DownloadStarted => {
-            format!("{} · {count}", tr("Download started"))
-        }
-        OperationFeedbackKind::DownloadQueued => {
-            format!("{} · {count}", tr("Download queued"))
-        }
-        OperationFeedbackKind::PlaylistAdded { destination } => {
-            format!("{} {destination} · {count}", tr("Added to"))
-        }
-        OperationFeedbackKind::PlaylistRemoved { destination } => {
-            format!("{} {destination} · {count}", tr("Removed from"))
-        }
-    }
-}
-
-#[derive(Default)]
-pub(crate) struct DownloadFeedbackState {
-    feedback_generation: Rc<Cell<u64>>,
-    feedback_opens_queue: Cell<bool>,
-    feedback_action: RefCell<Option<Box<dyn FnOnce()>>>,
 }

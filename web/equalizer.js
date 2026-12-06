@@ -312,7 +312,7 @@ async function searchAutoEq() {
     row.addEventListener("click", async () => {
       row.disabled = true;
       try { await operation("auto_eq", { headphone }); $("autoeq-dialog").close(); }
-      catch (error) { row.disabled = false; showError("autoeq-status", error.message); }
+      catch (error) { row.disabled = false; report(error); }
     });
     return row;
   }));
@@ -349,8 +349,8 @@ function fillPresets() {
 }
 let exportPreset = null;
 async function showExport() {
-  try { const { text } = await request("export", { preset: exportPreset, format: format("export") }); $("export-text").value = text; showError("export-error", ""); $("export-copy").disabled = $("export-save").disabled = false; }
-  catch (error) { $("export-text").value = ""; showError("export-error", error.message); $("export-copy").disabled = $("export-save").disabled = true; }
+  try { const { text } = await request("export", { preset: exportPreset, format: format("export") }); $("export-text").value = text; $("export-copy").disabled = $("export-save").disabled = false; }
+  catch (error) { $("export-text").value = ""; report(error); $("export-copy").disabled = $("export-save").disabled = true; }
 }
 export function init() {
   const dialog = document.getElementById("equalizer-dialog");

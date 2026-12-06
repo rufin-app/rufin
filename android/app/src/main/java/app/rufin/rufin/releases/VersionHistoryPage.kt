@@ -70,7 +70,6 @@ internal fun VersionHistoryPage(more: MoreConnection) {
         }
         history?.let {
             Text("${translate("Installed")}: ${it.installedVersion}", Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.bodySmall)
-            more.releaseError?.let { message -> app.rufin.rufin.ui.ErrorNotice(message) }
         }
         if (note == null) Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
             if (more.bridge == null || more.releaseCheck == ReleaseCheck.Checking) CircularProgressIndicator()

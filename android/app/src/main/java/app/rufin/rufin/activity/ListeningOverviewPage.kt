@@ -95,7 +95,7 @@ internal fun ListeningOverviewPage(model: RufinConnection, more: MoreConnection,
                     val context = androidx.compose.ui.platform.LocalContext.current
                     Box(contentAlignment = Alignment.Center) {
                         ToolButton("rufin-share-symbolic", "Share",
-                            more.reportPeriod == more.selectedPeriod && more.reportError == null && !more.reportLoading && !more.sharing) {
+                            more.reportPeriod == more.selectedPeriod && !more.reportFailed && !more.reportLoading && !more.sharing) {
                             more.shareOverview(context, colors.surface.luminance() < .5f, colors.onSurface.toArgb(),
                                 colors.surface.toArgb(), colors.primary.toArgb())
                         }
@@ -107,8 +107,7 @@ internal fun ListeningOverviewPage(model: RufinConnection, more: MoreConnection,
                     Text(translate(if (yearly) "Year" else "Month"))
                 }
                 if (more.reportLoading && report != null) LinearProgressIndicator(Modifier.fillMaxWidth())
-                if (more.reportError != null) ErrorRow(translate("Could not load listening overview"), translate("Retry"), more::retryOverview)
-                if (report == null) { if (more.reportError == null) PageLoading() }
+                if (report == null) { if (!more.reportFailed) PageLoading() }
                 else LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 16.dp + LocalPlayerBottomPadding.current),
                     verticalArrangement = Arrangement.spacedBy(24.dp)) {
                     item {

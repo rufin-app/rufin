@@ -1,9 +1,7 @@
 use std::rc::Rc;
-use std::time::Duration;
 
 use gtk::gio::prelude::NetworkMonitorExt;
 use gtk::glib;
-use gtk::prelude::WidgetExt;
 use localization::{tr, tr_with};
 use tracing::warn;
 
@@ -13,8 +11,9 @@ use crate::preferences::preferences::dialogs::release_notes::apply_release_updat
 use crate::shell::player::{
     now_playing_notification_can_send, now_playing_notification_should_withdraw,
 };
-use rufin_core::runtime::source::source_progress_text;
+use crate::widgets::feedback::Notice;
 use rufin_core::runtime::source::{DiscoveryStatus, DiscoveryUpdate, LocalFolder, SourceOperation};
+use rufin_core::runtime::source::{source_download_text, source_progress_text};
 use rufin_core::runtime::{ProductReceivers, SourceEvent, WaveformProjection};
 use rufin_core::source::feed::Changed;
 use sources::SourceProgress;
@@ -199,19 +198,16 @@ fn apply_source_configuration(shell: &Rc<Shell>) {
         })
         .cloned()
         .collect::<Vec<_>>();
-    // Dismissing a toast takes it out of the map, so none is dismissed under the borrow.
-    let found = shell
-        .source
-        .folder_recovery
-        .borrow()
+    for folder in configured
+        .local_folders
         .iter()
-        .filter(|(path, _)| !lost(&configured.local_folders, path))
-        .map(|(_, toast)| toast.clone())
-        .collect::<Vec<_>>();
-    *shell.source.configured.borrow_mut() = configured;
-    for toast in found {
-        toast.dismiss();
+        .filter(|folder| !folder.unavailable)
+    {
+        shell
+            .control_feedback
+            .clear_sticky(&folder_recovery_key(&folder.path));
     }
+    *shell.source.configured.borrow_mut() = configured;
     for folder in newly_lost {
         show_local_folder_recovery(shell, folder);
     }
@@ -322,10 +318,7 @@ fn apply_source_operation(shell: &Rc<Shell>, operation: SourceOperation) {
     ) {
         shell.chrome.topbar.refresh_lyrics_cache_prompt();
     }
-    if operation.blocks_library() {
-        shell.chrome.source_refresh_feedback.set_visible(false);
-    }
-    apply_source_refresh_feedback(shell, &previous_operation, &operation);
+    apply_source_progress(shell, &previous_operation, &operation);
 
     match &operation {
         SourceOperation::Adding { .. } | SourceOperation::Switching { .. } => {
@@ -366,12 +359,11 @@ fn apply_source_operation(shell: &Rc<Shell>, operation: SourceOperation) {
     shell.prepare_selected_startup_route();
 }
 
-fn apply_source_refresh_feedback(
-    shell: &Shell,
-    previous: &SourceOperation,
-    operation: &SourceOperation,
-) {
-    let refreshing = matches!(previous, SourceOperation::Refreshing { .. });
+const SOURCE_PROGRESS: &str = "source-progress";
+
+/// A refresh, and the artwork and lyrics downloads after it, show their progress in the toast
+/// until they end; adds and switches have the loading page instead.
+fn apply_source_progress(shell: &Shell, previous: &SourceOperation, operation: &SourceOperation) {
     match operation {
         SourceOperation::Refreshing {
             source_id,
@@ -384,94 +376,36 @@ fn apply_source_refresh_feedback(
                     progress: previous_progress,
                 } if previous_source_id == source_id && previous_progress.stage == progress.stage
             );
-            let generation = shell
+            let fraction = progress.total.is_some_and(|total| total > 0).then(|| {
+                let next = source_progress_fraction(progress);
+                let shown = shell.source.refresh_fraction.get();
+                if continues { shown.max(next) } else { next }
+            });
+            shell
                 .source
-                .refresh_feedback_generation
-                .get()
-                .wrapping_add(1);
-            shell.source.refresh_feedback_generation.set(generation);
-            shell
-                .chrome
-                .source_refresh_feedback
-                .remove_css_class("error");
-            shell
-                .chrome
-                .source_refresh_feedback_label
-                .set_text(&source_progress_text(progress));
-            let next_fraction = source_progress_fraction(progress);
-            let fraction = if continues {
-                shell
-                    .chrome
-                    .source_refresh_feedback_progress
-                    .fraction()
-                    .max(next_fraction)
-            } else {
-                next_fraction
-            };
-            shell
-                .chrome
-                .source_refresh_feedback_progress
-                .set_fraction(fraction);
-            shell
-                .chrome
-                .source_refresh_feedback_progress
-                .set_visible(progress.total.is_some_and(|total| total > 0));
-            shell.chrome.source_refresh_feedback.set_visible(true);
+                .refresh_fraction
+                .set(fraction.unwrap_or_default());
+            shell.control_feedback.set_sticky(
+                SOURCE_PROGRESS,
+                Notice::working(source_progress_text(progress), fraction),
+            );
         }
-        SourceOperation::Idle | SourceOperation::Downloading { .. } if refreshing => {
-            finish_source_refresh_feedback(shell, None, Duration::from_millis(1_200));
-        }
-        SourceOperation::Failed {
-            message,
-            add_form: false,
-            ..
-        } if refreshing => {
-            finish_source_refresh_feedback(shell, Some(message), Duration::from_secs(5));
+        SourceOperation::Downloading { progress, .. } => {
+            shell.control_feedback.set_sticky(
+                SOURCE_PROGRESS,
+                Notice::working(source_download_text(progress), None),
+            );
         }
         SourceOperation::Failed {
             message,
             add_form: false,
             ..
         } => {
+            shell.control_feedback.clear_sticky(SOURCE_PROGRESS);
             shell.control_feedback.show_feedback_toast(message.clone());
         }
-        SourceOperation::Adding { .. } | SourceOperation::Switching { .. } if refreshing => {
-            shell.source.refresh_feedback_generation.set(
-                shell
-                    .source
-                    .refresh_feedback_generation
-                    .get()
-                    .wrapping_add(1),
-            );
-            shell.chrome.source_refresh_feedback.set_visible(false);
-        }
-        _ => {}
+        _ => shell.control_feedback.clear_sticky(SOURCE_PROGRESS),
     }
-}
-
-fn finish_source_refresh_feedback(shell: &Shell, error: Option<&str>, delay: Duration) {
-    let generation = shell
-        .source
-        .refresh_feedback_generation
-        .get()
-        .wrapping_add(1);
-    shell.source.refresh_feedback_generation.set(generation);
-    if let Some(error) = error {
-        shell.chrome.source_refresh_feedback.add_css_class("error");
-        shell.chrome.source_refresh_feedback_label.set_text(error);
-    }
-    shell
-        .chrome
-        .source_refresh_feedback_progress
-        .set_fraction(1.0);
-    shell.chrome.source_refresh_feedback.set_visible(true);
-    let feedback = shell.chrome.source_refresh_feedback.clone();
-    let active_generation = Rc::clone(&shell.source.refresh_feedback_generation);
-    glib::timeout_add_local_once(delay, move || {
-        if active_generation.get() == generation {
-            feedback.set_visible(false);
-        }
-    });
 }
 
 fn source_progress_fraction(progress: &SourceProgress) -> f64 {
@@ -704,52 +638,26 @@ fn show_playback_failure(shell: &Rc<Shell>, next: &playback::PlaybackView, error
     });
 }
 
-/// Says which Local folder cannot be read and offers to choose it again, once while the
-/// folder stays that way.
+fn folder_recovery_key(path: &str) -> String {
+    format!("folder:{path}")
+}
+
+/// Says which Local folder cannot be read and offers to choose it again, while the folder stays
+/// that way.
 fn show_local_folder_recovery(shell: &Rc<Shell>, folder: LocalFolder) {
-    if shell
-        .source
-        .folder_recovery
-        .borrow()
-        .contains_key(&folder.path)
-    {
-        return;
-    }
     let location = desktop_integration::display_path(std::path::Path::new(&folder.location));
-    let toast = adw::Toast::new(&tr_with(
+    let key = folder_recovery_key(&folder.path);
+    let recovery_shell = Rc::downgrade(shell);
+    let notice = Notice::message(tr_with(
         "Music folder is unavailable: {folder}",
         &[("folder", &location)],
-    ));
-    toast.set_use_markup(false);
-    toast.set_button_label(Some(&tr("Locate Folder")));
-    toast.set_timeout(0);
-    let path = folder.path.clone();
-    let recovery_shell = Rc::downgrade(shell);
-    toast.connect_button_clicked(move |toast| {
-        toast.dismiss();
+    ))
+    .action(tr("Locate Folder"), move || {
         if let Some(shell) = recovery_shell.upgrade() {
-            crate::preferences::preferences::locate_local_folder(&shell, folder.clone());
+            crate::preferences::preferences::locate_local_folder(&shell, folder);
         }
     });
-    let dismissed_shell = Rc::downgrade(shell);
-    let dismissed_path = path.clone();
-    toast.connect_dismissed(move |_| {
-        if let Some(shell) = dismissed_shell.upgrade() {
-            // The removed toast is dropped after the borrow ends.
-            let toast = shell
-                .source
-                .folder_recovery
-                .borrow_mut()
-                .remove(&dismissed_path);
-            drop(toast);
-        }
-    });
-    shell
-        .source
-        .folder_recovery
-        .borrow_mut()
-        .insert(path, toast.clone());
-    shell.chrome.toast_overlay.add_toast(toast);
+    shell.control_feedback.set_sticky(&key, notice);
 }
 
 fn queue_panel_refresh_needed(

@@ -15,6 +15,8 @@ import app.rufin.rufin.shared.rufin_core.Menu
 import app.rufin.rufin.shared.rufin_core.VideoEntry
 import app.rufin.rufin.shared.rufin_core.createPlaylist
 import app.rufin.rufin.shared.rufin_core.addPlaylistTracks
+import app.rufin.rufin.shared.rufin_core.playlistFeedback
+import app.rufin.rufin.shared.rufin_core.selectionPreview
 import app.rufin.rufin.shared.rufin_core.deletePlaylist
 import app.rufin.rufin.shared.rufin_core.deletePlaylistFolder
 import app.rufin.rufin.shared.rufin_core.addToPlaylistFolder
@@ -781,7 +783,9 @@ internal fun PlaylistPickerSheet(
                                 browse.library?.let { library ->
                                     (selectionOf?.invoke() ?: playlistSelection(library, item!!)).use { selection ->
                                         model.connectedService().runtime.value!!.getOrThrow().source().use { source ->
-                                            addPlaylistTracks(source, (destination as Route.PlaylistDetail).v1, selection, skipDuplicates)
+                                            val preview = selectionPreview(source, selection)
+                                            val added = addPlaylistTracks(source, (destination as Route.PlaylistDetail).v1, selection, skipDuplicates)
+                                            if (added > 0UL) model.showOperation(playlistFeedback(preview, added, playlist.title, false))
                                         }
                                     }
                                 }

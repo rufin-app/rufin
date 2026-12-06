@@ -1,20 +1,3 @@
-#source-progress {
-  padding: 8px 28px;
-  background: #3584e415;
-  color: var(--accent);
-  font-size: 12px;
-}
-
-#source-progress:not([hidden]) {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-#source-progress-label {
-  flex: 1;
-}
-
 .source-icon {
   width: 16px;
   height: 16px;

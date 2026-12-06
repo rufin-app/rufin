@@ -4,7 +4,7 @@ import { init as initController, refreshSessions } from "./controller.js";
 import { closeIntegration, init as initIntegrations, integrationOpen, loadIntegrations, showIntegrations } from "./integrations.js";
 import { openSource, ratings, sourceIcon, sources, updateSources } from "./sources.js";
 import { hideLyricsStage, previewLyricsDisplay, showLyricsStage } from "./player.js";
-import { $, applyGrids, applyMotion, calm, el, icon, notice, openPopup, run, tr, setLayoutSettings, wakeFullscreen } from "./ui.js";
+import { $, applyGrids, applyMotion, calm, clearSticky, el, icon, notice, openPopup, run, setSticky, tr, setLayoutSettings, wakeFullscreen } from "./ui.js";
 
 let values = {};
 // Each setting's default, by its path.
@@ -639,12 +639,16 @@ async function exportActivity() {
 }
 
 async function importActivity(file) {
-  notice(tr("Matching tracks..."), { working: true });
-  const response = await fetch("/api/activity/import",
-    { method: "POST", headers: { ...browserHeaders(), "Content-Type": "application/octet-stream" }, body: file });
-  const result = await response.json();
-  if (!response.ok) throw new Error(result.error || tr("Request failed ({status})", { status: response.status }));
-  notice(result.message);
+  setSticky("activity-import", { title: tr("Matching tracks..."), progress: null });
+  try {
+    const response = await fetch("/api/activity/import",
+      { method: "POST", headers: { ...browserHeaders(), "Content-Type": "application/octet-stream" }, body: file });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || tr("Request failed ({status})", { status: response.status }));
+    notice(result.message);
+  } finally {
+    clearSticky("activity-import");
+  }
 }
 
 // The rating switches the sources' owner sets. Core words the rating write switch, with the

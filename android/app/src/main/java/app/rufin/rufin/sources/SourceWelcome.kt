@@ -134,7 +134,7 @@ internal fun SourceWizard(model: RufinConnection, welcome: SourceWelcome, close:
         Surface {
             Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                LibraryProgress(model)
+                LibraryReady(model)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     // The sides are as wide as each other, so the dots stay in the middle.
                     Box(Modifier.weight(1f)) {
@@ -209,23 +209,10 @@ internal fun SourceWizard(model: RufinConnection, welcome: SourceWelcome, close:
     }
 }
 
-/** How far the library is: the sync's status over its bar, then that it is ready. */
+/** That the library is ready, once it is: how far it is, or why it failed, is the app's toast. */
 @Composable
-private fun LibraryProgress(model: RufinConnection) {
-    val failed = model.sourceOperation as? SourceOperation.Failed
-    if (failed != null) app.rufin.rufin.ui.ErrorNotice(failed.message)
-    else if (model.sourceBusy) Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        model.sourceStatus?.let {
-            Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
-        }
-        val progress = model.sourceProgress
-        val total = progress?.total
-        if (progress != null && total != null && total > 0UL) LinearProgressIndicator(progress = {
-            (progress.completed.toFloat() / total.toFloat()).coerceIn(0f, 1f)
-        }, modifier = Modifier.fillMaxWidth())
-        else LinearProgressIndicator(Modifier.fillMaxWidth())
-    } else Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) {
+private fun LibraryReady(model: RufinConnection) {
+    if (model.sourceOperation is SourceOperation.Idle) Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) {
         RufinIcon("rufin-object-select-symbolic", null, Modifier.size(18.dp), MaterialTheme.colorScheme.primary)
         Text(translate("Your library is ready"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }

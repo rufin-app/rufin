@@ -58,20 +58,6 @@ struct Editor {
     lock_group: adw::PreferencesGroup,
 }
 
-fn metadata_error_dialog(message: &str) -> adw::Dialog {
-    let resource = "preferences/dialogs/metadata.ui";
-    let builder = crate::ui_resource::builder(resource);
-    crate::objects!(builder, resource, {
-        error_dialog: adw::Dialog,
-        error_header: adw::HeaderBar,
-        error_message: gtk::Label,
-    });
-    crate::widgets::controls::configure_dialog_header(&error_header);
-    error_dialog.set_content_width(large_popup_content_width(480));
-    error_message.set_label(message);
-    error_dialog
-}
-
 struct MetadataView {
     content: gtk::Widget,
     editor: Rc<Editor>,
@@ -880,7 +866,9 @@ fn track_metadata_error(shell: &Rc<Shell>, retry: Rc<dyn Fn()>, error: SourceMet
         SourceMetadataError::Unavailable => shell
             .control_feedback
             .show_feedback_toast(tr(msgid("Metadata editing is no longer available"))),
-        error => shell.present_selected_dialog(&metadata_error_dialog(&error.to_string())),
+        error => shell
+            .control_feedback
+            .show_feedback_toast(error.to_string()),
     }
 }
 

@@ -32,7 +32,6 @@ internal fun BackupsPage(model: RufinConnection, preferences: PreferencesConnect
     var importing by remember { mutableStateOf<Boolean?>(null) }
     var contents by remember { mutableStateOf(defaultBackupContents()) }
     var busy by remember { mutableStateOf(false) }
-    var message by remember { mutableStateOf<String?>(null) }
     var staged by remember { mutableStateOf<BackupPreview?>(null) }
     var summary by remember { mutableStateOf<BackupManifest?>(null) }
     var scheduleError by remember { mutableStateOf<String?>(null) }
@@ -40,34 +39,37 @@ internal fun BackupsPage(model: RufinConnection, preferences: PreferencesConnect
     LaunchedEffect(model.ready) {
         if (model.ready) model.connectedService().runtime.value!!.getOrThrow().backups().use { scheduleError = it.scheduleError() }
     }
-    fun run(action: suspend (BackupOwner) -> Unit) { scope.launch {
+    /** Runs `action` with `title` working in the toast, which says how it went after. */
+    fun run(title: String, action: suspend (BackupOwner) -> String?) { scope.launch {
         busy = true
-        message = null
-        try { model.connectedService().runtime.value!!.getOrThrow().backups().use { action(it) } }
+        try {
+            model.working("backup", translate(title)) {
+                model.connectedService().runtime.value!!.getOrThrow().backups().use { action(it) }
+            }?.let { model.showFeedback(it) }
+        }
         catch (cancelled: CancellationException) { throw cancelled }
-        catch (error: Exception) { message = error.message }
+        catch (error: Exception) { model.showFeedback(error) }
         finally { busy = false }
     } }
     val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
-        if (uri != null) run {
+        if (uri != null) run("Export Backup") {
             val selected = preferences.applicationSettings?.backup?.contents ?: defaultBackupContents()
             it.exportDocument(uri.toString(), password, selected)
             password = null
-            message = translate("Backup exported")
+            translate("Backup exported")
         }
     }
     val import = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) run { owner ->
+        if (uri != null) run("Import Backup") { owner ->
             val preview = owner.stageDocument(uri.toString(), password, contents)
             password = null
             staged?.destroy()
             staged = preview
             summary = preview.manifest()
+            null
         }
     }
     SettingsPage {
-        if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-        message?.let { Text(it, Modifier.padding(horizontal = 8.dp)) }
         // A backup is imported from a document and exported to one.
         if (picker) SettingsGroup {
             SettingsRow(translate("Import Backup"), modifier = Modifier.alpha(if (busy) .38f else 1f)
@@ -93,10 +95,10 @@ internal fun BackupsPage(model: RufinConnection, preferences: PreferencesConnect
                 Text(translate("Playlists") + ": " + preview.playlistCount)
                 staged?.removedSources()?.forEach { Text(it) }
             } },
-            confirmButton = { TextButton({ staged?.let { backup -> run { owner ->
+            confirmButton = { TextButton({ staged?.let { backup -> run("Restore User State") { owner ->
                 val report = owner.restore(backup)
-                message = translate("Backup restored") + report.warnings.takeIf { it.isNotEmpty() }?.joinToString("\n", prefix = "\n").orEmpty()
                 dismiss()
+                translate("Backup restored") + report.warnings.takeIf { it.isNotEmpty() }?.joinToString("\n", prefix = "\n").orEmpty()
             } } }, enabled = !busy) { Text(translate("Restore")) } },
             dismissButton = { TextButton({ dismiss() }, enabled = !busy) { Text(translate("Cancel")) } })
     }

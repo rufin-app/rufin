@@ -292,9 +292,10 @@ impl Shell {
             let Some(path) = file.path() else {
                 return;
             };
+            const MATCHING: &str = "activity-import";
             shell
                 .control_feedback
-                .show_working(localization::tr("Matching tracks..."));
+                .show_working(MATCHING, localization::tr("Matching tracks..."));
             let catalog = Arc::clone(&shell.products.library);
             let task = shell.products.runtime.spawn(async move {
                 let input = std::fs::read(&path)?;
@@ -302,7 +303,9 @@ impl Shell {
                     .import_activity(&input, Some(&library::playlist_base(&path)))
                     .await
             });
-            let message = match task.await {
+            let result = task.await;
+            shell.control_feedback.clear_sticky(MATCHING);
+            let message = match result {
                 Ok(Ok(report)) => rufin_core::backup::activity_import_summary(&report),
                 Ok(Err(error)) => error.to_string(),
                 Err(_) => return,

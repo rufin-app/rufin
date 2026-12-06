@@ -1,7 +1,7 @@
 import { openIntegrationPage, saveRelay } from "./integrations.js";
 import { chooseFileIntegration } from "./sources.js";
 import { api } from "./connection.js";
-import { icon, setIcon, tr, notice } from "./ui.js";
+import { clearSticky, icon, notice, setIcon, setSticky, tr } from "./ui.js";
 
 const element = (id) => document.getElementById(`connect-${id}`);
 // The start of the page shows in the dialog and in the first run's: its controls, wherever
@@ -18,6 +18,8 @@ let state;
 let offered;
 let offeredContinuation;
 let previousDevices;
+// Whether the toast shows the profile being received.
+let receiving = false;
 let mode = "invite";
 let storageConnection = null;
 let storageKind = "";
@@ -92,7 +94,7 @@ export async function refreshContinuation() {
   if (continuation) {
     const title = tr("Continue from {device}", { device: continuation.name });
     control.textContent = title;
-    if (offer !== offered) notice(title);
+    if (offer !== offered) notice(title, { action: { label: tr("Continue"), run: () => control.click() } });
   }
   offered = offer;
   return continuation;
@@ -153,17 +155,23 @@ function show(value) {
   }
   if (completed) {
     mode = "invite";
-    element("progress").hidden = !value.receiving_collection;
     element("dialog").close();
-    if (!value.receiving_collection) notice(tr("Connected"));
   }
-  if (!element("progress").hidden) {
-    element("progress-text").textContent = value.error || [value.profile_status, counter].filter(Boolean).join(" · ");
-    if (!value.receiving_collection) {
-      element("progress").hidden = true;
-      notice(value.error || tr(value.profile_status));
-    }
-  }
+  // As GTK: the profile being received shows in the toast while it comes, then how it ended;
+  // an error the open dialog shows is not said again.
+  if (value.receiving_collection && (receiving || !element("dialog").open)) {
+    receiving = true;
+    const progress = value.collection_progress;
+    setSticky("connect-receiving", {
+      title: value.error || [value.profile_status, counter].filter(Boolean).join(" · "),
+      progress: progress?.total > 0 ? Math.min(1, progress.completed / progress.total) : null,
+      action: { label: tr("Open Rufin Connect"), run: () => document.getElementById("open-connect").click() },
+    });
+  } else if (receiving) {
+    receiving = false;
+    clearSticky("connect-receiving");
+    if (!value.error || !element("dialog").open) notice(value.error || tr("Connected"));
+  } else if (completed) notice(tr("Connected"));
   element("enabled").checked = value.settings.enabled;
   element("error").textContent = value.error || "";
   element("error").hidden = !value.error;
@@ -372,10 +380,6 @@ export function init() {
     await refreshContinuation();
   };
   click("continue", () => continuePlayback(offeredContinuation));
-  click("progress-open", () => document.getElementById("open-connect").click());
-  click("progress-dismiss", () => {
-    element("progress").hidden = true;
-  });
   document.addEventListener("visibilitychange", () => {
     void refreshContinuation();
   });

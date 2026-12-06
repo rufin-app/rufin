@@ -2,6 +2,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use crate::shell::shell::Shell;
+use crate::widgets::feedback::Notice;
 use crate::widgets::layout::{large_popup_content_height, large_popup_content_width};
 use crate::widgets::popup::present_light_dismiss_dialog;
 use adw::prelude::*;
@@ -15,6 +16,8 @@ use tracing::warn;
 const RELEASE_NOTES_POPUP_WIDTH: i32 = 700;
 const RELEASE_NOTES_POPUP_HEIGHT: i32 = 640;
 const RELEASE_TOAST_TITLE: &str = "✨ New release is available!";
+/// The release offer, the update under way and the update ready to apply share the toast.
+const RELEASE_NOTICE: &str = "release";
 
 crate::composite_box!(
     pub ReleaseNoteRowView,
@@ -641,37 +644,46 @@ pub fn apply_release_update(shell: &Rc<Shell>, update: ReleaseUpdate) {
             let Some(version) = notification_version else {
                 return;
             };
-            dismiss_release_notification(shell);
-            let toast = adw::Toast::new(&tr(RELEASE_TOAST_TITLE));
-            toast.set_timeout(0);
-            toast.set_button_label(Some(&tr("View")));
-            toast.set_action_name(Some("win.show-release-notes"));
-            shell.chrome.toast_overlay.add_toast(toast.clone());
-            *shell.preferences.release_notification_toast.borrow_mut() = Some(toast);
+            let window = shell.chrome.window.downgrade();
+            shell.control_feedback.set_sticky(
+                RELEASE_NOTICE,
+                Notice::message(tr(RELEASE_TOAST_TITLE)).action(tr("View"), move || {
+                    if let Some(window) = window.upgrade() {
+                        gtk::prelude::ActionGroupExt::activate_action(
+                            &window,
+                            "show-release-notes",
+                            None,
+                        );
+                    }
+                }),
+            );
             if let Err(error) = shell.products.release_updates.mark_seen(version) {
                 warn!(%error, "failed to record the shown release notification");
             }
         }
         ReleaseUpdate::Updating { version } => {
-            dismiss_release_notification(shell);
-            shell.control_feedback.show_feedback_toast(tr_with(
-                "Updating Rufin to {version}...",
-                &[("version", version.as_str())],
-            ));
+            shell.control_feedback.set_sticky(
+                RELEASE_NOTICE,
+                Notice::working(
+                    tr_with(
+                        "Updating Rufin to {version}...",
+                        &[("version", version.as_str())],
+                    ),
+                    None,
+                ),
+            );
             *shell.preferences.release_updating.borrow_mut() = Some(version);
             refresh_open_release_notes(shell);
         }
         ReleaseUpdate::Ready { version } => {
             clear_updating_version(shell, &version);
             refresh_open_release_notes(shell);
-            dismiss_release_notification(shell);
-            let resource = "preferences/dialogs/update_ready.ui";
-            let builder = crate::ui_resource::builder(resource);
-            crate::objects!(builder, resource, { toast: adw::Toast });
             let release_updates = shell.products.release_updates.clone();
-            toast.connect_button_clicked(move |_| release_updates.update(version.clone()));
-            shell.chrome.toast_overlay.add_toast(toast.clone());
-            *shell.preferences.release_notification_toast.borrow_mut() = Some(toast);
+            shell.control_feedback.set_sticky(
+                RELEASE_NOTICE,
+                Notice::message(tr("A new update is available, restart to apply"))
+                    .action(tr("Restart now"), move || release_updates.update(version)),
+            );
         }
         ReleaseUpdate::Updated {
             version,
@@ -688,10 +700,7 @@ pub fn apply_release_update(shell: &Rc<Shell>, update: ReleaseUpdate) {
             shell
                 .control_feedback
                 .show_feedback_toast(if restart_required {
-                    let resource = "preferences/dialogs/update_ready.ui";
-                    let builder = crate::ui_resource::builder(resource);
-                    crate::objects!(builder, resource, { toast: adw::Toast });
-                    toast.title().expect("update toast title").to_string()
+                    tr("A new update is available, restart to apply")
                 } else {
                     tr_with(
                         "Updated Rufin to {version}",
@@ -700,6 +709,7 @@ pub fn apply_release_update(shell: &Rc<Shell>, update: ReleaseUpdate) {
                 });
         }
         ReleaseUpdate::Failed { version, error } => {
+            dismiss_release_notification(shell);
             clear_updating_version(shell, &version);
             refresh_open_release_notes(shell);
             warn!(%version, %error, "Rufin update failed");
@@ -716,15 +726,8 @@ pub fn apply_release_update(shell: &Rc<Shell>, update: ReleaseUpdate) {
     }
 }
 
-pub fn dismiss_release_notification(shell: &Shell) {
-    if let Some(toast) = shell
-        .preferences
-        .release_notification_toast
-        .borrow_mut()
-        .take()
-    {
-        toast.dismiss();
-    }
+fn dismiss_release_notification(shell: &Shell) {
+    shell.control_feedback.clear_sticky(RELEASE_NOTICE);
 }
 
 fn clear_updating_version(shell: &Shell, version: &str) {

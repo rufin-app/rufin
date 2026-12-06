@@ -8,6 +8,7 @@ import {
   $,
   notice,
   run,
+  showNotice,
 } from "./ui.js";
 
 import { disposeHome, loadView, navigate, opened, showChanged, showPage, viewRequest } from "./library.js";
@@ -21,6 +22,7 @@ import { openWelcome, showSourceProgress, updateSources } from "./sources.js";
 import { refreshPins, resetPins } from "./pins.js";
 import { refreshContinuation, watch as watchConnect } from "./connect.js";
 import { refreshSessions } from "./controller.js";
+import { openPreferences } from "./preferences.js";
 import { watch as watchRooms } from "./rooms.js";
 
 let session = null;
@@ -227,6 +229,11 @@ async function connect() {
       if (Object.hasOwn(value, "waveform")) showWaveform(value.waveform);
       // As GTK: a save of the lyrics that play which the source refused.
       if (value.lyrics_save_failed?.media_uri === state.currentMediaUri) notice(value.lyrics_save_failed.message);
+      // What a download started, queued or failed says; its card opens the downloads, as GTK's.
+      const download = value.download_toast;
+      if (download?.message) notice(download.message);
+      if (download?.operation)
+        showNotice({ ...download.operation, open: download.operation.opens_downloads ? () => openPreferences("downloads") : null });
       if (value.appearance) applyColors(value.appearance);
       if (value.pins_changed) run(refreshPins);
       if (value.controller_sessions_changed) run(refreshSessions);

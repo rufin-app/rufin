@@ -57,7 +57,6 @@ import app.rufin.rufin.shared.rufin_core.VisualizerFrequencyScale
 import app.rufin.rufin.shared.rufin_core.VisualizerWeighting
 import app.rufin.rufin.settings.SettingsNumber
 import app.rufin.rufin.core.translate
-import app.rufin.rufin.shared.lyrics.JapaneseDictionaryStatus
 import app.rufin.rufin.shared.lyrics.LyricsAlignment
 import app.rufin.rufin.shared.lyrics.LyricsTranslations
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -362,13 +361,6 @@ private fun LyricsSettings(player: PlayerConnection) {
         enabled = lyrics.translations != LyricsTranslations.OFF) { change { setPreferredTranslationLanguage(it) } }
     PreferenceSwitch("Furigana", lyrics.showFurigana) { change { setShowFurigana(it) } }
     PreferenceSwitch("Romanization", lyrics.showRomanization) { change { setShowRomanization(it) } }
-    }
-    player.dictionaryState?.let { state ->
-        when (state) {
-            JapaneseDictionaryStatus.Loading, JapaneseDictionaryStatus.Downloading -> Text(translate("Downloading Japanese dictionary..."), style = MaterialTheme.typography.bodySmall)
-            JapaneseDictionaryStatus.Failed -> TextButton(player::prepareDictionary) { Text(translate("Retry")) }
-            else -> Unit
-        }
     }
     SettingsGroup(translate("Karaoke Playback")) {
     KaraokeModeSwitch(player)
