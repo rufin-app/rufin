@@ -197,7 +197,7 @@ impl SubsonicSource {
                         .iter()
                         .find_map(|song| json::id(&song["id"]))
                         .ok_or(SourceError::NotFound)?;
-                    self.similar_songs(raw_item_id(&first), limit).await?
+                    self.similar_songs(&first, limit).await?
                 }
                 crate::SourceRadioSeed::Genre(name) => {
                     let body: Value = self
@@ -2185,6 +2185,26 @@ mod tests {
                 .expect("OpenSubsonic recommendations"),
             ["subsonic:track:track-two"]
         );
+    }
+
+    #[test]
+    fn a_saved_id_gives_back_the_server_id() {
+        let source = source("https://music.test");
+        for raw in ["42", "t:7", "a:b:c"] {
+            assert_eq!(crate::policy::raw_item_id(&source.id("track", raw)), raw);
+        }
+    }
+
+    #[test]
+    fn stream_urls_carry_server_ids_that_contain_colons_unchanged() {
+        let stream = source("https://music.test")
+            .resolve_audio("subsonic:track:t:2401070209", None)
+            .expect("stream");
+        let url = Url::parse(stream.uri()).expect("stream URL");
+        let id = url
+            .query_pairs()
+            .find_map(|(key, value)| (key == "id").then(|| value.into_owned()));
+        assert_eq!(id.as_deref(), Some("t:2401070209"));
     }
 
     #[tokio::test]

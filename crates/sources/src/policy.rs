@@ -1,5 +1,7 @@
+/// The server's own item ID, from `<source kind>:<entity kind>:<server ID>`. The server ID may
+/// contain `:`.
 pub(crate) fn raw_item_id(id: &str) -> &str {
-    id.rsplit(':').next().unwrap_or(id)
+    id.splitn(3, ':').nth(2).unwrap_or(id)
 }
 
 pub(crate) fn stable_hash(input: &str) -> u64 {
@@ -70,6 +72,13 @@ pub(crate) fn u16_from_option(value: Option<i32>) -> u16 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn raw_item_id_keeps_the_colons_of_subsonic_ids() {
+        assert_eq!(raw_item_id("subsonic:track:t:2401070209"), "t:2401070209");
+        assert_eq!(raw_item_id("navidrome:album:42"), "42");
+        assert_eq!(raw_item_id("jellyfin:track:abc"), "abc");
+    }
 
     #[test]
     fn provider_id_hashes_remain_stable() {

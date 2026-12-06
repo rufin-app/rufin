@@ -1890,6 +1890,45 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn playlist_radio_sends_server_ids_that_contain_colons_unchanged() {
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/rest/getSimilarSongs.view"))
+            .and(query_param("id", "p:1"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+                "subsonic-response": {"status": "ok", "similarSongs": {"song": [{"id": "t:7"}]}}
+            })))
+            .mount(&server)
+            .await;
+
+        let tracks = navidrome_source_with_token(&server, "token-a")
+            .generated_track_object_ids(
+                &crate::SourceRadioSeed::Playlist("navidrome:playlist:p:1".to_string()),
+                25,
+            )
+            .await
+            .expect("playlist radio");
+
+        assert_eq!(tracks, ["navidrome:track:t:7"]);
+    }
+
+    #[tokio::test]
+    async fn playlist_artwork_targets_server_ids_that_contain_colons_unchanged() {
+        let server = MockServer::start().await;
+        Mock::given(method("DELETE"))
+            .and(path("/api/playlist/p:1/image"))
+            .and(header("x-nd-authorization", "Bearer token-a"))
+            .respond_with(ResponseTemplate::new(200))
+            .mount(&server)
+            .await;
+
+        navidrome_source_with_token(&server, "token-a")
+            .change_playlist_artwork("navidrome:playlist:p:1", &crate::ArtworkChange::Remove)
+            .await
+            .expect("remove playlist artwork");
+    }
+
+    #[tokio::test]
     async fn unauthorized_navidrome_request_reauthenticates_and_retries_once() {
         let server = MockServer::start().await;
         page_match("song", 0, "token-a")
