@@ -95,6 +95,7 @@ const SETTINGS: &[&str] = &[
     "/external_site_links/musicbrainz",
     "/external_site_links/server",
     "/playback/audio_output",
+    "/playback/bit_perfect_outputs",
     "/playback/transition_mode",
     "/playback/crossfade_seconds",
     "/playback/skip_same_album_crossfade",

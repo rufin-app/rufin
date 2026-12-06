@@ -211,6 +211,7 @@ struct RunContext {
     /// The run stopped to buffer after it was heard, which put it further behind.
     stalled: bool,
     bitstream: bool,
+    verdict: Option<playback::OutputVerdict>,
     picture: Option<playback::PictureSize>,
     /// The tracks and chapters of the file that plays.
     tracks: playback::MediaTracks,
@@ -279,6 +280,7 @@ impl RunContext {
             heard_from_millis: None,
             stalled: false,
             bitstream: false,
+            verdict: None,
             picture: None,
             tracks: playback::MediaTracks::default(),
             seeking: false,
@@ -689,7 +691,7 @@ impl Player {
     fn playback_rate(&self) -> f64 {
         match &self.external {
             Some(external) => external.rate,
-            None if self.playback_output.is_local() => self.settings.playback_rate,
+            None if self.playback_output.is_local() => self.settings.effective_playback_rate(),
             None => 1.0,
         }
     }
@@ -954,7 +956,7 @@ impl Player {
             current: stream,
             next,
             start_position_millis: self.start_position_millis(),
-            playback_rate: self.settings.playback_rate,
+            playback_rate: self.settings.effective_playback_rate(),
         });
         self.dirty = true;
     }
@@ -1399,6 +1401,22 @@ impl Player {
                     .filter(|current| current.id == run && current.bitstream != active)
                 {
                     current.bitstream = active;
+                    self.dirty = true;
+                }
+            }
+            BackendEvent::DirectOutput {
+                run,
+                decoded,
+                output,
+                readback: _,
+            } => {
+                let verdict = Some(playback::OutputVerdict::judge(&decoded, &output));
+                if let Some(current) = self
+                    .current_run
+                    .as_mut()
+                    .filter(|current| current.id == run && current.verdict != verdict)
+                {
+                    current.verdict = verdict;
                     self.dirty = true;
                 }
             }
@@ -2189,7 +2207,7 @@ impl Player {
                             current: stream,
                             next,
                             start_position_millis: self.start_position_millis(),
-                            playback_rate: self.settings.playback_rate,
+                            playback_rate: self.settings.effective_playback_rate(),
                         });
 
                         self.dirty = true;
@@ -2421,8 +2439,8 @@ impl Player {
         let normalization_enabled = self.settings.loudness_normalization
             == playback::LoudnessNormalization::Off
             && settings.loudness_normalization != playback::LoudnessNormalization::Off;
-        let playback_rate_changed = settings.playback_rate != self.settings.playback_rate;
-        let playback_rate = settings.playback_rate;
+        let playback_rate = settings.effective_playback_rate();
+        let playback_rate_changed = playback_rate != self.settings.effective_playback_rate();
         let output_changed = settings.volume != self.settings.volume
             || settings.volume_scale != self.settings.volume_scale
             || settings.muted != self.settings.muted;
@@ -2431,6 +2449,7 @@ impl Player {
             || settings.loudness_normalization_scope != self.settings.loudness_normalization_scope
             || settings.ebu_r128_target_lufs != self.settings.ebu_r128_target_lufs
             || settings.audio_output != self.settings.audio_output
+            || settings.bit_perfect() != self.settings.bit_perfect()
             || settings.preserve_pitch != self.settings.preserve_pitch
             || settings.audio_fade_on_status_change != self.settings.audio_fade_on_status_change
             || settings.visualizer_ignore_volume != self.settings.visualizer_ignore_volume;
@@ -2521,7 +2540,7 @@ impl Player {
             current: stream,
             next,
             start_position_millis: self.start_position_millis(),
-            playback_rate: self.settings.playback_rate,
+            playback_rate: self.settings.effective_playback_rate(),
         });
 
         self.dirty = true;
@@ -2856,7 +2875,7 @@ impl Player {
                     current: stream,
                     next: None,
                     start_position_millis: self.start_position_millis(),
-                    playback_rate: self.settings.playback_rate,
+                    playback_rate: self.settings.effective_playback_rate(),
                 });
             }
             NextResolution::Ready(stream) => {
@@ -3594,6 +3613,7 @@ impl Player {
                                 bitrate_kbps: stream.bitrate_kbps,
                                 transcoded: stream.transcoded(),
                                 bitstream: run.bitstream,
+                                verdict: run.verdict.clone(),
                                 picture: run.picture,
                                 paired_video: stream.video && !run.row.track.metadata.video,
                                 tracks: run.tracks.clone(),
@@ -3761,7 +3781,7 @@ impl Player {
             current: stream,
             next,
             start_position_millis: self.start_position_millis(),
-            playback_rate: self.settings.playback_rate,
+            playback_rate: self.settings.effective_playback_rate(),
         });
         self.dirty = true;
     }

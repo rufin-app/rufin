@@ -60,6 +60,7 @@ RUN dnf -y --setopt='*.countme=0' install \
             pacman \
             perl-interpreter \
             pkgconf-pkg-config \
+            'pkgconfig(alsa)' \
             'pkgconfig(gdk-pixbuf-2.0)' \
             'pkgconfig(glib-2.0)' \
             'pkgconfig(gstreamer-1.0)' \

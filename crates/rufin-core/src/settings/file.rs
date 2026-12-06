@@ -357,6 +357,7 @@ const STATE: &[&str] = &[
     "/lyrics_cache_prompt_dismissed",
     "/lyrics_provider_settings_version",
     "/playback/audio_output",
+    "/playback/bit_perfect_outputs",
     "/playback/muted",
     "/playback/volume",
     "/queue_lyrics_height",

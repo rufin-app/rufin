@@ -1,5 +1,6 @@
 use crate::{
-    AudioQuality, LoudnessNormalization, LoudnessNormalizationScope, PlaybackSettings, VolumeScale,
+    AudioQuality, DecodedFormat, LoudnessNormalization, LoudnessNormalizationScope, OutputTuple,
+    PlaybackSettings, VolumeScale,
 };
 use audio_processing::ResolvedStream;
 use library::LoudnessMeasurement;
@@ -164,6 +165,8 @@ pub struct BackendAudioSettings {
     pub fade_on_status_change: bool,
     pub visualizer_ignore_volume: bool,
     pub visualizer_fft_size: u32,
+    /// The selected output is held for Rufin alone and takes each stream unchanged.
+    pub bit_perfect: bool,
 }
 
 impl Default for BackendAudioSettings {
@@ -181,6 +184,7 @@ impl BackendAudioSettings {
 impl From<PlaybackSettings> for BackendAudioSettings {
     fn from(mut settings: PlaybackSettings) -> Self {
         settings.sanitize();
+        let bit_perfect = settings.bit_perfect();
         Self {
             loudness_normalization: settings.loudness_normalization,
             loudness_normalization_scope: settings.loudness_normalization_scope,
@@ -193,6 +197,7 @@ impl From<PlaybackSettings> for BackendAudioSettings {
             fade_on_status_change: settings.audio_fade_on_status_change,
             visualizer_ignore_volume: settings.visualizer_ignore_volume,
             visualizer_fft_size: settings.visualizer_fft_size,
+            bit_perfect,
         }
     }
 }
@@ -363,6 +368,14 @@ pub enum BackendEvent {
     Bitstream {
         run: RunId,
         active: bool,
+    },
+    /// An output Rufin holds plays this run: what its stream decodes to, the tuple the output
+    /// takes and, once it runs, what the hardware reports.
+    DirectOutput {
+        run: RunId,
+        decoded: DecodedFormat,
+        output: OutputTuple,
+        readback: Option<OutputTuple>,
     },
     /// The stream's tags named what it plays or how it is encoded.
     StreamInfo {

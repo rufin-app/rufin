@@ -565,6 +565,9 @@ msgstr ""
 msgid "Also album types and tag suggestions"
 msgstr ""
 
+msgid "Altered"
+msgstr ""
+
 msgid "Alternate addresses"
 msgstr ""
 
@@ -819,6 +822,9 @@ msgid "Beside the cover"
 msgstr ""
 
 msgid "Bit depth"
+msgstr ""
+
+msgid "Bit-perfect"
 msgstr ""
 
 msgid "Bitrate"
@@ -1915,6 +1921,9 @@ msgid "Everything, including new tracks"
 msgstr ""
 
 msgid "Excluded folders"
+msgstr ""
+
+msgid "Exclusive"
 msgstr ""
 
 msgid "Expand lyrics and visualizer"

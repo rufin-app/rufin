@@ -1,6 +1,8 @@
 use super::audio::{
-    AudioGraph, SharedQueuedLoudness, hold_pulse_loop, make_audio_output, passthrough_allowed,
+    AudioGraph, SharedQueuedLoudness, direct_device, hold_pulse_loop, make_audio_output,
+    passthrough_allowed, release_direct_device,
 };
+use super::direct::{DirectDevice, DirectOutput, caps_layout, parsed_rate_is_unknown};
 use super::engine::{
     GaplessPlayback, PipelineId, PreparedRun, SharedBackendState, Slot, WorkerInput,
     handle_about_to_finish,
@@ -10,6 +12,26 @@ use super::*;
 use glib::translate::IntoGlib;
 use std::cell::Cell;
 use std::sync::atomic::AtomicU64;
+
+/// What a session's output takes.
+#[derive(Clone, Debug, Default)]
+pub(super) enum OutputMode {
+    /// Rufin's graph, then the shared output.
+    #[default]
+    Graph,
+    /// The shared output takes this compressed format undecoded.
+    Bitstream(gst::Caps),
+    /// An output Rufin holds, taking each stream's decoded samples unchanged.
+    Direct(Arc<dyn DirectDevice>),
+}
+
+impl OutputMode {
+    /// The output takes one stream: nothing overlaps or fades, and the next item queues on
+    /// the same player.
+    pub(super) fn takes_one_stream(&self) -> bool {
+        !matches!(self, Self::Graph)
+    }
+}
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub(super) struct SourceClock {
@@ -120,9 +142,9 @@ pub(super) struct PlayerPipeline {
     held: Cell<bool>,
     // Set once this session's queued item failed: its current item ends with its own end.
     draining: Arc<AtomicBool>,
-    // The compressed format this session hands to `bitstream_output` undecoded.
-    bitstream: Option<gst::Caps>,
+    mode: OutputMode,
     bitstream_output: Option<gst::Element>,
+    direct_output: Option<DirectOutput>,
     // Set when this decoded session's first stream can reach the output undecoded.
     bitstream_request: Arc<Mutex<Option<gst::Caps>>>,
 }
@@ -191,8 +213,9 @@ impl PlayerPipeline {
             live: Cell::new(false),
             held: Cell::new(false),
             draining: Arc::new(AtomicBool::new(false)),
-            bitstream: None,
+            mode: OutputMode::Graph,
             bitstream_output: None,
+            direct_output: None,
             bitstream_request: Arc::new(Mutex::new(None)),
         }
     }
@@ -223,10 +246,24 @@ impl PlayerPipeline {
         fade_in: Option<Duration>,
         bitstream: Option<gst::Caps>,
     ) -> Result<(), BackendFailure> {
-        if self
-            .audio_graph
-            .as_ref()
-            .is_some_and(|graph| !graph.uses_output(settings.audio_output.as_deref()))
+        // The engine's identity: the one that holds an output gives it back.
+        let holder = Arc::as_ptr(&self.shared) as usize;
+        let mode = match bitstream {
+            Some(format) => OutputMode::Bitstream(format),
+            None if settings.bit_perfect => {
+                OutputMode::Direct(direct_device(settings.audio_output.as_deref(), holder)?)
+            }
+            None => {
+                release_direct_device(holder);
+                OutputMode::Graph
+            }
+        };
+        // A held output opens only once the other is closed, in either direction.
+        if matches!((&self.mode, &mode), (OutputMode::Graph, OutputMode::Graph))
+            && self
+                .audio_graph
+                .as_ref()
+                .is_some_and(|graph| !graph.uses_output(settings.audio_output.as_deref()))
         {
             // Keep the working output until its replacement has opened.
             let mut replacement = Self::new(
@@ -246,15 +283,15 @@ impl PlayerPipeline {
                 playback_rate,
                 startup_state,
                 fade_in,
-                bitstream,
+                self.bitstream_format(),
             )?;
             *self = replacement;
             return Ok(());
         }
         self.stop();
         self.initialize()?;
-        lock_recover(&self.gapless).bitstream = bitstream.is_some();
-        self.bitstream = bitstream;
+        lock_recover(&self.gapless).one_stream = mode.takes_one_stream();
+        self.mode = mode;
         self.id = Some(id);
         self.session.store(id.0, Ordering::Release);
         self.current_stream = Some(item.stream.clone());
@@ -586,12 +623,26 @@ impl PlayerPipeline {
         self.id.is_some()
     }
 
-    pub(super) fn is_bitstream(&self) -> bool {
-        self.bitstream.is_some()
+    pub(super) fn takes_one_stream(&self) -> bool {
+        self.mode.takes_one_stream()
     }
 
     pub(super) fn bitstream_format(&self) -> Option<gst::Caps> {
-        self.bitstream.clone()
+        match &self.mode {
+            OutputMode::Bitstream(format) => Some(format.clone()),
+            _ => None,
+        }
+    }
+
+    pub(super) fn direct_output(&self) -> Option<&DirectOutput> {
+        self.direct_output.as_ref()
+    }
+
+    pub(super) fn direct_device(&self) -> Option<&Arc<dyn DirectDevice>> {
+        match &self.mode {
+            OutputMode::Direct(device) => Some(device),
+            _ => None,
+        }
     }
 
     pub(super) fn bitstream_request(&self) -> Option<gst::Caps> {
@@ -601,6 +652,7 @@ impl PlayerPipeline {
     fn output(&self) -> Option<&gst::Element> {
         self.bitstream_output
             .as_ref()
+            .or_else(|| self.direct_output.as_ref().map(DirectOutput::sink))
             .or_else(|| self.audio_graph.as_ref().map(AudioGraph::output))
     }
 
@@ -1001,13 +1053,22 @@ impl PlayerPipeline {
         if self.current_stream.is_none() {
             return Ok(());
         }
-        if let Some(format) = self.bitstream.clone() {
-            if self.bitstream_output.is_none() {
-                self.install_bitstream_output(settings, &format)?;
+        match self.mode.clone() {
+            OutputMode::Bitstream(format) => {
+                if self.bitstream_output.is_none() {
+                    self.install_bitstream_output(settings, &format)?;
+                }
+                return Ok(());
             }
-            return Ok(());
+            OutputMode::Direct(device) => {
+                if self.direct_output.is_none() {
+                    self.install_direct_output(&device)?;
+                }
+                return Ok(());
+            }
+            OutputMode::Graph => {}
         }
-        let detached = self.bitstream_output.take().is_some();
+        let detached = self.bitstream_output.take().is_some() | self.direct_output.take().is_some();
         if let Some(graph) = self.audio_graph.as_mut()
             && graph.reconfigure(settings, self.playback_rate)?
         {
@@ -1077,6 +1138,34 @@ impl PlayerPipeline {
         Ok(())
     }
 
+    /// Each stream reaches the held output decoded, in the tuple resolved for it.
+    fn install_direct_output(
+        &mut self,
+        device: &Arc<dyn DirectDevice>,
+    ) -> Result<(), BackendFailure> {
+        let output = DirectOutput::new(device, &self.audio_output_name())?;
+        let input = output
+            .element()
+            .static_pad("sink")
+            .expect("direct output input");
+        self.watch_stream_boundaries(&input, output.sink());
+        let (slot, inputs, session) = (self.slot, self.inputs.clone(), Arc::clone(&self.session));
+        // The worker learns what each stream decodes to; the output posts that stream's start
+        // before its caps pass here, so the worker already made its run current.
+        input.add_probe(gst::PadProbeType::EVENT_DOWNSTREAM, move |_, info| {
+            if let Some(gst::EventView::Caps(caps)) = info.event().map(|event| event.view()) {
+                let id = PipelineId(session.load(Ordering::Acquire));
+                let _ = inputs.send(WorkerInput::DirectCaps(slot, id, caps.caps_owned()));
+            }
+            gst::PadProbeReturn::Ok
+        });
+        let playbin = &self.native()?.0;
+        playbin.set_property("audio-sink", output.element());
+        self.set_undecoded_format(None)?;
+        self.direct_output = Some(output);
+        Ok(())
+    }
+
     /// decodebin3 stops at the parser for `format` and decodes every other stream.
     fn set_undecoded_format(&self, format: Option<&gst::Caps>) -> Result<(), BackendFailure> {
         let decoder = uri_decoder(&self.native()?.0)?;
@@ -1102,7 +1191,8 @@ impl PlayerPipeline {
         let request = Arc::clone(&self.bitstream_request);
         let inputs = self.inputs.clone();
         let output = output.downgrade();
-        let (slot, passthrough) = (self.slot, self.bitstream.clone());
+        let (slot, passthrough) = (self.slot, self.bitstream_format());
+        let direct = self.direct_device().map(|device| device.tuples().to_vec());
         let session = Arc::clone(&self.session);
         // The session whose first stream already passed. Its later streams are queued items.
         let started_session = AtomicU64::new(0);
@@ -1152,26 +1242,46 @@ impl PlayerPipeline {
                         shared.active == slot,
                     )
                 };
-                let switch = format.as_ref().is_some_and(|format| {
-                    let undecoded = allowed
-                        && output
-                            .upgrade()
-                            .and_then(|output| output.static_pad("sink"))
-                            .is_some_and(|output| output.query_accept_caps(format));
-                    match &passthrough {
-                        Some(current) => {
-                            !undecoded
-                                || current.structure(0).map(|current| current.name())
-                                    != format.structure(0).map(|format| format.name())
+                let switch = format.as_ref().is_some_and(|format| match &direct {
+                    // A queued stream continues only where it resolves to the tuple playing.
+                    Some(offered) => {
+                        parsed_rate_is_unknown(format)
+                            || caps_layout(format)
+                                .and_then(|(rate, channels)| {
+                                    OutputTuple::resolve(offered, rate, channels)
+                                })
+                                .zip(
+                                    output
+                                        .upgrade()
+                                        .and_then(|output| output.static_pad("sink"))
+                                        .and_then(|pad| pad.current_caps())
+                                        .and_then(|caps| caps_layout(&caps)),
+                                )
+                                .is_some_and(|(next, (rate, channels))| {
+                                    next.rate != rate || next.channels != channels
+                                })
+                    }
+                    None => {
+                        let undecoded = allowed
+                            && output
+                                .upgrade()
+                                .and_then(|output| output.static_pad("sink"))
+                                .is_some_and(|output| output.query_accept_caps(format));
+                        match &passthrough {
+                            Some(current) => {
+                                !undecoded
+                                    || current.structure(0).map(|current| current.name())
+                                        != format.structure(0).map(|format| format.name())
+                            }
+                            None => undecoded,
                         }
-                        None => undecoded,
                     }
                 });
                 if removed || queued && switch {
                     // Let the current song finish, then end output before a removed
                     // preload, or one for the other output mode, can reach the sink.
                     *event = gst::event::Eos::new();
-                } else if switch && passthrough.is_none() && active {
+                } else if switch && passthrough.is_none() && direct.is_none() && active {
                     *lock_recover(&request) = format;
                     // Until the restart stops this session, nothing after this stream
                     // start plays decoded or lets a queued item begin.
@@ -1333,7 +1443,11 @@ impl PlayerPipeline {
     }
 
     pub(super) fn set_output_volume(&self, volume: f64, muted: bool) {
-        if let Some(graph) = &self.audio_graph {
+        if let (Some(output), Some(device)) = (&self.direct_output, self.direct_device()) {
+            // The card's own level and mute; silence where it has no mute.
+            let muted_by_card = device.set_level(volume, muted);
+            output.set_muted(muted && !muted_by_card);
+        } else if let Some(graph) = &self.audio_graph {
             graph.set_output_volume(volume, muted);
         }
     }
@@ -1543,6 +1657,7 @@ impl PlayerPipeline {
         self.held.set(false);
         self.draining.store(false, Ordering::Release);
         *lock_recover(&self.bitstream_request) = None;
+        self.direct_output = None;
         if let Some(graph) = self.audio_graph.as_mut() {
             graph.clear_stream();
         }

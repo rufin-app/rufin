@@ -144,6 +144,8 @@ pub struct CurrentStream {
     pub bitrate_kbps: Option<u32>,
     pub transcoded: bool,
     pub bitstream: bool,
+    /// What an output Rufin holds does with the stream; None on a shared output.
+    pub verdict: Option<crate::OutputVerdict>,
     /// The picture that plays with the audio.
     pub picture: Option<PictureSize>,
     /// The track's paired video plays in its place.

@@ -9,6 +9,8 @@ pub use decode::{ContentFailure, DecodeError, content_failure};
 pub mod effects;
 mod fingerprint;
 pub use fingerprint::{AudioFingerprint, FINGERPRINT_VERSION, fingerprint_audio};
+mod iec61937;
+pub use iec61937::{IEC61937_CODEC, IEC61937_CORE, Iec61937Framer};
 mod loudness;
 mod media_input;
 mod payload_hash;

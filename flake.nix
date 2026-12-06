@@ -71,6 +71,7 @@
             buildInputs =
               with pkgs;
               [
+                alsa-lib
                 glib
                 gtk4
                 libadwaita
@@ -193,6 +194,7 @@
                 zstd
               ]
               ++ (with pkgs; [
+                alsa-lib
                 glib
                 gtk4
                 libadwaita

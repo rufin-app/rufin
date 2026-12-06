@@ -158,6 +158,32 @@
     {
         "type": "archive",
         "archive-type": "tar-gzip",
+        "url": "https://static.crates.io/crates/alsa/alsa-0.12.1.crate",
+        "sha256": "d3f93573e7ddb15145d27c58c0fa0a452faad9f5452ac17ed4554ea035ea9b71",
+        "dest": "cargo/vendor/alsa-0.12.1"
+    },
+    {
+        "type": "inline",
+        "contents": "{\"package\": \"d3f93573e7ddb15145d27c58c0fa0a452faad9f5452ac17ed4554ea035ea9b71\", \"files\": {}}",
+        "dest": "cargo/vendor/alsa-0.12.1",
+        "dest-filename": ".cargo-checksum.json"
+    },
+    {
+        "type": "archive",
+        "archive-type": "tar-gzip",
+        "url": "https://static.crates.io/crates/alsa-sys/alsa-sys-0.6.1.crate",
+        "sha256": "f0320138053ef93099f168102c37b46ac0b9c53affc56ef7696633ad5477e2be",
+        "dest": "cargo/vendor/alsa-sys-0.6.1"
+    },
+    {
+        "type": "inline",
+        "contents": "{\"package\": \"f0320138053ef93099f168102c37b46ac0b9c53affc56ef7696633ad5477e2be\", \"files\": {}}",
+        "dest": "cargo/vendor/alsa-sys-0.6.1",
+        "dest-filename": ".cargo-checksum.json"
+    },
+    {
+        "type": "archive",
+        "archive-type": "tar-gzip",
         "url": "https://static.crates.io/crates/android_system_properties/android_system_properties-0.1.6.crate",
         "sha256": "ae221649c9976a6f6c56ae1facf410f3ddb33cc661c4b7b61020a912d4237fbc",
         "dest": "cargo/vendor/android_system_properties-0.1.6"
@@ -3663,6 +3689,32 @@
         "type": "inline",
         "contents": "{\"package\": \"99b38907e67e40dec9b60f858bcada952598719cb512a13eb13d6cdcd16f8295\", \"files\": {}}",
         "dest": "cargo/vendor/glib-sys-0.22.9",
+        "dest-filename": ".cargo-checksum.json"
+    },
+    {
+        "type": "archive",
+        "archive-type": "tar-gzip",
+        "url": "https://static.crates.io/crates/glib-unix/glib-unix-0.22.8.crate",
+        "sha256": "bc698e05c8483a899312f76b30b8d6d59e44f9e6ddf93a7487a6de34019b543d",
+        "dest": "cargo/vendor/glib-unix-0.22.8"
+    },
+    {
+        "type": "inline",
+        "contents": "{\"package\": \"bc698e05c8483a899312f76b30b8d6d59e44f9e6ddf93a7487a6de34019b543d\", \"files\": {}}",
+        "dest": "cargo/vendor/glib-unix-0.22.8",
+        "dest-filename": ".cargo-checksum.json"
+    },
+    {
+        "type": "archive",
+        "archive-type": "tar-gzip",
+        "url": "https://static.crates.io/crates/glib-unix-sys/glib-unix-sys-0.22.9.crate",
+        "sha256": "8644d8d71c4f25b27f775dc9bb4dcd69ff81de8614b23f16c2d7944c915e96ab",
+        "dest": "cargo/vendor/glib-unix-sys-0.22.9"
+    },
+    {
+        "type": "inline",
+        "contents": "{\"package\": \"8644d8d71c4f25b27f775dc9bb4dcd69ff81de8614b23f16c2d7944c915e96ab\", \"files\": {}}",
+        "dest": "cargo/vendor/glib-unix-sys-0.22.9",
         "dest-filename": ".cargo-checksum.json"
     },
     {

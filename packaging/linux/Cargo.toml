@@ -50,6 +50,7 @@ age = "0.12.1"
 flate2 = "1.1.10"
 tar = "0.4.46"
 adw = { package = "libadwaita", version = "0.9.1" }
+alsa = "0.12.1"
 apple-native-keyring-store = { version = "1.0.1", features = ["keychain"] }
 async-channel = "2.5.0"
 ashpd = { version = "0.14.0", default-features = false, features = [
@@ -82,6 +83,7 @@ gstreamer-pbutils = "0.25.2"
 gst-plugin-gtk4 = "0.15.2"
 gtk = { package = "gtk4", version = "0.11.3" }
 glib = "0.22.7"
+glib-unix = "0.22.8"
 glib-build-tools = "0.22.8"
 httpdate = "1.0.3"
 image = { version = "0.25.10", default-features = false, features = ["bmp", "gif", "jpeg", "png", "tiff", "webp"] }

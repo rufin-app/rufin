@@ -144,6 +144,14 @@ pub fn now_playing_labels(
         if stream.bitstream {
             place.push(localization::tr(msgid("Bitstream")));
         }
+        // What a held output does with the samples.
+        place.extend(stream.verdict.as_ref().map(|verdict| {
+            localization::tr(match verdict {
+                playback::OutputVerdict::BitPerfect => msgid("Bit-perfect"),
+                playback::OutputVerdict::Exclusive => msgid("Exclusive"),
+                playback::OutputVerdict::Altered { .. } => msgid("Altered"),
+            })
+        }));
     }
     labels.extend(
         [audio, place]

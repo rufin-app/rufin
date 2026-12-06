@@ -13,7 +13,7 @@ use playback::{
 use std::collections::HashSet;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, LazyLock, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 const AUDIO_OUTPUT_DEVICE_PREFIX: &str = "gst-device:";
 pub(super) type SharedQueuedLoudness = Arc<Mutex<Option<TrackLoudness>>>;
@@ -703,6 +703,7 @@ pub(super) fn audio_output_is_available(selected: &str) -> bool {
             .any(|output| output.id == selected)
 }
 
+#[derive(Clone)]
 struct AudioOutputDevice {
     id: String,
     name: String,
@@ -788,14 +789,25 @@ impl Outputs {
     }
 
     /// The outputs the source knows of.
+    /// The outputs the source knows of, and the one Rufin holds: the audio servers list a
+    /// held card no longer.
     fn listed(&mut self) -> Vec<AudioOutputDevice> {
         if self.source.is_none() {
             self.source = OutputSource::start();
         }
-        self.source
+        let mut outputs = self
+            .source
             .as_ref()
             .map(OutputSource::devices)
-            .unwrap_or_default()
+            .unwrap_or_default();
+        if let Some(held) = super::lock_recover(&HELD)
+            .as_ref()
+            .filter(|held| !held.ended.load(Ordering::Acquire))
+            && !outputs.iter().any(|output| output.id == held.output.id)
+        {
+            outputs.push(held.output.clone());
+        }
+        outputs
     }
 }
 
@@ -1020,6 +1032,102 @@ fn audio_output_selector_from_element(device: &gst::Device) -> Option<String> {
             output.property::<Option<String>>(name)
         })
         .filter(|selector| !selector.trim().is_empty())
+}
+
+#[cfg(test)]
+pub(super) static TEST_DIRECT_DEVICE: Mutex<Option<Arc<dyn super::direct::DirectDevice>>> =
+    Mutex::new(None);
+/// Held by each test that sets the test device, so they run one at a time.
+#[cfg(test)]
+pub(super) static TEST_DIRECT_DEVICE_USE: Mutex<()> = Mutex::new(());
+
+/// The output Rufin holds, kept from track to track.
+struct Held {
+    /// The engine that plays to it.
+    holder: usize,
+    output: AudioOutputDevice,
+    device: Arc<dyn super::direct::DirectDevice>,
+    /// The card left or another application took it.
+    ended: Arc<AtomicBool>,
+}
+
+static HELD: Mutex<Option<Held>> = Mutex::new(None);
+
+/// The output `selected` names, held for Rufin alone. Bit-perfect needs a concrete device.
+pub(super) fn direct_device(
+    selected: Option<&str>,
+    holder: usize,
+) -> Result<Arc<dyn super::direct::DirectDevice>, BackendFailure> {
+    #[cfg(test)]
+    if let Some(device) = super::lock_recover(&TEST_DIRECT_DEVICE).clone() {
+        return Ok(device);
+    }
+    let unavailable = |reason: String| BackendFailure::with_kind(FailureKind::Output, reason);
+    let selected = selected
+        .filter(|selected| audio_output_device_selector(selected).is_some())
+        .ok_or_else(|| unavailable("Bit-perfect playback needs a chosen output".into()))?;
+    if let Some(held) = super::lock_recover(&HELD)
+        .as_ref()
+        .filter(|held| held.output.id == selected && !held.ended.load(Ordering::Acquire))
+    {
+        return Ok(Arc::clone(&held.device));
+    }
+    // One output at a time: the last one goes back first, its thread joined outside the lock.
+    let released = super::lock_recover(&HELD).take();
+    drop(released);
+    let output = super::lock_recover(&OUTPUTS)
+        .listed()
+        .into_iter()
+        .find(|output| output.id == selected)
+        .ok_or_else(|| selected_output_unavailable(selected))?;
+    #[cfg(target_os = "linux")]
+    {
+        let ended = Arc::new(AtomicBool::new(false));
+        let card_ended = Arc::clone(&ended);
+        let card = super::linux::HeldCard::acquire(&output.device, move |end| {
+            tracing::warn!(?end, "The held output ended its hold");
+            card_ended.store(true, Ordering::Release);
+            outputs_changed();
+        })
+        .map_err(unavailable)?;
+        let device: Arc<dyn super::direct::DirectDevice> = Arc::new(card);
+        *super::lock_recover(&HELD) = Some(Held {
+            holder,
+            output,
+            device: Arc::clone(&device),
+            ended,
+        });
+        Ok(device)
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        let _ = (output, holder);
+        Err(unavailable(format!(
+            "{selected} can't be held for bit-perfect playback"
+        )))
+    }
+}
+
+/// Gives back the output `holder` held, before it opens an output shared: the held card may
+/// be that output, or the system default.
+pub(super) fn release_direct_device(holder: usize) {
+    let mut held = super::lock_recover(&HELD);
+    if held.as_ref().is_some_and(|held| held.holder == holder) {
+        // The hold's thread is joined outside the lock.
+        let released = held.take();
+        drop(held);
+        let released = released.map(|held| held.output.id.clone());
+        // The audio server lists the card again once it has taken it back.
+        let started = Instant::now();
+        while started.elapsed() < Duration::from_secs(3)
+            && !super::lock_recover(&OUTPUTS)
+                .listed()
+                .iter()
+                .any(|output| Some(&output.id) == released.as_ref())
+        {
+            std::thread::sleep(Duration::from_millis(50));
+        }
+    }
 }
 
 pub(super) fn make_audio_output(

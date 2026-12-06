@@ -110,6 +110,9 @@ macro_rules! playback_preference_fields {
                 stream_cache_skips_local: bool = true => set_stream_cache_skips_local;
                 #[serde(default)]
                 audio_output: Option<String> = None;
+                /// The outputs Rufin holds for itself, each taking every stream unchanged.
+                #[serde(default)]
+                bit_perfect_outputs: Vec<String> = Vec::new();
                 #[serde(default = "default_playback_rate")]
                 playback_rate: f64 = DEFAULT_PLAYBACK_RATE => set_playback_rate;
                 #[serde(default = "default_true")]
@@ -213,6 +216,22 @@ macro_rules! define_playback_preferences {
 playback_preference_fields!(define_playback_preferences);
 
 impl PlaybackSettings {
+    /// The selected output is held for Rufin alone and takes every stream unchanged.
+    pub fn bit_perfect(&self) -> bool {
+        self.audio_output
+            .as_ref()
+            .is_some_and(|output| self.bit_perfect_outputs.contains(output))
+    }
+
+    /// The rate playback runs at: a bit-perfect output takes every sample at its own rate.
+    pub fn effective_playback_rate(&self) -> f64 {
+        if self.bit_perfect() {
+            DEFAULT_PLAYBACK_RATE
+        } else {
+            self.playback_rate
+        }
+    }
+
     pub fn set_volume_scale_preserving_gain(&mut self, volume_scale: VolumeScale) {
         if self.volume_scale == volume_scale {
             return;

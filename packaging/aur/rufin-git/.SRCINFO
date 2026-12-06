@@ -13,6 +13,7 @@ pkgbase = rufin-git
 	makedepends = ninja
 	makedepends = pkgconf
 	depends = libgcc_s.so
+	depends = alsa-lib
 	depends = glib2
 	depends = glibc
 	depends = gst-libav

@@ -1,6 +1,7 @@
 use super::audio::{
     OutputWatch, audio_output_is_available, passthrough_allowed, selected_output_unavailable,
 };
+use super::direct::decoded_format;
 use super::pipeline::{AboutToFinishAction, Picture, PlayerPipeline, SourceClock};
 #[cfg(test)]
 use super::visualizer::visualizer_pipeline_is_live;
@@ -136,6 +137,8 @@ pub(super) enum WorkerInput {
     Command(Box<BackendCommand>),
     Processing(ProcessingRequest),
     Bus(Slot, PipelineId, gst::Message),
+    /// A stream reaches a held output decoded in these caps.
+    DirectCaps(Slot, PipelineId, gst::Caps),
     OutputsChanged,
     Wake,
     Shutdown,
@@ -241,6 +244,7 @@ fn telemetry_key(event: &BackendEvent) -> Option<(RunId, TelemetryKind)> {
         | BackendEvent::Ended { .. }
         | BackendEvent::Transitioned { .. }
         | BackendEvent::Bitstream { .. }
+        | BackendEvent::DirectOutput { .. }
         | BackendEvent::StreamInfo { .. }
         | BackendEvent::NextNeeded { .. }
         | BackendEvent::NextPreparationFailed { .. }
@@ -501,8 +505,8 @@ pub(super) struct GaplessPlayback {
     pub(super) pending: Option<PreparedNext>,
     pub(super) about_to_finish_pending: bool,
     pub(super) next_needed: Option<RunId>,
-    // A passed-through stream can't overlap another, so crossfades play as gapless.
-    pub(super) bitstream: bool,
+    // The output takes one stream: crossfades play as gapless.
+    pub(super) one_stream: bool,
 }
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) enum StatusFadeTarget {
@@ -729,7 +733,7 @@ impl GstEngine {
 
     fn prepare_incoming(&mut self, next: &PreparedNext) {
         // The output takes one stream while passed through: no overlap or second player.
-        if self.active_pipeline().is_bitstream() {
+        if self.active_pipeline().takes_one_stream() {
             self.clear_incoming();
             return;
         }
@@ -1159,7 +1163,9 @@ impl GstEngine {
                     "GStreamer audio configuration requested"
                 );
                 let previous_settings = self.settings();
-                let output_changed = previous_settings.audio_output != settings.audio_output;
+                // A held output opens anew, and so does the shared one it gives way to.
+                let output_changed = previous_settings.audio_output != settings.audio_output
+                    || previous_settings.bit_perfect != settings.bit_perfect;
                 if output_changed {
                     // A crossfade tail never moves to the new device.
                     self.finish_overlap();
@@ -1196,7 +1202,7 @@ impl GstEngine {
                     // A passed-through session's output is outside the audio graph.
                     let retargeted = if output_changed
                         && !audio_output_change_requires_restart()
-                        && !self.active_pipeline().is_bitstream()
+                        && !self.active_pipeline().takes_one_stream()
                     {
                         self.active_pipeline_mut()
                             .try_reconfigure_audio(&settings)?
@@ -1798,7 +1804,7 @@ impl GstEngine {
             self.fail_playback(self.timing_run_id(), error);
         }
         // Without an audio graph in use, nothing else reports neutral processing applied.
-        let graph_unused = self.active_pipeline().is_bitstream();
+        let graph_unused = self.active_pipeline().takes_one_stream();
         if applied && (graph_unused || lock_recover(&self.shared).current.is_none()) {
             let rate = 48_000;
             let preamp_db = request.config.equalizer.as_ref().map_or(0.0, |p| {
@@ -1872,6 +1878,9 @@ impl GstEngine {
                     if !superseded {
                         self.handle_message(slot, id, &message);
                     }
+                }
+                WorkerInput::DirectCaps(slot, id, caps) => {
+                    self.report_direct_output(slot, id, Some(&caps))
                 }
                 WorkerInput::Wake => {}
                 WorkerInput::Shutdown => return false,
@@ -1967,6 +1976,60 @@ impl GstEngine {
         Some(Duration::from_millis(
             (wait as f64 / self.playback_rate()).ceil() as u64,
         ))
+    }
+
+    /// What a held output plays for the run on `slot`: the decoded caps when a stream's caps
+    /// arrive, the hardware's own report once the output runs. A hardware rate or format other
+    /// than the one negotiated fails playback: it would play at the wrong pitch.
+    fn report_direct_output(&mut self, slot: Slot, id: PipelineId, caps: Option<&gst::Caps>) {
+        let live = lock_recover(&self.shared).pipeline_is_live(slot, id);
+        if !live || !self.is_active_slot(slot) {
+            return;
+        }
+        let pipeline = self.pipeline_for_slot(slot);
+        let (Some(run), Some(output), Some(device)) = (
+            self.run_for_slot(slot),
+            pipeline.direct_output(),
+            pipeline.direct_device(),
+        ) else {
+            return;
+        };
+        let Some(tuple) = output.tuple() else {
+            return;
+        };
+        let decoded = caps
+            .cloned()
+            .or_else(|| output.element().static_pad("sink")?.current_caps())
+            .and_then(|caps| decoded_format(&caps));
+        let readback = caps.is_none().then(|| device.readback()).flatten();
+        if let Some(readback) = readback
+            && (readback.format, readback.rate, readback.channels)
+                != (tuple.format, tuple.rate, tuple.channels)
+        {
+            let failure = BackendFailure::with_kind(
+                FailureKind::Output,
+                format!(
+                    "The output runs at {} Hz in {}, not the {} Hz in {} it accepted",
+                    readback.rate,
+                    readback.format.gst_name(),
+                    tuple.rate,
+                    tuple.format.gst_name()
+                ),
+            );
+            self.fail_playback(Some(run), failure);
+            return;
+        }
+        if let Some(decoded) = decoded {
+            push_event(
+                &self.events,
+                BackendEvent::DirectOutput {
+                    run,
+                    decoded,
+                    output: tuple,
+                    readback,
+                },
+            );
+        }
     }
 
     fn log_audio_warnings(&self) {
@@ -2202,6 +2265,9 @@ impl GstEngine {
                         elapsed_ms = started_at.elapsed().as_millis(),
                         "GStreamer startup state changed"
                     );
+                }
+                if state.current() == gst::State::Playing {
+                    self.report_direct_output(slot, id, None);
                 }
                 let playback_state = match state.current() {
                     gst::State::Null | gst::State::Ready => BackendState::Stopped,
@@ -2439,7 +2505,7 @@ impl GstEngine {
             &self.events,
             BackendEvent::Transitioned { old_run, new_run },
         );
-        if self.active_pipeline().is_bitstream() {
+        if self.active_pipeline().bitstream_format().is_some() {
             push_event(
                 &self.events,
                 BackendEvent::Bitstream {
@@ -2447,6 +2513,12 @@ impl GstEngine {
                     active: true,
                 },
             );
+        }
+        // A held output keeps its caps when the next stream decodes the same way.
+        let slot = self.active_slot();
+        let id = lock_recover(&self.shared).pipeline_id(slot);
+        if let Some(id) = id {
+            self.report_direct_output(slot, id, None);
         }
         push_event(
             &self.events,
@@ -2649,7 +2721,7 @@ impl GstEngine {
         let previous_fade = self.status_fade.take();
         self.cancel_unconfirmed_handoff_for_pause();
         let (volume, muted, enabled) = self.status_fade_gain_settings();
-        let enabled = enabled || fade_out.is_some() && !self.active_pipeline().is_bitstream();
+        let enabled = enabled || fade_out.is_some() && !self.active_pipeline().takes_one_stream();
         let duration = fade_out.unwrap_or(STATUS_FADE_DURATION);
         debug!(
             fade_on_play_stop = enabled,
@@ -2821,13 +2893,13 @@ impl GstEngine {
     }
 
     fn status_fade_gain_settings(&self) -> (f64, bool, bool) {
-        // Compressed audio has no gain to fade.
-        let bitstream = self.active_pipeline().is_bitstream();
+        // Compressed audio and held outputs have no gain to fade.
+        let one_stream = self.active_pipeline().takes_one_stream();
         let shared = lock_recover(&self.shared);
         (
             shared.settings.output_gain(),
             shared.settings.muted,
-            shared.settings.fade_on_status_change && !bitstream,
+            shared.settings.fade_on_status_change && !one_stream,
         )
     }
 
@@ -2971,7 +3043,7 @@ impl GstEngine {
     }
 
     fn continue_segment(&mut self) {
-        let bitstream = self.active_pipeline().is_bitstream();
+        let one_stream = self.active_pipeline().takes_one_stream();
         let next = {
             let shared = lock_recover(&self.shared);
             let Some(gapless) = self.pipeline_for_slot(shared.active).gapless() else {
@@ -2981,7 +3053,7 @@ impl GstEngine {
                 .next
                 .as_ref()
                 .filter(|next| {
-                    (next.transition == NextTransition::Gapless || bitstream)
+                    (next.transition == NextTransition::Gapless || one_stream)
                         && shared
                             .current
                             .as_ref()
@@ -3148,7 +3220,8 @@ impl GstEngine {
 
     fn set_playback_rate(&mut self, rate: f64) -> Result<(), BackendFailure> {
         let rate = sanitize_playback_rate(rate);
-        if self.active_pipeline().is_bitstream() {
+        // A held output plays at the rate core gives it; passthrough ends when it can't.
+        if self.active_pipeline().takes_one_stream() {
             lock_recover(&self.shared).playback_rate = rate;
             return self.end_passthrough_if_needed();
         }
@@ -3663,7 +3736,7 @@ pub(super) fn about_to_finish_action(
         return AboutToFinishAction::Ignore;
     };
 
-    if !gapless_preload_should_run(shared, next, gapless.bitstream) {
+    if !gapless_preload_should_run(shared, next, gapless.one_stream) {
         gapless.about_to_finish_pending = false;
         return AboutToFinishAction::Ignore;
     }
@@ -3687,12 +3760,12 @@ pub(super) fn about_to_finish_action(
 fn gapless_preload_should_run(
     shared: &SharedBackendState,
     next: &PreparedNext,
-    bitstream: bool,
+    one_stream: bool,
 ) -> bool {
     let Some(current) = shared.current.as_ref() else {
         return false;
     };
-    (next.transition == NextTransition::Gapless || bitstream)
+    (next.transition == NextTransition::Gapless || one_stream)
         && current.stream.window().is_none()
         && !gapless_uses_separate_pipeline(current, next)
 }
@@ -3934,6 +4007,230 @@ mod tests {
         );
         assert_eq!(shared.next, Some(next.clone()));
         assert_eq!(gapless.pending, Some(next));
+    }
+
+    #[test]
+    fn held_output_plays_decoded_samples_unchanged_in_the_resolved_tuple() {
+        let _device = lock_recover(&super::audio::TEST_DIRECT_DEVICE_USE);
+        use super::direct::TestDevice;
+        ensure_gstreamer_initialized().unwrap();
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("direct.wav");
+        write_silent_mono_wave(&path, 8_000);
+        // Every 16-bit value from both ends of the range, the first sample included.
+        let source = (0..8_000_i32)
+            .map(|i| (i * 8_191 % 65_536 - 32_768) as i16)
+            .collect::<Vec<_>>();
+        let mut wav = std::fs::read(&path).unwrap();
+        for (sample, bytes) in source.iter().zip(wav[44..].chunks_exact_mut(2)) {
+            bytes.copy_from_slice(&sample.to_le_bytes());
+        }
+        std::fs::write(&path, wav).unwrap();
+        let uri = gst::glib::filename_to_uri(&path, None).unwrap();
+        let tuple = |format: SampleFormat| OutputTuple {
+            format,
+            valid_bits: format.bits(),
+            rate: 8_000,
+            channels: 1,
+            channel_mask: None,
+        };
+        *lock_recover(&super::audio::TEST_DIRECT_DEVICE) = Some(Arc::new(TestDevice {
+            tuples: vec![tuple(SampleFormat::S16), tuple(SampleFormat::S32)],
+        }));
+        let events = Arc::new(Mutex::new(EventMailbox::default()));
+        let mut engine = GstEngine::new(Arc::clone(&events), None);
+        lock_recover(&engine.shared).settings = BackendAudioSettings {
+            bit_perfect: true,
+            ..BackendAudioSettings::default()
+        };
+        engine
+            .play_prepared(
+                PreparedRun {
+                    run: RunId::new(1),
+                    stream: ResolvedStream::new(uri.as_str()).into(),
+                },
+                None,
+                0,
+            )
+            .unwrap();
+        let sink = engine
+            .primary
+            .audio_output()
+            .unwrap()
+            .downcast::<gstreamer_app::AppSink>()
+            .unwrap();
+        let (mut output, mut caps, mut reported) = (Vec::new(), None, Vec::new());
+        let deadline = Instant::now() + Duration::from_secs(10);
+        while output.len() < source.len() {
+            engine.poll_bus();
+            engine.tick();
+            reported.extend(lock_recover(&events).drain());
+            if let Some(error) = reported
+                .iter()
+                .find(|event| matches!(event, BackendEvent::Error { .. }))
+            {
+                panic!("direct output failed: {error:?}");
+            }
+            while let Some(sample) = sink.try_pull_sample(gst::ClockTime::ZERO) {
+                caps.get_or_insert_with(|| sample.caps().unwrap().to_owned());
+                let map = sample.buffer().unwrap().map_readable().unwrap();
+                output.extend(
+                    map.chunks_exact(4)
+                        .map(|bytes| i32::from_le_bytes(bytes.try_into().unwrap())),
+                );
+            }
+            assert!(
+                Instant::now() < deadline,
+                "direct output stopped at {} samples",
+                output.len()
+            );
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        *lock_recover(&super::audio::TEST_DIRECT_DEVICE) = None;
+        engine.poll_bus();
+        reported.extend(lock_recover(&events).drain());
+        engine.shutdown();
+
+        // The deepest format at the stream's rate, and every sample only padded.
+        assert_eq!(
+            caps.unwrap(),
+            super::direct::tuple_caps(&tuple(SampleFormat::S32))
+        );
+        assert_eq!(output.len(), source.len());
+        for (index, (out, src)) in output.iter().zip(&source).enumerate() {
+            assert_eq!(*out, i32::from(*src) << 16, "sample {index} changed");
+        }
+        assert!(reported.iter().any(|event| matches!(
+            event,
+            BackendEvent::DirectOutput { run, decoded, output, .. }
+                if *run == RunId::new(1)
+                    && *decoded == DecodedFormat { float: false, bits: 16, rate: 8_000, channels: 1 }
+                    && *output == tuple(SampleFormat::S32)
+        )));
+    }
+
+    #[test]
+    fn held_output_continues_gaplessly_only_in_the_same_tuple() {
+        let _device = lock_recover(&super::audio::TEST_DIRECT_DEVICE_USE);
+        use super::direct::TestDevice;
+        ensure_gstreamer_initialized().unwrap();
+        let directory = tempfile::tempdir().unwrap();
+        // A ramp per file, so the order and every sample show at the output.
+        let write = |name: &str, rate: u32, offset: i16| {
+            let path = directory.path().join(name);
+            write_silent_mono_wave(&path, 4_000);
+            let mut wav = std::fs::read(&path).unwrap();
+            wav[24..28].copy_from_slice(&rate.to_le_bytes());
+            wav[28..32].copy_from_slice(&(rate * 2).to_le_bytes());
+            for (index, bytes) in wav[44..].chunks_exact_mut(2).enumerate() {
+                bytes.copy_from_slice(&(offset + (index % 4_000) as i16).to_le_bytes());
+            }
+            std::fs::write(&path, wav).unwrap();
+            ResolvedStream::new(gst::glib::filename_to_uri(&path, None).unwrap().as_str())
+        };
+        let first = write("first.wav", 8_000, 0);
+        let same = write("same.wav", 8_000, 10_000);
+        let faster = write("faster.wav", 16_000, 20_000);
+        let tuple = |rate| OutputTuple {
+            format: SampleFormat::S32,
+            valid_bits: 32,
+            rate,
+            channels: 1,
+            channel_mask: None,
+        };
+        *lock_recover(&super::audio::TEST_DIRECT_DEVICE) = Some(Arc::new(TestDevice {
+            tuples: vec![tuple(8_000), tuple(16_000)],
+        }));
+        let render =
+            |next: &ResolvedStream| {
+                let events = Arc::new(Mutex::new(EventMailbox::default()));
+                let mut engine = GstEngine::new(Arc::clone(&events), None);
+                engine.handle_command(BackendCommand::ConfigureAudio(BackendAudioSettings {
+                    bit_perfect: true,
+                    fade_on_status_change: false,
+                    ..BackendAudioSettings::default()
+                }));
+                engine.handle_command(BackendCommand::Start {
+                    run: RunId::new(1),
+                    current: first.clone().into(),
+                    next: Some(PreparedNext::new(
+                        RunId::new(2),
+                        next.clone(),
+                        NextTransition::Gapless,
+                    )),
+                    start_position_millis: 0,
+                    playback_rate: 1.0,
+                });
+                let (mut samples, mut rates, mut transitions) = (Vec::new(), Vec::new(), 0);
+                let mut restarted = false;
+                let deadline = Instant::now() + Duration::from_secs(10);
+                while samples.len() < 8_000 || transitions == 0 && !restarted {
+                    assert!(
+                        Instant::now() < deadline,
+                        "stopped at {} samples",
+                        samples.len()
+                    );
+                    engine.poll_bus();
+                    engine.tick();
+                    let drained = lock_recover(&events).drain();
+                    for event in drained {
+                        match event {
+                            BackendEvent::Transitioned { .. } => transitions += 1,
+                            // Core starts the next item cold after an end.
+                            BackendEvent::Ended { run } if run == RunId::new(1) => {
+                                restarted = true;
+                                engine.handle_command(BackendCommand::Start {
+                                    run: RunId::new(2),
+                                    current: next.clone().into(),
+                                    next: None,
+                                    start_position_millis: 0,
+                                    playback_rate: 1.0,
+                                });
+                            }
+                            BackendEvent::Error { error, .. } => panic!("{error:?}"),
+                            _ => {}
+                        }
+                    }
+                    let sink = engine
+                        .active_pipeline()
+                        .audio_output()
+                        .and_then(|output| output.downcast::<gstreamer_app::AppSink>().ok());
+                    while let Some(sample) = sink
+                        .as_ref()
+                        .and_then(|sink| sink.try_pull_sample(gst::ClockTime::ZERO))
+                    {
+                        let rate = super::direct::caps_layout(sample.caps().unwrap())
+                            .unwrap()
+                            .0;
+                        if rates.last() != Some(&rate) {
+                            rates.push(rate);
+                        }
+                        let map = sample.buffer().unwrap().map_readable().unwrap();
+                        samples.extend(map.chunks_exact(4).map(|bytes| {
+                            (i32::from_le_bytes(bytes.try_into().unwrap()) >> 16) as i16
+                        }));
+                    }
+                    std::thread::sleep(Duration::from_millis(1));
+                }
+                engine.shutdown();
+                (samples, rates, transitions)
+            };
+
+        let (samples, rates, transitions) = render(&same);
+        assert_eq!((rates, transitions), (vec![8_000], 1));
+        let expected = (0..4_000).chain(10_000..14_000).collect::<Vec<i16>>();
+        assert_eq!(
+            samples, expected,
+            "the same tuple continues without a lost sample"
+        );
+        let (samples, rates, transitions) = render(&faster);
+        *lock_recover(&super::audio::TEST_DIRECT_DEVICE) = None;
+        assert_eq!((rates, transitions), (vec![8_000, 16_000], 0));
+        let expected = (0..4_000).chain(20_000..24_000).collect::<Vec<i16>>();
+        assert_eq!(
+            samples, expected,
+            "another tuple starts after a gap, unchanged"
+        );
     }
 
     #[test]
@@ -4776,7 +5073,8 @@ mod tests {
                 engine.poll_bus();
                 engine.tick();
                 assert!(
-                    !(engine.active_pipeline().is_bitstream() && engine.secondary.has_session()),
+                    !(engine.active_pipeline().takes_one_stream()
+                        && engine.secondary.has_session()),
                     "a second player opened beside a passed-through stream"
                 );
                 let sink = engine
@@ -5746,15 +6044,20 @@ mod tests {
         while wakes.try_recv().is_ok() {}
 
         requests.send_modify(|request| request.meter = !request.meter);
-        wakes
-            .recv_timeout(Duration::from_secs(5))
-            .expect("a processing change reaches the idle worker and wakes core");
-        assert!(
-            backend
+        // The worker's own startup events can wake core first.
+        let deadline = Instant::now() + Duration::from_secs(5);
+        loop {
+            wakes
+                .recv_timeout(deadline.saturating_duration_since(Instant::now()))
+                .expect("a processing change reaches the idle worker and wakes core");
+            if backend
                 .drain_events()
                 .iter()
                 .any(|event| matches!(event, BackendEvent::ProcessingApplied { .. }))
-        );
+            {
+                break;
+            }
+        }
         backend.shutdown().unwrap();
     }
 

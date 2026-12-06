@@ -10,6 +10,7 @@ url='https://rufin.app'
 license=('GPL-3.0-or-later')
 depends=(
   'libgcc_s.so'
+  'alsa-lib'
   'glib2'
   'glibc'
   'gst-libav'
