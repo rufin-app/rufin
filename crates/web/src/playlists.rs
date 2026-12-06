@@ -610,7 +610,10 @@ pub(super) async fn add_entries(
     .await
     .map_err(bad_request)?;
     let feedback = playlist_feedback(products, preview, added as u64, input.id, false).await?;
-    Ok(json_response(StatusCode::OK, json!({"feedback":feedback})))
+    Ok(json_response(
+        StatusCode::OK,
+        json!({"added":added,"feedback":feedback}),
+    ))
 }
 
 /// The operation toast for `count` tracks of `preview` added to or removed from `playlist`.

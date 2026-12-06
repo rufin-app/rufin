@@ -83,7 +83,7 @@ async function playlistMedia(id, media) {
     id,
     ...(media.uris ? { uris: media.uris } : { page: media.page, ranges: media.ranges }),
   });
-  showNotice(result.feedback);
+  if (result.added) showNotice(result.feedback);
 }
 
 export {
