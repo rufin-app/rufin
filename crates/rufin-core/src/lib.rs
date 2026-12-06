@@ -14,6 +14,7 @@ pub mod detail_links;
 pub mod diagnostics;
 pub mod downloads;
 mod features;
+pub mod feedback;
 pub mod filters;
 mod loudness;
 pub mod mix;

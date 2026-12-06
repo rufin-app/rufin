@@ -57,29 +57,25 @@ internal class ScrobblingAccounts(private val connection: RufinConnection, priva
     private val context: Context) {
     var state by mutableStateOf<ScrobblingPreferences?>(null)
         private set
-    /** A page's status line while it connects, or why it could not: by page id. */
-    val status = mutableStateMapOf<String, String>()
     var working by mutableStateOf<String?>(null)
         private set
 
     fun load() = run(null) { it.loadPreferences() }
+    fun showFeedback(message: String) = connection.showFeedback(message)
 
-    /** Runs `action` for the page `id`; it shows `progress` meanwhile, and a failure after. */
+    /** Runs `action` for the page `id`; the toast shows `progress` meanwhile, and a failure after. */
     fun run(id: String?, progress: String? = null, done: suspend (ScrobblingPreferences) -> Unit = {},
         action: suspend (ScrobblingOwner) -> ScrobblingPreferences) {
         connection.viewModelScope.launch {
             working = id
-            if (id != null) { if (progress != null) status[id] = progress else status.remove(id) }
             try {
-                val next = action(preferences.nativeScrobbling())
+                val next = if (progress == null) action(preferences.nativeScrobbling())
+                    else connection.working("scrobbling", progress) { action(preferences.nativeScrobbling()) }
                 state = next
-                id?.let(status::remove)
                 done(next)
             } catch (cancelled: CancellationException) { throw cancelled }
-            catch (error: Exception) {
-                val message = error.message?.let(::translate) ?: translate("Couldn't connect")
-                if (id != null) status[id] = message else connection.showFeedback(message)
-            } finally { working = null }
+            catch (error: Exception) { connection.showFeedback(error.message?.let(::translate) ?: translate("Couldn't connect")) }
+            finally { working = null }
         }
     }
 
@@ -341,7 +337,7 @@ private fun RelayPage(preferences: PreferencesConnection, saved: IrohRelay) {
 @Composable
 private fun AccountHero(accounts: ScrobblingAccounts, id: String, connected: Boolean, username: String, suffix: String = "",
     connect: () -> Unit) {
-    IntegrationHero(accounts.status[id] ?: (connectionSubtitle(connected, username) + suffix),
+    IntegrationHero(connectionSubtitle(connected, username) + suffix,
         translate(if (connected) "Reconnect" else "Connect"), primary = !connected, enabled = accounts.working == null, act = connect)
 }
 
@@ -379,7 +375,7 @@ private fun ListenBrainzPage(preferences: PreferencesConnection, accounts: Scrob
     }
     SettingsGroup(translate("Account")) {
         SettingsText(translate("User token"), token, secretSummary(token, translate("Not set")), secret = true, editing = editing) { value ->
-            if (value.isBlank()) accounts.status["listenbrainz"] = translate("Enter your user token first") else connect(value)
+            if (value.isBlank()) accounts.showFeedback(translate("Enter your user token first")) else connect(value)
         }
         LinkRow(preferences, translate("Find your token"), null, LISTENBRAINZ_TOKEN_URL)
     }
@@ -423,7 +419,7 @@ private fun ServerPage(accounts: ScrobblingAccounts, state: ScrobblingPreference
     // An Audioscrobbler server signs in again with its username and password once its session stops working.
     if (listenbrainz) AccountHero(accounts, page, server.connected, server.username, " · ${protocolTitle(server.protocol)}") {
         editing.value = true
-    } else IntegrationHero(accounts.status[page] ?: subtitle, translate("Sign in again").takeUnless { server.connected }, primary = true,
+    } else IntegrationHero(subtitle, translate("Sign in again").takeUnless { server.connected }, primary = true,
         enabled = accounts.working == null) {
         accounts.run(page, translate("Signing in..."), done = { password = "" }) { it.signInServer(id, username.trim(), password) }
     }
@@ -458,7 +454,7 @@ private fun AddServerPage(accounts: ScrobblingAccounts, open: (IntegrationPage) 
     // The password is sent once for a session and not kept.
     var password by remember { mutableStateOf("") }
     val listenbrainz = protocol == ScrobblingProtocol.LISTEN_BRAINZ
-    IntegrationHero(accounts.status["add_server"] ?: translate("Self-hosted scrobbling"))
+    IntegrationHero(translate("Self-hosted scrobbling"))
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SegmentedChoice(listOf(ScrobblingProtocol.LISTEN_BRAINZ, ScrobblingProtocol.AUDIOSCROBBLER), protocol, { protocol = it },
             Modifier.fillMaxWidth()) { option ->
@@ -479,7 +475,7 @@ private fun AddServerPage(accounts: ScrobblingAccounts, open: (IntegrationPage) 
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
         Button({
-            if (name.isBlank() || url.isBlank()) accounts.status["add_server"] = translate("Enter a name and URL.")
+            if (name.isBlank() || url.isBlank()) accounts.showFeedback(translate("Enter a name and URL."))
             else {
                 val request = ScrobblingServerRequest(name.trim(), protocol, url.trim(), if (listenbrainz) "" else username.trim(),
                     if (listenbrainz) token.trim() else password)

@@ -33,6 +33,7 @@ import app.rufin.rufin.shared.rufin_core.ConfiguredSources
 import app.rufin.rufin.shared.rufin_core.SourceOperation
 import app.rufin.rufin.shared.rufin_core.SourceOwner
 import app.rufin.rufin.shared.rufin_core.sourceOperationText
+import app.rufin.rufin.shared.rufin_core.OperationFeedback
 import app.rufin.rufin.core.translate
 import app.rufin.rufin.ui.userMessage
 import kotlinx.coroutines.*
@@ -43,25 +44,58 @@ import kotlinx.coroutines.flow.*
 @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
 class RufinConnection(application: Application) : AndroidViewModel(application) {
     internal class FeedbackAction(val label: String, val run: () -> Unit)
-    internal data class FeedbackMessage(val message: String, val action: FeedbackAction? = null)
-    internal var feedback by mutableStateOf<FeedbackMessage?>(null)
-        private set
+    /** A toast: a message, work along its bottom edge (`progress` null while the total is unknown), or an
+     *  operation's card. */
+    internal data class Notice(val message: String, val action: FeedbackAction? = null, val working: Boolean = false,
+        val progress: Float? = null, val operation: OperationFeedback? = null)
+    /** A toast that stays until its owner clears it; tapping it hides it until then. */
+    private data class Sticky(val key: String, val notice: Notice, val hidden: Boolean = false)
+    private var transient by mutableStateOf<Notice?>(null)
+    private val sticky = mutableStateListOf<Sticky>()
+    private var transientSerial by mutableIntStateOf(0)
+    /** The one toast shown: the passing one, else the newest that stays. */
+    internal val toast get() = transient ?: sticky.lastOrNull { !it.hidden }?.notice
+    /** Which toast shows: a new one opens its own window, over sheets and dialogs opened before it. */
+    internal val toastKey: Any? get() = if (transient != null) transientSerial else sticky.lastOrNull { !it.hidden }?.key
     internal var controlNotifications = true
     private var feedbackTimeout: Job? = null
-    internal fun showFeedback(message: String, control: Boolean = false,
-        action: FeedbackAction? = null) {
-        if (control && !controlNotifications) return
+    private fun showTransient(notice: Notice) {
         feedbackTimeout?.cancel()
-        feedback = FeedbackMessage(message, action)
-        // An offer stays as long as GTK's toast does, long enough to reach its button.
-        feedbackTimeout = viewModelScope.launch { delay(if (action == null) 2000 else 5000); feedback = null }
+        transient = notice
+        transientSerial++
+        // An offer or an operation stays long enough to reach its button.
+        feedbackTimeout = viewModelScope.launch {
+            delay(if (notice.action == null && notice.operation == null) 3000 else 5000)
+            transient = null
+        }
     }
-    internal fun dismissFeedback() { feedbackTimeout?.cancel(); feedback = null }
+    internal fun showFeedback(message: String, control: Boolean = false, action: FeedbackAction? = null) {
+        if (control && !controlNotifications) return
+        showTransient(Notice(message, action))
+    }
     internal fun showFeedback(failure: Throwable) = showFeedback(failure.userMessage())
-    /// Work in progress, shown until its result's message replaces it.
-    internal fun showWorking(message: String) {
-        feedbackTimeout?.cancel()
-        feedback = FeedbackMessage(message)
+    internal fun showOperation(feedback: OperationFeedback, action: FeedbackAction? = null) =
+        showTransient(Notice(feedback.title, action, operation = feedback))
+    /** Shows `notice` until [clearSticky] with the same `key`; one with a new key goes over the others. */
+    internal fun showSticky(key: String, notice: Notice) {
+        val index = sticky.indexOfFirst { it.key == key }
+        if (index < 0) sticky += Sticky(key, notice) else sticky[index] = sticky[index].copy(notice = notice)
+    }
+    internal fun clearSticky(key: String) { sticky.removeAll { it.key == key } }
+    /** Work in progress under `key` while `work` runs. */
+    internal suspend fun <T> working(key: String, message: String, work: suspend () -> T): T {
+        showSticky(key, Notice(message, working = true))
+        try { return work() } finally { clearSticky(key) }
+    }
+    /** A tap on the toast: the passing one goes, or the shown sticky one hides until it is cleared. */
+    internal fun dismissToast() {
+        if (transient != null) { feedbackTimeout?.cancel(); transient = null; return }
+        val index = sticky.indexOfLast { !it.hidden }
+        if (index >= 0) sticky[index] = sticky[index].copy(hidden = true)
+    }
+    /** Keeps the sticky toast `key` as `notice` says, cleared while it is null. */
+    private fun follow(key: String, notice: () -> Notice?) = viewModelScope.launch {
+        snapshotFlow(notice).collect { if (it == null) clearSticky(key) else showSticky(key, it) }
     }
     internal var libraryEvents: AndroidLibraryEvents? = null
         private set
@@ -146,6 +180,19 @@ class RufinConnection(application: Application) : AndroidViewModel(application) 
         browse = BrowseConnection(this, viewModelScope)
         more = MoreConnection(this, viewModelScope)
         viewModelScope.launch { connect.observe() }
+        follow("connect") {
+            if (!connect.operationActive && connect.state?.connecting == true) Notice(translate("Rufin Connect"),
+                FeedbackAction(translate("Open Rufin Connect"), connect::showOperation)) else null
+        }
+        follow("startup") { startupError?.let { Notice(it, FeedbackAction(translate("Retry"), ::retryStartup)) } }
+        // Pages that list the library wait for a switch, and the launch reopening it, with their own spinner.
+        follow("source") {
+            sourceStatus?.takeUnless { sourceOperation is SourceOperation.Switching }?.let { status ->
+                val progress = sourceProgress
+                val total = progress?.total?.takeIf { it > 0UL }
+                Notice(status, working = true, progress = total?.let { (progress.completed.toFloat() / it.toFloat()).coerceIn(0f, 1f) })
+            }
+        }
         viewModelScope.launch { room.observe() }
         application.bindService(Intent(application, RufinService::class.java)
             .setAction(RufinService.ACTION_BIND_RUNTIME), connection, Context.BIND_AUTO_CREATE)

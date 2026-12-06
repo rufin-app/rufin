@@ -548,13 +548,8 @@ impl MediaDragSource {
         let selection = self
             .track_selection(source, rufin_core::view::SelectionScope::Page)
             .await?;
-        let title = rufin_core::downloads::selection_title(catalog, &selection)
-            .unwrap_or_else(|| localization::tr("Selection"));
-        let preview = catalog
-            .selected_track_uris(&selection, Some(4), &library::ReadCancellation::new())
-            .await
-            .map_err(|error| error.to_string())?;
-        Ok((selection, title, preview))
+        let preview = rufin_core::feedback::operation_preview(catalog, &selection).await?;
+        Ok((selection, preview.title, preview.preview_uris))
     }
 
     pub async fn play_request(

@@ -260,7 +260,7 @@ internal fun EqualizerSettings(player: PlayerConnection, active: Boolean) {
         Text(translate("Equalizer is controlled by the receiver"), Modifier.padding(horizontal = 8.dp))
         SettingsGroup { outputRow() }
     }
-    view.error?.let { Text(it, Modifier.padding(horizontal = 8.dp), color = MaterialTheme.colorScheme.error) }
+    LaunchedEffect(view.error) { view.error?.let { player.model.showFeedback(it) } }
     if (outputOpen) PlayerOutputSheet(player) { outputOpen = false }
     if (managing) PresetManagerDialog(presets, { managing = false },
         autoEq = { autoEqQuery = "" }, importPreset = { openTransfer(PresetTransfer.Import) },

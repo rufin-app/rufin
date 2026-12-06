@@ -1,6 +1,7 @@
 package app.rufin.rufin.more
 
 import app.rufin.rufin.app.RufinConnection
+import app.rufin.rufin.ui.userMessage
 
 import androidx.compose.runtime.*
 import app.rufin.rufin.core.*
@@ -33,13 +34,12 @@ internal class MoreConnection(private val connection: RufinConnection, scope: Co
         private set
     var sharing by mutableStateOf(false)
         private set
-    var reportError by mutableStateOf<String?>(null)
+    /** Whether the report could not be read; the toast says why, with Retry. */
+    var reportFailed by mutableStateOf(false)
         private set
     var reportLoading by mutableStateOf(false)
         private set
     val preferences by derivedStateOf(structuralEqualityPolicy()) { connection.preferences?.player?.application?.activityOverview }
-    var releaseError by mutableStateOf<String?>(null)
-        private set
     private var releasesOwner: ReleaseUpdateOwner? = null
     private var settingsOwner: SettingsOwner? = null
     var reportPeriod by mutableStateOf<OverviewPeriod?>(null)
@@ -97,13 +97,13 @@ internal class MoreConnection(private val connection: RufinConnection, scope: Co
                         when (next) {
                             is ReleaseUpdate.Refreshed -> {
                                 releases = next.history
-                                releaseError = null
                                 next.notificationVersion?.let { version ->
                                     connection.showFeedback(translate("New release is available"))
                                     withContext(Dispatchers.IO) { releaseOwner.markSeen(version) }
                                 }
                             }
-                            is ReleaseUpdate.Failed -> releaseError = next.error
+                            is ReleaseUpdate.Failed -> connection.showFeedback(
+                                translate("Could not update Rufin to {version}").replace("{version}", next.version))
                             is ReleaseUpdate.Updated -> releases = releases?.copy(installedVersion = next.version, availableVersion = null)
                             else -> Unit
                         }
@@ -120,7 +120,7 @@ internal class MoreConnection(private val connection: RufinConnection, scope: Co
                 val autoplay = autoplayPending
                 autoplayPending = false
                 reportLoading = true
-                reportError = null
+                reportFailed = false
                 try {
                     val loaded = withContext(Dispatchers.Default) { owner.activityOverview(period.year, period.month?.toUByte()) }
                     report = loaded
@@ -130,10 +130,7 @@ internal class MoreConnection(private val connection: RufinConnection, scope: Co
                     }
                 }
                 catch (cancelled: CancellationException) { throw cancelled }
-                catch (error: Exception) {
-                    reportError = error.message ?: translate("Could not load listening overview")
-                    connection.runAction { throw error }
-                }
+                catch (error: Exception) { overviewFailed(error) }
                 finally { reportLoading = false }
                 if (startupLoading) startupPeriod = period
             }
@@ -143,7 +140,7 @@ internal class MoreConnection(private val connection: RufinConnection, scope: Co
     fun prepareOverview(autoplay: Boolean = true) {
         overviewPrepared = false
         reportLoading = true
-        reportError = null
+        reportFailed = false
         connection.runAction {
             try {
                 val owner = bridge ?: return@runAction
@@ -168,8 +165,13 @@ internal class MoreConnection(private val connection: RufinConnection, scope: Co
                 overviewPrepared = true
                 reportRevision++
             } catch (cancelled: CancellationException) { reportLoading = false; throw cancelled }
-            catch (error: Exception) { reportLoading = false; reportError = error.message ?: translate("Could not load listening overview"); throw error }
+            catch (error: Exception) { reportLoading = false; overviewFailed(error) }
         }
+    }
+
+    private fun overviewFailed(error: Exception) {
+        reportFailed = true
+        connection.showFeedback(error.userMessage(), action = RufinConnection.FeedbackAction(translate("Retry"), ::retryOverview))
     }
 
     private fun loadStartupOverview(period: OverviewPeriod) {
@@ -209,7 +211,7 @@ internal class MoreConnection(private val connection: RufinConnection, scope: Co
         }
     }
     fun shareOverview(context: android.content.Context, dark: Boolean, foreground: Int, background: Int, accent: Int) {
-        if (sharing || reportLoading || reportError != null || reportPeriod != selectedPeriod) return
+        if (sharing || reportLoading || reportFailed || reportPeriod != selectedPeriod) return
         val owner = bridge ?: return
         val period = selectedPeriod
         sharing = true

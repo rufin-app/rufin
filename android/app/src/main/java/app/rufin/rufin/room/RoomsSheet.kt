@@ -197,7 +197,7 @@ internal fun RoomsSheet(model: RufinConnection, onRelay: () -> Unit, onDismiss: 
     val rooms = model.room
     val status = rooms.state
     val room = status?.room
-    val close = { rooms.dismissFailure(); onDismiss() }
+    val close = onDismiss
     RufinSheet(onDismissRequest = close, sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -237,7 +237,6 @@ private fun RoomsStart(rooms: RoomConnection, status: RoomStatus?, onRelay: () -
             enabled = invite.isNotBlank() && rooms.ready && !rooms.pending) { Text(translate("Join")) }
     }
     if (rooms.pending) LinearProgressIndicator(Modifier.fillMaxWidth())
-    rooms.failure?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
 }
 
 @Composable

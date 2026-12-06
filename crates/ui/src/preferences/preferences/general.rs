@@ -415,7 +415,7 @@ pub fn playback_page(shell: &Rc<Shell>) -> gtk::Box {
         // No source says where its server is on this network: the switch goes back.
         if skips && let Some(refusal) = cache_shell.products.playback.stream_cache_local_refusal() {
             row.set_active(false);
-            (cache_shell.chrome.toast_overlay).add_toast(adw::Toast::new(&refusal));
+            cache_shell.control_feedback.show_feedback_toast(refusal);
             return;
         }
         (cache_shell.player_ui)

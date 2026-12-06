@@ -1,5 +1,4 @@
 //! Adding media to playlists: the context submenu, the full picker and the add itself.
-use crate::downloads::{OperationArtwork, OperationFeedback, OperationFeedbackKind};
 use crate::shell::shell::Shell;
 use crate::widgets::interactions::{ADD_TO_PLAYLIST_ICON, ContextMenuSurface, popdown_native_menu};
 use crate::widgets::library_fields::playlist_artwork;
@@ -9,6 +8,7 @@ use gtk::subclass::prelude::ObjectSubclassIsExt;
 use gtk::{gio, glib};
 use library::PlaylistKey;
 use localization::{msgid, tr};
+use rufin_core::feedback::OperationFeedback;
 use rufin_core::settings::ContextMenuItem;
 use std::cell::{Cell, RefCell};
 use std::rc::{Rc, Weak};
@@ -147,7 +147,7 @@ fn read_destinations(
 
 fn show_feedback(shell: &Weak<Shell>, feedback: &OperationFeedback) {
     if let Some(shell) = shell.upgrade() {
-        shell.show_operation_feedback(feedback);
+        shell.show_operation(feedback, None, None);
     }
 }
 
@@ -184,14 +184,15 @@ pub(crate) fn destinations(
                     if accepted > 0 {
                         show_feedback(
                             &shell,
-                            &OperationFeedback {
-                                title: title.clone(),
-                                artwork: OperationArtwork::MediaUris(preview_uris.clone()),
-                                item_count: accepted,
-                                kind: OperationFeedbackKind::PlaylistAdded {
-                                    destination: destination.clone(),
+                            &rufin_core::feedback::playlist_feedback(
+                                rufin_core::feedback::OperationPreview {
+                                    title: title.clone(),
+                                    preview_uris: preview_uris.clone(),
                                 },
-                            },
+                                accepted as u64,
+                                destination.clone(),
+                                false,
+                            ),
                         );
                     }
                 }),
@@ -263,14 +264,15 @@ fn populate_context_playlist_picker(
                     if accepted > 0 {
                         show_feedback(
                             &shell,
-                            &OperationFeedback {
-                                title: ready.title.clone(),
-                                artwork: OperationArtwork::MediaUris(ready.preview_uris.clone()),
-                                item_count: accepted,
-                                kind: OperationFeedbackKind::PlaylistAdded {
-                                    destination: destination.clone(),
+                            &rufin_core::feedback::playlist_feedback(
+                                rufin_core::feedback::OperationPreview {
+                                    title: ready.title.clone(),
+                                    preview_uris: ready.preview_uris.clone(),
                                 },
-                            },
+                                accepted as u64,
+                                destination.clone(),
+                                false,
+                            ),
                         );
                     }
                 }),
@@ -557,12 +559,15 @@ fn present_dialog(
                         };
                         show_feedback(
                             &feedback_shell,
-                            &OperationFeedback {
-                                title: feedback_title.clone(),
-                                artwork: OperationArtwork::MediaUris(preview_uris.clone()),
-                                item_count: accepted.get(),
-                                kind: OperationFeedbackKind::PlaylistAdded { destination },
-                            },
+                            &rufin_core::feedback::playlist_feedback(
+                                rufin_core::feedback::OperationPreview {
+                                    title: feedback_title.clone(),
+                                    preview_uris: preview_uris.clone(),
+                                },
+                                accepted.get() as u64,
+                                destination,
+                                false,
+                            ),
                         );
                     }
                 }),

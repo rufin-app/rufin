@@ -2,9 +2,7 @@ use crate::player::outputs::{default_audio_output_options, warm_audio_output_cac
 use crate::player::right_panel::build_right_panel;
 use crate::player::right_panel::{apply_sidebar_media_visibility, connect_sidebar_controls};
 use crate::player::{
-    PlayerDesktopWidgets,
-    bottom::{BOTTOM_PLAYER_HEIGHT, build_bottom_player},
-    fullscreen::build_fullscreen_player,
+    PlayerDesktopWidgets, bottom::build_bottom_player, fullscreen::build_fullscreen_player,
     visualizer::build_visualizer,
 };
 use crate::player::{
@@ -82,16 +80,13 @@ pub async fn build(
         split_view: adw::OverlaySplitView,
         content_row: gtk::Box,
         left_resize_handle: gtk::Box,
-        control_feedback_label: gtk::Label,
+        notice: gtk::Box,
+        notice_artwork: gtk::Box,
+        notice_title: gtk::Label,
+        notice_subtitle: gtk::Label,
+        notice_action: gtk::Button,
+        notice_progress: gtk::ProgressBar,
         secret_storage_fallback_dialog: adw::AlertDialog,
-        source_refresh_feedback: gtk::Box,
-        source_refresh_feedback_label: gtk::Label,
-        source_refresh_feedback_progress: gtk::ProgressBar,
-        operation_feedback: gtk::Box,
-        operation_feedback_artwork: gtk::Box,
-        operation_feedback_title: gtk::Label,
-        operation_feedback_subtitle: gtk::Label,
-        operation_feedback_action: gtk::Button,
         startup_loading_host: gtk::Box,
     });
     left_resize_handle.set_cursor_from_name(Some("col-resize"));
@@ -99,10 +94,7 @@ pub async fn build(
     upper.set_margin_end(SHELL_GUTTER_WIDTH);
 
     let layout_state = ShellLayoutState::new(&root_stack);
-    let toast_overlay = adw::ToastOverlay::new();
-    toast_overlay.add_css_class("app-toast-overlay");
-    toast_overlay.set_child(Some(&layout_state.owner));
-    topbar.content_host.set_child(Some(&toast_overlay));
+    topbar.content_host.set_child(Some(&layout_state.owner));
     let window = crate::shell::application::application_window(
         app,
         DISPLAY_NAME,
@@ -180,8 +172,7 @@ pub async fn build(
         found_servers: RefCell::new(None),
         finding_servers: Cell::new(false),
         add_server: RefCell::new(None),
-        refresh_feedback_generation: Rc::new(Cell::new(0)),
-        folder_recovery: RefCell::new(std::collections::HashMap::new()),
+        refresh_fraction: Cell::new(0.0),
     });
     let startup = StartupState {
         route_revealed: Cell::new(!defer_initial_route),
@@ -201,13 +192,11 @@ pub async fn build(
     };
     let lyrics_state = LyricsState {
         panel_visible: Cell::new(settings.lyrics_panel_visible),
-        dictionary_toast: RefCell::new(None),
     };
     let preferences = PreferencesState {
         source_choice: RefCell::new(None),
         integration: RefCell::new(None),
         connect_dialog: gtk::glib::WeakRef::new(),
-        connect_feedback: RefCell::new(None),
         secret_storage_row: gtk::glib::WeakRef::new(),
         dialog: gtk::glib::WeakRef::new(),
         release_history: RefCell::new(release_history),
@@ -215,7 +204,6 @@ pub async fn build(
         _release_checks: products.release_updates.clone().check_periodically(),
         preview_windows_updates: window_bar_preview
             == Some(crate::shell::application::WindowBarPreview::Windows),
-        release_notification_toast: RefCell::new(None),
         release_updating: RefCell::new(None),
     };
     let downloads = crate::downloads::DownloadsState::new(Rc::clone(&settings_state));
@@ -293,23 +281,10 @@ pub async fn build(
 
     app_root.append(&player_controls.root);
 
-    source_refresh_feedback.set_margin_bottom(BOTTOM_PLAYER_HEIGHT + 2);
-    operation_feedback.set_margin_bottom(BOTTOM_PLAYER_HEIGHT);
-
     let chrome = WindowChrome {
         application: app.clone(),
         window,
         topbar,
-        toast_overlay,
-        control_feedback_label,
-        source_refresh_feedback,
-        source_refresh_feedback_label,
-        source_refresh_feedback_progress,
-        operation_feedback,
-        operation_feedback_artwork,
-        operation_feedback_title,
-        operation_feedback_subtitle,
-        operation_feedback_action,
         root_stack,
         app_root_overlay,
         app_content_overlay,
@@ -343,8 +318,17 @@ pub async fn build(
         visualizer,
     };
 
-    let control_feedback =
-        ControlFeedbackState::new(&chrome.control_feedback_label, Rc::clone(&settings_state));
+    let control_feedback = ControlFeedbackState::new(
+        crate::widgets::feedback::NoticeWidgets {
+            card: &notice,
+            artwork: &notice_artwork,
+            title: &notice_title,
+            subtitle: &notice_subtitle,
+            button: &notice_action,
+            progress: &notice_progress,
+        },
+        Rc::clone(&settings_state),
+    );
     let shell = Rc::new_cyclic(|weak: &std::rc::Weak<Shell>| {
         let artwork = ArtworkState::new(
             products.artwork.clone(),
@@ -403,7 +387,6 @@ pub async fn build(
             preferences,
             activity: RefCell::new(None),
             downloads,
-            download_feedback: Default::default(),
             control_feedback,
             desktop,
             artwork,
@@ -416,7 +399,6 @@ pub async fn build(
         }
     });
 
-    shell.connect_operation_feedback();
     let mut settings_errors = shell.products.settings.persistence_errors();
     let weak = Rc::downgrade(&shell);
     let settings_errors_task = gtk::glib::spawn_future_local(async move {

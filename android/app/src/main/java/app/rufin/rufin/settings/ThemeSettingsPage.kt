@@ -37,6 +37,9 @@ internal fun ThemeSettingsPage(preferences: PreferencesConnection,
         PageLoading()
         return
     }
+    // Themes that could not be read, told when the page shows them.
+    val errors = settings.errors + preferences.themeErrors
+    LaunchedEffect(errors) { if (errors.isNotEmpty()) preferences.showFeedback(errors.joinToString("\n")) }
     val systemDark = isSystemInDarkTheme()
     val themes = listOf(ThemePreference.System to translate("System"), ThemePreference.Light to translate("Light"),
         ThemePreference.Dark to translate("Dark")) +
@@ -80,9 +83,6 @@ internal fun ThemeSettingsPage(preferences: PreferencesConnection,
                     }
                 }
             }
-        }
-        items(settings.errors + preferences.themeErrors, span = { GridItemSpan(maxLineSpan) }) {
-            app.rufin.rufin.ui.ErrorNotice(it)
         }
     }
 }

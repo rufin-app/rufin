@@ -34,6 +34,22 @@ impl AndroidLibrary {
             .map_err(crate::host::error)
     }
 
+    /// The pictures of the tracks at `media_uris`, for an operation toast's covers; none when
+    /// they cannot be read.
+    pub async fn track_artwork_bindings(&self, media_uris: Vec<String>) -> Vec<Vec<u8>> {
+        let catalog = self.catalog.clone();
+        self.runtime
+            .spawn(async move {
+                catalog
+                    .track_artwork_bindings(&media_uris, &library::ReadCancellation::new())
+                    .await
+            })
+            .await
+            .ok()
+            .and_then(Result::ok)
+            .unwrap_or_default()
+    }
+
     /// A queue track as a menu row. Menus show no columns.
     pub fn track_item(&self, track: library::TrackView) -> crate::browse::AndroidBrowseRow {
         library::Row::Track(track.into()).into()

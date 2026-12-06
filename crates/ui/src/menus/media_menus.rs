@@ -11,7 +11,6 @@ use rufin_core::playback::{
     PlaybackOwner, QueuePlacement, QueueReorderTarget, QueueSelection, RadioPlayRequest,
 };
 
-use crate::downloads::{OperationArtwork, OperationFeedback, OperationFeedbackKind};
 use crate::ratings::context_rating_row;
 use crate::widgets::controls::{
     ADD_ICON, DELETE_ICON, EDIT_ICON, REMOVE_ICON, TRASH_ICON, VIDEO_ICON,
@@ -59,14 +58,19 @@ pub fn add_drag_to_playlist(
                 if accepted > 0
                     && let Some(shell) = shell.upgrade()
                 {
-                    shell.show_operation_feedback(&OperationFeedback {
-                        title: title.clone(),
-                        artwork: OperationArtwork::MediaUris(preview_uris.clone()),
-                        item_count: accepted,
-                        kind: OperationFeedbackKind::PlaylistAdded {
-                            destination: playlist_name.clone(),
-                        },
-                    });
+                    shell.show_operation(
+                        &rufin_core::feedback::playlist_feedback(
+                            rufin_core::feedback::OperationPreview {
+                                title: title.clone(),
+                                preview_uris: preview_uris.clone(),
+                            },
+                            accepted as u64,
+                            playlist_name.clone(),
+                            false,
+                        ),
+                        None,
+                        None,
+                    );
                 }
             }),
         );
@@ -820,12 +824,16 @@ fn append_playlist_actions(
                         return;
                     }
                 };
-                shell.show_operation_feedback(&OperationFeedback {
-                    title: name.clone(),
-                    artwork: OperationArtwork::Bindings(artwork),
-                    item_count: removed,
-                    kind: OperationFeedbackKind::PlaylistRemoved { destination: name },
-                });
+                let feedback = rufin_core::feedback::playlist_feedback(
+                    rufin_core::feedback::OperationPreview {
+                        title: name.clone(),
+                        preview_uris: Vec::new(),
+                    },
+                    removed as u64,
+                    name,
+                    true,
+                );
+                shell.show_operation(&feedback, Some(artwork), None);
             });
         });
     }
@@ -1442,9 +1450,6 @@ pub fn remove_playlist_entry_selection(
                 }
             });
         };
-        let kind = OperationFeedbackKind::PlaylistRemoved {
-            destination: selection.playlist_name.to_string(),
-        };
         let preview = library::MemberSelection::Keys {
             source: None,
             keys: tracks.into(),
@@ -1462,13 +1467,16 @@ pub fn remove_playlist_entry_selection(
             .ok()
             .and_then(Result::ok)
             .unwrap_or_default();
-        let feedback = OperationFeedback {
-            title: localization::tr("Playlist"),
-            artwork: OperationArtwork::MediaUris(artwork),
-            item_count,
-            kind,
-        };
-        shell.show_undoable_operation_feedback(&feedback, undo);
+        let feedback = rufin_core::feedback::playlist_feedback(
+            rufin_core::feedback::OperationPreview {
+                title: localization::tr("Playlist"),
+                preview_uris: artwork,
+            },
+            item_count as u64,
+            selection.playlist_name.to_string(),
+            true,
+        );
+        shell.show_operation(&feedback, None, Some(Box::new(undo)));
     });
     true
 }

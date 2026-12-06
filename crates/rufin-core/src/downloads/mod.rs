@@ -4211,7 +4211,16 @@ pub struct DownloadStatus {
     pub queue_revision: u64,
     pub paused: bool,
     pub queues: Vec<DownloadQueueSummary>,
-    pub notice: Option<String>,
+    /// The last toast; a client shows it when `toast_revision` changes.
+    pub toast: Option<DownloadToast>,
+    pub toast_revision: u64,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+#[cfg_attr(feature = "bindings", derive(uniffi::Enum))]
+pub enum DownloadToast {
+    Operation(crate::feedback::OperationFeedback),
+    Message(String),
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -4262,7 +4271,16 @@ impl DownloadEvents {
     fn update(&self, event: &DownloadEvent) {
         self.status.send_if_modified(|state| {
             match event {
-                DownloadEvent::Notice(message) => state.notice = Some(message.clone()),
+                DownloadEvent::Notice(message) => {
+                    state.toast = Some(DownloadToast::Message(message.clone()));
+                    state.toast_revision += 1;
+                }
+                DownloadEvent::Feedback(feedback) => {
+                    state.toast = Some(DownloadToast::Operation(
+                        crate::feedback::OperationFeedback::download(feedback),
+                    ));
+                    state.toast_revision += 1;
+                }
                 DownloadEvent::Queue { summary, paused } => {
                     state.paused = *paused;
                     state.queue_revision += 1;
@@ -4277,7 +4295,6 @@ impl DownloadEvents {
                         state.queues.sort_by(|a, b| a.source_id.cmp(&b.source_id));
                     }
                 }
-                DownloadEvent::Feedback(_) => return false,
             }
             true
         });

@@ -52,32 +52,125 @@ const time = (millis) => {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 };
 
-let toastTimer;
+// The window's one toast, as GTK's. A notice is {title, subtitle, preview_uris, action, open,
+// progress}: an operation's card when it has preview_uris (its tracks' artwork), work in
+// progress when it has progress (a fraction, or null while unknown). `action` offers one thing
+// to do about it ({label, run}); clicking the toast dismisses it and runs `open`.
+// A message or card replaces the one shown and goes after 3 s, 5 s with an action or as a card;
+// work in progress and standing offers stay under their key, the newest on top, and show again
+// once no message covers them; one clicked away stays away until its owner clears it.
+let transient = null;
+let transientTimer;
+const sticky = [];
+// Keys whose toast was clicked away: it stays away until its owner clears it.
+const dismissed = new Set();
+let rendered;
+let renderedCovers;
 let toastParent;
 
+function showNotice(shown) {
+  transient = shown;
+  clearTimeout(transientTimer);
+  transientTimer = setTimeout(() => {
+    if (transient !== shown) return;
+    transient = null;
+    renderToast();
+  }, shown.action || shown.preview_uris ? 5000 : 3000);
+  renderToast();
+}
+
+function notice(title, { action = null } = {}) {
+  showNotice({ title, action });
+}
+
+function setSticky(key, shown) {
+  if (dismissed.has(key)) return;
+  dropSticky(key);
+  sticky.push([key, shown]);
+  renderToast();
+}
+
+function clearSticky(key) {
+  dismissed.delete(key);
+  dropSticky(key);
+  renderToast();
+}
+
+function dropSticky(key) {
+  const index = sticky.findIndex(([shown]) => shown === key);
+  if (index >= 0) sticky.splice(index, 1);
+}
+
+// Takes the notice shown out of the toast, which shows the next one.
+function takeShown() {
+  let shown = transient;
+  if (!shown && sticky.length) {
+    const [key, top] = sticky.pop();
+    dismissed.add(key);
+    shown = top;
+  }
+  transient = null;
+  renderToast();
+  return shown;
+}
+
 // A modal dialog draws over the page, so the toast shows inside the topmost one, in the same
-// place. Work in progress stays until its result replaces it.
-// `action` offers one thing to do about the message: its label and what runs.
-function notice(message, { working = false, action = null } = {}) {
+// place.
+function placeToast() {
   const toast = $("toast");
   toastParent ??= toast.parentElement;
   const dialogs = document.querySelectorAll("dialog:modal");
-  (dialogs[dialogs.length - 1] || toastParent).append(toast);
-  toast.textContent = message;
-  if (action) {
-    const offer = el("button", "text-button", action.label);
-    offer.type = "button";
-    offer.addEventListener("click", () => {
-      toast.hidden = true;
-      run(action.run);
-    });
-    toast.append(offer);
+  const parent = dialogs[dialogs.length - 1] || toastParent;
+  if (toast.parentElement !== parent) parent.append(toast);
+}
+
+function renderToast() {
+  const toast = $("toast");
+  const shown = transient || sticky.at(-1)?.[1] || null;
+  placeToast();
+  if (shown === rendered) return;
+  rendered = shown;
+  renderedCovers?.abort();
+  toast.hidden = !shown;
+  if (!shown) return toast.replaceChildren();
+  const parts = [];
+  if (shown.preview_uris) {
+    renderedCovers = new AbortController();
+    const uris = shown.preview_uris;
+    const artwork = el("span", "cover toast-cover");
+    artwork.append(icon("rufin-symbolic"));
+    if (uris.length > 1) {
+      artwork.classList.add("cover-mosaic");
+      artwork.replaceChildren(...Array.from({ length: 4 }, (_, index) => {
+        const tile = el("span", "cover-quadrant");
+        tile.append(icon("rufin-symbolic"));
+        run(() => cover(tile, uris[index % uris.length], renderedCovers.signal));
+        return tile;
+      }));
+    } else if (uris.length) run(() => cover(artwork, uris[0], renderedCovers.signal));
+    parts.push(artwork);
   }
-  toast.hidden = false;
-  clearTimeout(toastTimer);
-  if (!working) toastTimer = setTimeout(() => {
-    toast.hidden = true;
-  }, 5000);
+  const text = el("span", "toast-text");
+  text.append(el("span", "toast-title", shown.title));
+  if (shown.subtitle) text.append(el("small", "toast-subtitle", shown.subtitle));
+  parts.push(text);
+  if (shown.action) {
+    const offer = el("button", "text-button", shown.action.label);
+    offer.type = "button";
+    offer.addEventListener("click", (event) => {
+      event.stopPropagation();
+      takeShown();
+      run(shown.action.run);
+    });
+    parts.push(offer);
+  }
+  if (shown.progress !== undefined) {
+    const bar = el("progress", "toast-progress");
+    if (shown.progress !== null) bar.value = shown.progress;
+    parts.push(bar);
+  }
+  toast.classList.toggle("opens", !!shown.open);
+  toast.replaceChildren(...parts);
 }
 
 async function run(action) {
@@ -109,6 +202,13 @@ function openPopup(popup, anchor, align = "start") {
 }
 
 function initDialogs() {
+  $("toast").addEventListener("click", () => {
+    const open = takeShown()?.open;
+    if (open) run(open);
+  });
+  // The toast moves with the topmost dialog as dialogs open and close.
+  document.addEventListener("close", placeToast, true);
+  document.addEventListener("toggle", placeToast, true);
   document.querySelectorAll("[data-close]").forEach((node) =>
     node.addEventListener("click", () => {
       const target = $(node.dataset.close);
@@ -910,6 +1010,9 @@ export {
   icon,
   notice,
   noticeError,
+  showNotice,
+  setSticky,
+  clearSticky,
   openPopup,
   run,
   setIcon,

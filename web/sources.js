@@ -5,7 +5,7 @@ import { api, state } from "./connection.js";
 
 import { navigate, reopen } from "./library.js";
 
-import { $, button, el, icon, notice, openPopup, run } from "./ui.js";
+import { $, button, clearSticky, el, icon, notice, openPopup, run, setSticky } from "./ui.js";
 
 let sources = [];
 // The app-wide rating switches the sources follow, as core words them.
@@ -69,41 +69,34 @@ function sourceIcon(kind) {
 }
 
 let previousOperation = "";
+let previousSource = null;
+let shownFraction = 0;
 function showSourceProgress(value) {
-  const active = ["adding", "switching", "refreshing"].includes(value.state);
-  $("source-progress").hidden = !active;
   for (const output of document.querySelectorAll("[data-cache-progress]")) {
     const stage = output.dataset.cacheProgress;
     output.hidden = value.state !== "downloading" || value.progress.stage !== stage;
-    if (!output.hidden)
-      output.textContent = tr("{stage}: {completed}", {
-        stage: stage === "artwork" ? tr("Downloading artwork") : tr("Downloading lyrics"),
-        completed: value.progress.completed,
-      });
+    if (!output.hidden) output.textContent = value.text;
   }
-  if (active) {
-    const progress = value.progress;
-    const stage = {
-      connecting: tr("Connecting to music server..."),
-      albums: tr("Fetching albums"),
-      tracks: tr("Scanning tracks"),
-      artists: tr("Fetching artists"),
-      genres: tr("Fetching genres"),
-      playlists: tr("Fetching playlists"),
-      home: tr("Fetching Home"),
-      artwork: tr("Fetching artwork"),
-      lyrics: tr("Fetching lyrics"),
-      finalizing: tr("Preparing library..."),
-    }[progress.stage];
-    $("source-progress-label").textContent = ["connecting", "finalizing"].includes(progress.stage)
-      ? stage
-      : progress.total > 0
-        ? tr("{stage}: {completed} / {total}", { stage, completed: progress.completed, total: progress.total })
-        : tr("{stage}: {completed}", { stage, completed: progress.completed });
-  }
-  libraryProgress = active ? value.progress : null;
+  const loading = ["adding", "switching", "refreshing"].includes(value.state);
+  libraryProgress = loading ? value.progress : null;
+  libraryText = loading ? value.text : "";
   showFirstLibrary();
-  if (value.state === "failed") notice(value.message);
+  // As GTK: work on the library shows in the toast until it ends, its bar never going back
+  // within a stage; the first run's dialog shows the first library's own.
+  const welcoming = $("welcome-dialog").open && !$("welcome-setup").hidden;
+  if ((loading || value.state === "downloading") && !welcoming) {
+    const { stage, completed, total } = value.progress;
+    let fraction = null;
+    if (total > 0) {
+      const next = Math.min(completed, total) / total;
+      const continues = previousSource?.state === value.state && previousSource.progress.stage === stage;
+      fraction = shownFraction = continues ? Math.max(shownFraction, next) : next;
+    }
+    setSticky("source-progress", { title: value.text, progress: fraction });
+  } else clearSticky("source-progress");
+  previousSource = value;
+  // A failed add shows in its form.
+  if (value.state === "failed" && !value.add_form) notice(value.message);
   if (
     value.state === "idle" &&
     previousOperation &&
@@ -187,10 +180,11 @@ function openWelcome() {
 // Whether the first source is still being added, and the progress of the library that loads.
 let addingFirst = false;
 let libraryProgress = null;
+let libraryText = "";
 function showFirstLibrary() {
   const loading = addingFirst || !!libraryProgress;
   $("welcome-library").classList.toggle("ready", !loading);
-  $("welcome-progress").textContent = libraryProgress ? $("source-progress-label").textContent
+  $("welcome-progress").textContent = libraryProgress ? libraryText
     : loading ? tr("Preparing library...") : tr("Your library is ready");
   const bar = $("welcome-bar");
   bar.hidden = !loading;

@@ -53,8 +53,7 @@ internal class PlayerConnection(private val connection: RufinConnection) {
         private set
     private var lyricsOwner: LyricsHandle? = null
     private var sourceOwner: SourceOwner? = null
-    var dictionaryState by mutableStateOf<JapaneseDictionaryStatus?>(null)
-        private set
+    private var dictionaryState: JapaneseDictionaryStatus? = null
     var lyricsOffset by mutableLongStateOf(0L)
     private var sourceLyrics: CurrentLyrics? = null
     internal var visualizerObservedAt = SystemClock.elapsedRealtimeNanos()
@@ -120,6 +119,17 @@ internal class PlayerConnection(private val connection: RufinConnection) {
     val lyricsToken get() = lyrics?.currentMediaId
     private fun showFeedback(message: String?) {
         message?.let { connection.showFeedback(it, control = true) }
+    }
+
+    /** The Japanese dictionary's download, as GTK shows it: progress while it downloads, and a failure once. */
+    private fun showDictionary(status: JapaneseDictionaryStatus) {
+        val failed = status is JapaneseDictionaryStatus.Failed
+        if (status is JapaneseDictionaryStatus.Loading || status is JapaneseDictionaryStatus.Downloading)
+            connection.showSticky("dictionary", RufinConnection.Notice(translate("Downloading Japanese dictionary..."), working = true))
+        else connection.clearSticky("dictionary")
+        if (failed && dictionaryState !is JapaneseDictionaryStatus.Failed) connection.showFeedback(translate("Couldn’t download Japanese dictionary"),
+            action = RufinConnection.FeedbackAction(translate("Retry"), ::prepareDictionary))
+        dictionaryState = status
     }
 
     fun positionNow(): ULong = service?.positionNow() ?: 0UL
@@ -200,9 +210,7 @@ internal class PlayerConnection(private val connection: RufinConnection) {
                             while (isActive) {
                                 val event = withContext(Dispatchers.Default) { player.nextLyricsEvent() }
                                 try {
-                                    event.dictionaryStatus()?.let { status ->
-                                        dictionaryState = status
-                                    }
+                                    event.dictionaryStatus()?.let(::showDictionary)
                                     val media = event.mediaId()
                                     val query = event.query()
                                     if (media == lyricsToken) {
@@ -247,6 +255,7 @@ internal class PlayerConnection(private val connection: RufinConnection) {
                     lyricsResults = null
                     lyricsSearching = false
                     dictionaryState = null
+                    connection.clearSticky("dictionary")
                     lyrics = null
                     levels = emptyList()
                     lyricSubscription.destroy()

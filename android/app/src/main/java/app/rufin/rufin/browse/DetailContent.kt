@@ -508,7 +508,7 @@ private fun DetailHeader(
                 }
             }
         }
-        // Editing, the buttons fold away under the band and what went wrong shows in their place.
+        // Editing, the buttons fold away under the band.
         val actions: @Composable () -> Unit = {
             Column(Modifier.fillMaxWidth()) {
                 androidx.compose.animation.AnimatedVisibility(edit == null,
@@ -516,7 +516,6 @@ private fun DetailHeader(
                     exit = androidx.compose.animation.fadeOut(editMotion()) + androidx.compose.animation.shrinkVertically(editMotion())) {
                     ButtonRow(buttons)
                 }
-                edit?.let { PlaylistEditStatus(it) }
             }
         }
         if (viewing) FullArtwork(summary, player) { viewing = false }

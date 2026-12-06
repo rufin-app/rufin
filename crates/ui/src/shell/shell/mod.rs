@@ -55,7 +55,6 @@ pub(crate) struct Shell {
     pub(crate) player_ui: Rc<crate::player::PlayerUi>,
     pub(crate) preferences: crate::preferences::preferences::PreferencesState,
     pub(crate) downloads: Rc<DownloadsState>,
-    pub(crate) download_feedback: crate::downloads::DownloadFeedbackState,
     pub(crate) control_feedback: Rc<ControlFeedbackState>,
     pub(crate) desktop: DesktopState,
     pub(crate) artwork: Rc<ArtworkState>,

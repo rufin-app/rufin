@@ -6,6 +6,7 @@ import { bindRatingChip, loadView, navigate, showRating, starValue } from "./lib
 import { $, button, cover, el, icon, run, notice, setIcon } from "./ui.js";
 import { sourceIcon } from "./sources.js";
 import { openMetadata } from "./metadata.js";
+import { playlistMedia } from "./drag.js";
 
 // Plays the radio a row's menu offers.
 function playRadio(seed, mode = "replace") {
@@ -342,11 +343,8 @@ function renderPlaylistSubmenu(menu, target, signal) {
       const item = button(
         row.name,
         async () => {
-          await api("/playlists/entries", "POST", {
-            id: row.id,
-            ...target,
-          });
           closeMenus();
+          await playlistMedia(row.id, target);
         },
         null,
         "menu-item",

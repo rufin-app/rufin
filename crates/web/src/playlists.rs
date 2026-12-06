@@ -598,6 +598,9 @@ pub(super) async fn add_entries(
     }
     let input: Input = body(request).await?;
     let selection = media_selection(products, input.uris, input.page, input.ranges).await?;
+    let preview = rufin_core::feedback::operation_preview(&products.library, &selection)
+        .await
+        .map_err(internal)?;
     let added = rufin_core::playlists::add_playlist_tracks(
         &products.source,
         input.id,
@@ -606,7 +609,33 @@ pub(super) async fn add_entries(
     )
     .await
     .map_err(bad_request)?;
-    Ok(json_response(StatusCode::OK, json!({"added":added})))
+    let feedback = playlist_feedback(products, preview, added as u64, input.id, false).await?;
+    Ok(json_response(
+        StatusCode::OK,
+        json!({"added":added,"feedback":feedback}),
+    ))
+}
+
+/// The operation toast for `count` tracks of `preview` added to or removed from `playlist`.
+async fn playlist_feedback(
+    products: &ProductHandles,
+    preview: rufin_core::feedback::OperationPreview,
+    count: u64,
+    playlist: PlaylistKey,
+    removed: bool,
+) -> Result<rufin_core::feedback::OperationFeedback, Error> {
+    let name = products
+        .library
+        .playlists(&[playlist], &library::ReadCancellation::new())
+        .await
+        .map_err(internal)?
+        .into_iter()
+        .next()
+        .map(|row| row.name)
+        .unwrap_or_default();
+    Ok(rufin_core::feedback::playlist_feedback(
+        preview, count, name, removed,
+    ))
 }
 
 pub(super) async fn remove_entries(
@@ -629,6 +658,10 @@ pub(super) async fn remove_entries(
         None => Some(library::MemberSelection::Entries(input.entries.into())),
     };
     let selection = selection.ok_or_else(|| bad_request("Nothing to remove here"))?;
+    // Read first: the entries are gone afterwards.
+    let preview = rufin_core::feedback::operation_preview(&products.library, &selection)
+        .await
+        .map_err(internal)?;
     let removed = completion(rufin_core::playlists::remove_playlist_entries(
         &products.source,
         input.id,
@@ -640,9 +673,10 @@ pub(super) async fn remove_entries(
         .into_iter()
         .map(|run| json!({"after":run.after,"tracks":run.tracks}))
         .collect::<Vec<_>>();
+    let feedback = playlist_feedback(products, preview, count, input.id, true).await?;
     Ok(json_response(
         StatusCode::OK,
-        json!({"changed":count > 0,"removed":removed,"text":localization::track_count_text(count)}),
+        json!({"changed":count > 0,"removed":removed,"feedback":feedback}),
     ))
 }
 

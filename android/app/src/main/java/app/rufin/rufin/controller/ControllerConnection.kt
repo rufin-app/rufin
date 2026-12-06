@@ -21,8 +21,8 @@ internal class ControllerConnection(private val model: RufinConnection) {
         private set
     var links by mutableStateOf<List<String>>(emptyList())
         private set
-    var addressError by mutableStateOf<String?>(null)
-        private set
+    /** Why the addresses could not be read, told once. */
+    private var addressError: String? = null
     private var bridge: Controller? = null
 
     suspend fun observe() {
@@ -51,14 +51,8 @@ internal class ControllerConnection(private val model: RufinConnection) {
     }
 
     fun action(message: String? = null, action: suspend () -> Unit) = model.runAction {
-        try {
-            action()
-            message?.let { model.showFeedback(translate(it)) }
-        } catch (cancelled: CancellationException) { throw cancelled }
-        catch (error: Exception) {
-            error.message?.let { model.showFeedback(it) }
-            throw error
-        }
+        action()
+        message?.let { model.showFeedback(translate(it)) }
     }
 
     private suspend fun withSettings(action: (app.rufin.rufin.shared.rufin_core.SettingsOwner) -> Unit) = withContext(Dispatchers.IO) {

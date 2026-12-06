@@ -105,18 +105,6 @@ internal fun SourceSetupScreen(model: RufinConnection, onClose: () -> Unit, sour
         }
     }) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding()) {
-            if (setup.working) {
-                val progress = model.sourceProgress
-                val total = progress?.total
-                if (progress != null && total != null && total > 0UL) {
-                    LinearProgressIndicator(progress = {
-                        (progress.completed.toFloat() / total.toFloat()).coerceIn(0f, 1f)
-                    }, modifier = Modifier.fillMaxWidth())
-                } else LinearProgressIndicator(Modifier.fillMaxWidth())
-                model.sourceStatus?.let {
-                    Text(it, Modifier.padding(horizontal = 16.dp, vertical = 8.dp), style = MaterialTheme.typography.bodySmall)
-                }
-            }
             setup.failure?.let { app.rufin.rufin.ui.ErrorNotice(it) }
             if (!setup.ready) Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { if (setup.failure == null) CircularProgressIndicator() }
             else if (form.kind == null) SourceChoices(model, setup, welcome, Modifier.weight(1f), chooseFolder::launch, added, close)

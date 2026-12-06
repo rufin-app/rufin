@@ -45,7 +45,6 @@ internal fun DownloadsPage(model: RufinConnection, player: PlayerConnection, onS
             }
             PlayerIconButton("rufin-preferences-system-symbolic", "Settings", onSettings)
         }
-        state?.notice?.let { Text(it, Modifier.padding(horizontal = 16.dp, vertical = 8.dp), style = MaterialTheme.typography.bodySmall) }
         LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 16.dp + LocalPlayerBottomPadding.current)) {
             items(jobs.itemCount, key = jobs.itemKey { it.job.id }) { index ->
                 jobs[index]?.let { row ->

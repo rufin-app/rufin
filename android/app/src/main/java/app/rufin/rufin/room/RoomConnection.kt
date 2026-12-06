@@ -27,9 +27,6 @@ import kotlinx.coroutines.withContext
 internal class RoomConnection(private val model: RufinConnection) {
     var state by mutableStateOf<RoomStatus?>(null)
         private set
-    /** Why creating or joining failed, for the sheet that asked. */
-    var failure by mutableStateOf<String?>(null)
-        private set
     var pending by mutableStateOf(false)
         private set
     /** The Rooms sheet, which the Home bar's and the queue bar's buttons open. */
@@ -84,7 +81,6 @@ internal class RoomConnection(private val model: RufinConnection) {
         val owner = bridge ?: return
         model.runAction {
             pending = true
-            failure = null
             try {
                 // A room on this network, and a direct path to a member on it, need the local network.
                 if (action is RoomAction.Create || action is RoomAction.Join) model.connectedService().requestLocalNetworkAccess()
@@ -92,12 +88,11 @@ internal class RoomConnection(private val model: RufinConnection) {
             } catch (cancelled: CancellationException) { throw cancelled }
             catch (error: Exception) {
                 val message = (error as? ActionException.Failed)?.v1 ?: error.userMessage()
-                if (sheet) failure = message else model.showFeedback(message)
+                model.showFeedback(message)
             } finally { pending = false }
         }
     }
 
-    fun dismissFailure() { failure = null }
 
     /** Rufin's avatar sets, for the picker. */
     fun avatarSets(): List<RoomAvatarSet> = bridge?.avatars().orEmpty()

@@ -16,6 +16,7 @@ import {
   notice,
   run,
   showFavorite,
+  showNotice,
   cover,
   coverGroup,
   bindHoverControls,
@@ -51,6 +52,7 @@ import {
   bindDrag,
   draggedMedia,
   mediaSelection,
+  playlistMedia,
   playlistMember,
   queueMedia,
 } from "./drag.js";
@@ -659,7 +661,8 @@ function playSelection(page, index, row) {
 async function removeEntries(id, name, media) {
   const result = await api("/playlists/entries", "DELETE", { id, ...media });
   if (!result.changed) return;
-  notice(`${tr("Removed from")} ${name} · ${result.text}`, {
+  showNotice({
+    ...result.feedback,
     action: { label: tr("Undo"), run: () => api("/playlists/entries/restore", "POST", { id, removed: result.removed }) },
   });
 }
@@ -1029,7 +1032,7 @@ function playlistActions(row, kind, options) {
     const current = state.playback?.current?.track?.uri;
     actions.push([
       tr("Add current"),
-      () => api("/playlists/entries", "POST", { id: row.id, uris: [current] }),
+      () => playlistMedia(row.id, { uris: [current] }),
       "rufin-list-add-symbolic",
       undefined,
       false,

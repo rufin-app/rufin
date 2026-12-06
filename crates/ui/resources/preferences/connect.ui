@@ -323,14 +323,6 @@
         </property>
       </object>
     </property>
-    <child type="overlay">
-      <object class="GtkLabel" id="feedback_label">
-        <property name="visible">false</property>
-        <property name="halign">center</property>
-        <property name="valign">end</property>
-        <property name="margin-bottom">133</property>
-      </object>
-    </child>
   </object>
   <object class="GtkFileDialog" id="folder_chooser">
     <property name="title" translatable="yes">Choose folder</property>

@@ -21,7 +21,6 @@ function openMetadata(item) {
     close();
     editor = opened;
     lyrics = null;
-    $("metadata-status").textContent = "";
     $("metadata-save").disabled = false;
     $("metadata-save").textContent = tr("Save");
     $("metadata-cancel").textContent = tr("Cancel");
@@ -310,7 +309,7 @@ async function save(confirmed = false) {
     }
     show(result);
     if (result.error) {
-      $("metadata-status").textContent = result.error;
+      notice(result.error);
       // Saved in part: what is saved stays saved, so the dialog only closes now.
       if (result.committed) {
         $("metadata-save").textContent = tr("Saved");

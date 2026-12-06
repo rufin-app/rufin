@@ -6,7 +6,6 @@ use rufin_core::lyrics::playback_position_for_lyrics_position;
 use std::cell::{Cell, RefCell};
 pub struct LyricsState {
     pub panel_visible: Cell<bool>,
-    pub dictionary_toast: RefCell<Option<adw::Toast>>,
 }
 
 pub struct SelectedLyricsState {

@@ -1,5 +1,5 @@
 import { api } from "./connection.js";
-import { el, icon } from "./ui.js";
+import { el, icon, showNotice } from "./ui.js";
 
 const mediaType = "application/x-rufin-media";
 // Playlists and smart playlists, which a folder or another playlist takes.
@@ -77,11 +77,13 @@ function queueMedia(media, mode = "append", options = {}) {
   });
 }
 
-function playlistMedia(id, media) {
-  return api("/playlists/entries", "POST", {
+// Adds `media` to the playlist `id` and says so in an operation's card, as GTK does.
+async function playlistMedia(id, media) {
+  const result = await api("/playlists/entries", "POST", {
     id,
     ...(media.uris ? { uris: media.uris } : { page: media.page, ranges: media.ranges }),
   });
+  if (result.added) showNotice(result.feedback);
 }
 
 export {

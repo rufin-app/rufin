@@ -1179,6 +1179,8 @@ async fn events(
         Value::Null,
         products.waveform.clone(),
         products.lyrics.save_failures(),
+        products.downloads.subscribe(),
+        products.downloads.status().toast_revision,
     );
     let stream = futures_util::stream::unfold(
         receivers,
@@ -1199,12 +1201,14 @@ async fn events(
             mut lyrics_display,
             mut waveform,
             mut save_failures,
+            downloads,
+            mut download_toast,
         )| async move {
             let values = if first {
                 let publication = playback.recv().await.ok()?;
                 let mut value = playback_event_json(&products, publication, &mut previous, true);
                 value["stream"] = json!(stream.id);
-                value["source"] = json!(*source.borrow_and_update());
+                value["source"] = source_json(&source.borrow_and_update());
                 let current = lyrics.borrow_and_update().clone();
                 value["lyrics"] = media::lyrics_json(
                     &products.lyrics,
@@ -1229,7 +1233,7 @@ async fn events(
                         }
                         vec![value]
                     },
-                    changed = source.changed() => { changed.ok()?; vec![json!({"source":*source.borrow_and_update()})] },
+                    changed = source.changed() => { changed.ok()?; vec![json!({"source":source_json(&source.borrow_and_update())})] },
                     // The sources, with whether each one's server answers.
                     changed = sources.changed() => { changed.ok()?; vec![json!({"sources_changed":true})] },
                     changed = lyrics.changed() => {
@@ -1270,6 +1274,17 @@ async fn events(
                     changed = catalog.next() => vec![changed_json(&products, stream.pages.page(stream.id).as_ref(), &changed?)],
                     // The signed-in devices Preferences lists.
                     changed = signed_in.changed() => { changed.ok()?; vec![json!({"controller_sessions_changed":true})] },
+                    // What a download started, queued or failed says, once per toast.
+                    status = downloads.next() => {
+                        let status = status.ok()?;
+                        if status.toast_revision == download_toast { Vec::new() } else {
+                            download_toast = status.toast_revision;
+                            status.toast.map(|toast| json!({"download_toast": match toast {
+                                rufin_core::downloads::DownloadToast::Operation(feedback) => json!({"operation":feedback}),
+                                rufin_core::downloads::DownloadToast::Message(message) => json!({"message":message}),
+                            }})).into_iter().collect()
+                        }
+                    },
                 }
             };
             Some((
@@ -1277,7 +1292,7 @@ async fn events(
                 (
                     playback, source, sources, lyrics, appearance, sidebar, catalog, products,
                     false, previous, pins, stream, signed_in, lyrics_display, waveform,
-                    save_failures,
+                    save_failures, downloads, download_toast,
                 ),
             ))
         },
@@ -1290,6 +1305,15 @@ async fn events(
         }))
     });
     event_response(Body::new(StreamBody::new(stream)))
+}
+
+/// A source operation with what it says, as GTK words it.
+fn source_json(operation: &rufin_core::runtime::source::SourceOperation) -> Value {
+    let mut value = json!(operation);
+    value["text"] = json!(rufin_core::runtime::source::source_operation_text(
+        operation
+    ));
+    value
 }
 
 /// What of playback the Radio page shows: the item that plays, with the song a station

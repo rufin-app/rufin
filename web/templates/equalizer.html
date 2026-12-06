@@ -76,6 +76,5 @@
   <header class="eq-header"><h2 id="eq-export-title">{{ localization::tr("Export preset") }}</h2><button type="button" class="icon-button" data-close="eq-export-dialog" title="{{ localization::tr("Close") }}" aria-label="{{ localization::tr("Close") }}">{% call m::icon("rufin-window-close-symbolic") %}{% endcall %}</button></header>
   <div class="eq-controls"><div class="segmented" role="radiogroup" aria-label="{{ localization::tr("File format") }}"><label><input type="radio" name="eq-export-format" value="Json" checked />{{ localization::tr("Rufin JSON") }}</label><label><input type="radio" name="eq-export-format" value="Apo" />{{ localization::tr("AutoEQ / APO") }}</label></div></div>
   <textarea id="eq-export-text" rows="10" spellcheck="false" readonly aria-label="{{ localization::tr("Preset text") }}"></textarea>
-  <p id="eq-export-error" class="error" hidden></p>
   <div class="dialog-actions"><button id="eq-export-copy" type="button">{% call m::icon("rufin-edit-copy-symbolic") %}{% endcall %}{{ localization::tr("Copy") }}</button><button id="eq-export-save" type="button" class="primary">{{ localization::tr("Save") }}</button></div>
 </dialog>
