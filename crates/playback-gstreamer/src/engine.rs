@@ -542,7 +542,6 @@ pub(super) struct GstEngine {
     pub(super) status_fade: Option<StatusFade>,
     pub(super) play_command_started_at: Option<Instant>,
     desired_playing: bool,
-    ended_run: Option<RunId>,
     next_pipeline_number: u64,
     transition: Transition,
     audio_warnings: AudioWarnings,
@@ -600,7 +599,6 @@ impl GstEngine {
             status_fade: None,
             play_command_started_at: None,
             desired_playing: false,
-            ended_run: None,
             next_pipeline_number: 1,
             transition: Transition::None,
             audio_warnings,
@@ -974,7 +972,7 @@ impl GstEngine {
         self.stop_pipeline(pending.incoming.slot);
         self.report_next_preparation_failure(pending.incoming.item.run, error);
         if ended {
-            self.emit_ended_once(pending.old_run);
+            self.emit_ended(pending.old_run);
         }
         true
     }
@@ -984,7 +982,7 @@ impl GstEngine {
             return;
         }
         if let Some(old_run) = self.cancel_handoff_for_replan() {
-            self.emit_ended_once(old_run);
+            self.emit_ended(old_run);
         }
     }
 
@@ -1028,7 +1026,6 @@ impl GstEngine {
         self.seek = SeekState::default();
         self.session_prerolled = true;
         self.awaiting_playing = false;
-        self.ended_run = None;
         self.last_position_tick = Instant::now();
         self.sync_visualizer_taps(visualizer_enabled);
         if visualizer_enabled {
@@ -1075,7 +1072,6 @@ impl GstEngine {
         self.seek = SeekState::default();
         self.session_prerolled = true;
         self.awaiting_playing = false;
-        self.ended_run = None;
         let tap = self.visualizer_tap(to, visualizer_enabled);
         self.pipeline_for_slot_mut(to).set_visualizer_tap(tap);
         push_event(
@@ -1240,7 +1236,7 @@ impl GstEngine {
                 })();
                 if result.is_ok() {
                     if let Some(ended_run) = ended_run {
-                        self.emit_ended_once(ended_run);
+                        self.emit_ended(ended_run);
                     } else {
                         self.prepare_reserved_incoming();
                     }
@@ -1309,7 +1305,6 @@ impl GstEngine {
                 if !self.run_is_current(run) {
                     return;
                 }
-                self.ended_run = None;
                 self.retire_playback();
                 push_event(&self.events, BackendEvent::Position { run, millis: 0 });
                 push_event(
@@ -1360,7 +1355,6 @@ impl GstEngine {
         let command_started_at = Instant::now();
         self.play_command_started_at = Some(command_started_at);
         let _ = self.cancel_status_fade();
-        self.ended_run = None;
         self.transition = Transition::None;
         let settings = self.settings();
         let playback_rate = self.playback_rate();
@@ -1452,7 +1446,7 @@ impl GstEngine {
             let mut shared = lock_recover(&self.shared);
             shared.next = Some(next);
             drop(shared);
-            self.emit_ended_once(ended_run);
+            self.emit_ended(ended_run);
             return;
         }
 
@@ -1478,12 +1472,11 @@ impl GstEngine {
             }
         }
         if let Some(ended_run) = ended_run {
-            self.emit_ended_once(ended_run);
+            self.emit_ended(ended_run);
         }
     }
 
     pub(super) fn start_seek(&mut self, millis: u64) -> Result<(), BackendFailure> {
-        self.ended_run = None;
         let _ = self.cancel_status_fade();
         self.finish_overlap();
         // A queued URI, or a drain past a failed one, cannot be taken back by a seek.
@@ -1514,7 +1507,7 @@ impl GstEngine {
                     .end_millis()
                     .is_some_and(|end| current.stream.start_millis().saturating_add(millis) >= end)
             {
-                self.emit_ended_once(current.run);
+                self.emit_ended(current.run);
                 return Ok(());
             }
             let bitstream = self.active_pipeline().bitstream_format();
@@ -1911,7 +1904,7 @@ impl GstEngine {
             // A crossfade tail never moves to the new device.
             self.finish_overlap();
             match self.reopen_output() {
-                Ok(Some(ended_run)) => self.emit_ended_once(ended_run),
+                Ok(Some(ended_run)) => self.emit_ended(ended_run),
                 Ok(None) => self.prepare_reserved_incoming(),
                 Err(failure) => self.fail_playback(self.timing_run_id(), failure),
             }
@@ -2387,7 +2380,7 @@ impl GstEngine {
             Ok(None)
         };
         match result {
-            Ok(Some(ended_run)) => self.emit_ended_once(ended_run),
+            Ok(Some(ended_run)) => self.emit_ended(ended_run),
             Ok(None) => {}
             Err(error) => self.fail_playback(self.run_for_slot(slot), error),
         }
@@ -2429,7 +2422,6 @@ impl GstEngine {
             "gapless stream started"
         );
         self.seek = SeekState::default();
-        self.ended_run = None;
         self.last_position_tick = Instant::now();
         self.pipeline_for_slot_mut(self.active_slot())
             .activate_stream(&stream);
@@ -2660,7 +2652,7 @@ impl GstEngine {
                 "playback reached end"
             );
             if let Some(run) = run {
-                self.emit_ended_once(run);
+                self.emit_ended(run);
             }
         }
     }
@@ -2789,10 +2781,7 @@ impl GstEngine {
             return;
         };
         let pipeline = self.pipeline_for_slot(fade.slot);
-        if !pipeline.is_buffering()
-            && self.ended_run != self.timing_run_id()
-            && !pipeline.fade_finished()
-        {
+        if !pipeline.is_buffering() && self.timing_run_id().is_some() && !pipeline.fade_finished() {
             return;
         }
 
@@ -2969,10 +2958,7 @@ impl GstEngine {
             return;
         }
         let logical_millis = self.active_pipeline().logical_position(millis);
-        if let Some(run) = self.timing_run_id() {
-            if self.ended_run == Some(run) {
-                return;
-            }
+        if self.timing_run_id().is_some() {
             self.push_logical_position(logical_millis);
         }
     }
@@ -3062,11 +3048,7 @@ impl GstEngine {
         self.push_duration(self.active_pipeline().logical_duration(millis));
     }
 
-    fn emit_ended_once(&mut self, run: RunId) {
-        if self.ended_run == Some(run) {
-            return;
-        }
-        self.ended_run = Some(run);
+    fn emit_ended(&mut self, run: RunId) {
         if self.run_is_current(run) {
             if !self.active_pipeline().has_pending_gapless() {
                 if let Some(position) = self.active_pipeline().position() {
