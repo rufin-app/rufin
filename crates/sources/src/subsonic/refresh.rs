@@ -229,12 +229,11 @@ impl SubsonicSource {
 
         check_cancelled(cancelled)?;
         let mut complete = true;
-        let music_folders = match self.read_music_folders().await {
-            Ok(folders) => folders,
+        let (music_folders, folders_listed) = match self.read_music_folders().await {
+            Ok(folders) => (folders, true),
             Err(error) => {
-                complete = false;
-                crate::source::optional_collection_error(error)?;
-                Vec::new()
+                complete &= answered(error)?;
+                (Vec::new(), false)
             }
         };
         let mut batch = library::CatalogBatch::default();
@@ -242,7 +241,7 @@ impl SubsonicSource {
         check_cancelled(cancelled)?;
         observation.apply_catalog(&batch, true).await?;
         check_cancelled(cancelled)?;
-        if walk && complete {
+        if walk && folders_listed {
             observation
                 .complete_source_observation(&["folder"], None, None)
                 .await?;
@@ -359,10 +358,7 @@ impl SubsonicSource {
                 .await;
                 match result {
                     Ok(()) => listed.push(entity),
-                    Err(error) => {
-                        complete = false;
-                        crate::source::optional_collection_error(error)?;
-                    }
+                    Err(error) => complete &= answered(error)?,
                 }
             }
             if walk {
@@ -642,27 +638,28 @@ fn scan_finished(status: ScanStatus) -> SourceResult<()> {
     }
 }
 
-fn freshness(status: ScanStatus) -> Vec<u8> {
+/// What a finished scan says of the library. A server that gives only its track count, as
+/// Nextcloud Music does, shows added and removed tracks; a retag waits for the daily read.
+fn completed_freshness(status: ScanStatus) -> Option<Vec<u8>> {
+    if status.scanning {
+        return None;
+    }
     let mut marker = FRESHNESS_VERSION.to_le_bytes().to_vec();
     marker.extend_from_slice(&status.count.to_le_bytes());
     marker.extend_from_slice(&status.folder_count.unwrap_or_default().to_le_bytes());
-    if let Some(last_scan) = status.last_scan {
-        marker.extend_from_slice(&(last_scan.len() as u64).to_le_bytes());
-        marker.extend_from_slice(last_scan.as_bytes());
-    } else {
-        marker.extend_from_slice(&0_u64.to_le_bytes());
-    }
-    marker
+    let last_scan = status.last_scan.unwrap_or_default();
+    marker.extend_from_slice(&(last_scan.len() as u64).to_le_bytes());
+    marker.extend_from_slice(last_scan.as_bytes());
+    Some(marker)
 }
 
-fn completed_freshness(status: ScanStatus) -> Option<Vec<u8>> {
-    // Counts alone cannot detect a retag or a same-size replacement.
-    (!status.scanning
-        && status
-            .last_scan
-            .as_ref()
-            .is_some_and(|value| !value.trim().is_empty()))
-    .then(|| freshness(status))
+/// Whether the server answered the request of an optional collection that failed. One it
+/// refuses keeps refusing, and the read completes without it; one it did not answer is asked
+/// again at the next check.
+pub(super) fn answered(error: SourceError) -> SourceResult<bool> {
+    let answered = !matches!(error, SourceError::Network(_));
+    crate::source::optional_collection_error(error)?;
+    Ok(answered)
 }
 
 fn stage(stage: SourceProgressStage, completed: usize) -> SourceProgress {
@@ -718,11 +715,13 @@ mod tests {
         let mut scanning = status(41, "2026-08-27T00:01:00Z");
         scanning.scanning = true;
         assert_eq!(completed_freshness(scanning), None);
-        for last_scan in [None, Some(String::new())] {
-            let mut incomplete = status(40, "2026-08-27T00:00:00Z");
-            incomplete.last_scan = last_scan;
-            assert_eq!(completed_freshness(incomplete), None);
-        }
+        let counted = |count| {
+            let mut counted = status(count, "");
+            counted.last_scan = None;
+            completed_freshness(counted)
+        };
+        assert!(counted(40).is_some());
+        assert_ne!(counted(41), counted(40));
     }
 
     #[tokio::test]

@@ -930,6 +930,9 @@ msgstr ""
 msgid "Change"
 msgstr ""
 
+msgid "Changes Found Hourly"
+msgstr ""
+
 #, rust-format
 msgid "Changes apply to {count} track"
 msgid_plural "Changes apply to {count} tracks"
@@ -5122,6 +5125,9 @@ msgid "The settings in this section go back to their defaults."
 msgstr ""
 
 msgid "The sheet a long press opens. Tap an entry to show or hide it."
+msgstr ""
+
+msgid "The system's limit on watched folders is reached"
 msgstr ""
 
 msgid "TheAudioDB album ID"

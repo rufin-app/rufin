@@ -248,6 +248,7 @@ impl SubsonicSource {
         let source_id = observation.source_id;
         let walk = observation.is_walk();
         let mut listed = vec!["track", "album", "artist"];
+        let mut complete = true;
 
         use crate::SourceEntityKind::{Album, Artist, Track};
         // Artists come first so that the albums and tracks crediting them are resolved once.
@@ -270,7 +271,7 @@ impl SubsonicSource {
                     Ok(page) => page,
                     // Albums and tracks still list; their credits make the artists.
                     Err(error) if kind == Artist => {
-                        crate::source::optional_collection_error(error)?;
+                        complete = super::refresh::answered(error)?;
                         listed.pop();
                         break;
                     }
@@ -324,7 +325,7 @@ impl SubsonicSource {
                 .complete_source_observation(&listed, None, None)
                 .await?;
         }
-        Ok(listed.len() == 3)
+        Ok(complete)
     }
 
     async fn navidrome_page(&self, kind: &str, offset: usize) -> SourceResult<Vec<Value>> {

@@ -496,6 +496,14 @@ pub fn local_sources_page(shell: &Rc<Shell>, dialog: &adw::Dialog) -> adw::Prefe
                 .use_markup(false)
                 .build();
             row.add_prefix(&gtk::Image::from_icon_name("rufin-library-music-symbolic"));
+            if folder.unwatched {
+                let unwatched = gtk::Label::new(Some(&tr("Changes Found Hourly")));
+                unwatched.set_tooltip_text(Some(&tr(
+                    "The system's limit on watched folders is reached",
+                )));
+                unwatched.add_css_class("warning");
+                row.add_suffix(&unwatched);
+            }
             if folder.unavailable {
                 let unavailable = gtk::Label::new(Some(&tr("Unavailable")));
                 unavailable.add_css_class("warning");

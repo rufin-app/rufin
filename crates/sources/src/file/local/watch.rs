@@ -1,4 +1,4 @@
-use std::collections::HashSet;
+use std::collections::{BTreeSet, HashSet};
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -25,11 +25,41 @@ const FEED_RETRY_MAX: Duration = Duration::from_secs(60);
 pub struct LocalChangeFeed {
     roots: Vec<PathBuf>,
     links: Arc<super::Links>,
+    /// The folders the system's file watch limit keeps from being watched.
+    unwatched: tokio::sync::watch::Sender<BTreeSet<PathBuf>>,
 }
 
 impl LocalChangeFeed {
-    pub fn new(roots: Vec<PathBuf>, links: Arc<super::Links>) -> Self {
-        Self { roots, links }
+    pub fn new(
+        roots: Vec<PathBuf>,
+        links: Arc<super::Links>,
+        unwatched: tokio::sync::watch::Sender<BTreeSet<PathBuf>>,
+    ) -> Self {
+        Self {
+            roots,
+            links,
+            unwatched,
+        }
+    }
+
+    /// Notes whether the watch limit kept the folders a watch on `target` serves from being
+    /// watched: a folder, or the files the watch on their folder serves.
+    fn limited(&self, target: &std::path::Path, error: Option<&notify::Error>) {
+        let limited =
+            error.is_some_and(|error| matches!(error.kind, notify::ErrorKind::MaxFilesWatch));
+        let served = self.roots.iter().filter(|root| {
+            root.as_path() == target || root.parent() == Some(target) && root.is_file()
+        });
+        self.unwatched.send_if_modified(|unwatched| {
+            served.fold(false, |changed, root| {
+                changed
+                    | if limited {
+                        unwatched.insert(root.clone())
+                    } else {
+                        unwatched.remove(root)
+                    }
+            })
+        });
     }
 
     pub fn listen_forever(
@@ -131,11 +161,13 @@ impl LocalChangeFeed {
         for (root, mode) in watch_targets(&self.roots) {
             match watcher.watch(&root, mode) {
                 Ok(()) => {
+                    self.limited(&root, None);
                     let identity = watched_identity(&root);
                     watched.push((root, identity));
                 }
                 Err(error) => {
                     warn!(%error, root = %root.display(), "failed to watch Local music folder");
+                    self.limited(&root, Some(&error));
                     failed_roots.push((root, mode));
                 }
             }
@@ -225,11 +257,13 @@ impl LocalChangeFeed {
                     match watcher.watch(&root, mode) {
                         Ok(()) => {
                             recovered = true;
+                            self.limited(&root, None);
                             let identity = watched_identity(&root);
                             watched.push((root, identity));
                         }
                         Err(error) => {
                             warn!(%error, root = %root.display(), "failed to retry Local music folder");
+                            self.limited(&root, Some(&error));
                             still_failed.push((root, mode));
                         }
                     }

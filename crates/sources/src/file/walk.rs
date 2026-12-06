@@ -23,12 +23,13 @@ const IDENTITIES: usize = 65_536;
 /// network mount, a server without them or a lost event does not report.
 pub(crate) const RESCAN_INTERVAL: Duration = Duration::from_secs(60 * 60);
 
-/// When a file source's last whole walk started.
+/// When a file source last walked whole: Local marks a walk as it starts, a network source
+/// once it ends.
 #[derive(Default)]
 pub(crate) struct Walked(Mutex<Option<Instant>>);
 
 impl Walked {
-    pub(crate) fn start(&self) {
+    pub(crate) fn mark(&self) {
         *self.0.lock().unwrap_or_else(|error| error.into_inner()) = Some(Instant::now());
     }
 

@@ -91,6 +91,9 @@ pub struct LocalFolder {
     pub location: String,
     /// It could not be read when it was last looked at.
     pub unavailable: bool,
+    /// The system's file watch limit keeps it from being watched: its changes are found by
+    /// the hourly walk.
+    pub unwatched: bool,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq, serde::Serialize, serde::Deserialize)]

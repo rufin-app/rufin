@@ -180,14 +180,21 @@ impl Shared {
         &self,
         selected: Option<&SelectedLibrary>,
     ) -> ConfiguredSources {
-        let unreachable = self
+        let clients = self
             .clients
             .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let unreachable = clients
             .iter()
             .filter(|(_, cached)| cached.source.is_unreachable())
             .map(|(source_id, _)| source_id.clone())
             .collect();
+        let unwatched = clients
+            .values()
+            .filter_map(|cached| cached.source.unwatched_folders())
+            .flat_map(|folders| folders.borrow().clone())
+            .collect();
+        drop(clients);
         configured_sources(
             &self.settings.load(),
             selected,
@@ -204,6 +211,7 @@ impl Shared {
                 .local_folders
                 .lock()
                 .unwrap_or_else(|poisoned| poisoned.into_inner()),
+            &unwatched,
         )
     }
 
@@ -1421,8 +1429,25 @@ impl SourceOwner {
     }
 
     /// Lets a newly cached client choose between its server's local and public addresses, and
-    /// publishes the sources again each time its server becomes unreachable or answers again.
+    /// publishes the sources again each time its server becomes unreachable or answers again,
+    /// or the file watch limit keeps other Local folders from being watched.
     fn select_address(&self, source: &Arc<Source>) {
+        if let Some(mut unwatched) = source.unwatched_folders() {
+            let shared = Arc::downgrade(&self.shared);
+            self.shared.runtime.spawn(async move {
+                while unwatched.changed().await.is_ok() {
+                    let Some(shared) = shared.upgrade() else {
+                        return;
+                    };
+                    let folders = unwatched.borrow().len();
+                    info!(
+                        folders,
+                        "Local folders the file watch limit keeps unwatched"
+                    );
+                    shared.configured();
+                }
+            });
+        }
         let mut reachability = source.reachability();
         let shared = Arc::downgrade(&self.shared);
         // Ends with the client, which holds the other end.
@@ -3504,6 +3529,7 @@ fn configured_sources(
     unreachable: &HashSet<SourceId>,
     ratings_waiting: &HashMap<SourceId, u64>,
     folders: &HashMap<String, (String, bool)>,
+    unwatched: &HashSet<PathBuf>,
 ) -> ConfiguredSources {
     let sources = stored
         .sources
@@ -3519,8 +3545,8 @@ fn configured_sources(
         .configured
         .iter()
         .flat_map(|configured| local_roots(&configured.configuration).unwrap_or_default())
-        .map(|path| {
-            let path = path.to_string_lossy().into_owned();
+        .map(|root| {
+            let path = root.to_string_lossy().into_owned();
             let (location, unavailable) = folders
                 .get(&path)
                 .cloned()
@@ -3529,6 +3555,7 @@ fn configured_sources(
                 path,
                 location,
                 unavailable,
+                unwatched: unwatched.contains(&root),
             }
         })
         .collect::<Vec<_>>();

@@ -108,10 +108,15 @@ impl FileSource {
         progress: &(dyn Fn(crate::SourceProgress) + Send + Sync),
         cancelled: &(dyn Fn() -> bool + Send + Sync),
     ) -> SourceResult<()> {
-        if matches!(scope, walk::WalkScope::All { .. }) {
-            self.walked.start();
-        }
-        walk::walk(
+        // Nextcloud's recursive ETags carry only the changes it made itself: a walk an hour
+        // after the last whole one lists every directory, and counts once it ends.
+        let whole = match scope {
+            walk::WalkScope::All { resync, .. } => {
+                resync || self.walked.due() || !self.recursive_etags()
+            }
+            walk::WalkScope::Paths { .. } => false,
+        };
+        let walked = walk::walk(
             self,
             observation,
             &[self.location("")?],
@@ -120,7 +125,20 @@ impl FileSource {
             progress,
             cancelled,
         )
-        .await
+        .await;
+        if whole && !matches!(walked, Err(SourceError::Cancelled)) {
+            self.walked.mark();
+        }
+        walked
+    }
+
+    /// Whether the server is Nextcloud, whose directory ETags change with anything below them.
+    fn recursive_etags(&self) -> bool {
+        self.input.try_lock().is_ok_and(|input| {
+            input.as_ref().is_some_and(|input| {
+                matches!(input.input(), FileInput::WebDav(client) if client.recursive_etags())
+            })
+        })
     }
 
     pub(crate) async fn read_saved_file(
@@ -702,10 +720,7 @@ impl walk::FileSource for FileSource {
             && stored.revision.is_some()
             && stored.revision == listed.revision
             && stored.parse_version == listed.parse_version
-            && self.input.try_lock().is_ok_and(|input| {
-                input.as_ref().is_some_and(|input| {
-                    matches!(input.input(), FileInput::WebDav(client) if client.recursive_etags())
-                })
-            })
+            && !self.walked.due()
+            && self.recursive_etags()
     }
 }

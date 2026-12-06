@@ -1317,6 +1317,17 @@ impl Source {
         &self.source_id
     }
 
+    /// The Local folders whose changes the system's file watch limit keeps from being
+    /// watched. Wakes when they change.
+    pub fn unwatched_folders(
+        &self,
+    ) -> Option<tokio::sync::watch::Receiver<std::collections::BTreeSet<PathBuf>>> {
+        match &self.implementation {
+            Implementation::Local(local) => Some(local.unwatched()),
+            _ => None,
+        }
+    }
+
     /// The music folders on this device, which Rufin reads itself.
     pub fn is_local(&self) -> bool {
         matches!(self.implementation, Implementation::Local(_))
@@ -1335,14 +1346,13 @@ impl Source {
         }
     }
 
+    /// A file source is walked once it has gone an hour without a whole walk, whether or not
+    /// it reports changes: a server need not report every change.
     pub fn needs_periodic_refresh(&self) -> bool {
-        match &self.implementation {
-            Implementation::OpenSubsonic(_) => true,
-            Implementation::Files(files) => !files.has_notifications(),
-            // The check walks a file source once it has gone an hour without a whole walk.
-            Implementation::Local(_) => true,
-            _ => false,
-        }
+        matches!(
+            self.implementation,
+            Implementation::OpenSubsonic(_) | Implementation::Files(_) | Implementation::Local(_)
+        )
     }
 
     /// Lists what changed on the source, or all of it, into the Catalog. Returns whether the
@@ -1411,9 +1421,10 @@ impl Source {
                     (Implementation::OpenSubsonic(_), marker) => {
                         daily || marker.is_some() && !accepted
                     }
-                    (_, Some(_)) => !accepted,
-                    (Implementation::Files(files), None) => files.rescan_due(),
-                    (_, None) => false,
+                    (Implementation::Files(files), marker) => {
+                        files.rescan_due() || marker.is_some() && !accepted
+                    }
+                    (_, marker) => marker.is_some() && !accepted,
                 };
                 if !full {
                     if let Implementation::OpenSubsonic(source) = &self.implementation {

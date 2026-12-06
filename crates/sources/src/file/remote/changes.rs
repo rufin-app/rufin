@@ -106,17 +106,9 @@ impl FileSource {
                         }
                     })
                     .await;
+                // A server without notifications is walked by the hourly check alone.
                 match result {
-                    Ok(false) => {
-                        // Explicit protocol limitation: retain automatic checks on this server.
-                        loop {
-                            tokio::time::sleep(crate::file::walk::RESCAN_INTERVAL).await;
-                            if !changed(FileChange::FullRefresh) {
-                                return;
-                            }
-                        }
-                    }
-                    Ok(true) => return,
+                    Ok(_) => return,
                     Err(error) => tracing::warn!(%error, "SMB notification connection lost"),
                 }
             }

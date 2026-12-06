@@ -119,6 +119,7 @@ pub struct LocalSource {
     pub(crate) artwork: walk::ArtworkState,
     links: Arc<Links>,
     walked: walk::Walked,
+    unwatched: tokio::sync::watch::Sender<BTreeSet<PathBuf>>,
 }
 
 /// The links the walks follow, and the real place each leads to. One link leads to a place:
@@ -265,6 +266,7 @@ impl LocalSource {
             artwork: walk::ArtworkState::default(),
             links: Arc::default(),
             walked: walk::Walked::default(),
+            unwatched: Default::default(),
         })
     }
 
@@ -277,6 +279,7 @@ impl LocalSource {
             artwork: walk::ArtworkState::default(),
             links: Arc::default(),
             walked: walk::Walked::default(),
+            unwatched: Default::default(),
         })
     }
 
@@ -370,7 +373,7 @@ impl LocalSource {
         let (paths, renames) = match scope {
             WalkScope::Paths { paths, renames } => (Some(paths), renames),
             WalkScope::All { .. } => {
-                self.walked.start();
+                self.walked.mark();
                 (None, &[][..])
             }
         };
@@ -533,11 +536,25 @@ impl LocalSource {
         on_change: &mut dyn FnMut(crate::LocalLiveChange) -> bool,
         should_stop: &dyn Fn() -> bool,
     ) -> SourceResult<()> {
-        watch::LocalChangeFeed::new(self.roots.clone(), Arc::clone(&self.links)).listen_forever(
-            on_ready,
-            on_change,
-            should_stop,
+        let result = watch::LocalChangeFeed::new(
+            self.roots.clone(),
+            Arc::clone(&self.links),
+            self.unwatched.clone(),
         )
+        .listen_forever(on_ready, on_change, should_stop);
+        // A feed that ended watches nothing, for want of a watch limit or not.
+        self.unwatched.send_if_modified(|unwatched| {
+            let had = !unwatched.is_empty();
+            unwatched.clear();
+            had
+        });
+        result
+    }
+
+    /// The folders whose changes are found only by the hourly walk: the system's file watch
+    /// limit keeps them from being watched. Wakes its receivers when that changes.
+    pub fn unwatched(&self) -> tokio::sync::watch::Receiver<BTreeSet<PathBuf>> {
+        self.unwatched.subscribe()
     }
 }
 
