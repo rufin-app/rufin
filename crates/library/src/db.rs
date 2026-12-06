@@ -73,6 +73,8 @@ impl ReadCancellation {
 /// The SQLite file and its connections.
 struct Store {
     path: PathBuf,
+    /// The lock on the Store's `.lock` file while this Catalog has it open.
+    held: std::sync::Mutex<Option<std::fs::File>>,
     writer: Arc<Mutex<Option<SqliteConnection>>>,
     readers: SqlitePool,
     /// Playback's own reader, so a track change never waits behind general reads.
@@ -537,6 +539,7 @@ impl Catalog {
         released: &Path,
         catalog: &Path,
     ) -> LibraryResult<Self> {
+        let held = hold(path).await?;
         // A Store without a version is new, or holds an import that stopped and rolled back.
         let current = path.exists()
             && Self::version(path)
@@ -576,7 +579,7 @@ impl Catalog {
                 image::remove(path);
             }
             let resolve = imported || upgraded == Some(true);
-            LibraryResult::Ok((Self::open(path).await?, resolve))
+            LibraryResult::Ok((Self::open_held(path, held.try_clone()?).await?, resolve))
         }
         .await;
         let (opened, resolve) = match opened {
@@ -590,7 +593,7 @@ impl Catalog {
                     tracing::warn!(%error, "could not read the Store; keeping it aside");
                     move_store(path, Some(&path.with_extension("unreadable")))?;
                 }
-                (Self::open(path).await?, true)
+                (Self::open_held(path, held).await?, true)
             }
             opened => opened?,
         };
@@ -641,12 +644,23 @@ impl Catalog {
         if let Some(writer) = store.writer.lock().await.take() {
             writer.close().await?;
         }
+        drop(
+            store
+                .held
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .take(),
+        );
         Ok(())
     }
 
     pub async fn open(path: impl AsRef<Path>) -> LibraryResult<Self> {
         let path = path.as_ref();
-        let store = Store::open(path).await?;
+        Self::open_held(path, hold(path).await?).await
+    }
+
+    async fn open_held(path: &Path, held: std::fs::File) -> LibraryResult<Self> {
+        let store = Store::open(path, held).await?;
         let inner = Arc::new(CatalogInner {
             store,
             snapshot: RwLock::new(Snapshot::default()),
@@ -810,8 +824,32 @@ impl CatalogInner {
     }
 }
 
+/// Locks the Store's `.lock` file. A Catalog keeps the Store's rows in memory and takes its
+/// own writes for all of them, so a second Catalog of one Store, in another process or this
+/// one, would miss the other's rows. A process that just exited, as Android's restart after a
+/// storage change, may hold it a moment longer.
+async fn hold(path: &Path) -> LibraryResult<std::fs::File> {
+    let mut name = path.as_os_str().to_owned();
+    name.push(".lock");
+    let file = std::fs::OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(name)?;
+    for _ in 0..20 {
+        match file.try_lock() {
+            Ok(()) => return Ok(file),
+            Err(std::fs::TryLockError::WouldBlock) => {
+                tokio::time::sleep(Duration::from_millis(100)).await;
+            }
+            Err(std::fs::TryLockError::Error(error)) => return Err(error.into()),
+        }
+    }
+    Err(LibraryError::StoreInUse(path.to_owned()))
+}
+
 impl Store {
-    async fn open(path: &Path) -> LibraryResult<Self> {
+    async fn open(path: &Path, held: std::fs::File) -> LibraryResult<Self> {
         let mut writer = open_writer(path).await?;
         let initialized = async {
             schema::initialize_durable(&mut writer).await?;
@@ -830,6 +868,7 @@ impl Store {
         let playable_readers = open_readers(path, 0, 1, ROW_BUFFER).await?;
         Ok(Self {
             path: path.to_owned(),
+            held: std::sync::Mutex::new(Some(held)),
             writer: Arc::new(Mutex::new(Some(writer))),
             readers,
             playable_readers,

@@ -189,6 +189,8 @@ pub enum LibraryError {
     PlaylistSourceMismatch(SourceId),
     #[error("the fixed Library writer is unavailable")]
     WriterUnavailable,
+    #[error("another Rufin has the Library Store open: {}", .0.display())]
+    StoreInUse(std::path::PathBuf),
     #[error("the Library read was cancelled")]
     ReadCancelled,
 }

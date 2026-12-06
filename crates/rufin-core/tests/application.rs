@@ -94,7 +94,7 @@ fn application_starts_on_a_worker_and_reopens_saved_settings_without_a_ui() {
             });
             inputs.receivers.visualizer.close();
             drop(inputs.receivers);
-            inputs.products.playback.shutdown();
+            inputs.products.shutdown(false).unwrap();
         })
         .unwrap();
     }
