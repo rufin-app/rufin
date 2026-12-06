@@ -6043,11 +6043,12 @@ mod tests {
                     .and_then(|output| output.downcast::<gstreamer_app::AppSink>().ok())
                     .filter(|sink| recording.as_ref() != Some(sink))
                 {
-                    let rendered = Arc::clone(&rendered);
-                    sink.set_callbacks(
-                        gstreamer_app::AppSinkCallbacks::builder()
-                            .new_sample(move |sink| {
-                                let sample = sink.pull_sample().map_err(|_| gst::FlowError::Eos)?;
+                    // An appsink holds its EOS until every sample is taken, those queued
+                    // before the callback included.
+                    let count = {
+                        let rendered = Arc::clone(&rendered);
+                        move |sink: &gstreamer_app::AppSink| {
+                            while let Some(sample) = sink.try_pull_sample(gst::ClockTime::ZERO) {
                                 let raw = sample.caps().unwrap().structure(0).unwrap().name()
                                     == "audio/x-raw";
                                 if raw != bitstream {
@@ -6057,10 +6058,19 @@ mod tests {
                                         1
                                     };
                                 }
+                            }
+                        }
+                    };
+                    let callback = count.clone();
+                    sink.set_callbacks(
+                        gstreamer_app::AppSinkCallbacks::builder()
+                            .new_sample(move |sink| {
+                                callback(sink);
                                 Ok(gst::FlowSuccess::Ok)
                             })
                             .build(),
                     );
+                    count(&sink);
                     recording = Some(sink);
                 }
                 engine.poll_bus();

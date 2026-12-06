@@ -1400,27 +1400,36 @@ impl PlayerPipeline {
     /// uridecodebin3, which then keeps that end from the output.
     pub(super) fn drain(&self) -> Result<(), BackendFailure> {
         self.draining.store(true, Ordering::Release);
-        // The error left the pipeline reporting a failed state change.
-        self.apply_requested_state()?;
         let (pipeline, _) = self.native()?;
-        let id = self.session.load(Ordering::Acquire);
-        // The end can pass before the failure; decodebin3's output then shows it.
-        for output in uri_decoder(pipeline)?.src_pads() {
-            if output
-                .downcast_ref::<gst::GhostPad>()
-                .and_then(|output| output.target())
-                .is_some_and(|target| target.pad_flags().contains(gst::PadFlags::EOS))
-                && let Some(peer) = output.peer()
-            {
-                let session = Arc::clone(&self.session);
-                // The serialized event waits for the streaming thread, which a paused sink blocks.
-                pipeline.call_async(move |_| {
-                    if session.load(Ordering::Acquire) == id {
-                        peer.send_event(gst::event::Eos::new());
-                    }
-                });
+        let outputs = uri_decoder(pipeline)?.src_pads();
+        let session = Arc::clone(&self.session);
+        let id = session.load(Ordering::Acquire);
+        // The end can pass before the failure. decodebin3's output then shows it, once the
+        // probe that saw it is done: it holds that stream's lock, which waits for the
+        // streaming thread, and a paused output blocks that thread.
+        pipeline.call_async(move |_| {
+            for output in outputs {
+                let Some(target) = output
+                    .downcast_ref::<gst::GhostPad>()
+                    .and_then(|output| output.target())
+                else {
+                    continue;
+                };
+                let ended = target
+                    .downcast_ref::<gst::GhostPad>()
+                    .and_then(|target| target.internal())
+                    .is_some_and(|stream| {
+                        let _stream = stream.stream_lock();
+                        target.pad_flags().contains(gst::PadFlags::EOS)
+                    });
+                if ended
+                    && session.load(Ordering::Acquire) == id
+                    && let Some(peer) = output.peer()
+                {
+                    peer.send_event(gst::event::Eos::new());
+                }
             }
-        }
+        });
         Ok(())
     }
 
