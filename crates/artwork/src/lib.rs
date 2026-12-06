@@ -514,10 +514,11 @@ mod tests {
     fn identifying_a_binding_does_not_construct_its_source() {
         let directory = tempfile::tempdir().unwrap();
         let runtime = tokio::runtime::Runtime::new().unwrap();
+        let catalog = runtime.block_on(catalog(&directory));
         let artwork = Artwork::new(
             directory.path().join("covers"),
             runtime.handle().clone(),
-            runtime.block_on(catalog(&directory)),
+            Arc::clone(&catalog),
             |_| None,
         )
         .unwrap();
@@ -531,7 +532,7 @@ mod tests {
         let artwork = Artwork::new(
             directory.path().join("covers"),
             runtime.handle().clone(),
-            runtime.block_on(catalog(&directory)),
+            catalog,
             move |_| {
                 observed.fetch_add(1, Ordering::Relaxed);
                 None
