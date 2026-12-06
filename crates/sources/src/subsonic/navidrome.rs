@@ -1450,7 +1450,8 @@ mod tests {
             .acquire_navidrome_library(&mut observation, &|_| {}, &|| false)
             .await
             .unwrap();
-        assert!(!complete);
+        // The server answered: a refused artist page still completes the read.
+        assert!(complete);
         // The artist exists through the track's credit, unindexed until its page lists it.
         for (entity, raw, indexed) in [
             ("album", "album", true),

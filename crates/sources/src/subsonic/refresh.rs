@@ -1319,12 +1319,12 @@ mod tests {
                     .expect("usable track is published");
                 assert_eq!(track.metadata.title, title);
             }
-            assert_eq!(
+            // Refused music folders still complete the read.
+            assert!(
                 catalog
                     .accept_freshness("source", &marker, &cancellation)
                     .await
-                    .unwrap(),
-                folders_available
+                    .unwrap()
             );
             if folders_available {
                 let removed = library::source_entity_uri(
