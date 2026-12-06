@@ -2941,6 +2941,10 @@ msgstr ""
 msgid "Mix"
 msgstr ""
 
+#, rust-format
+msgid "Mixed from {from} to {to} channels"
+msgstr ""
+
 msgid "Mixes"
 msgstr ""
 
@@ -4168,6 +4172,10 @@ msgstr ""
 msgid "Require SMB encryption"
 msgstr ""
 
+#, rust-format
+msgid "Resampled from {from} to {to} kHz"
+msgstr ""
+
 msgid "Reset appearance"
 msgstr ""
 
@@ -4627,6 +4635,10 @@ msgid "Shared secret"
 msgstr ""
 
 msgid "Shares your queue"
+msgstr ""
+
+#, rust-format
+msgid "Shortened from {from} to {to} bits"
 msgstr ""
 
 msgid "Show Rufin in headline"

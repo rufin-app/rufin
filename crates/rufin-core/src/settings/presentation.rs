@@ -162,6 +162,31 @@ pub fn now_playing_labels(
     labels
 }
 
+/// How a held output changed a stream's samples, for its one warning.
+pub fn output_alterations_text(changes: &[playback::Alteration]) -> String {
+    changes
+        .iter()
+        .map(|change| match *change {
+            playback::Alteration::Resampled { from, to } => {
+                localization::tr("Resampled from {from} to {to} kHz")
+                    .replace("{from}", &(f64::from(from) / 1000.0).to_string())
+                    .replace("{to}", &(f64::from(to) / 1000.0).to_string())
+            }
+            playback::Alteration::Channels { from, to } => {
+                localization::tr("Mixed from {from} to {to} channels")
+                    .replace("{from}", &from.to_string())
+                    .replace("{to}", &to.to_string())
+            }
+            playback::Alteration::Truncated { from, to } => {
+                localization::tr("Shortened from {from} to {to} bits")
+                    .replace("{from}", &from.to_string())
+                    .replace("{to}", &to.to_string())
+            }
+        })
+        .collect::<Vec<_>>()
+        .join(" · ")
+}
+
 pub fn home_provider_title(section_id: &str, title: Option<&str>) -> String {
     title.map(str::to_owned).unwrap_or_else(|| {
         section_id

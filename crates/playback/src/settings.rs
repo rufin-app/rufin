@@ -223,6 +223,14 @@ impl PlaybackSettings {
             .is_some_and(|output| self.bit_perfect_outputs.contains(output))
     }
 
+    /// Holds `output` for Rufin alone, or gives it back to the system.
+    pub fn set_bit_perfect(&mut self, output: &str, enabled: bool) {
+        self.bit_perfect_outputs.retain(|held| held != output);
+        if enabled {
+            self.bit_perfect_outputs.push(output.to_owned());
+        }
+    }
+
     /// The rate playback runs at: a bit-perfect output takes every sample at its own rate.
     pub fn effective_playback_rate(&self) -> f64 {
         if self.bit_perfect() {

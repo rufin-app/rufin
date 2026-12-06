@@ -680,6 +680,13 @@ pub fn available_audio_outputs() -> Vec<AudioOutput> {
     outputs
         .into_iter()
         .map(|output| AudioOutput {
+            #[cfg(target_os = "linux")]
+            holdable: matches!(
+                super::linux::alsa::AlsaDevice::for_output(&output.device),
+                Some(Ok(_))
+            ),
+            #[cfg(not(target_os = "linux"))]
+            holdable: false,
             id: output.id,
             name: output.name,
         })

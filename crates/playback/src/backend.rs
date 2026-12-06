@@ -450,6 +450,8 @@ pub enum BackendEvent {
 pub struct AudioOutput {
     pub id: String,
     pub name: String,
+    /// Rufin can hold it for itself, for bit-perfect playback.
+    pub holdable: bool,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
