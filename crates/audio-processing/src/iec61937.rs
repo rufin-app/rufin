@@ -542,9 +542,14 @@ mod tests {
 
     /// Frames what `upstream`, ending in a parser, gives.
     fn frame(upstream: &str) -> Result<Run, String> {
+        frame_with(upstream, |_| {})
+    }
+
+    fn frame_with(upstream: &str, setup: impl FnOnce(&gst::Bin)) -> Result<Run, String> {
         let (pipeline, framer, run) = pipeline();
         // Only the parser's output is exposed; a demuxer links to the parser later.
         let source = gst::parse::bin_from_description(upstream, false).unwrap();
+        setup(&source);
         let output = source.find_unlinked_pad(gst::PadDirection::Src).unwrap();
         source
             .add_pad(&gst::GhostPad::with_target(&output).unwrap())
@@ -559,10 +564,14 @@ mod tests {
         let directory = tempfile::tempdir().unwrap();
         let path = directory.path().join("input");
         std::fs::write(&path, bytes).unwrap();
-        frame(&format!(
-            "filesrc location=\"{}\" ! {parser}",
-            path.display()
-        ))
+        // A property, not the description: its parser takes a Windows path's backslashes as
+        // escapes.
+        frame_with(&format!("filesrc name=input ! {parser}"), |source| {
+            source
+                .by_name("input")
+                .unwrap()
+                .set_property("location", path.to_str().unwrap());
+        })
     }
 
     fn encode(upstream: &str) -> Vec<u8> {
