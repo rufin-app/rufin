@@ -9,14 +9,19 @@ use gst::prelude::*;
 use gstreamer as gst;
 use gstreamer_audio as gst_audio;
 use playback::{BackendEvent, RunId};
-use std::sync::mpsc::{Receiver, SyncSender, TrySendError, sync_channel};
+use std::sync::mpsc::{Receiver, RecvTimeoutError, SyncSender, TrySendError, sync_channel};
 use std::sync::{Arc, Mutex};
 use std::thread;
+use std::time::{Duration, Instant};
 use tracing::{debug, warn};
 
 const VISUALIZER_CHANNEL_CAPACITY: usize = 2;
+/// How often the visualizer and the spectrum meter show new levels, whatever the length of
+/// the blocks they receive.
+const LEVELS_INTERVAL: Duration = Duration::from_millis(33);
 const VISUALIZER_COPY_FRAMES: usize = 32_768;
-const MEASUREMENT_COPY_FRAMES: usize = 4_096;
+// A whole output block (1/25 s) up to 384 kHz.
+const MEASUREMENT_COPY_FRAMES: usize = 16_384;
 #[derive(Clone)]
 pub(super) struct VisualizerTap {
     pub(super) ignore_volume: bool,
@@ -55,6 +60,7 @@ impl VisualizerTap {
                 run: tap.run,
                 samples,
                 sample_rate,
+                duration: playing_time(pad, buffer),
                 measurement: None,
             };
             match tap.sender.try_send(frame) {
@@ -78,7 +84,7 @@ impl VisualizerTap {
         let info = Mutex::new(info);
         pad.add_probe(
             gst::PadProbeType::EVENT_DOWNSTREAM | gst::PadProbeType::BUFFER,
-            move |_, probe| {
+            move |pad, probe| {
                 let mut info = lock_recover(&info);
                 if let Some(event) = probe.event()
                     && let gst::EventView::Caps(caps) = event.view()
@@ -136,6 +142,7 @@ impl VisualizerTap {
                     run: tap.run,
                     samples,
                     sample_rate: info.rate(),
+                    duration: playing_time(pad, buffer),
                     measurement: Some((
                         tap.output.clone().unwrap(),
                         info.channels() as usize,
@@ -153,13 +160,53 @@ impl VisualizerTap {
         )
     }
 }
+/// How long `buffer` plays: its length in running time, so at the playback rate.
+fn playing_time(pad: &gst::Pad, buffer: &gst::BufferRef) -> Duration {
+    (|| {
+        let segment = pad.sticky_event::<gst::event::Segment>(0)?;
+        let segment = segment.segment().downcast_ref::<gst::ClockTime>()?;
+        let start = buffer.pts()?;
+        let end = segment.to_running_time(start + buffer.duration()?)?;
+        Some(Duration::from_nanos(
+            end.checked_sub(segment.to_running_time(start)?)?.nseconds(),
+        ))
+    })()
+    .unwrap_or_default()
+}
 struct VisualizerFrame {
     slot: Slot,
     pipeline_id: PipelineId,
     run: RunId,
     samples: Vec<f32>,
     sample_rate: u32,
+    duration: Duration,
     measurement: Option<(String, usize, Arc<Mutex<Vec<Vec<f32>>>>)>,
+}
+/// The newest block a display received and what showing it needs. Between blocks, the
+/// display follows that block as it plays.
+struct Playing<T> {
+    shown: T,
+    arrived: Instant,
+    frames: usize,
+    duration: Duration,
+}
+impl<T> Playing<T> {
+    fn new(shown: T, frames: usize, duration: Duration) -> Self {
+        Self {
+            shown,
+            arrived: Instant::now(),
+            frames,
+            duration,
+        }
+    }
+    /// The block's frames still to play at `now`, or None once it has played.
+    fn ahead(&self, now: Instant) -> Option<usize> {
+        let left = self
+            .duration
+            .checked_sub(now.duration_since(self.arrived))
+            .filter(|left| !left.is_zero())?;
+        Some((self.frames as f64 * left.as_secs_f64() / self.duration.as_secs_f64()) as usize)
+    }
 }
 pub(super) struct VisualizerAnalyzer {
     sender: SyncSender<VisualizerFrame>,
@@ -199,99 +246,134 @@ fn run_visualizer_worker(
     events: Arc<Mutex<EventMailbox>>,
     shared: Arc<Mutex<SharedBackendState>>,
 ) {
+    let meter_is_live = |slot, pipeline_id, run, output: &str| {
+        let shared = lock_recover(&shared);
+        shared.pipeline_is_current(slot, pipeline_id)
+            && shared
+                .current
+                .as_ref()
+                .is_some_and(|current| current.run == run)
+            && shared
+                .processing
+                .as_ref()
+                .is_some_and(|p| p.spectrum && p.output == output)
+    };
     let mut fft = VisualizerFft::new();
     let mut current_stream = None;
+    let mut visualizer = None::<Playing<(Slot, PipelineId, RunId, u32)>>;
     let mut measured_stream = None;
     let mut channel_ffts = Vec::<VisualizerFft>::new();
-    let mut last_spectrum = std::time::Instant::now();
-    while let Ok(mut frame) = receiver.recv() {
-        if let Some((output, channels, pool)) = frame.measurement.take() {
-            let live = {
-                let shared = lock_recover(&shared);
-                shared.pipeline_is_current(frame.slot, frame.pipeline_id)
-                    && shared
-                        .current
-                        .as_ref()
-                        .is_some_and(|current| current.run == frame.run)
-                    && shared
-                        .processing
-                        .as_ref()
-                        .is_some_and(|p| p.spectrum && p.output == output)
-            };
-            if live {
-                let stream = (frame.pipeline_id, frame.run, frame.sample_rate, channels);
-                if measured_stream != Some(stream) {
-                    channel_ffts = (0..channels).map(|_| VisualizerFft::new()).collect();
-                    measured_stream = Some(stream);
+    let mut meter = None::<Playing<(Slot, PipelineId, RunId, String)>>;
+    let mut next = Instant::now();
+    loop {
+        let frame = if visualizer.is_none() && meter.is_none() {
+            match receiver.recv() {
+                Ok(frame) => Some(frame),
+                Err(_) => return,
+            }
+        } else {
+            match receiver.recv_timeout(next.saturating_duration_since(Instant::now())) {
+                Ok(frame) => Some(frame),
+                Err(RecvTimeoutError::Timeout) => None,
+                Err(RecvTimeoutError::Disconnected) => return,
+            }
+        };
+        if let Some(mut frame) = frame {
+            if let Some((output, channels, pool)) = frame.measurement.take() {
+                if meter_is_live(frame.slot, frame.pipeline_id, frame.run, &output) {
+                    let stream = (frame.pipeline_id, frame.run, frame.sample_rate, channels);
+                    if measured_stream != Some(stream) {
+                        channel_ffts = (0..channels).map(|_| VisualizerFft::new()).collect();
+                        measured_stream = Some(stream);
+                    }
+                    for (channel, fft) in channel_ffts.iter_mut().enumerate() {
+                        fft.push_channel_samples(&frame.samples, channels, channel);
+                    }
+                    meter = Some(Playing::new(
+                        (frame.slot, frame.pipeline_id, frame.run, output),
+                        frame.samples.len() / channels,
+                        frame.duration,
+                    ));
                 }
-                for (channel, fft) in channel_ffts.iter_mut().enumerate() {
-                    fft.push_channel_samples(&frame.samples, channels, channel);
+                let mut available = lock_recover(&pool);
+                if available.len() < 3 {
+                    available.push(frame.samples);
                 }
-                if last_spectrum.elapsed() >= std::time::Duration::from_millis(33) {
-                    let mut powers = Vec::<f64>::new();
-                    for fft in &mut channel_ffts {
-                        if let Some(channel) = fft.spectrum_power() {
-                            if powers.is_empty() {
-                                powers = channel;
-                            } else {
-                                for (sum, value) in powers.iter_mut().zip(channel) {
-                                    *sum += value;
-                                }
+            } else if visualizer_pipeline_is_live(&shared, frame.slot, frame.pipeline_id, frame.run)
+            {
+                let stream = (frame.pipeline_id, frame.run, frame.sample_rate);
+                if current_stream != Some(stream) {
+                    debug!(
+                        run = frame.run.get(),
+                        sample_rate = frame.sample_rate,
+                        block_frames = frame.samples.len(),
+                        "visualizer audio stream started"
+                    );
+                    fft.clear();
+                    current_stream = Some(stream);
+                }
+                fft.set_size(lock_recover(&shared).settings.visualizer_fft_size as usize);
+                fft.push_samples(&frame.samples);
+                visualizer = Some(Playing::new(
+                    (frame.slot, frame.pipeline_id, frame.run, frame.sample_rate),
+                    frame.samples.len(),
+                    frame.duration,
+                ));
+            }
+        }
+        let now = Instant::now();
+        if now < next {
+            continue;
+        }
+        next = now + LEVELS_INTERVAL;
+        if let Some(playing) = &visualizer {
+            let ahead = playing.ahead(now);
+            let (slot, pipeline_id, run, sample_rate) = playing.shown;
+            if visualizer_pipeline_is_live(&shared, slot, pipeline_id, run)
+                && let Some(levels) = fft.levels(sample_rate, ahead.unwrap_or(0))
+            {
+                push_event(&events, BackendEvent::Visualizer { run, levels });
+            }
+            if ahead.is_none() {
+                visualizer = None;
+            }
+        }
+        if let Some(playing) = &meter {
+            let ahead = playing.ahead(now);
+            let (slot, pipeline_id, run, output) = &playing.shown;
+            if meter_is_live(*slot, *pipeline_id, *run, output) {
+                let mut powers = Vec::<f64>::new();
+                for fft in &mut channel_ffts {
+                    if let Some(channel) = fft.spectrum_power(ahead.unwrap_or(0)) {
+                        if powers.is_empty() {
+                            powers = channel;
+                        } else {
+                            for (sum, value) in powers.iter_mut().zip(channel) {
+                                *sum += value;
                             }
                         }
                     }
-                    if !powers.is_empty() {
-                        let spectrum_db = powers
-                            .into_iter()
-                            .map(|p| (10.0 * (p / channels as f64).max(1e-16).log10()).max(-160.0))
-                            .collect();
-                        push_event(
-                            &events,
-                            BackendEvent::ProcessingMeter {
-                                output,
-                                peak_db: Vec::new(),
-                                spectrum_db,
-                            },
-                        );
-                        last_spectrum = std::time::Instant::now();
-                    }
+                }
+                if !powers.is_empty() {
+                    let channels = channel_ffts.len() as f64;
+                    let spectrum_db = powers
+                        .into_iter()
+                        .map(|p| (10.0 * (p / channels).max(1e-16).log10()).max(-160.0))
+                        .collect();
+                    push_event(
+                        &events,
+                        BackendEvent::ProcessingMeter {
+                            output: output.clone(),
+                            peak_db: Vec::new(),
+                            spectrum_db,
+                        },
+                    );
                 }
             }
-            let mut available = lock_recover(&pool);
-            if available.len() < 3 {
-                available.push(frame.samples);
+            if ahead.is_none() {
+                meter = None;
             }
-            continue;
         }
-        if !visualizer_pipeline_is_live(&shared, frame.slot, frame.pipeline_id, frame.run) {
-            continue;
-        }
-        let stream = (frame.pipeline_id, frame.run, frame.sample_rate);
-        if current_stream != Some(stream) {
-            debug!(
-                run = frame.run.get(),
-                sample_rate = frame.sample_rate,
-                block_frames = frame.samples.len(),
-                "visualizer audio stream started"
-            );
-            fft.clear();
-            current_stream = Some(stream);
-        }
-        fft.set_size(lock_recover(&shared).settings.visualizer_fft_size as usize);
-        fft.push_samples(&frame.samples);
-        let Some(levels) = fft.maybe_levels(frame.sample_rate) else {
-            continue;
-        };
-        if !visualizer_pipeline_is_live(&shared, frame.slot, frame.pipeline_id, frame.run) {
-            continue;
-        }
-        push_event(
-            &events,
-            BackendEvent::Visualizer {
-                run: frame.run,
-                levels,
-            },
-        );
     }
 }
 pub(super) fn visualizer_pipeline_is_live(

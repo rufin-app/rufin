@@ -87,10 +87,16 @@ impl AudioGraph {
         let bin = gst::Bin::new();
         let convert_in = make_element("audioconvert", "rufin-audio-convert-in")?;
         let convert_out = make_element("audioconvert", "rufin-audio-convert-out")?;
+        let resample = make_element("audioresample", "rufin-audio-resample")?;
+        // Only runs when the output refuses the stream's rate; then at its best filter.
+        resample.set_property("quality", 10_i32);
         let split = make_element("audiobuffersplit", "rufin-audio-buffer-split")?;
         // Decoder packets can span half a second. Keep output and analysis paced in
-        // short blocks, including for WavPack, without changing the audio samples.
-        split.set_property("output-buffer-duration", gst::Fraction::new(1, 60));
+        // short blocks, including for WavPack, without changing the audio samples. The
+        // blocks follow the resampler and last a whole number of nanoseconds at every common
+        // rate: until GStreamer 1.30, an output drops the first sample of a first block
+        // that doesn't (gstaudiobasesink.c, "Clipped start").
+        split.set_property("output-buffer-duration", gst::Fraction::new(1, 25));
         let new_segment = AtomicBool::new(false);
         split
             .static_pad("sink")
@@ -119,9 +125,6 @@ impl AudioGraph {
                     gst::PadProbeReturn::Ok
                 },
             );
-        let resample = make_element("audioresample", "rufin-audio-resample")?;
-        // Only runs when the output refuses the stream's rate; then at its best filter.
-        resample.set_property("quality", 10_i32);
         let output = make_audio_output(settings.audio_output.as_deref(), output_name)?;
         #[cfg(test)]
         configure_test_output(&output);
@@ -131,32 +134,30 @@ impl AudioGraph {
         let tempo_bin = make_element("insertbin", "rufin-tempo-bin")?;
         let sink = gst::Bin::new();
         sink.add_many([
+            &resample,
+            &split,
             processing.element(),
             gain.upcast_ref::<gst::Element>(),
             transition.upcast_ref::<gst::Element>(),
             &tempo_bin,
-            &resample,
             &convert_out,
             &output,
         ])
         .map_err(|error| error.to_string())?;
         gst::Element::link_many([
+            &resample,
+            &split,
             processing.element(),
             gain.upcast_ref::<gst::Element>(),
             transition.upcast_ref::<gst::Element>(),
             &tempo_bin,
-            &resample,
             &convert_out,
             &output,
         ])
         .map_err(|error| error.to_string())?;
-        let sink_pad = gst::GhostPad::with_target(
-            &processing
-                .element()
-                .static_pad("sink")
-                .expect("effects input"),
-        )
-        .map_err(|error| error.to_string())?;
+        let sink_pad =
+            gst::GhostPad::with_target(&resample.static_pad("sink").expect("resampler input"))
+                .map_err(|error| error.to_string())?;
         sink_pad
             .set_active(true)
             .map_err(|error| error.to_string())?;
@@ -222,7 +223,7 @@ impl AudioGraph {
                 )
                 .build(),
         );
-        let elements = vec![convert_in.clone(), floating, split, effect_bins[0].clone()];
+        let elements = vec![convert_in.clone(), floating, effect_bins[0].clone()];
         let state = Arc::new(Mutex::new(AudioGraphState {
             settings: settings.clone(),
             effects,
@@ -824,10 +825,6 @@ impl OutputSource {
 #[derive(Default)]
 struct Outputs {
     source: Option<OutputSource>,
-    /// The outputs the engine last saw.
-    seen: HashSet<String>,
-    /// The default device the engine last reported, once it has.
-    default: Option<Option<String>>,
 }
 
 impl Outputs {
@@ -850,10 +847,12 @@ impl Outputs {
 }
 
 static OUTPUTS: LazyLock<Mutex<Outputs>> = LazyLock::new(Mutex::default);
-static OUTPUTS_CHANGED: Mutex<Option<Box<dyn Fn() + Send>>> = Mutex::new(None);
+/// Each live engine's call, by its watch. Kept apart from `OUTPUTS`: a source calls them
+/// while it starts, which happens with `OUTPUTS` locked.
+static OUTPUT_WATCHERS: Mutex<Vec<(u64, Box<dyn Fn() + Send>)>> = Mutex::new(Vec::new());
 
 fn outputs_changed() {
-    if let Some(changed) = super::lock_recover(&OUTPUTS_CHANGED).as_ref() {
+    for (_, changed) in super::lock_recover(&OUTPUT_WATCHERS).iter() {
         changed();
     }
 }
@@ -870,16 +869,72 @@ fn output_message(_: &gst::Bus, message: &gst::Message) -> gst::BusSyncReply {
     gst::BusSyncReply::Drop
 }
 
-/// Calls `changed` whenever the outputs of this device may have changed.
-pub(super) fn watch_audio_outputs(changed: impl Fn() + Send + 'static) {
-    *super::lock_recover(&OUTPUTS_CHANGED) = Some(Box::new(changed));
-    let mut outputs = super::lock_recover(&OUTPUTS);
-    outputs.seen = outputs.list().into_iter().map(|output| output.id).collect();
-    drop(outputs);
-    #[cfg(target_os = "macos")]
-    watch_default_output();
-    // The first check reports the default device.
-    outputs_changed();
+/// One engine's watch on the outputs of this device, and what it last saw of them. Dropping
+/// it ends the watch.
+pub(super) struct OutputWatch {
+    id: u64,
+    /// The outputs the engine last saw.
+    seen: HashSet<String>,
+    /// The default device the engine last reported, once it has.
+    default: Option<Option<String>>,
+}
+
+impl OutputWatch {
+    /// Calls `changed` whenever the outputs of this device may have changed.
+    pub(super) fn start(changed: impl Fn() + Send + 'static) -> Self {
+        static NEXT_ID: AtomicU64 = AtomicU64::new(0);
+        let id = NEXT_ID.fetch_add(1, Ordering::Relaxed);
+        super::lock_recover(&OUTPUT_WATCHERS).push((id, Box::new(changed)));
+        let seen = super::lock_recover(&OUTPUTS)
+            .list()
+            .into_iter()
+            .map(|output| output.id)
+            .collect();
+        #[cfg(target_os = "macos")]
+        watch_default_output();
+        // The first check reports the default device.
+        outputs_changed();
+        Self {
+            id,
+            seen,
+            default: None,
+        }
+    }
+
+    /// What happened to the `selected` output since the engine last asked.
+    pub(super) fn change(&mut self, selected: Option<&str>) -> OutputChange {
+        let listed = super::lock_recover(&OUTPUTS).listed();
+        let default = listed
+            .iter()
+            .find(|output| output.default)
+            .map(|output| output.id.clone());
+        let now = listed
+            .into_iter()
+            .map(|output| output.id)
+            .collect::<HashSet<_>>();
+        let device = selected.filter(|selected| audio_output_device_selector(selected).is_some());
+        let change = OutputChange {
+            lost: device.is_some_and(|device| !now.contains(device)),
+            returned: match device {
+                Some(device) => now.contains(device) && !self.seen.contains(device),
+                None => now.difference(&self.seen).next().is_some(),
+            },
+            default: (self.default.as_ref() != Some(&default)).then(|| default.clone()),
+            reopen: DEFAULT_OUTPUT_STAYS
+                && selected.is_none()
+                && default.is_some()
+                && self.default.as_ref().is_some_and(|last| *last != default),
+        };
+        self.default = Some(default);
+        self.seen = now;
+        change
+    }
+}
+
+impl Drop for OutputWatch {
+    fn drop(&mut self) {
+        super::lock_recover(&OUTPUT_WATCHERS).retain(|(id, _)| *id != self.id);
+    }
 }
 
 /// osxaudio's device provider hears of devices that come and go, not of a new default.
@@ -941,39 +996,6 @@ pub(super) struct OutputChange {
     pub reopen: bool,
 }
 
-/// What happened to the `selected` output since the engine last asked.
-pub(super) fn audio_output_change(selected: Option<&str>) -> OutputChange {
-    let mut outputs = super::lock_recover(&OUTPUTS);
-    let listed = outputs.listed();
-    let default = listed
-        .iter()
-        .find(|output| output.default)
-        .map(|output| output.id.clone());
-    let now = listed
-        .into_iter()
-        .map(|output| output.id)
-        .collect::<HashSet<_>>();
-    let device = selected.filter(|selected| audio_output_device_selector(selected).is_some());
-    let change = OutputChange {
-        lost: device.is_some_and(|device| !now.contains(device)),
-        returned: match device {
-            Some(device) => now.contains(device) && !outputs.seen.contains(device),
-            None => now.difference(&outputs.seen).next().is_some(),
-        },
-        default: (outputs.default.as_ref() != Some(&default)).then(|| default.clone()),
-        reopen: DEFAULT_OUTPUT_STAYS
-            && selected.is_none()
-            && default.is_some()
-            && outputs
-                .default
-                .as_ref()
-                .is_some_and(|last| *last != default),
-    };
-    outputs.default = Some(default);
-    outputs.seen = now;
-    change
-}
-
 fn available_audio_output_devices() -> Vec<AudioOutputDevice> {
     let outputs = super::lock_recover(&OUTPUTS).list();
     outputs_changed();
@@ -983,6 +1005,17 @@ fn available_audio_output_devices() -> Vec<AudioOutputDevice> {
 fn collect_audio_output_devices(
     devices: impl IntoIterator<Item = gst::Device>,
 ) -> Vec<AudioOutputDevice> {
+    // wasapi2 lists a device of its own that follows the system default, as System default
+    // does, and names the device it plays to.
+    let (followers, devices): (Vec<_>, Vec<_>) = devices.into_iter().partition(|device| {
+        device
+            .properties()
+            .is_some_and(|p| p.get::<bool>("device.default").unwrap_or(false))
+    });
+    let followed = followers
+        .iter()
+        .filter_map(|device| device.properties()?.get::<String>("device.actual-id").ok())
+        .collect::<HashSet<_>>();
     let mut seen = HashSet::new();
     let mut outputs = devices
         .into_iter()
@@ -995,9 +1028,11 @@ fn collect_audio_output_devices(
             Some(AudioOutputDevice {
                 id,
                 name: device.display_name().to_string(),
-                default: device
-                    .properties()
-                    .is_some_and(|p| p.get::<bool>("is-default").unwrap_or(false)),
+                // PulseAudio, PipeWire and CoreAudio mark the default device itself.
+                default: followed.contains(&selector)
+                    || device
+                        .properties()
+                        .is_some_and(|p| p.get::<bool>("is-default").unwrap_or(false)),
                 device,
             })
         })
@@ -1261,23 +1296,28 @@ mod tests {
         source.push_buffer(buffer).unwrap();
         source.end_of_stream().unwrap();
         let mut actual = Vec::new();
-        let mut end = gst::ClockTime::ZERO;
-        let mut blocks = 0;
+        let mut durations = Vec::new();
         while let Some(sample) = sink.try_pull_sample(gst::ClockTime::from_seconds(5)) {
             let buffer = sample.buffer().unwrap();
-            assert_eq!(buffer.pts(), Some(end));
-            let duration = buffer.duration().unwrap();
-            assert!(duration <= gst::ClockTime::from_mseconds(17));
-            end += duration;
+            assert_eq!(buffer.pts(), Some(durations.iter().copied().sum()));
+            durations.push(buffer.duration().unwrap());
             actual.extend_from_slice(buffer.map_readable().unwrap().as_slice());
-            blocks += 1;
         }
         let eos = sink.is_eos();
         pipeline.set_state(gst::State::Null).unwrap();
         assert!(eos);
-        assert_eq!(blocks, 31);
+        // Whole nanoseconds, so an output keeps the first sample of the first block.
+        assert_eq!(durations.len(), 13);
+        assert!(
+            durations[..12]
+                .iter()
+                .all(|d| *d == gst::ClockTime::from_mseconds(40))
+        );
         assert_eq!(actual, expected);
-        assert_eq!(end, gst::ClockTime::from_useconds(502_125));
+        assert_eq!(
+            durations.iter().copied().sum::<gst::ClockTime>(),
+            gst::ClockTime::from_useconds(502_125)
+        );
     }
 
     #[test]

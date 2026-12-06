@@ -473,7 +473,7 @@ impl TranscodedAudioReader {
             for (position_millis, samples, rate) in visualizer.samples.try_iter() {
                 visualizer.fft.push_samples(&samples);
                 if position_millis >= visualizer.next_millis
-                    && let Some(levels) = visualizer.fft.levels(rate)
+                    && let Some(levels) = visualizer.fft.levels(rate, 0)
                 {
                     frames.push(VisualizerFrame {
                         position_millis,

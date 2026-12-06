@@ -6,20 +6,17 @@ use gstreamer_audio as gst_audio;
 use rustfft::{Fft, FftPlanner, num_complex::Complex};
 use std::collections::VecDeque;
 use std::sync::Arc;
-use std::time::{Duration, Instant};
 
 const VISUALIZER_FFT_SIZE: usize = 2_048;
 pub const VISUALIZER_BAND_COUNT: usize = 256;
 const VISUALIZER_MIN_FREQUENCY_HZ: f64 = 20.0;
 const VISUALIZER_MAX_FREQUENCY_HZ: f64 = 20_000.0;
-const VISUALIZER_MIN_EMIT_INTERVAL: Duration = Duration::from_millis(33);
 
 pub struct VisualizerFft {
     samples: VecDeque<f32>,
     input: Vec<Complex<f32>>,
     window: Vec<f32>,
     fft: Arc<dyn Fft<f32>>,
-    last_emit: Option<Instant>,
     band_sample_rate: u32,
     band_ranges: Vec<(usize, usize)>,
 }
@@ -42,7 +39,6 @@ impl VisualizerFft {
             input: vec![Complex::new(0.0, 0.0); size],
             window,
             fft,
-            last_emit: None,
             band_sample_rate: 0,
             band_ranges: Vec::new(),
         }
@@ -56,34 +52,30 @@ impl VisualizerFft {
 
     pub fn clear(&mut self) {
         self.samples.clear();
-        self.last_emit = None;
     }
 
+    /// Adds a block, keeping it whole behind one window: analysis can follow the block as
+    /// it plays.
     pub fn push_samples(&mut self, samples: &[f32]) {
-        let start = samples.len().saturating_sub(self.input.len());
-        for sample in &samples[start..] {
-            if self.samples.len() == self.input.len() {
-                self.samples.pop_front();
-            }
-            self.samples.push_back(*sample);
-        }
+        self.samples.extend(samples);
+        self.keep(samples.len());
     }
 
     pub fn push_channel_samples(&mut self, samples: &[f32], channels: usize, channel: usize) {
-        for frame in samples.chunks_exact(channels) {
-            if self.samples.len() == self.input.len() {
-                self.samples.pop_front();
-            }
-            self.samples.push_back(frame[channel]);
-        }
+        self.samples
+            .extend(samples.chunks_exact(channels).map(|frame| frame[channel]));
+        self.keep(samples.len() / channels);
     }
 
-    /// One-sided power at each FFT frequency, normalized by the window's coherent gain.
-    pub fn spectrum_power(&mut self) -> Option<Vec<f64>> {
-        if self.samples.len() < self.input.len() {
-            return None;
-        }
-        self.transform();
+    fn keep(&mut self, block: usize) {
+        let excess = self.samples.len().saturating_sub(self.input.len() + block);
+        self.samples.drain(..excess);
+    }
+
+    /// One-sided power at each FFT frequency, normalized by the window's coherent gain, in
+    /// the window that ends `ahead` samples before the newest.
+    pub fn spectrum_power(&mut self, ahead: usize) -> Option<Vec<f64>> {
+        self.transform(ahead)?;
         let coherent_gain = self.window.iter().map(|v| f64::from(*v)).sum::<f64>();
         Some(
             self.input[..=self.input.len() / 2]
@@ -101,39 +93,29 @@ impl VisualizerFft {
         )
     }
 
-    fn transform(&mut self) {
+    fn transform(&mut self, ahead: usize) -> Option<()> {
+        let size = self.input.len();
+        let end = self
+            .samples
+            .len()
+            .checked_sub(ahead)
+            .filter(|end| *end >= size)?;
         for ((slot, sample), window) in self
             .input
             .iter_mut()
-            .zip(self.samples.iter().copied())
+            .zip(self.samples.range(end - size..end).copied())
             .zip(self.window.iter().copied())
         {
             *slot = Complex::new(sample * window, 0.0);
         }
         self.fft.process(&mut self.input);
+        Some(())
     }
 
-    pub fn maybe_levels(&mut self, sample_rate: u32) -> Option<Vec<f64>> {
-        if self.samples.len() < self.input.len() {
-            return None;
-        }
-        let now = Instant::now();
-        if self
-            .last_emit
-            .is_some_and(|last| now.duration_since(last) < VISUALIZER_MIN_EMIT_INTERVAL)
-        {
-            return None;
-        }
-        self.last_emit = Some(now);
-        self.levels(sample_rate)
-    }
-
-    /// Linear amplitudes in canonical ERB bands; bands above Nyquist remain silent.
-    pub fn levels(&mut self, sample_rate: u32) -> Option<Vec<f64>> {
-        if self.samples.len() < self.input.len() {
-            return None;
-        }
-        self.transform();
+    /// Linear amplitudes in canonical ERB bands, in the window that ends `ahead` samples
+    /// before the newest; bands above Nyquist remain silent.
+    pub fn levels(&mut self, sample_rate: u32, ahead: usize) -> Option<Vec<f64>> {
+        self.transform(ahead)?;
         if self.band_sample_rate != sample_rate || self.band_ranges.is_empty() {
             self.band_ranges = visualizer_band_ranges(sample_rate, self.input.len());
             self.band_sample_rate = sample_rate;
@@ -286,7 +268,7 @@ mod visualizer_tests {
             let mut fft = VisualizerFft::new();
             fft.set_size(size);
             fft.push_samples(&vec![0.0; size]);
-            let silence = fft.levels(48_000).expect("full FFT window");
+            let silence = fft.levels(48_000, 0).expect("full FFT window");
             assert_eq!(silence, vec![0.0; VISUALIZER_BAND_COUNT]);
 
             fft.clear();
@@ -299,9 +281,9 @@ mod visualizer_tests {
                 })
                 .collect::<Vec<_>>();
             fft.push_samples(&samples);
-            let power = fft.spectrum_power().expect("full FFT window");
+            let power = fft.spectrum_power(0).expect("full FFT window");
             assert!((power[bin].sqrt() - 0.8).abs() < 1e-4);
-            let levels = fft.levels(48_000).expect("full FFT window");
+            let levels = fft.levels(48_000, 0).expect("full FFT window");
             let peak = levels.iter().copied().fold(0.0_f64, f64::max);
             assert!((0.48..=0.801).contains(&peak), "{size}: {peak}");
             assert!(levels.iter().all(|level| (0.0..=1.0).contains(level)));
@@ -320,7 +302,7 @@ mod visualizer_tests {
                 })
                 .collect::<Vec<_>>();
             fft.push_samples(&samples);
-            fft.levels(sample_rate).expect("full FFT window")
+            fft.levels(sample_rate, 0).expect("full FFT window")
         };
         let peak_band = |levels: &[f64]| {
             levels
@@ -375,7 +357,7 @@ mod visualizer_tests {
             })
             .collect::<Vec<_>>();
         fft.push_samples(&samples);
-        let levels = fft.levels(48_000).expect("full FFT window");
+        let levels = fft.levels(48_000, 0).expect("full FFT window");
         let peak = levels.iter().copied().fold(0.0_f64, f64::max);
 
         assert!(peak > 0.01 && peak <= 0.0201);
@@ -386,7 +368,7 @@ mod visualizer_tests {
                 .map(|sample| sample * 10.0)
                 .collect::<Vec<_>>(),
         );
-        let loud = fft.levels(48_000).expect("full FFT window");
+        let loud = fft.levels(48_000, 0).expect("full FFT window");
         for (quiet, loud) in levels.iter().zip(loud) {
             assert!((loud - quiet * 10.0).abs() < 1e-6);
         }

@@ -245,6 +245,8 @@ impl PlaybackSettings {
                         | "osxaudiosink"
                         | "wasapisink"
                         | "directsoundsink"
+                        // wasapi2's device that follows the Windows default.
+                        | "gst-device:{E6327CAD-DCEC-4949-AE8A-991E976A79D2}"
                 )
         }) {
             self.audio_output = None;
@@ -394,6 +396,7 @@ mod tests {
             "osxaudiosink",
             "wasapisink",
             "directsoundsink",
+            "gst-device:{E6327CAD-DCEC-4949-AE8A-991E976A79D2}",
         ] {
             let mut settings = PlaybackSettings {
                 audio_output: Some(output.to_string()),

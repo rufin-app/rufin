@@ -1,6 +1,5 @@
 use super::audio::{
-    audio_output_change, audio_output_is_available, passthrough_allowed,
-    selected_output_unavailable, watch_audio_outputs,
+    OutputWatch, audio_output_is_available, passthrough_allowed, selected_output_unavailable,
 };
 use super::pipeline::{AboutToFinishAction, Picture, PlayerPipeline, SourceClock};
 #[cfg(test)]
@@ -462,6 +461,8 @@ pub(super) struct GstEngine {
     shown_picture: Option<(RunId, PictureSize)>,
     /// The tracks last reported and the run they were reported for.
     shown_tracks: Option<(RunId, MediaTracks)>,
+    /// Set by the worker; tests run without one.
+    outputs: Option<OutputWatch>,
 }
 impl GstEngine {
     fn new(events: Arc<Mutex<EventMailbox>>, picture: Option<Arc<dyn PictureHost>>) -> Self {
@@ -508,6 +509,7 @@ impl GstEngine {
             picture,
             shown_picture: None,
             shown_tracks: None,
+            outputs: None,
         }
     }
 
@@ -1794,7 +1796,13 @@ impl GstEngine {
     /// What plays on a device that left stops where it is, to play on when the device is back.
     fn outputs_changed(&mut self) {
         let settings = self.settings();
-        let change = audio_output_change(settings.audio_output.as_deref());
+        let Some(change) = self
+            .outputs
+            .as_mut()
+            .map(|outputs| outputs.change(settings.audio_output.as_deref()))
+        else {
+            return;
+        };
         if change.returned {
             push_event(&self.events, BackendEvent::OutputReturned);
         }
@@ -2223,7 +2231,7 @@ impl GstEngine {
         else {
             return false;
         };
-        {
+        let first = {
             let shared = lock_recover(&self.shared);
             // A pending item alone cannot identify the failing stream, including repeat.
             if shared
@@ -2234,36 +2242,57 @@ impl GstEngine {
                 return false;
             }
             // The failed item can report again while its drain is under way.
-            if self.pipeline_for_slot(slot).draining() {
-                return true;
+            !self.pipeline_for_slot(slot).draining() && {
+                let gapless = lock_recover(self.pipeline_for_slot(slot).gapless().unwrap());
+                if gapless
+                    .pending
+                    .as_ref()
+                    .is_none_or(|item| item.stream.uri() != uri)
+                {
+                    return false;
+                }
+                true
             }
-            let gapless = lock_recover(self.pipeline_for_slot(slot).gapless().unwrap());
-            if gapless
-                .pending
-                .as_ref()
-                .is_none_or(|item| item.stream.uri() != uri)
-            {
-                return false;
-            }
-        }
-        let Some((current, pending)) = self.cancel_gapless_pending() else {
-            return false;
         };
-        warn!(
-            next_run = %pending.run,
-            error = %error,
-            "gapless next stream failed before commit; finishing the current stream"
-        );
-        push_event(
-            &self.events,
-            BackendEvent::NextPreparationFailed {
-                current_run: current.run,
-                next_run: pending.run,
-                error: error.clone(),
-            },
-        );
-        // The current run ends through the drained EOS, so core skips the failed item.
-        self.pipeline_for_slot(slot).drain();
+        if first {
+            let Some((current, pending)) = self.cancel_gapless_pending() else {
+                return false;
+            };
+            let mut shared = lock_recover(&self.shared);
+            if shared.next.as_ref() == Some(&pending) {
+                shared.next = None;
+            }
+            drop(shared);
+            warn!(
+                next_run = %pending.run,
+                error = %error,
+                "gapless next stream failed before commit; finishing the current stream"
+            );
+            push_event(
+                &self.events,
+                BackendEvent::NextPreparationFailed {
+                    current_run: current.run,
+                    next_run: pending.run,
+                    error: error.clone(),
+                },
+            );
+        }
+        let result = if self.pipeline_for_slot(slot).state_change_failed() {
+            // This report failed the state change under way, which then never completes: the
+            // session continues from its position in a new one.
+            self.reopen_output()
+        } else if first {
+            // The current run ends with its own end, so core skips the failed item.
+            self.pipeline_for_slot(slot).drain().map(|()| None)
+        } else {
+            // Another report changes nothing while the drain is under way.
+            Ok(None)
+        };
+        match result {
+            Ok(Some(ended_run)) => self.emit_ended_once(ended_run),
+            Ok(None) => {}
+            Err(error) => self.fail_playback(self.run_for_slot(slot), error),
+        }
         true
     }
 
@@ -3520,9 +3549,9 @@ fn run_gstreamer_thread(
         "GStreamer playback backend is ready"
     );
     let outputs_changed = engine.input_sender.clone();
-    watch_audio_outputs(move || {
+    engine.outputs = Some(OutputWatch::start(move || {
         let _ = outputs_changed.send(WorkerInput::OutputsChanged);
-    });
+    }));
 
     loop {
         let first = match engine.next_deadline() {
@@ -5475,11 +5504,37 @@ mod tests {
         ensure_gstreamer_initialized().expect("initialize GStreamer");
         let current_uri = "https://music.example/current.flac";
         let next_uri = "https://music.example/next.flac";
-        for (failed_uri, pending_uri, next_failed) in [
-            (Some(next_uri), next_uri, true),
-            (Some(current_uri), next_uri, false),
-            (Some(current_uri), current_uri, false),
-            (None, next_uri, false),
+        // An appsrc that never pushes keeps its session's state change under way.
+        for (current_uri, failed_uri, pending_uri, next_failed, startup) in [
+            (
+                current_uri,
+                Some(next_uri),
+                next_uri,
+                true,
+                gst::State::Null,
+            ),
+            (
+                "appsrc://",
+                Some(next_uri),
+                next_uri,
+                true,
+                gst::State::Paused,
+            ),
+            (
+                current_uri,
+                Some(current_uri),
+                next_uri,
+                false,
+                gst::State::Null,
+            ),
+            (
+                current_uri,
+                Some(current_uri),
+                current_uri,
+                false,
+                gst::State::Null,
+            ),
+            (current_uri, None, next_uri, false, gst::State::Null),
         ] {
             let events = Arc::new(Mutex::new(EventMailbox::default()));
             let mut engine = GstEngine::new(Arc::clone(&events), None);
@@ -5500,11 +5555,11 @@ mod tests {
                     settings.volume,
                     settings.muted,
                     DEFAULT_PLAYBACK_RATE,
-                    gst::State::Null,
+                    startup,
                     None,
                     None,
                 )
-                .expect("create inactive session");
+                .expect("create session");
             let next = PreparedNext::new(
                 RunId::new(2),
                 ResolvedStream::new(pending_uri),
@@ -5525,8 +5580,12 @@ mod tests {
 
             let reported = lock_recover(&events).drain();
             if next_failed {
-                // The current run keeps its session and ends through the drained EOS.
+                // The current run keeps its session and ends with its own end.
                 assert!(engine.primary.has_session() && engine.primary.draining());
+                assert_eq!(
+                    lock_recover(&engine.shared).pipeline_id(Slot::Primary),
+                    Some(pipeline)
+                );
                 assert!(matches!(
                     reported.as_slice(),
                     [BackendEvent::NextPreparationFailed {
@@ -5535,8 +5594,13 @@ mod tests {
                         ..
                     }] if *failed_current == current_run && *failed_next == RunId::new(2)
                 ));
+                // Its repeated report changes nothing, also while a state change is under way.
                 engine.handle_message(Slot::Primary, pipeline, &message);
                 assert!(lock_recover(&events).drain().is_empty());
+                assert_eq!(
+                    lock_recover(&engine.shared).pipeline_id(Slot::Primary),
+                    Some(pipeline)
+                );
             } else {
                 assert!(!engine.primary.has_session());
                 let events = reported;
@@ -5919,60 +5983,112 @@ mod tests {
     }
 
     #[test]
-    fn failed_queued_uri_drains_the_current_track_and_ends_it() {
+    fn failed_queued_uri_plays_the_current_track_to_its_end() {
         ensure_gstreamer_initialized().unwrap();
         let directory = tempfile::tempdir().unwrap();
-        let events = Arc::new(Mutex::new(EventMailbox::default()));
-        let mut engine = GstEngine::new(Arc::clone(&events), None);
-        engine.handle_command(BackendCommand::ConfigureAudio(BackendAudioSettings {
-            audio_output: Some("appsink".into()),
-            ..BackendAudioSettings::default()
-        }));
-        let current_run = RunId::new(1);
-        let missing = directory.path().join("missing.wav");
-        engine.handle_command(BackendCommand::Start {
-            run: current_run,
-            current: constant_tone(directory.path(), "current.wav", 48_000).into(),
-            next: Some(PreparedNext::new(
-                RunId::new(2),
-                ResolvedStream::new(gst::glib::filename_to_uri(&missing, None).unwrap().as_str()),
-                NextTransition::Gapless,
-            )),
-            start_position_millis: 0,
-            playback_rate: 1.0,
-        });
-        let rendered = Arc::new(Mutex::new(Vec::new()));
-        let mut rendering = None;
-        let mut rendered_at_failure = None;
-        let mut ended = false;
-        let deadline = Instant::now() + Duration::from_secs(12);
-        while Instant::now() < deadline && !ended {
-            record_levels(&engine.primary, &rendered, &mut rendering);
-            engine.poll_bus();
-            engine.tick();
-            for event in lock_recover(&events).drain() {
-                match event {
-                    BackendEvent::NextPreparationFailed { error, .. } => {
-                        assert_eq!(error.kind(), FailureKind::UnavailableMedia);
-                        rendered_at_failure = Some(lock_recover(&rendered).len());
-                    }
-                    BackendEvent::Ended { run } => {
-                        assert_eq!(run, current_run);
-                        ended = true;
-                    }
-                    BackendEvent::Error { error, .. } => panic!("{error:?}"),
-                    _ => {}
+        let frames = std::fs::read(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/surround-a.eac3"),
+        )
+        .unwrap();
+        let passed_through = |name: &str, repeats: usize| {
+            let path = directory.path().join(name);
+            std::fs::write(&path, frames.repeat(repeats)).unwrap();
+            ResolvedStream::new(gst::glib::filename_to_uri(&path, None).unwrap().as_str())
+        };
+        // The short ones end before their session plays, so the queued item fails at startup.
+        for (current, expected, bitstream) in [
+            (
+                constant_tone(directory.path(), "long.wav", 48_000),
+                48_000,
+                false,
+            ),
+            (
+                constant_tone(directory.path(), "short.wav", 2_400),
+                2_400,
+                false,
+            ),
+            (passed_through("long.eac3", 4), 48, true),
+            (passed_through("short.eac3", 1), 12, true),
+        ] {
+            let events = Arc::new(Mutex::new(EventMailbox::default()));
+            let mut engine = GstEngine::new(Arc::clone(&events), None);
+            engine.handle_command(BackendCommand::ConfigureAudio(BackendAudioSettings {
+                audio_output: Some("appsink".into()),
+                ..BackendAudioSettings::default()
+            }));
+            let current_run = RunId::new(1);
+            let missing = directory.path().join("missing.wav");
+            engine.handle_command(BackendCommand::Start {
+                run: current_run,
+                current: current.into(),
+                next: Some(PreparedNext::new(
+                    RunId::new(2),
+                    ResolvedStream::new(
+                        gst::glib::filename_to_uri(&missing, None).unwrap().as_str(),
+                    ),
+                    NextTransition::Gapless,
+                )),
+                start_position_millis: 0,
+                playback_rate: 1.0,
+            });
+            // Decoded samples, or passed-through frames.
+            let rendered = Arc::new(Mutex::new(0_usize));
+            let mut recording = None::<gstreamer_app::AppSink>;
+            let (mut failed, mut passed, mut ended) = (false, false, false);
+            let deadline = Instant::now() + Duration::from_secs(12);
+            while Instant::now() < deadline && !ended {
+                if let Some(sink) = engine
+                    .primary
+                    .audio_output()
+                    .and_then(|output| output.downcast::<gstreamer_app::AppSink>().ok())
+                    .filter(|sink| recording.as_ref() != Some(sink))
+                {
+                    let rendered = Arc::clone(&rendered);
+                    sink.set_callbacks(
+                        gstreamer_app::AppSinkCallbacks::builder()
+                            .new_sample(move |sink| {
+                                let sample = sink.pull_sample().map_err(|_| gst::FlowError::Eos)?;
+                                let raw = sample.caps().unwrap().structure(0).unwrap().name()
+                                    == "audio/x-raw";
+                                if raw != bitstream {
+                                    *lock_recover(&rendered) += if raw {
+                                        sample.buffer().unwrap().size() / 4
+                                    } else {
+                                        1
+                                    };
+                                }
+                                Ok(gst::FlowSuccess::Ok)
+                            })
+                            .build(),
+                    );
+                    recording = Some(sink);
                 }
+                engine.poll_bus();
+                engine.tick();
+                for event in lock_recover(&events).drain() {
+                    match event {
+                        BackendEvent::Bitstream { active: true, .. } => passed = true,
+                        BackendEvent::NextPreparationFailed { error, .. } => {
+                            assert_eq!(error.kind(), FailureKind::UnavailableMedia);
+                            failed = true;
+                        }
+                        BackendEvent::Ended { run } => {
+                            assert_eq!(run, current_run);
+                            ended = true;
+                        }
+                        BackendEvent::Error { error, .. } => panic!("{error:?}"),
+                        _ => {}
+                    }
+                }
+                std::thread::sleep(Duration::from_millis(1));
             }
-            std::thread::sleep(Duration::from_millis(1));
+            engine.shutdown();
+            let case = (expected, bitstream);
+            assert!(failed, "the queued URI did not fail: {case:?}");
+            assert!(ended, "the current track never ended: {case:?}");
+            assert_eq!(passed, bitstream);
+            assert_eq!(*lock_recover(&rendered), expected, "{case:?}");
         }
-        engine.shutdown();
-        let rendered_at_failure = rendered_at_failure.expect("the queued URI did not fail");
-        assert!(ended, "the drained track never ended");
-        assert!(
-            lock_recover(&rendered).len() > rendered_at_failure,
-            "no queued audio played after the failure"
-        );
     }
 
     #[test]

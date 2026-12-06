@@ -118,7 +118,8 @@ pub(super) struct PlayerPipeline {
     live: Cell<bool>,
     // Paused while the other player of a crossfade refills.
     held: Cell<bool>,
-    draining: Cell<bool>,
+    // Set once this session's queued item failed: its current item ends with its own end.
+    draining: Arc<AtomicBool>,
     // The compressed format this session hands to `bitstream_output` undecoded.
     bitstream: Option<gst::Caps>,
     bitstream_output: Option<gst::Element>,
@@ -189,7 +190,7 @@ impl PlayerPipeline {
             buffering_percent: Cell::new(None),
             live: Cell::new(false),
             held: Cell::new(false),
-            draining: Cell::new(false),
+            draining: Arc::new(AtomicBool::new(false)),
             bitstream: None,
             bitstream_output: None,
             bitstream_request: Arc::new(Mutex::new(None)),
@@ -674,6 +675,30 @@ impl PlayerPipeline {
         });
         let certificate_policy = Arc::clone(&self.trust_invalid_certificate);
         configure_sources(&pipeline, move || certificate_policy.load(Ordering::SeqCst));
+        let draining = Arc::clone(&self.draining);
+        uri_decoder(&pipeline)?.connect_pad_added(move |_, output| {
+            // While draining, pass on the end that uridecodebin3 drops at decodebin3's output.
+            let Some(ends) = output
+                .downcast_ref::<gst::GhostPad>()
+                .and_then(|output| output.target())
+                .and_then(|target| target.downcast::<gst::GhostPad>().ok())
+                .and_then(|target| target.internal())
+            else {
+                return;
+            };
+            let (output, draining) = (output.downgrade(), Arc::clone(&draining));
+            ends.add_probe(gst::PadProbeType::EVENT_DOWNSTREAM, move |_, info| {
+                if draining.load(Ordering::Acquire)
+                    && info
+                        .event()
+                        .is_some_and(|event| event.type_() == gst::EventType::Eos)
+                    && let Some(peer) = output.upgrade().and_then(|output| output.peer())
+                {
+                    peer.send_event(gst::event::Eos::new());
+                }
+                gst::PadProbeReturn::Ok
+            });
+        });
 
         pipeline.connect("source-setup", false, |values| {
             let pipeline = values[0].get::<gst::Bin>().expect("playbin source owner");
@@ -1058,12 +1083,7 @@ impl PlayerPipeline {
 
     /// decodebin3 stops at the parser for `format` and decodes every other stream.
     fn set_undecoded_format(&self, format: Option<&gst::Caps>) -> Result<(), BackendFailure> {
-        let decoder = self
-            .native()?
-            .0
-            .downcast_ref::<gst::Bin>()
-            .and_then(|playbin| playbin.by_name("uridecodebin3"))
-            .ok_or("playbin3 has no URI decoder")?;
+        let decoder = uri_decoder(&self.native()?.0)?;
         let mut caps = "audio/x-raw(ANY); video/x-raw(ANY)"
             .parse::<gst::Caps>()
             .expect("raw caps");
@@ -1367,26 +1387,45 @@ impl PlayerPipeline {
         Ok(())
     }
 
-    /// Ends output after the audio already inside the graph. A failed queued URI keeps
-    /// playbin3 from sending the current item's own EOS.
-    pub(super) fn drain(&self) {
-        self.draining.set(true);
-        let (Some((pipeline, _)), Some(graph)) = (&self.native, &self.audio_graph) else {
-            return;
-        };
-        let pad = graph.root().static_pad("sink").expect("audio graph input");
-        let session = Arc::clone(&self.session);
-        let id = session.load(Ordering::Acquire);
-        // The serialized event waits for the streaming thread, which a paused sink blocks.
-        pipeline.call_async(move |_| {
-            if session.load(Ordering::Acquire) == id {
-                pad.send_event(gst::event::Eos::new());
+    /// An error failed the state change under way. GStreamer then ignores the outputs'
+    /// preroll, so the change never completes.
+    pub(super) fn state_change_failed(&self) -> bool {
+        self.native.as_ref().is_some_and(|(pipeline, _)| {
+            let (result, _, pending) = pipeline.state(gst::ClockTime::ZERO);
+            result.is_err() && pending != gst::State::VoidPending
+        })
+    }
+
+    /// Ends output with the current item's own end. A failed queued URI stays pending in
+    /// uridecodebin3, which then keeps that end from the output.
+    pub(super) fn drain(&self) -> Result<(), BackendFailure> {
+        self.draining.store(true, Ordering::Release);
+        // The error left the pipeline reporting a failed state change.
+        self.apply_requested_state()?;
+        let (pipeline, _) = self.native()?;
+        let id = self.session.load(Ordering::Acquire);
+        // The end can pass before the failure; decodebin3's output then shows it.
+        for output in uri_decoder(pipeline)?.src_pads() {
+            if output
+                .downcast_ref::<gst::GhostPad>()
+                .and_then(|output| output.target())
+                .is_some_and(|target| target.pad_flags().contains(gst::PadFlags::EOS))
+                && let Some(peer) = output.peer()
+            {
+                let session = Arc::clone(&self.session);
+                // The serialized event waits for the streaming thread, which a paused sink blocks.
+                pipeline.call_async(move |_| {
+                    if session.load(Ordering::Acquire) == id {
+                        peer.send_event(gst::event::Eos::new());
+                    }
+                });
             }
-        });
+        }
+        Ok(())
     }
 
     pub(super) fn draining(&self) -> bool {
-        self.draining.get()
+        self.draining.load(Ordering::Acquire)
     }
 
     pub(super) fn recover_clock(&self) -> Result<(), BackendFailure> {
@@ -1497,7 +1536,7 @@ impl PlayerPipeline {
         self.requested_state.set(gst::State::Null);
         self.live.set(false);
         self.held.set(false);
-        self.draining.set(false);
+        self.draining.store(false, Ordering::Release);
         *lock_recover(&self.bitstream_request) = None;
         if let Some(graph) = self.audio_graph.as_mut() {
             graph.clear_stream();
@@ -1767,6 +1806,12 @@ pub(super) fn make_playbin(name: &str) -> Result<gst::Element, String> {
         .name(name)
         .build()
         .map_err(|error| error.to_string())
+}
+fn uri_decoder(playbin: &gst::Element) -> Result<gst::Element, BackendFailure> {
+    Ok(playbin
+        .downcast_ref::<gst::Bin>()
+        .and_then(|playbin| playbin.by_name("uridecodebin3"))
+        .ok_or("playbin3 has no URI decoder")?)
 }
 /// Hands playbin a stream with what plays of it: its loudness, its certificate and its
 /// tracks.
