@@ -136,8 +136,8 @@ pub(crate) trait FileSource: Sync {
 
 #[derive(Clone, Copy)]
 pub(crate) enum WalkScope<'a> {
-    /// Every root. `resync` also reads rejected files again (manual Resync Library), and
-    /// looks every file's identity up again, as `reidentify` alone does.
+    /// Every root. `resync` also reads every media file and CUE sheet again (manual Resync
+    /// Library), and looks every file's identity up again, as `reidentify` alone does.
     All { resync: bool, reidentify: bool },
     /// Live changes and imports: these paths, a directory with its subtree.
     Paths {
@@ -501,11 +501,10 @@ impl<F: FileSource> Walker<'_, '_, F> {
             // A row stored before its source gave revisions takes its first one unread.
             && (stored.revision.is_none() || stored.revision == row.revision)
             && stored.parse_version == row.parse_version
-            && match stored.state {
-                LocalFileState::Accepted => true,
-                LocalFileState::Rejected => !self.resync || !parseable(stored.kind),
-                LocalFileState::Unreadable => false,
-            };
+            && stored.state != LocalFileState::Unreadable
+            // Resync reads every file again: a tag edit that keeps the size and modification
+            // time shows in no fact an Android document or a WebDAV ETag may give.
+            && !(self.resync && parseable(stored.kind));
         if !unchanged
             || (
                 stored.device_id,

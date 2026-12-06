@@ -186,7 +186,7 @@ pub enum Refresh {
     Check,
     /// A listing of what changed.
     Changed,
-    /// A listing that also reads rejected files again (Resync Library).
+    /// A listing that also reads every file again (Resync Library).
     Resync,
 }
 

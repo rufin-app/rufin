@@ -2646,7 +2646,7 @@ impl SourceOwner {
         // Clients call this outside the runtime, which opening a client needs.
         self.reply(move |owner, _| async move {
             let source = owner.open_client(source_id.clone()).await?;
-            // A manual refresh also reads rejected files again, and asks again for the
+            // A manual refresh also reads every file again, and asks again for the
             // pictures the server said it does not have.
             let refresh = if automatic {
                 sources::Refresh::Changed
