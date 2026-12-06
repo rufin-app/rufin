@@ -10,7 +10,6 @@ use std::collections::HashMap;
 use std::sync::atomic::AtomicU64;
 use std::sync::mpsc::{SyncSender, sync_channel};
 
-const GAPLESS_BUFFERING_IGNORE_REMAINING_MS: u64 = 5_000;
 const STATUS_FADE_DURATION: Duration = Duration::from_millis(300);
 
 /// Output warnings can repeat thousands of times a second; each element's are logged once
@@ -2489,11 +2488,13 @@ impl GstEngine {
         percent: u8,
         mode: gst::BufferingMode,
     ) {
-        if self.is_active_slot(slot) && percent < 100 && self.gapless_preload_near_end() {
-            debug!(
-                percent,
-                "ignoring buffering while gapless handoff is pending near end"
-            );
+        // uridecodebin3 forwards only its input item's buffering. Once the next item is queued,
+        // the current one has been read whole, so the buffering is the next item's.
+        if self.is_active_slot(slot)
+            && percent < 100
+            && self.active_pipeline().has_pending_gapless()
+        {
+            debug!(percent, "ignoring the queued item's buffering");
             return;
         }
         if let Err(error) = self.pipeline_for_slot(slot).set_buffering(percent, mode) {
@@ -2544,24 +2545,6 @@ impl GstEngine {
         if self.desired_playing && self.active_pipeline().is_buffering() {
             self.push_state(BackendState::Buffering);
         }
-    }
-
-    fn gapless_preload_near_end(&self) -> bool {
-        if !self.active_pipeline().has_pending_gapless() {
-            return false;
-        }
-        let Some(position) = self.active_pipeline().position() else {
-            return false;
-        };
-        let Some(duration) = self.active_pipeline().duration() else {
-            return false;
-        };
-        let position_ms = clock_millis(position);
-        let duration_ms = clock_millis(duration);
-        let remaining_ms = self
-            .active_pipeline()
-            .logical_remaining(position_ms, duration_ms);
-        duration_ms > 0 && position_ms > 0 && remaining_ms < GAPLESS_BUFFERING_IGNORE_REMAINING_MS
     }
 
     /// A preroll finished: send the queued target, or finish the seek that ran.
