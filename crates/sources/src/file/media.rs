@@ -284,7 +284,7 @@ pub(crate) fn read_media_input(
             },
             user_rating: raw.as_ref().and_then(super::rating::read),
         };
-        let tags = Tags::clean(&raw.unwrap_or_default());
+        let tags = Tags::clean(raw.as_ref().unwrap_or(&super::tags::RawTags::new()));
         tagged_track(&path, &tags, facts, sidecar, grouping())
     } else {
         let metadata = discovered.clone().unwrap_or_default();
@@ -305,8 +305,7 @@ pub(crate) fn read_media_input(
     };
     super::lyrics::set_lyrics(
         &mut track,
-        tagged_file
-            .as_ref()
+        raw.as_ref()
             .and_then(super::metadata::embedded_lyrics)
             .and_then(|text| lyrics::lyrics_from_edited_text(&text)),
     );

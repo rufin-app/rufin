@@ -4,7 +4,7 @@ use std::fs;
 use std::io::{BufReader, Read, Seek};
 use std::path::Path;
 
-use lofty::config::{GlobalOptions, ParseOptions, apply_global_options};
+use lofty::config::{GlobalOptions, ParseOptions, ParsingMode, apply_global_options};
 use lofty::file::{FileType, TaggedFile};
 use lofty::probe::Probe;
 use lofty::tag::{ItemKey, TagType};
@@ -44,17 +44,15 @@ impl MetadataWriter {
 
     pub(crate) fn lyrics_target(self) -> Option<(TagType, ItemKey)> {
         let primary = self.file_type.primary_tag_type();
-        for key in [ItemKey::UnsyncLyrics, ItemKey::Lyrics] {
+        // Vorbis comments and APE name lyrics LYRICS, as Picard and fooyin write them; ID3v2
+        // has only USLT.
+        for key in [ItemKey::Lyrics, ItemKey::UnsyncLyrics] {
             if metadata_key_is_writable(primary, key) {
                 return Some((primary, key));
             }
         }
         if self.file_type.tag_support(TagType::Id3v2).is_writable() {
-            for key in [ItemKey::UnsyncLyrics, ItemKey::Lyrics] {
-                if metadata_key_is_writable(TagType::Id3v2, key) {
-                    return Some((TagType::Id3v2, key));
-                }
-            }
+            return Some((TagType::Id3v2, ItemKey::UnsyncLyrics));
         }
         None
     }
@@ -170,7 +168,9 @@ pub(crate) fn read_lofty_scan(
     use lofty::file::AudioFile;
     use lofty::flac::FlacFile;
     use lofty::id3::v1::Id3v1Tag;
-    use lofty::id3::v2::{Frame, Id3v2Tag};
+    use lofty::id3::v2::{
+        Frame, Id3v2Tag, SyncTextContentType, SynchronizedTextFrame, TimestampFormat,
+    };
     use lofty::iff::dff::{DffCompressionType, DffFile};
     use lofty::iff::{aiff::AiffFile, wav::WavFile};
     use lofty::mp4::{AtomData, AtomIdent, Ilst, Mp4File};
@@ -243,9 +243,67 @@ pub(crate) fn read_lofty_scan(
                     push(raw, &format!("{id}:{}", rating.email), &byte);
                 }
                 Frame::Url(link) => push(raw, id, link.url()),
+                Frame::UnsynchronizedText(lyrics) => push(raw, id, &lyrics.content),
+                Frame::Binary(frame) if id == "SYLT" => {
+                    if let Some(lyrics) = SynchronizedTextFrame::parse(
+                        &frame.data,
+                        ParsingMode::BestAttempt,
+                        frame.flags(),
+                    )
+                    .ok()
+                    .and_then(|frame| synced_lyrics_lrc(&frame))
+                    {
+                        push(raw, id, &lyrics);
+                    }
+                }
                 _ => {}
             }
         }
+    }
+    /// A SYLT frame of lyrics timed in milliseconds as LRC, the frames Strawberry reads. Its
+    /// entries are lines, or syllables when line breaks start or end some of them, which become
+    /// the line's word times. A break inside an entry starts another line at its time.
+    fn synced_lyrics_lrc(frame: &SynchronizedTextFrame<'_>) -> Option<String> {
+        if frame.timestamp_format != TimestampFormat::MS
+            || !matches!(
+                frame.content_type,
+                SyncTextContentType::Lyrics | SyncTextContentType::Other
+            )
+        {
+            return None;
+        }
+        let line_break = ['\n', '\r'];
+        let syllables = frame
+            .content
+            .iter()
+            .any(|(_, text)| text.starts_with(line_break) || text.ends_with(line_break));
+        let mut lrc = String::new();
+        let mut line_open = false;
+        for (millis, text) in &frame.content {
+            let time = format!(
+                "{:02}:{:02}.{:03}",
+                millis / 60_000,
+                millis / 1_000 % 60,
+                millis % 1_000
+            );
+            line_open &= syllables;
+            for (index, words) in text.split(line_break).enumerate() {
+                line_open &= index == 0;
+                if words.is_empty() {
+                    continue;
+                }
+                if line_open {
+                    lrc.push_str(&format!("<{time}>{words}"));
+                } else {
+                    if !lrc.is_empty() {
+                        lrc.push('\n');
+                    }
+                    lrc.push_str(&format!("[{time}]{words}"));
+                    line_open = true;
+                }
+            }
+        }
+        Some(lrc)
     }
     fn id3v1(tag: &Id3v1Tag, raw: &mut RawTags) {
         for (key, value) in [

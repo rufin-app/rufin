@@ -85,7 +85,8 @@ pub(crate) fn edit_copy(
         .and_then(MetadataWriter::for_source_format)
         .or_else(|| MetadataWriter::for_path(path))
         .ok_or(SourceMetadataError::Unavailable)?;
-    let tag_type = if matches!(update, TagUpdate::Lyrics(_)) {
+    let replaces_lyrics = matches!(update, TagUpdate::Lyrics(_));
+    let tag_type = if replaces_lyrics {
         if !lyrics_writer_supported(Some(writer)) {
             return Err(SourceMetadataError::Unavailable);
         }
@@ -98,7 +99,7 @@ pub(crate) fn edit_copy(
     } else {
         None
     };
-    edit_tag(path, writer, tag_type, |tag, writer| {
+    edit_tag(path, writer, tag_type, replaces_lyrics, |tag, writer| {
         let mut rating = None;
         match update {
             TagUpdate::Metadata(edits) => {
@@ -277,7 +278,7 @@ pub fn read_embedded_lyrics(path: &Path) -> Result<Option<String>, SourceMetadat
 pub(crate) fn read_embedded_lyrics_input(
     file: impl std::io::Read + std::io::Seek,
 ) -> Result<Option<String>, SourceMetadataError> {
-    let tagged = super::lofty::read_lofty_file(
+    let (_, raw) = super::lofty::read_lofty_scan(
         file,
         ::lofty::config::ParseOptions::new()
             .read_cover_art(false)
@@ -285,17 +286,38 @@ pub(crate) fn read_embedded_lyrics_input(
     )
     .map_err(write_error)?
     .ok_or(SourceMetadataError::Unavailable)?;
-    Ok(embedded_lyrics(&tagged))
+    Ok(embedded_lyrics(&raw))
 }
 
-pub(crate) fn embedded_lyrics(tagged: &::lofty::file::TaggedFile) -> Option<String> {
-    tagged.tags().iter().find_map(|tag| {
-        [ItemKey::UnsyncLyrics, ItemKey::Lyrics]
-            .into_iter()
-            .find_map(|key| tag.get_string(key))
-            .map(ToString::to_string)
-            .filter(|lyrics| !lyrics.trim().is_empty())
-    })
+/// Lyrics keys Lofty's shared tag has no key for, which fooyin reads beside LYRICS and
+/// UNSYNCEDLYRICS. An edit of a file's lyrics clears them, so that they are not read before it.
+const UNMAPPED_LYRICS_KEYS: [&str; 2] = ["SYNCEDLYRICS", "UNSYNCED LYRICS"];
+
+/// The file's lyrics: the first of its lyrics values that is timed, else the first with words.
+/// A file can carry plain lyrics beside timed ones, under another key or in a second frame.
+pub(crate) fn embedded_lyrics(raw: &super::tags::RawTags) -> Option<String> {
+    let mut plain = None;
+    for text in ["lyrics", "unsyncedlyrics", "uslt", "\u{a9}lyr", "sylt"]
+        .into_iter()
+        .map(str::to_owned)
+        .chain(UNMAPPED_LYRICS_KEYS.map(str::to_lowercase))
+        .filter_map(|key| raw.get(&key))
+        .flatten()
+    {
+        let Some(lyrics) = lyrics::lyrics_from_edited_text(text) else {
+            continue;
+        };
+        if lyrics.documents().iter().any(|document| {
+            document
+                .lines
+                .iter()
+                .any(|line| line.start_millis.is_some())
+        }) {
+            return Some(text.clone());
+        }
+        plain.get_or_insert(text);
+    }
+    plain.cloned()
 }
 
 fn set_embedded_lyrics(tag: &mut Tag, key: ItemKey, lyrics: &str) {
@@ -509,6 +531,7 @@ fn edit_tag(
     path: &Path,
     writer: MetadataWriter,
     tag_type: Option<TagType>,
+    replaces_lyrics: bool,
     mutate: impl FnOnce(&mut Tag, MetadataWriter) -> Result<Option<Option<u8>>, SourceMetadataError>,
 ) -> Result<(), SourceMetadataError> {
     // The file's own values, read before the edit's read sets Lofty to keep every item.
@@ -553,7 +576,7 @@ fn edit_tag(
             .remove_from(&mut file, WriteOptions::new())
             .map_err(write_error)?;
     }
-    save_tag(tag, path, rating, &file)
+    save_tag(tag, path, rating, replaces_lyrics, &file)
 }
 
 fn writable_tag(tagged: &::lofty::file::TaggedFile) -> Tag {
@@ -587,6 +610,7 @@ fn save_tag(
     mut tag: Tag,
     path: &Path,
     rating: Option<Option<u8>>,
+    replaces_lyrics: bool,
     file: &super::tags::RawTags,
 ) -> Result<(), SourceMetadataError> {
     let options = WriteOptions::new().remove_others(false);
@@ -610,6 +634,10 @@ fn save_tag(
             tag.remove_key(ItemKey::MovementNumber);
             tag.remove_key(ItemKey::MovementTotal);
             let mut id3 = ::lofty::id3::v2::Id3v2Tag::from(tag);
+            if replaces_lyrics {
+                // A timed SYLT frame would be read before edited plain lyrics.
+                id3.retain(|frame| frame.id_str() != "SYLT");
+            }
             if !work.is_empty() {
                 id3.insert_user_text("WORK".into(), work);
             }
@@ -635,13 +663,17 @@ fn save_tag(
                 .filter(|value| !named_rating(value))
                 .map(str::to_owned)
                 .collect::<Vec<_>>();
-            // Lofty's conversion takes the vendor out by swapping it with the first item,
-            // which moves that item behind the other values of its key.
-            let vendor = tag.get_string(ItemKey::EncoderSoftware).map(str::to_owned);
-            tag.retain(|item| item.key() != ItemKey::EncoderSoftware);
             let mut comments = ::lofty::ogg::tag::VorbisComments::from(tag);
-            if let Some(vendor) = vendor {
-                comments.set_vendor(vendor);
+            if replaces_lyrics {
+                let items = comments.take_items().collect::<Vec<_>>();
+                for (key, value) in items {
+                    if !UNMAPPED_LYRICS_KEYS
+                        .iter()
+                        .any(|lyrics| lyrics.eq_ignore_ascii_case(&key))
+                    {
+                        comments.push(key, value);
+                    }
+                }
             }
             for value in plain {
                 comments.push("RATING".into(), value);
@@ -654,6 +686,11 @@ fn save_tag(
         }
         TagType::Ape => {
             let mut ape = ::lofty::ape::ApeTag::from(tag);
+            if replaces_lyrics {
+                for key in UNMAPPED_LYRICS_KEYS {
+                    ape.remove(key);
+                }
+            }
             if let Some(rating) = rating {
                 super::rating::write_ape(&mut ape, rating);
             }
