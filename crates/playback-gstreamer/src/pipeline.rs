@@ -785,6 +785,72 @@ impl PlayerPipeline {
                     });
                 });
             }
+            if element
+                .factory()
+                .is_some_and(|factory| factory.name() == "avdemux_iff")
+            {
+                element.connect_pad_added(|_, pad| {
+                    // FFmpeg's DSDIFF demuxer stamps every DSD packet 0 and starts the
+                    // segment after a seek at 0, while gapless switches and the position run
+                    // on that time. A seek's segment starts at its target, and each buffer
+                    // where the one before ended.
+                    let times = Mutex::new((gst::ClockTime::ZERO, None::<gst::ClockTime>));
+                    pad.add_probe(
+                        gst::PadProbeType::BUFFER
+                            | gst::PadProbeType::EVENT_DOWNSTREAM
+                            | gst::PadProbeType::EVENT_UPSTREAM,
+                        move |pad, info| {
+                            if !pad.current_caps().is_some_and(|caps| {
+                                caps.structure(0)
+                                    .is_some_and(|caps| caps.name() == "audio/x-dsd")
+                            }) {
+                                return gst::PadProbeReturn::Ok;
+                            }
+                            let mut times = lock_recover(&times);
+                            if let Some(gst::PadProbeData::Event(event)) = info.data.as_mut() {
+                                match event.view() {
+                                    gst::EventView::Seek(seek) => {
+                                        if let (
+                                            _,
+                                            _,
+                                            _,
+                                            gst::GenericFormattedValue::Time(start),
+                                            ..,
+                                        ) = seek.get()
+                                        {
+                                            times.1 = start;
+                                        }
+                                    }
+                                    gst::EventView::Segment(value) => {
+                                        let Some(segment) =
+                                            value.segment().downcast_ref::<gst::ClockTime>()
+                                        else {
+                                            return gst::PadProbeReturn::Ok;
+                                        };
+                                        let mut segment = segment.clone();
+                                        if let Some(target) = times.1.take() {
+                                            segment.set_start(target);
+                                            segment.set_time(target);
+                                            segment.set_position(target);
+                                            *event = gst::event::Segment::builder(&segment)
+                                                .seqnum(event.seqnum())
+                                                .build();
+                                        }
+                                        times.0 = segment.start().unwrap_or_default();
+                                    }
+                                    _ => {}
+                                }
+                            } else if let Some(buffer) = info.buffer_mut()
+                                && let Some(duration) = buffer.duration()
+                            {
+                                buffer.make_mut().set_pts(times.0);
+                                times.0 += duration;
+                            }
+                            gst::PadProbeReturn::Ok
+                        },
+                    );
+                });
+            }
             if let Some(factory) = element.factory()
                 && factory.klass().split('/').any(|class| class == "Decoder")
             {
