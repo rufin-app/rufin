@@ -19,9 +19,8 @@ const AUDIO_OUTPUT_DEVICE_PREFIX: &str = "gst-device:";
 pub(super) type SharedQueuedLoudness = Arc<Mutex<Option<TrackLoudness>>>;
 
 pub(super) struct AudioGraph {
-    root: gst::Element,
     input: gst::Element,
-    effect_bins: [gst::Element; 2],
+    tempo_bin: gst::Element,
     pub(super) processing: EffectsBin,
     output: gst::Element,
     sink: gst::Element,
@@ -36,34 +35,22 @@ pub(super) struct AudioGraph {
     state: Arc<Mutex<AudioGraphState>>,
 }
 
-#[derive(Clone, Default)]
-struct AudioEffects {
-    volume: Option<gst::Element>,
-    tempo: Option<gst::Element>,
-}
-
-impl AudioEffects {
-    fn stages(&self) -> [Option<&gst::Element>; 2] {
-        [self.volume.as_ref(), self.tempo.as_ref()]
-    }
-}
-
 struct AudioGraphState {
     settings: BackendAudioSettings,
-    effects: AudioEffects,
+    /// Passes the stream through untouched at 1.0, while normalization is off.
+    loudness: gst::Element,
+    tempo: Option<gst::Element>,
     current_loudness: Option<TrackLoudness>,
     tags: gst::TagList,
-    pending: Option<(BackendAudioSettings, AudioEffects)>,
+    pending: Option<(BackendAudioSettings, Option<gst::Element>)>,
 }
 
 impl AudioGraphState {
     fn apply_loudness(&self) {
-        let Some(volume) = self.effects.volume.as_ref() else {
-            return;
-        };
         let gain = self
             .current_loudness
             .as_ref()
+            .filter(|_| self.settings.loudness_normalization != LoudnessNormalization::Off)
             .map(|loudness| {
                 selected_loudness(&self.settings, loudness)
                     .map(|(gain, peak)| clipping_safe_gain_db(gain, peak))
@@ -72,7 +59,7 @@ impl AudioGraphState {
                     })
             })
             .unwrap_or_default();
-        apply_loudness_gain(volume, gain);
+        apply_loudness_gain(&self.loudness, gain);
     }
 }
 
@@ -84,7 +71,6 @@ impl AudioGraph {
         current_loudness: Option<TrackLoudness>,
         queued_loudness: SharedQueuedLoudness,
     ) -> Result<Self, BackendFailure> {
-        let bin = gst::Bin::new();
         let convert_in = make_element("audioconvert", "rufin-audio-convert-in")?;
         let convert_out = make_element("audioconvert", "rufin-audio-convert-out")?;
         let resample = make_element("audioresample", "rufin-audio-resample")?;
@@ -155,13 +141,6 @@ impl AudioGraph {
             &output,
         ])
         .map_err(|error| error.to_string())?;
-        let sink_pad =
-            gst::GhostPad::with_target(&resample.static_pad("sink").expect("resampler input"))
-                .map_err(|error| error.to_string())?;
-        sink_pad
-            .set_active(true)
-            .map_err(|error| error.to_string())?;
-        sink.add_pad(&sink_pad).map_err(|error| error.to_string())?;
         let gain_frontier = Arc::new(AtomicU64::new(0));
         let frontier = Arc::clone(&gain_frontier);
         let curves = [
@@ -203,12 +182,9 @@ impl AudioGraph {
                 gst::PadProbeReturn::Ok
             },
         );
-        let effects = prepare_effects(settings, playback_rate, &AudioEffects::default())?;
-        let effect_bins = [
-            make_element("insertbin", "rufin-normalization-bin")?,
-            tempo_bin,
-        ];
-        apply_effects(&effect_bins, &AudioEffects::default(), &effects);
+        let tempo = prepare_tempo(settings, playback_rate, None)?;
+        apply_tempo(&tempo_bin, None, tempo.as_ref());
+        let loudness = make_element("volume", "rufin-loudness-normalization")?;
         let floating = make_element("capsfilter", "rufin-normalization-floating")?;
         floating.set_property(
             "caps",
@@ -223,10 +199,10 @@ impl AudioGraph {
                 )
                 .build(),
         );
-        let elements = vec![convert_in.clone(), floating, effect_bins[0].clone()];
         let state = Arc::new(Mutex::new(AudioGraphState {
             settings: settings.clone(),
-            effects,
+            loudness: loudness.clone(),
+            tempo,
             current_loudness,
             tags: gst::TagList::new(),
             pending: None,
@@ -236,36 +212,25 @@ impl AudioGraph {
             .unwrap_or_else(|p| p.into_inner())
             .apply_loudness();
         install_loudness_boundary(&convert_in, Arc::clone(&state), queued_loudness)?;
-
-        for element in &elements {
-            bin.add(element).map_err(|error| error.to_string())?;
-        }
-        let refs = elements.iter().collect::<Vec<_>>();
-        gst::Element::link_many(&refs).map_err(|error| error.to_string())?;
-
-        let sink_pad = convert_in
-            .static_pad("sink")
-            .ok_or_else(|| "audio chain is missing an input pad".to_string())?;
-        let ghost_sink =
-            gst::GhostPad::with_target(&sink_pad).map_err(|error| error.to_string())?;
+        let head = [&convert_in, &floating, &loudness, &resample];
+        sink.add_many(&head[..3])
+            .map_err(|error| error.to_string())?;
+        gst::Element::link_many(head).map_err(|error| error.to_string())?;
+        let ghost_sink = gst::GhostPad::with_target(
+            &convert_in
+                .static_pad("sink")
+                .expect("audio converter input"),
+        )
+        .map_err(|error| error.to_string())?;
         ghost_sink
             .set_active(true)
             .map_err(|error| error.to_string())?;
-        bin.add_pad(&ghost_sink)
+        sink.add_pad(&ghost_sink)
             .map_err(|error| error.to_string())?;
-        let src_pad = effect_bins[0]
-            .static_pad("src")
-            .ok_or_else(|| "audio chain is missing an output pad".to_string())?;
-        let ghost_src = gst::GhostPad::with_target(&src_pad).map_err(|error| error.to_string())?;
-        ghost_src
-            .set_active(true)
-            .map_err(|error| error.to_string())?;
-        bin.add_pad(&ghost_src).map_err(|error| error.to_string())?;
 
         Ok(Self {
-            root: bin.upcast(),
             input: convert_in,
-            effect_bins,
+            tempo_bin,
             processing,
             output,
             sink: sink.upcast(),
@@ -281,10 +246,6 @@ impl AudioGraph {
             ),
             state,
         })
-    }
-
-    pub(super) fn root(&self) -> &gst::Element {
-        &self.root
     }
 
     pub(super) fn clear_stream(&mut self) {
@@ -437,12 +398,11 @@ impl AudioGraph {
         playback_rate: f64,
     ) -> Result<bool, String> {
         let mut state = self.state.lock().unwrap_or_else(|p| p.into_inner());
-        let mut available = state.effects.clone();
-        if let Some((_, pending)) = state.pending.as_ref() {
-            available.volume = available.volume.or_else(|| pending.volume.clone());
-            available.tempo = available.tempo.or_else(|| pending.tempo.clone());
-        }
-        let effects = prepare_effects(settings, playback_rate, &available)?;
+        let available = state
+            .tempo
+            .clone()
+            .or_else(|| state.pending.as_ref().and_then(|(_, tempo)| tempo.clone()));
+        let tempo = prepare_tempo(settings, playback_rate, available.as_ref())?;
         if self.audio_output != settings.audio_output
             && !set_output_target(
                 &self.output,
@@ -456,22 +416,21 @@ impl AudioGraph {
         }
         self.audio_output = settings.audio_output.clone();
         if state.pending.is_none()
-            && (state.effects.stages() == effects.stages()
-                || self.root.current_state() < gst::State::Paused)
+            && (state.tempo == tempo || self.sink.current_state() < gst::State::Paused)
         {
-            apply_effects(&self.effect_bins, &state.effects, &effects);
+            apply_tempo(&self.tempo_bin, state.tempo.as_ref(), tempo.as_ref());
             state.settings = settings.clone();
-            state.effects = effects;
+            state.tempo = tempo;
             state.apply_loudness();
             return Ok(true);
         }
         let scheduled = state.pending.is_some();
-        state.pending = Some((settings.clone(), effects));
+        state.pending = Some((settings.clone(), tempo));
         drop(state);
         if !scheduled {
             let state = Arc::clone(&self.state);
-            let root = self.root.downgrade();
-            let bins = self.effect_bins.clone();
+            let root = self.sink.downgrade();
+            let bin = self.tempo_bin.clone();
             // Wait for the current push and its queries to finish. An IDLE probe
             // can run while a paused downstream queue still blocks a query.
             self.input
@@ -482,12 +441,12 @@ impl AudioGraph {
                         return gst::PadProbeReturn::Remove;
                     };
                     let mut state = state.lock().unwrap_or_else(|p| p.into_inner());
-                    let Some((settings, effects)) = state.pending.take() else {
+                    let Some((settings, tempo)) = state.pending.take() else {
                         return gst::PadProbeReturn::Remove;
                     };
-                    apply_effects(&bins, &state.effects, &effects);
+                    apply_tempo(&bin, state.tempo.as_ref(), tempo.as_ref());
                     state.settings = settings;
-                    state.effects = effects;
+                    state.tempo = tempo;
                     state.apply_loudness();
                     pad.mark_reconfigure();
                     gst::PadProbeReturn::Remove
@@ -512,42 +471,30 @@ impl AudioGraph {
     }
 }
 
-fn prepare_effects(
+fn prepare_tempo(
     settings: &BackendAudioSettings,
     playback_rate: f64,
-    available: &AudioEffects,
-) -> Result<AudioEffects, String> {
-    let volume = if settings.loudness_normalization != LoudnessNormalization::Off {
-        Some(match available.volume.as_ref() {
-            Some(element) => element.clone(),
-            None => make_element("volume", "rufin-loudness-normalization")?,
-        })
-    } else {
-        None
-    };
-    let tempo = if tempo_enabled(settings, playback_rate) {
-        Some(match available.tempo.as_ref() {
-            Some(element) => element.clone(),
-            None => make_element("scaletempo", "rufin-playback-rate")?,
-        })
-    } else {
-        None
-    };
-    Ok(AudioEffects { volume, tempo })
+    available: Option<&gst::Element>,
+) -> Result<Option<gst::Element>, String> {
+    if !tempo_enabled(settings, playback_rate) {
+        return Ok(None);
+    }
+    match available {
+        Some(element) => Ok(Some(element.clone())),
+        None => make_element("scaletempo", "rufin-playback-rate").map(Some),
+    }
 }
 
-fn apply_effects(bins: &[gst::Element; 2], before: &AudioEffects, after: &AudioEffects) {
+fn apply_tempo(bin: &gst::Element, before: Option<&gst::Element>, after: Option<&gst::Element>) {
+    if before == after {
+        return;
+    }
     let no_callback = std::ptr::null_mut::<std::ffi::c_void>();
-    for ((bin, old), new) in bins.iter().zip(before.stages()).zip(after.stages()) {
-        if old == new {
-            continue;
-        }
-        if let Some(element) = old {
-            bin.emit_by_name::<()>("remove", &[element, &no_callback, &no_callback]);
-        }
-        if let Some(element) = new {
-            bin.emit_by_name::<()>("append", &[element, &no_callback, &no_callback]);
-        }
+    if let Some(element) = before {
+        bin.emit_by_name::<()>("remove", &[element, &no_callback, &no_callback]);
+    }
+    if let Some(element) = after {
+        bin.emit_by_name::<()>("append", &[element, &no_callback, &no_callback]);
     }
 }
 
@@ -1280,10 +1227,9 @@ mod tests {
             .build();
         let pipeline = gst::Pipeline::new();
         pipeline
-            .add_many([source.upcast_ref(), graph.root(), graph.sink()])
+            .add_many([source.upcast_ref(), graph.sink()])
             .unwrap();
-        source.link(graph.root()).unwrap();
-        graph.root().link(graph.sink()).unwrap();
+        source.link(graph.sink()).unwrap();
         let expected = (0..4_017)
             .flat_map(|index| ((index as f32 - 2_000.0) / 8_000.0).to_le_bytes())
             .collect::<Vec<_>>();
@@ -1453,7 +1399,7 @@ mod tests {
         let stream = Arc::new(Mutex::new(None));
         let mut graph =
             test_graph(&settings, DEFAULT_PLAYBACK_RATE, stream.clone()).expect("audio graph");
-        let bin = graph.root.downcast_ref::<gst::Bin>().unwrap();
+        let bin = graph.sink.downcast_ref::<gst::Bin>().unwrap();
         let volume = bin.by_name("rufin-loudness-normalization").unwrap();
         assert_eq!(volume.property::<f64>("volume"), 1.0);
         let measured = TrackLoudness {
@@ -1529,7 +1475,7 @@ mod tests {
         };
         let graph = test_graph(&settings, DEFAULT_PLAYBACK_RATE, test_stream(loudness))
             .expect("album normalization graph");
-        let bin = graph.root.downcast_ref::<gst::Bin>().expect("audio bin");
+        let bin = graph.sink.downcast_ref::<gst::Bin>().expect("audio bin");
         let volume = bin
             .by_name("rufin-loudness-normalization")
             .expect("direct loudness normalization volume");
@@ -1564,7 +1510,7 @@ mod tests {
             }),
         )
         .expect("provider ReplayGain graph");
-        let bin = graph.root.downcast_ref::<gst::Bin>().expect("audio bin");
+        let bin = graph.sink.downcast_ref::<gst::Bin>().expect("audio bin");
         let volume = bin
             .by_name("rufin-loudness-normalization")
             .expect("direct provider ReplayGain volume");
@@ -1665,13 +1611,12 @@ mod tests {
             .expect("test audio source");
         let pipeline = gst::Pipeline::new();
         pipeline
-            .add_many([&source, graph.root(), graph.sink()])
+            .add_many([&source, graph.sink()])
             .expect("test normalization pipeline");
         source
-            .link(graph.root())
+            .link(graph.sink())
             .expect("test normalization pipeline link");
-        graph.root().link(graph.sink()).unwrap();
-        let bin = graph.root.downcast_ref::<gst::Bin>().expect("audio bin");
+        let bin = graph.sink.downcast_ref::<gst::Bin>().expect("audio bin");
         let volume = bin
             .by_name("rufin-loudness-normalization")
             .expect("loudness normalization volume element");
@@ -1776,15 +1721,12 @@ mod tests {
                 gst::PadProbeReturn::Ok
             });
         let pipeline = gst::Pipeline::new();
-        pipeline
-            .add_many([&source, graph.root(), graph.sink()])
-            .unwrap();
+        pipeline.add_many([&source, graph.sink()]).unwrap();
         let caps = gst::Caps::builder("audio/x-raw")
             .field("rate", 8000_i32)
             .field("channels", 1_i32)
             .build();
-        source.link_filtered(graph.root(), &caps).unwrap();
-        graph.root().link(graph.sink()).unwrap();
+        source.link_filtered(graph.sink(), &caps).unwrap();
         let sink = graph.output.clone().downcast::<gst_app::AppSink>().unwrap();
         pipeline.set_state(gst::State::Playing).unwrap();
         let mut samples = Vec::new();

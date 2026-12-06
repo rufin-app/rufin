@@ -1040,7 +1040,7 @@ impl PlayerPipeline {
             graph.set_processing_output(&request.output);
         }
         self.watch_stream_boundaries(
-            &graph.root().static_pad("sink").expect("audio graph input"),
+            &graph.sink().static_pad("sink").expect("audio graph input"),
             graph.output(),
         );
         self.audio_graph = Some(graph);
@@ -1049,9 +1049,6 @@ impl PlayerPipeline {
 
     fn attach_audio_graph(&self, decode_all: bool) -> Result<(), BackendFailure> {
         let graph = self.audio_graph.as_ref().expect("configured audio graph");
-        // Keep normalization out of the sink: playbin searches it for a volume
-        // control and would otherwise let track gain overwrite the user's volume.
-        self.native()?.0.set_property("audio-filter", graph.root());
         self.native()?.0.set_property("audio-sink", graph.sink());
         if decode_all {
             self.set_undecoded_format(None)?;
@@ -1074,7 +1071,6 @@ impl PlayerPipeline {
             &output.static_pad("sink").expect("audio output input"),
             &output,
         );
-        playbin.set_property("audio-filter", None::<gst::Element>);
         playbin.set_property("audio-sink", &output);
         self.set_undecoded_format(Some(format))?;
         self.bitstream_output = Some(output);
@@ -2003,10 +1999,12 @@ fn configure_playbin(
     let Some(flags_class) = glib::FlagsClass::with_type(current.type_()) else {
         return;
     };
+    // The audio sink converts, resamples and sets the volume itself, so playsink adds no
+    // converter of its own and takes the sink's volume element for its volume.
     let flags = flags_class
         .builder()
         .set_by_nick("audio")
-        .set_by_nick("soft-volume")
+        .set_by_nick("native-audio")
         .set_by_nick("buffering");
     let Some(flags) = flags.build() else {
         return;
