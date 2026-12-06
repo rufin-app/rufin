@@ -10,10 +10,7 @@ use rufin_core::downloads::{DownloadQueueState, DownloadRule};
 use localization::{msgid, tr, tr_with};
 use tracing::warn;
 
-use super::{
-    PreferencesNavigationControls,
-    source::{half_stars_row, rating_writes_row},
-};
+use super::PreferencesNavigationControls;
 use crate::shell::shell::Shell;
 use crate::widgets::source_labels::{configured_source_display_name, configured_source_icon_name};
 use rufin_core::runtime::source::{LocalFolder, SourceSummary, source_row_subtitle};
@@ -482,18 +479,6 @@ pub fn local_sources_page(shell: &Rc<Shell>, dialog: &adw::Dialog) -> adw::Prefe
         .iter()
         .find(|source| source.kind == "local")
         .cloned();
-    if let Some(half_stars) = local_source
-        .as_ref()
-        .and_then(|source| half_stars_row(shell, source))
-    {
-        local_group.add(&half_stars);
-    }
-    if let Some(row) = local_source
-        .as_ref()
-        .and_then(|source| rating_writes_row(shell, source))
-    {
-        local_group.add(&row);
-    }
     if let Some(row) = local_source
         .as_ref()
         .and_then(|source| super::source::playlist_auto_save_row(shell, source))

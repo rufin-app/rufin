@@ -43,6 +43,7 @@ import app.rufin.rufin.shared.rufin_core.SettingsSection
 import app.rufin.rufin.shared.rufin_core.DisplaySize
 import app.rufin.rufin.shared.rufin_core.SecretStorageMode
 import app.rufin.rufin.shared.rufin_core.SidebarRouteItem
+import app.rufin.rufin.shared.rufin_core.ratingWritesTexts
 import app.rufin.rufin.more.MoreDestination
 import app.rufin.rufin.core.translate
 import app.rufin.rufin.core.AndroidCastNetwork
@@ -172,7 +173,6 @@ internal fun AppSettingsPage(destination: MoreDestination, model: RufinConnectio
                     AppIconChoice()
                     KeepRunningInBackground(preferences)
                     UpdateCheckInterval(preferences)
-                    SettingsLink(null, translate("Listening overview")) { navigate(MoreDestination.OverviewSettings) }
                 }
                 SettingsGroup(translate("Notifications")) {
                     SettingsSwitch(translate("Control notifications"), state.controlNotificationsEnabled) { preferences.changePreference { setControlNotificationsEnabled(it) } }
@@ -181,10 +181,6 @@ internal fun AppSettingsPage(destination: MoreDestination, model: RufinConnectio
                 SettingsGroup(translate("Behavior"), reset = SettingsSection.BEHAVIOR) {
                     SettingsSwitch(translate("Show whole covers"), state.fitCovers, translate("Fit wide and tall covers inside their frames instead of cropping them")) { preferences.changePreference { setFitCovers(it) } }
                     SettingsSwitch(translate("Prefer distinct track covers"), state.preferDistinctTrackCovers) { preferences.changePreference { setPreferDistinctTrackCovers(it) } }
-                    SettingsSwitch(translate("Use sort tags"), state.useSortTags) { preferences.changePreference { setUseSortTags(it) } }
-                    SettingsSwitch(translate("Group albums by folder"), state.folderAlbums, translate("Files without an album artist tag form one album per folder instead of one per artist")) { preferences.changePreference { setFolderAlbums(it) } }
-                    SettingsSwitch(translate("Split featured artists"), state.splitFeaturedArtists, translate("Credit the artists a tag names after feat. or ft. as artists of their own")) { preferences.changePreference { setSplitFeaturedArtists(it) } }
-                    SettingsSwitch(translate("Allow permanently deleting tracks"), state.allowPermanentDelete) { preferences.changePreference { setAllowPermanentDelete(it) } }
                 }
             }
             MoreDestination.Privacy -> {
@@ -194,14 +190,44 @@ internal fun AppSettingsPage(destination: MoreDestination, model: RufinConnectio
                     PreferenceChoice(translate("Casting network"), preferences.castNetworkInterface.orEmpty(),
                         listOf("" to translate("Automatic")) + castNetworks.map { it.id to "${it.name} (${it.address})" },
                         select = { network -> preferences.changePreference { setCastNetworkInterface(network.takeIf { it.isNotEmpty() }) } })
+                }
+            }
+            MoreDestination.Advanced -> {
+                SettingsGroup(translate("Library"), reset = SettingsSection.LIBRARY_READING) {
+                    SettingsSwitch(translate("Use sort tags"), state.useSortTags, translate("Sort artists and albums by their sort tags instead of their names")) { preferences.changePreference { setUseSortTags(it) } }
+                    SettingsSwitch(translate("Group albums by folder"), state.folderAlbums, translate("Files without an album artist tag form one album per folder instead of one per artist")) { preferences.changePreference { setFolderAlbums(it) } }
+                    SettingsSwitch(translate("Split featured artists"), state.splitFeaturedArtists, translate("Credit the artists a tag names after feat. or ft. as artists of their own")) { preferences.changePreference { setSplitFeaturedArtists(it) } }
+                    SettingsLink(null, translate("Listening overview")) { navigate(MoreDestination.OverviewSettings) }
+                }
+                SettingsGroup(translate("Ratings")) {
+                    SettingsSwitch(translate("Enable partial star ratings"), state.halfStars, translate("Sources that keep only whole stars get the rating rounded up")) { preferences.setHalfStars(it) }
+                    RatingWritesSwitch(preferences, state.writeRatings, model.sources?.ratingsWaiting ?: 0UL)
+                }
+                SettingsGroup(translate("Files")) {
+                    SettingsSwitch(translate("Write EBU R128 tags to files"), player.settings?.playback?.writeEbuR128Tags == true,
+                        translate("Store calculated loudness in supported music files")) { on -> player.editPreferences { setWriteEbuR128Tags(on) } }
+                    SettingsSwitch(translate("Allow permanently deleting tracks"), state.allowPermanentDelete) { preferences.changePreference { setAllowPermanentDelete(it) } }
+                }
+                SettingsGroup(translate("Security")) {
                     PreferenceChoice(translate("Secret storage"), state.secretStorageMode, listOf(SecretStorageMode.SYSTEM_KEYRING to translate("System keyring"), SecretStorageMode.CONFIG_FILE to translate("Legacy")), select = preferences::changeSecretStorage)
                 }
-                BackupsPage(model, preferences, embedded = true) { navigate(MoreDestination.BackupSettings) }
             }
             else -> Unit
         }
     }
 
+}
+
+/** Writing ratings into files changes them, so turning it on asks first; core words the switch, with
+ *  the ratings still to write. */
+@Composable
+private fun RatingWritesSwitch(preferences: PreferencesConnection, on: Boolean, waiting: ULong) {
+    var asking by remember { mutableStateOf(false) }
+    val texts = remember(waiting) { ratingWritesTexts(waiting) }
+    SettingsSwitch(texts.title, on, texts.subtitle) { if (it) asking = true else preferences.setRatingWrites(false) }
+    if (asking) AlertDialog(onDismissRequest = { asking = false }, title = { Text(texts.heading) }, text = { Text(texts.body) },
+        confirmButton = { TextButton({ asking = false; preferences.setRatingWrites(true) }) { Text(texts.confirm) } },
+        dismissButton = { TextButton({ asking = false }) { Text(translate("Cancel")) } })
 }
 
 @Composable

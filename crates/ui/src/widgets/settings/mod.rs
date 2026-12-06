@@ -22,7 +22,7 @@ pub fn connect_confirmed_reset(
 ) {
     let reset = Rc::new(reset);
     button.connect_clicked(move |button| {
-        let body = if section == Some(SettingsSection::Behavior) {
+        let body = if section == Some(SettingsSection::LibraryReading) {
             tr("Albums and artists are grouped again from your files' tags, which can take a while in a large library.")
         } else {
             tr("The settings in this section go back to their defaults.")

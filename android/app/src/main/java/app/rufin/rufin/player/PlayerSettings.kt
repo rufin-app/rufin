@@ -288,7 +288,6 @@ internal fun PlaybackPreferences(player: PlayerConnection, preferences: Preferen
                         if (rows?.targetLoudness == true) SettingsSliderNumber(translate("Target loudness"), playback.ebuR128TargetLufs,
                             options.minEbuR128TargetLufs..options.maxEbuR128TargetLufs, .1, unit = "LUFS",
                             default = options.defaultEbuR128TargetLufs, marks = options.ebuR128TargetMarks) { change { setEbuR128TargetLufs(it) } }
-                        if (rows?.writeEbuR128Tags == true) PreferenceSwitch("Write EBU R128 tags to files", playback.writeEbuR128Tags) { change { setWriteEbuR128Tags(it) } }
                         PreferenceChoice(translate("Volume scale"), playback.volumeScale.name,
                             listOf(VolumeScale.PERCEPTUAL.name to translate("Perceptual"), VolumeScale.LINEAR.name to translate("Linear")),
                             select = { change { setVolumeScale(VolumeScale.valueOf(it)) } })

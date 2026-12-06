@@ -1,4 +1,5 @@
 mod activity;
+mod advanced;
 pub mod backup;
 use crate::shell::shell::Shell;
 use crate::widgets::layout::{
@@ -140,11 +141,13 @@ enum PreferencesPageKind {
     Integrations,
     Controller,
     Connect,
+    Backups,
     Privacy,
+    Advanced,
 }
 
 impl PreferencesPageKind {
-    const ALL: [Self; 12] = [
+    const ALL: [Self; 14] = [
         Self::General,
         Self::Customization,
         Self::Theme,
@@ -156,7 +159,9 @@ impl PreferencesPageKind {
         Self::Connect,
         Self::Controller,
         Self::Storage,
+        Self::Backups,
         Self::Privacy,
+        Self::Advanced,
     ];
 
     fn name(self) -> &'static str {
@@ -172,7 +177,9 @@ impl PreferencesPageKind {
             Self::Integrations => "integrations",
             Self::Controller => "controller",
             Self::Connect => "connect",
+            Self::Backups => "backups",
             Self::Privacy => "privacy",
+            Self::Advanced => "advanced",
         }
     }
 
@@ -189,7 +196,9 @@ impl PreferencesPageKind {
             Self::Integrations => tr("Integrations"),
             Self::Controller => tr("Controller"),
             Self::Connect => tr("Connect"),
+            Self::Backups => tr("Backups"),
             Self::Privacy => tr("Privacy & Security"),
+            Self::Advanced => tr("Advanced"),
         }
     }
 
@@ -206,7 +215,9 @@ impl PreferencesPageKind {
             Self::Integrations => "rufin-application-x-addon-symbolic",
             Self::Controller => "rufin-phonelink-symbolic",
             Self::Connect => "rufin-network-hotspot-symbolic",
+            Self::Backups => "rufin-drawer-symbolic",
             Self::Privacy => "rufin-system-lock-screen-symbolic",
+            Self::Advanced => "rufin-preferences-other-symbolic",
         }
     }
 
@@ -992,10 +1003,12 @@ fn build_preferences_page(
     kind: PreferencesPageKind,
 ) -> gtk::Widget {
     match kind {
-        PreferencesPageKind::General => general_page(shell, navigation_controls),
+        PreferencesPageKind::General => general_page(shell),
         PreferencesPageKind::Customization => customization::page(shell),
         PreferencesPageKind::Theme => themes::page(shell, false).upcast(),
-        PreferencesPageKind::Privacy => privacy::page(shell, dialog, navigation_controls),
+        PreferencesPageKind::Backups => backup::page(shell).upcast(),
+        PreferencesPageKind::Privacy => privacy::page(shell).upcast(),
+        PreferencesPageKind::Advanced => advanced::page(shell, dialog, navigation_controls),
         PreferencesPageKind::Equalizer => equalizer_page(shell).upcast(),
         PreferencesPageKind::Downloads => library::downloads_page(shell, dialog).upcast(),
         PreferencesPageKind::Storage => storage::page(shell, navigation_controls),
@@ -1049,25 +1062,18 @@ fn page_size_controls(shell: &Rc<Shell>, row: &adw::ComboRow) {
     });
 }
 
-fn general_page(
-    shell: &Rc<Shell>,
-    navigation_controls: &PreferencesNavigationControls,
-) -> gtk::Widget {
+fn general_page(shell: &Rc<Shell>) -> gtk::Widget {
     let resource = "preferences/general.ui";
     let builder = crate::ui_resource::builder(resource);
     crate::objects!(builder, resource, {
         page: adw::PreferencesPage,
         prefer_distinct_track_covers_row: adw::SwitchRow,
-        use_sort_tags_row: adw::SwitchRow,
-        folder_albums_row: adw::SwitchRow,
-        split_featured_artists_row: adw::SwitchRow,
         fit_covers_row: adw::SwitchRow,
         language_row: adw::ComboRow,
         reduce_motion: adw::SwitchRow,
         page_size: adw::ComboRow,
         starting_page_row: adw::ComboRow,
         window_group: adw::PreferencesGroup,
-        activity_overview_row: adw::ActionRow,
         tray_row: adw::SwitchRow,
         tray_icon_row: adw::ComboRow,
         keep_running_row: adw::SwitchRow,
@@ -1075,7 +1081,6 @@ fn general_page(
         type_to_search_row: adw::SwitchRow,
         automatic_updates_row: adw::SwitchRow,
         release_check_interval_row: adw::ComboRow,
-        permanent_delete_row: adw::SwitchRow,
         behavior_group: adw::PreferencesGroup,
         behavior_reset: gtk::Button,
         control_notifications_row: adw::SwitchRow,
@@ -1097,24 +1102,6 @@ fn general_page(
             }
         },
     );
-    shell.settings.bind_switch(
-        &use_sort_tags_row,
-        "sort tag setting",
-        |settings| &mut settings.application.use_sort_tags,
-        |_| {},
-    );
-    shell.settings.bind_switch(
-        &folder_albums_row,
-        "folder album setting",
-        |settings| &mut settings.application.folder_albums,
-        |_| {},
-    );
-    shell.settings.bind_switch(
-        &split_featured_artists_row,
-        "featured artist setting",
-        |settings| &mut settings.application.split_featured_artists,
-        |_| {},
-    );
     let motion_shell = Rc::clone(shell);
     shell.settings.bind_switch(
         &reduce_motion,
@@ -1129,12 +1116,6 @@ fn general_page(
         "whole cover setting",
         |settings| &mut settings.application.fit_covers,
         move |settings| fit_covers_shell.appearance.apply(settings),
-    );
-    shell.settings.bind_switch(
-        &permanent_delete_row,
-        "permanent delete setting",
-        |settings| &mut settings.application.allow_permanent_delete,
-        |_| {},
     );
     // The switches show the reset values; what their toggles would also do runs here.
     let reset_shell = Rc::downgrade(shell);
@@ -1327,7 +1308,7 @@ fn general_page(
         |settings| &mut settings.application.release_notifications_enabled,
         |_| {},
     );
-    activity::wrap_general(shell, &page, &activity_overview_row, navigation_controls)
+    page.upcast()
 }
 fn open_folder(shell: &Rc<Shell>, folder: gtk::gio::File) {
     let shell = Rc::clone(shell);

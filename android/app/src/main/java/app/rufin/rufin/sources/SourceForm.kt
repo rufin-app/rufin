@@ -18,8 +18,6 @@ internal class SourceForm {
     val secret = TextFieldState()
     var verification by mutableStateOf("")
     var trustInvalidCertificate by mutableStateOf(false)
-    var halfStars by mutableStateOf(false)
-    var offersHalfStarSetting by mutableStateOf(false)
     var manualEmby by mutableStateOf(false)
     var subsonicAuth by mutableStateOf("password")
     var fileAuth by mutableStateOf("password")
@@ -37,8 +35,6 @@ internal class SourceForm {
         val saved = editable
         kind = saved.source.kind; name = saved.source.name; integration = editable.integration
         replaceHeaders = false
-        halfStars = saved.source.halfStarsEnabled
-        offersHalfStarSetting = saved.source.offersHalfStarSetting
         url = saved.credentials.serverUrl
         localUrl = saved.credentials.localServerUrl.orEmpty()
         username = saved.credentials.username

@@ -108,6 +108,8 @@ pub(super) const CHOICES: &[(&str, &str)] = &[
     ("library.folder_albums", "/folder_albums"),
     ("library.fit_covers", "/fit_covers"),
     ("library.split_featured_artists", "/split_featured_artists"),
+    ("library.half_stars", "/half_stars"),
+    ("library.write_ratings", "/write_ratings"),
     (
         "library.prefer_distinct_track_covers",
         "/prefer_distinct_track_covers",

@@ -3,6 +3,7 @@ package app.rufin.rufin.settings
 import app.rufin.rufin.shared.rufin_core.SecretStorageMode
 import app.rufin.rufin.shared.rufin_core.SettingsOwner
 import app.rufin.rufin.shared.rufin_core.SettingsSection
+import app.rufin.rufin.shared.rufin_core.SourceOwner
 import app.rufin.rufin.shared.rufin_core.ThemePreference
 import app.rufin.rufin.shared.rufin_core.AccentPreference
 import app.rufin.rufin.shared.rufin_core.ScrobblingOwner
@@ -153,10 +154,15 @@ internal class PreferencesConnection(private val connection: RufinConnection, co
     fun resetSection(section: SettingsSection) = changePreference { resetSettingsSection(section) }
     fun nativeScrobbling(): ScrobblingOwner = checkNotNull(scrobbling)
     fun selectAccent(accent: AccentPreference) = connection.runAction { withContext(Dispatchers.IO) { settings?.setAccent(accent) } }
-    fun changeSecretStorage(mode: SecretStorageMode) = connection.runAction {
+    /** Half stars and rating writes, which the sources' owner sets: it publishes the sources again,
+     *  and queues or drops the ratings to write. */
+    fun setHalfStars(enabled: Boolean) = withSources { setHalfStars(enabled) }
+    fun setRatingWrites(enabled: Boolean) = withSources { setRatingWrites(enabled) }
+    fun changeSecretStorage(mode: SecretStorageMode) = withSources { changeSecretStorage(mode) }
+    private fun withSources(change: suspend SourceOwner.() -> Unit) = connection.runAction {
         val source = connection.connectedService().runtime.value!!.getOrThrow().source()
         try {
-            source.changeSecretStorage(mode)
+            source.change()
         } finally { source.destroy() }
     }
     fun selectThemeAccent(theme: String, id: String) = connection.runAction { withContext(Dispatchers.IO) { settings?.setThemeAccent(theme, id) } }

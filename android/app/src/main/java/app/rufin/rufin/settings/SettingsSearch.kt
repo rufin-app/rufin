@@ -103,9 +103,9 @@ internal fun settingsSearchItems(model: RufinConnection, preferences: Preference
     page(MoreDestination.General) {
         rows(null, "Language")
         rows("Accessibility", "Reduce motion")
-        rows("App settings", "Starting page", "App icon", "Keep running in the background", "Update check interval", "Listening overview")
+        rows("App settings", "Starting page", "App icon", "Keep running in the background", "Update check interval")
         rows("Notifications", "Control notifications", "Release notifications")
-        rows("Behavior", "Prefer distinct track covers", "Use sort tags", "Group albums by folder", "Split featured artists", "Show whole covers", "Allow permanently deleting tracks")
+        rows("Behavior", "Show whole covers", "Prefer distinct track covers")
     }
     page(MoreDestination.OverviewSettings) {
         rows("Monthly", "Open automatically", "Open between")
@@ -180,7 +180,7 @@ internal fun settingsSearchItems(model: RufinConnection, preferences: Preference
         row(translate("Skip low-rated tracks"), summary = translate("Leave out tracks rated two stars or lower"))
     }
     page(MoreDestination.Playback, PlaybackTab.Audio) {
-        rows(null, "Audio output", "Loudness normalization", "Normalization scope", "Target loudness", "Write EBU R128 tags to files", "Volume scale",
+        rows(null, "Audio output", "Loudness normalization", "Normalization scope", "Target loudness", "Volume scale",
             "Audio fade on play/pause")
         rows("Speed", "Playback speed", "Preserve pitch")
     }
@@ -221,13 +221,19 @@ internal fun settingsSearchItems(model: RufinConnection, preferences: Preference
         row(translate("Clear all cache"), target = null)
         row(translate("Clear all data"), target = null)
     }
-    page(MoreDestination.Privacy) {
-        rows(null, "Private mode", "Proxy casting through Rufin", "Casting network", "Secret storage")
-        rows("Backups", "Automatic Backups", "Import Backup", "Export Backup")
-    }
-    page(MoreDestination.BackupSettings) {
+    page(MoreDestination.Backups) {
+        rows(null, "Import Backup", "Export Backup")
         rows("Automatic Backups", "Enable automatic backups", "Backup Folder", "Number of backups", "Schedule", "Weekday", "Hour",
             "Encrypt backups")
+    }
+    page(MoreDestination.Privacy) {
+        rows(null, "Private mode", "Proxy casting through Rufin", "Casting network")
+    }
+    page(MoreDestination.Advanced) {
+        rows("Library", "Use sort tags", "Group albums by folder", "Split featured artists", "Listening overview")
+        rows("Ratings", "Enable partial star ratings", "Write ratings to files")
+        rows("Files", "Write EBU R128 tags to files", "Allow permanently deleting tracks")
+        rows("Security", "Secret storage")
     }
     return items
 }

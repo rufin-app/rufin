@@ -39,8 +39,8 @@ use sources::{
 use tracing::{info, warn};
 
 use crate::settings::{
-    ConfiguredSource, SavedLocalAccess, SettingsFile, StoredSettings, fresh_source_id,
-    load_provider_secret, platform_secret_store, seal_credential,
+    ApplicationPreferences, ConfiguredSource, SavedLocalAccess, SettingsFile, StoredSettings,
+    fresh_source_id, load_provider_secret, platform_secret_store, seal_credential,
 };
 
 const SOURCE_CHECK_INTERVAL: Duration = Duration::from_secs(5 * 60);
@@ -2039,8 +2039,6 @@ impl SourceOwner {
                     credential: reused_credential,
                     music_folder_id: None,
                     local_access: None,
-                    enable_half_stars: false,
-                    write_ratings: false,
                 };
                 let configured = owner.persist_connected_source(&configured, credential)?;
                 persisted_source_id = Some(configuration.source_id.clone());
@@ -2186,17 +2184,12 @@ impl SourceOwner {
         Ok(())
     }
 
-    pub fn set_half_stars(&self, source_id: SourceId, enabled: bool) {
+    /// Sets whether sources that keep whole stars rate in half stars too.
+    pub fn set_half_stars(&self, enabled: bool) {
         let owner = self.clone();
         self.shared.runtime.spawn(async move {
             if let Err(error) = owner.shared.settings.update(|stored| {
-                let configured = stored
-                    .sources
-                    .configured
-                    .iter_mut()
-                    .find(|configured| configured.configuration.source_id == source_id)
-                    .ok_or_else(|| "the configured source no longer exists".to_string())?;
-                configured.enable_half_stars = enabled;
+                stored.ui.application.half_stars = enabled;
                 Ok(())
             }) {
                 owner.shared.warn_nonfatal(&error);
@@ -2206,33 +2199,35 @@ impl SourceOwner {
         });
     }
 
-    /// Sets whether a file source writes ratings into its files' tags. Turning it on queues
-    /// every rating Rufin holds for the source's tracks; turning it off drops the queue and
-    /// leaves the tags that were written.
-    pub fn set_rating_writes(&self, source_id: SourceId, enabled: bool) {
+    /// Sets whether file sources write ratings into their files' tags. Turning it on queues
+    /// every rating Rufin holds for their tracks; turning it off drops the queue and leaves
+    /// the tags that were written.
+    pub fn set_rating_writes(&self, enabled: bool) {
         let owner = self.clone();
         self.shared.runtime.spawn(async move {
-            if let Err(error) = owner.shared.settings.update(|stored| {
-                let configured = stored
+            let files = match owner.shared.settings.update(|stored| {
+                stored.ui.application.write_ratings = enabled;
+                Ok(stored
                     .sources
                     .configured
-                    .iter_mut()
-                    .find(|configured| configured.configuration.source_id == source_id)
-                    .ok_or_else(|| "the configured source no longer exists".to_string())?;
-                configured.write_ratings = enabled;
-                Ok(())
+                    .iter()
+                    .filter(|source| source.configuration.is(library::SourceKind::file_library))
+                    .map(|source| source.configuration.source_id.clone())
+                    .collect::<Vec<_>>())
             }) {
-                owner.shared.warn_nonfatal(&error);
-                return;
-            }
-            let catalog = &owner.shared.catalog;
-            let queue = if enabled {
-                catalog.queue_file_ratings(&source_id).await
-            } else {
-                catalog.drop_file_deliveries(&source_id).await
+                Ok(files) => files,
+                Err(error) => return owner.shared.warn_nonfatal(&error),
             };
-            if let Err(error) = queue {
-                owner.shared.warn_nonfatal(&error.to_string());
+            let catalog = &owner.shared.catalog;
+            for source_id in files {
+                let queue = if enabled {
+                    catalog.queue_file_ratings(&source_id).await
+                } else {
+                    catalog.drop_file_deliveries(&source_id).await
+                };
+                if let Err(error) = queue {
+                    owner.shared.warn_nonfatal(&error.to_string());
+                }
             }
             owner.shared.configured();
             owner.shared.count_waiting_ratings().await;
@@ -2411,8 +2406,6 @@ impl SourceOwner {
                     credential: None,
                     music_folder_id: None,
                     local_access: None,
-                    enable_half_stars: false,
-                    write_ratings: false,
                 });
                 stored.ui.set_download_quality(
                     configuration.source_id.clone(),
@@ -3154,12 +3147,11 @@ impl SourceOwner {
                 .flatten(),
             (None, _) => None,
         };
+        let settings = self.shared.settings.load();
         let deliver = source_id
-            .and_then(|source_id| {
-                configured_source(&self.shared.settings.load().sources, &source_id).ok()
-            })
+            .and_then(|source_id| configured_source(&settings.sources, &source_id).ok())
             .is_some_and(|configured| {
-                writes_ratings(&configured) && matches!(target, FavoriteTarget::Track(_))
+                writes_ratings(&settings, &configured) && matches!(target, FavoriteTarget::Track(_))
                     || configured
                         .configuration
                         .is(|kind| kind.delivers(library::DeliveryKind::Rating))
@@ -3441,16 +3433,19 @@ fn configured_source(
         .ok_or_else(|| "the configured source no longer exists".to_string())
 }
 
-/// Whether a file source writes each rating into its file's tags.
-pub(crate) fn writes_ratings(configured: &ConfiguredSource) -> bool {
-    configured.write_ratings
+/// Whether a source writes each rating into its file's tags: file sources, while the app's
+/// setting is on.
+pub(crate) fn writes_ratings(stored: &StoredSettings, configured: &ConfiguredSource) -> bool {
+    stored.ui.application.write_ratings
         && configured
             .configuration
             .is(library::SourceKind::file_library)
 }
 
-fn half_stars_enabled(configured: &ConfiguredSource) -> bool {
-    configured.configuration.is(library::SourceKind::half_stars) || configured.enable_half_stars
+fn half_stars_enabled(application: &ApplicationPreferences, configured: &ConfiguredSource) -> bool {
+    configured
+        .configuration
+        .is(|kind| kind.half_stars() || application.half_stars && kind.offers_half_star_setting())
 }
 
 fn edit_local_roots(owner: &SourceOwner, edit: impl FnOnce(&mut Vec<PathBuf>) + Send + 'static) {
@@ -3481,19 +3476,19 @@ fn edit_local_roots(owner: &SourceOwner, edit: impl FnOnce(&mut Vec<PathBuf>) + 
     });
 }
 
-fn source_summary(configured: &ConfiguredSource) -> SourceSummary {
+fn source_summary(
+    application: &ApplicationPreferences,
+    configured: &ConfiguredSource,
+) -> SourceSummary {
     let configuration = &configured.configuration;
     SourceSummary {
         id: configuration.source_id.clone(),
         kind: configuration.kind.clone(),
         name: configuration.name.clone(),
-        half_stars_enabled: half_stars_enabled(configured),
+        half_stars_enabled: half_stars_enabled(application, configured),
         owns_playlists: configuration.is(library::SourceKind::owns_playlists),
         supports_playlist_public: configuration.is(library::SourceKind::playlist_public),
         file_library: configuration.is(library::SourceKind::file_library),
-        offers_half_star_setting: configuration.is(library::SourceKind::offers_half_star_setting),
-        writes_ratings: writes_ratings(configured),
-        ratings_waiting: 0,
         stores_lyrics_locally: configuration.is(|kind| {
             kind == library::SourceKind::Local
                 || kind.subsonic() && configured.local_access.is_some()
@@ -3516,11 +3511,7 @@ fn configured_sources(
         .iter()
         .map(|configured| SourceSummary {
             unreachable: unreachable.contains(&configured.configuration.source_id),
-            ratings_waiting: ratings_waiting
-                .get(&configured.configuration.source_id)
-                .copied()
-                .unwrap_or(0),
-            ..source_summary(configured)
+            ..source_summary(&stored.ui.application, configured)
         })
         .collect::<Vec<_>>();
     let local_folders = stored
@@ -3580,6 +3571,7 @@ fn configured_sources(
     ConfiguredSources {
         sources: sources.into(),
         selected_source_id: stored.sources.selected_source_id.clone(),
+        ratings_waiting: ratings_waiting.values().sum(),
         local_folders: local_folders.into(),
         local_excluded_folders: stored
             .sources
@@ -3628,11 +3620,14 @@ fn source_refresh_error_text(error: &SourceError) -> String {
     }
 }
 
-fn editable_source(configured: &ConfiguredSource) -> Result<EditableSource, String> {
+fn editable_source(
+    application: &ApplicationPreferences,
+    configured: &ConfiguredSource,
+) -> Result<EditableSource, String> {
     let configuration = &configured.configuration;
     let mut editable = EditableSource {
         integration: false,
-        source: source_summary(configured),
+        source: source_summary(application, configured),
         credentials: CredentialPreset {
             source_name: configuration.name.clone(),
             server_url: String::new(),
@@ -3752,7 +3747,7 @@ mod source_tests {
         let reference = seal_credential(secrets.as_ref(), &secret).unwrap();
         let configured:Vec<_> = ["one","two"].into_iter().map(|server|ConfiguredSource {
             configuration: SourceConfiguration {source_id:SourceId::new(server),kind:"plex".into(),name:server.into(),provider_payload:serde_json::json!({"version":1,"server_id":server,"profile_id":"profile","base_url":"http://127.0.0.1:9","address_override":"http://127.0.0.1:9","local":true,"relay":false,"owned":true,"trust_invalid_cert":false}).to_string()},
-            credential:Some(reference.clone()),music_folder_id:None,local_access:None,enable_half_stars:false,write_ratings:false,
+            credential:Some(reference.clone()),music_folder_id:None,local_access:None,
         }).collect();
         settings
             .update(|stored| {
@@ -3886,8 +3881,6 @@ mod source_tests {
             credential: None,
             music_folder_id: None,
             local_access: None,
-            enable_half_stars: false,
-            write_ratings: false,
         };
         owner
             .shared
@@ -4102,8 +4095,6 @@ mod source_tests {
                             credential: None,
                             music_folder_id: None,
                             local_access: None,
-                            enable_half_stars: false,
-                            write_ratings: false,
                         });
                         Ok(())
                     })
@@ -4255,8 +4246,6 @@ mod source_tests {
                 credential: Some(crate::settings::Credential::new("held")),
                 music_folder_id: None,
                 local_access: None,
-                enable_half_stars: false,
-                write_ratings: false,
             });
             Ok(())
         }).unwrap();
@@ -4454,8 +4443,6 @@ mod source_tests {
                             credential: None,
                             music_folder_id: None,
                             local_access: None,
-                            enable_half_stars: false,
-                            write_ratings: false,
                         });
                         Ok(())
                     })
@@ -4565,8 +4552,6 @@ mod source_tests {
                             credential: None,
                             music_folder_id: None,
                             local_access: None,
-                            enable_half_stars: false,
-                            write_ratings: false,
                         });
                         Ok(())
                     })
@@ -4853,7 +4838,8 @@ impl SourceOwner {
             )
             .find(|(source, _)| source.configuration.source_id == source_id)
             .map(|(source, integration)| {
-                let mut form = editable_source(source).map_err(SourceError::Other)?;
+                let mut form =
+                    editable_source(&stored.ui.application, source).map_err(SourceError::Other)?;
                 form.integration = integration;
                 Ok(form)
             })

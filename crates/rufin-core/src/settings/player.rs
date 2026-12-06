@@ -95,27 +95,14 @@ pub struct PlaybackRows {
     pub normalization_scope: bool,
     /// Target loudness: while normalization is EBU R128.
     pub target_loudness: bool,
-    /// Write EBU R128 tags to files: while normalization is EBU R128 and the selected source is
-    /// a file library, whose files Rufin writes.
-    pub write_ebu_r128_tags: bool,
 }
 
 #[cfg_attr(feature = "bindings", uniffi::export)]
-pub fn playback_rows(
-    playback: PlaybackSettings,
-    sources: crate::runtime::source::ConfiguredSources,
-) -> PlaybackRows {
-    let ebu = playback.loudness_normalization == LoudnessNormalization::EbuR128;
-    let selected_file_library = sources
-        .sources
-        .iter()
-        .find(|source| Some(&source.id) == sources.selected_source_id.as_ref())
-        .is_some_and(|source| source.file_library);
+pub fn playback_rows(playback: PlaybackSettings) -> PlaybackRows {
     PlaybackRows {
         crossfade: playback.transition_mode == PlaybackTransitionMode::Crossfade,
         normalization_scope: playback.loudness_normalization != LoudnessNormalization::Off,
-        target_loudness: ebu,
-        write_ebu_r128_tags: ebu && selected_file_library,
+        target_loudness: playback.loudness_normalization == LoudnessNormalization::EbuR128,
     }
 }
 

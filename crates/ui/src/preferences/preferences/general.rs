@@ -60,7 +60,6 @@ pub fn playback_page(shell: &Rc<Shell>) -> gtk::Box {
         stream_cache_skips_local: adw::SwitchRow,
         ebu_target_row: adw::ActionRow,
         ebu_target: gtk::Scale,
-        write_ebu_tags_row: adw::SwitchRow,
         output_row: adw::ActionRow,
     });
 
@@ -319,31 +318,16 @@ pub fn playback_page(shell: &Rc<Shell>) -> gtk::Box {
     );
     ebu_target_row.set_activatable_widget(Some(&ebu_target));
 
-    write_ebu_tags_row.set_active(settings.write_ebu_r128_tags);
-    let write_tags_shell = Rc::clone(shell);
-    write_ebu_tags_row.connect_active_notify(move |row| {
-        write_tags_shell
-            .player_ui
-            .update_playback_settings(|settings| {
-                settings.write_ebu_r128_tags = row.is_active();
-            });
-    });
-
     let show_loudness_rows = {
         let shell = Rc::clone(shell);
         let scope = loudness_scope_row.clone();
         let target = ebu_target_row.clone();
-        let write = write_ebu_tags_row.clone();
         move |mode| {
             let mut playback = shell.settings.current.borrow().playback.clone();
             playback.loudness_normalization = mode;
-            let rows = rufin_core::settings::playback_rows(
-                playback,
-                shell.source.configured.borrow().clone(),
-            );
+            let rows = rufin_core::settings::playback_rows(playback);
             scope.set_visible(rows.normalization_scope);
             target.set_visible(rows.target_loudness);
-            write.set_visible(rows.write_ebu_r128_tags);
         }
     };
     show_loudness_rows(settings.loudness_normalization);
@@ -351,7 +335,6 @@ pub fn playback_page(shell: &Rc<Shell>) -> gtk::Box {
     audio_group.add(&loudness_normalization_row);
     audio_group.add(&loudness_scope_row);
     audio_group.add(&ebu_target_row);
-    audio_group.add(&write_ebu_tags_row);
 
     let volume_scale_shell = Rc::clone(shell);
     let volume_scale_row = selection_row(

@@ -309,9 +309,6 @@ mod tests {
             owns_playlists: false,
             supports_playlist_public: false,
             file_library: false,
-            offers_half_star_setting: false,
-            writes_ratings: false,
-            ratings_waiting: 0,
             stores_lyrics_locally: false,
             unreachable: false,
         }
@@ -390,9 +387,6 @@ mod tests {
             owns_playlists: false,
             supports_playlist_public: false,
             file_library: true,
-            offers_half_star_setting: true,
-            writes_ratings: false,
-            ratings_waiting: 0,
             stores_lyrics_locally: true,
             unreachable: false,
         };

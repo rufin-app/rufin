@@ -31,8 +31,9 @@ pub(super) fn items(shell: &Shell) -> Vec<PreferencesSearchItem> {
         (Page::Connect, "preferences/connect.ui"),
         (Page::Controller, "preferences/controller.ui"),
         (Page::Storage, "preferences/storage.ui"),
-        (Page::Storage, "preferences/backup.ui"),
+        (Page::Backups, "preferences/backup.ui"),
         (Page::Privacy, "preferences/privacy.ui"),
+        (Page::Advanced, "preferences/advanced.ui"),
         (Page::Playback, "player/transition_settings.ui"),
     ] {
         let bytes = gtk::gio::resources_lookup_data(

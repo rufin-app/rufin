@@ -278,6 +278,14 @@ preference_group!(#[cfg_attr(feature = "bindings", derive(uniffi::Record))] Appl
     /// Delete permanently on tracks and albums.
     #[serde(default)]
     allow_permanent_delete: bool = false => set_allow_permanent_delete;
+    /// Sources that keep whole stars rate in half stars too, rounded up for the source. Set
+    /// with `SourceOwner::set_half_stars`, which publishes the sources again.
+    #[serde(default)]
+    half_stars: bool = false;
+    /// File sources write each rating into its file's tags. Set with
+    /// `SourceOwner::set_rating_writes`, which queues or drops the ratings to write.
+    #[serde(default)]
+    write_ratings: bool = false;
     #[serde(default = "default_true")]
     show_downloaded_badges: bool = true => set_show_downloaded_badges;
     /// Grids: a red corner on the covers of favorites.

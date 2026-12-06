@@ -1,0 +1,237 @@
+use std::cell::{Cell, RefCell};
+use std::rc::Rc;
+
+use adw::prelude::*;
+use localization::tr;
+use rufin_core::runtime::source::rating_writes_texts;
+use rufin_core::settings::{SecretStorageMode, SettingsSection};
+
+use crate::shell::shell::Shell;
+
+pub(super) fn page(
+    shell: &Rc<Shell>,
+    dialog: &adw::Dialog,
+    navigation_controls: &super::PreferencesNavigationControls,
+) -> gtk::Widget {
+    let resource = "preferences/advanced.ui";
+    let builder = crate::ui_resource::builder(resource);
+    crate::objects!(builder, resource, {
+        page: adw::PreferencesPage,
+        library_group: adw::PreferencesGroup,
+        library_reset: gtk::Button,
+        use_sort_tags_row: adw::SwitchRow,
+        folder_albums_row: adw::SwitchRow,
+        split_featured_artists_row: adw::SwitchRow,
+        half_stars_row: adw::SwitchRow,
+        rating_writes_row: adw::SwitchRow,
+        write_ebu_tags_row: adw::SwitchRow,
+        permanent_delete_row: adw::SwitchRow,
+        secret_storage_row: adw::ComboRow,
+        activity_overview_row: adw::ActionRow,
+    });
+    shell.settings.bind_switch(
+        &use_sort_tags_row,
+        "sort tag setting",
+        |settings| &mut settings.application.use_sort_tags,
+        |_| {},
+    );
+    shell.settings.bind_switch(
+        &folder_albums_row,
+        "folder album setting",
+        |settings| &mut settings.application.folder_albums,
+        |_| {},
+    );
+    shell.settings.bind_switch(
+        &split_featured_artists_row,
+        "featured artist setting",
+        |settings| &mut settings.application.split_featured_artists,
+        |_| {},
+    );
+    shell.settings.bind_section_reset(
+        &library_group,
+        &library_reset,
+        SettingsSection::LibraryReading,
+        || {},
+    );
+    rating_rows(shell, &half_stars_row, &rating_writes_row);
+    shell.settings.bind_switch(
+        &write_ebu_tags_row,
+        "EBU R128 tag setting",
+        |settings| &mut settings.playback.write_ebu_r128_tags,
+        |_| {},
+    );
+    shell.settings.bind_switch(
+        &permanent_delete_row,
+        "permanent delete setting",
+        |settings| &mut settings.application.allow_permanent_delete,
+        |_| {},
+    );
+    secret_storage(shell, dialog, &secret_storage_row);
+    super::activity::wrap(shell, &page, &activity_overview_row, navigation_controls)
+}
+
+/// The half star and rating write switches, which the sources' owner sets: it publishes the
+/// sources again, and queues or drops the ratings to write.
+fn rating_rows(shell: &Rc<Shell>, half_stars: &adw::SwitchRow, writes: &adw::SwitchRow) {
+    // Set while the rows take the committed state, which is no choice of the user's.
+    let following = Rc::new(Cell::new(false));
+    let (shown_half, shown_writes) = (half_stars.downgrade(), writes.downgrade());
+    let follows = Rc::clone(&following);
+    shell
+        .settings
+        .refresh_while_mapped(half_stars, move |settings| {
+            follows.set(true);
+            if let Some(row) = shown_half.upgrade() {
+                row.set_active(settings.application.half_stars);
+            }
+            if let Some(row) = shown_writes.upgrade() {
+                row.set_active(settings.application.write_ratings);
+            }
+            follows.set(false);
+        });
+    let source = shell.products.source.clone();
+    let follows = Rc::clone(&following);
+    half_stars.connect_active_notify(move |row| {
+        if !follows.get() {
+            source.set_half_stars(row.is_active());
+        }
+    });
+
+    let texts = rating_writes_texts(shell.source.configured.borrow().ratings_waiting);
+    writes.set_title(&texts.title);
+    writes.set_subtitle(&texts.subtitle);
+    let source = shell.products.source.clone();
+    let follows = Rc::clone(&following);
+    writes.connect_active_notify(move |row| {
+        if follows.get() {
+            return;
+        }
+        if !row.is_active() {
+            source.set_rating_writes(false);
+            return;
+        }
+        let resource = "preferences/dialogs/rating_writes.ui";
+        let builder = crate::ui_resource::builder(resource);
+        crate::objects!(builder, resource, { confirm: adw::AlertDialog });
+        let texts = rating_writes_texts(0);
+        confirm.set_heading(Some(&texts.heading));
+        confirm.set_body(&texts.body);
+        confirm.set_response_label("write", &texts.confirm);
+        let (weak, follows, source) = (row.downgrade(), Rc::clone(&follows), source.clone());
+        gtk::glib::spawn_future_local(async move {
+            let Some(row) = weak.upgrade() else { return };
+            if confirm.choose_future(Some(&row)).await == "write" {
+                source.set_rating_writes(true);
+            } else {
+                follows.set(true);
+                row.set_active(false);
+                follows.set(false);
+            }
+        });
+    });
+    // The subtitle counts the ratings still to write.
+    let task = Rc::new(RefCell::new(None::<gtk::glib::JoinHandle<()>>));
+    let running = Rc::clone(&task);
+    let source = shell.products.source.clone();
+    writes.connect_map(move |row| {
+        let mut changes = source.configuration_changes();
+        let (weak, source) = (row.downgrade(), source.clone());
+        let next = gtk::glib::spawn_future_local(async move {
+            while changes.changed().await.is_ok() {
+                let Some(row) = weak.upgrade() else { return };
+                let waiting = source.list_sources().ratings_waiting;
+                row.set_subtitle(&rating_writes_texts(waiting).subtitle);
+            }
+        });
+        if let Some(previous) = running.replace(Some(next)) {
+            previous.abort();
+        }
+    });
+    writes.connect_unmap(move |_| {
+        if let Some(task) = task.borrow_mut().take() {
+            task.abort();
+        }
+    });
+}
+
+fn secret_storage(shell: &Rc<Shell>, dialog: &adw::Dialog, row: &adw::ComboRow) {
+    let titles = [tr("Legacy"), tr("System keyring")];
+    let refs = titles.iter().map(String::as_str).collect::<Vec<_>>();
+    row.set_model(Some(&gtk::StringList::new(&refs)));
+    shell.preferences.secret_storage_row.set(Some(row));
+    row.set_selected(mode_index(
+        shell
+            .settings
+            .current
+            .borrow()
+            .application
+            .secret_storage_mode,
+    ));
+    let shell = Rc::clone(shell);
+    let guard = Rc::new(Cell::new(false));
+    let dialog = dialog.downgrade();
+    row.connect_selected_notify(move |row| {
+        if guard.get() {
+            return;
+        }
+        let mode = mode_from_index(row.selected());
+        let previous_mode = shell.settings.current.borrow().application.secret_storage_mode;
+        if mode == previous_mode {
+            return;
+        }
+        let confirm = adw::AlertDialog::builder()
+            .heading(tr("Change Secret Storage"))
+            .body(tr(
+                "This will log you out and clear your secrets including API ones. Your app cache is not touched.",
+            ))
+            .build();
+        let cancel = tr("Cancel");
+        let change = tr("Change");
+        confirm.add_responses(&[("cancel", cancel.as_str()), ("change", change.as_str())]);
+        confirm.set_default_response(Some("cancel"));
+        confirm.set_close_response("cancel");
+        confirm.set_response_appearance("change", adw::ResponseAppearance::Destructive);
+        let row = row.clone();
+        let shell = Rc::clone(&shell);
+        let guard = Rc::clone(&guard);
+        let dialog = dialog.clone();
+        let window = shell.chrome.window.clone();
+        confirm.choose(
+            Some(&window),
+            None::<&gtk::gio::Cancellable>,
+            move |response| {
+                if response.as_str() != "change" {
+                    guard.set(true);
+                    row.set_selected(mode_index(previous_mode));
+                    guard.set(false);
+                    return;
+                }
+                gtk::glib::spawn_future_local(async move {
+                    if shell.set_secret_storage_mode(mode).await {
+                        if let Some(dialog) = dialog.upgrade() {
+                            dialog.close();
+                        }
+                        return;
+                    }
+                    guard.set(true);
+                    row.set_selected(mode_index(previous_mode));
+                    guard.set(false);
+                });
+            },
+        );
+    });
+}
+
+fn mode_index(mode: SecretStorageMode) -> u32 {
+    match mode {
+        SecretStorageMode::ConfigFile => 0,
+        SecretStorageMode::SystemKeyring => 1,
+    }
+}
+
+fn mode_from_index(index: u32) -> SecretStorageMode {
+    match index {
+        1 => SecretStorageMode::SystemKeyring,
+        _ => SecretStorageMode::ConfigFile,
+    }
+}

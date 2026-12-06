@@ -996,7 +996,7 @@ internal fun LibraryScreen(model: RufinConnection, preferences: PreferencesConne
         // Greets while there is no source; the pages keep it once the first one is being added.
         val welcome = remember(sources) {
             if (editSourceId != null || model.sources?.sources?.isEmpty() != true) null
-            else SourceWelcome(preferences, player, importBackup = { close(); openMore(MoreDestination.Privacy) },
+            else SourceWelcome(preferences, player, importBackup = { close(); openMore(MoreDestination.Backups) },
                 join = { device -> close(); openMore(MoreDestination.Connect); model.connect.join(device) })
         }
         SourceSetupScreen(model, close, editSourceId, welcome = welcome)

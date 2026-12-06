@@ -58,8 +58,9 @@ const COMPARED: [(&str, bool); 10] = [
 ];
 /// Kinds whose rows hold their value. This device's own queue is encoded when it is sent.
 const BODIES: [&str; 3] = ["device", "session", "queue"];
-const PREFERENCES: [&str; 7] = [
+const PREFERENCES: [&str; 8] = [
     "prefer_distinct_track_covers",
+    "half_stars",
     "use_sort_tags",
     "folder_albums",
     "split_featured_artists",
@@ -225,6 +226,8 @@ struct SourceValue {
     name: Option<String>,
     payload: Option<String>,
     music_folder_id: Option<String>,
+    /// The half star setting, for peers from before it was the app's, which read it as the
+    /// source's own; peers since share the `half_stars` preference and leave this.
     half_stars: bool,
     owner: Option<String>,
     secret: Option<String>,
@@ -1351,7 +1354,12 @@ impl Records {
                 for source in sources {
                     items.push(secret_item(
                         format!("setting:{kind}:{}", source.configuration.source_id),
-                        &source_value(source, &device, secrets.as_ref())?,
+                        &source_value(
+                            source,
+                            &device,
+                            stored.ui.application.half_stars,
+                            secrets.as_ref(),
+                        )?,
                         &key,
                     )?);
                 }
@@ -1962,6 +1970,13 @@ impl Records {
                 "source" | "integration" => {
                     sources.push((group == "integration", SourceId::new(name), decode(row)?));
                 }
+                // The sources show it, so their owner sets it and publishes them again.
+                "preference" if name == "half_stars" => {
+                    let value = row.value.clone().ok_or("The preference is missing")?;
+                    owner
+                        .source
+                        .set_half_stars(serde_json::from_value(value).map_err(string_error)?);
+                }
                 "preference" => {
                     let value = row.value.clone().ok_or("The preference is missing")?;
                     let name = name.to_owned();
@@ -2337,6 +2352,7 @@ fn plays_key(key: &str) -> Result<(String, String), String> {
 fn source_value(
     source: &ConfiguredSource,
     device: &str,
+    half_stars: bool,
     secrets: &dyn secrets::SecretStore,
 ) -> Result<SourceValue, String> {
     let configuration = &source.configuration;
@@ -2354,7 +2370,7 @@ fn source_value(
             name: None,
             payload: None,
             music_folder_id: source.music_folder_id.clone(),
-            half_stars: source.enable_half_stars,
+            half_stars,
             owner,
             secret: None,
         });
@@ -2364,7 +2380,7 @@ fn source_value(
         name: Some(configuration.name.clone()),
         payload: Some(configuration.provider_payload.clone()),
         music_folder_id: source.music_folder_id.clone(),
-        half_stars: source.enable_half_stars,
+        half_stars,
         owner: None,
         secret: source
             .credential
@@ -2390,7 +2406,6 @@ fn received_source(
         if owner == device {
             return Ok(existing.map(|mut source| {
                 source.music_folder_id = value.music_folder_id;
-                source.enable_half_stars = value.half_stars;
                 source
             }));
         }
@@ -2405,12 +2420,9 @@ fn received_source(
             credential: None,
             music_folder_id: None,
             local_access: None,
-            enable_half_stars: false,
-            write_ratings: false,
         });
         source.configuration.provider_payload = payload;
         source.music_folder_id = value.music_folder_id;
-        source.enable_half_stars = value.half_stars;
         return Ok(Some(source));
     }
     let old = existing
@@ -2439,10 +2451,7 @@ fn received_source(
         },
         credential,
         music_folder_id: value.music_folder_id,
-        // Writing ratings into files is this device's own choice.
-        write_ratings: existing.as_ref().is_some_and(|source| source.write_ratings),
         local_access: existing.and_then(|source| source.local_access),
-        enable_half_stars: value.half_stars,
     }))
 }
 
@@ -2471,6 +2480,7 @@ pub(super) fn shared_settings(stored: &crate::settings::StoredSettings) -> Optio
 fn preference(ui: &crate::settings::Settings, name: &str) -> Result<Value, String> {
     Ok(match name {
         "prefer_distinct_track_covers" => json!(ui.application.prefer_distinct_track_covers),
+        "half_stars" => json!(ui.application.half_stars),
         "use_sort_tags" => json!(ui.application.use_sort_tags),
         "folder_albums" => json!(ui.application.folder_albums),
         "split_featured_artists" => json!(ui.application.split_featured_artists),

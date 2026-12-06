@@ -2,7 +2,7 @@ import { api, browserHeaders, state } from "./connection.js";
 import { qualityControls } from "./audio-quality.js";
 import { init as initController, refreshSessions } from "./controller.js";
 import { closeIntegration, init as initIntegrations, integrationOpen, loadIntegrations, showIntegrations } from "./integrations.js";
-import { openSource, sourceIcon, sources, updateSources } from "./sources.js";
+import { openSource, ratings, sourceIcon, sources, updateSources } from "./sources.js";
 import { hideLyricsStage, previewLyricsDisplay, showLyricsStage } from "./player.js";
 import { $, applyGrids, applyMotion, calm, el, icon, notice, openPopup, run, tr, setLayoutSettings, wakeFullscreen } from "./ui.js";
 
@@ -647,15 +647,12 @@ async function importActivity(file) {
   notice(result.message);
 }
 
-// The source whose page is open.
-let shownSource = null;
-
-// A file source writes its ratings into its files when its switch is on. Core words the
-// switch, with the ratings still to write, and the question asked before it turns on.
+// The rating switches the sources' owner sets. Core words the rating write switch, with the
+// ratings still to write, and the question asked before it turns on.
 function showRatingWrites() {
-  const setting = sources.find((item) => item.id === shownSource)?.rating_writes;
-  $("pref-source-settings").hidden = !setting;
-  if (!setting) return;
+  if (!ratings) return;
+  $("pref-half-stars").checked = ratings.half_stars;
+  const setting = ratings.rating_writes;
   $("pref-rating-writes").checked = setting.enabled;
   $("pref-rating-writes-title").textContent = setting.texts.title;
   $("pref-rating-writes-subtitle").textContent = setting.texts.subtitle;
@@ -664,11 +661,10 @@ function showRatingWrites() {
   $("rating-writes-confirm").textContent = setting.texts.confirm;
 }
 
-function setRatingWrites(enabled) {
-  $("pref-rating-writes").checked = enabled;
+function setRatingSwitch(path, enabled) {
   return run(async () => {
     try {
-      await api("/sources/rating-writes", "POST", { source: shownSource, enabled });
+      await api(path, "POST", { enabled });
     } catch (error) {
       showRatingWrites();
       throw error;
@@ -676,10 +672,13 @@ function setRatingWrites(enabled) {
   });
 }
 
+function setRatingWrites(enabled) {
+  $("pref-rating-writes").checked = enabled;
+  return setRatingSwitch("/sources/rating-writes", enabled);
+}
+
 function showSource(item) {
   showPage("source", item.name);
-  shownSource = item.id;
-  showRatingWrites();
   const action = (title, run, className = "") => {
     const row = el("button", `pref-row pref-action ${className}`, title);
     row.type = "button";
@@ -786,7 +785,7 @@ function init() {
   for (const node of document.querySelectorAll(".pref-range input")) rangeControls(node);
   for (const button of document.querySelectorAll("[data-reset-section]"))
     button.addEventListener("click", () => {
-      const body = button.dataset.resetSection === "behavior"
+      const body = button.dataset.resetSection === "library_reading"
         ? tr("Albums and artists are grouped again from your files' tags, which can take a while in a large library.")
         : tr("The settings in this section go back to their defaults.");
       if (confirm(`${tr("Reset to defaults?")}\n${body}`))
@@ -808,6 +807,8 @@ function init() {
     event.target.value = "";
     if (file) run(() => importActivity(file));
   });
+  $("pref-half-stars").addEventListener("change", (event) =>
+    setRatingSwitch("/sources/half-stars", event.target.checked));
   // Off is set at once. On asks first, and the switch stays off until the answer.
   $("pref-rating-writes").addEventListener("change", (event) => {
     if (!event.target.checked) return setRatingWrites(false);

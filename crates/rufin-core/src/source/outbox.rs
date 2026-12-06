@@ -47,7 +47,7 @@ impl Outbox {
 impl Feature for Outbox {
     fn wanted(&self, settings: &StoredSettings, _: &Catalog) -> bool {
         settings.sources.configured.iter().any(|source| {
-            writes_ratings(source)
+            writes_ratings(settings, source)
                 || source.configuration.is(|kind| {
                     kind.delivers(DeliveryKind::Favorite) || kind.delivers(DeliveryKind::Rating)
                 })
@@ -235,8 +235,9 @@ impl SourceOwner {
     /// Writes a rating into its file, unless the file already has it. A file that takes no
     /// rating leaves it Rufin's own.
     async fn write(&self, source_id: &SourceId, written: Option<i64>, delivery: &Delivery) -> Sent {
-        let writes = configured_source(&self.shared.settings.load().sources, source_id)
-            .is_ok_and(|configured| writes_ratings(&configured));
+        let settings = self.shared.settings.load();
+        let writes = configured_source(&settings.sources, source_id)
+            .is_ok_and(|configured| writes_ratings(&settings, &configured));
         let Some(source_key) = self.shared.catalog.source_key(source_id).filter(|_| writes) else {
             return Sent::Undeliverable;
         };

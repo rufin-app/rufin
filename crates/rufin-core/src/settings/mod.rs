@@ -115,11 +115,6 @@ pub(crate) struct ConfiguredSource {
     pub(crate) music_folder_id: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) local_access: Option<SavedLocalAccess>,
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub(crate) enable_half_stars: bool,
-    /// A file source writes each rating into its file's tags.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub(crate) write_ratings: bool,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
@@ -1361,10 +1356,52 @@ const LEGACY_TRANSLATIONS_KEY: &str = "prefer_translations";
 /// keeps it in the file and loses it on every read.
 const LEGACY_LASTFM_COVERS: &str = "lastfm";
 
+/// Takes out the half star and rating write switches each source had before they were the
+/// app's, and turns the app's switch on when this device's choice was on for a source; a
+/// switch the app already has stays. Returns whether a source had one.
+fn lift_source_ratings(settings: &mut serde_json::Value) -> bool {
+    let mut lifted = false;
+    let mut on = [false; 2];
+    let configured = settings
+        .get_mut("sources")
+        .and_then(|sources| sources.get_mut("configured"))
+        .and_then(serde_json::Value::as_array_mut);
+    for source in configured.into_iter().flatten() {
+        let Some(fields) = source.as_object_mut() else {
+            continue;
+        };
+        // A peer's switch was its owner's choice, which its owner lifts and shares.
+        let own_half_stars = fields
+            .get("kind")
+            .and_then(serde_json::Value::as_str)
+            .and_then(library::SourceKind::parse)
+            .is_some_and(|kind| {
+                kind != library::SourceKind::Peer && kind.offers_half_star_setting()
+            });
+        if let Some(half_stars) = fields.remove("enable_half_stars") {
+            lifted = true;
+            on[0] |= own_half_stars && half_stars.as_bool() == Some(true);
+        }
+        if let Some(write) = fields.remove("write_ratings") {
+            lifted = true;
+            on[1] |= write.as_bool() == Some(true);
+        }
+    }
+    if let Some(fields) = settings.as_object_mut() {
+        for (key, on) in ["half_stars", "write_ratings"].into_iter().zip(on) {
+            if on && !fields.contains_key(key) {
+                fields.insert(key.into(), serde_json::Value::Bool(true));
+            }
+        }
+    }
+    lifted
+}
+
 pub(crate) fn decode_settings(
     raw: &serde_json::Value,
 ) -> Result<(StoredSettings, Vec<Vec<String>>), String> {
     let mut migrated = raw.clone();
+    lift_source_ratings(&mut migrated);
     if migrated.get("equalizer").is_none()
         && let Some(legacy) = raw.get("playback").and_then(|p| p.get("equalizer"))
     {
@@ -1427,6 +1464,7 @@ fn read_startup_settings(path: &Path) -> Result<(StoredSettings, bool), String> 
     }
     let migrated = raw.get(LEGACY_MIX_KEY).is_some()
         || raw.get(LEGACY_TRANSLATIONS_KEY).is_some()
+        || lift_source_ratings(&mut raw.clone())
         || raw.get("equalizer").is_none()
             && raw
                 .get("playback")
@@ -1542,6 +1580,7 @@ pub(crate) fn write_settings(
                 .map_err(|e| e.to_string())?,
         );
     }
+    lift_source_ratings(&mut merged);
     if merged.get("equalizer").is_none() {
         merged["equalizer"] = serde_json::to_value(&value.equalizer).map_err(|e| e.to_string())?;
     }
@@ -1725,6 +1764,30 @@ mod tests {
         let choices = fs::read_to_string(&path).unwrap();
         assert!(!choices.contains("prefer_translations"));
         assert!(choices.contains("translations = \"instead\""));
+    }
+
+    #[test]
+    fn source_rating_switches_become_the_apps_and_leave_the_sources() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("rufin.toml");
+        fs::write(&path, "").unwrap();
+        fs::write(
+            directory.path().join("state.json"),
+            r#"{"sources":{"configured":[
+                {"source_id":"local","kind":"local","name":"Local","provider_payload":"{}","write_ratings":true},
+                {"source_id":"peer","kind":"peer","name":"Phone","provider_payload":"{\"device\":\"phone\"}","enable_half_stars":true}
+            ]}}"#,
+        )
+        .unwrap();
+        let opened = SettingsFile::open(path.clone()).unwrap().load();
+        assert!(opened.ui.application.write_ratings);
+        // A peer's switch was its owner's choice.
+        assert!(!opened.ui.application.half_stars);
+        let choices = fs::read_to_string(&path).unwrap();
+        assert!(choices.contains("write_ratings = true"));
+        let state = fs::read_to_string(directory.path().join("state.json")).unwrap();
+        assert!(!state.contains("enable_half_stars") && !state.contains("write_ratings"));
+        assert_eq!(*SettingsFile::open(path).unwrap().load(), *opened);
     }
 
     #[test]

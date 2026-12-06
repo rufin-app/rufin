@@ -589,6 +589,35 @@ impl BackupOwner {
             .clone()
     }
 
+    /// Encrypts scheduled backups with `passphrase`, which is saved for them, or stops
+    /// encrypting them and forgets the saved one: they are encrypted only while one is saved.
+    pub async fn set_encryption(&self, passphrase: Option<String>) -> Result<(), SettingsError> {
+        let encrypt = passphrase.is_some();
+        match passphrase {
+            Some(passphrase) => self.save_schedule_password(passphrase).await?,
+            None => {
+                let owner = self.clone();
+                self.runtime
+                    .spawn_blocking(move || {
+                        backup_password_store(
+                            &owner.settings.file().load(),
+                            owner.settings.file().config_dir(),
+                        )
+                        .delete_secret(&backup_password_key())
+                        .map_err(|error| error.to_string())
+                    })
+                    .await
+                    .map_err(|error| error.to_string())??;
+            }
+        }
+        self.settings
+            .update_preferences(move |ui| {
+                ui.application.backup.encrypt = encrypt;
+                Ok(())
+            })
+            .map_err(Into::into)
+    }
+
     pub async fn save_schedule_password(&self, passphrase: String) -> Result<(), SettingsError> {
         let owner = self.clone();
         self.runtime
@@ -1038,8 +1067,6 @@ mod tests {
             credential: Some(Credential::new(reference)),
             music_folder_id: None,
             local_access: None,
-            enable_half_stars: false,
-            write_ratings: false,
         }
     }
 

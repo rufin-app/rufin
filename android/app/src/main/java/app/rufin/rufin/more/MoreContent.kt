@@ -5,7 +5,7 @@ import app.rufin.rufin.player.PlaybackPreferences
 import app.rufin.rufin.settings.ThemeSettingsPage
 import app.rufin.rufin.settings.StorageSettingsPage
 import app.rufin.rufin.settings.OverviewSettingsPage
-import app.rufin.rufin.settings.BackupSettingsPage
+import app.rufin.rufin.settings.BackupsPage
 import app.rufin.rufin.activity.ListeningOverviewPage
 import app.rufin.rufin.player.PlayerConnection
 import app.rufin.rufin.player.PlayerSettingsContent
@@ -66,17 +66,16 @@ internal enum class MoreDestination(val title: String) {
     Versions("Version History"), Logs("Logs"),
     General("General"), Customization("Customization"), Theme("Theme"), Integrations("Integrations"), Integration("Integrations"),
     Playback("Playback"), Equalizer("Equalizer"), Library("Library"), Downloads("Downloads"),
-    Connect("Connect"), Controller("Controller"), Storage("Storage"), Privacy("Privacy & Security"),
-    DownloadSettings("Downloads"),
-    BackupSettings("Backup Settings");
+    Connect("Connect"), Controller("Controller"), Storage("Storage"), Backups("Backups"), Privacy("Privacy & Security"),
+    Advanced("Advanced"),
+    DownloadSettings("Downloads");
 
     // The sidebar opens Settings and the Listening overview; About and Logs are pages of Settings.
     val parent get() = when (this) {
         Root, Overview -> null
         Versions -> About
         Integration -> Integrations
-        BackupSettings -> Privacy
-        OverviewSettings -> General
+        OverviewSettings -> Advanced
         DownloadSettings -> Downloads
         else -> Root
     }
@@ -102,7 +101,9 @@ internal enum class MoreDestination(val title: String) {
         Connect -> "rufin-network-hotspot-symbolic"
         Controller -> "rufin-phonelink-symbolic"
         Storage -> "rufin-drive-harddisk-symbolic"
+        Backups -> "rufin-drawer-symbolic"
         Privacy -> "rufin-system-lock-screen-symbolic"
+        Advanced -> "rufin-preferences-other-symbolic"
         else -> null
     }
 }
@@ -185,7 +186,9 @@ internal fun MoreContent(model: RufinConnection, preferences: PreferencesConnect
             }
             SettingsGroup {
                 SettingsCategory(MoreDestination.Storage, navigate, open)
+                SettingsCategory(MoreDestination.Backups, navigate, open)
                 SettingsCategory(MoreDestination.Privacy, navigate, open)
+                SettingsCategory(MoreDestination.Advanced, navigate, open)
             }
             SettingsGroup {
                 SettingsCategory(MoreDestination.About, navigate, open, listOf("v${BuildConfig.VERSION_NAME}"))
@@ -211,7 +214,8 @@ internal fun MoreContent(model: RufinConnection, preferences: PreferencesConnect
         MoreDestination.Root -> {}
         MoreDestination.Library -> SourcesPage(model, onAddSource, onEditSource)
         MoreDestination.General,
-        MoreDestination.Privacy -> AppSettingsPage(visible, model, preferences, player, browse, navigate)
+        MoreDestination.Privacy,
+        MoreDestination.Advanced -> AppSettingsPage(visible, model, preferences, player, browse, navigate)
         MoreDestination.Playback -> PlaybackPreferences(player, preferences, model.sources?.sources.orEmpty(), onOutput)
         MoreDestination.Integrations -> IntegrationsPage(model, preferences, player, openIntegration)
         MoreDestination.Integration -> integration?.let { page -> key(page.id) {
@@ -219,7 +223,7 @@ internal fun MoreContent(model: RufinConnection, preferences: PreferencesConnect
         } } ?: LaunchedEffect(Unit) { back() }
         MoreDestination.Downloads -> DownloadsPage(model, player) { navigate(MoreDestination.DownloadSettings) }
         MoreDestination.DownloadSettings -> DownloadSettingsPage(model, preferences)
-        MoreDestination.BackupSettings -> BackupSettingsPage(model, preferences)
+        MoreDestination.Backups -> BackupsPage(model, preferences)
         MoreDestination.OverviewSettings -> OverviewSettingsPage(preferences)
         MoreDestination.Customization -> CustomizationSettingsPage(preferences, browse, player)
         MoreDestination.Theme -> ThemeSettingsPage(preferences)

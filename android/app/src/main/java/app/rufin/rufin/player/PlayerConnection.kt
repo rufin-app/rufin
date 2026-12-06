@@ -38,7 +38,7 @@ internal class PlayerConnection(private val connection: RufinConnection) {
     val settings by derivedStateOf(structuralEqualityPolicy()) { connection.preferences?.player }
     /** Which playback preference rows show, as on every client. */
     val playbackRows by derivedStateOf(structuralEqualityPolicy()) {
-        settings?.playback?.let { playback -> connection.sources?.let { playbackRows(playback, it) } }
+        settings?.playback?.let { playbackRows(it) }
     }
     var preferenceOptions by mutableStateOf<PlayerPreferenceOptions?>(null)
         private set

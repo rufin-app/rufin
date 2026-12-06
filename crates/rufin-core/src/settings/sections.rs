@@ -30,9 +30,11 @@ pub enum SettingsSection {
     AutoDj,
     /// What the Listening overview shows; when it opens stays.
     ActivityOverviewDisplay,
-    /// How the library reads covers, sort tags and grouping, and whether tracks can be deleted
-    /// for good; a changed grouping groups the file sources' tracks again.
+    /// Which covers the library shows.
     Behavior,
+    /// How the library reads sort tags and grouping; a changed grouping groups the file
+    /// sources' tracks again.
+    LibraryReading,
 }
 
 macro_rules! restore {
@@ -122,10 +124,13 @@ impl Settings {
                 defaults,
                 application.fit_covers,
                 application.prefer_distinct_track_covers,
+            ),
+            SettingsSection::LibraryReading => restore!(
+                self,
+                defaults,
                 application.use_sort_tags,
                 application.folder_albums,
                 application.split_featured_artists,
-                application.allow_permanent_delete,
             ),
             SettingsSection::ActivityOverviewDisplay => restore!(
                 self,

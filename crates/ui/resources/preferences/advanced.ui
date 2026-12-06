@@ -1,0 +1,90 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<interface domain="rufin">
+  <requires lib="gtk" version="4.20" />
+  <requires lib="libadwaita" version="1.9" />
+  <object class="AdwPreferencesPage" id="page">
+    <property name="title" translatable="yes">Advanced</property>
+    <child>
+      <object class="AdwPreferencesGroup" id="library_group">
+        <property name="title" translatable="yes">Library</property>
+        <property name="header-suffix">
+          <object class="GtkButton" id="library_reset">
+            <property name="label" translatable="yes">Reset</property>
+            <property name="tooltip-text" translatable="yes">Reset to defaults</property>
+            <property name="valign">end</property>
+            <style><class name="destructive-action"/></style>
+          </object>
+        </property>
+        <child>
+          <object class="AdwSwitchRow" id="use_sort_tags_row">
+            <property name="title" translatable="yes">Use sort tags</property>
+            <property name="subtitle" translatable="yes">Sort artists and albums by their sort tags instead of their names</property>
+          </object>
+        </child>
+        <child>
+          <object class="AdwSwitchRow" id="folder_albums_row">
+            <property name="title" translatable="yes">Group albums by folder</property>
+            <property name="subtitle" translatable="yes">Files without an album artist tag form one album per folder instead of one per artist</property>
+          </object>
+        </child>
+        <child>
+          <object class="AdwSwitchRow" id="split_featured_artists_row">
+            <property name="title" translatable="yes">Split featured artists</property>
+            <property name="subtitle" translatable="yes">Credit the artists a tag names after feat. or ft. as artists of their own</property>
+          </object>
+        </child>
+        <child>
+          <object class="AdwActionRow" id="activity_overview_row">
+            <property name="title" translatable="yes">Listening overview</property>
+            <property name="activatable">true</property>
+            <child type="suffix">
+              <object class="GtkImage">
+                <property name="icon-name">rufin-go-next-symbolic</property>
+              </object>
+            </child>
+          </object>
+        </child>
+      </object>
+    </child>
+    <child>
+      <object class="AdwPreferencesGroup">
+        <property name="title" translatable="yes">Ratings</property>
+        <child>
+          <object class="AdwSwitchRow" id="half_stars_row">
+            <property name="title" translatable="yes">Enable partial star ratings</property>
+            <property name="subtitle" translatable="yes">Sources that keep only whole stars get the rating rounded up</property>
+          </object>
+        </child>
+        <child>
+          <object class="AdwSwitchRow" id="rating_writes_row" />
+        </child>
+      </object>
+    </child>
+    <child>
+      <object class="AdwPreferencesGroup">
+        <property name="title" translatable="yes">Files</property>
+        <child>
+          <object class="AdwSwitchRow" id="write_ebu_tags_row">
+            <property name="title" translatable="yes">Write EBU R128 tags to files</property>
+            <property name="subtitle" translatable="yes">Store calculated loudness in supported music files</property>
+          </object>
+        </child>
+        <child>
+          <object class="AdwSwitchRow" id="permanent_delete_row">
+            <property name="title" translatable="yes">Allow permanently deleting tracks</property>
+          </object>
+        </child>
+      </object>
+    </child>
+    <child>
+      <object class="AdwPreferencesGroup">
+        <property name="title" translatable="yes">Security</property>
+        <child>
+          <object class="AdwComboRow" id="secret_storage_row">
+            <property name="title" translatable="yes">Secret storage</property>
+          </object>
+        </child>
+      </object>
+    </child>
+  </object>
+</interface>

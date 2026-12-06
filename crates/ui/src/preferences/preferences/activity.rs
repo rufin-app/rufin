@@ -4,9 +4,10 @@ use adw::prelude::*;
 use rufin_core::settings::app::ActivityOverviewSettings;
 use std::rc::Rc;
 
-pub(super) fn wrap_general(
+/// Puts `page` under a navigation whose `entry` row opens the Listening overview settings.
+pub(super) fn wrap(
     shell: &Rc<Shell>,
-    general: &adw::PreferencesPage,
+    page: &adw::PreferencesPage,
     entry: &adw::ActionRow,
     controls: &PreferencesNavigationControls,
 ) -> gtk::Widget {
@@ -19,7 +20,7 @@ pub(super) fn wrap_general(
         yearly_before: gtk::SpinButton, yearly_after: gtk::SpinButton,
         monthly_between_row: adw::ActionRow, yearly_between_row: adw::ActionRow,
     });
-    root.set_child(Some(general));
+    root.set_child(Some(page));
     controls.set_navigation(&navigation);
     controls.set_nested_page_visible(false);
     let weak_navigation = navigation.downgrade();

@@ -24,8 +24,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 @Composable
-internal fun BackupsPage(model: RufinConnection, preferences: PreferencesConnection,
-    embedded: Boolean = false, openSettings: () -> Unit) {
+internal fun BackupsPage(model: RufinConnection, preferences: PreferencesConnection) {
     val scope = rememberCoroutineScope()
     val context = androidx.compose.ui.platform.LocalContext.current
     val picker = remember(context) { context.hasDocumentPicker() }
@@ -66,20 +65,17 @@ internal fun BackupsPage(model: RufinConnection, preferences: PreferencesConnect
             summary = preview.manifest()
         }
     }
-    SettingsPage(embedded = embedded) {
+    SettingsPage {
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         message?.let { Text(it, Modifier.padding(horizontal = 8.dp)) }
-        SettingsGroup(translate("Backups")) {
-            SettingsLink(null, translate("Automatic Backups"), open = openSettings)
-            // A backup is imported from a document and exported to one.
-            if (picker) {
-                SettingsRow(translate("Import Backup"), modifier = Modifier.alpha(if (busy) .38f else 1f)
-                    .clickable(enabled = !busy) { contents = defaultBackupContents(); importing = true })
-                SettingsRow(translate("Export Backup"), modifier = Modifier.alpha(if (busy) .38f else 1f)
-                    .clickable(enabled = !busy) { importing = false })
-            }
-            scheduleError?.let { SettingsRow(translate("Scheduled Backup Failed"), summary = it) }
+        // A backup is imported from a document and exported to one.
+        if (picker) SettingsGroup {
+            SettingsRow(translate("Import Backup"), modifier = Modifier.alpha(if (busy) .38f else 1f)
+                .clickable(enabled = !busy) { contents = defaultBackupContents(); importing = true })
+            SettingsRow(translate("Export Backup"), modifier = Modifier.alpha(if (busy) .38f else 1f)
+                .clickable(enabled = !busy) { importing = false })
         }
+        AutomaticBackupSettings(model, preferences, scheduleError)
     }
     importing?.let { importBackup ->
         BackupPasswordDialog(importBackup, contents, { contents = it }, dismiss = { importing = null }) { passphrase ->
@@ -108,20 +104,22 @@ internal fun BackupsPage(model: RufinConnection, preferences: PreferencesConnect
 
 @Composable
 internal fun BackupPasswordDialog(importing: Boolean, contents: BackupContents = defaultBackupContents(),
-    changeContents: (BackupContents) -> Unit = {}, dismiss: () -> Unit, continueAction: (String?) -> Unit) {
+    changeContents: (BackupContents) -> Unit = {},
+    /** Whether an export may go without a password. */
+    unencrypted: Boolean = true, dismiss: () -> Unit, continueAction: (String?) -> Unit) {
     val password = remember { TextFieldState() }
-    var unencrypted by remember { mutableStateOf(false) }
+    var plain by remember { mutableStateOf(false) }
     AlertDialog(onDismissRequest = dismiss, title = { Text(translate("Backup Password")) }, text = {
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            OutlinedSecureTextField(password, Modifier.fillMaxWidth(), enabled = importing || !unencrypted,
+            OutlinedSecureTextField(password, Modifier.fillMaxWidth(), enabled = importing || !plain,
                 label = { Text(translate("Password")) }, colors = settingsTextFieldColors())
             if (importing) {
                 Text(translate("Leave empty for an unencrypted archive."), style = MaterialTheme.typography.bodySmall)
                 BackupContentsControls(contents, changeContents)
-            } else SettingsSwitch(translate("Do not encrypt"), unencrypted) { unencrypted = it }
+            } else if (unencrypted) SettingsSwitch(translate("Do not encrypt"), plain) { plain = it }
         }
-    }, confirmButton = { TextButton({ continueAction(password.text.toString().takeIf { it.isNotEmpty() && (importing || !unencrypted) }) },
-        enabled = importing || unencrypted || password.text.isNotEmpty()) { Text(translate("Continue")) } },
+    }, confirmButton = { TextButton({ continueAction(password.text.toString().takeIf { it.isNotEmpty() && (importing || !plain) }) },
+        enabled = importing || plain || password.text.isNotEmpty()) { Text(translate("Continue")) } },
         dismissButton = { TextButton(dismiss) { Text(translate("Cancel")) } })
 }
 

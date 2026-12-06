@@ -154,6 +154,7 @@ const SECTIONS: &[SettingsSection] = &[
     SettingsSection::LyricsProviders,
     SettingsSection::AutoDj,
     SettingsSection::Behavior,
+    SettingsSection::LibraryReading,
 ];
 
 async fn values(products: &ProductHandles) -> Result<Value, Error> {
@@ -225,8 +226,7 @@ async fn values(products: &ProductHandles) -> Result<Value, Error> {
         "line_spacings": [*rufin_core::lyrics::LYRICS_LINE_SPACINGS.start(), *rufin_core::lyrics::LYRICS_LINE_SPACINGS.end()],
     });
     let sources = products.source.list_sources();
-    let playback_rows =
-        rufin_core::settings::playback_rows(settings.playback.clone(), sources.clone());
+    let playback_rows = rufin_core::settings::playback_rows(settings.playback.clone());
     drop(settings);
     let blocks = products
         .settings

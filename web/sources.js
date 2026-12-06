@@ -8,6 +8,8 @@ import { navigate, reopen } from "./library.js";
 import { $, button, el, icon, notice, openPopup, run } from "./ui.js";
 
 let sources = [];
+// The app-wide rating switches the sources follow, as core words them.
+let ratings = null;
 
 let libraries = [];
 
@@ -15,6 +17,7 @@ let unavailableFolders = [];
 
 function updateSources(configured) {
   sources = configured.sources;
+  ratings = configured.ratings;
   // Says once which Local folder cannot be read; the host's own window chooses it again.
   const lost = configured.unavailable_folders || [];
   for (const folder of lost)
@@ -599,6 +602,7 @@ function sourceInput() {
 export {
   openSource,
   openWelcome,
+  ratings,
   showSourceProgress,
   sources,
   sourceIcon,

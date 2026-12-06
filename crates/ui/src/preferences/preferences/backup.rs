@@ -3,6 +3,7 @@ use adw::prelude::*;
 use gtk::{gio, glib};
 use localization::{msgid, tr, tr_with};
 use rufin_core::backup::format::{BackupContents, BackupFrequency};
+use std::cell::Cell;
 use std::rc::Rc;
 
 const CONTENT_FIELDS: [fn(&mut BackupContents) -> &mut bool; 7] = [
@@ -40,17 +41,12 @@ fn selected_contents(rows: &[adw::SwitchRow; 7]) -> BackupContents {
     contents
 }
 
-pub(super) fn group(
-    shell: &Rc<Shell>,
-    navigation: &adw::NavigationView,
-    navigation_controls: &super::PreferencesNavigationControls,
-) -> adw::PreferencesGroup {
+pub(super) fn page(shell: &Rc<Shell>) -> adw::PreferencesPage {
     let resource = "preferences/backup.ui";
     let builder = crate::ui_resource::builder(resource);
     crate::objects!(builder, resource, {
-        backup_group: adw::PreferencesGroup, enabled: adw::SwitchRow, contents_slot: adw::PreferencesGroup,
+        backup_page: adw::PreferencesPage, enabled: adw::SwitchRow, contents_slot: adw::PreferencesGroup,
         retention_count: gtk::SpinButton, schedule_error: adw::ActionRow, export_button: gtk::Button, restore_button: gtk::Button,
-        automatic_row: adw::ActionRow, settings_page: adw::NavigationPage,
         folder_row: adw::ActionRow, choose_folder: gtk::Button, reset_folder: gtk::Button, open_folder: gtk::Button,
         encrypt: adw::SwitchRow, scheduled_password: adw::PasswordEntryRow,
         schedule: gtk::DropDown, weekday: gtk::DropDown, weekday_field: gtk::Box, hour: gtk::DropDown,
@@ -74,16 +70,7 @@ pub(super) fn group(
     if let Some(uri) = settings.destination_uri {
         let path = gio::File::for_uri(&uri).parse_name();
         folder_row.set_subtitle(&path);
-        automatic_row.set_subtitle(&path);
     }
-    let navigation = navigation.downgrade();
-    let controls = navigation_controls.clone();
-    automatic_row.connect_activated(move |_| {
-        if let Some(navigation) = navigation.upgrade() {
-            navigation.push(&settings_page);
-            controls.set_nested_page_visible(true);
-        }
-    });
     let weak = Rc::downgrade(shell);
     let encryption = encrypt.downgrade();
     enabled.connect_active_notify(move |row| {
@@ -103,28 +90,17 @@ pub(super) fn group(
         let row = row.downgrade();
         let encryption = encryption.clone();
         glib::spawn_future_local(async move {
-            if let Some((password, _)) = options(&shell, false).await {
-                let encrypted = password.is_some();
-                let saved = match password {
-                    Some(password) => shell
-                        .products
-                        .backup
-                        .save_schedule_password(password)
-                        .await
-                        .map_err(|error| error.to_string()),
-                    None => Ok(()),
-                };
-                match saved {
+            if let Some((password, _)) = options(&shell, false, true).await {
+                match shell.products.backup.set_encryption(password).await {
                     Ok(()) => {
+                        shell.settings.sync();
                         shell
                             .settings
-                            .update_app_settings("automatic backups", |settings| {
-                                settings.application.backup.encrypt = encrypted;
-                                settings.application.backup.enabled = true;
-                                true
+                            .set_app_setting("automatic backups", true, |s| {
+                                &mut s.application.backup.enabled
                             });
                     }
-                    Err(error) => feedback(&shell, Err(error), ""),
+                    Err(error) => feedback(&shell, Err(error.to_string()), ""),
                 }
             }
             let settings = shell.settings.current.borrow().application.backup.clone();
@@ -137,19 +113,46 @@ pub(super) fn group(
             }
         });
     });
+    // Encryption takes a password: turning it on asks for one, and the switch stays off
+    // without it.
     let weak = Rc::downgrade(shell);
     let password = scheduled_password.downgrade();
+    // Set while the switch takes the saved state, which is no choice of the user's.
+    let following = Rc::new(Cell::new(false));
     encrypt.connect_active_notify(move |row| {
-        if let Some(password) = password.upgrade() {
-            password.set_visible(row.is_active());
+        let Some(shell) = weak.upgrade() else { return };
+        let on = row.is_active();
+        if following.get() || on == shell.settings.current.borrow().application.backup.encrypt {
+            return;
         }
-        if let Some(shell) = weak.upgrade() {
-            shell
-                .settings
-                .set_app_setting("backup encryption", row.is_active(), |s| {
-                    &mut s.application.backup.encrypt
-                });
-        }
+        row.set_sensitive(false);
+        let (row, password, following) = (row.downgrade(), password.clone(), following.clone());
+        glib::spawn_future_local(async move {
+            let passphrase = if on {
+                options(&shell, false, false)
+                    .await
+                    .and_then(|(passphrase, _)| passphrase)
+                    .map(Some)
+            } else {
+                Some(None)
+            };
+            if let Some(passphrase) = passphrase {
+                if let Err(error) = shell.products.backup.set_encryption(passphrase).await {
+                    feedback(&shell, Err(error.to_string()), "");
+                }
+                shell.settings.sync();
+            }
+            let encrypt = shell.settings.current.borrow().application.backup.encrypt;
+            if let Some(row) = row.upgrade() {
+                following.set(true);
+                row.set_active(encrypt);
+                following.set(false);
+                row.set_sensitive(true);
+            }
+            if let Some(password) = password.upgrade() {
+                password.set_visible(encrypt);
+            }
+        });
     });
     let weak = Rc::downgrade(shell);
     scheduled_password.connect_apply(move |row| {
@@ -227,11 +230,10 @@ pub(super) fn group(
     });
     let weak = Rc::downgrade(shell);
     let folder = folder_row.downgrade();
-    let summary = automatic_row.downgrade();
     let reset = reset_folder.downgrade();
     choose_folder.connect_clicked(move |_| {
         let Some(shell) = weak.upgrade() else { return };
-        let (folder, summary, reset) = (folder.clone(), summary.clone(), reset.clone());
+        let (folder, reset) = (folder.clone(), reset.clone());
         glib::spawn_future_local(async move {
             if let Ok(selected) = chooser("folder_chooser")
                 .select_folder_future(Some(&shell.chrome.window))
@@ -249,9 +251,6 @@ pub(super) fn group(
                     if let Some(row) = folder.upgrade() {
                         row.set_subtitle(&selected.parse_name());
                     }
-                    if let Some(row) = summary.upgrade() {
-                        row.set_subtitle(&selected.parse_name());
-                    }
                     if let Some(reset) = reset.upgrade() {
                         reset.set_visible(true);
                     }
@@ -261,7 +260,6 @@ pub(super) fn group(
     });
     let weak = Rc::downgrade(shell);
     let folder = folder_row.downgrade();
-    let summary = automatic_row.downgrade();
     reset_folder.connect_clicked(move |button| {
         let Some(shell) = weak.upgrade() else { return };
         if shell
@@ -272,9 +270,6 @@ pub(super) fn group(
             .is_some()
         {
             if let Some(row) = folder.upgrade() {
-                row.set_subtitle(&tr("Rufin data folder"));
-            }
-            if let Some(row) = summary.upgrade() {
                 row.set_subtitle(&tr("Rufin data folder"));
             }
             button.set_visible(false);
@@ -323,13 +318,13 @@ pub(super) fn group(
                 });
         }
     });
-    backup_group
+    backup_page
 }
 
 fn export_dialog(shell: &Rc<Shell>) {
     let shell = Rc::clone(shell);
     glib::spawn_future_local(async move {
-        let Some((passphrase, _)) = options(&shell, false).await else {
+        let Some((passphrase, _)) = options(&shell, false, true).await else {
             return;
         };
         let Ok(destination) = chooser("export_chooser")
@@ -378,7 +373,7 @@ fn export_dialog(shell: &Rc<Shell>) {
 pub fn import_dialog(shell: &Rc<Shell>) {
     let shell = Rc::clone(shell);
     glib::spawn_future_local(async move {
-        let Some((passphrase, contents)) = options(&shell, true).await else {
+        let Some((passphrase, contents)) = options(&shell, true, true).await else {
             return;
         };
         let Ok(input) = chooser("restore_chooser")
@@ -474,7 +469,12 @@ pub fn import_dialog(shell: &Rc<Shell>) {
         }
     });
 }
-async fn options(shell: &Shell, importing: bool) -> Option<(Option<String>, BackupContents)> {
+/// Asks for a backup's password; `unencrypted` offers to go without one.
+async fn options(
+    shell: &Shell,
+    importing: bool,
+    unencrypted: bool,
+) -> Option<(Option<String>, BackupContents)> {
     let resource = "preferences/dialogs/backup.ui";
     let builder = crate::ui_resource::builder(resource);
     crate::objects!(builder, resource, {
@@ -490,6 +490,7 @@ async fn options(shell: &Shell, importing: bool) -> Option<(Option<String>, Back
         (options, password)
     } else {
         export_options.set_response_enabled("continue", false);
+        do_not_encrypt.set_visible(unencrypted);
         let dialog = export_options.downgrade();
         let skip = do_not_encrypt.downgrade();
         export_password.connect_text_notify(move |row| {

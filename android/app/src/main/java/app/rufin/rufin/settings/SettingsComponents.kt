@@ -93,7 +93,7 @@ internal fun SettingsResetButton(section: SettingsSection? = null, reset: () -> 
 internal fun confirmedReset(section: SettingsSection? = null, reset: () -> Unit): () -> Unit {
     var asking by remember { mutableStateOf(false) }
     if (asking) AlertDialog(onDismissRequest = { asking = false }, title = { Text(translate("Reset to defaults?")) },
-        text = { Text(if (section == SettingsSection.BEHAVIOR)
+        text = { Text(if (section == SettingsSection.LIBRARY_READING)
             translate("Albums and artists are grouped again from your files' tags, which can take a while in a large library.")
             else translate("The settings in this section go back to their defaults.")) },
         confirmButton = { TextButton({ asking = false; reset() }) { Text(translate("Reset")) } },

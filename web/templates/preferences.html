@@ -14,6 +14,7 @@
       {% call m::pref_page("controller", localization::tr("Controller"), "rufin-phonelink-symbolic") %}{% endcall %}
       {% call m::pref_page("storage", localization::tr("Storage"), "rufin-drive-harddisk-symbolic") %}{% endcall %}
       {% call m::pref_page("privacy", localization::tr("Privacy & Security"), "rufin-system-lock-screen-symbolic") %}{% endcall %}
+      {% call m::pref_page("advanced", localization::tr("Advanced"), "rufin-preferences-other-symbolic") %}{% endcall %}
     </nav>
     <div class="pref-content">
       <header class="pref-header">
@@ -35,10 +36,6 @@
         <div class="pref-group">
           {% call m::switch("/fit_covers", localization::tr("Show whole covers"), localization::tr("Fit wide and tall covers inside their frames instead of cropping them")) %}{% endcall %}
           {% call m::switch("/prefer_distinct_track_covers", localization::tr("Prefer distinct track covers"), localization::tr("Use each track's own cover when available")) %}{% endcall %}
-          {% call m::switch("/use_sort_tags", localization::tr("Use sort tags"), localization::tr("Sort artists and albums by their sort tags instead of their names")) %}{% endcall %}
-          {% call m::switch("/folder_albums", localization::tr("Group albums by folder"), localization::tr("Files without an album artist tag form one album per folder instead of one per artist")) %}{% endcall %}
-          {% call m::switch("/split_featured_artists", localization::tr("Split featured artists"), localization::tr("Credit the artists a tag names after feat. or ft. as artists of their own")) %}{% endcall %}
-          {% call m::switch("/allow_permanent_delete", localization::tr("Allow permanently deleting tracks"), "") %}{% endcall %}
         </div>
       </section>
       <section id="pref-customization" role="tabpanel" hidden>
@@ -344,7 +341,6 @@
           {% call m::loudness_normalization() %}{% endcall %}
           <label class="pref-row" data-playback-row="normalization_scope"><span class="pref-label"><span>{{ localization::tr("Normalization scope") }}</span><small>{{ localization::tr("Track evens out every song, while Album preserves the intended differences within each album") }}</small></span><select data-setting="/playback/loudness_normalization_scope"><option value='"Track"'>{{ localization::tr("Track") }}</option><option value='"Album"'>{{ localization::tr("Album") }}</option></select></label>
           <label class="pref-row" data-playback-row="target_loudness"><span class="pref-label"><span>{{ localization::tr("Target loudness") }}</span><small>{{ localization::tr("EBU R128 reference level") }}</small></span><span class="pref-range"><input type="range" step="1" data-setting="/playback/ebu_r128_target_lufs" /><output></output></span></label>
-          <label class="pref-row" data-playback-row="write_ebu_r128_tags"><span class="pref-label"><span>{{ localization::tr("Write EBU R128 tags to files") }}</span><small>{{ localization::tr("Store calculated loudness in supported music files") }}</small></span><input type="checkbox" role="switch" data-setting="/playback/write_ebu_r128_tags" /></label>
           <label class="pref-row"><span class="pref-label"><span>{{ localization::tr("Volume scale") }}</span><small>{{ localization::tr("Perceptual for a finer control at low volume; Linear for a direct scale") }}</small></span><select data-setting="/playback/volume_scale"><option value='"Perceptual"'>{{ localization::tr("Perceptual") }}</option><option value='"Linear"'>{{ localization::tr("Linear") }}</option></select></label>
           <label class="pref-row"><span class="pref-label"><span>{{ localization::tr("Volume step") }}</span><small>{{ localization::tr("Percent the volume changes per scroll or volume shortcut") }}</small></span><input type="number" min="1" max="20" step="1" data-setting="/volume_step" /></label>
           {% call m::switch("/playback/audio_fade_on_status_change", localization::tr("Audio fade on play/pause"), localization::tr("Fade audio when playback is paused or resumed")) %}{% endcall %}
@@ -378,9 +374,6 @@
         </div>
       </section>
       <section id="pref-source" role="tabpanel" hidden>
-        <div class="pref-group" id="pref-source-settings" hidden>
-          <label class="pref-row"><span class="pref-label"><span id="pref-rating-writes-title"></span><small id="pref-rating-writes-subtitle"></small></span><input type="checkbox" role="switch" id="pref-rating-writes" /></label>
-        </div>
         <h4>{{ localization::tr("Server Actions") }}</h4>
         <div class="pref-group" id="pref-source-actions"></div>
       </section>
@@ -422,6 +415,24 @@
         <div class="pref-group">
           {% call m::switch("/private_mode", localization::tr("Private mode"), "") %}{% endcall %}
           {% call m::switch("/cast_proxy_enabled", localization::tr("Proxy casting through Rufin"), localization::tr("Route server media through this device instead of sharing provider URLs with the renderer")) %}{% endcall %}
+        </div>
+      </section>
+      <section id="pref-advanced" role="tabpanel" hidden>
+        <div class="pref-group-header"><h4>{{ localization::tr("Library") }}</h4>{% call m::reset_section("library_reading") %}{% endcall %}</div>
+        <div class="pref-group">
+          {% call m::switch("/use_sort_tags", localization::tr("Use sort tags"), localization::tr("Sort artists and albums by their sort tags instead of their names")) %}{% endcall %}
+          {% call m::switch("/folder_albums", localization::tr("Group albums by folder"), localization::tr("Files without an album artist tag form one album per folder instead of one per artist")) %}{% endcall %}
+          {% call m::switch("/split_featured_artists", localization::tr("Split featured artists"), localization::tr("Credit the artists a tag names after feat. or ft. as artists of their own")) %}{% endcall %}
+        </div>
+        <h4>{{ localization::tr("Ratings") }}</h4>
+        <div class="pref-group">
+          <label class="pref-row"><span class="pref-label"><span>{{ localization::tr("Enable partial star ratings") }}</span><small>{{ localization::tr("Sources that keep only whole stars get the rating rounded up") }}</small></span><input type="checkbox" role="switch" id="pref-half-stars" /></label>
+          <label class="pref-row"><span class="pref-label"><span id="pref-rating-writes-title"></span><small id="pref-rating-writes-subtitle"></small></span><input type="checkbox" role="switch" id="pref-rating-writes" /></label>
+        </div>
+        <h4>{{ localization::tr("Files") }}</h4>
+        <div class="pref-group">
+          {% call m::switch("/playback/write_ebu_r128_tags", localization::tr("Write EBU R128 tags to files"), localization::tr("Store calculated loudness in supported music files")) %}{% endcall %}
+          {% call m::switch("/allow_permanent_delete", localization::tr("Allow permanently deleting tracks"), "") %}{% endcall %}
         </div>
       </section>
     </div>

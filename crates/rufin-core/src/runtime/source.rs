@@ -36,12 +36,6 @@ pub struct SourceSummary {
     pub supports_playlist_public: bool,
     /// Rufin reads the files itself: albums come from tags and plays from Rufin's listens.
     pub file_library: bool,
-    /// Whether half stars are a setting of this source.
-    pub offers_half_star_setting: bool,
-    /// A file source writes each rating into its file's tags.
-    pub writes_ratings: bool,
-    /// How many ratings still wait to be written to this source's files.
-    pub ratings_waiting: u64,
     /// Whether lyrics can be kept beside the music files: a Local source, or a Navidrome or
     /// Subsonic server with a folder mapping.
     pub stores_lyrics_locally: bool,
@@ -50,8 +44,8 @@ pub struct SourceSummary {
     pub unreachable: bool,
 }
 
-/// The words of a file source's setting that writes ratings into its files, and of the
-/// question a client asks before it turns the setting on.
+/// The words of the setting that writes ratings into files, and of the question a client asks
+/// before it turns the setting on.
 #[derive(Clone, Debug, Eq, PartialEq, serde::Serialize)]
 #[cfg_attr(feature = "bindings", derive(uniffi::Record))]
 pub struct RatingWritesTexts {
@@ -63,8 +57,8 @@ pub struct RatingWritesTexts {
     pub confirm: String,
 }
 
-/// The setting's words for a source with `waiting` ratings still to write. Every client
-/// shows the setting on a source that is a `file_library`, and asks before turning it on.
+/// The setting's words with `waiting` ratings still to write. Every client asks before it
+/// turns the setting on.
 #[cfg_attr(feature = "bindings", uniffi::export)]
 pub fn rating_writes_texts(waiting: u64) -> RatingWritesTexts {
     use localization::{tr, trn_with};
@@ -124,6 +118,8 @@ pub struct SourceLocalAccessSummary {
 pub struct ConfiguredSources {
     pub sources: Vec<SourceSummary>,
     pub selected_source_id: Option<SourceId>,
+    /// How many ratings still wait to be written to files.
+    pub ratings_waiting: u64,
     pub local_folders: Vec<LocalFolder>,
     pub local_excluded_folders: Vec<PathBuf>,
     pub local_access: Vec<SourceLocalAccessSummary>,
