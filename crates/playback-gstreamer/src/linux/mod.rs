@@ -66,8 +66,8 @@ impl super::direct::DirectDevice for HeldCard {
             .map_err(|error| playback::BackendFailure::from(error.to_string()))
     }
 
-    fn readback(&self) -> Option<OutputTuple> {
-        alsa::readback(&self.device).ok().flatten()
+    fn readback(&self) -> Result<Option<OutputTuple>, String> {
+        Ok(alsa::readback(&self.device).ok().flatten())
     }
 
     fn set_level(&self, gain: f64, muted: bool) -> bool {

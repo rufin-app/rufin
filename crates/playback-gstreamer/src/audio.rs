@@ -685,7 +685,9 @@ pub fn available_audio_outputs() -> Vec<AudioOutput> {
                 super::linux::alsa::AlsaDevice::for_output(&output.device),
                 Some(Ok(_))
             ),
-            #[cfg(not(target_os = "linux"))]
+            #[cfg(target_os = "windows")]
+            holdable: super::windows::holdable(&output.device),
+            #[cfg(not(any(target_os = "linux", target_os = "windows")))]
             holdable: false,
             id: output.id,
             name: output.name,
@@ -795,25 +797,29 @@ impl Outputs {
         self.listed()
     }
 
-    /// The outputs the source knows of.
-    /// The outputs the source knows of, and the one Rufin holds: the audio servers list a
-    /// held card no longer.
+    /// The outputs the source knows of, and on Linux the one Rufin holds: the audio servers
+    /// list a held card no longer.
     fn listed(&mut self) -> Vec<AudioOutputDevice> {
         if self.source.is_none() {
             self.source = OutputSource::start();
         }
-        let mut outputs = self
+        let outputs = self
             .source
             .as_ref()
             .map(OutputSource::devices)
             .unwrap_or_default();
-        if let Some(held) = super::lock_recover(&HELD)
-            .as_ref()
-            .filter(|held| !held.ended.load(Ordering::Acquire))
-            && !outputs.iter().any(|output| output.id == held.output.id)
-        {
-            outputs.push(held.output.clone());
-        }
+        #[cfg(target_os = "linux")]
+        let outputs = {
+            let mut outputs = outputs;
+            if let Some(held) = super::lock_recover(&HELD)
+                .as_ref()
+                .filter(|held| !held.ended.load(Ordering::Acquire))
+                && !outputs.iter().any(|output| output.id == held.output.id)
+            {
+                outputs.push(held.output.clone());
+            }
+            outputs
+        };
         outputs
     }
 }
@@ -1087,32 +1093,31 @@ pub(super) fn direct_device(
         .into_iter()
         .find(|output| output.id == selected)
         .ok_or_else(|| selected_output_unavailable(selected))?;
+    let ended = Arc::new(AtomicBool::new(false));
     #[cfg(target_os = "linux")]
-    {
-        let ended = Arc::new(AtomicBool::new(false));
+    let device = {
         let card_ended = Arc::clone(&ended);
-        let card = super::linux::HeldCard::acquire(&output.device, move |end| {
+        super::linux::HeldCard::acquire(&output.device, move |end| {
             tracing::warn!(?end, "The held output ended its hold");
             card_ended.store(true, Ordering::Release);
             outputs_changed();
         })
-        .map_err(unavailable)?;
-        let device: Arc<dyn super::direct::DirectDevice> = Arc::new(card);
-        *super::lock_recover(&HELD) = Some(Held {
-            holder,
-            output,
-            device: Arc::clone(&device),
-            ended,
-        });
-        Ok(device)
-    }
-    #[cfg(not(target_os = "linux"))]
-    {
-        let _ = (output, holder);
-        Err(unavailable(format!(
-            "{selected} can't be held for bit-perfect playback"
-        )))
-    }
+        .map(|card| Arc::new(card) as Arc<dyn super::direct::DirectDevice>)
+    };
+    // The exclusive stream is the hold, and another application can't take it.
+    #[cfg(target_os = "windows")]
+    let device = super::windows::HeldEndpoint::acquire(&output.device)
+        .map(|endpoint| Arc::new(endpoint) as Arc<dyn super::direct::DirectDevice>);
+    #[cfg(not(any(target_os = "linux", target_os = "windows")))]
+    let device = Err(format!("{selected} can't be held for bit-perfect playback"));
+    let device = device.map_err(unavailable)?;
+    *super::lock_recover(&HELD) = Some(Held {
+        holder,
+        output,
+        device: Arc::clone(&device),
+        ended,
+    });
+    Ok(device)
 }
 
 /// Gives back the output `holder` held, before it opens an output shared: the held card may

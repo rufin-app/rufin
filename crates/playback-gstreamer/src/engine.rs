@@ -1979,8 +1979,9 @@ impl GstEngine {
     }
 
     /// What a held output plays for the run on `slot`: the decoded caps when a stream's caps
-    /// arrive, the hardware's own report once the output runs. A hardware rate or format other
-    /// than the one negotiated fails playback: it would play at the wrong pitch.
+    /// arrive, the hardware's own report once the output runs. An output that doesn't play the
+    /// stream as it accepted it fails playback: a hardware rate or format other than the one
+    /// negotiated would play at the wrong pitch.
     fn report_direct_output(&mut self, slot: Slot, id: PipelineId, caps: Option<&gst::Caps>) {
         let live = lock_recover(&self.shared).pipeline_is_live(slot, id);
         if !live || !self.is_active_slot(slot) {
@@ -2001,7 +2002,14 @@ impl GstEngine {
             .cloned()
             .or_else(|| output.element().static_pad("sink")?.current_caps())
             .and_then(|caps| decoded_format(&caps));
-        let readback = caps.is_none().then(|| device.readback()).flatten();
+        let readback = match caps.is_none().then(|| device.readback()).transpose() {
+            Ok(readback) => readback.flatten(),
+            Err(reason) => {
+                let failure = BackendFailure::with_kind(FailureKind::Output, reason);
+                self.fail_playback(Some(run), failure);
+                return;
+            }
+        };
         if let Some(readback) = readback
             && (readback.format, readback.rate, readback.channels)
                 != (tuple.format, tuple.rate, tuple.channels)

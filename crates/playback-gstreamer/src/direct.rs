@@ -11,8 +11,9 @@ pub(super) trait DirectDevice: Send + Sync + std::fmt::Debug {
     fn tuples(&self) -> &[OutputTuple];
     /// A sink playing to the output.
     fn make_sink(&self, name: &str) -> Result<gst::Element, BackendFailure>;
-    /// What the hardware runs at, where it can be read.
-    fn readback(&self) -> Option<OutputTuple>;
+    /// What the hardware runs at, where it can be read, once the sink runs; an error when the
+    /// output doesn't play the stream as it accepted it.
+    fn readback(&self) -> Result<Option<OutputTuple>, String>;
     /// Sets the output's own level to `gain` (linear, up to the level it had when held) and its
     /// mute; false where it has no mute of its own, so silence stands in.
     fn set_level(&self, gain: f64, muted: bool) -> bool;
@@ -185,8 +186,8 @@ impl DirectDevice for TestDevice {
         Ok(sink.upcast())
     }
 
-    fn readback(&self) -> Option<OutputTuple> {
-        None
+    fn readback(&self) -> Result<Option<OutputTuple>, String> {
+        Ok(None)
     }
 
     fn set_level(&self, _: f64, _: bool) -> bool {

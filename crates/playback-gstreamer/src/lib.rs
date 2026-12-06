@@ -25,6 +25,8 @@ mod pipeline;
 #[cfg(unix)]
 mod process;
 mod visualizer;
+#[cfg(target_os = "windows")]
+mod windows;
 
 pub use audio::available_audio_outputs;
 pub use engine::GStreamerPlaybackBackend;
