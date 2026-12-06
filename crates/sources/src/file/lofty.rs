@@ -119,6 +119,8 @@ fn canonical_extension(file_type: FileType) -> Option<&'static str> {
         FileType::Aac => Some("aac"),
         FileType::Aiff => Some("aiff"),
         FileType::Ape => Some("ape"),
+        FileType::Dff => Some("dff"),
+        FileType::Dsf => Some("dsf"),
         FileType::Flac => Some("flac"),
         FileType::Mpeg => Some("mp3"),
         FileType::Mp4 => Some("mp4"),
@@ -164,10 +166,12 @@ pub(crate) fn read_lofty_scan(
 ) -> Result<Option<(TaggedFile, RawTags)>, lofty::error::FileParseError> {
     use lofty::aac::AacFile;
     use lofty::ape::{ApeFile, ApeTag};
+    use lofty::dsf::DsfFile;
     use lofty::file::AudioFile;
     use lofty::flac::FlacFile;
     use lofty::id3::v1::Id3v1Tag;
     use lofty::id3::v2::{Frame, Id3v2Tag};
+    use lofty::iff::dff::{DffCompressionType, DffFile};
     use lofty::iff::{aiff::AiffFile, wav::WavFile};
     use lofty::mp4::{AtomData, AtomIdent, Ilst, Mp4File};
     use lofty::mpeg::MpegFile;
@@ -354,6 +358,32 @@ pub(crate) fn read_lofty_scan(
                 ilst(tag, raw);
             }
         }),
+        FileType::Dsf => read(reader, options, |file: &DsfFile, raw| {
+            if let Some(tag) = file.id3v2() {
+                id3v2(tag, raw);
+            }
+        }),
+        FileType::Dff => {
+            let file = DffFile::read_from(reader, options)?;
+            // GStreamer has no DST decoder, so discovery rejects a DST file.
+            if *file.properties().compression_type() != DffCompressionType::None {
+                return Ok(None);
+            }
+            let mut raw = RawTags::new();
+            if let Some(tag) = file.id3v2() {
+                id3v2(tag, &mut raw);
+            } else if let Some(chunks) = file.text_chunks() {
+                for (key, value) in [("title", &chunks.title), ("artist", &chunks.artist)] {
+                    if let Some(value) = value {
+                        push(&mut raw, key, value);
+                    }
+                }
+                for comment in &chunks.comments {
+                    push(&mut raw, "comment", &comment.text);
+                }
+            }
+            Ok((file.into(), raw))
+        }
         FileType::Aiff => read(reader, options, |file: &AiffFile, raw| {
             if let Some(tag) = file.id3v2() {
                 id3v2(tag, raw);

@@ -30,7 +30,6 @@ hyper-util.workspace = true
 futures-util.workspace = true
 getrandom.workspace = true
 gstreamer-pbutils = { workspace = true, features = ["v1_26"] }
-gstreamer-tag.workspace = true
 if-addrs.workspace = true
 image.workspace = true
 jxl-image-rs-integration.workspace = true
