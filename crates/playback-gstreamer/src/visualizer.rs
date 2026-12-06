@@ -10,7 +10,7 @@ use gstreamer as gst;
 use gstreamer_audio as gst_audio;
 use playback::{BackendEvent, RunId};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, SyncSender, TrySendError, sync_channel};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::thread;
 use std::time::{Duration, Instant};
 use tracing::{debug, warn};
@@ -209,19 +209,21 @@ impl<T> Playing<T> {
     }
 }
 pub(super) struct VisualizerAnalyzer {
-    sender: SyncSender<VisualizerFrame>,
+    events: Arc<Mutex<EventMailbox>>,
+    shared: Arc<Mutex<SharedBackendState>>,
+    /// The FFT worker's input. The worker starts with the first tap.
+    sender: OnceLock<SyncSender<VisualizerFrame>>,
 }
 impl VisualizerAnalyzer {
     pub(super) fn new(
         events: Arc<Mutex<EventMailbox>>,
         shared: Arc<Mutex<SharedBackendState>>,
     ) -> Self {
-        let (sender, receiver) = sync_channel(VISUALIZER_CHANNEL_CAPACITY);
-        let _ = thread::Builder::new()
-            .name("rufin-visualizer-fft".to_string())
-            .spawn(move || run_visualizer_worker(receiver, events, shared))
-            .inspect_err(|error| warn!(%error, "failed to start visualizer FFT worker"));
-        Self { sender }
+        Self {
+            events,
+            shared,
+            sender: OnceLock::new(),
+        }
     }
 
     pub(super) fn tap(
@@ -236,7 +238,20 @@ impl VisualizerAnalyzer {
             slot,
             pipeline_id,
             run,
-            sender: self.sender.clone(),
+            sender: self
+                .sender
+                .get_or_init(|| {
+                    let (sender, receiver) = sync_channel(VISUALIZER_CHANNEL_CAPACITY);
+                    let (events, shared) = (Arc::clone(&self.events), Arc::clone(&self.shared));
+                    let _ = thread::Builder::new()
+                        .name("rufin-visualizer-fft".to_string())
+                        .spawn(move || run_visualizer_worker(receiver, events, shared))
+                        .inspect_err(
+                            |error| warn!(%error, "failed to start visualizer FFT worker"),
+                        );
+                    sender
+                })
+                .clone(),
             output: None,
         }
     }

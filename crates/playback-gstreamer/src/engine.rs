@@ -7,6 +7,7 @@ use super::visualizer::visualizer_pipeline_is_live;
 use super::visualizer::{VisualizerAnalyzer, VisualizerTap};
 use super::*;
 use std::collections::HashMap;
+use std::sync::atomic::AtomicU64;
 use std::sync::mpsc::{SyncSender, sync_channel};
 
 const GAPLESS_BUFFERING_IGNORE_REMAINING_MS: u64 = 5_000;
@@ -28,6 +29,95 @@ struct AudioWarningBurst {
 }
 
 type AudioWarnings = Arc<Mutex<Vec<AudioWarningBurst>>>;
+
+/// Where the process's one log function puts an output warning: with the engine whose
+/// players' names start with `prefix`. A warning from an object no engine names, such as a
+/// ring buffer, goes to the oldest engine.
+struct AudioWarningRoute {
+    prefix: String,
+    warnings: AudioWarnings,
+    wake: Sender<WorkerInput>,
+}
+
+static AUDIO_WARNING_ROUTES: Mutex<Vec<AudioWarningRoute>> = Mutex::new(Vec::new());
+
+fn route_audio_warnings(route: AudioWarningRoute) {
+    // These clock corrections and device underruns are debug-log warnings, not bus messages.
+    // Count them so diagnostic file/terminal I/O cannot block audio.
+    static LOG: std::sync::Once = std::sync::Once::new();
+    LOG.call_once(|| {
+        gst::log::add_log_function(|category, level, _, _, _, object, message| {
+            if level <= gst::DebugLevel::Warning {
+                collect_audio_warning(category, object, message);
+            }
+        });
+        // Whoever sets GST_DEBUG reads GStreamer's own printout at the levels they chose.
+        // Otherwise it prints only these warnings, from the audio threads.
+        if std::env::var_os("GST_DEBUG").is_none() {
+            gst::log::remove_default_log_function();
+            for category in AUDIO_WARNING_CATEGORIES {
+                gst::log::set_threshold_for_name(category, gst::DebugLevel::Warning);
+            }
+        }
+    });
+    lock_recover(&AUDIO_WARNING_ROUTES).push(route);
+}
+
+fn collect_audio_warning(
+    category: gst::DebugCategory,
+    object: Option<&gst::log::LoggedObject>,
+    message: &gst::DebugMessage,
+) {
+    let Some(category) = AUDIO_WARNING_CATEGORIES
+        .into_iter()
+        .find(|name| *name == category.name())
+    else {
+        return;
+    };
+    let Some(message) = message.get() else {
+        return;
+    };
+    let element = object.map(|object| object.to_string());
+    let routes = lock_recover(&AUDIO_WARNING_ROUTES);
+    let Some(route) = element
+        .as_deref()
+        .and_then(|element| {
+            routes
+                .iter()
+                .find(|route| element.starts_with(&route.prefix))
+        })
+        .or_else(|| routes.first())
+    else {
+        return;
+    };
+    let now = Instant::now();
+    let mut bursts = lock_recover(&route.warnings);
+    let first = bursts.is_empty();
+    match bursts
+        .iter_mut()
+        .find(|burst| burst.category == category && burst.element == element)
+    {
+        Some(burst) => {
+            burst.count += 1;
+            burst.last_message = message.to_string();
+            burst.last_at = now;
+        }
+        None => bursts.push(AudioWarningBurst {
+            category,
+            element,
+            first_message: message.to_string(),
+            last_message: message.to_string(),
+            count: 1,
+            first_at: now,
+            last_at: now,
+        }),
+    }
+    drop(bursts);
+    // The worker sets its next deadline by the oldest burst.
+    if first {
+        let _ = route.wake.send(WorkerInput::Wake);
+    }
+}
 
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 enum TelemetryKind {
@@ -472,21 +562,29 @@ impl GstEngine {
             host,
             wanted: Arc::default(),
         });
+        static NEXT_ENGINE: AtomicU64 = AtomicU64::new(1);
+        let name = format!("rufin-{}-", NEXT_ENGINE.fetch_add(1, Ordering::Relaxed));
         let primary = PlayerPipeline::new(
-            "rufin-primary-player",
+            &format!("{name}primary-player"),
             Slot::Primary,
             Arc::clone(&shared),
             input_sender.clone(),
             picture.clone(),
         );
         let secondary = PlayerPipeline::new(
-            "rufin-secondary-player",
+            &format!("{name}secondary-player"),
             Slot::Secondary,
             Arc::clone(&shared),
             input_sender.clone(),
             picture.clone(),
         );
         let visualizer = VisualizerAnalyzer::new(Arc::clone(&events), Arc::clone(&shared));
+        let audio_warnings = AudioWarnings::default();
+        route_audio_warnings(AudioWarningRoute {
+            prefix: name,
+            warnings: Arc::clone(&audio_warnings),
+            wake: input_sender.clone(),
+        });
         Self {
             inputs,
             input_sender,
@@ -505,7 +603,7 @@ impl GstEngine {
             ended_run: None,
             next_pipeline_number: 1,
             transition: Transition::None,
-            audio_warnings: AudioWarnings::default(),
+            audio_warnings,
             picture,
             shown_picture: None,
             shown_tracks: None,
@@ -3466,6 +3564,13 @@ impl GstEngine {
     }
 }
 
+impl Drop for GstEngine {
+    fn drop(&mut self) {
+        lock_recover(&AUDIO_WARNING_ROUTES)
+            .retain(|route| !Arc::ptr_eq(&route.warnings, &self.audio_warnings));
+    }
+}
+
 #[cfg(target_os = "linux")]
 fn audio_output_change_requires_restart() -> bool {
     std::env::var_os("FLATPAK_ID").is_some()
@@ -3488,60 +3593,9 @@ fn run_gstreamer_thread(
         return;
     }
 
-    // These clock corrections and device underruns are debug-log warnings, not
-    // bus messages. Count them so diagnostic file/terminal I/O cannot block audio.
     let mut engine = GstEngine::new(Arc::clone(&events), picture);
-    let warning_wake = engine.input_sender.clone();
-    let warnings = Arc::clone(&engine.audio_warnings);
-    let audio_log = gst::log::add_log_function(move |category, level, _, _, _, object, message| {
-        if level > gst::DebugLevel::Warning {
-            return;
-        }
-        let Some(category) = AUDIO_WARNING_CATEGORIES
-            .into_iter()
-            .find(|name| *name == category.name())
-        else {
-            return;
-        };
-        let Some(message) = message.get() else {
-            return;
-        };
-        let element = object.map(|object| object.to_string());
-        let now = Instant::now();
-        let mut bursts = lock_recover(&warnings);
-        let first = bursts.is_empty();
-        match bursts
-            .iter_mut()
-            .find(|burst| burst.category == category && burst.element == element)
-        {
-            Some(burst) => {
-                burst.count += 1;
-                burst.last_message = message.to_string();
-                burst.last_at = now;
-            }
-            None => bursts.push(AudioWarningBurst {
-                category,
-                element,
-                first_message: message.to_string(),
-                last_message: message.to_string(),
-                count: 1,
-                first_at: now,
-                last_at: now,
-            }),
-        }
-        drop(bursts);
-        // The worker sets its next deadline by the oldest burst.
-        if first {
-            let _ = warning_wake.send(WorkerInput::Wake);
-        }
-    });
-    for category in AUDIO_WARNING_CATEGORIES {
-        gst::log::set_threshold_for_name(category, gst::DebugLevel::Warning);
-    }
-
     engine.set_processing(processing);
     if ready.send(Ok(engine.input_sender.clone())).is_err() {
-        gst::log::remove_log_function(audio_log);
         return;
     }
     info!(
@@ -3567,7 +3621,6 @@ fn run_gstreamer_thread(
         engine.sync_picture();
     }
     engine.shutdown();
-    gst::log::remove_log_function(audio_log);
 }
 /// The stream to queue behind the one that ends, when it follows in the same player.
 pub(super) fn handle_about_to_finish(

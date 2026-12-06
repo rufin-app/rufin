@@ -728,7 +728,9 @@ pub fn available_audio_outputs() -> Vec<AudioOutput> {
     if ensure_gstreamer_initialized().is_err() {
         return Vec::new();
     }
-    available_audio_output_devices()
+    let outputs = super::lock_recover(&OUTPUTS).list();
+    outputs_changed();
+    outputs
         .into_iter()
         .map(|output| AudioOutput {
             id: output.id,
@@ -748,7 +750,8 @@ fn audio_output_device_selector(id: &str) -> Option<&str> {
 
 pub(super) fn audio_output_is_available(selected: &str) -> bool {
     audio_output_device_selector(selected).is_none()
-        || available_audio_output_devices()
+        || super::lock_recover(&OUTPUTS)
+            .listed()
             .into_iter()
             .any(|output| output.id == selected)
 }
@@ -761,8 +764,8 @@ struct AudioOutputDevice {
     default: bool,
 }
 
-/// Where the outputs are listed from. It stays started between listings, so the engine
-/// hears of a device that leaves or returns.
+/// Where the outputs are listed from: one per process, started with the first listing. It
+/// stays started, so the engines hear of a device that leaves or returns.
 enum OutputSource {
     #[cfg(target_os = "linux")]
     Pulse(gst::DeviceProvider),
@@ -828,17 +831,20 @@ struct Outputs {
 }
 
 impl Outputs {
-    /// Lists the outputs anew: a source without change notices only finds its devices when
-    /// it starts.
+    /// Lists the outputs anew, for someone choosing one: a source without change notices
+    /// only finds its devices when it starts.
     fn list(&mut self) -> Vec<AudioOutputDevice> {
         if let Some(source) = self.source.take() {
             source.stop();
         }
-        self.source = OutputSource::start();
         self.listed()
     }
 
-    fn listed(&self) -> Vec<AudioOutputDevice> {
+    /// The outputs the source knows of.
+    fn listed(&mut self) -> Vec<AudioOutputDevice> {
+        if self.source.is_none() {
+            self.source = OutputSource::start();
+        }
         self.source
             .as_ref()
             .map(OutputSource::devices)
@@ -884,16 +890,16 @@ impl OutputWatch {
     pub(super) fn start(changed: impl Fn() + Send + 'static) -> Self {
         static NEXT_ID: AtomicU64 = AtomicU64::new(0);
         let id = NEXT_ID.fetch_add(1, Ordering::Relaxed);
-        super::lock_recover(&OUTPUT_WATCHERS).push((id, Box::new(changed)));
         let seen = super::lock_recover(&OUTPUTS)
-            .list()
+            .listed()
             .into_iter()
             .map(|output| output.id)
             .collect();
         #[cfg(target_os = "macos")]
         watch_default_output();
         // The first check reports the default device.
-        outputs_changed();
+        changed();
+        super::lock_recover(&OUTPUT_WATCHERS).push((id, Box::new(changed)));
         Self {
             id,
             seen,
@@ -996,12 +1002,6 @@ pub(super) struct OutputChange {
     pub reopen: bool,
 }
 
-fn available_audio_output_devices() -> Vec<AudioOutputDevice> {
-    let outputs = super::lock_recover(&OUTPUTS).list();
-    outputs_changed();
-    outputs
-}
-
 fn collect_audio_output_devices(
     devices: impl IntoIterator<Item = gst::Device>,
 ) -> Vec<AudioOutputDevice> {
@@ -1083,7 +1083,8 @@ pub(super) fn make_audio_output(
         None => Ok(make_element(default_audio_output_factory(), name)?),
         Some(selected) => {
             if audio_output_device_selector(selected).is_some() {
-                let output = available_audio_output_devices()
+                let output = super::lock_recover(&OUTPUTS)
+                    .listed()
                     .into_iter()
                     .find(|output| output.id == selected)
                     .ok_or_else(|| selected_output_unavailable(selected))?;
