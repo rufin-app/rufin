@@ -843,8 +843,8 @@ impl PlaybackOwner {
             request.quality = self.settings.stream_quality();
         }
         // With the stream cache on, a stream is kept whole while it plays.
-        let buffer =
-            stream_buffer_directory().filter(|_| self.settings.load().ui.stream_cache_limit() > 0);
+        let buffer = crate::downloads::stream_buffer_directory()
+            .filter(|_| self.settings.load().ui.stream_cache_limit() > 0);
         let paired = video.is_some();
         async move {
             let track = match video {
@@ -1087,9 +1087,17 @@ impl PlaybackOwner {
     pub(crate) fn play_ahead(
         &self,
         playing: Option<library::TrackKey>,
+        whole: bool,
         upcoming: Vec<library::TrackKey>,
     ) {
-        self.source.downloads().play_ahead(playing, upcoming);
+        self.source.downloads().play_ahead(playing, whole, upcoming);
+    }
+
+    /// A track's own file, read whole while it streams, is in `file` until its stream closes.
+    pub(crate) fn keep_streamed(&self, media_uri: String, file: std::path::PathBuf, size: u64) {
+        let downloads = self.source.downloads().clone();
+        self.runtime
+            .spawn(downloads.keep_streamed(media_uri, file, size));
     }
 
     pub(crate) fn stream_inputs_changed(&self) -> Result<(), String> {
@@ -1993,11 +2001,6 @@ pub(crate) fn track_loudness(playable: &library::Playable) -> playback::TrackLou
         track: playable.gains.track_loudness().map(Box::new),
         album: playable.gains.album_loudness().map(Box::new),
     }
-}
-
-/// Where the playing stream is kept whole while it plays; the player removes each file itself.
-fn stream_buffer_directory() -> Option<std::path::PathBuf> {
-    crate::paths::project_cache_dir().map(|cache| cache.join("stream-buffer"))
 }
 
 fn prepare_media_stream(

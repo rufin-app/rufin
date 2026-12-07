@@ -4,7 +4,7 @@
 //! the same track takes the copy over.
 
 use std::collections::{HashMap, HashSet, VecDeque};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::SystemTime;
 
@@ -14,9 +14,29 @@ use sources::{AudioQuality, SourceId};
 use tracing::{debug, warn};
 
 use super::{
-    ActiveDownload, Actor, DownloadAudio, DownloadFailure, DownloadSubject, media_source_id,
-    playable, track_download::*,
+    ActiveDownload, Actor, DownloadAudio, DownloadFailure, DownloadSubject, cache_track_assets,
+    media_source_id, playable, track_download::*,
 };
+
+/// Where GStreamer keeps each playing stream whole while it plays; it removes each file
+/// itself when its stream closes.
+pub(crate) fn stream_buffer_directory() -> Option<PathBuf> {
+    crate::paths::project_cache_dir().map(|cache| cache.join("stream-buffer"))
+}
+
+/// The files of the streams that play, and of those a stop left behind.
+pub(crate) fn stream_buffer_usage() -> library::CacheUsage {
+    let mut usage = library::CacheUsage {
+        entries: 0,
+        bytes: 0,
+    };
+    let files = stream_buffer_directory().and_then(|directory| std::fs::read_dir(directory).ok());
+    for file in files.into_iter().flatten().flatten() {
+        usage.entries += 1;
+        usage.bytes += file.metadata().map_or(0, |file| file.len());
+    }
+    usage
+}
 
 #[derive(Default)]
 pub(super) struct Ahead {
@@ -50,10 +70,12 @@ impl Actor {
     }
 
     /// Follows playback: the tracks after the playing one that have no copy to play are
-    /// fetched in their order, and a fetch for a track that is no longer near stops.
+    /// fetched in their order, and a fetch for a track that is no longer near stops, as does
+    /// the playing track's when its stream is read `whole`, which gives its copy.
     pub(super) async fn play_ahead(
         &mut self,
         playing: Option<TrackKey>,
+        whole: bool,
         upcoming: Vec<TrackKey>,
         active: &mut Vec<ActiveDownload>,
     ) {
@@ -69,33 +91,11 @@ impl Actor {
         let upcoming = (upcoming.iter())
             .filter_map(|track| uris.get(track).cloned())
             .collect::<Vec<_>>();
-        let skips_local = self.settings.load().ui.playback.stream_cache_skips_local;
-        let quality = self.settings.stream_quality();
         let mut wanted = VecDeque::new();
-        let mut local = HashMap::<SourceId, bool>::new();
+        let mut local = HashMap::new();
         if self.stream_cache_limit() > 0 {
             for media_uri in &upcoming {
-                let Some(source_id) = media_source_id(&self.catalog, media_uri).await else {
-                    continue;
-                };
-                if !self.attached.contains_key(&source_id) {
-                    continue;
-                }
-                if skips_local {
-                    let on_local = match local.get(&source_id) {
-                        Some(on_local) => *on_local,
-                        None => {
-                            let on_local = (self.source(&source_id).await)
-                                .is_some_and(|source| source.on_local_address());
-                            local.insert(source_id.clone(), on_local);
-                            on_local
-                        }
-                    };
-                    if on_local {
-                        continue;
-                    }
-                }
-                if !self.has_copy(media_uri, quality).await {
+                if let Some(source_id) = self.wants_copy(media_uri, &mut local).await {
                     wanted.push_back((source_id, media_uri.clone()));
                 }
             }
@@ -109,14 +109,108 @@ impl Actor {
         self.ahead.wanted = wanted;
         self.ahead.waiting = false;
         let near = self.ahead.near.clone();
+        let streamed = playing.as_ref().filter(|_| whole);
         self.abort_matching(active, false, |download| {
-            download.subject == DownloadSubject::StreamCache && !near.contains(&download.media_uri)
+            download.subject == DownloadSubject::StreamCache
+                && (!near.contains(&download.media_uri)
+                    || streamed.is_some_and(|playing| *playing == download.media_uri))
         })
         .await;
         if let Some(playing) = playing {
             self.mark_played(&playing).await;
         }
         self.evict_stream_cache(active).await;
+    }
+
+    /// The source the cache would fetch a track from: one that is attached, and that is not
+    /// left out for being on the local network, for a track with no copy to play. `local`
+    /// remembers which sources are on the local network.
+    async fn wants_copy(
+        &self,
+        media_uri: &str,
+        local: &mut HashMap<SourceId, bool>,
+    ) -> Option<SourceId> {
+        let source_id = media_source_id(&self.catalog, media_uri).await?;
+        if !self.attached.contains_key(&source_id) {
+            return None;
+        }
+        if self.settings.load().ui.playback.stream_cache_skips_local {
+            let on_local = match local.get(&source_id) {
+                Some(on_local) => *on_local,
+                None => {
+                    let on_local = (self.source(&source_id).await)
+                        .is_some_and(|source| source.on_local_address());
+                    local.insert(source_id.clone(), on_local);
+                    on_local
+                }
+            };
+            if on_local {
+                return None;
+            }
+        }
+        let quality = self.settings.stream_quality();
+        (!self.has_copy(media_uri, quality).await).then_some(source_id)
+    }
+
+    /// Keeps the track's own file that its stream read whole, as a fetch would have kept it,
+    /// in place of any fetch of the track.
+    pub(super) async fn keep_streamed(
+        &mut self,
+        media_uri: String,
+        file: std::fs::File,
+        active: &mut Vec<ActiveDownload>,
+    ) {
+        if self.stream_cache_limit() == 0 {
+            return;
+        }
+        let Some(source_id) = self.wants_copy(&media_uri, &mut HashMap::new()).await else {
+            return;
+        };
+        let Ok(playable) = playable(&self.catalog, &media_uri).await else {
+            return;
+        };
+        self.abort_matching(active, false, |download| {
+            download.subject == DownloadSubject::StreamCache && download.media_uri == media_uri
+        })
+        .await;
+        let paths = new_download_paths(
+            &self.root,
+            Some(&source_id),
+            &media_uri,
+            Some(&playable),
+            None,
+            None,
+        );
+        let backing = (self.catalog.cue_backing(&media_uri).await).ok().flatten();
+        let source = self.source(&source_id).await;
+        let (catalog, artwork) = (self.catalog.clone(), self.artwork.clone());
+        let external = self.settings.load().ui.artwork_policy();
+        let (folders, uri) = (paths.clone(), media_uri.clone());
+        let task = tokio::spawn(async move {
+            let failed = |error: &dyn std::fmt::Display| DownloadFailure::Item(error.to_string());
+            (prepare_download_directories(&folders).await).map_err(|error| failed(&error))?;
+            let part = folders.audio_part.clone();
+            let copied = tokio::task::spawn_blocking(move || {
+                std::io::copy(&mut &file, &mut std::fs::File::create(part)?)
+            });
+            (copied.await)
+                .map_err(|error| failed(&error))?
+                .map_err(|error| failed(&error))?;
+            cache_track_assets(&catalog, &artwork, &external, source.as_deref(), &uri).await;
+            Ok(folders.audio)
+        });
+        debug!(%media_uri, "the stream cache keeps a streamed track");
+        active.push(ActiveDownload {
+            source_id: Some(source_id),
+            job_id: String::new(),
+            media_uri,
+            backing,
+            subject: DownloadSubject::StreamCache,
+            paths,
+            quality: AudioQuality::Original,
+            cancellation: None,
+            task,
+        });
     }
 
     /// Whether playback plays the track from this device at `quality`: from its own or its
@@ -317,6 +411,15 @@ impl Actor {
         for mut file in files {
             if let Err(error) = self.store_owners(&mut file, HashSet::new()).await {
                 failure = Err(error);
+            }
+        }
+        // A file a stream still reads stays where the system keeps it open; its stream removes
+        // it on closing.
+        if let Some(directory) = stream_buffer_directory()
+            && let Ok(mut files) = tokio::fs::read_dir(directory).await
+        {
+            while let Ok(Some(file)) = files.next_entry().await {
+                let _ = tokio::fs::remove_file(file.path()).await;
             }
         }
         failure

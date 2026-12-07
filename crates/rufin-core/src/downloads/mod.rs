@@ -29,6 +29,7 @@ mod ahead;
 mod storage;
 mod track_download;
 use ahead::Ahead;
+pub(crate) use ahead::{stream_buffer_directory, stream_buffer_usage};
 use storage::DownloadAudio;
 pub use storage::DownloadDirectory;
 
@@ -118,10 +119,17 @@ enum Command {
         source_id: SourceId,
         notify: bool,
     },
-    /// The playing track and the ones after it, nearest first, for the stream cache.
+    /// The playing track, whether its stream is read whole, and the ones after it, nearest
+    /// first, for the stream cache.
     Ahead {
         playing: Option<TrackKey>,
+        whole: bool,
         upcoming: Vec<TrackKey>,
+    },
+    /// A track's own file, open and whole, that its stream read.
+    KeepStreamed {
+        media_uri: String,
+        file: std::fs::File,
     },
     ClearStreamCache(Sender<Result<(), String>>),
 }
@@ -1186,9 +1194,35 @@ impl Downloads {
         self.kept.clone()
     }
 
-    /// Tells the stream cache the playing track and the ones after it, nearest first.
-    pub(crate) fn play_ahead(&self, playing: Option<TrackKey>, upcoming: Vec<TrackKey>) {
-        self.send(Command::Ahead { playing, upcoming });
+    /// Tells the stream cache the playing track, whether its stream is read whole, and the
+    /// ones after it, nearest first.
+    pub(crate) fn play_ahead(
+        &self,
+        playing: Option<TrackKey>,
+        whole: bool,
+        upcoming: Vec<TrackKey>,
+    ) {
+        self.send(Command::Ahead {
+            playing,
+            whole,
+            upcoming,
+        });
+    }
+
+    /// The stream cache keeps a track's own file that its stream read whole, once all `size`
+    /// bytes have reached it. The open file outlasts the stream removing it.
+    pub(crate) async fn keep_streamed(self, media_uri: String, file: PathBuf, size: u64) {
+        let Ok(file) = std::fs::File::open(file) else {
+            return;
+        };
+        loop {
+            match file.metadata() {
+                Ok(metadata) if metadata.len() >= size => break,
+                Ok(_) => tokio::time::sleep(Duration::from_millis(500)).await,
+                Err(_) => return,
+            }
+        }
+        self.send(Command::KeepStreamed { media_uri, file });
     }
 
     pub(crate) async fn clear_stream_cache(&self) -> Result<(), String> {
@@ -1456,8 +1490,15 @@ impl Actor {
                     }
                 });
             }
-            Command::Ahead { playing, upcoming } => {
-                self.play_ahead(playing, upcoming, active).await;
+            Command::Ahead {
+                playing,
+                whole,
+                upcoming,
+            } => {
+                self.play_ahead(playing, whole, upcoming, active).await;
+            }
+            Command::KeepStreamed { media_uri, file } => {
+                self.keep_streamed(media_uri, file, active).await;
             }
             Command::ClearStreamCache(response) => {
                 let result = self.clear_stream_cache(active).await;

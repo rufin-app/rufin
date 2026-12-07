@@ -423,8 +423,9 @@ pub(super) struct Player {
     external: Option<ExternalPlayback>,
     external_clock_millis: u64,
     sequence: Sequence,
-    /// The playing track and the ones after it the stream cache last heard of.
-    ahead: Option<(Option<library::TrackKey>, Vec<library::TrackKey>)>,
+    /// The playing track, whether its stream is read whole, and the ones after it, as the
+    /// stream cache last heard of them.
+    ahead: Option<(Option<library::TrackKey>, bool, Vec<library::TrackKey>)>,
     pending_queue: Option<(u64, QueueCompletion, JoinHandle<()>)>,
     pending_hydration: Option<JoinHandle<()>>,
     queue_loading: bool,
@@ -1530,6 +1531,22 @@ impl Player {
                     && self.next_plan.is_none()
                 {
                     self.replan_next_if_changed();
+                }
+            }
+            BackendEvent::StreamBuffered { uri, file, size } => {
+                let current = (self.current_run.as_ref())
+                    .and_then(|run| Some((run.resolved_stream.as_ref()?, &run.row)));
+                let next = (self.next_plan.as_ref()).and_then(|plan| match &plan.resolution {
+                    NextResolution::Ready(stream) => Some((stream, stream.row.as_ref()?)),
+                    _ => None,
+                });
+                if let Some((_, row)) =
+                    [current, next].into_iter().flatten().find(|(stream, row)| {
+                        stream.stream.uri() == uri && reads_own_file_whole(stream, row)
+                    })
+                {
+                    self.owner()
+                        .keep_streamed(row.track.media_uri.clone(), file, size);
                 }
             }
             BackendEvent::NextPreparationFailed {
@@ -3083,22 +3100,30 @@ impl Player {
 
     fn replan_next(&mut self, force: bool) {
         self.plan_next(force);
-        self.play_ahead(force);
+        if force {
+            // What the stream cache fetches may have changed: it hears again.
+            self.ahead = None;
+        }
     }
 
-    /// Tells the stream cache the playing track and the ones playback reaches after it,
-    /// when they changed or `force` says what it fetches may have.
-    fn play_ahead(&mut self, force: bool) {
-        let playing = (self.current_run.as_ref()).map(|current| current.row.track.track_key);
+    /// Tells the stream cache the playing track, whether its stream is read whole, and the
+    /// ones playback reaches after it, when they changed.
+    fn play_ahead(&mut self) {
+        let current = self.current_run.as_ref();
+        let playing = current.map(|current| current.row.track.track_key);
+        let whole = current.is_some_and(|current| {
+            (current.resolved_stream.as_ref())
+                .is_some_and(|stream| reads_own_file_whole(stream, &current.row))
+        });
         let stops = (self.sleep_timer.as_ref()).is_some_and(SleepTimer::stops_after_current);
         let upcoming = if playing.is_none() || stops || !self.playback_output.is_local() {
             Vec::new()
         } else {
             self.sequence.upcoming(self.owner().stream_cache_ahead())
         };
-        let ahead = (playing, upcoming);
-        if force || self.ahead.as_ref() != Some(&ahead) {
-            self.owner().play_ahead(ahead.0, ahead.1.clone());
+        let ahead = (playing, whole, upcoming);
+        if self.ahead.as_ref() != Some(&ahead) {
+            self.owner().play_ahead(ahead.0, ahead.1, ahead.2.clone());
             self.ahead = Some(ahead);
         }
     }
@@ -3600,6 +3625,15 @@ impl Player {
         self.next_run_number = self.next_run_number.wrapping_add(1).max(1);
         run
     }
+}
+
+/// The stream is read whole into a file while it plays, and is the track's own file: not a
+/// server's encoding of it, nor a paired video in its place. Its file is the copy the stream
+/// cache would fetch.
+fn reads_own_file_whole(stream: &PreparedStream, row: &QueueRow) -> bool {
+    stream.stream.download_buffer().is_some()
+        && !stream.stream.transcoded()
+        && !(stream.video && !row.track.metadata.video)
 }
 
 /// The server a run streams from. None for a run that plays a copy on this device, and for a
@@ -4244,6 +4278,7 @@ impl Player {
                 false
             }
         });
+        self.play_ahead();
         let current_media_changed = std::mem::take(&mut self.current_media_changed);
         if current_media_changed && self.current_run.is_some() {
             self.maybe_request_auto_dj();

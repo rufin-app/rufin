@@ -406,6 +406,14 @@ pub enum BackendEvent {
     NextNeeded {
         run: RunId,
     },
+    /// The stream read from `uri` is whole in `file`, until that stream closes. Its last bytes
+    /// can reach the file later than this, at the buffer's next read or when it closes; the
+    /// file is whole once it holds `size` bytes.
+    StreamBuffered {
+        uri: String,
+        file: PathBuf,
+        size: u64,
+    },
     NextPreparationFailed {
         current_run: RunId,
         next_run: RunId,

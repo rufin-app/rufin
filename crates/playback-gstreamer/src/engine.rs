@@ -248,6 +248,7 @@ fn telemetry_key(event: &BackendEvent) -> Option<(RunId, TelemetryKind)> {
         | BackendEvent::DirectOutput { .. }
         | BackendEvent::StreamInfo { .. }
         | BackendEvent::NextNeeded { .. }
+        | BackendEvent::StreamBuffered { .. }
         | BackendEvent::NextPreparationFailed { .. }
         | BackendEvent::AudioApplied { .. }
         | BackendEvent::OutputReturned
@@ -2233,6 +2234,33 @@ impl GstEngine {
             }
             MessageView::Toc(toc) => {
                 self.pipeline_for_slot_mut(slot).toc(&toc.toc().0);
+                return;
+            }
+            // downloadbuffer has every byte of its stream, in a file it removes on closing.
+            MessageView::Element(element)
+                if element
+                    .structure()
+                    .is_some_and(|structure| structure.has_name("GstCacheDownloadComplete")) =>
+            {
+                let file = (element.structure())
+                    .and_then(|structure| structure.get::<String>("location").ok());
+                let buffer = message
+                    .src()
+                    .and_then(|buffer| buffer.downcast_ref::<gst::Element>());
+                let size = buffer.and_then(|buffer| buffer.query_duration::<gst::format::Bytes>());
+                let uri = (buffer.and_then(|buffer| buffer.parent()))
+                    .filter(|source| source.has_property("uri"))
+                    .and_then(|source| source.property::<Option<String>>("uri"));
+                if let (Some(uri), Some(file), Some(size)) = (uri, file, size) {
+                    push_event(
+                        &self.events,
+                        BackendEvent::StreamBuffered {
+                            uri,
+                            file: file.into(),
+                            size: *size,
+                        },
+                    );
+                }
                 return;
             }
             MessageView::StreamStart(_) if self.message_source_is_pipeline(slot, message) => {

@@ -172,11 +172,15 @@ impl ProductHandles {
                 .cache_usage()
                 .await
                 .map_err(|error| error.to_string()),
-            CacheKind::StreamCache => self
-                .library
-                .stream_cache_usage()
-                .await
-                .map_err(|error| error.to_string()),
+            CacheKind::StreamCache => {
+                let buffered = crate::downloads::stream_buffer_usage();
+                (self.library.stream_cache_usage().await)
+                    .map(|kept| library::CacheUsage {
+                        entries: kept.entries + buffered.entries,
+                        bytes: kept.bytes + buffered.bytes,
+                    })
+                    .map_err(|error| error.to_string())
+            }
             CacheKind::VideoPreviews => Ok(crate::video_previews::cache_usage()),
         }
     }
