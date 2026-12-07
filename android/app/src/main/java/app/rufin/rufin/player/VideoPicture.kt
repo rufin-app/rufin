@@ -253,11 +253,11 @@ internal class CoverShown(val slot: CoverSlot, val before: Cover?)
 /**
  * What a cover slot shows of what plays. A video that starts keeps what the slot showed
  * before, the cover or the picture of the track before it, until its own picture arrives: its
- * cover is not shown in between. A video that plays, is paused or failed without a picture
- * shows its cover, as a track does.
+ * cover is not shown in between, unless [keep] is off, as for a track whose cover a swipe brought
+ * in. A video that plays, is paused or failed without a picture shows its cover, as a track does.
  */
 @Composable
-internal fun rememberCoverSlot(player: PlayerConnection, picture: PictureSize?, cover: Cover): CoverShown {
+internal fun rememberCoverSlot(player: PlayerConnection, picture: PictureSize?, cover: Cover, keep: Boolean = true): CoverShown {
     val id = player.currentId
     val state = player.playback?.transport?.state
     // What the slot showed once this track or the one before it had settled, and for which.
@@ -267,7 +267,7 @@ internal fun rememberCoverSlot(player: PlayerConnection, picture: PictureSize?, 
     val changed = remember(id) { SystemClock.elapsedRealtime() }
     var late by remember(id) { mutableStateOf(false) }
     LaunchedEffect(id) { delay(START_GRACE); late = true }
-    val starting = picture == null && player.videoToggle == true && settled?.first != id && settled != null &&
+    val starting = keep && picture == null && player.videoToggle == true && settled?.first != id && settled != null &&
         (state == TransportStatus.RESOLVING || state == TransportStatus.BUFFERING ||
             state == TransportStatus.PLAYING && !late && SystemClock.elapsedRealtime() - changed < START_GRACE)
     val slot = when {

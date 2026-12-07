@@ -13,7 +13,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import app.rufin.rufin.ui.CoverShape
 import androidx.compose.material3.*
@@ -91,19 +90,6 @@ internal fun PlayerNextButton(player: PlayerConnection, enabled: Boolean, modifi
     BadgedBox({ if (room.votes > 0u) Badge { Text("${room.votes}/${room.votesNeeded}") } }) {
         PlayerIconButton("rufin-media-skip-forward-symbolic", label, onClick, modifier, enabled,
             selected = room.voted, iconSize = iconSize, glyph = glyph)
-    }
-}
-
-/** A player bar's Video toggle, for a track with a video to offer: the mark rows show left of the artist, here pressed. */
-@Composable
-private fun VideoToggle(player: PlayerConnection) {
-    val on = player.videoToggle ?: return
-    val label = translate("Video")
-    Box(Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(6.dp))
-        .toggleable(on, role = androidx.compose.ui.semantics.Role.Switch) { player.toggleVideo() }
-        .semantics { contentDescription = label }.padding(horizontal = 4.dp, vertical = 2.dp)) {
-        RufinIcon("rufin-video-x-generic-symbolic", null, Modifier.size(16.dp),
-            if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -187,19 +173,15 @@ internal fun MiniPlayer(player: PlayerConnection, onOpen: () -> Unit, onOutput: 
                     }
                     is CoverSlot.Art -> CoverCrossfade(slot.cover, Modifier.size(side))
                 }
-                AnimatedContent(Triple(current.title, current.subtitle, current.live), Modifier.weight(1f).padding(start = 10.dp, end = 4.dp)
-                    .trackSlide(offset.value),
+                AnimatedContent(Triple(current.title, current.subtitle, current.live), Modifier.weight(1f).trackSlide(offset.value),
                     transitionSpec = { (slideInHorizontally(tween(if (reduceMotion) 0 else 180)) { it / 3 } + fadeIn(tween(if (reduceMotion) 0 else 180))) togetherWith
                         (slideOutHorizontally(tween(if (reduceMotion) 0 else 180)) { -it / 3 } + fadeOut(tween(if (reduceMotion) 0 else 120))) },
                     label = "miniPlayerMetadata") { metadata ->
                     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text(metadata.first, Modifier.fillMaxWidth().basicMarquee(), maxLines = 1,
                             fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyLarge)
-                        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                            VideoToggle(player)
-                            BarSubtitle(metadata.second, metadata.third, MaterialTheme.typography.bodyMedium, Modifier.weight(1f),
-                                listeners = player.model.room.room?.members?.size)
-                        }
+                        BarSubtitle(metadata.second, metadata.third, MaterialTheme.typography.bodyMedium,
+                            listeners = player.model.room.room?.members?.size)
                     }
                 }
                 // Folded into the dock, the mini player keeps only Play.
@@ -231,16 +213,19 @@ private fun CoverCrossfade(artwork: app.rufin.rufin.ui.Cover, modifier: Modifier
         label = "playerBarCover") { shown -> Artwork(shown, Modifier.fillMaxSize()) }
 }
 
-/** The title and artist follow a swipe inside their own area, fading out at its edges. */
+/** The title and artist follow a swipe inside their own area, fading out at its edges: at rest they keep clear of the fade. */
 private fun Modifier.trackSlide(offset: Float): Modifier = clipToBounds()
     .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
     .drawWithContent {
-        val fade = 12.dp.toPx() / size.width.coerceAtLeast(1f)
+        val fade = TrackFade.toPx() / size.width.coerceAtLeast(1f)
         drawContent()
         drawRect(androidx.compose.ui.graphics.Brush.horizontalGradient(0f to Color.Transparent, fade to Color.Black,
             1f - fade to Color.Black, 1f to Color.Transparent), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
     }
     .graphicsLayer { translationX = offset }
+    .padding(horizontal = TrackFade)
+
+private val TrackFade = 10.dp
 
 /** A horizontal swipe over a player bar: the gesture for the whole bar, and the offset the track
  *  inside follows; past 48 dp it changes to the next or previous track. */
@@ -337,14 +322,11 @@ internal fun SidebarPlayer(player: PlayerConnection, onOpen: () -> Unit, onOutpu
         Column(Modifier.padding(top = 8.dp)) {
             Row(Modifier.padding(start = 16.dp, end = 4.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                 CoverCrossfade(artwork, Modifier.size(44.dp))
-                Column(Modifier.weight(1f).padding(start = 12.dp).trackSlide(offset.value)) {
+                Column(Modifier.weight(1f).padding(start = 2.dp).trackSlide(offset.value)) {
                     Text(player.currentItem?.metadata?.title.orEmpty(), Modifier.basicMarquee(), maxLines = 1, fontWeight = FontWeight.SemiBold,
                         style = MaterialTheme.typography.bodyMedium)
-                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                        VideoToggle(player)
-                        BarSubtitle(player.currentItem?.metadata?.artist.orEmpty(), player.live, MaterialTheme.typography.bodySmall,
-                            Modifier.weight(1f), listeners = player.model.room.room?.members?.size)
-                    }
+                    BarSubtitle(player.currentItem?.metadata?.artist.orEmpty(), player.live, MaterialTheme.typography.bodySmall,
+                        listeners = player.model.room.room?.members?.size)
                 }
                 val favorite = player.favorite
                 PlayerIconButton("rufin-heart-outline-symbolic", "Favorite current track", player::favorite,

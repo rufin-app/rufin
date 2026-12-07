@@ -94,6 +94,7 @@ import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.draw.drawBehind
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -185,10 +186,11 @@ internal fun PlayerScreen(player: PlayerConnection, preferences: PreferencesConn
     // The covers either side follow the finger while a swipe changes the track.
     val currentIndex by remember(player) { derivedStateOf { player.playback?.queue?.currentIndex } }
     val queueRevision by remember(player) { derivedStateOf { player.playback?.queue?.revision } }
-    var neighbours by remember { mutableStateOf<Pair<ByteArray?, ByteArray?>>(null to null) }
+    // Read for the index they stand beside: a track that changes shows none until its own are read.
+    var read by remember { mutableStateOf<Pair<ULong, Pair<ByteArray?, ByteArray?>>?>(null) }
     LaunchedEffect(currentIndex, queueRevision) {
         val index = currentIndex ?: return@LaunchedEffect
-        neighbours = runCatching {
+        read = index to runCatching {
             val before = if (index > 0UL) player.queuePage(index - 1UL)?.rows?.firstOrNull()?.track()?.artworkBinding else null
             val after = player.queuePage(index + 1UL)?.rows?.firstOrNull()?.track()?.artworkBinding
             before to after
@@ -228,6 +230,23 @@ internal fun PlayerScreen(player: PlayerConnection, preferences: PreferencesConn
         }
     } }
     val trackOffset = remember { Animatable(0f) }
+    // How far from the cover its neighbour stands: a swipe's track comes from there.
+    val trackStep = remember { floatArrayOf(0f) }
+    // A swipe that changed the track until the new one is current: from which track, which way, and the covers beside it then.
+    var swipe by remember { mutableStateOf<Triple<app.rufin.rufin.shared.playback.CurrentMediaId?, Float, Pair<ByteArray?, ByteArray?>>?>(null) }
+    // The track a swipe brought: its cover stands where it came in until its picture shows.
+    var swiped by remember { mutableStateOf<app.rufin.rufin.shared.playback.CurrentMediaId?>(null) }
+    // The queue moves on before the track does: a swipe keeps the covers it brought in until its track is current.
+    val neighbours = swipe?.third ?: read?.takeIf { it.first == currentIndex }?.second ?: (null to null)
+    LaunchedEffect(player.currentId) {
+        val (from, direction) = swipe ?: return@LaunchedEffect
+        if (from == player.currentId) return@LaunchedEffect
+        swipe = null
+        swiped = player.currentId
+        // The new track's cover takes over from its neighbour's place, and goes on from there.
+        trackOffset.snapTo(trackOffset.value - direction * trackStep[0])
+        trackOffset.animateTo(0f, tween(if (reduceMotion) 0 else 220))
+    }
     // Picking lines to share shows the lyrics even where the player hides them.
     LaunchedEffect(lyricsEnabled, visualizerEnabled) {
         if (surface == PlayerSurface.LYRICS && !lyricsEnabled && lyricsSelection == null || surface == PlayerSurface.VISUALIZER && !visualizerEnabled) surface = null
@@ -285,15 +304,26 @@ internal fun PlayerScreen(player: PlayerConnection, preferences: PreferencesConn
                 distance += amount
                 scope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { trackOffset.snapTo(distance) }
             }, onDragEnd = {
+                // Not over the expanded queue, where no cover shows the track change.
+                val direction = if (shown != null || lift.folding) 0f
+                    else if (distance < -threshold && player.playback?.queue?.canNext == true) -1f
+                    else if (distance > threshold && player.currentId != null && !player.live && !player.held) 1f else 0f
+                // The cover waits where the finger left it for the new track; a Previous that restarts the track brings it back.
+                val from = player.currentId
+                if (direction != 0f) swipe = Triple(from, direction, read?.takeIf { it.first == currentIndex }?.second ?: (null to null))
                 when (shown) {
-                    // Not over the expanded queue, where no cover shows the track change.
-                    null -> if (lift.folding) Unit else if (distance < -threshold && player.playback?.queue?.canNext == true) player.next()
-                        else if (distance > threshold && player.currentId != null && !player.live && !player.held) player.previous()
+                    null -> if (direction < 0f) player.next() else if (direction > 0f) player.previous()
                     PlayerSurface.LYRICS -> if (distance < -threshold && visualizerEnabled && lyricsSelection == null && !lyricsTools.syncing)
                         surface = PlayerSurface.VISUALIZER
                     PlayerSurface.VISUALIZER -> if (distance > threshold && lyricsEnabled) surface = PlayerSurface.LYRICS
                 }
-                scope.launch { trackOffset.animateTo(0f, tween(if (reduceMotion) 0 else 180)) }
+                scope.launch {
+                    if (direction != 0f) kotlinx.coroutines.withTimeoutOrNull(400) {
+                        snapshotFlow { player.currentId }.first { it != from }
+                    }?.let { return@launch }
+                    if (swipe?.first == from) swipe = null
+                    trackOffset.animateTo(0f, tween(if (reduceMotion) 0 else 180))
+                }
             }, onDragCancel = { scope.launch { trackOffset.animateTo(0f, tween(if (reduceMotion) 0 else 180)) } })
         }, color = Color.Transparent, contentColor = MaterialTheme.colorScheme.onSurface) {
         Box(Modifier.fillMaxSize()) {
@@ -357,7 +387,7 @@ internal fun PlayerScreen(player: PlayerConnection, preferences: PreferencesConn
                             // Tapping it opens the lyrics, as their button does.
                             val content: @Composable (Modifier) -> Unit = { MainPlayerArtwork(player, artwork, picture, lift.folding, !lyricsShown, currentLineEnabled && !wide && !lift.shown,
                                 { surface = PlayerSurface.LYRICS }.takeIf { lyricsEnabled }, it.clipToBounds(),
-                                trackOffset.value, neighbours) { artworkPixels = it } }
+                                trackOffset.value, neighbours, swiped == player.currentId, { trackStep[0] = it }) { artworkPixels = it } }
                             val controls: @Composable () -> Unit = {
                                 PlayerMetadata(player, Modifier.fillMaxWidth().padding(vertical = 12.dp), onRadio) { navigation = it }
                                 PlayerControls(player, Modifier.fillMaxWidth(), play, lift::squeeze)
@@ -392,8 +422,7 @@ internal fun PlayerScreen(player: PlayerConnection, preferences: PreferencesConn
                                     (if (MaterialTheme.colorScheme.onSurface.luminance() > .5f) Color.Black else Color.White)
                                         .copy(alpha = it.fullscreenPaneBoxOpacity.toFloat())
                                 } ?: Color.Transparent
-                                // A video's picture has half the screen.
-                                Surface(Modifier.weight(if (player.picture != null) 1f else 1.15f).fillMaxHeight().padding(top = 8.dp, bottom = 16.dp), shape = RoundedCornerShape(24.dp),
+                                Surface(Modifier.weight(1.15f).fillMaxHeight().padding(top = 8.dp, bottom = 16.dp), shape = RoundedCornerShape(24.dp),
                                     color = paneBox) {
                                     Column {
                                         val syncing = pane == PlayerPane.LYRICS && lyricsTools.syncing
@@ -591,7 +620,11 @@ private fun MainPlayerArtwork(player: PlayerConnection, artwork: Cover, picture:
     pictureAway: Boolean,
     /** The lyrics show nowhere else on the screen: a picture carries the sung line. */
     subtitles: Boolean, currentLine: Boolean,
-    onCurrentLine: (() -> Unit)?, modifier: Modifier, offset: Float, neighbours: Pair<ByteArray?, ByteArray?>, onArtworkSize: (Int) -> Unit) {
+    onCurrentLine: (() -> Unit)?, modifier: Modifier, offset: Float, neighbours: Pair<ByteArray?, ByteArray?>,
+    /** A swipe brought this track: its cover stands until its picture shows. */
+    swiped: Boolean,
+    /** How far from the cover's middle its neighbours' middles stand. */
+    onStep: (Float) -> Unit, onArtworkSize: (Int) -> Unit) {
     val reduceMotion = LocalReduceMotion.current
     // The line keeps its place until the new track's lyrics are known, so a track change moves
     // the cover once, not away and back.
@@ -614,22 +647,24 @@ private fun MainPlayerArtwork(player: PlayerConnection, artwork: Cover, picture:
         Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                 val side = minOf(maxWidth, maxHeight)
-                val step = with(LocalDensity.current) { (side + 24.dp).toPx() }
                 val pixels = with(LocalDensity.current) { side.roundToPx() }
-                // The previous and next covers sit a cover's width away and slide in with the drag.
+                // A video plays where its cover stands, in its own shape; a tap gives it the screen.
+                val shown = rememberCoverSlot(player, picture, artwork, keep = !swiped)
+                val slot = shown.slot
+                val (held, drawn) = if (slot is CoverSlot.Picture) rememberCoverUntilDrawn(shown.before) else null to {}
+                val shape = if (slot is CoverSlot.Picture && held == null) slot.shape else 1f
+                val width = if (slot is CoverSlot.Picture) minOf(maxWidth, maxHeight * shape) else side
+                // The previous and next covers sit a gap beside the cover or the picture and slide in with the drag.
+                val step = with(LocalDensity.current) { ((width + side) / 2 + 24.dp).toPx() }
+                SideEffect { onStep(step) }
                 if (offset > 0f) neighbours.first?.let { binding ->
                     Artwork(rememberArtwork(binding, player, pixels), Modifier.size(side).graphicsLayer { translationX = offset - step })
                 }
                 if (offset < 0f) neighbours.second?.let { binding ->
                     Artwork(rememberArtwork(binding, player, pixels), Modifier.size(side).graphicsLayer { translationX = offset + step })
                 }
-                // A video plays where its cover stands, in its own shape; a tap gives it the screen.
-                val shown = rememberCoverSlot(player, picture, artwork)
-                when (val slot = shown.slot) {
+                when (slot) {
                     is CoverSlot.Picture -> {
-                        val (held, drawn) = rememberCoverUntilDrawn(shown.before)
-                        val shape = if (held != null) 1f else slot.shape
-                        val width = minOf(maxWidth, maxHeight * shape)
                         val full = minOf(maxWidth, maxHeight * slot.shape)
                         Box(Modifier.size(width, width / shape).graphicsLayer { translationX = offset }.clip(CoverShape),
                             contentAlignment = Alignment.BottomCenter) {
@@ -776,9 +811,9 @@ private fun PlayerMetadata(player: PlayerConnection, modifier: Modifier, onRadio
         }
     } }
     val current = metadata ?: return
+    // The names change in their place; the cover above carries the track change.
     AnimatedContent(current, modifier, transitionSpec = {
-        (slideInHorizontally(tween(if (reduceMotion) 0 else 200)) { it / 5 } + fadeIn(tween(if (reduceMotion) 0 else 180))) togetherWith
-            (slideOutHorizontally(tween(if (reduceMotion) 0 else 200)) { -it / 5 } + fadeOut(tween(if (reduceMotion) 0 else 100)))
+        fadeIn(tween(if (reduceMotion) 0 else 180)) togetherWith fadeOut(tween(if (reduceMotion) 0 else 100))
     }, label = "playerMetadata") { displayed ->
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f).clickable(interactionSource = remember { MutableInteractionSource() },
