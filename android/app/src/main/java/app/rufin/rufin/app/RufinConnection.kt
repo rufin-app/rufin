@@ -187,7 +187,8 @@ class RufinConnection(application: Application) : AndroidViewModel(application) 
         follow("startup") { startupError?.let { Notice(it, FeedbackAction(translate("Retry"), ::retryStartup)) } }
         // Pages that list the library wait for a switch, and the launch reopening it, with their own spinner.
         follow("source") {
-            sourceStatus?.takeUnless { sourceOperation is SourceOperation.Switching }?.let { status ->
+            // A switch shows on its loading page, and caching artwork and lyrics on Storage.
+            sourceStatus?.takeUnless { sourceOperation is SourceOperation.Switching || sourceOperation is SourceOperation.Downloading }?.let { status ->
                 val progress = sourceProgress
                 val total = progress?.total?.takeIf { it > 0UL }
                 Notice(status, working = true, progress = total?.let { (progress.completed.toFloat() / it.toFloat()).coerceIn(0f, 1f) })

@@ -330,6 +330,16 @@ internal fun LibraryScreen(model: RufinConnection, preferences: PreferencesConne
     LaunchedEffect(model.more.startupPeriod) {
         if (model.more.startupPeriod != null) openMore(MoreDestination.Overview)
     }
+    // A new release's notes open over the page shown, on their own: Back returns to that page.
+    var releaseReturn by rememberSaveable { mutableStateOf<Pair<AppSection, List<MoreDestination>>?>(null) }
+    val releaseOpened = browse.section == AppSection.More && moreStack == listOf(MoreDestination.Versions)
+    LaunchedEffect(model.more.newRelease) {
+        if (!model.more.newRelease) return@LaunchedEffect
+        if (!releaseOpened) releaseReturn = browse.section to moreStack
+        openMore(MoreDestination.Versions)
+        moreStack = listOf(MoreDestination.Versions)
+        model.more.newRelease = false
+    }
     val routeState = rememberSaveableStateHolder()
     val detailState = rememberSaveableStateHolder()
     // The Radio page reads core's stations, not a View's rows: it has no BrowsePage.
@@ -408,6 +418,12 @@ internal fun LibraryScreen(model: RufinConnection, preferences: PreferencesConne
             }
         }
     }
+    fun leaveRelease() {
+        val (section, stack) = releaseReturn ?: return selectTab(ShellTab.Home)
+        releaseReturn = null
+        moreStack = stack
+        browse.section = section
+    }
     // The Saved page: the Library page's section and the rail open it.
     fun openSaved() {
         leaveInput()
@@ -422,6 +438,7 @@ internal fun LibraryScreen(model: RufinConnection, preferences: PreferencesConne
         when {
             drawer.isOpen -> closeDrawer()
             settingsRoot && settingsSearching -> { settingsSearching = false; leaveInput() }
+            releaseOpened -> leaveRelease()
             browse.section == AppSection.More && moreStack.size > 1 -> moreStack = moreStack.dropLast(1)
             searchExpanded -> searchExpanded = false
             browse.section == AppSection.Browse && browse.detail -> browse.back()
@@ -587,9 +604,9 @@ internal fun LibraryScreen(model: RufinConnection, preferences: PreferencesConne
         val split = paneWidth >= 556.dp && window.height >= 480.dp && browse.section == AppSection.Browse && !libraryPage &&
             rootRoute?.route?.listsPages == true && (rootPage?.options?.displaySettings ?: rootPage?.displaySettings)?.gridPicked != true
         // Settings on a large screen keeps its list beside the page opened from it, as a route that lists
-        // pages does; the Listening overview is a page of its own.
+        // pages does; the Listening overview, and a new release's notes, are pages of their own.
         val settingsSplit = paneWidth >= 556.dp && window.height >= 480.dp && browse.section == AppSection.More &&
-            moreDestination.section == MoreDestination.Root
+            moreDestination.section == MoreDestination.Root && !releaseOpened
         SideEffect { splitShown = split; settingsPanes = settingsSplit }
         val listWidth = (paneWidth * .4f).coerceIn(236.dp, 360.dp)
         // The dock stands on the system's navigation bar, and the pages run under both.
@@ -609,6 +626,7 @@ internal fun LibraryScreen(model: RufinConnection, preferences: PreferencesConne
                 onMenu = { scope.launch { drawer.open() } },
                 onBack = {
                     if (underLibrary) selectTab(ShellTab.Library)
+                    else if (releaseOpened) leaveRelease()
                     else if (moreStack.size > 1) moreStack = moreStack.dropLast(1)
                     else selectTab(ShellTab.Home)
                 },

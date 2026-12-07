@@ -82,9 +82,10 @@ function showSourceProgress(value) {
   libraryText = loading ? value.text : "";
   showFirstLibrary();
   // As GTK: work on the library shows in the toast until it ends, its bar never going back
-  // within a stage; the first run's dialog shows the first library's own.
+  // within a stage; the first run's dialog shows the first library's own, and caching artwork
+  // and lyrics shows on the storage settings.
   const welcoming = $("welcome-dialog").open && !$("welcome-setup").hidden;
-  if ((loading || value.state === "downloading") && !welcoming) {
+  if (loading && !welcoming) {
     const { stage, completed, total } = value.progress;
     let fraction = null;
     if (total > 0) {

@@ -53,6 +53,8 @@ internal class MoreConnection(private val connection: RufinConnection, scope: Co
         private set
     var overviewVisible by mutableStateOf(false)
     var selectedPeriod by mutableStateOf(currentMonth)
+    /** A release newer than the installed one, not offered before: the app opens its notes in full. */
+    var newRelease by mutableStateOf(false)
     /** The overview startup loaded, ready to be shown whole. */
     var startupPeriod by mutableStateOf<OverviewPeriod?>(null)
         private set
@@ -98,7 +100,7 @@ internal class MoreConnection(private val connection: RufinConnection, scope: Co
                             is ReleaseUpdate.Refreshed -> {
                                 releases = next.history
                                 next.notificationVersion?.let { version ->
-                                    connection.showFeedback(translate("New release is available"))
+                                    newRelease = true
                                     withContext(Dispatchers.IO) { releaseOwner.markSeen(version) }
                                 }
                             }
