@@ -22,9 +22,10 @@ use crate::string_error;
 
 const PAGE: usize = 512;
 /// Received rows apply kind by kind in this order, so parents come before their children.
-const ORDER: [&str; 16] = [
+const ORDER: [&str; 17] = [
     "device",
     "setting",
+    "station",
     "folder",
     "playlist",
     "smart",
@@ -43,7 +44,8 @@ const ORDER: [&str; 16] = [
 /// Kinds a full pass compares item by item, and whether an item that is gone leaves a
 /// tombstone. Listens and analysis results are compared by id: their values do not change
 /// once recorded, and reading every waveform at each start costs too much.
-const COMPARED: [(&str, bool); 10] = [
+const COMPARED: [(&str, bool); 11] = [
+    ("station", true),
     ("state", true),
     ("pair", true),
     ("lyrics", true),
@@ -604,6 +606,7 @@ impl Records {
                 Scope::Playlists => kinds.push("playlist"),
                 Scope::Smart { object, .. } => smart.push(object.clone()),
                 Scope::Folders => kinds.extend(["folder", "smart"]),
+                Scope::Stations => kinds.push("station"),
                 Scope::Analysis { hash } => hashes.push(*hash),
                 Scope::AlbumLoudness { members } => albums.push(members.clone()),
                 Scope::Queue { entries } => queue = Some(queue == Some(true) || *entries),
@@ -849,6 +852,15 @@ impl Records {
                 }
                 None => self.lyrics_items(None, None).await?,
             },
+            // A server's stations are the server's to keep.
+            "station" => self
+                .catalog
+                .kept_stations()
+                .await
+                .map_err(string_error)?
+                .iter()
+                .map(|station| Item::new(format!("station:{}", station.object_id), None, station))
+                .collect::<Result<_, _>>()?,
             "folder" => self.folder_items().await?,
             "playlist" => self.playlist_items(objects).await?,
             "entry" => self.entry_items(None, objects).await?,
@@ -1600,6 +1612,13 @@ impl Records {
         match kind {
             "device" => self.apply_devices(rows),
             "setting" => self.apply_settings(rows).await,
+            "station" => catalog
+                .put_kept_stations(
+                    live.map(decode).collect::<Result<_, _>>()?,
+                    &gone("station:"),
+                )
+                .await
+                .map_err(string_error),
             "folder" => {
                 let folders = live
                     .map(|row| {

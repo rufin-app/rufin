@@ -260,17 +260,71 @@ impl Catalog {
         write.commit().await?;
         Ok(())
     }
+
+    /// The stations Rufin keeps, in their order.
+    pub async fn kept_stations(&self) -> LibraryResult<Vec<KeptStation>> {
+        kept_on(&mut *self.acquire_reader().await?).await
+    }
+
+    /// Writes stations Rufin keeps, by object id, and deletes those `gone` names.
+    pub async fn put_kept_stations(
+        &self,
+        stations: Vec<KeptStation>,
+        gone: &[String],
+    ) -> LibraryResult<()> {
+        let mut write = self.write().await?;
+        let connection = write.connection().await?;
+        for station in stations {
+            put_kept(connection, station).await?;
+        }
+        sqlx::query("DELETE FROM stations WHERE source_key IS NULL AND object_id IN(SELECT value FROM json_each(?1))")
+            .bind(serde_json::to_string(gone)?)
+            .execute(&mut *connection)
+            .await?;
+        write.changed(Scope::Stations);
+        write.commit().await?;
+        Ok(())
+    }
 }
 
-/// A station Rufin keeps, as a backup holds it.
+/// A station Rufin keeps, as a backup and Rufin Connect hold it.
 #[derive(serde::Deserialize, serde::Serialize, sqlx::FromRow)]
-struct Kept {
-    object_id: String,
-    name: String,
-    stream_url: String,
-    homepage: String,
+pub struct KeptStation {
+    pub object_id: String,
+    pub name: String,
+    pub stream_url: String,
+    pub homepage: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    logo: Option<String>,
+    pub logo: Option<String>,
+}
+
+async fn kept_on(connection: &mut sqlx::SqliteConnection) -> LibraryResult<Vec<KeptStation>> {
+    Ok(sqlx::query_as(
+        "SELECT object_id,name,stream_url,homepage,logo FROM stations WHERE source_key IS NULL ORDER BY position,station_key",
+    )
+    .fetch_all(connection)
+    .await?)
+}
+
+async fn put_kept(connection: &mut sqlx::SqliteConnection, kept: KeptStation) -> LibraryResult<()> {
+    let key = upsert(
+        connection,
+        None,
+        &StationWrite {
+            object_id: kept.object_id,
+            name: kept.name,
+            stream_url: kept.stream_url,
+            homepage: kept.homepage,
+            cover: None,
+        },
+    )
+    .await?;
+    sqlx::query("UPDATE stations SET logo=?2 WHERE station_key=?1")
+        .bind(key)
+        .bind(kept.logo)
+        .execute(connection)
+        .await?;
+    Ok(())
 }
 
 /// Writes the stations Rufin keeps. A server's stations are the server's to keep.
@@ -279,12 +333,7 @@ pub(crate) async fn export_on(
     mut output: impl std::io::Write,
 ) -> LibraryResult<()> {
     output.write_all(b"{\"version\":1}\n")?;
-    let rows: Vec<Kept> = sqlx::query_as(
-        "SELECT object_id,name,stream_url,homepage,logo FROM stations WHERE source_key IS NULL ORDER BY position,station_key",
-    )
-    .fetch_all(connection)
-    .await?;
-    for row in rows {
+    for row in kept_on(connection).await? {
         serde_json::to_writer(&mut output, &row)?;
         output.write_all(b"\n")?;
     }
@@ -304,24 +353,7 @@ pub(crate) async fn import_on(
         ));
     }
     for line in lines {
-        let kept: Kept = serde_json::from_str(&line?)?;
-        let key = upsert(
-            connection,
-            None,
-            &StationWrite {
-                object_id: kept.object_id,
-                name: kept.name,
-                stream_url: kept.stream_url,
-                homepage: kept.homepage,
-                cover: None,
-            },
-        )
-        .await?;
-        sqlx::query("UPDATE stations SET logo=?2 WHERE station_key=?1")
-            .bind(key)
-            .bind(kept.logo)
-            .execute(&mut *connection)
-            .await?;
+        put_kept(connection, serde_json::from_str(&line?)?).await?;
     }
     Ok(())
 }

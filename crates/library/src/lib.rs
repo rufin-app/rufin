@@ -85,7 +85,7 @@ mod selection;
 pub use selection::MemberSelection;
 mod smart_playlists;
 mod stations;
-pub use stations::{StationRow, StationWrite};
+pub use stations::{KeptStation, StationRow, StationWrite};
 mod source_kind;
 pub use source_kind::SourceKind;
 mod storage;
