@@ -3227,9 +3227,6 @@ msgstr ""
 msgid "New playlist"
 msgstr ""
 
-msgid "New release is available"
-msgstr ""
-
 msgid "Newly added"
 msgstr ""
 

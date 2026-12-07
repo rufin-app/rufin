@@ -12,8 +12,8 @@ use crate::shell::player::{
     now_playing_notification_can_send, now_playing_notification_should_withdraw,
 };
 use crate::widgets::feedback::Notice;
+use rufin_core::runtime::source::source_progress_text;
 use rufin_core::runtime::source::{DiscoveryStatus, DiscoveryUpdate, LocalFolder, SourceOperation};
-use rufin_core::runtime::source::{source_download_text, source_progress_text};
 use rufin_core::runtime::{ProductReceivers, SourceEvent, WaveformProjection};
 use rufin_core::source::feed::Changed;
 use sources::SourceProgress;
@@ -361,14 +361,14 @@ fn apply_source_operation(shell: &Rc<Shell>, operation: SourceOperation) {
 
 const SOURCE_PROGRESS: &str = "source-progress";
 
-/// A refresh, and the artwork and lyrics downloads after it, show their progress in the toast
-/// until they end; adds and switches have the loading page instead.
+/// A refresh shows its progress in the toast until it ends; adds and switches, and the first
+/// run's refresh, have the loading page instead, and caching artwork and lyrics its Storage page.
 fn apply_source_progress(shell: &Shell, previous: &SourceOperation, operation: &SourceOperation) {
     match operation {
         SourceOperation::Refreshing {
             source_id,
             progress,
-        } => {
+        } if !shell.shows_first_run() => {
             let continues = matches!(
                 previous,
                 SourceOperation::Refreshing {
@@ -388,12 +388,6 @@ fn apply_source_progress(shell: &Shell, previous: &SourceOperation, operation: &
             shell.control_feedback.set_sticky(
                 SOURCE_PROGRESS,
                 Notice::working(source_progress_text(progress), fraction),
-            );
-        }
-        SourceOperation::Downloading { progress, .. } => {
-            shell.control_feedback.set_sticky(
-                SOURCE_PROGRESS,
-                Notice::working(source_download_text(progress), None),
             );
         }
         SourceOperation::Failed {
