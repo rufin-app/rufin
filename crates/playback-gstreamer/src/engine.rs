@@ -512,6 +512,8 @@ pub(super) struct GaplessPlayback {
     pub(super) one_stream: bool,
     // Each item starts a session of its own: a held output passes this one's stream undecoded.
     pub(super) ends_with_stream: bool,
+    /// The file that plays has more than one stream.
+    pub(super) several_streams: bool,
 }
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) enum StatusFadeTarget {
@@ -755,6 +757,8 @@ impl GstEngine {
             return;
         }
         let overlapping = self.overlap().is_some();
+        let several_streams = (self.active_pipeline().gapless())
+            .is_some_and(|gapless| lock_recover(gapless).several_streams);
         let context = (|| {
             let shared = lock_recover(&self.shared);
             if overlapping {
@@ -763,7 +767,9 @@ impl GstEngine {
             let current = shared.current.as_ref()?;
             let should_prepare = match next.transition {
                 NextTransition::Crossfade { .. } => true,
-                NextTransition::Gapless => gapless_uses_separate_pipeline(current, next),
+                NextTransition::Gapless => {
+                    gapless_uses_separate_pipeline(current, next, several_streams)
+                }
             };
             should_prepare.then(|| {
                 (
@@ -2215,6 +2221,10 @@ impl GstEngine {
             MessageView::StreamCollection(collection) => {
                 self.pipeline_for_slot_mut(slot)
                     .stream_collection(&collection.stream_collection());
+                // A file of several streams has the next one prepared in a player of its own.
+                if slot == self.active_slot() {
+                    self.prepare_reserved_incoming();
+                }
                 return;
             }
             MessageView::StreamsSelected(selected) => {
@@ -3821,7 +3831,7 @@ pub(super) fn about_to_finish_action(
         return AboutToFinishAction::Ignore;
     };
 
-    if !gapless_preload_should_run(shared, next, gapless.one_stream) {
+    if !gapless_preload_should_run(shared, next, gapless.one_stream, gapless.several_streams) {
         gapless.about_to_finish_pending = false;
         return AboutToFinishAction::Ignore;
     }
@@ -3846,13 +3856,14 @@ fn gapless_preload_should_run(
     shared: &SharedBackendState,
     next: &PreparedNext,
     one_stream: bool,
+    several_streams: bool,
 ) -> bool {
     let Some(current) = shared.current.as_ref() else {
         return false;
     };
     (next.transition == NextTransition::Gapless || one_stream)
         && current.stream.window().is_none()
-        && !gapless_uses_separate_pipeline(current, next)
+        && !gapless_uses_separate_pipeline(current, next, several_streams)
 }
 
 pub(super) fn gapless_preload_source_is_supported(uri: &str) -> bool {
@@ -3865,12 +3876,17 @@ fn inactive_slot(slot: Slot) -> Slot {
     }
 }
 
-fn gapless_uses_separate_pipeline(current: &PreparedRun, next: &PreparedNext) -> bool {
-    // A video plays in a player of its own. playbin makes and takes away an output for each
-    // kind of stream a queued file has while the file before still plays, which stops the
-    // player where the two differ, and decodebin3 fails on the inputs a queued file with
-    // fewer streams leaves over.
-    (current.stream.video || next.stream.video)
+fn gapless_uses_separate_pipeline(
+    current: &PreparedRun,
+    next: &PreparedNext,
+    several_streams: bool,
+) -> bool {
+    // A video, and a file of several streams, plays in a player of its own. playbin makes and
+    // takes away an output for each kind of stream a queued file has while the file before
+    // still plays, which stops the player where the two differ. uridecodebin3 (1.28, main)
+    // switches over on each of the queued file's streams at once and releases an input the
+    // queued file leaves over twice.
+    (current.stream.video || next.stream.video || several_streams)
         || (current.stream.window().is_some() || next.stream.window().is_some())
             && (current.stream.window().is_none() || current.stream.uri() != next.stream.uri())
 }
@@ -4047,8 +4063,16 @@ mod tests {
             NextTransition::Gapless,
         );
 
-        assert!(!gapless_uses_separate_pipeline(&current, &direct_next));
-        assert!(!gapless_uses_separate_pipeline(&current, &native_next));
+        assert!(!gapless_uses_separate_pipeline(
+            &current,
+            &direct_next,
+            false
+        ));
+        assert!(!gapless_uses_separate_pipeline(
+            &current,
+            &native_next,
+            false
+        ));
     }
 
     #[test]
@@ -4070,6 +4094,7 @@ mod tests {
         assert!(!gapless_uses_separate_pipeline(
             shared.current.as_ref().expect("current stream"),
             &next,
+            false,
         ));
         let distinct = PreparedNext::new(
             RunId::new(12),
@@ -4079,6 +4104,7 @@ mod tests {
         assert!(!gapless_uses_separate_pipeline(
             shared.current.as_ref().expect("current stream"),
             &distinct,
+            false,
         ));
         assert_eq!(
             about_to_finish_action_for_pipeline(

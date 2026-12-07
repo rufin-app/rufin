@@ -121,6 +121,7 @@ pub(super) struct PlayerPipeline {
     tracks_of: String,
     /// What the file queued behind it told of its own before it plays.
     queued_tracks: MediaTracks,
+    queued_several_streams: bool,
     native: Option<(gst::Element, gst::Bus)>,
     id: Option<PipelineId>,
     // The bus handler runs on streaming threads and tags messages with this session.
@@ -195,6 +196,7 @@ impl PlayerPipeline {
             tracks: MediaTracks::default(),
             tracks_of: String::new(),
             queued_tracks: MediaTracks::default(),
+            queued_several_streams: false,
             native: None,
             id: None,
             session: Arc::new(AtomicU64::new(0)),
@@ -315,6 +317,7 @@ impl PlayerPipeline {
             self.tracks_of = item.stream.uri().to_owned();
         }
         self.queued_tracks = MediaTracks::default();
+        self.queued_several_streams = false;
         self.playback_rate = sanitize_playback_rate(playback_rate);
         lock_recover(&self.segment).time_reopened = item.stream.time_offset_millis().is_some();
         self.connect_about_to_finish(id, slot, Arc::clone(&self.shared));
@@ -377,6 +380,12 @@ impl PlayerPipeline {
     /// The file's streams: its audio and subtitle tracks. A track keeps the language and
     /// title it told of before: a stream that plays has its decoder's tags in their place.
     pub(super) fn stream_collection(&mut self, streams: &gst::StreamCollection) {
+        let several = streams.len() > 1;
+        if self.has_pending_gapless() {
+            self.queued_several_streams = several;
+        } else {
+            lock_recover(&self.gapless).several_streams = several;
+        }
         let tracks = self.told_tracks();
         let before = std::mem::take(tracks);
         let told =
@@ -627,8 +636,10 @@ impl PlayerPipeline {
             .unwrap_or_else(|p| p.into_inner()) = stream.loudness.clone();
         // A part of the same file tells of nothing again.
         let queued = std::mem::take(&mut self.queued_tracks);
+        let several = std::mem::take(&mut self.queued_several_streams);
         if self.tracks_of != stream.uri() {
             self.tracks = queued;
+            lock_recover(&self.gapless).several_streams = several;
             self.tracks_of = stream.uri().to_owned();
         }
     }
