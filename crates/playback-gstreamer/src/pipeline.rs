@@ -256,9 +256,12 @@ impl PlayerPipeline {
         let mode = match bitstream {
             format if settings.bit_perfect => {
                 let output = settings.audio_output.as_deref();
-                // Another hold starts only once the one played here went back.
+                // The hold takes the card from the audio server, so what plays here closes
+                // first: a shared session may play on that very card, and another hold gives
+                // its card back.
                 if !holds(output, holder, settings.full_mode) {
                     self.release_output();
+                    self.stop();
                 }
                 OutputMode::Direct(direct_device(output, holder, settings.full_mode)?, format)
             }
