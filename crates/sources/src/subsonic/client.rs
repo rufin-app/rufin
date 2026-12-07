@@ -277,14 +277,15 @@ impl SubsonicSource {
 
     /// A page of what the server finds for `query`, in music folder `music_folder` when one is
     /// given: of each kind (tracks, albums, artists) `offsets` asks for, the results from that
-    /// offset, and whether the server may hold more of it.
+    /// offset, whether the server may hold more of it, and how many songs the server counts in
+    /// each album found.
     pub(crate) async fn live_search(
         &self,
         source_id: &str,
         query: &str,
         offsets: [Option<usize>; 3],
         music_folder: Option<&str>,
-    ) -> SourceResult<(library::CatalogBatch, [bool; 3])> {
+    ) -> SourceResult<(library::CatalogBatch, [bool; 3], Vec<(String, i64)>)> {
         if query.trim().is_empty() {
             return Ok(Default::default());
         }
@@ -306,6 +307,17 @@ impl SubsonicSource {
         let results = &body["searchResult3"];
         let more =
             ["song", "album", "artist"].map(|kind| json::items(&results[kind]).len() >= limit);
+        let album_sizes = json::items(&results["album"])
+            .iter()
+            .take(limit)
+            .filter_map(|album| {
+                let songs = json::field::<i64>(album, "songCount")?;
+                Some((
+                    self.id("album", &json::id(&album["id"])?).to_string(),
+                    songs,
+                ))
+            })
+            .collect();
         let (mut artists, mut albums, mut songs) = tokio::try_join!(
             self.read_artists(source_id, json::items(&results["artist"])),
             self.read_albums(source_id, json::items(&results["album"])),
@@ -322,6 +334,7 @@ impl SubsonicSource {
                 ..Default::default()
             },
             more,
+            album_sizes,
         ))
     }
 }
@@ -2063,6 +2076,104 @@ mod tests {
                     .is_none()
             );
         }
+    }
+
+    async fn short_album_search(
+        server: &MockServer,
+        album_songs: i64,
+    ) -> (crate::Source, library::Catalog, String, tempfile::TempDir) {
+        Mock::given(method("GET"))
+            .and(path("/rest/search3.view"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+                "subsonic-response": { "status": "ok", "version": "1.16.1", "searchResult3": {
+                    "album": [{"id":"album-one", "name":"Album", "artist":"Artist", "artistId":"artist-one", "songCount": album_songs}],
+                    "song": [{"id":"track-one", "title":"One", "artist":"Artist", "artistId":"artist-one", "album":"Album", "albumId":"album-one"}]
+                }}
+            }))).mount(server).await;
+        let open = || {
+            let source = SubsonicSource::open(
+                SubsonicFlavor::Subsonic,
+                SubsonicSourceConfig {
+                    base_url: server.uri(),
+                    local_url: None,
+                    username: "listener".to_string(),
+                    trust_invalid_cert: false,
+                    navidrome_library_version: 0,
+                    authentication: SubsonicAuthentication::Password,
+                },
+                SubsonicCredential::from_password("password").serialize(),
+            )
+            .unwrap();
+            crate::Source::new(
+                library::SourceId::new("search-source"),
+                crate::Implementation::OpenSubsonic(source),
+            )
+        };
+        let directory = tempfile::tempdir().unwrap();
+        let catalog = library::Catalog::open(directory.path().join("library.db"))
+            .await
+            .unwrap();
+        let source_id = crate::SourceId::new("search-source");
+        catalog
+            .reconcile_source(&source_id, "search", "Search")
+            .await
+            .unwrap();
+        // An earlier session left the album held with its one favorite song; this session's
+        // search finds it again, already held.
+        crate::searched(&catalog, &open(), "Album").await;
+        let source = open();
+        crate::searched(&catalog, &source, "Album").await;
+        let album = library::source_entity_uri(&source_id, "album", "subsonic:album:album-one");
+        (source, catalog, album, directory)
+    }
+
+    fn album_songs(catalog: &library::Catalog, album: &str) -> i64 {
+        let Some(library::Item::Album(key)) = catalog.item(album) else {
+            panic!("album is not held");
+        };
+        catalog.track_count(
+            &library::HeaderKey::Album {
+                key,
+                activity: false,
+            },
+            None,
+        )
+    }
+
+    #[tokio::test]
+    async fn opening_a_searched_album_held_short_reads_it_whole() {
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/rest/getAlbum.view"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+                "subsonic-response": { "status": "ok", "version": "1.16.1", "album": {
+                    "id":"album-one", "name":"Album", "artist":"Artist", "artistId":"artist-one", "songCount": 3,
+                    "song": [
+                        {"id":"track-one", "title":"One", "artist":"Artist", "artistId":"artist-one", "album":"Album", "albumId":"album-one", "track": 1},
+                        {"id":"track-two", "title":"Two", "artist":"Artist", "artistId":"artist-one", "album":"Album", "albumId":"album-one", "track": 2},
+                        {"id":"track-three", "title":"Three", "artist":"Artist", "artistId":"artist-one", "album":"Album", "albumId":"album-one", "track": 3}
+                    ]
+                }}
+            })))
+            .mount(&server)
+            .await;
+        let (source, catalog, album, _directory) = short_album_search(&server, 3).await;
+        source.complete_collection(&catalog, &album).await.unwrap();
+        assert_eq!(album_songs(&catalog, &album), 3);
+    }
+
+    #[tokio::test]
+    async fn opening_a_searched_album_held_whole_reads_nothing() {
+        let server = MockServer::start().await;
+        let (source, catalog, album, _directory) = short_album_search(&server, 1).await;
+        Mock::given(method("GET"))
+            .and(path("/rest/getAlbum.view"))
+            .respond_with(ResponseTemplate::new(500))
+            .expect(0)
+            .mount(&server)
+            .await;
+        source.complete_collection(&catalog, &album).await.unwrap();
+        assert_eq!(album_songs(&catalog, &album), 1);
     }
 
     #[tokio::test]

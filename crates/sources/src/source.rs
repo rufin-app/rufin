@@ -1699,16 +1699,18 @@ impl Source {
                 changes.start_observation().await?;
                 let source_id = self.source_id.as_str();
                 let folder_id = music_folder.map(|(_, id)| id);
-                let (batch, more) = match &self.implementation {
+                let (batch, more, album_sizes) = match &self.implementation {
                     Implementation::Plex(source) => {
-                        source
+                        let (batch, more) = source
                             .live_search(source_id, query, offsets, folder_id)
-                            .await?
+                            .await?;
+                        (batch, more, Vec::new())
                     }
                     Implementation::JellyfinEmby(source) => {
-                        source
+                        let (batch, more) = source
                             .live_search(source_id, query, offsets, folder_id)
-                            .await?
+                            .await?;
+                        (batch, more, Vec::new())
                     }
                     Implementation::OpenSubsonic(source) => {
                         source
@@ -1737,8 +1739,9 @@ impl Source {
                 if self.is_retired() {
                     return Err(SourceError::Cancelled);
                 }
-                let partial = self.unheld_collections(catalog, &batch);
+                let mut partial = self.unheld_collections(catalog, &batch);
                 changes.apply_catalog(&(batch), true).await?;
+                partial.extend(self.short_albums(catalog, &album_sizes));
                 self.partial.lock().extend(partial);
                 let keys = catalog
                     .search_keys_by_objects(
@@ -3073,6 +3076,26 @@ impl Source {
         unheld.sort_unstable();
         unheld.dedup();
         unheld
+    }
+
+    /// The albums of `sizes` (object id, songs the server counts) that the Catalog holds fewer
+    /// songs of, by URI. A server whose library is a subset of its catalog, like a streaming
+    /// service's favorites, finds albums the Catalog holds only the favorite songs of.
+    fn short_albums(&self, catalog: &Catalog, sizes: &[(String, i64)]) -> Vec<String> {
+        sizes
+            .iter()
+            .filter_map(|(object_id, songs)| {
+                let uri = library::source_entity_uri(&self.source_id, "album", object_id);
+                let Some(library::Item::Album(key)) = catalog.item(&uri) else {
+                    return None;
+                };
+                let header = library::HeaderKey::Album {
+                    key,
+                    activity: false,
+                };
+                (catalog.track_count(&header, None) < *songs).then_some(uri)
+            })
+            .collect()
     }
 
     /// Fetches the album or artist `media_uri` whole when a live search admitted only part of
