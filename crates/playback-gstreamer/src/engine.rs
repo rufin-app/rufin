@@ -4300,12 +4300,17 @@ mod tests {
         ensure_gstreamer_initialized().unwrap();
         let directory = tempfile::tempdir().unwrap();
         let path = directory.path().join("stereo.ac3");
-        let encode = gst::parse::launch(&format!(
+        let encode = gst::parse::launch(
             "audiotestsrc num-buffers=40 ! audio/x-raw,rate=48000,channels=2 \
-             ! avenc_ac3 bitrate=192000 ! ac3parse ! filesink location={}",
-            path.display()
-        ))
+             ! avenc_ac3 bitrate=192000 ! ac3parse ! filesink name=output",
+        )
         .unwrap();
+        encode
+            .downcast_ref::<gst::Bin>()
+            .unwrap()
+            .by_name("output")
+            .unwrap()
+            .set_property("location", &path);
         encode.set_state(gst::State::Playing).unwrap();
         encode
             .bus()
