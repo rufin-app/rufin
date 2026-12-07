@@ -1,3 +1,8 @@
+//! Lookups in external services: MusicBrainz metadata and release types, AcoustID fingerprint
+//! matches, ListenBrainz similar artists, and cover and artist images, behind one cache. It only
+//! answers queries; what gets looked up and what is written to the library is decided in
+//! `rufin-core`.
+
 #[cfg(feature = "bindings")]
 uniffi::setup_scaffolding!();
 

@@ -93,7 +93,7 @@ jobs:
       - name: Build Flatpak bundle
         env:
           RUFIN_ARTIFACT_ROOT: ${{ github.workspace }}/dist
-        run: just _build-flatpak
+        run: just build flatpak-release
 
       - name: Verify Flatpak bundle
         run: |
