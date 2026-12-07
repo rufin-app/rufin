@@ -80,6 +80,7 @@ mod radio;
 mod scroll_sections;
 pub use scroll_sections::ScrollSection;
 mod schema;
+pub use schema::STORE_VERSION;
 mod search;
 mod selection;
 pub use selection::MemberSelection;

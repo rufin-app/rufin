@@ -327,6 +327,7 @@ pub use file::metadata::read_embedded_lyrics;
 pub use file::playlist::{
     import_local_playlist_file, playlist_file_is_non_audio, playlist_file_revision,
 };
+pub use file::remote::scan::PARSER_VERSION as REMOTE_PARSER_VERSION;
 pub use file::remote::smb::list_smb_shares;
 pub use file::remote::webdav::nextcloud::authorize_nextcloud;
 pub use file::remote::{
