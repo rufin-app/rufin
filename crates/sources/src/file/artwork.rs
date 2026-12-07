@@ -147,10 +147,13 @@ pub(crate) fn inspect_embedded_input(
         &mut *file,
         ::lofty::config::ParseOptions::new().read_cover_art(true),
     ) {
-        let cover = if super::media::tagged_video(discoverer, &tagged, file, Path::new(uri), uri) {
-            Some(VIDEO_FRAME)
-        } else {
-            best_picture_index(&tagged, tagged.primary_tag().or_else(|| tagged.first_tag()))
+        let cover = match super::media::tagged_video(discoverer, &tagged, file, Path::new(uri), uri)
+        {
+            Ok(true) => Some(VIDEO_FRAME),
+            Ok(false) => {
+                best_picture_index(&tagged, tagged.primary_tag().or_else(|| tagged.first_tag()))
+            }
+            Err(_) => None,
         };
         return (cover, artist_pictures(&tagged));
     }

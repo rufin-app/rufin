@@ -267,7 +267,14 @@ pub(crate) fn read_media_input(
     let (tagged_file, raw) = read.unzip();
     let video = match (&discovered, &tagged_file) {
         (Some(metadata), _) => metadata.video,
-        (None, Some(tagged)) => tagged_video(&mut worker.discovery, tagged, file, &path, uri),
+        (None, Some(tagged)) => match tagged_video(&mut worker.discovery, tagged, file, &path, uri)
+        {
+            Ok(video) => video,
+            Err(error) => {
+                tracing::warn!(?path, %error, "Media discovery failed");
+                return MediaRead::Unreadable;
+            }
+        },
         (None, None) => false,
     };
     let mut track = if let Some(tagged_file) = tagged_file.as_ref() {
@@ -335,23 +342,25 @@ pub(crate) fn read_media_input(
 
 /// Whether a file Lofty read plays a picture. Lofty reads an MP4 file's audio and tags and
 /// says nothing of its picture, so the discoverer looks at one named as a video; `.m4a`
-/// and `.m4b` files are audio.
+/// and `.m4b` files are audio. A discovery that fails tells nothing.
 pub(crate) fn tagged_video(
     discoverer: &mut super::discovery::Reader,
     tagged: &lofty::file::TaggedFile,
     file: &mut (impl Read + Seek),
     path: &Path,
     uri: &str,
-) -> bool {
-    tagged.file_type() == lofty::file::FileType::Mp4
-        && (path.extension())
-            .and_then(|extension| extension.to_str())
-            .is_some_and(|extension| {
-                ["mp4", "m4v", "mov"]
-                    .iter()
-                    .any(|video| extension.eq_ignore_ascii_case(video))
-            })
-        && (discoverer.read_input(file, uri).ok().flatten()).is_some_and(|metadata| metadata.video)
+) -> std::io::Result<bool> {
+    let named_video = (path.extension())
+        .and_then(|extension| extension.to_str())
+        .is_some_and(|extension| {
+            ["mp4", "m4v", "mov"]
+                .iter()
+                .any(|video| extension.eq_ignore_ascii_case(video))
+        });
+    if tagged.file_type() != lofty::file::FileType::Mp4 || !named_video {
+        return Ok(false);
+    }
+    Ok((discoverer.read_input(file, uri)?).is_some_and(|metadata| metadata.video))
 }
 
 fn lofty_duration_seconds(tagged_file: &lofty::file::TaggedFile) -> u32 {
