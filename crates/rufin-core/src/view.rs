@@ -600,8 +600,9 @@ impl SourceOwner {
         ))
     }
 
-    /// Fetches the album or artist `route` shows whole first when a live search admitted only
-    /// part of it. Offline it shows that part.
+    /// Fetches the album or artist `route` shows whole first when the Catalog may hold only
+    /// part of it. Offline, or while a refresh holds the Catalog past a few seconds, it shows
+    /// that part and the fetch fills the page in when it lands.
     async fn complete_collection(&self, route: &Route) {
         let (Route::AlbumDetail(uri)
         | Route::ArtistDetail(uri)
@@ -622,9 +623,14 @@ impl SourceOwner {
         else {
             return;
         };
-        if let Err(error) = source.complete_collection(&self.shared.catalog, uri).await {
-            tracing::warn!(%error, "could not fetch the collection");
-        }
+        let catalog = self.shared.catalog.clone();
+        let uri = uri.clone();
+        let fetch = tokio::spawn(async move {
+            if let Err(error) = source.complete_collection(&catalog, &uri).await {
+                tracing::warn!(%error, "could not fetch the collection");
+            }
+        });
+        let _ = tokio::time::timeout(std::time::Duration::from_secs(3), fetch).await;
     }
 
     /// What `route` reads and the header it shows, from the resident Catalog: no rows.
