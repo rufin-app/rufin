@@ -1783,6 +1783,12 @@ impl Page {
     pub fn sleep_tracks(&self) -> String {
         join_counts(&rufin_core::playback::SLEEP_TIMER_TRACKS)
     }
+    pub fn sleep_most_minutes(&self) -> u32 {
+        rufin_core::playback::SLEEP_TIMER_MOST_MINUTES
+    }
+    pub fn sleep_most_tracks(&self) -> u32 {
+        rufin_core::playback::SLEEP_TIMER_MOST_TRACKS
+    }
     pub fn repeat_title(&self) -> String {
         localization::tr(match self.controls["repeat"].as_str() {
             Some("all") => "Repeat all",

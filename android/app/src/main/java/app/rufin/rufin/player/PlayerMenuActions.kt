@@ -222,7 +222,7 @@ private fun SleepTimerPanel(player: PlayerConnection, timer: SleepTimerView?, te
     // The sheet's backdrop is its cover under a tint of the surface's own shade: the buttons take the
     // content's, so they stand out from it.
     val shade = MaterialTheme.colorScheme.onSurface
-    val most = if (tracks) 20f else 120f
+    val most = (if (tracks) presets.mostTracks else presets.mostMinutes).toFloat()
     // The value as it is typed, while its box has the exact entry open.
     var entry by remember { mutableStateOf<String?>(null) }
     Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {

@@ -17,8 +17,8 @@ mod sleep_timer;
 pub(crate) mod state;
 pub use commands::*;
 pub use sleep_timer::{
-    SLEEP_TIMER_MINUTES, SLEEP_TIMER_TRACKS, SleepTimerPresets, SleepTimerRequest, SleepTimerText,
-    sleep_timer_presets, sleep_timer_text,
+    SLEEP_TIMER_MINUTES, SLEEP_TIMER_MOST_MINUTES, SLEEP_TIMER_MOST_TRACKS, SLEEP_TIMER_TRACKS,
+    SleepTimerPresets, SleepTimerRequest, SleepTimerText, sleep_timer_presets, sleep_timer_text,
 };
 #[cfg(test)]
 mod queue_tests;

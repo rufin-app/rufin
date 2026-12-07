@@ -9,7 +9,8 @@ use gtk::glib;
 use localization::{tr, tr_with};
 use playback::{SleepTimerChoice, SleepTimerView};
 use rufin_core::playback::{
-    SLEEP_TIMER_MINUTES, SLEEP_TIMER_TRACKS, SleepTimerRequest, sleep_timer_text,
+    SLEEP_TIMER_MINUTES, SLEEP_TIMER_MOST_MINUTES, SLEEP_TIMER_MOST_TRACKS, SLEEP_TIMER_TRACKS,
+    SleepTimerRequest, sleep_timer_text,
 };
 
 use crate::widgets::localization::{bind_widget_accessible_label, bind_widget_tooltip};
@@ -248,9 +249,11 @@ impl SleepTimerControl {
             _ => DEFAULT_MINUTES,
         };
         self.updating.set(true);
-        self.custom
-            .adjustment()
-            .set_upper(if tracks { 100.0 } else { 240.0 });
+        self.custom.adjustment().set_upper(f64::from(if tracks {
+            SLEEP_TIMER_MOST_TRACKS
+        } else {
+            SLEEP_TIMER_MOST_MINUTES
+        }));
         self.custom.set_value(f64::from(value));
         self.custom_row
             .set_title(&tr(if tracks { "Tracks" } else { "Minutes" }));
