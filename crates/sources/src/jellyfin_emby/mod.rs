@@ -564,6 +564,21 @@ mod config_tests {
 }
 
 #[cfg(test)]
+mod id_tests {
+    use super::*;
+    use crate::policy::raw_item_id;
+
+    #[test]
+    fn a_saved_id_gives_back_the_server_id() {
+        for kind in [ServerKind::Jellyfin, ServerKind::Emby] {
+            for raw in ["0a1b2c", "t:7", "a:b:c"] {
+                assert_eq!(raw_item_id(&kind.object_id("track", raw)), raw);
+            }
+        }
+    }
+}
+
+#[cfg(test)]
 mod address_tests {
     use super::*;
     use wiremock::{Mock, MockServer, ResponseTemplate, matchers::path};

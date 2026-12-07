@@ -2265,7 +2265,7 @@ impl Source {
         deleted: Option<&str>,
     ) -> SourceResult<()> {
         let object = |id: &str| {
-            let raw = id.rsplit(':').next().unwrap_or(id);
+            let raw = raw_item_id(id);
             if matches!(self.implementation, Implementation::OpenSubsonic(_)) {
                 format!("playlist:{raw}")
             } else {
