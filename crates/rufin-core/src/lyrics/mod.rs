@@ -176,7 +176,7 @@ enum LyricsAuthority {
 
 pub struct LyricsService {
     dictionary_directory: PathBuf,
-    dictionary_status: Mutex<::lyrics::JapaneseDictionaryStatus>,
+    dictionary_status: tokio::sync::watch::Sender<::lyrics::JapaneseDictionaryStatus>,
     catalog: Catalog,
     source_owner: Arc<crate::source::SourceOwner>,
     /// The waveform the lyrics editor shows, held while it is open.
@@ -211,7 +211,9 @@ impl LyricsService {
     ) -> Arc<Self> {
         let service = Arc::new(Self {
             dictionary_directory,
-            dictionary_status: Mutex::new(::lyrics::JapaneseDictionaryStatus::Idle),
+            dictionary_status: tokio::sync::watch::Sender::new(
+                ::lyrics::JapaneseDictionaryStatus::Idle,
+            ),
             catalog,
             source_owner,
             waveform,
@@ -433,15 +435,21 @@ impl LyricsService {
             reading_preferences(&before.preferences) != reading_preferences(&settings.preferences);
         let release_reader =
             !settings.preferences.show_furigana && !settings.preferences.show_romanization;
+        // Private mode held back the dictionary's download: shown lyrics ask for it again.
+        let dictionary_allowed = !current.ui.private()
+            && self.dictionary_changed(|status| {
+                (*status == JapaneseDictionaryStatus::Private)
+                    .then_some(JapaneseDictionaryStatus::Idle)
+            });
         self.apply_settings(
             before,
             previous.ui.private(),
             settings,
             current.ui.private(),
         );
-        if readings_changed {
+        if readings_changed || dictionary_allowed {
             self.refresh_current();
-            if release_reader {
+            if readings_changed && release_reader {
                 self.runtime
                     .spawn_blocking(::lyrics::release_japanese_reader);
             }
@@ -1168,10 +1176,7 @@ impl LyricsService {
                     || readings
                         && !matches!(dictionary, ::lyrics::JapaneseDictionaryStatus::Ready(_))
                         && matches!(
-                            *service
-                                .dictionary_status
-                                .lock()
-                                .unwrap_or_else(|p| p.into_inner()),
+                            *service.dictionary_status.borrow(),
                             ::lyrics::JapaneseDictionaryStatus::Ready(_)
                         )
                 {
@@ -1769,6 +1774,26 @@ impl LyricsService {
         }
     }
 
+    /// Moves the Japanese dictionary to the status `next` gives for the current one, if any,
+    /// and tells the clients; whether it moved.
+    fn dictionary_changed(
+        &self,
+        next: impl FnOnce(&JapaneseDictionaryStatus) -> Option<JapaneseDictionaryStatus>,
+    ) -> bool {
+        let mut moved = None;
+        self.dictionary_status.send_if_modified(|status| {
+            let Some(next) = next(status).filter(|next| next != status) else {
+                return false;
+            };
+            *status = next.clone();
+            moved = Some(next);
+            true
+        });
+        moved
+            .map(|status| self.publish(LyricsEvent::JapaneseDictionaryChanged(status)))
+            .is_some()
+    }
+
     fn publish(&self, event: LyricsEvent) {
         if let LyricsEvent::SourceSaveFailed { media_id, error } = &event {
             let _ = self
@@ -1814,27 +1839,31 @@ impl LyricsHandle {
     pub fn japanese_dictionary(&self, retry: bool) -> ::lyrics::JapaneseDictionaryStatus {
         use ::lyrics::JapaneseDictionaryStatus;
 
-        let mut status = self
-            .service
-            .dictionary_status
-            .lock()
-            .unwrap_or_else(|e| e.into_inner());
-        if matches!(*status, JapaneseDictionaryStatus::Idle)
-            || retry && matches!(*status, JapaneseDictionaryStatus::Failed)
-        {
-            *status = JapaneseDictionaryStatus::Loading;
-            self.service
-                .publish(LyricsEvent::JapaneseDictionaryChanged(status.clone()));
-            let service = Arc::clone(&self.service);
+        let service = &self.service;
+        let mut started = false;
+        service.dictionary_changed(|status| {
+            (matches!(
+                status,
+                JapaneseDictionaryStatus::Idle | JapaneseDictionaryStatus::Private
+            ) || retry && *status == JapaneseDictionaryStatus::Failed)
+                .then(|| {
+                    // Private mode keeps the download offline; an installed dictionary still loads.
+                    if service.settings().ui.private()
+                        && !::lyrics::japanese_dictionary_path(&service.dictionary_directory)
+                            .is_dir()
+                    {
+                        JapaneseDictionaryStatus::Private
+                    } else {
+                        started = true;
+                        JapaneseDictionaryStatus::Loading
+                    }
+                })
+        });
+        if started {
+            let service = Arc::clone(service);
             self.service.runtime.spawn_blocking(move || {
                 let result = ::lyrics::prepare_dictionary(&service.dictionary_directory, || {
-                    *service
-                        .dictionary_status
-                        .lock()
-                        .unwrap_or_else(|e| e.into_inner()) = JapaneseDictionaryStatus::Downloading;
-                    service.publish(LyricsEvent::JapaneseDictionaryChanged(
-                        JapaneseDictionaryStatus::Downloading,
-                    ));
+                    service.dictionary_changed(|_| Some(JapaneseDictionaryStatus::Downloading));
                 });
                 let status = match result {
                     Ok(path) => {
@@ -1846,19 +1875,22 @@ impl LyricsHandle {
                         JapaneseDictionaryStatus::Failed
                     }
                 };
-                *service
-                    .dictionary_status
-                    .lock()
-                    .unwrap_or_else(|e| e.into_inner()) = status.clone();
-                service.publish(LyricsEvent::JapaneseDictionaryChanged(status));
+                service.dictionary_changed(|_| Some(status));
                 service.refresh_current();
             });
         }
-        status.clone()
+        self.service.dictionary_status.borrow().clone()
     }
 }
 
 impl LyricsHandle {
+    /// The Japanese dictionary's status, for clients that follow it without lyrics events.
+    pub fn dictionary_status(
+        &self,
+    ) -> tokio::sync::watch::Receiver<::lyrics::JapaneseDictionaryStatus> {
+        self.service.dictionary_status.subscribe()
+    }
+
     pub(crate) async fn dictionary_cache_usage(&self) -> Result<library::CacheUsage, String> {
         let directory = ::lyrics::japanese_dictionary_path(&self.service.dictionary_directory);
         self.service
@@ -1906,14 +1938,8 @@ impl LyricsHandle {
             .await
             .map_err(|error| error.to_string())
             .and_then(|result| result.map_err(|error| error.to_string()));
-        *self
-            .service
-            .dictionary_status
-            .lock()
-            .unwrap_or_else(|e| e.into_inner()) = JapaneseDictionaryStatus::Idle;
-        self.service.publish(LyricsEvent::JapaneseDictionaryChanged(
-            JapaneseDictionaryStatus::Idle,
-        ));
+        self.service
+            .dictionary_changed(|_| Some(JapaneseDictionaryStatus::Idle));
         result
     }
 }

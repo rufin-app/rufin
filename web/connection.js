@@ -15,7 +15,7 @@ import { disposeHome, loadView, navigate, opened, showChanged, showPage, viewReq
 
 import { closeMenus } from "./menus.js";
 
-import { coverRequest, showLyrics, showPlayback } from "./player.js";
+import { coverRequest, showDictionary, showLyrics, showPlayback } from "./player.js";
 import { showWaveform } from "./lyrics-edit.js";
 
 import { openWelcome, showSourceProgress, updateSources } from "./sources.js";
@@ -226,6 +226,7 @@ async function connect() {
       if (value.queue) showQueue(value.queue);
       if (value.source) showSourceProgress(value.source);
       if (value.lyrics) showLyrics(value.lyrics);
+      if (value.japanese_dictionary) showDictionary(value.japanese_dictionary);
       if (Object.hasOwn(value, "waveform")) showWaveform(value.waveform);
       // As GTK: a save of the lyrics that play which the source refused.
       if (value.lyrics_save_failed?.media_uri === state.currentMediaUri) notice(value.lyrics_save_failed.message);

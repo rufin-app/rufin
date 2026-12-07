@@ -121,7 +121,7 @@ internal class PlayerConnection(private val connection: RufinConnection) {
         message?.let { connection.showFeedback(it, control = true) }
     }
 
-    /** The Japanese dictionary's download, as GTK shows it: progress while it downloads, and a failure once. */
+    /** The Japanese dictionary's download, as GTK shows it: progress while it downloads, and a failure or private mode once. */
     private fun showDictionary(status: JapaneseDictionaryStatus) {
         val failed = status is JapaneseDictionaryStatus.Failed
         if (status is JapaneseDictionaryStatus.Loading || status is JapaneseDictionaryStatus.Downloading)
@@ -129,6 +129,8 @@ internal class PlayerConnection(private val connection: RufinConnection) {
         else connection.clearSticky("dictionary")
         if (failed && dictionaryState !is JapaneseDictionaryStatus.Failed) connection.showFeedback(translate("Couldn’t download Japanese dictionary"),
             action = RufinConnection.FeedbackAction(translate("Retry"), ::prepareDictionary))
+        if (status is JapaneseDictionaryStatus.Private && dictionaryState !is JapaneseDictionaryStatus.Private)
+            showFeedback(translate("Private mode is on, so Rufin does not download the Japanese dictionary"))
         dictionaryState = status
     }
 

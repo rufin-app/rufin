@@ -53,6 +53,12 @@ impl PlayerUi {
                         }),
                 );
             }
+            JapaneseDictionaryStatus::Private => {
+                shell.control_feedback.clear_sticky(KEY);
+                shell.control_feedback.show_feedback_toast(localization::tr(
+                    "Private mode is on, so Rufin does not download the Japanese dictionary",
+                ));
+            }
             JapaneseDictionaryStatus::Ready(_) => {
                 shell.control_feedback.clear_sticky(KEY);
                 self.render_lyrics_panel();

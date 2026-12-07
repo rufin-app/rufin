@@ -24,6 +24,8 @@ pub enum JapaneseDictionaryStatus {
     Downloading,
     Ready(PathBuf),
     Failed,
+    /// Not installed, and private mode keeps it from downloading.
+    Private,
 }
 
 pub fn prepare_dictionary(directory: &Path, downloading: impl FnOnce()) -> Result<PathBuf, String> {

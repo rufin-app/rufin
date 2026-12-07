@@ -2,6 +2,7 @@ import { tr } from "./ui.js";
 import {
   calm,
   closeFullscreen,
+  clearSticky,
   cover,
   openFullscreen,
   switchPane,
@@ -13,6 +14,7 @@ import {
   noticeError,
   run,
   setIcon,
+  setSticky,
   showFavorite,
   slideText,
   time,
@@ -242,6 +244,25 @@ function showPlayback(value) {
   }
   markCurrent();
   updatePosition();
+}
+
+// The Japanese dictionary's download, as GTK shows it: progress while it downloads, a failure
+// with Retry, and once that private mode keeps it from downloading.
+let dictionaryStatus = null;
+
+function showDictionary(status) {
+  const previous = dictionaryStatus;
+  dictionaryStatus = status;
+  if (status === "downloading")
+    setSticky("japanese-dictionary", { title: tr("Downloading Japanese dictionary..."), progress: null });
+  else if (status === "failed")
+    setSticky("japanese-dictionary", {
+      title: tr("Couldn’t download Japanese dictionary"),
+      action: { label: tr("Retry"), run: () => api("/lyrics/dictionary", "POST") },
+    });
+  else clearSticky("japanese-dictionary");
+  if (status === "private" && previous && previous !== "private")
+    notice(tr("Private mode is on, so Rufin does not download the Japanese dictionary"));
 }
 
 // The lyrics on show with how they show, as core prepared them, and the panes that draw them:
@@ -1015,6 +1036,7 @@ export {
   restoreLyricsOffset,
   seek,
   setLyricsOffset,
+  showDictionary,
   showLyrics,
   showLyricsStage,
   showModes,

@@ -6,6 +6,7 @@ pub(super) fn routes() -> Router<ProductHandles> {
     Router::new()
         .route("/api/lyrics", get(lyrics).post(load_lyrics))
         .route("/api/lyrics/events", get(lyrics_events))
+        .route("/api/lyrics/dictionary", post(retry_dictionary))
         .route("/api/lyrics/line-offset", get(lyrics_line_offset))
         .route("/api/lyrics/save", post(save_lyrics))
         .route("/api/lyrics/edit", post(edit_lyrics))
@@ -693,6 +694,24 @@ async fn lyrics_events(State(products): State<ProductHandles>) -> Response<Body>
         },
     );
     event_response(Body::new(StreamBody::new(stream)))
+}
+
+/// The Japanese dictionary's status as the browser's notices read it.
+pub(super) fn dictionary_json(status: &rufin_core::lyrics::JapaneseDictionaryStatus) -> Value {
+    use rufin_core::lyrics::JapaneseDictionaryStatus;
+    json!(match status {
+        JapaneseDictionaryStatus::Idle => "idle",
+        JapaneseDictionaryStatus::Loading => "loading",
+        JapaneseDictionaryStatus::Downloading => "downloading",
+        JapaneseDictionaryStatus::Ready(_) => "ready",
+        JapaneseDictionaryStatus::Failed => "failed",
+        JapaneseDictionaryStatus::Private => "private",
+    })
+}
+
+async fn retry_dictionary(State(products): State<ProductHandles>) -> StatusCode {
+    products.lyrics.japanese_dictionary(true);
+    StatusCode::NO_CONTENT
 }
 
 /// The lyrics on show for the browser. `current` is a copy: telling whether they can be saved

@@ -1199,6 +1199,7 @@ async fn events(
         products.lyrics.save_failures(),
         products.downloads.subscribe(),
         products.downloads.status().toast_revision,
+        products.lyrics.dictionary_status(),
     );
     let stream = futures_util::stream::unfold(
         receivers,
@@ -1221,6 +1222,7 @@ async fn events(
             mut save_failures,
             downloads,
             mut download_toast,
+            mut dictionary,
         )| async move {
             let values = if first {
                 let publication = playback.recv().await.ok()?;
@@ -1235,6 +1237,7 @@ async fn events(
                 );
                 value["appearance"] = json!(*appearance.borrow_and_update());
                 value["waveform"] = media::waveform_json(&waveform.borrow_and_update());
+                value["japanese_dictionary"] = media::dictionary_json(&dictionary.borrow_and_update());
                 pins = sidebar.borrow_and_update().ui.sidebar.clone();
                 lyrics_display = value["lyrics"]["display"].clone();
                 value["pins_changed"] = json!(true);
@@ -1261,6 +1264,10 @@ async fn events(
                     },
                     changed = appearance.changed() => { changed.ok()?; vec![json!({"appearance":*appearance.borrow_and_update()})] },
                     changed = waveform.changed() => { changed.ok()?; vec![json!({"waveform":media::waveform_json(&waveform.borrow_and_update())})] },
+                    changed = dictionary.changed() => {
+                        changed.ok()?;
+                        vec![json!({"japanese_dictionary":media::dictionary_json(&dictionary.borrow_and_update())})]
+                    },
                     // Lyrics that could not be written to the track's source.
                     failed = save_failures.recv() => match failed {
                         Ok((media_id, message)) => vec![json!({"lyrics_save_failed":{"media_uri":media_id.media_uri,"message":message}})],
@@ -1310,7 +1317,7 @@ async fn events(
                 (
                     playback, source, sources, lyrics, appearance, sidebar, catalog, products,
                     false, previous, pins, stream, signed_in, lyrics_display, waveform,
-                    save_failures, downloads, download_toast,
+                    save_failures, downloads, download_toast, dictionary,
                 ),
             ))
         },
