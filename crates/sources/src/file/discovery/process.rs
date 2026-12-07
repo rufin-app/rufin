@@ -150,7 +150,19 @@ pub struct DiscoveryWorker {
 
 impl DiscoveryWorker {
     pub fn new(timeout_seconds: u64) -> io::Result<Self> {
+        use gst::prelude::*;
         ensure_gstreamer_initialized().map_err(io::Error::other)?;
+        // Discovery decodes a frame of each video into memory, which a device's decoder does
+        // only for a codec nothing else decodes: Android's MediaCodec copies the frame out past
+        // its end on some devices (the emulator's), and a device has few decoders to share.
+        for decoder in gst::ElementFactory::factories_with_type(
+            gst::ElementFactoryType::DECODER | gst::ElementFactoryType::MEDIA_VIDEO,
+            gst::Rank::MARGINAL,
+        ) {
+            if decoder.klass().contains("Hardware") {
+                decoder.set_rank(gst::Rank::MARGINAL);
+            }
+        }
         Ok(Self {
             discoverer: Discoverer::new(gst::ClockTime::from_seconds(timeout_seconds))
                 .map_err(io::Error::other)?,
