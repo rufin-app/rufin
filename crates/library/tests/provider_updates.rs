@@ -570,6 +570,46 @@ async fn growing_and_reordering_a_playlist_preserves_occurrence_keys() {
 }
 
 #[tokio::test]
+async fn a_playlist_repeating_an_unknown_track_holds_it_once() {
+    let (directory, catalog) = fixture().await;
+    let mut raw = super::support::connection(&directory.path().join("library.sqlite3")).await;
+    let mut scan_observation = catalog.observe("source").await.unwrap();
+    let write = library::CatalogBatch {
+        playlists: vec![library::PlaylistObservation {
+            object_id: "playlist".into(),
+            name: "Playlist".into(),
+            sort_text: "playlist".into(),
+            ..Default::default()
+        }],
+        ..Default::default()
+    };
+    scan_observation.apply_catalog(&write, true).await.unwrap();
+    let entries = ["a", "b"]
+        .map(|id| library::PlaylistEntryObservation {
+            object_id: id.into(),
+            track_id: "unknown".into(),
+        })
+        .to_vec();
+    scan_observation
+        .write_source_playlist_page("playlist", 0, &entries, true)
+        .await
+        .unwrap();
+    let tracks: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM tracks WHERE object_id='unknown'")
+        .fetch_one(&mut raw)
+        .await
+        .unwrap();
+    let rows = sqlx::query_as::<_, (String, i64)>(
+        "SELECT object_id,track_key FROM playlist_entries ORDER BY rank,playlist_entry_key",
+    )
+    .fetch_all(&mut raw)
+    .await
+    .unwrap();
+    assert_eq!(tracks, 1);
+    assert_eq!(rows.len(), 2);
+    assert_eq!(rows[0].1, rows[1].1);
+}
+
+#[tokio::test]
 async fn unchanged_point_reads_do_not_rewrite_tracks_or_albums() {
     let (directory, catalog) = fixture().await;
     let mut changes = super::support::Changes::of(&catalog);

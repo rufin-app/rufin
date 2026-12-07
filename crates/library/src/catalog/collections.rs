@@ -121,6 +121,8 @@ impl super::Observation<'_> {
             // Entry tracks the source has not described yet are remembered by identity.
             let mut keys = std::collections::HashMap::new();
             let mut stubs = Vec::new();
+            // A track a page repeats is remembered once.
+            let mut stubbed = std::collections::HashSet::new();
             let objects = page
                 .iter()
                 .map(|entry| entry.track_id.as_str())
@@ -140,7 +142,7 @@ impl super::Observation<'_> {
                 )
                 .await?;
             for entry in page {
-                if keys.contains_key(&entry.track_id) {
+                if keys.contains_key(&entry.track_id) || !stubbed.insert(&entry.track_id) {
                     continue;
                 }
                 let uri =
