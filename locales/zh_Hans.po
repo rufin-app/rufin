@@ -280,6 +280,21 @@ msgid ""
 msgstr "曲目均衡单曲，专辑保留原有差异"
 
 msgid ""
+"While Rufin plays, calls, notifications and alarms aren't heard on this "
+"output."
+msgstr ""
+
+msgid ""
+"While Rufin plays, it has this output in exclusive mode and other apps "
+"aren't heard on it."
+msgstr ""
+
+msgid ""
+"While Rufin plays, other apps and this sound card's other outputs aren't "
+"heard."
+msgstr ""
+
+msgid ""
 "You have set Rufin to automatically download your entire library. This can "
 "use a lot of data. Do you confirm?"
 msgstr "Rufin 已设为自动下载整个媒体库，这会消耗大量流量。是否确认？"
@@ -357,6 +372,9 @@ msgstr "API 密钥"
 
 msgid "About Rufin"
 msgstr "关于 Rufin"
+
+msgid "About bit-perfect playback"
+msgstr ""
 
 msgid "About the public relays"
 msgstr "关于公共中继"
@@ -709,6 +727,9 @@ msgstr "音频输出失败"
 msgid "Audio output"
 msgstr "音频输出"
 
+msgid "Audio processing is off during bit-perfect playback"
+msgstr ""
+
 msgid "Audio processing is unavailable while casting"
 msgstr "投放时无法处理音频"
 
@@ -841,6 +862,19 @@ msgstr "封面旁边"
 
 msgid "Bit depth"
 msgstr "位深"
+
+msgid "Bit-perfect at {rates} kHz"
+msgstr ""
+
+#, fuzzy
+#| msgid "Seek playback"
+msgid "Bit-perfect playback"
+msgstr "调整播放进度"
+
+#, fuzzy
+#| msgid "Open settings"
+msgid "Bit-perfect settings"
+msgstr "打开设置"
 
 msgid "Bit-perfect"
 msgstr ""
@@ -990,7 +1024,15 @@ msgstr ""
 msgid "Check for updates"
 msgstr "检查更新"
 
+msgid "Check"
+msgstr ""
+
 msgid "Checking the user token..."
+msgstr "正在检查用户令牌…"
+
+#, fuzzy
+#| msgid "Checking the user token..."
+msgid "Checking with a test tone..."
 msgstr "正在检查用户令牌…"
 
 msgid "Choose Folder"
@@ -998,6 +1040,9 @@ msgstr "选择文件夹"
 
 msgid "Choose Server"
 msgstr "选择服务器"
+
+msgid "Choose a device for bit-perfect playback"
+msgstr ""
 
 msgid "Choose a local music folder"
 msgstr "选择本地音乐文件夹"
@@ -1224,6 +1269,9 @@ msgstr "已配置条目：{count}"
 msgid "Confirm"
 msgstr "确认"
 
+msgid "Connect a USB DAC or USB-C headphone adapter to play bit-perfect."
+msgstr ""
+
 msgid "Connect a device"
 msgstr "连接设备"
 
@@ -1333,6 +1381,11 @@ msgstr "复制"
 
 msgid "Copyright"
 msgstr "版权"
+
+#, fuzzy
+#| msgid "Contents"
+msgid "Core stream only"
+msgstr "内容"
 
 msgid "Could not load listening overview"
 msgstr "无法加载收听概览"
@@ -1485,6 +1538,9 @@ msgstr "自定义"
 
 msgid "Cut"
 msgstr "剪切"
+
+msgid "DTS"
+msgstr ""
 
 msgid "Daily"
 msgstr "每日"
@@ -1692,6 +1748,12 @@ msgstr[0] "是否将元数据变更应用到 {count} 首曲目？"
 
 msgid "Do you want to use the existing configuration?"
 msgstr "是否使用现有配置？"
+
+msgid "Dolby Digital Plus"
+msgstr ""
+
+msgid "Dolby Digital"
+msgstr ""
 
 msgid "Don't duplicate"
 msgstr "跳过重复项"
@@ -2133,6 +2195,9 @@ msgstr "适应高度"
 msgid "Fit wide and tall covers inside their frames instead of cropping them"
 msgstr "等比缩放以完整显示封面，不裁剪"
 
+msgid "Fixed level"
+msgstr ""
+
 msgid "Fixed position"
 msgstr "固定位置"
 
@@ -2225,6 +2290,11 @@ msgstr "低音增强"
 
 msgid "Full Treble"
 msgstr "高音增强"
+
+#, fuzzy
+#| msgid "Full"
+msgid "Full mode"
+msgstr "完整"
 
 msgid "Full"
 msgstr "完整"
@@ -2403,6 +2473,9 @@ msgstr "时间"
 msgid "Hours"
 msgstr "小时"
 
+msgid "How bit-perfect playback works"
+msgstr ""
+
 msgid "Hz"
 msgstr "Hz"
 
@@ -2495,6 +2568,9 @@ msgstr "条目菜单"
 
 msgid "Items"
 msgstr "条目"
+
+msgid "Its level is fixed: set the volume on your amplifier or headphones."
+msgstr ""
 
 msgid "January {year}"
 msgstr "{year} 年 1 月"
@@ -2795,6 +2871,14 @@ msgstr "本地"
 msgid "Locate Folder"
 msgstr "定位文件夹"
 
+msgid "Lock delay (ms)"
+msgstr ""
+
+#, fuzzy
+#| msgid "Lock metadata"
+msgid "Lock delay"
+msgstr "锁定元数据"
+
 msgid "Lock metadata"
 msgstr "锁定元数据"
 
@@ -3012,6 +3096,10 @@ msgstr "情绪"
 
 msgid "More actions"
 msgstr "更多操作"
+
+msgid ""
+"More rates, such as 44.1 kHz. Some phones then need the device replugged."
+msgstr ""
 
 msgid "More"
 msgstr "增加"
@@ -3296,6 +3384,9 @@ msgstr "无可用网络地址"
 msgid "No network devices found"
 msgstr "未发现网络设备"
 
+msgid "No output here can play bit-perfect."
+msgstr ""
+
 msgid "No playable entries were found"
 msgstr "未找到可播放条目"
 
@@ -3347,6 +3438,14 @@ msgstr "标准化范围"
 
 msgid "Not available while listening together"
 msgstr "一起收听时不可用"
+
+msgid "Not bit-perfect: {changes}"
+msgstr ""
+
+#, fuzzy
+#| msgid "Nothing here yet"
+msgid "Not checked yet"
+msgstr "暂无内容"
 
 msgid "Not connected"
 msgstr "未连接"
@@ -3692,6 +3791,11 @@ msgstr "下一首播放"
 msgid "Play Rufin's picks instead of the server's own"
 msgstr "播放 Rufin 的推荐，而非服务器的"
 
+#, fuzzy
+#| msgid "Playing"
+msgid "Play again"
+msgstr "正在播放"
+
 msgid "Play album"
 msgstr "播放专辑"
 
@@ -3789,6 +3893,9 @@ msgstr "播放列表"
 
 msgid "Playlists"
 msgstr "播放列表"
+
+msgid "Plays a quiet tone through it, pausing what plays"
+msgstr ""
 
 msgid "Plays from"
 msgstr "统计周期"
@@ -3959,6 +4066,9 @@ msgstr "随机"
 
 msgid "Range selection"
 msgstr "范围选择"
+
+msgid "Rates"
+msgstr ""
 
 msgid "Rating"
 msgstr "评分"
@@ -4336,14 +4446,28 @@ msgstr "Rufin Connect"
 msgid "Rufin JSON"
 msgstr "Rufin JSON"
 
+msgid "Rufin can't have this output to itself now."
+msgstr ""
+
 msgid "Rufin data folder"
 msgstr "Rufin 数据文件夹"
+
+#, fuzzy
+#| msgid "Rufin needs local access to {path}"
+msgid "Rufin has no access to this sound card."
+msgstr "Rufin 需要本地路径 {path} 的访问权限"
 
 msgid "Rufin host"
 msgstr "Rufin 主机"
 
+msgid "Rufin lets go of it after 10 seconds paused."
+msgstr ""
+
 msgid "Rufin needs local access to {path}"
 msgstr "Rufin 需要本地路径 {path} 的访问权限"
+
+msgid "Rufin's volume sets this device's own level."
+msgstr ""
 
 msgid "Rule actions"
 msgstr "规则操作"
@@ -4840,6 +4964,9 @@ msgstr "已登录的设备"
 msgid "Signing in..."
 msgstr "正在登录…"
 
+msgid "Silence before playback, for receivers slow to lock"
+msgstr ""
+
 msgid "Similar artists from ListenBrainz"
 msgstr "ListenBrainz 上的相似艺人"
 
@@ -5143,6 +5270,9 @@ msgstr "标签"
 msgid "Take back your vote · {votes} of {needed}"
 msgstr ""
 
+msgid "Tap a rate to leave it out; tracks at it are converted"
+msgstr ""
+
 msgid "Tap where they go"
 msgstr ""
 
@@ -5156,6 +5286,11 @@ msgid "Techno"
 msgstr "电子乐"
 
 msgid "Test connection"
+msgstr "测试连接"
+
+#, fuzzy
+#| msgid "Test connection"
+msgid "Test tone"
 msgstr "测试连接"
 
 msgid "Text"
@@ -5250,6 +5385,9 @@ msgstr "邀请已失效"
 msgid "This is not a room invite"
 msgstr "无法识别房间邀请"
 
+msgid "This is not meant to be used as an always-on setting."
+msgstr ""
+
 #, fuzzy
 #| msgid "This is not a room invite"
 msgid "This is not one of Rufin's avatars"
@@ -5263,6 +5401,9 @@ msgstr "此功能不可用"
 
 msgid "This item has no link to share"
 msgstr "条目无分享链接"
+
+msgid "This output doesn't allow exclusive mode."
+msgstr ""
 
 msgid "This playlist only accepts {source} tracks"
 msgstr "此播放列表仅接受来自 {source} 的曲目"
@@ -5708,6 +5849,9 @@ msgstr "自动 DJ 与电台选曲"
 msgid "Where are your devices?"
 msgstr "设备位于何处？"
 
+msgid "While Rufin plays, other apps aren't heard on this output."
+msgstr ""
+
 msgid "Wide"
 msgstr "较宽"
 
@@ -5797,6 +5941,9 @@ msgstr "自建中继"
 
 msgid "Your queue is empty."
 msgstr "队列为空。"
+
+msgid "Your receiver decodes"
+msgstr ""
 
 msgid "Your {period} in Rufin"
 msgstr "你在 Rufin 的 {period}"
@@ -5899,6 +6046,12 @@ msgstr "昨天"
 
 msgid "{action} (Shuffle)"
 msgstr "{action} (随机播放)"
+
+msgid "{bits} bit at {rates} kHz"
+msgstr ""
+
+msgid "{bits} bit {rate} kHz"
+msgstr ""
 
 msgid "{browser} on {system}"
 msgstr "{system} 上的 {browser}"
@@ -6012,6 +6165,12 @@ msgstr[0] "{field} · {count} 首曲目不一致"
 #| msgid "Original: {value}"
 msgid "{filter}: {value}"
 msgstr "原始：{value}"
+
+msgid "{first} and {last}"
+msgstr ""
+
+msgid "{low}–{high}"
+msgstr ""
 
 msgid "{minutes} min"
 msgstr "{minutes} 分钟"

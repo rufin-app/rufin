@@ -290,6 +290,21 @@ msgid ""
 msgstr ""
 
 msgid ""
+"While Rufin plays, calls, notifications and alarms aren't heard on this "
+"output."
+msgstr ""
+
+msgid ""
+"While Rufin plays, it has this output in exclusive mode and other apps "
+"aren't heard on it."
+msgstr ""
+
+msgid ""
+"While Rufin plays, other apps and this sound card's other outputs aren't "
+"heard."
+msgstr ""
+
+msgid ""
 "You have set Rufin to automatically download your entire library. This can "
 "use a lot of data. Do you confirm?"
 msgstr ""
@@ -366,6 +381,9 @@ msgid "API key"
 msgstr ""
 
 msgid "About Rufin"
+msgstr ""
+
+msgid "About bit-perfect playback"
 msgstr ""
 
 msgid "About the public relays"
@@ -707,6 +725,9 @@ msgstr ""
 msgid "Audio output"
 msgstr ""
 
+msgid "Audio processing is off during bit-perfect playback"
+msgstr ""
+
 msgid "Audio processing is unavailable while casting"
 msgstr ""
 
@@ -834,6 +855,15 @@ msgid "Beside the cover"
 msgstr ""
 
 msgid "Bit depth"
+msgstr ""
+
+msgid "Bit-perfect at {rates} kHz"
+msgstr ""
+
+msgid "Bit-perfect playback"
+msgstr ""
+
+msgid "Bit-perfect settings"
 msgstr ""
 
 msgid "Bit-perfect"
@@ -976,13 +1006,22 @@ msgstr ""
 msgid "Check for updates"
 msgstr ""
 
+msgid "Check"
+msgstr ""
+
 msgid "Checking the user token..."
+msgstr ""
+
+msgid "Checking with a test tone..."
 msgstr ""
 
 msgid "Choose Folder"
 msgstr ""
 
 msgid "Choose Server"
+msgstr ""
+
+msgid "Choose a device for bit-perfect playback"
 msgstr ""
 
 msgid "Choose a local music folder"
@@ -1208,6 +1247,9 @@ msgstr ""
 msgid "Confirm"
 msgstr ""
 
+msgid "Connect a USB DAC or USB-C headphone adapter to play bit-perfect."
+msgstr ""
+
 msgid "Connect a device"
 msgstr ""
 
@@ -1314,6 +1356,9 @@ msgid "Copy"
 msgstr ""
 
 msgid "Copyright"
+msgstr ""
+
+msgid "Core stream only"
 msgstr ""
 
 msgid "Could not load listening overview"
@@ -1462,6 +1507,9 @@ msgid "Customize"
 msgstr ""
 
 msgid "Cut"
+msgstr ""
+
+msgid "DTS"
 msgstr ""
 
 msgid "Daily"
@@ -1665,6 +1713,12 @@ msgstr[0] ""
 msgstr[1] ""
 
 msgid "Do you want to use the existing configuration?"
+msgstr ""
+
+msgid "Dolby Digital Plus"
+msgstr ""
+
+msgid "Dolby Digital"
 msgstr ""
 
 msgid "Don't duplicate"
@@ -2099,6 +2153,9 @@ msgstr ""
 msgid "Fit wide and tall covers inside their frames instead of cropping them"
 msgstr ""
 
+msgid "Fixed level"
+msgstr ""
+
 msgid "Fixed position"
 msgstr ""
 
@@ -2184,6 +2241,9 @@ msgid "Full Bass"
 msgstr ""
 
 msgid "Full Treble"
+msgstr ""
+
+msgid "Full mode"
 msgstr ""
 
 msgid "Full"
@@ -2357,6 +2417,9 @@ msgstr ""
 msgid "Hours"
 msgstr ""
 
+msgid "How bit-perfect playback works"
+msgstr ""
+
 msgid "Hz"
 msgstr ""
 
@@ -2447,6 +2510,9 @@ msgid "Item menus"
 msgstr ""
 
 msgid "Items"
+msgstr ""
+
+msgid "Its level is fixed: set the volume on your amplifier or headphones."
 msgstr ""
 
 msgid "January {year}"
@@ -2736,6 +2802,12 @@ msgstr ""
 msgid "Locate Folder"
 msgstr ""
 
+msgid "Lock delay (ms)"
+msgstr ""
+
+msgid "Lock delay"
+msgstr ""
+
 msgid "Lock metadata"
 msgstr ""
 
@@ -2950,6 +3022,10 @@ msgid "Moods"
 msgstr ""
 
 msgid "More actions"
+msgstr ""
+
+msgid ""
+"More rates, such as 44.1 kHz. Some phones then need the device replugged."
 msgstr ""
 
 msgid "More"
@@ -3225,6 +3301,9 @@ msgstr ""
 msgid "No network devices found"
 msgstr ""
 
+msgid "No output here can play bit-perfect."
+msgstr ""
+
 msgid "No playable entries were found"
 msgstr ""
 
@@ -3271,6 +3350,12 @@ msgid "Normalization scope"
 msgstr ""
 
 msgid "Not available while listening together"
+msgstr ""
+
+msgid "Not bit-perfect: {changes}"
+msgstr ""
+
+msgid "Not checked yet"
 msgstr ""
 
 msgid "Not connected"
@@ -3609,6 +3694,9 @@ msgstr ""
 msgid "Play Rufin's picks instead of the server's own"
 msgstr ""
 
+msgid "Play again"
+msgstr ""
+
 msgid "Play album"
 msgstr ""
 
@@ -3703,6 +3791,9 @@ msgid "Playlist"
 msgstr ""
 
 msgid "Playlists"
+msgstr ""
+
+msgid "Plays a quiet tone through it, pausing what plays"
 msgstr ""
 
 msgid "Plays from"
@@ -3871,6 +3962,9 @@ msgid "Random"
 msgstr ""
 
 msgid "Range selection"
+msgstr ""
+
+msgid "Rates"
 msgstr ""
 
 msgid "Rating"
@@ -4237,13 +4331,25 @@ msgstr ""
 msgid "Rufin JSON"
 msgstr ""
 
+msgid "Rufin can't have this output to itself now."
+msgstr ""
+
 msgid "Rufin data folder"
+msgstr ""
+
+msgid "Rufin has no access to this sound card."
 msgstr ""
 
 msgid "Rufin host"
 msgstr ""
 
+msgid "Rufin lets go of it after 10 seconds paused."
+msgstr ""
+
 msgid "Rufin needs local access to {path}"
+msgstr ""
+
+msgid "Rufin's volume sets this device's own level."
 msgstr ""
 
 msgid "Rule actions"
@@ -4733,6 +4839,9 @@ msgstr ""
 msgid "Signing in..."
 msgstr ""
 
+msgid "Silence before playback, for receivers slow to lock"
+msgstr ""
+
 msgid "Similar artists from ListenBrainz"
 msgstr ""
 
@@ -5030,6 +5139,9 @@ msgstr ""
 msgid "Take back your vote · {votes} of {needed}"
 msgstr ""
 
+msgid "Tap a rate to leave it out; tracks at it are converted"
+msgstr ""
+
 msgid "Tap where they go"
 msgstr ""
 
@@ -5043,6 +5155,9 @@ msgid "Techno"
 msgstr ""
 
 msgid "Test connection"
+msgstr ""
+
+msgid "Test tone"
 msgstr ""
 
 msgid "Text"
@@ -5135,6 +5250,9 @@ msgstr ""
 msgid "This is not a room invite"
 msgstr ""
 
+msgid "This is not meant to be used as an always-on setting."
+msgstr ""
+
 msgid "This is not one of Rufin's avatars"
 msgstr ""
 
@@ -5145,6 +5263,9 @@ msgid "This isn't available"
 msgstr ""
 
 msgid "This item has no link to share"
+msgstr ""
+
+msgid "This output doesn't allow exclusive mode."
 msgstr ""
 
 msgid "This playlist only accepts {source} tracks"
@@ -5567,6 +5688,9 @@ msgstr ""
 msgid "Where are your devices?"
 msgstr ""
 
+msgid "While Rufin plays, other apps aren't heard on this output."
+msgstr ""
+
 msgid "Wide"
 msgstr ""
 
@@ -5649,6 +5773,9 @@ msgid "Your own relay"
 msgstr ""
 
 msgid "Your queue is empty."
+msgstr ""
+
+msgid "Your receiver decodes"
 msgstr ""
 
 msgid "Your {period} in Rufin"
@@ -5748,6 +5875,12 @@ msgid "yesterday"
 msgstr ""
 
 msgid "{action} (Shuffle)"
+msgstr ""
+
+msgid "{bits} bit at {rates} kHz"
+msgstr ""
+
+msgid "{bits} bit {rate} kHz"
 msgstr ""
 
 msgid "{browser} on {system}"
@@ -5867,6 +6000,12 @@ msgstr[0] ""
 msgstr[1] ""
 
 msgid "{filter}: {value}"
+msgstr ""
+
+msgid "{first} and {last}"
+msgstr ""
+
+msgid "{low}–{high}"
 msgstr ""
 
 msgid "{minutes} min"
