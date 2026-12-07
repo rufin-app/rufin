@@ -944,7 +944,7 @@ function showSleepPresets() {
       return preset;
     }),
   );
-  $("sleep-timer-value").max = kind === "minutes" ? 240 : 100;
+  $("sleep-timer-value").max = $("sleep-timer").dataset[kind === "minutes" ? "mostMinutes" : "mostTracks"];
   // The running timer's value, or 30 minutes or the end of this track.
   $("sleep-timer-value").value = sleepTimer?.kind === kind ? sleepTimer.value : kind === "minutes" ? 30 : 1;
   $("sleep-timer-value-label").textContent = kind === "minutes" ? tr("Minutes") : tr("Tracks");

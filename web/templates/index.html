@@ -644,7 +644,7 @@
           </div>
         </div>
       </footer>
-      <div id="sleep-timer" popover="auto" role="dialog" aria-label="{{ localization::tr("Sleep timer") }}" data-minutes="{{ page.sleep_minutes() }}" data-tracks="{{ page.sleep_tracks() }}">
+      <div id="sleep-timer" popover="auto" role="dialog" aria-label="{{ localization::tr("Sleep timer") }}" data-minutes="{{ page.sleep_minutes() }}" data-tracks="{{ page.sleep_tracks() }}" data-most-minutes="{{ page.sleep_most_minutes() }}" data-most-tracks="{{ page.sleep_most_tracks() }}">
         <div class="menu-heading" id="sleep-timer-title">{{ localization::tr("Sleep timer") }}</div>
         <div id="sleep-timer-running" hidden>
           <div id="sleep-timer-countdown"></div>
@@ -662,7 +662,7 @@
         <div id="sleep-timer-presets" class="chips"></div>
         <div class="sleep-timer-custom">
           <label for="sleep-timer-value" id="sleep-timer-value-label">{{ localization::tr("Minutes") }}</label>
-          <input id="sleep-timer-value" type="number" min="1" max="240" value="25" inputmode="numeric" />
+          <input id="sleep-timer-value" type="number" min="1" value="25" inputmode="numeric" />
           <button id="sleep-timer-start" class="pill suggested" type="button">{{ localization::tr("Start") }}</button>
         </div>
         <label class="menu-switch" id="sleep-timer-finish">{{ localization::tr("Finish the last track") }}<input id="sleep-timer-finish-track" type="checkbox" role="switch" /></label>
