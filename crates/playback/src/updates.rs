@@ -158,6 +158,7 @@ mod tests {
                 audio_output: None,
                 playback_output: PlaybackOutput::Local,
                 sleep_timer: None,
+                output_setup: None,
             },
         };
         let started = PlaybackNotice::RunStarted(RunId::new(1));

@@ -5,7 +5,7 @@ use super::alsa::{AlsaDevice, watch_removal};
 use crate::lock_recover;
 use gio::glib;
 use gio::glib::prelude::*;
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::path::Path;
 use std::rc::Rc;
 use std::sync::{Arc, Mutex, mpsc};
@@ -33,26 +33,37 @@ const XML: &str = r#"<node><interface name="org.freedesktop.ReserveDevice1">
 <property name="ApplicationDeviceName" type="s" access="read"/>
 </interface></node>"#;
 
-/// Whom a hold gives its card to when asked; core sets it from playback.
+/// Whom a hold gives its card to when asked, as playback goes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum HoldState {
     /// Playing: nobody.
     Playing,
-    /// Paused within the grace period: applications above the audio servers.
+    /// Not playing: applications above the audio servers, once Rufin releases the card.
     Paused,
-    /// Anyone, the audio servers included.
-    Yielding,
 }
 
-/// How a hold ended without Rufin letting go.
+/// What happens to a hold that Rufin doesn't decide.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum HoldEnd {
-    /// Another application asked for the card and the hold gave it up.
-    Released,
-    /// Another application took the reservation without asking.
+pub enum HoldEvent {
+    /// Another application asks for the card while Rufin doesn't play: it hears back once
+    /// Rufin drops the hold, or is refused when Rufin plays again.
+    ReleaseRequested,
+    /// Another application took the reservation without asking; the hold ended.
     Taken,
-    /// The card is gone.
+    /// The card is gone; the hold ended.
     Removed,
+}
+
+thread_local! {
+    /// The requests for a hold's card that wait for Rufin to release it, on the hold's thread.
+    static PENDING: RefCell<Vec<gio::DBusMethodInvocation>> = const { RefCell::new(Vec::new()) };
+}
+
+/// Answers every request waiting on this hold's thread.
+fn answer_pending(released: bool) {
+    for invocation in PENDING.with(|pending| std::mem::take(&mut *pending.borrow_mut())) {
+        invocation.return_value(Some(&(released,).to_variant()));
+    }
 }
 
 /// A card held for Rufin alone: its reservation and a watch on its removal, served from a
@@ -66,14 +77,11 @@ pub struct Hold {
 
 impl Hold {
     /// Takes `device`'s card from its owner, blocking until it has it or is refused; the hold
-    /// starts as `Playing`. `ended` runs once on the hold's thread when the hold ends without
-    /// Rufin dropping it. For `Released` and `Taken` it
-    /// closes the PCM before it returns: the application asking hears back only then. It must
-    /// not wait on anything that drops this hold. Without a session bus the card is held with
-    /// no reservation.
+    /// starts as `Playing`. `events` runs on the hold's thread and must not wait on anything
+    /// that drops this hold. Without a session bus the card is held with no reservation.
     pub fn acquire(
         device: &AlsaDevice,
-        ended: impl Fn(HoldEnd) + Send + 'static,
+        events: impl Fn(HoldEvent) + Send + 'static,
     ) -> Result<Self, String> {
         let state = Arc::new(Mutex::new(HoldState::Playing));
         let context = glib::MainContext::new();
@@ -85,14 +93,14 @@ impl Hold {
                 let (device, state) = (device.clone(), state.clone());
                 let (context, main_loop) = (context.clone(), main_loop.clone());
                 move || {
-                    let _ = context.with_thread_default(|| match hold(&device, state, ended) {
-                        Ok(reservation) => {
+                    let _ = context.with_thread_default(|| match hold(&device, state, events) {
+                        Ok(holding) => {
                             let _ = ready.send(Ok(()));
                             main_loop.run();
                             // Whoever asked for the card hears back: an audio server whose
                             // request goes unanswered ignores the name coming free.
                             while context.iteration(false) {}
-                            drop(reservation);
+                            drop(holding);
                             while context.iteration(false) {}
                         }
                         Err(error) => {
@@ -118,19 +126,39 @@ impl Hold {
         })
     }
 
-    /// Whom the hold gives its card to from now on.
+    /// Whom the hold gives its card to from now on: playing refuses whoever waits.
     pub fn set_state(&self, state: HoldState) {
-        *lock_recover(&self.state) = state;
+        let previous = std::mem::replace(&mut *lock_recover(&self.state), state);
+        if previous != state && state == HoldState::Playing {
+            self.context.invoke(|| answer_pending(false));
+        }
     }
 }
 
 impl Drop for Hold {
+    /// Whoever asked for the card hears back now that Rufin closed it.
     fn drop(&mut self) {
         let main_loop = self.main_loop.clone();
-        self.context.invoke(move || main_loop.quit());
+        self.context.invoke(move || {
+            answer_pending(true);
+            main_loop.quit();
+        });
         if let Some(thread) = self.thread.take() {
             let _ = thread.join();
         }
+    }
+}
+
+/// The card's reservation and the watch on its removal, let go on the hold's thread: the
+/// watch's state belongs to it.
+struct Holding {
+    _reservation: Option<Reservation>,
+    removal: glib::Source,
+}
+
+impl Drop for Holding {
+    fn drop(&mut self) {
+        self.removal.destroy();
     }
 }
 
@@ -138,27 +166,38 @@ impl Drop for Hold {
 fn hold(
     device: &AlsaDevice,
     state: Arc<Mutex<HoldState>>,
-    ended: impl Fn(HoldEnd) + 'static,
-) -> Result<Option<Reservation>, String> {
+    events: impl Fn(HoldEvent) + 'static,
+) -> Result<Holding, String> {
+    let events: Rc<dyn Fn(HoldEvent)> = Rc::new(events);
     let done = Rc::new(Cell::new(false));
-    let end: Rc<dyn Fn(HoldEnd)> = Rc::new({
-        let done = done.clone();
+    let end: Rc<dyn Fn(HoldEvent)> = Rc::new({
+        let (done, events) = (done.clone(), events.clone());
         move |how| {
             if !done.replace(true) {
                 info!(?how, "The card hold ended");
-                ended(how);
+                events(how);
             }
         }
     });
     let reservation = match gio::bus_get_sync(gio::BusType::Session, gio::Cancellable::NONE) {
-        Ok(bus) => Some(Reservation::take(bus, device, state, done, end.clone())?),
+        Ok(bus) => Some(Reservation::take(
+            bus,
+            device,
+            state,
+            done,
+            events,
+            end.clone(),
+        )?),
         Err(error) => {
             debug!(%error, "No session bus: the card is held without a reservation");
             None
         }
     };
-    watch_removal(device.index, move || end(HoldEnd::Removed))?;
-    Ok(reservation)
+    let removal = watch_removal(device.index, move || end(HoldEvent::Removed))?;
+    Ok(Holding {
+        _reservation: reservation,
+        removal,
+    })
 }
 
 /// The card's reservation name, served while owned; dropping it lets the name go.
@@ -175,7 +214,8 @@ impl Reservation {
         device: &AlsaDevice,
         state: Arc<Mutex<HoldState>>,
         done: Rc<Cell<bool>>,
-        end: Rc<dyn Fn(HoldEnd)>,
+        events: Rc<dyn Fn(HoldEvent)>,
+        end: Rc<dyn Fn(HoldEvent)>,
     ) -> Result<Self, String> {
         let name = format!("{INTERFACE}.Audio{}", device.index);
         let path = format!("/org/freedesktop/ReserveDevice1/Audio{}", device.index);
@@ -185,21 +225,25 @@ impl Reservation {
             .ok_or("The reservation interface is missing")?;
         let pcm_name = device.pcm_name();
         // An audio server asks back as soon as the name is taken; the answer waits until
-        // the thread's loop runs.
+        // the thread's loop runs. A request Rufin gives way to waits until the card is closed.
         let registration = bus
             .register_object(&path, &interface)
-            .method_call({
-                let end = end.clone();
-                move |_, _, _, _, _, parameters, invocation| {
-                    let priority = parameters
-                        .get::<(i32,)>()
-                        .map_or(i32::MIN, |(priority,)| priority);
-                    let gives = done.get() || gives_up(*lock_recover(&state), priority);
-                    debug!(priority, gives, "Asked for the held card");
-                    if gives {
-                        end(HoldEnd::Released);
-                    }
-                    invocation.return_value(Some(&(gives,).to_variant()));
+            .method_call(move |_, _, _, _, _, parameters, invocation| {
+                let priority = parameters
+                    .get::<(i32,)>()
+                    .map_or(i32::MIN, |(priority,)| priority);
+                let releases = !done.get() && gives_way(*lock_recover(&state), priority);
+                debug!(
+                    priority,
+                    releases,
+                    ended = done.get(),
+                    "Asked for the held card"
+                );
+                if releases {
+                    PENDING.with(|pending| pending.borrow_mut().push(invocation));
+                    events(HoldEvent::ReleaseRequested);
+                } else {
+                    invocation.return_value(Some(&(done.get(),).to_variant()));
                 }
             })
             .property(move |_, _, _, _, property| match property {
@@ -216,7 +260,7 @@ impl Reservation {
             Some(BUS_PATH),
             Some(&name),
             gio::DBusSignalFlags::NONE,
-            move |_| end(HoldEnd::Taken),
+            move |_| end(HoldEvent::Taken),
         );
         let reservation = Self {
             bus,
@@ -307,12 +351,11 @@ impl Drop for Reservation {
     }
 }
 
-/// Whether a hold gives its card to a request at `priority`.
-fn gives_up(state: HoldState, priority: i32) -> bool {
+/// Whether Rufin releases its card for a request at `priority`.
+fn gives_way(state: HoldState, priority: i32) -> bool {
     match state {
         HoldState::Playing => false,
         HoldState::Paused => priority > AUDIO_SERVERS,
-        HoldState::Yielding => true,
     }
 }
 
@@ -343,13 +386,12 @@ mod tests {
         const PLAYER: i32 = 1;
         const JACK: i32 = i32::MAX;
         for priority in [WIREPLUMBER, PULSEAUDIO, PLAYER, JACK] {
-            assert!(!gives_up(HoldState::Playing, priority));
-            assert!(gives_up(HoldState::Yielding, priority));
+            assert!(!gives_way(HoldState::Playing, priority));
         }
-        assert!(!gives_up(HoldState::Paused, WIREPLUMBER));
-        assert!(!gives_up(HoldState::Paused, PULSEAUDIO));
-        assert!(gives_up(HoldState::Paused, PLAYER));
-        assert!(gives_up(HoldState::Paused, JACK));
+        assert!(!gives_way(HoldState::Paused, WIREPLUMBER));
+        assert!(!gives_way(HoldState::Paused, PULSEAUDIO));
+        assert!(gives_way(HoldState::Paused, PLAYER));
+        assert!(gives_way(HoldState::Paused, JACK));
     }
 
     #[test]

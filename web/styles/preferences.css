@@ -576,6 +576,7 @@ button.pref-row:hover {
   width: 64px;
 }
 a.pref-row {
+  background: transparent;
   color: var(--text);
   text-decoration: none;
 }
@@ -838,4 +839,58 @@ a.pref-row:hover {
   width: 28px;
   height: 28px;
   padding: 6px;
+}
+/* Bit-perfect playback: an output's row opens as GTK's expander row, its rows shaded under it. */
+.bit-perfect-output + .bit-perfect-output {
+  box-shadow: inset 0 1px var(--border-color, var(--line));
+}
+.bit-perfect-output > summary {
+  list-style: none;
+  cursor: pointer;
+  font-weight: normal;
+}
+.bit-perfect-output > summary::-webkit-details-marker {
+  display: none;
+}
+.bit-perfect-output > summary .icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  transition: transform 150ms;
+}
+.bit-perfect-output[open] > summary .icon {
+  transform: rotate(180deg);
+}
+.bit-perfect-output > .pref-row:not(summary) {
+  background: color-mix(in srgb, currentColor 3%, transparent);
+}
+/* Its rates: one the output plays is tinted like an applied filter, one left out is struck through. */
+.rate-toggles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+button.rate-toggle {
+  min-height: 28px;
+  padding: 0 11px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--border-color, var(--line));
+  color: var(--muted);
+  text-decoration: line-through;
+}
+button.rate-toggle:hover {
+  background: color-mix(in srgb, currentColor 7%, transparent);
+}
+button.rate-toggle[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  box-shadow: none;
+  color: var(--accent);
+  text-decoration: none;
+}
+button.rate-toggle[aria-pressed="true"]:hover {
+  background: color-mix(in srgb, var(--accent) 24%, transparent);
 }

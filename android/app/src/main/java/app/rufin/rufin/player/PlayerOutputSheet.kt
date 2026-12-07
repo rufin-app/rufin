@@ -4,6 +4,7 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -13,16 +14,24 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.rufin.rufin.shared.playback.BitPerfectOutputView
 import app.rufin.rufin.shared.rufin_core.Action as ConnectAction
 import app.rufin.rufin.shared.playback.PlaybackOutput
 import app.rufin.rufin.shared.playback.RemoteOutput
 import app.rufin.rufin.shared.playback.RemoteOutputProtocol
+import app.rufin.rufin.core.bitPerfectRowStatus
 import app.rufin.rufin.core.translate
+import app.rufin.rufin.settings.SettingsTarget
+import app.rufin.rufin.settings.LocalOpenSettings
+import app.rufin.rufin.more.MoreDestination
+import app.rufin.rufin.core.bitPerfectTip
 import app.rufin.rufin.ui.RufinIcon
 import app.rufin.rufin.ui.RufinSlider
 import app.rufin.rufin.ui.RufinSheet
@@ -39,6 +48,8 @@ internal fun PlayerOutputSheet(player: PlayerConnection, onDismiss: () -> Unit) 
     val context = LocalContext.current
     val service = player.service
     val routes = service?.outputs?.routes?.collectAsState()?.value.orEmpty()
+    // Android plays its own route to a connected USB output, which it doesn't tell apart from its speaker.
+    val usbConnected = service?.outputs?.holdable?.collectAsState()?.value.orEmpty().isNotEmpty()
     val scope = rememberCoroutineScope()
     val reduceMotion = LocalReduceMotion.current
     val outputs = player.outputChoices
@@ -50,7 +61,13 @@ internal fun PlayerOutputSheet(player: PlayerConnection, onDismiss: () -> Unit) 
     val selectedRemote = (selectedOutput as? PlaybackOutput.Remote)?.v1
     val remotes = (outputs + listOfNotNull(selectedRemote)).distinctBy { it.protocol to it.id }
     var volumePreview by remember(selectedOutput) { mutableStateOf<Float?>(null) }
+    // Bit-perfect playback beside the output played to: the held one, else the one Rufin can hold.
+    val bitPerfectOutputs = rememberBitPerfectOutputs(player)
+    val bitPerfect = bitPerfectOutputs.find { it.output == player.settings?.playback?.audioOutput } ?: bitPerfectOutputs.firstOrNull()
+    val openSettings = LocalOpenSettings.current
     val volume = volumePreview ?: playback?.controls?.volume?.toFloat() ?: 1f
+    // A held output without a level of its own plays at its fixed level: Rufin's volume leaves it as it is.
+    val fixedVolume = playback?.transport?.current?.stream?.fixedVolume == true
     LaunchedEffect(playback?.controls?.volume, volumePreview) {
         val preview = volumePreview ?: return@LaunchedEffect
         if (playback != null && abs(playback.controls.volume - preview) < 0.0001) volumePreview = null
@@ -79,6 +96,7 @@ internal fun PlayerOutputSheet(player: PlayerConnection, onDismiss: () -> Unit) 
                     textAlign = TextAlign.Center, style = MaterialTheme.typography.titleLarge)
                 // The volume: its icon by how loud it is, the slider, and the percent.
                 val volumeName = translate("Volume")
+                val fixedLevel = translate("Fixed level")
                 Row(Modifier.fillMaxWidth().padding(top = 8.dp).padding(horizontal = 24.dp).height(56.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     RufinIcon(when {
@@ -88,8 +106,10 @@ internal fun PlayerOutputSheet(player: PlayerConnection, onDismiss: () -> Unit) 
                         else -> "rufin-audio-volume-high-symbolic"
                     }, null)
                     RufinSlider(volume.coerceIn(0f, 1f), { value -> volumePreview = value; player.volume(value.toDouble()) },
-                        Modifier.weight(1f).semantics { contentDescription = volumeName }, enabled = playback != null)
-                    Text("${(volume * 100).roundToInt()}%", Modifier.width(44.dp), textAlign = TextAlign.End, maxLines = 1,
+                        Modifier.weight(1f).semantics { contentDescription = volumeName; if (fixedVolume) stateDescription = fixedLevel },
+                        enabled = playback != null && !fixedVolume)
+                    Text(if (fixedVolume) fixedLevel else "${(volume * 100).roundToInt()}%", Modifier.widthIn(min = 44.dp),
+                        textAlign = TextAlign.End, maxLines = 1,
                         style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
@@ -99,15 +119,33 @@ internal fun PlayerOutputSheet(player: PlayerConnection, onDismiss: () -> Unit) 
                     CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
                 }
             }
-            items(routes, key = { "android:${it.id}" }) { route ->
-                val key = "android:${route.id}"
-                OutputRouteRow(route.name, "rufin-speaker-front-symbolic", route.selected && selectedOutput !is PlaybackOutput.Remote,
-                    route.enabled && pending != key, pending == key, modifier = if (reduceMotion) Modifier else Modifier.animateItem()) { select(key) { player.selectAndroidOutput(route.id) } }
+            // The output played to has its Bit-perfect row under it.
+            val local = selectedOutput !is PlaybackOutput.Remote
+            val selectedRoute = routes.find { it.selected }?.id?.takeIf { local }
+            fun bitPerfectRow(output: BitPerfectOutputView) = item(key = "bit-perfect") {
+                val key = "bit-perfect"
+                BitPerfectRow(output, bitPerfectRowStatus(output, playback?.transport?.current), pending != key,
+                    if (reduceMotion) Modifier else Modifier.animateItem(),
+                    settings = { onDismiss(); openSettings(MoreDestination.Playback, SettingsTarget(translate("Bit-perfect playback"), PlaybackTab.Audio)) }) { on ->
+                    select(key) { player.setBitPerfect(output.output, on) }
+                }
             }
-            if (routes.isEmpty()) item {
-                val key = "local"
-                OutputRouteRow(translate("This device"), "rufin-speaker-front-symbolic", selectedOutput !is PlaybackOutput.Remote,
-                    pending != key, pending == key) { select(key) { player.selectOutput(PlaybackOutput.Local) } }
+            routes.forEach { route ->
+                item(key = "android:${route.id}") {
+                    val key = "android:${route.id}"
+                    val icon = if (route.isDefault && usbConnected) "rufin-usb-stick-symbolic" else "rufin-speaker-front-symbolic"
+                    OutputRouteRow(route.name, icon, route.selected && local,
+                        route.enabled && pending != key, pending == key, modifier = if (reduceMotion) Modifier else Modifier.animateItem()) { select(key) { player.selectAndroidOutput(route.id) } }
+                }
+                if (route.id == selectedRoute) bitPerfect?.let { bitPerfectRow(it) }
+            }
+            if (routes.isEmpty()) {
+                item {
+                    val key = "local"
+                    OutputRouteRow(translate("This device"), "rufin-speaker-front-symbolic", local,
+                        pending != key, pending == key) { select(key) { player.selectOutput(PlaybackOutput.Local) } }
+                }
+                if (local) bitPerfect?.let { bitPerfectRow(it) }
             }
             items(remotes.filter { it.protocol != RemoteOutputProtocol.RUFIN_CONNECT },
                 key = { "rufin:${it.protocol}:${it.id}" }) { output ->
@@ -147,6 +185,47 @@ internal fun PlayerOutputSheet(player: PlayerConnection, onDismiss: () -> Unit) 
                     onClick = { service?.outputs?.openBluetoothSettings(context) })
             }
         }
+    }
+}
+
+/**
+ * The Bit-perfect row under the output played to, indented to its name: what [output]'s check says while it runs or
+ * after it failed, else what the playing stream gets while it is on ([verdict]), else what it plays unchanged. Set
+ * up... opens its settings; the switch turns it on, checking it first when it never passed a check.
+ */
+@Composable
+private fun BitPerfectRow(output: BitPerfectOutputView, detail: String?, enabled: Boolean, modifier: Modifier,
+    settings: () -> Unit, turn: (Boolean) -> Unit) {
+    val usable = enabled && !output.checking
+    val color = MaterialTheme.colorScheme.onSurface.copy(alpha = if (usable) 1f else .38f)
+    Row(modifier.fillMaxWidth().toggleable(output.on, enabled = usable, role = Role.Switch, onValueChange = turn)
+        .heightIn(min = 64.dp).padding(start = 68.dp, end = 24.dp, top = 8.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(Modifier.weight(1f)) {
+            Text(translate("Bit-perfect playback"), color = color, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.bodyLarge)
+            detail?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = color.alpha), style = MaterialTheme.typography.bodySmall) }
+        }
+        BitPerfectTip(settings)
+        Switch(output.on, null, enabled = usable)
+    }
+}
+
+/** Holding the output silences everything else on it: the tip beside the switch says so, and leads to the bit-perfect
+ *  settings. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun BitPerfectTip(settings: () -> Unit) {
+    val state = rememberTooltipState(isPersistent = true)
+    val scope = rememberCoroutineScope()
+    val tip = remember { bitPerfectTip() }
+    val about = translate("About bit-perfect playback")
+    TooltipBox(TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above), state = state, tooltip = {
+        RichTooltip(action = {
+            TextButton({ state.dismiss(); settings() }) { Text(translate("Bit-perfect settings")) }
+        }) { Text(tip) }
+    }) {
+        IconButton({ scope.launch { state.show() } }) { RufinIcon("rufin-dialog-information-symbolic", about) }
     }
 }
 

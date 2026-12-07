@@ -11,25 +11,33 @@ pub(super) use playback::{OutputTuple, SampleFormat};
 pub(super) struct HeldCard {
     device: alsa::AlsaDevice,
     tuples: Vec<OutputTuple>,
+    bursts: Option<alsa::BurstDevice>,
     /// Dropped before the hold, so the audio server gets its level back with the card.
     volume: std::sync::Mutex<Option<alsa::HardwareVolume>>,
-    _hold: reserve::Hold,
+    hold: reserve::Hold,
 }
 
 impl HeldCard {
     /// Takes the card of `output` from the audio servers and probes it.
     pub(super) fn acquire(
         output: &gst::Device,
-        ended: impl Fn(reserve::HoldEnd) + Send + 'static,
+        events: impl Fn(reserve::HoldEvent) + Send + 'static,
     ) -> Result<Self, String> {
         let device = alsa::AlsaDevice::for_output(output)
             .ok_or("This output is not a sound card Rufin can hold")?
             .map_err(|error| error.to_string())?;
-        let hold = reserve::Hold::acquire(&device, ended)?;
+        let hold = reserve::Hold::acquire(&device, events)?;
         let tuples = alsa::probe(&device).map_err(|error| error.to_string())?;
         if tuples.is_empty() {
             return Err(format!("{} takes no format Rufin can send", device.name));
         }
+        let bursts = alsa::burst_device(&device);
+        tracing::info!(
+            device = device.pcm_name(),
+            ?tuples,
+            ?bursts,
+            "Probed the held card"
+        );
         let volume = alsa::HardwareVolume::open(&device).unwrap_or_else(|error| {
             tracing::warn!(%error, "The held card's volume can't be read");
             None
@@ -37,8 +45,9 @@ impl HeldCard {
         Ok(Self {
             device,
             tuples,
+            bursts,
             volume: std::sync::Mutex::new(volume),
-            _hold: hold,
+            hold,
         })
     }
 }
@@ -87,5 +96,52 @@ impl super::direct::DirectDevice for HeldCard {
             tracing::warn!(%error, "The held card's volume can't be set");
         }
         muted_by_card
+    }
+
+    fn has_own_volume(&self) -> bool {
+        self.volume
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .is_some()
+    }
+
+    fn decodes(&self, codec: playback::ReceiverCodec, rate: u32) -> Option<bool> {
+        match &self.bursts {
+            Some(bursts) if bursts.hdmi => {
+                let code = match codec {
+                    playback::ReceiverCodec::Ac3 => 2,
+                    playback::ReceiverCodec::Dts => 7,
+                    playback::ReceiverCodec::Eac3 => 10,
+                };
+                alsa::display_decodes(&self.device, code, rate)
+            }
+            // S/PDIF can't tell: its user says.
+            Some(_) => None,
+            None => Some(false),
+        }
+    }
+
+    fn make_burst_sink(
+        &self,
+        name: &str,
+        rate: u32,
+    ) -> Result<gst::Element, playback::BackendFailure> {
+        let bursts = self
+            .bursts
+            .as_ref()
+            .ok_or("This output takes no compressed audio")?;
+        gst::ElementFactory::make("alsasink")
+            .name(name)
+            .property("device", bursts.pcm_name(rate))
+            .build()
+            .map_err(|error| playback::BackendFailure::from(error.to_string()))
+    }
+
+    fn set_playing(&self, playing: bool) {
+        self.hold.set_state(if playing {
+            reserve::HoldState::Playing
+        } else {
+            reserve::HoldState::Paused
+        });
     }
 }

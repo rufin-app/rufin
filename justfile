@@ -496,11 +496,12 @@ _build-flatpak:
     build_dir="${work_root}/build"
     repository_dir="${work_root}/repo"
     state_dir="${work_root}/state"
+    source_dir="${work_root}/source"
     bundle_name="app.rufin.rufin-$(flatpak --default-arch).flatpak"
     bundle_path="${artifact_root}/${bundle_name}"
     temporary_bundle_path="${bundle_path}.new"
     work_bundle_path="${work_root}/${bundle_name}"
-    manifest="${repo_root}/packaging/flatpak/app.rufin.rufin.json"
+    manifest="${source_dir}/packaging/flatpak/app.rufin.rufin.json"
     runtime_repo_url=https://flathub.org/repo/flathub.flatpakrepo
     declare -a builder=(flatpak-builder)
     declare -a builder_args=()
@@ -536,6 +537,14 @@ _build-flatpak:
 
     mkdir -p "$artifact_root" "$work_root"
     rm -f "$temporary_bundle_path" "$work_bundle_path"
+
+    # The checkout as git sees it, changes included: what it ignores stays out of the build.
+    rm -rf "$source_dir"
+    mkdir -p "$source_dir"
+    git ls-files -z --cached --others --exclude-standard \
+        | while IFS= read -r -d '' path; do if [[ -e "$path" ]]; then printf '%s\0' "$path"; fi; done \
+        | tar --null --files-from=- -cf - \
+        | tar -xf - -C "$source_dir"
 
     flatpak remote-add --user --if-not-exists flathub "$runtime_repo_url"
     "${builder[@]}" \

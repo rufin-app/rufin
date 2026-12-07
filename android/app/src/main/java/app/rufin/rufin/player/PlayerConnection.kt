@@ -436,7 +436,28 @@ internal class PlayerConnection(private val connection: RufinConnection) {
     suspend fun selectOutput(output: PlaybackOutput) { playbackOwner?.chooseOutput(output) }
     suspend fun selectAndroidOutput(routeId: String) {
         playbackOwner?.chooseOutput(PlaybackOutput.Local)
+        // Android's routing chooses the output again: Rufin holds none.
+        settings?.playback?.audioOutput?.let { setBitPerfect(it, false) }
         service?.outputs?.select(routeId)
+    }
+    suspend fun bitPerfectOutputs(): List<BitPerfectOutputView> = withContext(Dispatchers.IO) { bridge?.bitPerfectOutputs().orEmpty() }
+    /** Turns bit-perfect playback on for the output [id], once Android lets Rufin use it, or off. */
+    suspend fun setBitPerfect(id: String, on: Boolean) {
+        if (on) service?.outputs?.allow(id)
+        withContext(Dispatchers.IO) { playbackOwner?.setBitPerfect(id, on) }
+    }
+    /** Plays the quiet tone through the output of [options], held and playing as they say, once Android lets Rufin
+     *  use the output. */
+    suspend fun checkOutput(options: BitPerfectOptions) {
+        service?.outputs?.allow(options.output)
+        withContext(Dispatchers.IO) { playbackOwner?.checkOutput(options) }
+    }
+    /** Saves how the output of [options] plays held. Another mode checks it again, which holds it: Android is asked
+     *  to let Rufin use it first. */
+    suspend fun saveBitPerfectOptions(options: BitPerfectOptions) {
+        val saved = settings?.playback?.bitPerfectOptions?.find { it.output == options.output }
+        if (options.fullMode != (saved?.fullMode ?: false)) service?.outputs?.allow(options.output)
+        withContext(Dispatchers.IO) { playbackOwner?.saveBitPerfectOptions(options) }
     }
     fun volume(value: Double) = action { service?.setVolume(value) }
     fun reportError(error: Exception) = action { throw error }
@@ -450,5 +471,18 @@ internal fun rememberPlayerConnection(connection: RufinConnection): PlayerConnec
         catch (cancelled: CancellationException) { throw cancelled }
         catch (error: Exception) { player.reportError(error) }
     }
+    // An output held from before is asked for while the app is in front, where Android can show the question.
+    val held = player.settings?.playback?.let { playback -> playback.audioOutput?.takeIf { it in playback.bitPerfectOutputs } }
+    LaunchedEffect(player.service, held) { held?.let { player.service?.outputs?.allow(it) } }
     return player
+}
+
+/** The outputs Rufin can hold, as the bit-perfect settings show them: they follow what RufinService lists, the
+ *  settings and a running check. */
+@Composable
+internal fun rememberBitPerfectOutputs(player: PlayerConnection): List<BitPerfectOutputView> {
+    val listed = player.service?.outputs?.holdable?.collectAsState()?.value
+    val playback = player.settings?.playback
+    val setup = player.playback?.controls?.outputSetup
+    return produceState(emptyList(), player.bridge, listed, playback, setup) { value = player.bitPerfectOutputs() }.value
 }

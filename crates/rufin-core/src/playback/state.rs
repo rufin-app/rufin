@@ -73,6 +73,13 @@ pub enum Command {
     OperationFailed(String),
     /// Text a server's session sent for this device's user.
     ServerMessage(String),
+    /// The owner checks an output for bit-perfect playback, playing as these options say: the
+    /// player plays a quiet tone through it in place of what played. What the check learns is
+    /// saved once the tone ends; `turn_on` turns bit-perfect playback on for it then.
+    CheckOutput {
+        options: playback::BitPerfectOptions,
+        turn_on: bool,
+    },
     ObserveExternal {
         output: PlaybackOutput,
         observation: ExternalPlayback,
@@ -212,6 +219,8 @@ struct RunContext {
     stalled: bool,
     bitstream: bool,
     verdict: Option<playback::OutputVerdict>,
+    held_format: Option<playback::OutputTuple>,
+    fixed_volume: bool,
     picture: Option<playback::PictureSize>,
     /// The tracks and chapters of the file that plays.
     tracks: playback::MediaTracks,
@@ -281,6 +290,8 @@ impl RunContext {
             stalled: false,
             bitstream: false,
             verdict: None,
+            held_format: None,
+            fixed_volume: false,
             picture: None,
             tracks: playback::MediaTracks::default(),
             seeking: false,
@@ -350,6 +361,16 @@ fn event_waker(playback: &WeakPlayback) -> playback::EventWaker {
 
 // Stops a run of failures, such as a removed drive, from walking a long queue.
 const MAX_CONSECUTIVE_SKIPS: usize = 5;
+
+/// An output check whose tone plays: how the output plays in it, whether it turns bit-perfect
+/// playback on once it passes, and what the player learned of the output.
+#[derive(Debug)]
+struct OutputCheckRun {
+    run: RunId,
+    options: playback::BitPerfectOptions,
+    turn_on: bool,
+    held: Option<playback::HeldOutput>,
+}
 
 #[derive(Clone, Debug)]
 enum NextResolution {
@@ -443,7 +464,19 @@ pub(super) struct Player {
     /// changes measured it: a later run of the station is that far behind from its start.
     stream_leads: HashMap<String, i64>,
     sleep_timer: Option<SleepTimer>,
+    /// The backend holds an output for bit-perfect playback: since it loaded a run with
+    /// bit-perfect on, until Rufin gives it back.
+    holds_output: bool,
+    /// When the held output goes back while nothing plays to it.
+    release_at: Option<u64>,
+    /// The output check whose tone plays.
+    check: Option<OutputCheckRun>,
+    /// The output and changes each warning was given for: one warning each per session.
+    warned: std::collections::HashSet<(Option<String>, Vec<playback::Alteration>)>,
 }
+
+/// How long a held output stays Rufin's while nothing plays to it.
+const RELEASE_AFTER_MILLIS: u64 = 10_000;
 
 impl Player {
     pub(super) fn new(
@@ -509,6 +542,10 @@ impl Player {
             announced_changed: false,
             stream_leads: HashMap::new(),
             sleep_timer: None,
+            holds_output: false,
+            release_at: None,
+            check: None,
+            warned: std::collections::HashSet::new(),
         }
     }
 
@@ -1084,8 +1121,11 @@ impl Player {
                 })
             }
             Command::ServerMessage(text) => {
-                self.notices.push(PlaybackNotice::ServerMessage(text));
+                self.notices.push(PlaybackNotice::Message(text));
                 Ok(())
+            }
+            Command::CheckOutput { options, turn_on } => {
+                Ok(self.check_output(options, turn_on, sample))
             }
             Command::ObserveExternal {
                 output,
@@ -1288,6 +1328,9 @@ impl Player {
     }
 
     pub(super) fn handle_backend(&mut self, event: BackendEvent, sample: &ClockSample) {
+        if self.check_event(&event) {
+            return;
+        }
         match event {
             BackendEvent::Started { run } => self.accept_started(run, sample),
             BackendEvent::State { run, state } => self.accept_state(run, state, sample),
@@ -1409,14 +1452,46 @@ impl Player {
                 decoded,
                 output,
                 readback: _,
+                own_volume,
+                core_only,
             } => {
-                let verdict = Some(playback::OutputVerdict::judge(&decoded, &output));
+                let verdict = if core_only {
+                    playback::OutputVerdict::Altered {
+                        changes: vec![playback::Alteration::CoreOnly],
+                    }
+                } else {
+                    playback::OutputVerdict::judge(&decoded, &output)
+                };
                 if let Some(current) = self
                     .current_run
                     .as_mut()
-                    .filter(|current| current.id == run && current.verdict != verdict)
+                    .filter(|current| current.id == run && current.fixed_volume == own_volume)
                 {
-                    current.verdict = verdict;
+                    current.fixed_volume = !own_volume;
+                    self.dirty = true;
+                }
+                if let Some(current) = self
+                    .current_run
+                    .as_mut()
+                    .filter(|current| current.id == run && current.held_format != Some(output))
+                {
+                    current.held_format = Some(output);
+                    self.dirty = true;
+                }
+                if let Some(current) = self.current_run.as_mut().filter(|current| {
+                    current.id == run && current.verdict.as_ref() != Some(&verdict)
+                }) {
+                    // One warning per output and change in a session.
+                    if let playback::OutputVerdict::Altered { changes } = &verdict
+                        && self
+                            .warned
+                            .insert((self.settings.audio_output.clone(), changes.clone()))
+                    {
+                        self.notices.push(PlaybackNotice::Message(
+                            crate::settings::presentation::output_altered_notice(changes),
+                        ));
+                    }
+                    current.verdict = Some(verdict);
                     self.dirty = true;
                 }
             }
@@ -1538,6 +1613,12 @@ impl Player {
                 }
                 self.dirty = true;
             }
+            BackendEvent::ReleaseRequested => {
+                if self.holds_output && !self.plays_to_output() {
+                    self.release_output();
+                }
+            }
+            BackendEvent::OutputHeld { .. } => {}
             BackendEvent::OutputReturned => {
                 if self
                     .failed_run
@@ -1557,6 +1638,9 @@ impl Player {
                 }
             }
             BackendEvent::Error { run, error } => {
+                if error.kind() == FailureKind::ModeBlocked {
+                    self.owner().block_full_mode();
+                }
                 if self.rejoin_live(run, sample) {
                     return;
                 }
@@ -2444,12 +2528,13 @@ impl Player {
         let output_changed = settings.volume != self.settings.volume
             || settings.volume_scale != self.settings.volume_scale
             || settings.muted != self.settings.muted;
+        let output_reopens = settings.audio_output != self.settings.audio_output
+            || settings.bit_perfect() != self.settings.bit_perfect();
         let audio_configuration_changed = settings.loudness_normalization
             != self.settings.loudness_normalization
             || settings.loudness_normalization_scope != self.settings.loudness_normalization_scope
             || settings.ebu_r128_target_lufs != self.settings.ebu_r128_target_lufs
-            || settings.audio_output != self.settings.audio_output
-            || settings.bit_perfect() != self.settings.bit_perfect()
+            || output_reopens
             || settings.preserve_pitch != self.settings.preserve_pitch
             || settings.audio_fade_on_status_change != self.settings.audio_fade_on_status_change
             || settings.visualizer_ignore_volume != self.settings.visualizer_ignore_volume;
@@ -2458,6 +2543,11 @@ impl Player {
         let plays_videos = self.plays_videos();
         self.settings = settings.clone();
         self.dirty = true;
+        // The output opens anew and says again what it does with the stream.
+        if output_reopens && let Some(current) = self.current_run.as_mut() {
+            current.verdict = None;
+            current.held_format = None;
+        }
         if self.plays_videos() != plays_videos {
             self.send_picture_enabled();
             self.play_video_stream();
@@ -3381,6 +3471,130 @@ impl Player {
         self.owner().request_auto_dj(self.playback.clone(), request);
     }
 
+    /// Plays the check's tone through the player in place of what played there, which loads
+    /// again where it paused: the output stays with Rufin all along.
+    fn check_output(
+        &mut self,
+        options: playback::BitPerfectOptions,
+        turn_on: bool,
+        sample: &ClockSample,
+    ) {
+        if !self.playback_output.is_local() {
+            self.owner().output_check_failed(
+                "Bit-perfect playback is for this device's own outputs".to_owned(),
+            );
+            return;
+        }
+        let tone = match super::output_check::check_tone() {
+            Ok(tone) => tone,
+            Err(reason) => {
+                tracing::warn!(%reason, "could not start the output check");
+                self.owner().output_check_failed(reason);
+                return;
+            }
+        };
+        if self.desired_playing() {
+            self.set_playing(false, sample);
+        }
+        if let Some(run) = self.current_run.as_mut() {
+            run.backend_loaded = false;
+        }
+        let mut settings = self.settings.clone();
+        settings.audio_output = Some(options.output.clone());
+        settings.set_bit_perfect(&options.output, true);
+        settings.save_bit_perfect_options(options.clone());
+        let run = self.next_run_id();
+        self.check = Some(OutputCheckRun {
+            run,
+            options,
+            turn_on,
+            held: None,
+        });
+        tracing::info!(%run, "playing the output check's tone");
+        self.send_backend(BackendCommand::ConfigureAudio(settings.into()));
+        self.send_backend(BackendCommand::Start {
+            run,
+            current: playback::PreparedStream::new(
+                audio_processing::ResolvedStream::new(&tone),
+                None,
+            ),
+            next: None,
+            start_position_millis: 0,
+            playback_rate: 1.0,
+        });
+    }
+
+    /// What the player says of the check's tone; true for its events.
+    fn check_event(&mut self, event: &BackendEvent) -> bool {
+        let Some(check) = self.check.as_ref().map(|check| check.run) else {
+            return false;
+        };
+        match event {
+            BackendEvent::OutputHeld { held } => {
+                if let Some(check) = self.check.as_mut() {
+                    check.held = Some(held.clone());
+                }
+                self.owner().output_check_held(held.clone());
+                true
+            }
+            BackendEvent::DirectOutput {
+                run,
+                decoded,
+                output,
+                core_only,
+                ..
+            } if *run == check => {
+                if !core_only {
+                    self.owner()
+                        .output_check_result(playback::OutputVerdict::judge(decoded, output));
+                }
+                true
+            }
+            BackendEvent::Error { run, error }
+            | BackendEvent::OperationFailed {
+                run: Some(run),
+                error,
+            } if *run == check => {
+                if error.kind() == FailureKind::ModeBlocked {
+                    self.owner().block_full_mode();
+                }
+                self.owner().output_check_failed(error.message().to_owned());
+                self.end_check(false);
+                true
+            }
+            BackendEvent::Ended { run } if *run == check => {
+                self.end_check(true);
+                true
+            }
+            _ => false,
+        }
+    }
+
+    /// The check's tone ends: a check that played to its end saves what it learned, and turns
+    /// the output on where it was asked to. The player takes the settings it plays with then,
+    /// so an output now on stays held, and keeps the output or gives it back as they say.
+    fn end_check(&mut self, passed: bool) {
+        let Some(check) = self.check.take() else {
+            return;
+        };
+        tracing::info!(run = %check.run, passed, "the output check's tone ended");
+        if passed && let Some(held) = check.held {
+            let output = check.options.output.clone();
+            let options = playback::BitPerfectOptions {
+                checked: Some(held),
+                ..check.options
+            };
+            self.settings.save_bit_perfect_options(options.clone());
+            if check.turn_on {
+                self.settings.turn_bit_perfect(&output, true);
+            }
+            self.owner().output_check_passed(options, check.turn_on);
+        }
+        self.owner().output_check_ended();
+        self.send_backend(BackendCommand::ConfigureAudio(self.settings.clone().into()));
+        self.set_holds_output(true);
+    }
+
     fn next_run_id(&mut self) -> RunId {
         let run = RunId::new(self.next_run_number);
         self.next_run_number = self.next_run_number.wrapping_add(1).max(1);
@@ -3614,6 +3828,8 @@ impl Player {
                                 transcoded: stream.transcoded(),
                                 bitstream: run.bitstream,
                                 verdict: run.verdict.clone(),
+                                held_format: run.held_format,
+                                fixed_volume: run.fixed_volume,
                                 picture: run.picture,
                                 paired_video: stream.video && !run.row.track.metadata.video,
                                 tracks: run.tracks.clone(),
@@ -3695,6 +3911,8 @@ impl Player {
                         self.playback_rate(),
                     )
                 }),
+                // The owner's check, filled in as it publishes.
+                output_setup: None,
             },
         }
     }
@@ -3793,6 +4011,18 @@ impl Player {
     }
 
     fn send_backend(&mut self, command: BackendCommand) {
+        // Playing the queue ends a check whose tone plays, with the settings it plays with.
+        if matches!(
+            command,
+            BackendCommand::Start { .. } | BackendCommand::Play { .. }
+        ) && self
+            .check
+            .as_ref()
+            .is_some_and(|check| command.run() != Some(check.run))
+        {
+            self.end_check(false);
+            self.owner().close_output_check();
+        }
         let run = command.run();
         let sent = self
             .backend()
@@ -3832,7 +4062,11 @@ impl Player {
             .as_mut()
             .map(|backend| backend.drain_events())
             .unwrap_or_default();
-        if events.is_empty() && self.external.is_none() && self.sleep_timer.is_none() {
+        if events.is_empty()
+            && self.external.is_none()
+            && self.sleep_timer.is_none()
+            && self.release_at.is_none()
+        {
             return;
         }
         let sample = clock();
@@ -3841,7 +4075,71 @@ impl Player {
         }
         self.advance_external_clock(&sample);
         self.check_sleep_timer(&sample);
+        self.check_release(&sample);
         self.publish(&sample);
+    }
+
+    /// Whether a loaded run plays, or is about to.
+    fn plays_to_output(&self) -> bool {
+        self.current_run.as_ref().is_some_and(|run| {
+            run.backend_loaded
+                && matches!(
+                    run.status,
+                    TransportStatus::Resolving
+                        | TransportStatus::Buffering
+                        | TransportStatus::Playing
+                )
+        })
+    }
+
+    /// Gives the held output back once nothing played to it for a while: paused, stopped or at
+    /// the queue's end. Turning bit-perfect off gives it back at once.
+    fn check_release(&mut self, sample: &ClockSample) {
+        // The check's tone plays to the output; its end decides.
+        if self.check.is_some() {
+            return;
+        }
+        let loaded = self
+            .current_run
+            .as_ref()
+            .is_some_and(|run| run.backend_loaded);
+        let holds = self.settings.bit_perfect() && (self.holds_output || loaded);
+        // A loaded run gives the output back as the backend reopens it shared; nothing else
+        // would.
+        if self.holds_output && !holds && !loaded {
+            self.release_output();
+            return;
+        }
+        self.set_holds_output(holds);
+        if !self.holds_output || self.plays_to_output() {
+            self.release_at = None;
+            return;
+        }
+        let now = sample.monotonic_millis;
+        match self.release_at {
+            None => self.release_at = Some(now + RELEASE_AFTER_MILLIS),
+            Some(at) if now >= at => self.release_output(),
+            Some(_) => {}
+        }
+    }
+
+    fn set_holds_output(&mut self, holds: bool) {
+        if holds != self.holds_output {
+            self.holds_output = holds;
+            self.owner()
+                .holds_output
+                .store(holds, std::sync::atomic::Ordering::Release);
+        }
+    }
+
+    /// A paused run stays paused where it is, and loads again when it plays.
+    fn release_output(&mut self) {
+        self.release_at = None;
+        self.set_holds_output(false);
+        if let Some(run) = self.current_run.as_mut() {
+            run.backend_loaded = false;
+        }
+        self.send_backend(BackendCommand::Release);
     }
 
     /// How long the worker may wait for a message: the external playhead moves every frame,
@@ -3852,7 +4150,8 @@ impl Player {
             .sleep_timer
             .as_ref()
             .and_then(|timer| timer.wait_millis(now));
-        external.into_iter().chain(sleep).min()
+        let release = self.release_at.map(|at| at.saturating_sub(now));
+        external.into_iter().chain(sleep).chain(release).min()
     }
 
     fn set_sleep_timer(&mut self, request: SleepTimerRequest, sample: &ClockSample) {

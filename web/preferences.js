@@ -4,6 +4,7 @@ import { init as initController, refreshSessions } from "./controller.js";
 import { closeIntegration, init as initIntegrations, integrationOpen, loadIntegrations, showIntegrations } from "./integrations.js";
 import { openSource, ratings, sourceIcon, sources, updateSources } from "./sources.js";
 import { hideLyricsStage, previewLyricsDisplay, showLyricsStage } from "./player.js";
+import { showOutputs } from "./equalizer.js";
 import { $, applyGrids, applyMotion, calm, clearSticky, el, icon, notice, openPopup, run, setSticky, tr, setLayoutSettings, wakeFullscreen } from "./ui.js";
 
 let values = {};
@@ -13,6 +14,12 @@ let shown = null;
 // The quality every source streams in, and the one the shown source streams in.
 let streamQuality = null;
 
+// The rows that change the sound, which a bit-perfect output leaves off.
+const processing = [
+  "/playback/transition_mode", "/playback/crossfade_seconds", "/playback/skip_same_album_crossfade",
+  "/playback/loudness_normalization", "/playback/loudness_normalization_scope", "/playback/ebu_r128_target_lufs",
+  "/playback/audio_fade_on_status_change", "/playback/playback_rate", "/playback/preserve_pitch",
+];
 // Rows that only apply while other settings are on, as GTK makes them insensitive.
 const dependencies = {
   "/playback/stream_cache_gigabytes": "/playback/stream_cache_enabled",
@@ -99,6 +106,14 @@ function show(preferences) {
     button.hidden = preferences.sections[button.dataset.resetSection] !== false;
   for (const node of document.querySelectorAll("[data-playback-row]"))
     node.hidden = !preferences.playback_rows[node.dataset.playbackRow];
+  // A bit-perfect output leaves Preferences' rows that change the sound off and says why, as GTK's.
+  const off = preferences.playback_rows.processing_off;
+  for (const path of processing)
+    for (const node of $("pref-playback").querySelectorAll(`[data-setting="${path}"]`)) setSensitive(node.closest(".pref-row"), !off);
+  for (const note of document.querySelectorAll("[data-processing-off]")) {
+    note.hidden = !off;
+    note.textContent = off ?? "";
+  }
   for (const [path, owners] of Object.entries(dependencies))
     for (const node of document.querySelectorAll(`[data-setting="${path}"]`))
       setSensitive(node.closest(".pref-row"), [owners].flat().every((owner) => values[owner] !== false));
@@ -743,6 +758,7 @@ function showPage(page, title = null) {
   if (page === "storage") run(async () => showStorage(await api("/preferences/storage")));
   if (page === "library") run(renderLibrary);
   if (page === "integrations") loadIntegrations();
+  if (page === "playback") run(showOutputs);
   if (page === "controller") run(refreshSessions);
   if (page === "downloads") run(renderDownloads);
 }

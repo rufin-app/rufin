@@ -24,6 +24,7 @@ import { markCurrent, navigate, openLinks, setFavorite } from "./library.js";
 import { showQueueMenu } from "./queue.js";
 import { openLyricsSettings, showSettings } from "./preferences.js";
 import { initLyricsEditor, shiftEditText, showLyricsEdit } from "./lyrics-edit.js";
+import { followPlayback } from "./bit-perfect.js";
 
 let receivedAt = 0;
 
@@ -132,6 +133,7 @@ function showPlayback(value) {
   const labels = value?.current?.labels || [];
   if ($("fullscreen-meta").textContent !== labels.join(""))
     $("fullscreen-meta").replaceChildren(...labels.map((label) => el("span", "", label)));
+  followPlayback(value);
   // The mini player's top bar names what plays, as GTK's window title does.
   $("mini-title").textContent = track ? [track.title, track.artist].filter(Boolean).join(" · ") : "";
   const playing = ["playing", "resolving", "buffering"].includes(value?.state);
@@ -167,6 +169,10 @@ function showPlayback(value) {
   );
   if (!volumeEditing && !sendingVolume && !volumeRequest)
     $("volume").value = value?.volume ?? 1;
+  // A held output with no level of its own plays at its fixed level; mute still silences it.
+  const fixedVolume = !!value?.current?.fixed_volume;
+  $("volume").disabled = fixedVolume;
+  $("volume").title = fixedVolume ? tr("Fixed level") : "";
   updateVolumeIcon();
   const live = !!value?.current?.live;
   $("app").toggleAttribute("data-live", live);
@@ -213,7 +219,7 @@ function showPlayback(value) {
   // The heart shows the playback row's favorite, which follows every committed change.
   showFavorite($("current-favorite"), !!track?.favorite);
   for (const item of value?.notices || []) {
-    if (item.type === "server_message") notice(item.text);
+    if (item.type === "message") notice(item.text);
     if (item.type !== "operation_failed") continue;
     const message = [
       "Not Found",
@@ -819,7 +825,7 @@ function init() {
   $("volume").addEventListener("change", () => run(() => setVolume(true)));
   // A wheel notch moves the volume by the volume step, as GTK's slider does.
   $("volume").addEventListener("wheel", (event) => {
-    if (!event.deltaY) return;
+    if (!event.deltaY || $("volume").disabled) return;
     event.preventDefault();
     const step = Number($("volume").dataset.step) / 100;
     $("volume").value = Math.min(1, Math.max(0, Number($("volume").value) - Math.sign(event.deltaY) * step));

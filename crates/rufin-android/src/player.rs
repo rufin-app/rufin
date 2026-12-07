@@ -11,6 +11,34 @@ use rufin_core::runtime::{ProductHandles, VisualizerPublication};
 use crate::browse::AndroidArtistLink;
 use crate::host::{AndroidError, error};
 
+/// What holding an output means here, and when Rufin lets go of it: the note under the outputs
+/// Rufin can hold.
+#[uniffi::export]
+pub fn output_holding_text() -> String {
+    rufin_core::settings::presentation::output_holding_text()
+}
+
+/// The note in place of the outputs Rufin can hold while there are none.
+#[uniffi::export]
+pub fn no_holdable_output_text() -> String {
+    rufin_core::settings::presentation::no_holdable_output_text()
+}
+
+/// The tip beside the Bit-perfect switch.
+#[uniffi::export]
+pub fn bit_perfect_tip() -> String {
+    rufin_core::settings::presentation::bit_perfect_tip()
+}
+
+/// The status beside the Bit-perfect switch of `output`, while `current` plays.
+#[uniffi::export]
+pub fn bit_perfect_row_status(
+    output: Option<playback::BitPerfectOutputView>,
+    current: Option<playback::CurrentMedia>,
+) -> Option<String> {
+    rufin_core::settings::presentation::bit_perfect_row_status(output.as_ref(), current.as_ref())
+}
+
 #[derive(uniffi::Record)]
 pub struct AndroidCastNetwork {
     pub id: String,
@@ -99,6 +127,13 @@ impl AndroidPlayer {
                 address: network.address.to_string(),
             })
             .collect()
+    }
+
+    /// The outputs RufinService lists, as the bit-perfect settings show them.
+    pub fn bit_perfect_outputs(&self) -> Vec<playback::BitPerfectOutputView> {
+        self.products
+            .playback
+            .bit_perfect_outputs(crate::outputs::listed())
     }
 
     pub async fn next_waveform(

@@ -665,6 +665,16 @@ pub(super) fn configure_test_output(output: &gst::Element) {
         .build();
     // Like a receiver with passthrough enabled.
     caps.merge(gst::Caps::builder("audio/x-eac3").build());
+    // Like a receiver behind Android's IEC 61937 track, for AC-3.
+    caps.get_mut().expect("new caps").append(
+        gst::Caps::builder("audio/x-raw")
+            .field("format", "S16LE")
+            .field("layout", "interleaved")
+            .field("channels", 2_i32)
+            .field("rate", 48_000_i32)
+            .field(audio_processing::IEC61937_CODEC, "ac3")
+            .build(),
+    );
     sink.set_caps(Some(&caps));
     sink.set_max_buffers(8);
     sink.set_drop(false);
@@ -687,7 +697,16 @@ pub fn available_audio_outputs() -> Vec<AudioOutput> {
             ),
             #[cfg(target_os = "windows")]
             holdable: super::windows::holdable(&output.device),
-            #[cfg(not(any(target_os = "linux", target_os = "windows")))]
+            #[cfg(target_os = "android")]
+            holdable: super::android::holdable(&output.device),
+            #[cfg(target_os = "macos")]
+            holdable: super::macos::holdable(&output.device),
+            #[cfg(not(any(
+                target_os = "linux",
+                target_os = "windows",
+                target_os = "android",
+                target_os = "macos"
+            )))]
             holdable: false,
             id: output.id,
             name: output.name,
@@ -695,7 +714,8 @@ pub fn available_audio_outputs() -> Vec<AudioOutput> {
         .collect()
 }
 
-fn audio_output_device_id(node_name: &str) -> String {
+/// The output id of the device a provider lists as `node_name`.
+pub fn audio_output_device_id(node_name: &str) -> String {
     format!("{AUDIO_OUTPUT_DEVICE_PREFIX}{node_name}")
 }
 
@@ -1062,14 +1082,38 @@ struct Held {
     device: Arc<dyn super::direct::DirectDevice>,
     /// The card left or another application took it.
     ended: Arc<AtomicBool>,
+    /// Another application asks for it while Rufin doesn't play.
+    release_requested: Arc<AtomicBool>,
+    /// It was held in its full mode.
+    full_mode: bool,
+}
+
+impl Held {
+    /// Whether `holder` holds the output `selected` names, as `full_mode` asks.
+    fn is(&self, selected: &str, holder: usize, full_mode: bool) -> bool {
+        self.holder == holder
+            && self.output.id == selected
+            && self.full_mode == full_mode
+            && !self.ended.load(Ordering::Acquire)
+    }
 }
 
 static HELD: Mutex<Option<Held>> = Mutex::new(None);
+
+/// Whether `holder` already holds the output `selected` names, as `full_mode` asks.
+pub(super) fn holds(selected: Option<&str>, holder: usize, full_mode: bool) -> bool {
+    selected.is_some_and(|selected| {
+        super::lock_recover(&HELD)
+            .as_ref()
+            .is_some_and(|held| held.is(selected, holder, full_mode))
+    })
+}
 
 /// The output `selected` names, held for Rufin alone. Bit-perfect needs a concrete device.
 pub(super) fn direct_device(
     selected: Option<&str>,
     holder: usize,
+    full_mode: bool,
 ) -> Result<Arc<dyn super::direct::DirectDevice>, BackendFailure> {
     #[cfg(test)]
     if let Some(device) = super::lock_recover(&TEST_DIRECT_DEVICE).clone() {
@@ -1081,12 +1125,19 @@ pub(super) fn direct_device(
         .ok_or_else(|| unavailable("Bit-perfect playback needs a chosen output".into()))?;
     if let Some(held) = super::lock_recover(&HELD)
         .as_ref()
-        .filter(|held| held.output.id == selected && !held.ended.load(Ordering::Acquire))
+        .filter(|held| held.is(selected, holder, full_mode))
     {
         return Ok(Arc::clone(&held.device));
     }
-    // One output at a time: the last one goes back first, its thread joined outside the lock.
+    // One output at a time, and one engine plays to it: the last one goes back first, its
+    // thread joined outside the lock. The same output in its other mode is taken on directly.
     let released = super::lock_recover(&HELD).take();
+    if let Some(held) = &released
+        && held.holder == holder
+        && held.output.id == selected
+    {
+        held.device.hand_over();
+    }
     drop(released);
     let output = super::lock_recover(&OUTPUTS)
         .listed()
@@ -1094,12 +1145,21 @@ pub(super) fn direct_device(
         .find(|output| output.id == selected)
         .ok_or_else(|| selected_output_unavailable(selected))?;
     let ended = Arc::new(AtomicBool::new(false));
+    let release_requested = Arc::new(AtomicBool::new(false));
     #[cfg(target_os = "linux")]
     let device = {
-        let card_ended = Arc::clone(&ended);
-        super::linux::HeldCard::acquire(&output.device, move |end| {
-            tracing::warn!(?end, "The held output ended its hold");
-            card_ended.store(true, Ordering::Release);
+        let (card_ended, requested) = (Arc::clone(&ended), Arc::clone(&release_requested));
+        super::linux::HeldCard::acquire(&output.device, move |event| {
+            match event {
+                super::linux::reserve::HoldEvent::ReleaseRequested => {
+                    tracing::info!("Another application asks for the held output");
+                    requested.store(true, Ordering::Release);
+                }
+                ended => {
+                    tracing::warn!(?ended, "The held output ended its hold");
+                    card_ended.store(true, Ordering::Release);
+                }
+            }
             outputs_changed();
         })
         .map(|card| Arc::new(card) as Arc<dyn super::direct::DirectDevice>)
@@ -1108,7 +1168,38 @@ pub(super) fn direct_device(
     #[cfg(target_os = "windows")]
     let device = super::windows::HeldEndpoint::acquire(&output.device)
         .map(|endpoint| Arc::new(endpoint) as Arc<dyn super::direct::DirectDevice>);
-    #[cfg(not(any(target_os = "linux", target_os = "windows")))]
+    #[cfg(target_os = "android")]
+    let device = {
+        let usb_ended = Arc::clone(&ended);
+        let held = super::android::HeldUsb::acquire(
+            &output.device,
+            move || {
+                tracing::warn!("The held USB output left");
+                usb_ended.store(true, Ordering::Release);
+                outputs_changed();
+            },
+            full_mode,
+        );
+        // A device whose mode can't change here says so in a failure of its own.
+        match held {
+            Err(super::android::AcquireError::ModeBlocked(reason)) => {
+                return Err(BackendFailure::with_kind(FailureKind::ModeBlocked, reason));
+            }
+            held => held
+                .map(|usb| Arc::new(usb) as Arc<dyn super::direct::DirectDevice>)
+                .map_err(String::from),
+        }
+    };
+    // Hog mode is the hold, and macOS lets no other application ask for it back.
+    #[cfg(target_os = "macos")]
+    let device = super::macos::HeldDevice::acquire(&output.device)
+        .map(|device| Arc::new(device) as Arc<dyn super::direct::DirectDevice>);
+    #[cfg(not(any(
+        target_os = "linux",
+        target_os = "windows",
+        target_os = "android",
+        target_os = "macos"
+    )))]
     let device = Err(format!("{selected} can't be held for bit-perfect playback"));
     let device = device.map_err(unavailable)?;
     *super::lock_recover(&HELD) = Some(Held {
@@ -1116,8 +1207,18 @@ pub(super) fn direct_device(
         output,
         device: Arc::clone(&device),
         ended,
+        release_requested,
+        full_mode,
     });
     Ok(device)
+}
+
+/// Whether another application asked for the output `holder` holds, since it last looked.
+pub(super) fn take_release_request(holder: usize) -> bool {
+    super::lock_recover(&HELD)
+        .as_ref()
+        .filter(|held| held.holder == holder)
+        .is_some_and(|held| held.release_requested.swap(false, Ordering::AcqRel))
 }
 
 /// Gives back the output `holder` held, before it opens an output shared: the held card may
@@ -1265,7 +1366,9 @@ fn make_element(factory: &str, name: &str) -> Result<gst::Element, String> {
 /// pulsesink frees its process-wide PulseAudio loop when the last sink closes, while a
 /// streaming thread can still be querying that sink. One idle sink keeps the loop.
 /// Its own client name gives it its own connection: pulsesink never drops a shared one
-/// that died, so every later track would reuse it and fail.
+/// that died, so every later track would reuse it and fail. GStreamer 1.30 holds the loop
+/// for each query (`gst_pulsesink_ref_ringbuffer`, not in 1.28.x); this goes once every
+/// build Rufin ships has it.
 pub(super) fn hold_pulse_loop() {
     static HOLDER: Mutex<Option<gst::Element>> = Mutex::new(None);
     let mut holder = super::lock_recover(&HOLDER);

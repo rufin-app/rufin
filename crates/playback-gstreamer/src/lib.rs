@@ -14,6 +14,10 @@ use std::thread;
 use std::time::{Duration, Instant};
 use tracing::{debug, error, info, instrument, warn};
 
+// Android's USB driver speaks Linux's usbfs, so Linux tests take it too.
+#[cfg(any(target_os = "android", all(test, target_os = "linux")))]
+#[cfg_attr(not(target_os = "android"), allow(dead_code))]
+mod android;
 mod audio;
 mod direct;
 mod engine;
@@ -21,6 +25,8 @@ mod file_audio;
 #[cfg(target_os = "linux")]
 #[allow(dead_code)] // Groundwork: the engine takes it up with direct output.
 mod linux;
+#[cfg(target_os = "macos")]
+mod macos;
 mod pipeline;
 #[cfg(unix)]
 mod process;
@@ -28,7 +34,7 @@ mod visualizer;
 #[cfg(target_os = "windows")]
 mod windows;
 
-pub use audio::available_audio_outputs;
+pub use audio::{audio_output_device_id, available_audio_outputs};
 pub use engine::GStreamerPlaybackBackend;
 
 /// Where a host shows the picture of what plays.
@@ -81,9 +87,13 @@ fn gstreamer_playback_error(
 }
 
 fn failure_kind(error: &glib::Error, element: Option<&gst::Element>) -> FailureKind {
+    // The element's own class: Rufin's held outputs are elements no factory made.
     let class = element
-        .and_then(|element| element.factory())
-        .map(|factory| factory.klass().to_string())
+        .and_then(|element| {
+            element
+                .element_class()
+                .metadata(gst::ELEMENT_METADATA_KLASS)
+        })
         .unwrap_or_default();
     let has_class = |name| class.split('/').any(|part| part == name);
     if has_class("Sink") {

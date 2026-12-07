@@ -149,6 +149,22 @@ html:not(.enhanced) #track-menu {
 .menu-switch:hover {
   background: var(--hover);
 }
+.menu-tip > p {
+  margin: 0 0 10px;
+}
+/* A text link, as GTK's label link. */
+.menu-tip > a {
+  display: inline;
+  background: transparent;
+  padding: 0;
+  color: var(--accent);
+  white-space: normal;
+}
+.menu-tip > a:hover {
+  text-decoration: underline;
+}
+.bit-perfect-status.unchanged { color: var(--green, #57b87b); }
+.bit-perfect-status.altered { color: var(--yellow, #e5a50a); }
 input[role="switch"] {
   appearance: none;
   flex: 0 0 38px;

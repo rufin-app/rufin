@@ -14,7 +14,8 @@ internal class AndroidAudioTrack(rate: Int, channels: Int, encoding: Int, buffer
     private var pendingWrite: ByteBuffer? = null
     private var pausedHead: Long? = null
     private val frameBytes = channels * when (encoding) {
-        AudioFormat.ENCODING_PCM_16BIT -> 2
+        // IEC 61937 bursts travel as 16-bit stereo.
+        AudioFormat.ENCODING_PCM_16BIT, AudioFormat.ENCODING_IEC61937 -> 2
         AudioFormat.ENCODING_PCM_FLOAT -> 4
         else -> throw IllegalArgumentException("Unsupported PCM encoding: $encoding")
     }

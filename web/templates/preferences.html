@@ -299,6 +299,7 @@
         <div class="segmented pref-tabs" role="radiogroup" aria-label="{{ localization::tr("Playback") }}">
           {% for (tab, label) in [("queue", "Queue"), ("auto-dj", "Auto DJ"), ("audio", "Audio"), ("video", "Video")] %}<label><input type="radio" name="playback-tab" value="{{ tab }}"{% if loop.first %} checked{% endif %} />{{ localization::tr(label) }}</label>{% endfor %}
         </div>
+        <div data-tabs="playback-tab" data-tab="queue"><p class="pref-note" data-processing-off hidden></p></div>
         <div class="pref-group" data-tabs="playback-tab" data-tab="queue">
           <div class="pref-row"><span class="pref-label"><span>{{ localization::tr("Transition mode") }}</span></span>
             {% call m::transition_mode("pref-transition") %}{% endcall %}
@@ -337,6 +338,7 @@
           {% call m::switch("/auto_dj_skip_low_rated", localization::tr("Skip low-rated tracks"), localization::tr("Leave out tracks rated two stars or lower")) %}{% endcall %}
         </div>
         </div>
+        <div data-tabs="playback-tab" data-tab="audio" hidden><p class="pref-note" data-processing-off hidden></p></div>
         <div class="pref-group" data-tabs="playback-tab" data-tab="audio" hidden>
           {% call m::loudness_normalization() %}{% endcall %}
           <label class="pref-row" data-playback-row="normalization_scope"><span class="pref-label"><span>{{ localization::tr("Normalization scope") }}</span><small>{{ localization::tr("Track evens out every song, while Album preserves the intended differences within each album") }}</small></span><select data-setting="/playback/loudness_normalization_scope"><option value='"Track"'>{{ localization::tr("Track") }}</option><option value='"Album"'>{{ localization::tr("Album") }}</option></select></label>
@@ -344,9 +346,30 @@
           <label class="pref-row"><span class="pref-label"><span>{{ localization::tr("Volume scale") }}</span><small>{{ localization::tr("Perceptual for a finer control at low volume; Linear for a direct scale") }}</small></span><select data-setting="/playback/volume_scale"><option value='"Perceptual"'>{{ localization::tr("Perceptual") }}</option><option value='"Linear"'>{{ localization::tr("Linear") }}</option></select></label>
           <label class="pref-row"><span class="pref-label"><span>{{ localization::tr("Volume step") }}</span><small>{{ localization::tr("Percent the volume changes per scroll or volume shortcut") }}</small></span><input type="number" min="1" max="20" step="1" data-setting="/volume_step" /></label>
           {% call m::switch("/playback/audio_fade_on_status_change", localization::tr("Audio fade on play/pause"), localization::tr("Fade audio when playback is paused or resumed")) %}{% endcall %}
+          <label class="pref-row"><span class="pref-label"><span>{{ localization::tr("Audio output") }}</span></span><select class="audio-output" aria-label="{{ localization::tr("Audio output") }}"></select></label>
         </div>
+        <div data-tabs="playback-tab" data-tab="audio" hidden><div id="pref-bit-perfect">
+          <h4>{{ localization::tr("Bit-perfect playback") }}</h4>
+          <p class="pref-note" id="pref-bit-perfect-holding">{{ rufin_core::settings::presentation::output_holding_text() }}</p>
+          <p class="pref-note" id="pref-bit-perfect-none" hidden>{{ rufin_core::settings::presentation::no_holdable_output_text() }}</p>
+          <div class="pref-group" id="pref-bit-perfect-outputs"></div>
+          <div class="pref-group">{% call m::link_row(rufin_core::settings::presentation::BIT_PERFECT_DOCS_URL, localization::tr("How bit-perfect playback works"), "") %}{% endcall %}</div>
+          {# An output Rufin can hold, as GTK's expander row: its switch, then its check and how it plays held. #}
+          <template id="bit-perfect-output"><details class="bit-perfect-output">
+            <summary class="pref-row"><span class="pref-label"><span data-field="name"></span><small data-field="status"></small></span><input type="checkbox" role="switch" data-field="on" />{% call m::icon("rufin-pan-down-symbolic") %}{% endcall %}</summary>
+            <div class="pref-row"><span class="pref-label"><span>{{ localization::tr("Test tone") }}</span><small data-field="result" data-idle="{{ localization::tr("Plays a quiet tone through it, pausing what plays") }}"></small></span><span class="loading" data-field="checking" hidden><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" pathLength="100"/><circle cx="8" cy="8" pathLength="100"/></svg></span><button type="button" data-field="check" data-check="{{ localization::tr("Check") }}" data-again="{{ localization::tr("Play again") }}"></button></div>
+            <label class="pref-row" data-field="full-mode-row" hidden><span class="pref-label"><span>{{ localization::tr("Full mode") }}</span><small>{{ localization::tr("More rates, such as 44.1 kHz. Some phones then need the device replugged.") }}</small></span><input type="checkbox" role="switch" data-field="full-mode" /></label>
+            <div class="pref-row" data-field="rates-row" hidden><span class="pref-label"><span>{{ localization::tr("Rates") }}</span><small>{{ localization::tr("Tap a rate to leave it out; tracks at it are converted") }}</small><span class="rate-toggles" data-field="rates" role="group" aria-label="{{ localization::tr("Rates") }}"></span></span></div>
+            <label class="pref-row"><span class="pref-label"><span>{{ localization::tr("Lock delay (ms)") }}</span><small>{{ localization::tr("Silence before playback, for receivers slow to lock") }}</small></span><input type="number" min="0" max="5000" step="50" data-field="delay" /></label>
+            <label class="pref-row" data-field="receiver" data-codec="Ac3" hidden><span class="pref-label"><span>{{ localization::tr("Dolby Digital") }}</span><small>{{ localization::tr("Your receiver decodes") }}</small></span><input type="checkbox" role="switch" /></label>
+            <label class="pref-row" data-field="receiver" data-codec="Dts" hidden><span class="pref-label"><span>{{ localization::tr("DTS") }}</span><small>{{ localization::tr("Your receiver decodes") }}</small></span><input type="checkbox" role="switch" /></label>
+            <div class="pref-row" data-field="decodes-row" hidden><span class="pref-label"><small>{{ localization::tr("Your receiver decodes") }}</small><span data-field="decodes" data-ac3="{{ localization::tr("Dolby Digital") }}" data-eac3="{{ localization::tr("Dolby Digital Plus") }}" data-dts="{{ localization::tr("DTS") }}"></span></span></div>
+            <div class="pref-row" data-field="volume-row" hidden><span class="pref-label"><small>{{ localization::tr("Volume") }}</small><span data-field="volume"></span></span></div>
+          </details></template>
+        </div></div>
         <div data-tabs="playback-tab" data-tab="audio" hidden>
           <h4>{{ localization::tr("Speed") }}</h4>
+          <p class="pref-note" data-processing-off hidden></p>
           <div class="pref-group">
             <label class="pref-row"><span class="pref-label"><span>{{ localization::tr("Playback speed") }}</span></span><span class="pref-range"><input type="range" step="0.05" data-setting="/playback/playback_rate" /><output></output></span></label>
             {% call m::switch("/playback/preserve_pitch", localization::tr("Preserve pitch"), "") %}{% endcall %}

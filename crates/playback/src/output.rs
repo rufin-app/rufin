@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 
 /// An integer sample format, as the hardware stores it.
 #[derive(Clone, Copy, Debug, Deserialize, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize)]
+#[cfg_attr(feature = "bindings", derive(uniffi::Enum))]
 pub enum SampleFormat {
     S16,
     /// 24 bits in three bytes.
@@ -45,9 +46,35 @@ pub struct DecodedFormat {
     pub channels: u16,
 }
 
+/// What a session holding an output for bit-perfect playback learns of it; the setup keeps
+/// what its last check learned.
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[cfg_attr(feature = "bindings", derive(uniffi::Record))]
+pub struct HeldOutput {
+    pub tuples: Vec<OutputTuple>,
+    /// It has a level of its own, which Rufin's volume sets.
+    pub own_volume: bool,
+    /// Compressed formats the receiver behind it decodes, as the output reports them.
+    pub receiver_codecs: Vec<ReceiverCodec>,
+    /// It can't tell what its receiver decodes (S/PDIF): its user says.
+    pub asks_receiver: bool,
+    /// Whether it plays in its full mode, where it has a basic one beside it.
+    pub full_mode: Option<bool>,
+}
+
+/// A compressed format a receiver decodes from the IEC 61937 bursts it is sent.
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[cfg_attr(feature = "bindings", derive(uniffi::Enum))]
+pub enum ReceiverCodec {
+    Ac3,
+    Eac3,
+    Dts,
+}
+
 /// One combination of format, rate and layout that an output accepts, probed together:
 /// USB outputs offer other rates for other formats.
 #[derive(Clone, Copy, Debug, Deserialize, Eq, Hash, PartialEq, Serialize)]
+#[cfg_attr(feature = "bindings", derive(uniffi::Record))]
 pub struct OutputTuple {
     pub format: SampleFormat,
     /// The bits the converter uses, at most the format's.
@@ -58,6 +85,21 @@ pub struct OutputTuple {
 }
 
 impl OutputTuple {
+    /// The tuples an output plays with the rates `left_out` left out: all it offers where that
+    /// leaves none.
+    pub fn allowed(offered: &[Self], left_out: &[u32]) -> Vec<Self> {
+        let kept = offered
+            .iter()
+            .copied()
+            .filter(|tuple| !left_out.contains(&tuple.rate))
+            .collect::<Vec<_>>();
+        if kept.is_empty() {
+            offered.to_vec()
+        } else {
+            kept
+        }
+    }
+
     /// The tuple for a stream of `rate` and `channels`: the stream's rate when offered,
     /// else the nearest higher whole multiple, else the highest; at that rate the deepest
     /// format. The format follows the rate alone, so a change of depth at one rate never
@@ -86,7 +128,7 @@ impl OutputTuple {
 }
 
 /// A way an output Rufin holds changed a stream's samples.
-#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[derive(Clone, Copy, Debug, Deserialize, Eq, Hash, PartialEq, Serialize)]
 #[cfg_attr(feature = "bindings", derive(uniffi::Enum))]
 pub enum Alteration {
     Resampled {
@@ -102,6 +144,8 @@ pub enum Alteration {
         from: u8,
         to: u8,
     },
+    /// The receiver gets the compressed stream's core only (DTS-HD, AC-3 with E-AC-3 substreams).
+    CoreOnly,
 }
 
 /// What reaches an output Rufin holds, judged by what happens to the decoded samples.

@@ -323,6 +323,7 @@ impl GoogleCastController {
             | BackendCommand::ConfigureAudio(_)
             | BackendCommand::SetPlaybackRate(_)
             | BackendCommand::SetPictureEnabled(_)
+            | BackendCommand::Release
             | BackendCommand::Play { .. }
             | BackendCommand::Pause { .. }
             | BackendCommand::FadeOut { .. }

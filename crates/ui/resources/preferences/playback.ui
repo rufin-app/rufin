@@ -109,6 +109,11 @@
                   </object>
                 </child>
                 <child>
+                  <object class="AdwPreferencesGroup" id="bit_perfect_group">
+                    <property name="title" translatable="yes">Bit-perfect playback</property>
+                  </object>
+                </child>
+                <child>
                   <object class="AdwPreferencesGroup" id="speed_group">
                     <property name="title" translatable="yes">Speed</property>
                   </object>

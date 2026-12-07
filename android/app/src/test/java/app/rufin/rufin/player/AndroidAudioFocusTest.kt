@@ -30,6 +30,7 @@ class AndroidAudioFocusTest {
             pause = { pauses++; playingLocally = false },
             duck = {},
             resume = { resumes++; playingLocally = true },
+            holdsOutput = { false },
         )
         assertTrue(focus.acquire())
         val listener = audio.lastAudioFocusRequest.listener
@@ -63,6 +64,7 @@ class AndroidAudioFocusTest {
             pause = { pauses++ },
             duck = { ducked = it },
             resume = { resumes++ },
+            holdsOutput = { false },
         )
         assertTrue(focus.acquire())
         val listener = audio.lastAudioFocusRequest.listener
@@ -92,6 +94,7 @@ class AndroidAudioFocusTest {
             pause = { playingLocally = false },
             duck = {},
             resume = { resumes++; playingLocally = true },
+            holdsOutput = { false },
         )
         assertTrue(focus.acquire())
         val listener = audio.lastAudioFocusRequest.listener
@@ -119,6 +122,7 @@ class AndroidAudioFocusTest {
             pause = { pauses++; playingLocally = false },
             duck = {},
             resume = { resumes++; playingLocally = true },
+            holdsOutput = { false },
         )
         assertTrue(focus.acquire())
         val listener = audio.lastAudioFocusRequest.listener
@@ -144,6 +148,7 @@ class AndroidAudioFocusTest {
             pause = { pauses++ },
             duck = {},
             resume = { resumes++ },
+            holdsOutput = { false },
         )
         assertTrue(focus.acquire())
         val listener = audio.lastAudioFocusRequest.listener

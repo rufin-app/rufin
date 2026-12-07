@@ -116,6 +116,7 @@ pub(super) fn items(shell: &Shell) -> Vec<PreferencesSearchItem> {
         crate::player::playback_settings::CROSSFADE_DURATION_TITLE,
         crate::player::playback_settings::PLAYBACK_SPEED_TITLE,
         crate::player::playback_settings::PRESERVE_PITCH_TITLE,
+        super::bit_perfect::BIT_PERFECT_TITLE,
     ] {
         add(&mut items, Page::Playback, tr(title), "", "", None);
     }

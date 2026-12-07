@@ -17,8 +17,13 @@ pub struct PlaybackState {
     pub updating_controls: Cell<bool>,
     pub seek_pointer_active: Cell<bool>,
     pub volume_persist_source: RefCell<Option<glib::SourceId>>,
-    pub audio_output_options: RefCell<Vec<(Option<String>, String)>>,
+    /// This host's audio devices, as last listed.
+    pub audio_outputs: RefCell<Vec<playback::AudioOutput>>,
     pub audio_output_refresh_running: tokio::sync::watch::Sender<bool>,
+    /// What the held output does with the playing stream, for the check beside its switch.
+    pub output_check: tokio::sync::watch::Sender<Option<String>>,
+    /// The output being set up or checked, for its dialog.
+    pub output_setup: tokio::sync::watch::Sender<Option<playback::OutputSetupView>>,
     pub audio_output_refreshed_at: Cell<Option<Instant>>,
     pub remote_output_options: RefCell<Vec<RemoteOutput>>,
 }

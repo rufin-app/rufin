@@ -18,6 +18,9 @@ import app.rufin.rufin.ui.openMediaUri
 import app.rufin.rufin.R
 import app.rufin.rufin.settings.LocalTranslationRevision
 import app.rufin.rufin.settings.LocalReduceMotion
+import app.rufin.rufin.settings.LocalOpenSettings
+import app.rufin.rufin.settings.SettingsHighlight
+import app.rufin.rufin.settings.SettingsTarget
 import app.rufin.rufin.browse.AppSection
 import app.rufin.rufin.browse.BrowseOptions
 import app.rufin.rufin.browse.BrowseLocation
@@ -502,6 +505,12 @@ internal fun LibraryScreen(model: RufinConnection, preferences: PreferencesConne
     // A foldable keeps its compact sidebar, and ☰ opens the full one over the page, as a phone's does. A tablet
     // docks the full one, and keeps the compact one once its ☰ picked it.
     val compactSidebar = width == ShellWidth.Medium || (!sidePlayer && preferences.sidebarCompact)
+    // A page of Settings opens at one of its rows from outside Settings too, as a search result opens it.
+    val settingsHighlight = remember { SettingsHighlight() }
+    val openSettings = remember<(MoreDestination, SettingsTarget) -> Unit> {
+        { destination, target -> settingsHighlight.target = target; fullPlayer = false; openMore(destination) }
+    }
+    CompositionLocalProvider(LocalOpenSettings provides openSettings) {
     BrowseGestureSettings(preferences.swipeLeft, preferences.swipeRight, browse, { playlist = it }, { item, share -> sharing = item to share }) {
     // A D-pad or a keyboard moves into the sidebar as it opens and out of it as it closes; touch focuses nothing.
     val drawerFocus = remember { FocusRequester() }
@@ -789,7 +798,7 @@ internal fun LibraryScreen(model: RufinConnection, preferences: PreferencesConne
                                     if (moreDestination != MoreDestination.Integration) moreStack = moreStack + MoreDestination.Integration
                                 }, { if (moreStack.size > 1) moreStack = moreStack.dropLast(1) },
                                 onAddSource = { editSourceId = null; sources = true }, onEditSource = { editSourceId = it; sources = true },
-                                onOpen = onOpen, onOutput = { outputs = true }, navigationDepth = moreStack.size,
+                                onOpen = onOpen, onOutput = { outputs = true }, navigationDepth = moreStack.size, highlight = settingsHighlight,
                                 settingsQuery = settingsQuery.text.toString().takeIf { settingsRoot && settingsSearching }, openSearchResult = { item ->
                                     settingsSearching = false
                                     leaveInput()
@@ -968,6 +977,7 @@ internal fun LibraryScreen(model: RufinConnection, preferences: PreferencesConne
                 join = { device -> close(); openMore(MoreDestination.Connect); model.connect.join(device) })
         }
         SourceSetupScreen(model, close, editSourceId, welcome = welcome)
+    }
     }
 }
 

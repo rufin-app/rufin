@@ -20,7 +20,8 @@
         "--socket=fallback-x11",
         "--socket=wayland",
         "--socket=pulseaudio",
-        "--device=dri",
+        "--device=all",
+        "--own-name=org.freedesktop.ReserveDevice1.*",
         "--talk-name=org.kde.StatusNotifierWatcher",
         "--filesystem=xdg-run/app/com.discordapp.Discord:create"
     ],

@@ -144,13 +144,15 @@ private fun SettingsStage(player: PlayerConnection, page: PlayerSettingsPage) {
     }
 }
 
-/** As GTK's player settings popover: audio processing stays with the receiver while casting. */
+/** As GTK's player settings popover: audio processing stays with the receiver while casting, and is off while
+ *  a bit-perfect output takes every sample unchanged. */
 @Composable
 private fun PlayerPlaybackSettings(player: PlayerConnection) {
     val local = player.playback?.controls?.playbackOutput !is PlaybackOutput.Remote
-    SettingsGroup(description = if (local) null else translate("Audio processing is unavailable while casting")) {
-        Transition(player, local)
-        Speed(player, local)
+    val off = if (local) player.playbackRows?.processingOff else translate("Audio processing is unavailable while casting")
+    SettingsGroup(description = off) {
+        Transition(player, off == null)
+        Speed(player, off == null)
         PictureInPictureSwitch()
     }
 }
@@ -210,14 +212,16 @@ internal fun PlaybackPreferences(player: PlayerConnection, preferences: Preferen
     val reduceMotion = LocalReduceMotion.current
     SearchedTab<PlaybackTab> { scope.launch { pager.showPage(it.ordinal, fade, reduceMotion) } }
     fun change(edit: SettingsOwner.() -> Unit) { player.editPreferences(edit) }
+    // A bit-perfect output leaves the rows that change the sound off, their settings kept, and says why.
+    val off = player.playbackRows?.processingOff
     Column(Modifier.fillMaxSize()) {
         PagerTabs(pager, PlaybackTab.entries.map { translate(it.title) }, fade)
         HorizontalPager(pager, Modifier.fillMaxWidth().weight(1f).graphicsLayer { alpha = fade.value }, verticalAlignment = Alignment.Top) { index ->
         SettingsPage(Modifier.fillMaxSize()) {
             when (PlaybackTab.entries[index]) {
                 PlaybackTab.Queue -> {
-                    SettingsGroup {
-                        Transition(player)
+                    SettingsGroup(description = off) {
+                        Transition(player, off == null)
                         PreferenceSwitch("Skip unplayable tracks", playback.skipUnplayableTracks) { change { setSkipUnplayableTracks(it) } }
                         PreferenceSwitch("Clearing queue also clears the current song", state.display.clearQueueIncludesCurrent) { change { setClearQueueIncludesCurrent(it) } }
                     }
@@ -277,22 +281,23 @@ internal fun PlaybackPreferences(player: PlayerConnection, preferences: Preferen
                     }
                 }
                 PlaybackTab.Audio -> {
-                    SettingsGroup {
+                    SettingsGroup(description = off) {
                         SettingsRow(translate("Audio output"), modifier = Modifier.clickable(onClick = output))
-                        LoudnessNormalizationChoice(player)
+                        LoudnessNormalizationChoice(player, off == null)
                         val rows = player.playbackRows
                         if (rows?.normalizationScope == true) PreferenceChoice(translate("Normalization scope"), playback.loudnessNormalizationScope.name,
                             listOf(LoudnessNormalizationScope.TRACK.name to translate("Track"), LoudnessNormalizationScope.ALBUM.name to translate("Album")),
-                            select = { change { setLoudnessNormalizationScope(LoudnessNormalizationScope.valueOf(it)) } })
+                            enabled = { off == null }, select = { change { setLoudnessNormalizationScope(LoudnessNormalizationScope.valueOf(it)) } })
                         if (rows?.targetLoudness == true) SettingsSliderNumber(translate("Target loudness"), playback.ebuR128TargetLufs,
                             options.minEbuR128TargetLufs..options.maxEbuR128TargetLufs, .1, unit = "LUFS",
-                            default = options.defaultEbuR128TargetLufs, marks = options.ebuR128TargetMarks) { change { setEbuR128TargetLufs(it) } }
+                            default = options.defaultEbuR128TargetLufs, marks = options.ebuR128TargetMarks, enabled = off == null) { change { setEbuR128TargetLufs(it) } }
                         PreferenceChoice(translate("Volume scale"), playback.volumeScale.name,
                             listOf(VolumeScale.PERCEPTUAL.name to translate("Perceptual"), VolumeScale.LINEAR.name to translate("Linear")),
                             select = { change { setVolumeScale(VolumeScale.valueOf(it)) } })
-                        PreferenceSwitch("Audio fade on play/pause", playback.audioFadeOnStatusChange) { change { setAudioFadeOnStatusChange(it) } }
+                        PreferenceSwitch("Audio fade on play/pause", playback.audioFadeOnStatusChange, off == null) { change { setAudioFadeOnStatusChange(it) } }
                     }
-                    SettingsGroup(translate("Speed")) { Speed(player) }
+                    BitPerfectSettings(player, preferences)
+                    SettingsGroup(translate("Speed"), description = off) { Speed(player, off == null) }
                 }
                 PlaybackTab.Video -> SettingsGroup {
                     SettingsSwitch(translate("Show video"), playback.showVideo,
@@ -320,11 +325,12 @@ internal fun SimilarArtistsSwitch(preferences: PreferencesConnection) {
 
 /** Loudness normalization; EBU R128 analyses the whole library, so it asks first. */
 @Composable
-internal fun LoudnessNormalizationChoice(player: PlayerConnection) {
+internal fun LoudnessNormalizationChoice(player: PlayerConnection, enabled: Boolean = true) {
     val playback = player.settings?.playback ?: return
     var confirmEbu by remember { mutableStateOf(false) }
     PreferenceChoice(translate("Loudness normalization"), playback.loudnessNormalization.name,
-        listOf(LoudnessNormalization.OFF.name to translate("Off"), LoudnessNormalization.REPLAY_GAIN.name to "ReplayGain", LoudnessNormalization.EBU_R128.name to "EBU R128"), select = {
+        listOf(LoudnessNormalization.OFF.name to translate("Off"), LoudnessNormalization.REPLAY_GAIN.name to "ReplayGain", LoudnessNormalization.EBU_R128.name to "EBU R128"),
+        enabled = { enabled }, select = {
             val mode = LoudnessNormalization.valueOf(it)
             if (mode == LoudnessNormalization.EBU_R128 && playback.loudnessNormalization != mode) confirmEbu = true
             else player.editPreferences { setLoudnessNormalization(mode) }

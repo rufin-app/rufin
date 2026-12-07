@@ -840,7 +840,8 @@ fn playback_json(
             "contexts":match &current.row.provenance {
                 playback::QueueProvenance::Context { context_id, .. } => rufin_core::collection_context::playing_contexts(context_id).collect::<Vec<_>>(),
                 _ => Vec::new(),
-            },"run":current.id.run.map(playback::RunId::get),"track":track_json(products, &page::PageToken::selected(products), &current.row.track, include_preview),"labels":rufin_core::settings::presentation::now_playing_labels(Some(current), None),
+            },"run":current.id.run.map(playback::RunId::get),"track":track_json(products, &page::PageToken::selected(products), &current.row.track, include_preview),"labels":rufin_core::settings::presentation::now_playing_labels(Some(current), None),"output_check":rufin_core::settings::presentation::output_check(Some(current)),"output_verdict":rufin_core::settings::presentation::output_verdict(Some(current)).map(verdict_json),
+            "fixed_volume":current.stream.as_ref().is_some_and(|stream| stream.fixed_volume),
             "live":current.live.is_some(),"picture":live_picture(current),
             "video":rufin_core::playback::video_toggle(&products.settings.load(), Some(current)),
             "playlist_entry":rufin_core::playlists::queued_playlist_entry(&products.source, Arc::clone(&current.row))})),
@@ -848,8 +849,25 @@ fn playback_json(
         "repeat":match state.controls.repeat_mode {playback::QueueRepeatMode::Off=>"off",playback::QueueRepeatMode::One=>"one",playback::QueueRepeatMode::All=>"all"},
         "queue_total":state.queue.total,"queue_loading":state.queue_loading,"refilling":state.transport.refilling(),"error":state.transport.error,
         "queue_revision":state.queue.revision,
-        "sleep_timer":state.controls.sleep_timer.map(sleep_timer_json)
+        "sleep_timer":state.controls.sleep_timer.map(sleep_timer_json),
+        "output_setup":state.controls.output_setup.as_ref().map(output_setup_json)
     })
+}
+
+/// The output being set up or checked for bit-perfect playback, with what the check found.
+fn output_setup_json(setup: &playback::OutputSetupView) -> Value {
+    match &setup.step {
+        playback::OutputSetupStep::Checking => json!({"output":setup.output,"step":"checking"}),
+        playback::OutputSetupStep::Checked { facts } => json!({
+            "output":setup.output,"step":"checked","facts":{
+                "offers":facts.offers,"result":facts.result,"holding":facts.holding,"volume":facts.volume,
+                "rates":facts.rates,"receiver_codecs":facts.receiver_codecs,"asks_receiver":facts.asks_receiver
+            }
+        }),
+        playback::OutputSetupStep::Failed { reason } => {
+            json!({"output":setup.output,"step":"failed","reason":reason})
+        }
+    }
 }
 
 /// The running timer with the texts GTK shows; the page counts `remaining_ms` down.
@@ -1047,7 +1065,7 @@ fn publication_json(
                         playback::PlaybackNotice::RunStarted(run) => json!({"type":"run_started","run":run.get()}),
                         playback::PlaybackNotice::PositionDiscontinuity(position) => json!({"type":"position_discontinuity","run":position.run.get(),"position_ms":position.position_millis}),
                         playback::PlaybackNotice::OperationFailed(error) => json!({"type":"operation_failed","error":error}),
-                        playback::PlaybackNotice::ServerMessage(text) => json!({"type":"server_message","text":text}),
+                        playback::PlaybackNotice::Message(text) => json!({"type":"message","text":text}),
                         }).collect::<Vec<_>>().into();
     }
     value
@@ -1405,4 +1423,16 @@ fn playback_event_json(
     }
     *previous = publication.map(|publication| publication.view);
     value
+}
+
+/// A status line beside the Bit-perfect switch: its lead, colored by `tone` ("unchanged",
+/// "altered" or "plain"), and what follows it.
+fn verdict_json(line: rufin_core::settings::presentation::VerdictLine) -> serde_json::Value {
+    use rufin_core::settings::presentation::VerdictTone;
+    let tone = match line.tone {
+        VerdictTone::Unchanged => "unchanged",
+        VerdictTone::Altered => "altered",
+        VerdictTone::Plain => "plain",
+    };
+    json!({"label": line.label, "tone": tone, "detail": line.detail})
 }

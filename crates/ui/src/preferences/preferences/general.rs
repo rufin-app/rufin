@@ -61,6 +61,7 @@ pub fn playback_page(shell: &Rc<Shell>) -> gtk::Box {
         ebu_target_row: adw::ActionRow,
         ebu_target: gtk::Scale,
         output_row: adw::ActionRow,
+        bit_perfect_group: adw::PreferencesGroup,
     });
 
     let (transition_row, crossfade_options) = transition_rows(&shell.player_ui, &settings, 220);
@@ -426,6 +427,30 @@ pub fn playback_page(shell: &Rc<Shell>) -> gtk::Box {
     output_row.add_suffix(&output_dropdown);
     output_row.set_activatable_widget(Some(&output_dropdown));
     audio_group.add(&output_row);
+    super::bit_perfect::bind_bit_perfect_group(shell, &bit_perfect_group);
+
+    // A bit-perfect output leaves the rows that change the sound off and says why.
+    let processing = [
+        transition_row.upcast_ref::<gtk::Widget>(),
+        crossfade_options.upcast_ref(),
+        loudness_normalization_row.upcast_ref(),
+        loudness_scope_row.upcast_ref(),
+        ebu_target_row.upcast_ref(),
+        audio_fade_row.upcast_ref(),
+        speed_row.upcast_ref(),
+        pitch_row.upcast_ref(),
+    ]
+    .map(|row| row.downgrade());
+    let groups = [&transition_group, &audio_group, &speed_group].map(|group| group.downgrade());
+    shell.settings.refresh_while_mapped(&page, move |settings| {
+        let off = rufin_core::settings::playback_rows(settings.playback.clone()).processing_off;
+        for group in groups.iter().filter_map(|group| group.upgrade()) {
+            group.set_description(off.as_deref());
+        }
+        for row in processing.iter().filter_map(|row| row.upgrade()) {
+            row.set_sensitive(off.is_none());
+        }
+    });
 
     page
 }

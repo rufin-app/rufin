@@ -146,6 +146,10 @@ pub struct CurrentStream {
     pub bitstream: bool,
     /// What an output Rufin holds does with the stream; None on a shared output.
     pub verdict: Option<crate::OutputVerdict>,
+    /// What the output Rufin holds plays the stream as.
+    pub held_format: Option<crate::OutputTuple>,
+    /// The output Rufin holds has no level of its own: Rufin's volume leaves it as it is.
+    pub fixed_volume: bool,
     /// The picture that plays with the audio.
     pub picture: Option<PictureSize>,
     /// The track's paired video plays in its place.
@@ -207,6 +211,83 @@ pub struct ControlsView {
     pub audio_output: Option<String>,
     pub playback_output: PlaybackOutput,
     pub sleep_timer: Option<SleepTimerView>,
+    /// The output being set up or checked for bit-perfect playback.
+    pub output_setup: Option<OutputSetupView>,
+}
+
+/// The Set up / Check of an output for bit-perfect playback: Rufin holds it alone and plays a
+/// quiet tone through it, outside the queue.
+#[derive(Clone, Debug, PartialEq)]
+#[cfg_attr(feature = "bindings", derive(uniffi::Record))]
+pub struct OutputSetupView {
+    pub output: String,
+    pub step: OutputSetupStep,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+#[cfg_attr(feature = "bindings", derive(uniffi::Enum))]
+pub enum OutputSetupStep {
+    /// Rufin takes the output and starts the tone.
+    Checking,
+    /// The output plays the tone, held for Rufin.
+    Checked { facts: OutputSetupFacts },
+    /// Rufin can't hold it.
+    Failed { reason: String },
+}
+
+/// What the check found, worded for every client alike.
+#[derive(Clone, Debug, PartialEq)]
+#[cfg_attr(feature = "bindings", derive(uniffi::Record))]
+pub struct OutputSetupFacts {
+    /// What it plays unchanged: "16 and 24 bit at 44.1, 48 and 96 kHz".
+    pub offers: String,
+    /// How the tone reached it, once it plays.
+    pub result: Option<String>,
+    /// What holding it means here, and when Rufin lets go.
+    pub holding: String,
+    /// What its level does while held.
+    pub volume: String,
+    /// The rates it plays, for the Rates choice.
+    pub rates: Vec<u32>,
+    /// Compressed formats the receiver behind it decodes, as it reports them.
+    pub receiver_codecs: Vec<crate::ReceiverCodec>,
+    /// It can't tell what its receiver decodes (S/PDIF): its user says.
+    pub asks_receiver: bool,
+    /// Whether it plays in its full mode, where it has a basic one beside it and this device
+    /// lets it switch; None where there is nothing to choose.
+    pub full_mode: Option<bool>,
+}
+
+/// An output Rufin can hold, as the bit-perfect settings show it, worded for every client alike.
+#[derive(Clone, Debug, PartialEq)]
+#[cfg_attr(feature = "bindings", derive(uniffi::Record))]
+pub struct BitPerfectOutputView {
+    pub output: String,
+    pub name: String,
+    /// Bit-perfect playback is on for it.
+    pub on: bool,
+    /// What its row says: the check under way, why it failed, what it plays unchanged, or that
+    /// it wasn't checked yet.
+    pub status: String,
+    /// A check of it runs now.
+    pub checking: bool,
+    /// Its last check this session failed, or Rufin can't hold it now; the status says why.
+    pub failed: bool,
+    /// How the tone of this session's check reached it.
+    pub result: Option<String>,
+    /// How it plays held, as saved; what was last checked is in it.
+    pub options: crate::BitPerfectOptions,
+    /// The rates it offered when last checked, for leaving some out; none before a check.
+    pub rates: Vec<u32>,
+    /// Whether it plays in its full mode, where it has a basic one beside it and this device
+    /// lets it switch; None where there is nothing to choose.
+    pub full_mode: Option<bool>,
+    /// It can't tell what its receiver decodes (S/PDIF): its user says.
+    pub asks_receiver: bool,
+    /// Compressed formats the receiver behind it decodes, as it reports them.
+    pub receiver_decodes: Vec<crate::ReceiverCodec>,
+    /// What its level does while held, once checked.
+    pub volume: Option<String>,
 }
 
 /// What a sleep timer counts: minutes from when it started, or track ends.
@@ -276,8 +357,9 @@ pub enum PlaybackNotice {
     RunStarted(RunId),
     PositionDiscontinuity(crate::PositionDiscontinuity),
     OperationFailed(String),
-    /// Text a server's session sent for this device's user.
-    ServerMessage(String),
+    /// Text every client shows as a toast: a server session's message for this device's
+    /// user, or what the held output did to the playing stream.
+    Message(String),
 }
 
 #[derive(Clone, Debug, PartialEq)]

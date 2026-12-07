@@ -11,6 +11,8 @@ pub struct AndroidPlaybackUpdate {
     pub notices: Vec<playback::PlaybackNotice>,
     pub favorite: bool,
     pub source_labels: Vec<String>,
+    /// What the playing stream gets from the output Rufin holds.
+    pub output_check: Option<String>,
     /// The player's Video toggle: absent while it does not show, else whether it is on.
     pub video_toggle: Option<bool>,
 }
@@ -77,6 +79,8 @@ impl AndroidPlaybackSubscription {
             transport.current.as_ref(),
             output_name,
         );
+        let output_check =
+            rufin_core::settings::presentation::output_check(transport.current.as_ref());
         let video_toggle =
             rufin_core::playback::video_toggle(&self.settings.load(), transport.current.as_ref());
         Ok(AndroidPlaybackUpdate {
@@ -88,6 +92,7 @@ impl AndroidPlaybackSubscription {
             notices,
             favorite,
             source_labels,
+            output_check,
         })
     }
 }

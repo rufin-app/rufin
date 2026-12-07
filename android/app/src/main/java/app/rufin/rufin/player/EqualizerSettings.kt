@@ -105,7 +105,7 @@ internal fun EqualizerSettings(player: PlayerConnection, active: Boolean) {
     var name by rememberSaveable { mutableStateOf("") }
     val remote = (player.playback?.controls?.playbackOutput as? PlaybackOutput.Remote)?.v1
     val routes = player.service?.outputs?.routes?.collectAsState()?.value.orEmpty()
-    val receiverProcessing = !view.available
+    val receiverProcessing = view.unavailable != null
     val output = view.output
     val profile = view.profile
     LaunchedEffect(profile.layout) { parametric = profile.layout == BandLayout.PARAMETRIC }
@@ -257,7 +257,7 @@ internal fun EqualizerSettings(player: PlayerConnection, active: Boolean) {
             Button({ operation { owner.applyEqualizer(output) } }, Modifier.padding(horizontal = 8.dp), enabled = view.pending || view.error != null) { Text(translate(if (view.error == null) "Apply" else "Retry")) }
         }
     } else {
-        Text(translate("Equalizer is controlled by the receiver"), Modifier.padding(horizontal = 8.dp))
+        Text(view.unavailable.orEmpty(), Modifier.padding(horizontal = 8.dp))
         SettingsGroup { outputRow() }
     }
     LaunchedEffect(view.error) { view.error?.let { player.model.showFeedback(it) } }

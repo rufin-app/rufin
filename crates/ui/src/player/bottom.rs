@@ -1463,6 +1463,14 @@ impl crate::player::PlayerUi {
             set_volume_icon(&controls.volume_button_icon, volume_icon);
         }
         controls.volume.set_value(volume);
+        // A held output with no level of its own plays at its fixed level; mute still silences it.
+        let fixed_volume = current
+            .and_then(|current| current.stream.as_ref())
+            .is_some_and(|stream| stream.fixed_volume);
+        controls.volume.set_sensitive(!fixed_volume);
+        controls
+            .volume_slot
+            .set_tooltip_text(fixed_volume.then(|| tr("Fixed level")).as_deref());
         let output = player
             .map(|player| &player.controls.playback_output)
             .cloned()

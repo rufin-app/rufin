@@ -56,6 +56,11 @@ fn playback_settings_popover(
         combine: adw::SwitchRow,
         video: adw::SwitchRow,
         audio_output: adw::ActionRow,
+        bit_perfect: adw::ActionRow,
+        bit_perfect_switch: gtk::Switch,
+        bit_perfect_tip: gtk::MenuButton,
+        bit_perfect_holding: gtk::Label,
+        bit_perfect_settings: gtk::Label,
         pages: gtk::Stack,
         settings_page: gtk::ScrolledWindow,
         equalizer: adw::ActionRow,
@@ -125,27 +130,87 @@ fn playback_settings_popover(
             remembered.set(false);
         }
     });
-    if !local_output {
-        settings_group.set_description(Some(&tr("Audio processing is unavailable while casting")));
-    }
     let device = crate::player::outputs::audio_output_dropdown(window, 180);
     crate::widgets::interactions::keep_parent_grab_for_dropdown(&device);
     audio_output.add_suffix(&device);
     audio_output.set_activatable_widget(Some(&device));
     audio_output.set_sensitive(local_output);
+    crate::player::outputs::bind_bit_perfect_row(
+        window,
+        &device,
+        &bit_perfect,
+        &bit_perfect_switch,
+    );
+    bit_perfect.set_sensitive(local_output);
+    // Holding an output silences everything else on it: the tip says so beside the switch, and
+    // leads to the output's settings.
+    bit_perfect_holding.set_label(&rufin_core::settings::presentation::bit_perfect_tip());
+    bit_perfect_switch
+        .bind_property("visible", &bit_perfect_tip, "visible")
+        .sync_create()
+        .build();
+    bit_perfect_settings.set_markup(&format!(
+        "<a href=\"settings\">{}</a>",
+        glib::markup_escape_text(&tr("Bit-perfect settings"))
+    ));
+    let weak = Rc::downgrade(window);
+    bit_perfect_settings.connect_activate_link(move |link, _| {
+        let Some(shell) = weak.upgrade() else {
+            return glib::Propagation::Stop;
+        };
+        // The tip's popover, then the playback settings around it.
+        let mut parent = link.ancestor(gtk::Popover::static_type());
+        while let Some(popover) = parent {
+            popover
+                .downcast_ref::<gtk::Popover>()
+                .map(gtk::Popover::popdown);
+            parent = popover
+                .parent()
+                .and_then(|widget| widget.ancestor(gtk::Popover::static_type()));
+        }
+        crate::preferences::preferences::present_bit_perfect_settings(&shell);
+        glib::Propagation::Stop
+    });
     let (transition_row, crossfade_options) =
         transition_rows(shell, &playback, PLAYBACK_SETTINGS_SCALE_WIDTH);
-    transition_row.set_sensitive(local_output);
-    crossfade_options.set_sensitive(local_output);
     settings_group.add(&transition_row);
     settings_group.add(&crossfade_options);
     let playback_rate =
         playback_rate_row(shell, playback.playback_rate, PLAYBACK_SETTINGS_SCALE_WIDTH);
-    playback_rate.set_sensitive(local_output);
     settings_group.add(&playback_rate);
     let preserve_pitch = preserve_pitch_row(shell, playback.preserve_pitch);
-    preserve_pitch.set_sensitive(local_output);
     settings_group.add(&preserve_pitch);
+    // Casting or a bit-perfect output leaves the processing rows off and says why; the
+    // equalizer applies to a receiver too.
+    let processing = [
+        transition_row.upcast_ref::<gtk::Widget>(),
+        crossfade_options.upcast_ref(),
+        playback_rate.upcast_ref(),
+        preserve_pitch.upcast_ref(),
+    ]
+    .map(|row| row.downgrade());
+    let (group, equalizer) = (settings_group.downgrade(), equalizer.downgrade());
+    window
+        .settings
+        .refresh_while_mapped(&popover, move |settings| {
+            let bypassed = local_output
+                .then(|| {
+                    rufin_core::settings::playback_rows(settings.playback.clone()).processing_off
+                })
+                .flatten();
+            let off = bypassed.clone().or_else(|| {
+                (!local_output).then(|| tr("Audio processing is unavailable while casting"))
+            });
+            if let Some(group) = group.upgrade() {
+                group.set_description(off.as_deref());
+            }
+            if let Some(equalizer) = equalizer.upgrade() {
+                equalizer.set_sensitive(bypassed.is_none());
+            }
+            for row in processing.iter().filter_map(|row| row.upgrade()) {
+                row.set_sensitive(off.is_none());
+            }
+        });
 
     queue.set_active(settings.right_panel.queue_visible);
     let queue_shell = Rc::downgrade(shell);

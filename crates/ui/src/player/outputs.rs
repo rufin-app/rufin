@@ -1,17 +1,15 @@
 use crate::shell::shell::Shell;
-use gtk::prelude::*;
+use crate::widgets::settings::follow_while_mapped;
+use adw::prelude::*;
 use localization::tr;
-use playback::AudioOutput;
+use playback::{AudioOutput, PlaybackSettings};
+use rufin_core::settings::{BitPerfectChoice, bit_perfect_choice, presentation};
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 type AudioOutputOptions = Vec<(Option<String>, String)>;
 const AUDIO_OUTPUT_REFRESH_INTERVAL: Duration = Duration::from_secs(2);
-
-pub fn default_audio_output_options() -> AudioOutputOptions {
-    vec![(None, tr("System default"))]
-}
 
 pub fn warm_audio_output_cache(shell: &Rc<Shell>) {
     request_audio_output_refresh(shell);
@@ -37,7 +35,7 @@ fn cycle_audio_output(shell: &Rc<Shell>, direction: isize) {
         .audio_output
         .clone();
     let (next_id, next_title) = {
-        let outputs = shell.player_ui.controls.audio_output_options.borrow();
+        let outputs = playback_output_options(&shell.player_ui.controls.audio_outputs.borrow());
         let current = audio_output_index(&outputs, selected.as_deref()).unwrap_or_default();
         let Some(next) = adjacent_audio_output_index(outputs.len(), current, direction) else {
             return;
@@ -197,12 +195,7 @@ fn refresh_audio_output_dropdown(
     syncing: &Rc<Cell<bool>>,
 ) {
     let selected_id = selected.borrow().clone();
-    let mut shown = shell
-        .player_ui
-        .controls
-        .audio_output_options
-        .borrow()
-        .clone();
+    let mut shown = playback_output_options(&shell.player_ui.controls.audio_outputs.borrow());
     // A selected device that is away stays the selection.
     let selected_index = audio_output_index(&shown, selected_id.as_deref()).unwrap_or_else(|| {
         shown.push((selected_id, tr("Unavailable output")));
@@ -257,11 +250,7 @@ fn request_audio_output_refresh(shell: &Rc<Shell>) {
         let result = refresh.await;
         let Some(shell) = shell.upgrade() else { return };
         if let Ok(outputs) = result {
-            shell
-                .player_ui
-                .controls
-                .audio_output_options
-                .replace(playback_output_options(outputs));
+            shell.player_ui.controls.audio_outputs.replace(outputs);
         }
         shell
             .player_ui
@@ -304,14 +293,140 @@ fn watch_audio_output_dropdown_refresh(
     let _ = dropdown.add_weak_ref_notify_local(move || task.abort());
 }
 
-fn playback_output_options(discovered: Vec<AudioOutput>) -> AudioOutputOptions {
-    let mut outputs = default_audio_output_options();
+/// System default, then the listed devices.
+pub(crate) fn playback_output_options(discovered: &[AudioOutput]) -> AudioOutputOptions {
+    let mut outputs = vec![(None, tr("System default"))];
     outputs.extend(
         discovered
-            .into_iter()
-            .map(|output| (Some(output.id), output.name)),
+            .iter()
+            .map(|output| (Some(output.id.clone()), output.name.clone())),
     );
     outputs
+}
+
+/// The Bit-perfect row beside an output choice: the selected output's switch, under its title the
+/// check of it while one runs or why it failed, and while it is on what the playing stream gets;
+/// or that a device must be chosen first. It follows `choice`, which shows whenever the row may:
+/// a hidden row is never mapped.
+pub fn bind_bit_perfect_row(
+    shell: &Rc<Shell>,
+    choice: &impl IsA<gtk::Widget>,
+    row: &adw::ActionRow,
+    switch: &gtk::Switch,
+) {
+    let syncing = Rc::new(Cell::new(false));
+    let show = {
+        let shell = Rc::downgrade(shell);
+        let row = row.downgrade();
+        let switch = switch.downgrade();
+        let syncing = Rc::clone(&syncing);
+        Rc::new(move |playback: &PlaybackSettings| {
+            let (Some(shell), Some(row), Some(switch)) =
+                (shell.upgrade(), row.upgrade(), switch.upgrade())
+            else {
+                return;
+            };
+            let outputs = shell.player_ui.controls.audio_outputs.borrow().clone();
+            let choice = bit_perfect_choice(playback, &outputs);
+            row.set_visible(choice != BitPerfectChoice::Hidden);
+            let switchable = matches!(
+                choice,
+                BitPerfectChoice::NotSetUp | BitPerfectChoice::Off | BitPerfectChoice::On
+            );
+            switch.set_visible(switchable);
+            syncing.set(true);
+            switch.set_active(choice == BitPerfectChoice::On);
+            syncing.set(false);
+            let selected = playback.audio_output.as_deref();
+            let view = selected.filter(|_| switchable).and_then(|selected| {
+                shell
+                    .products
+                    .playback
+                    .bit_perfect_outputs(outputs)
+                    .into_iter()
+                    .find(|view| view.output == selected)
+            });
+            let line = if choice == BitPerfectChoice::ChooseDevice {
+                Some(presentation::VerdictLine {
+                    label: tr("Choose a device for bit-perfect playback"),
+                    tone: presentation::VerdictTone::Plain,
+                    detail: None,
+                })
+            } else {
+                let current = shell.player_ui.selected_playback();
+                presentation::bit_perfect_row_line(
+                    view.as_ref(),
+                    current
+                        .as_ref()
+                        .and_then(|view| view.transport.current.as_ref()),
+                )
+            };
+            // The status takes the theme's success color while every sample arrives unchanged,
+            // and its warning color while they change.
+            let tone = line.as_ref().map(|line| line.tone);
+            for (class, shown) in [
+                (
+                    "bit-perfect-unchanged",
+                    presentation::VerdictTone::Unchanged,
+                ),
+                ("bit-perfect-altered", presentation::VerdictTone::Altered),
+            ] {
+                if tone == Some(shown) {
+                    row.add_css_class(class);
+                } else {
+                    row.remove_css_class(class);
+                }
+            }
+            row.set_subtitle(&line.map(|line| line.text()).unwrap_or_default());
+        })
+    };
+    let settings_show = Rc::clone(&show);
+    shell
+        .settings
+        .refresh_while_mapped(choice, move |settings| settings_show(&settings.playback));
+    // The listing says which outputs can be held, the check how it goes, and the playing stream
+    // what it gets.
+    let refresh = {
+        let shell = Rc::downgrade(shell);
+        move || {
+            if let Some(shell) = shell.upgrade() {
+                let playback = shell.settings.current.borrow().playback.clone();
+                show(&playback);
+            }
+        }
+    };
+    let controls = &shell.player_ui.controls;
+    let listed = controls.audio_output_refresh_running.subscribe();
+    let listed_refresh = refresh.clone();
+    follow_while_mapped(choice, move || listed.clone(), move |_| listed_refresh());
+    let checked = controls.output_check.subscribe();
+    let checked_refresh = refresh.clone();
+    follow_while_mapped(choice, move || checked.clone(), move |_| checked_refresh());
+    let setting_up = controls.output_setup.subscribe();
+    follow_while_mapped(choice, move || setting_up.clone(), move |_| refresh());
+    let weak = Rc::downgrade(shell);
+    switch.connect_active_notify(move |switch| {
+        if syncing.get() {
+            return;
+        }
+        let Some(shell) = weak.upgrade() else { return };
+        let playback = shell.settings.current.borrow().playback.clone();
+        let Some(output) = playback.audio_output.clone() else {
+            return;
+        };
+        let on = switch.is_active();
+        // An output never checked is checked first and turns on once that passes: the switch
+        // shows the saved state until then.
+        if on
+            && bit_perfect_choice(&playback, &shell.player_ui.controls.audio_outputs.borrow())
+                == BitPerfectChoice::NotSetUp
+        {
+            syncing.set(true);
+            switch.set_active(false);
+            syncing.set(false);
+        }
+        shell.products.playback.set_bit_perfect(output, on);
+    });
 }
 
 fn audio_output_index(
@@ -332,11 +447,11 @@ fn adjacent_audio_output_index(
 
 #[cfg(test)]
 mod tests {
-    use super::{adjacent_audio_output_index, audio_output_index, default_audio_output_options};
+    use super::{adjacent_audio_output_index, audio_output_index, playback_output_options};
 
     #[test]
     fn unavailable_selected_output_does_not_mark_system_default_active() {
-        let outputs = default_audio_output_options();
+        let outputs = playback_output_options(&[]);
 
         assert_eq!(audio_output_index(&outputs, None), Some(0));
         assert_eq!(audio_output_index(&outputs, Some("gst-device:gone")), None);

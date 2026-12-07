@@ -6,9 +6,10 @@ pub use app::{
     AppearancePreferences, ApplicationPreferences, ArtistImageProvider, CoverProvider,
     PlayerDisplayPreferences,
 };
+pub(crate) use player::BIT_PERFECT_PROCESSING_OFF;
 pub use player::{
-    ExternalLyricsProvider, PlaybackRows, PlayerPreferenceOptions, PlayerPreferences,
-    SettingsError, playback_rows,
+    BitPerfectChoice, ExternalLyricsProvider, PlaybackRows, PlayerPreferenceOptions,
+    PlayerPreferences, SettingsError, bit_perfect_choice, playback_rows,
 };
 pub use preferences::{CommittedPreferences, PreferenceSubscription};
 pub use rufin_connect::IrohRelay;

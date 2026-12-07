@@ -1,6 +1,7 @@
 import { api } from "./connection.js";
 import { tr, notice, openPopup, setIcon } from "./ui.js";
-import { setSensitive } from "./preferences.js";
+import { set, setSensitive } from "./preferences.js";
+import { showBitPerfect } from "./bit-perfect.js";
 const $ = (id) => document.getElementById(`eq-${id}`);
 let view, stream, sending, response, deferredView, clipTimer, nameAction, responseSending, signature = "", latestProfile = "", selected = 0;
 const pending = new Map();
@@ -59,7 +60,8 @@ async function showEqualizerState() {
 }
 // A host that lists no devices, as Android whose system routes the sound, shows no picker.
 export async function showOutputs() {
-  const { devices, selected, casting } = await api("/playback/outputs");
+  const outputs = await api("/playback/outputs");
+  const { devices, selected, casting, processing_off } = outputs;
   const choice = devices.length > 0 || selected !== null;
   const options = [[null, tr("System default")], ...devices.map(device => [device.id, device.name])];
   if (!options.some(([id]) => id === selected)) options.push([selected, tr("Unavailable output")]);
@@ -71,8 +73,18 @@ export async function showOutputs() {
   const output = document.querySelector("#playback-settings-main select.audio-output").parentElement;
   output.hidden = !choice;
   setSensitive(output, !casting);
-  setSensitive(document.getElementById("playback-processing"), !casting);
-  document.getElementById("playback-casting").hidden = !casting;
+  showBitPerfect(outputs);
+  // Casting or a bit-perfect output leaves the processing rows off and says why; the equalizer
+  // applies to a receiver too.
+  const bypassed = casting ? null : processing_off;
+  const note = document.getElementById("playback-processing-off");
+  const off = bypassed ?? (casting ? note.dataset.casting : null);
+  note.hidden = !off;
+  note.textContent = off ?? "";
+  setSensitive(document.getElementById("playback-processing"), !off);
+  const equalizer = document.getElementById("playback-equalizer");
+  equalizer.classList.toggle("insensitive", !!bypassed);
+  equalizer.disabled = !!bypassed;
   $("output").hidden = !!casting || !choice; $("output-name").hidden = !casting; $("output-name").textContent = casting ?? "";
 }
 // Custom first, then the presets, as GTK's Saved preset row; a changed preset's name ends in " *".
@@ -101,13 +113,15 @@ function render(next) {
   showResets();
   $("headroom").textContent = signed(view.enabled && profile.automatic_preamp ? view.preamp_db : 0);
   $("output-gain").textContent = signed(view.enabled ? view.preamp_db : 0);
-  $("unavailable").hidden = view.available;
-  for (const control of document.querySelectorAll("#eq-body :is(input, select, .eq-actions button, #eq-editor button, #eq-cast button)")) control.disabled = !view.available;
+  const available = !view.unavailable;
+  $("unavailable").hidden = available; $("unavailable").textContent = view.unavailable ?? "";
+  // The output stays choosable, as GTK's.
+  for (const control of document.querySelectorAll("#eq-body :is(input, select:not(.audio-output), .eq-actions button, #eq-editor button, #eq-cast button)")) control.disabled = !available;
   const saved = !!view.preset_id && !view.preset_builtin;
   $("save").disabled ||= !(view.modified || !view.preset_id);
   $("cast").hidden = !view.cast; value("cast-format", view.cast_format); $("apply").disabled ||= !view.pending;
-  $("spectrum").disabled = view.cast || !view.available;
-  $("add").disabled = !view.available || profile.bands.length >= 64;
+  $("spectrum").disabled = view.cast || !available;
+  $("add").disabled = !available || profile.bands.length >= 64;
   $("error").hidden = !view.error; $("error").textContent = view.error || "";
   $("autoeq-offer").hidden = !view.autoeq_offer; $("autoeq-device").textContent = view.autoeq_offer ? tr("For {device}", { device: view.autoeq_offer }) : "";
   showPeak();
@@ -115,7 +129,7 @@ function render(next) {
   const nextSignature = `${mode()}:${JSON.stringify(profile.bands.map(b => [b.frequency_hz, b.kind, Object.keys(b.width)[0]]))}`;
   if (signature !== nextSignature) { signature = nextSignature; buildBands(); }
   // Pass, notch and all-pass filters have no gain.
-  for (const gain of document.querySelectorAll('#eq-filters input[data-field="gain"]')) gain.disabled = !view.available || !["Peak", "LowShelf", "HighShelf"].includes(profile.bands[gain.dataset.eqBand]?.kind);
+  for (const gain of document.querySelectorAll('#eq-filters input[data-field="gain"]')) gain.disabled = !available || !["Peak", "LowShelf", "HighShelf"].includes(profile.bands[gain.dataset.eqBand]?.kind);
   selected = Math.min(selected, Math.max(0, profile.bands.length - 1));
   value("band-picker", selected); value("band-gain", profile.bands[selected]?.gain_db ?? 0);
   for (const input of document.querySelectorAll("[data-eq-band]")) {
@@ -389,7 +403,11 @@ export function init() {
     await commit();
   }));
   document.getElementById("playback-settings-button").addEventListener("click", action(() => Promise.all([showOutputs(), showEqualizerState()])));
-  for (const select of document.querySelectorAll("select.audio-output")) select.addEventListener("change", () => { select.title = select.selectedOptions[0]?.textContent ?? ""; });
+  for (const select of document.querySelectorAll("select.audio-output")) select.addEventListener("change", action(async () => {
+    select.title = select.selectedOptions[0]?.textContent ?? "";
+    await set("/playback/audio_output", JSON.parse(select.value));
+    await showOutputs();
+  }));
   $("assigned").addEventListener("change", action(() => operation("assign", { assigned: $("assigned").checked })));
   $("cast-format").addEventListener("change", action(async () => { queue("CastFormat", { value: $("cast-format").value }); await commit(); }));
   $("response").addEventListener("change", action(async () => { await loadResponse(); draw(); }));

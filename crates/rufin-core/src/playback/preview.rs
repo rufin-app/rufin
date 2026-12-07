@@ -33,13 +33,14 @@ impl Preview {
 
 #[cfg_attr(feature = "bindings", uniffi::export)]
 impl PlaybackOwner {
-    /// Plays `track` in the background while nothing plays here. Anything that plays stops it.
+    /// Plays `track` in the background while nothing plays here and no output is held for
+    /// bit-perfect playback. Anything that plays stops it.
     pub fn preview(&self, track: library::TrackKey, media_uri: String) {
         let playing = self
             .updates
             .current()
             .is_some_and(|current| current.transport.effective_state() == TransportStatus::Playing);
-        if playing {
+        if playing || self.holds_output.load(std::sync::atomic::Ordering::Acquire) {
             return;
         }
         let mut preview = self.preview.lock().unwrap_or_else(|p| p.into_inner());
@@ -100,8 +101,11 @@ impl PlaybackOwner {
             });
         }));
         let settings = self.settings.load().ui.playback.clone();
+        // A preview plays shared: holding an output is playback's alone.
+        let mut audio = playback::BackendAudioSettings::from(settings.clone());
+        audio.bit_perfect = false;
         let started = [
-            BackendCommand::ConfigureAudio(settings.clone().into()),
+            BackendCommand::ConfigureAudio(audio),
             BackendCommand::SetOutputVolume {
                 volume: settings.volume,
                 volume_scale: settings.volume_scale,
@@ -125,6 +129,9 @@ impl PlaybackOwner {
         }
         preview.task = None;
         preview.backend = Some(backend);
+        drop(preview);
+        // The mailbox wakes only as it fills: what came before the backend was kept is read now.
+        self.preview_events(generation);
     }
 
     /// The preview ends with its track or a failure.

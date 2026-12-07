@@ -1,4 +1,4 @@
-use crate::player::outputs::{default_audio_output_options, warm_audio_output_cache};
+use crate::player::outputs::warm_audio_output_cache;
 use crate::player::right_panel::build_right_panel;
 use crate::player::right_panel::{apply_sidebar_media_visibility, connect_sidebar_controls};
 use crate::player::{
@@ -185,8 +185,10 @@ pub async fn build(
         updating_controls: Cell::new(false),
         seek_pointer_active: Cell::new(false),
         volume_persist_source: RefCell::new(None),
-        audio_output_options: RefCell::new(default_audio_output_options()),
+        audio_outputs: RefCell::new(Vec::new()),
         audio_output_refresh_running: Default::default(),
+        output_check: Default::default(),
+        output_setup: Default::default(),
         audio_output_refreshed_at: Cell::new(None),
         remote_output_options: RefCell::new(Vec::new()),
     };

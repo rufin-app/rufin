@@ -119,12 +119,13 @@ internal fun MoreContent(model: RufinConnection, preferences: PreferencesConnect
     settingsQuery: String?,
     /** Opens the page a search result names; its row then shows itself. */
     openSearchResult: (SettingsSearchItem) -> Unit,
+    /** The row a page opened for, from Search or from outside Settings. */
+    highlight: SettingsHighlight,
     /** A wide window keeps Settings' list beside the page opened from it: lays the two out, each under its
      *  bar. Null where the list is a page of its own. */
     panes: (@Composable (list: @Composable () -> Unit, page: @Composable () -> Unit) -> Unit)? = null,
 ) {
     val more = model.more
-    val highlight = remember { SettingsHighlight() }
     // A row the page no longer has, or one under a tab not shown, does not wait for a later visit.
     LaunchedEffect(highlight.target) {
         val target = highlight.target ?: return@LaunchedEffect

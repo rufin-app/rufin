@@ -13,6 +13,39 @@ use localization::tr;
 use rufin_core::settings::SettingsSection;
 use rufin_core::settings::app::{Settings, SettingsHandle};
 
+/// Runs `refresh` with the watched value when `widget` maps and after each change while it
+/// stays mapped.
+pub fn follow_while_mapped<T: Clone + 'static>(
+    widget: &impl IsA<gtk::Widget>,
+    subscribe: impl Fn() -> watch::Receiver<T> + 'static,
+    refresh: impl Fn(&T) + 'static,
+) {
+    let refresh = Rc::new(refresh);
+    let task = Rc::new(RefCell::new(None::<glib::JoinHandle<()>>));
+    let running = Rc::clone(&task);
+    widget.connect_map(move |_| {
+        let mut changes = subscribe();
+        // The value shows before the first frame; no borrow is held while it shows.
+        let value = changes.borrow_and_update().clone();
+        refresh(&value);
+        let refresh = Rc::clone(&refresh);
+        let next = glib::spawn_future_local(async move {
+            while changes.changed().await.is_ok() {
+                let value = changes.borrow_and_update().clone();
+                refresh(&value);
+            }
+        });
+        if let Some(previous) = running.replace(Some(next)) {
+            previous.abort();
+        }
+    });
+    widget.connect_unmap(move |_| {
+        if let Some(task) = task.borrow_mut().take() {
+            task.abort();
+        }
+    });
+}
+
 /// Runs `reset` when `button` is clicked and the user confirms putting a section back to its
 /// defaults.
 pub fn connect_confirmed_reset(
@@ -177,31 +210,12 @@ impl SettingsState {
         widget: &impl IsA<gtk::Widget>,
         refresh: impl Fn(&Settings) + 'static,
     ) {
-        let refresh = Rc::new(refresh);
-        let task = Rc::new(RefCell::new(None::<glib::JoinHandle<()>>));
-        let running = Rc::clone(&task);
         let persistence = self.persistence.clone();
-        widget.connect_map(move |_| {
-            let mut changes = persistence.changes();
-            // The rows show the settings before the first frame.
-            let committed = Arc::clone(&changes.borrow_and_update());
-            refresh(&committed.ui);
-            let refresh = Rc::clone(&refresh);
-            let next = glib::spawn_future_local(async move {
-                while changes.changed().await.is_ok() {
-                    let committed = Arc::clone(&changes.borrow_and_update());
-                    refresh(&committed.ui);
-                }
-            });
-            if let Some(previous) = running.replace(Some(next)) {
-                previous.abort();
-            }
-        });
-        widget.connect_unmap(move |_| {
-            if let Some(task) = task.borrow_mut().take() {
-                task.abort();
-            }
-        });
+        follow_while_mapped(
+            widget,
+            move || persistence.changes(),
+            move |committed| refresh(&committed.ui),
+        );
     }
 
     /// Puts `section` back to its defaults; whether that changed anything.

@@ -242,7 +242,8 @@ pub struct EqView {
     pub balance: f64,
     pub mono: bool,
     pub cast: bool,
-    pub available: bool,
+    /// Why the equalizer and effects can't change the output's sound; None while they can.
+    pub unavailable: Option<String>,
     pub pending: bool,
     pub cast_format: EqCastFormat,
     pub sample_rate: Option<u32>,
@@ -432,7 +433,13 @@ impl EqualizerState {
             balance: entry.balance,
             mono: entry.mono,
             cast,
-            available: output_available(&output),
+            unavailable: if !output_available(&output) {
+                Some(localization::tr("Equalizer is controlled by the receiver"))
+            } else {
+                let playback = &settings.load().ui.playback;
+                (playback.bit_perfect() && output == local_id(playback.audio_output.as_deref()))
+                    .then(|| localization::tr(crate::settings::BIT_PERFECT_PROCESSING_OFF))
+            },
             pending,
             cast_format: entry.cast_format,
             sample_rate: facts.and_then(|f| f.sample_rate),

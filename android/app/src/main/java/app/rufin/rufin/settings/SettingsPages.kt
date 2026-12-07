@@ -90,11 +90,12 @@ internal fun SettingsNumber(title: String, value: Double, range: ClosedFloatingP
 
 /** A number on a slider: its value opens exact entry, Reset shows once it leaves [default], and the slider sticks
  *  to [marks], labelled under it, which jump to their value when tapped. [origin] fills a value that goes both ways
- *  from there. [preview] follows the drag; [save] gets the value it settles on. */
+ *  from there. [summary] says under the title what it does. [preview] follows the drag; [save] gets the value it
+ *  settles on. */
 @Composable
 internal fun SettingsSliderNumber(title: String, value: Double, range: ClosedFloatingPointRange<Double>, step: Double,
     unit: String? = null, default: Double? = null, marks: List<Double> = emptyList(), origin: Double? = null,
-    enabled: Boolean = true, preview: (Double) -> Unit = {}, save: (Double) -> Unit) {
+    enabled: Boolean = true, summary: String? = null, preview: (Double) -> Unit = {}, save: (Double) -> Unit) {
     var draft by remember(value) { mutableDoubleStateOf(value) }
     var editing by remember { mutableStateOf(false) }
     var text by remember { mutableStateOf("") }
@@ -125,6 +126,7 @@ internal fun SettingsSliderNumber(title: String, value: Double, range: ClosedFlo
                     color = if (enabled) colors.onSecondaryContainer else colors.onSurface.copy(alpha = .38f))
             }
         }
+        summary?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant) }
         RufinSlider(draft.toFloat(), { draft = snap(it.toDouble()); preview(draft) },
             Modifier.fillMaxWidth().semantics { contentDescription = title; stateDescription = displayValue },
             enabled = enabled, valueRange = span,

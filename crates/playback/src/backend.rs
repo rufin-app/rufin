@@ -167,6 +167,14 @@ pub struct BackendAudioSettings {
     pub visualizer_fft_size: u32,
     /// The selected output is held for Rufin alone and takes each stream unchanged.
     pub bit_perfect: bool,
+    /// The rates the held output doesn't play.
+    pub bit_perfect_left_out: Vec<u32>,
+    /// Silence before audio once the held output opens, past what it asks for itself.
+    pub lock_delay_ms: u32,
+    /// What the receiver behind the held output decodes, where the output can't tell.
+    pub receiver_codecs: Vec<crate::ReceiverCodec>,
+    /// The held output plays in its full mode, where it has a basic one beside it.
+    pub full_mode: bool,
 }
 
 impl Default for BackendAudioSettings {
@@ -185,6 +193,7 @@ impl From<PlaybackSettings> for BackendAudioSettings {
     fn from(mut settings: PlaybackSettings) -> Self {
         settings.sanitize();
         let bit_perfect = settings.bit_perfect();
+        let held = settings.held_output_options();
         Self {
             loudness_normalization: settings.loudness_normalization,
             loudness_normalization_scope: settings.loudness_normalization_scope,
@@ -198,6 +207,10 @@ impl From<PlaybackSettings> for BackendAudioSettings {
             visualizer_ignore_volume: settings.visualizer_ignore_volume,
             visualizer_fft_size: settings.visualizer_fft_size,
             bit_perfect,
+            bit_perfect_left_out: held.left_out_rates,
+            lock_delay_ms: held.lock_delay_ms,
+            receiver_codecs: held.receiver_codecs,
+            full_mode: held.full_mode && !settings.full_mode_blocked,
         }
     }
 }
@@ -285,6 +298,9 @@ pub enum BackendCommand {
     SetVisualizerEnabled(bool),
     /// Whether a picture shows somewhere; a video's picture is decoded only while one does.
     SetPictureEnabled(bool),
+    /// Gives back the output held for bit-perfect playback. A run loaded paused stays paused,
+    /// to start again where it is.
+    Release,
 }
 
 /// Which of a file's tracks play.
@@ -323,7 +339,8 @@ impl BackendCommand {
             | Self::ConfigureAudio(_)
             | Self::SetPlaybackRate(_)
             | Self::SetVisualizerEnabled(_)
-            | Self::SetPictureEnabled(_) => None,
+            | Self::SetPictureEnabled(_)
+            | Self::Release => None,
         }
     }
 }
@@ -376,6 +393,10 @@ pub enum BackendEvent {
         decoded: DecodedFormat,
         output: OutputTuple,
         readback: Option<OutputTuple>,
+        /// The output has a level of its own, which Rufin's volume sets.
+        own_volume: bool,
+        /// Compressed audio passes to the receiver with its core only.
+        core_only: bool,
     },
     /// The stream's tags named what it plays or how it is encoded.
     StreamInfo {
@@ -411,6 +432,13 @@ pub enum BackendEvent {
     },
     /// The selected audio output is there again; with none selected, a new one is.
     OutputReturned,
+    /// Another application asks for the output held for bit-perfect playback, which it gets
+    /// once Rufin releases it.
+    ReleaseRequested,
+    /// A session holds an output for bit-perfect playback.
+    OutputHeld {
+        held: crate::HeldOutput,
+    },
     /// The device the system plays to while no output is chosen, by its output id.
     DefaultOutputChanged {
         device: Option<String>,
@@ -447,6 +475,7 @@ pub enum BackendEvent {
     },
 }
 #[derive(Clone, Debug, Eq, PartialEq)]
+#[cfg_attr(feature = "bindings", derive(uniffi::Record))]
 pub struct AudioOutput {
     pub id: String,
     pub name: String,
@@ -475,6 +504,8 @@ pub enum FailureKind {
     DeniedAccess,
     Connection,
     Output,
+    /// The device couldn't switch to its full mode here, and needs replugging.
+    ModeBlocked,
     #[default]
     Unclassified,
 }
@@ -496,6 +527,7 @@ impl FailureKind {
             Self::DeniedAccess => "Access denied",
             Self::Connection => "Couldn't connect to the server",
             Self::Output => "Audio output failed",
+            Self::ModeBlocked => "Replug the device: this phone doesn't let it change mode",
             Self::Unclassified => "Could not play this track",
         }
     }

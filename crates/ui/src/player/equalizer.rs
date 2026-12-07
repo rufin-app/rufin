@@ -1097,7 +1097,7 @@ impl Editor {
             ));
         }
         let controls_unchanged = previous.output == view.output
-            && previous.available == view.available
+            && previous.unavailable == view.unavailable
             && previous.profile == view.profile
             && previous.enabled == view.enabled
             && previous.assigned == view.assigned
@@ -1169,15 +1169,18 @@ impl Editor {
                 .get()
                 .min(view.profile.bands.len().saturating_sub(1)),
         );
+        let available = view.unavailable.is_none();
         self.enabled.set_active(view.enabled);
-        self.enabled.set_sensitive(view.available);
-        self.assigned.set_sensitive(view.available);
-        self.toolbar.set_sensitive(view.available);
-        self.editor.set_sensitive(view.available);
-        self.effects.set_sensitive(view.available);
-        self.automatic.set_sensitive(view.available);
-        self.cast.set_sensitive(view.available);
-        self.unavailable.set_visible(!view.available);
+        self.enabled.set_sensitive(available);
+        self.assigned.set_sensitive(available);
+        self.toolbar.set_sensitive(available);
+        self.editor.set_sensitive(available);
+        self.effects.set_sensitive(available);
+        self.automatic.set_sensitive(available);
+        self.cast.set_sensitive(available);
+        self.unavailable.set_visible(!available);
+        self.unavailable
+            .set_label(view.unavailable.as_deref().unwrap_or_default());
         self.assigned.set_active(view.assigned);
         if first
             || previous.preset_id != view.preset_id
@@ -1186,8 +1189,8 @@ impl Editor {
         {
             self.refresh_presets();
         }
-        self.preset.set_sensitive(view.available);
-        self.mode.set_sensitive(view.available);
+        self.preset.set_sensitive(available);
+        self.mode.set_sensitive(available);
         self.save
             .set_sensitive(view.modified || view.preset_id.is_none());
         self.layout.set_selected(match view.profile.layout {
@@ -1256,12 +1259,11 @@ impl Editor {
                     .playback
                     .audio_output
                     .clone();
-                let index = player
-                    .controls
-                    .audio_output_options
-                    .borrow()
-                    .iter()
-                    .position(|(id, _)| *id == selected);
+                let index = crate::player::outputs::playback_output_options(
+                    &player.controls.audio_outputs.borrow(),
+                )
+                .iter()
+                .position(|(id, _)| *id == selected);
                 self.output_selector
                     .set_selected(index.map_or(gtk::INVALID_LIST_POSITION, |index| index as u32));
             }

@@ -145,13 +145,13 @@ pub fn now_playing_labels(
             place.push(localization::tr(msgid("Bitstream")));
         }
         // What a held output does with the samples.
-        place.extend(stream.verdict.as_ref().map(|verdict| {
-            localization::tr(match verdict {
-                playback::OutputVerdict::BitPerfect => msgid("Bit-perfect"),
-                playback::OutputVerdict::Exclusive => msgid("Exclusive"),
-                playback::OutputVerdict::Altered { .. } => msgid("Altered"),
-            })
-        }));
+        place.extend(
+            stream
+                .verdict
+                .as_ref()
+                .map(verdict_label)
+                .map(localization::tr),
+        );
     }
     labels.extend(
         [audio, place]
@@ -162,8 +162,261 @@ pub fn now_playing_labels(
     labels
 }
 
-/// How a held output changed a stream's samples, for its one warning.
-pub fn output_alterations_text(changes: &[playback::Alteration]) -> String {
+fn verdict_label(verdict: &playback::OutputVerdict) -> &'static str {
+    match verdict {
+        playback::OutputVerdict::BitPerfect => msgid("Bit-perfect"),
+        playback::OutputVerdict::Exclusive => msgid("Exclusive"),
+        playback::OutputVerdict::Altered { .. } => msgid("Altered"),
+    }
+}
+
+/// What the playing stream gets from the held output, as the check beside the Bit-perfect
+/// switch shows it; None while nothing plays on a held output.
+pub fn output_check(media: Option<&playback::CurrentMedia>) -> Option<String> {
+    output_verdict(media).map(|line| line.text())
+}
+
+/// How a status line beside the Bit-perfect switch reads: its lead, which a client colors by
+/// its tone, and what follows it.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct VerdictLine {
+    pub label: String,
+    pub tone: VerdictTone,
+    pub detail: Option<String>,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum VerdictTone {
+    /// Every sample reaches the output unchanged.
+    Unchanged,
+    /// The samples change on their way.
+    Altered,
+    Plain,
+}
+
+impl VerdictLine {
+    pub fn text(&self) -> String {
+        match &self.detail {
+            Some(detail) => format!("{} · {detail}", self.label),
+            None => self.label.clone(),
+        }
+    }
+}
+
+/// What reaches the held output of the playing stream: the verdict, then what changed of an
+/// altered stream, or what an unchanged one plays as.
+pub fn output_verdict(media: Option<&playback::CurrentMedia>) -> Option<VerdictLine> {
+    let stream = media?.stream.as_ref()?;
+    let verdict = stream.verdict.as_ref()?;
+    let label = localization::tr(verdict_label(verdict));
+    Some(match verdict {
+        playback::OutputVerdict::Altered { changes } => VerdictLine {
+            label,
+            tone: VerdictTone::Altered,
+            detail: Some(output_alterations_text(changes)),
+        },
+        _ => VerdictLine {
+            label,
+            tone: if matches!(verdict, playback::OutputVerdict::BitPerfect) {
+                VerdictTone::Unchanged
+            } else {
+                VerdictTone::Plain
+            },
+            detail: stream.held_format.map(|format| {
+                localization::tr("{bits} bit {rate} kHz")
+                    .replace("{bits}", &format.valid_bits.to_string())
+                    .replace("{rate}", &kilohertz(format.rate))
+            }),
+        },
+    })
+}
+
+/// The tip beside the Bit-perfect switch: what holding an output does to everything else on it,
+/// and that the switch is for listening sessions.
+pub fn bit_perfect_tip() -> String {
+    format!(
+        "{} {}",
+        output_holding_text(),
+        localization::tr("This is not meant to be used as an always-on setting.")
+    )
+}
+
+/// Where Rufin's documentation explains bit-perfect playback.
+pub const BIT_PERFECT_DOCS_URL: &str = "https://rufin.app/docs/playback/bit-perfect/";
+
+/// The status beside the Bit-perfect switch of the chosen output: the check under way or why
+/// it failed, then while it plays what reaches the output; nothing otherwise.
+pub fn bit_perfect_row_line(
+    view: Option<&playback::BitPerfectOutputView>,
+    media: Option<&playback::CurrentMedia>,
+) -> Option<VerdictLine> {
+    match view {
+        Some(view) if view.checking || view.failed => Some(VerdictLine {
+            label: view.status.clone(),
+            tone: VerdictTone::Plain,
+            detail: None,
+        }),
+        Some(view) if view.on => output_verdict(media),
+        _ => None,
+    }
+}
+
+/// The status beside the Bit-perfect switch as plain text.
+pub fn bit_perfect_row_status(
+    view: Option<&playback::BitPerfectOutputView>,
+    media: Option<&playback::CurrentMedia>,
+) -> Option<String> {
+    bit_perfect_row_line(view, media).map(|line| line.text())
+}
+
+/// A verdict with what changed, as the check beside the Bit-perfect switch and the output's
+/// setup show it.
+pub fn verdict_text(verdict: &playback::OutputVerdict) -> String {
+    let label = localization::tr(verdict_label(verdict));
+    match verdict {
+        playback::OutputVerdict::Altered { changes } => {
+            format!("{label} · {}", output_alterations_text(changes))
+        }
+        _ => label,
+    }
+}
+
+/// What a held output plays unchanged: "16 and 24 bit at 44.1, 48 and 96 kHz".
+pub fn output_offers(tuples: &[playback::OutputTuple]) -> String {
+    let mut bits = tuples
+        .iter()
+        .map(|tuple| tuple.valid_bits)
+        .collect::<Vec<_>>();
+    bits.sort_unstable();
+    bits.dedup();
+    let mut rates = tuples.iter().map(|tuple| tuple.rate).collect::<Vec<_>>();
+    rates.sort_unstable();
+    rates.dedup();
+    localization::tr("{bits} bit at {rates} kHz")
+        .replace("{bits}", &spoken_list(bits.iter().map(u8::to_string)))
+        .replace(
+            "{rates}",
+            &spoken_list(
+                rates
+                    .iter()
+                    .map(|rate| (f64::from(*rate) / 1000.0).to_string()),
+            ),
+        )
+}
+
+/// The rates an output plays unchanged, short: "Bit-perfect at 44.1 and 48 kHz", or the span
+/// of many: "Bit-perfect at 8–768 kHz".
+fn bit_perfect_at(rates: &[u32]) -> String {
+    let mut rates = rates.to_vec();
+    rates.sort_unstable();
+    rates.dedup();
+    let rates = match rates.as_slice() {
+        [first, .., last] if rates.len() > 3 => localization::tr("{low}–{high}")
+            .replace("{low}", &kilohertz(*first))
+            .replace("{high}", &kilohertz(*last)),
+        _ => spoken_list(rates.iter().map(|rate| kilohertz(*rate))),
+    };
+    localization::tr("Bit-perfect at {rates} kHz").replace("{rates}", &rates)
+}
+
+/// A rate in kilohertz as core words it: "44.1".
+fn kilohertz(rate: u32) -> String {
+    (f64::from(rate) / 1000.0).to_string()
+}
+
+/// "a", "a and b", "a, b and c".
+fn spoken_list(items: impl Iterator<Item = String>) -> String {
+    let items = items.collect::<Vec<_>>();
+    match items.split_last() {
+        Some((last, rest)) if !rest.is_empty() => localization::tr("{first} and {last}")
+            .replace("{first}", &rest.join(", "))
+            .replace("{last}", last),
+        _ => items.join(""),
+    }
+}
+
+/// What holding an output means on this system, and when Rufin lets go of it.
+pub fn output_holding_text() -> String {
+    let holding = if cfg!(target_os = "android") {
+        msgid("While Rufin plays, calls, notifications and alarms aren't heard on this output.")
+    } else if cfg!(target_os = "windows") {
+        msgid(
+            "While Rufin plays, it has this output in exclusive mode and other apps aren't heard on it.",
+        )
+    } else if cfg!(target_os = "linux") {
+        msgid("While Rufin plays, other apps and this sound card's other outputs aren't heard.")
+    } else {
+        msgid("While Rufin plays, other apps aren't heard on this output.")
+    };
+    format!(
+        "{} {}",
+        localization::tr(holding),
+        localization::tr("Rufin lets go of it after 10 seconds paused.")
+    )
+}
+
+/// Why the output played to held can't be held now.
+pub fn unheld_output_text() -> String {
+    localization::tr(if cfg!(target_os = "linux") {
+        msgid("Rufin has no access to this sound card.")
+    } else if cfg!(target_os = "windows") {
+        msgid("This output doesn't allow exclusive mode.")
+    } else {
+        msgid("Rufin can't have this output to itself now.")
+    })
+}
+
+/// The note in place of the outputs Rufin can hold while there are none.
+pub fn no_holdable_output_text() -> String {
+    localization::tr(if cfg!(target_os = "android") {
+        msgid("Connect a USB DAC or USB-C headphone adapter to play bit-perfect.")
+    } else {
+        msgid("No output here can play bit-perfect.")
+    })
+}
+
+/// What a held output's level does: Rufin's volume sets it, or it stays fixed.
+pub fn held_volume_text(own_volume: bool) -> String {
+    localization::tr(if own_volume {
+        msgid("Rufin's volume sets this device's own level.")
+    } else {
+        msgid("Its level is fixed: set the volume on your amplifier or headphones.")
+    })
+}
+
+/// What an output's bit-perfect row says under its name: the check under way, why it failed,
+/// what its last check found it plays unchanged, or that it wasn't checked yet.
+pub fn bit_perfect_status(
+    options: &playback::BitPerfectOptions,
+    step: Option<&playback::OutputSetupStep>,
+    checking: bool,
+) -> String {
+    match step {
+        Some(playback::OutputSetupStep::Failed { reason }) => reason.clone(),
+        _ if checking => localization::tr("Checking with a test tone..."),
+        Some(playback::OutputSetupStep::Checked { facts }) => bit_perfect_at(&facts.rates),
+        Some(playback::OutputSetupStep::Checking) | None => match &options.checked {
+            Some(held) => {
+                let rates = held
+                    .tuples
+                    .iter()
+                    .map(|tuple| tuple.rate)
+                    .collect::<Vec<_>>();
+                bit_perfect_at(&rates)
+            }
+            None => localization::tr("Not checked yet"),
+        },
+    }
+}
+
+/// The one warning a stream the held output alters gets.
+pub fn output_altered_notice(changes: &[playback::Alteration]) -> String {
+    localization::tr("Not bit-perfect: {changes}")
+        .replace("{changes}", &output_alterations_text(changes))
+}
+
+/// How a held output changed a stream's samples.
+fn output_alterations_text(changes: &[playback::Alteration]) -> String {
     changes
         .iter()
         .map(|change| match *change {
@@ -182,6 +435,7 @@ pub fn output_alterations_text(changes: &[playback::Alteration]) -> String {
                     .replace("{from}", &from.to_string())
                     .replace("{to}", &to.to_string())
             }
+            playback::Alteration::CoreOnly => localization::tr("Core stream only"),
         })
         .collect::<Vec<_>>()
         .join(" · ")

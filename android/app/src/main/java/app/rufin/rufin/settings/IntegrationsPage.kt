@@ -229,16 +229,6 @@ private fun IntegrationHero(status: String, action: String? = null, primary: Boo
 }
 
 @Composable
-private fun LinkRow(preferences: PreferencesConnection, title: String, summary: String?, url: String) {
-    val context = LocalContext.current
-    SettingsRow(title, summary = summary, trailing = { RufinIcon("rufin-external-link-symbolic", null, Modifier.size(20.dp)) },
-        modifier = Modifier.clickable {
-            try { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
-            catch (error: Exception) { preferences.showFeedback(error.message ?: translate("Could not open browser")) }
-        })
-}
-
-@Composable
 private fun ScrobblingSwitches(accounts: ScrobblingAccounts, enabled: Boolean, nowPlaying: Boolean, description: String? = null,
     update: (ScrobblingPreferences, Boolean, Boolean) -> ScrobblingPreferences) {
     SettingsGroup(translate("Scrobbling"), description) {

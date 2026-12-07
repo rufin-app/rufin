@@ -55,6 +55,9 @@ internal class SettingsHighlight {
 
 internal val LocalSettingsHighlight = compositionLocalOf<SettingsHighlight?> { null }
 
+/** Opens a page of Settings at a row, as a search result does: from outside Settings, such as the output sheet. */
+internal val LocalOpenSettings = compositionLocalOf<(MoreDestination, SettingsTarget) -> Unit> { { _, _ -> } }
+
 /** Shows the tab of type [T] a search result opened its page for. */
 @Composable
 internal inline fun <reified T : SettingsTab> SearchedTab(crossinline show: (T) -> Unit) {
@@ -182,6 +185,7 @@ internal fun settingsSearchItems(model: RufinConnection, preferences: Preference
     page(MoreDestination.Playback, PlaybackTab.Audio) {
         rows(null, "Audio output", "Loudness normalization", "Normalization scope", "Target loudness", "Volume scale",
             "Audio fade on play/pause")
+        group("Bit-perfect playback")
         rows("Speed", "Playback speed", "Preserve pitch")
     }
     page(MoreDestination.Playback, PlaybackTab.Video) {

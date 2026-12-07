@@ -24,6 +24,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import app.rufin.rufin.ui.focusRing
@@ -842,17 +843,19 @@ private fun PlayerControls(player: PlayerConnection, modifier: Modifier, play: I
 @Composable
 private fun PlayerSourceInfo(player: PlayerConnection) {
     val labels by remember(player) { derivedStateOf { player.sourceLabels } }
-    FlowRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-        verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        // Filled like the player's other boxes, so a chip reads as one against any background.
-        if (player.live) Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-            Box(Modifier.padding(horizontal = 10.dp, vertical = 2.dp)) { LiveMark(MaterialTheme.typography.bodySmall) }
-        }
-        labels.forEach { label ->
-            Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-                Text(label, Modifier.padding(horizontal = 10.dp, vertical = 2.dp),
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface)
+    // One line, centered while it fits and scrolling sideways when it doesn't.
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        Row(Modifier.horizontalScroll(rememberScrollState()).widthIn(min = maxWidth).padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
+            // Filled like the player's other boxes, so a chip reads as one against any background.
+            if (player.live) Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+                Box(Modifier.padding(horizontal = 10.dp, vertical = 2.dp)) { LiveMark(MaterialTheme.typography.bodySmall) }
+            }
+            labels.forEach { label ->
+                Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+                    Text(label, Modifier.padding(horizontal = 10.dp, vertical = 2.dp), maxLines = 1, softWrap = false,
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface)
+                }
             }
         }
     }

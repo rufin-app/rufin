@@ -215,7 +215,8 @@ class RufinService : MediaLibraryService() {
             duck = AndroidAudioTrack::duck,
             resume = {
                 try { play() } catch (error: Exception) { nativePlayer.failed(error) }
-            })
+            },
+            holdsOutput = { holdsOutput })
         wakeLock = getSystemService(PowerManager::class.java)
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Rufin:playback")
         wakeLock.setReferenceCounted(false)
@@ -334,7 +335,16 @@ class RufinService : MediaLibraryService() {
                 val settings = started.settings()
                 val preferences = settings.subscribePreferences()
                 try {
-                    while (isActive) keepRunning(withContext(Dispatchers.Default) { preferences.next() }.player.application.keepRunningInBackground)
+                    while (isActive) {
+                        val player = withContext(Dispatchers.Default) { preferences.next() }.player
+                        keepRunning(player.application.keepRunningInBackground)
+                        val held = player.playback.audioOutput?.takeIf { it in player.playback.bitPerfectOutputs }
+                        outputs.hold(held)
+                        if ((held != null) != holdsOutput) {
+                            holdsOutput = held != null
+                            audioFocus.refresh()
+                        }
+                    }
                 } finally {
                     keepRunning(false)
                     preferences.destroy(); settings.destroy()
@@ -368,7 +378,7 @@ class RufinService : MediaLibraryService() {
                     state.notices.forEach { notice ->
                         when (notice) {
                             is PlaybackNotice.OperationFailed -> mutablePlaybackNotices.tryEmit(notice.v1)
-                            is PlaybackNotice.ServerMessage -> mutablePlaybackNotices.tryEmit(notice.v1)
+                            is PlaybackNotice.Message -> mutablePlaybackNotices.tryEmit(notice.v1)
                             else -> Unit
                         }
                     }
@@ -417,6 +427,9 @@ class RufinService : MediaLibraryService() {
         }
 
     }
+
+    /** Rufin holds its output for bit-perfect playback, as the settings say. */
+    private var holdsOutput = false
 
     /** What "Keep running in the background" asks, and whether Android started it. */
     private var keepRunning = false

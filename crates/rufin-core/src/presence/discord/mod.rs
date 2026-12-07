@@ -576,6 +576,7 @@ pub(crate) mod tests {
                 audio_output: None,
                 playback_output: playback::PlaybackOutput::Local,
                 sleep_timer: None,
+                output_setup: None,
             },
         }
     }

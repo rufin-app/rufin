@@ -815,7 +815,7 @@ function initLayout() {
     $("main-menu").hidePopover();
     $("about-dialog").showModal();
   });
-  for (const [anchor, popup] of [["main-menu-button", "main-menu"], ["sleep-timer-button", "sleep-timer"], ["playback-settings-button", "playback-settings"]]) {
+  for (const [anchor, popup] of [["main-menu-button", "main-menu"], ["sleep-timer-button", "sleep-timer"], ["playback-settings-button", "playback-settings"], ["playback-bit-perfect-tip-button", "playback-bit-perfect-tip"]]) {
     $(anchor).removeAttribute("popovertarget");
     $(anchor).addEventListener("click", () => {
       if ($(popup).matches(":popover-open")) $(popup).hidePopover();

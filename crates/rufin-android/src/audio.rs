@@ -10,6 +10,29 @@ use jni::{
 
 static TRACK_CLASS: OnceLock<Global<JClass<'static>>> = OnceLock::new();
 
+/// The compressed formats the route media takes now plays undecoded, sent as IEC 61937 bursts.
+static BURSTS: Mutex<Vec<AndroidBurstFormat>> = Mutex::new(Vec::new());
+
+/// A compressed format Android passes to the receiver on the route, and its bursts' rate.
+#[derive(Clone, Debug, PartialEq, uniffi::Record)]
+pub struct AndroidBurstFormat {
+    pub codec: playback::ReceiverCodec,
+    pub rate: u32,
+}
+
+/// RufinService's list of what the route takes undecoded, each time the route changes.
+#[uniffi::export]
+pub fn set_burst_formats(formats: Vec<AndroidBurstFormat>) {
+    *BURSTS
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner()) = formats;
+}
+
+/// Android's `AudioFormat` encodings.
+const ENCODING_PCM_16BIT: i32 = 2;
+const ENCODING_PCM_FLOAT: i32 = 4;
+const ENCODING_IEC61937: i32 = 13;
+
 pub(crate) fn register(env: &mut Env<'_>) -> jni::errors::Result<()> {
     let class = env.find_class(jni_str!("app/rufin/rufin/platform/AndroidAudioTrack"))?;
     let _ = TRACK_CLASS.set(env.new_global_ref(class)?);
@@ -113,11 +136,41 @@ mod imp {
             })
         }
     }
-    impl BaseSinkImpl for AudioTrackSink {}
+    impl BaseSinkImpl for AudioTrackSink {
+        /// PCM, then the bursts of each compressed format the route takes undecoded, named by
+        /// their codec so only a stream packed for it matches.
+        fn caps(&self, filter: Option<&gst::Caps>) -> Option<gst::Caps> {
+            let mut caps = self.obj().static_pad("sink")?.pad_template_caps();
+            for format in BURSTS.lock().unwrap_or_else(|p| p.into_inner()).iter() {
+                let codec = match format.codec {
+                    playback::ReceiverCodec::Ac3 => "ac3",
+                    playback::ReceiverCodec::Eac3 => "eac3",
+                    playback::ReceiverCodec::Dts => "dts",
+                };
+                // Appended: merging drops a structure the PCM ones already cover.
+                caps.make_mut().append(
+                    audio::AudioCapsBuilder::new_interleaved()
+                        .format(audio::AudioFormat::S16le)
+                        .channels(2)
+                        .rate(format.rate as i32)
+                        .field(audio_processing::IEC61937_CODEC, codec)
+                        .build(),
+                );
+            }
+            Some(match filter {
+                Some(filter) => filter.intersect_with_mode(&caps, gst::CapsIntersectMode::First),
+                None => caps,
+            })
+        }
+    }
     impl AudioBaseSinkImpl for AudioTrackSink {}
     impl AudioSinkImpl for AudioTrackSink {
         fn prepare(&self, spec: &mut audio::AudioRingBufferSpec) -> Result<(), gst::LoggableError> {
             let info = spec.audio_info();
+            let bursts = spec
+                .caps()
+                .structure(0)
+                .is_some_and(|caps| caps.has_field(audio_processing::IEC61937_CODEC));
             let (track, frames) = JavaVM::singleton()
                 .and_then(|vm| {
                     vm.attach_current_thread(|env| {
@@ -127,10 +180,12 @@ mod imp {
                             &[
                                 JValue::Int(info.rate() as i32),
                                 JValue::Int(info.channels() as i32),
-                                JValue::Int(if info.format() == audio::AudioFormat::F32le {
-                                    4
+                                JValue::Int(if bursts {
+                                    ENCODING_IEC61937
+                                } else if info.format() == audio::AudioFormat::F32le {
+                                    ENCODING_PCM_FLOAT
                                 } else {
-                                    2
+                                    ENCODING_PCM_16BIT
                                 }),
                                 JValue::Int(spec.segsize() * spec.segtotal()),
                             ],

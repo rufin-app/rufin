@@ -507,6 +507,11 @@ button.lyric-row:hover {
   width: 90px;
   min-width: 34px;
 }
+/* A fixed level leaves the slider insensitive, as GTK's. */
+#volume:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
 
 #app[data-bar="desktop"][data-actions="volume"] :is(#current-favorite, #toggle-right),
 #app[data-bar="desktop"][data-actions="favorite"] #toggle-right {
@@ -977,7 +982,8 @@ button.lyric-row:hover {
 }
 
 #playback-settings,
-#sleep-timer {
+#sleep-timer,
+.menu-tip {
   position: fixed;
   inset: auto;
   margin: 0;
@@ -988,6 +994,10 @@ button.lyric-row:hover {
   border: 1px solid var(--line);
   border-radius: 9px;
   box-shadow: 0 8px 30px #0004;
+}
+.menu-tip {
+  max-width: 280px;
+  padding: 12px;
 }
 
 .queue-track:hover {

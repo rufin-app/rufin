@@ -113,6 +113,12 @@ macro_rules! playback_preference_fields {
                 /// The outputs Rufin holds for itself, each taking every stream unchanged.
                 #[serde(default)]
                 bit_perfect_outputs: Vec<String> = Vec::new();
+                /// How each held output plays where it doesn't play as its device offers.
+                #[serde(default)]
+                bit_perfect_options: Vec<BitPerfectOptions> = Vec::new();
+                /// This device's kernel keeps a USB output from switching to its full mode.
+                #[serde(default)]
+                full_mode_blocked: bool = false;
                 #[serde(default = "default_playback_rate")]
                 playback_rate: f64 = DEFAULT_PLAYBACK_RATE => set_playback_rate;
                 #[serde(default = "default_true")]
@@ -215,12 +221,92 @@ macro_rules! define_playback_preferences {
 }
 playback_preference_fields!(define_playback_preferences);
 
+/// How one held output plays.
+#[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
+#[cfg_attr(feature = "bindings", derive(uniffi::Record))]
+pub struct BitPerfectOptions {
+    pub output: String,
+    /// Rates it doesn't play: a track at one plays at the nearest higher whole multiple kept,
+    /// else the highest kept. A rate it offers later plays.
+    #[serde(default)]
+    pub left_out_rates: Vec<u32>,
+    /// Silence before audio once the output opens or changes rate, in milliseconds, past the
+    /// time the device itself asks for: for receivers slow to lock.
+    #[serde(default)]
+    pub lock_delay_ms: u32,
+    /// What the receiver behind an output that can't tell (S/PDIF) decodes, as its user says:
+    /// those formats pass to it undecoded.
+    #[serde(default)]
+    pub receiver_codecs: Vec<crate::ReceiverCodec>,
+    /// A USB output that came up in its basic profile plays in its full mode, with more rates.
+    #[serde(default)]
+    pub full_mode: bool,
+    /// What its last check learned of it, in the mode it was checked in.
+    #[serde(default)]
+    pub checked: Option<crate::HeldOutput>,
+}
+
 impl PlaybackSettings {
+    /// How the selected output plays while it's held.
+    pub fn held_output_options(&self) -> BitPerfectOptions {
+        self.audio_output
+            .as_ref()
+            .and_then(|output| {
+                self.bit_perfect_options
+                    .iter()
+                    .find(|options| &options.output == output)
+            })
+            .cloned()
+            .unwrap_or_default()
+    }
+
     /// The selected output is held for Rufin alone and takes every stream unchanged.
     pub fn bit_perfect(&self) -> bool {
         self.audio_output
             .as_ref()
             .is_some_and(|output| self.bit_perfect_outputs.contains(output))
+    }
+
+    /// Whether `output` was set up for bit-perfect playback: a check of it passed.
+    pub fn bit_perfect_set_up(&self, output: &str) -> bool {
+        self.bit_perfect_options
+            .iter()
+            .any(|options| options.output == output && options.checked.is_some())
+    }
+
+    /// How `output` plays held: what its setup saved, or the defaults.
+    pub fn bit_perfect_options(&self, output: &str) -> BitPerfectOptions {
+        self.bit_perfect_options
+            .iter()
+            .find(|options| options.output == output)
+            .cloned()
+            .unwrap_or_else(|| BitPerfectOptions {
+                output: output.to_owned(),
+                ..BitPerfectOptions::default()
+            })
+    }
+
+    /// Saves how an output plays held.
+    pub fn save_bit_perfect_options(&mut self, options: BitPerfectOptions) {
+        self.bit_perfect_options
+            .retain(|saved| saved.output != options.output);
+        self.bit_perfect_options.push(options);
+    }
+
+    /// Turns bit-perfect playback on or off for `output`, as its switch does. Android holds only
+    /// the output chosen, and it plays through Android's own routing while Rufin holds none: there
+    /// turning one on chooses it in place of the one held before, and turning it off gives the
+    /// output back to that routing.
+    pub fn turn_bit_perfect(&mut self, output: &str, on: bool) {
+        if cfg!(target_os = "android") {
+            if let Some(held) = self.audio_output.take() {
+                self.set_bit_perfect(&held, false);
+            }
+            if on {
+                self.audio_output = Some(output.to_owned());
+            }
+        }
+        self.set_bit_perfect(output, on);
     }
 
     /// Holds `output` for Rufin alone, or gives it back to the system.

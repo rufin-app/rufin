@@ -669,8 +669,10 @@
       </div>
       <div id="playback-settings" popover="auto" role="menu" aria-label="{{ localization::tr("Settings") }}">
         <div id="playback-settings-main">
-        <p class="pref-note" id="playback-casting" hidden>{{ localization::tr("Audio processing is unavailable while casting") }}</p>
-        <label class="menu-switch">{{ localization::tr("Audio output") }}<select class="audio-output" data-setting="/playback/audio_output" aria-label="{{ localization::tr("Audio output") }}"></select></label>
+        <p class="pref-note" id="playback-processing-off" data-casting="{{ localization::tr("Audio processing is unavailable while casting") }}" hidden></p>
+        <label class="menu-switch">{{ localization::tr("Audio output") }}<select class="audio-output" aria-label="{{ localization::tr("Audio output") }}"></select></label>
+        <label class="menu-switch" id="playback-bit-perfect" hidden><span class="pref-label"><span>{{ localization::tr("Bit-perfect playback") }}</span><small id="playback-bit-perfect-status" data-choose-device="{{ localization::tr("Choose a device for bit-perfect playback") }}"></small></span><button type="button" class="icon-button" id="playback-bit-perfect-tip-button" popovertarget="playback-bit-perfect-tip" title="{{ localization::tr("About bit-perfect playback") }}" aria-label="{{ localization::tr("About bit-perfect playback") }}">{% call m::icon("rufin-dialog-information-symbolic") %}{% endcall %}</button><input type="checkbox" role="switch" id="playback-bit-perfect-switch" aria-label="{{ localization::tr("Bit-perfect playback") }}" /></label>
+        <div id="playback-bit-perfect-tip" class="menu-tip" popover="auto"><p>{{ rufin_core::settings::presentation::bit_perfect_tip() }}</p><a href="#" id="playback-bit-perfect-settings">{{ localization::tr("Bit-perfect settings") }}</a></div>
         <button class="menu-item" role="menuitem" type="button" id="playback-equalizer"><span>{{ localization::tr("Equalizer") }}</span><span class="menu-state"><span id="playback-equalizer-state"></span>{% call m::icon("rufin-go-next-symbolic") %}{% endcall %}</span></button>
         <div id="playback-processing">
           <div class="menu-switch">{{ localization::tr("Transition mode") }}{% call m::transition_mode("transition-mode") %}{% endcall %}</div>

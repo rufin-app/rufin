@@ -87,7 +87,7 @@ pub struct PlayerPreferenceOptions {
 
 /// Which playback preference rows show, on every client's playback page and player settings.
 #[cfg_attr(feature = "bindings", derive(uniffi::Record))]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct PlaybackRows {
     /// Crossfade duration and Skip same-album crossfade: while tracks crossfade.
     pub crossfade: bool,
@@ -95,7 +95,15 @@ pub struct PlaybackRows {
     pub normalization_scope: bool,
     /// Target loudness: while normalization is EBU R128.
     pub target_loudness: bool,
+    /// Why speed, loudness normalization, the equalizer and effects, crossfade and fades are
+    /// off, their settings kept; None while they apply.
+    pub processing_off: Option<String>,
 }
+
+/// Why the equalizer and the rest of the audio processing are off: the output takes every
+/// sample unchanged.
+pub(crate) const BIT_PERFECT_PROCESSING_OFF: &str =
+    localization::msgid("Audio processing is off during bit-perfect playback");
 
 #[cfg_attr(feature = "bindings", uniffi::export)]
 pub fn playback_rows(playback: PlaybackSettings) -> PlaybackRows {
@@ -103,6 +111,44 @@ pub fn playback_rows(playback: PlaybackSettings) -> PlaybackRows {
         crossfade: playback.transition_mode == PlaybackTransitionMode::Crossfade,
         normalization_scope: playback.loudness_normalization != LoudnessNormalization::Off,
         target_loudness: playback.loudness_normalization == LoudnessNormalization::EbuR128,
+        processing_off: playback
+            .bit_perfect()
+            .then(|| localization::tr(BIT_PERFECT_PROCESSING_OFF)),
+    }
+}
+
+/// What the Bit-perfect row beside the output choice shows.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum BitPerfectChoice {
+    /// The selected output can't be held, nor can any other: no row.
+    Hidden,
+    /// System default while a device could be held: bit-perfect playback needs it chosen.
+    ChooseDevice,
+    /// The selected output's switch, off, before its setup: turning it on opens the setup.
+    NotSetUp,
+    /// The selected output's switch, off.
+    Off,
+    /// The selected output's switch, on, also while Rufin can't hold it: it can be turned off.
+    On,
+}
+
+pub fn bit_perfect_choice(
+    playback: &PlaybackSettings,
+    outputs: &[playback::AudioOutput],
+) -> BitPerfectChoice {
+    let mut holdable = outputs.iter().filter(|output| output.holdable);
+    match &playback.audio_output {
+        None if holdable.next().is_some() => BitPerfectChoice::ChooseDevice,
+        Some(_) if playback.bit_perfect() => BitPerfectChoice::On,
+        Some(selected) if holdable.any(|output| output.id == *selected) => {
+            if playback.bit_perfect_set_up(selected) {
+                BitPerfectChoice::Off
+            } else {
+                BitPerfectChoice::NotSetUp
+            }
+        }
+        _ => BitPerfectChoice::Hidden,
     }
 }
 

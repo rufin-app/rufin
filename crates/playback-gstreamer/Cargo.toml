@@ -22,11 +22,19 @@ tracing.workspace = true
 
 [target.'cfg(target_os = "linux")'.dependencies]
 alsa.workspace = true
+alsa-sys.workspace = true
 gio.workspace = true
 glib-unix.workspace = true
 
+[target.'cfg(target_os = "android")'.dependencies]
+libc = "0.2"
+
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+libc = "0.2"
+
 [target.'cfg(target_os = "macos")'.dependencies]
-objc2-core-audio.workspace = true
+objc2-core-audio = { workspace = true, features = ["objc2-core-audio-types"] }
+objc2-core-audio-types.workspace = true
 
 [target.'cfg(target_os = "windows")'.dependencies]
 windows = { workspace = true, features = [

@@ -1,0 +1,124 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<interface domain="rufin">
+  <requires lib="gtk" version="4.20" />
+  <requires lib="libadwaita" version="1.9" />
+  <object class="AdwExpanderRow" id="output">
+    <property name="use-markup">false</property>
+    <child type="suffix">
+      <object class="GtkSwitch" id="on">
+        <property name="valign">center</property>
+      </object>
+    </child>
+    <child>
+      <object class="AdwActionRow" id="tone">
+        <property name="use-markup">false</property>
+        <property name="title" translatable="yes">Test tone</property>
+        <child type="suffix">
+          <object class="AdwSpinner" id="checking">
+            <property name="visible">false</property>
+          </object>
+        </child>
+        <child type="suffix">
+          <object class="GtkButton" id="check">
+            <property name="valign">center</property>
+          </object>
+        </child>
+      </object>
+    </child>
+    <child>
+      <object class="AdwSwitchRow" id="full_mode">
+        <property name="title" translatable="yes">Full mode</property>
+        <property name="subtitle" translatable="yes">More rates, such as 44.1 kHz. Some phones then need the device replugged.</property>
+        <property name="visible">false</property>
+      </object>
+    </child>
+    <child>
+      <object class="AdwPreferencesRow" id="rates">
+        <property name="title" translatable="yes">Rates</property>
+        <property name="activatable">false</property>
+        <property name="visible">false</property>
+        <property name="child">
+          <object class="GtkBox">
+            <property name="orientation">vertical</property>
+            <property name="spacing">3</property>
+            <property name="margin-top">8</property>
+            <property name="margin-bottom">10</property>
+            <property name="margin-start">12</property>
+            <property name="margin-end">12</property>
+            <child>
+              <object class="GtkLabel" id="rates_title">
+                <property name="label" translatable="yes">Rates</property>
+                <property name="xalign">0</property>
+                <property name="wrap">true</property>
+              </object>
+            </child>
+            <child>
+              <object class="GtkLabel">
+                <property name="label" translatable="yes">Tap a rate to leave it out; tracks at it are converted</property>
+                <property name="xalign">0</property>
+                <property name="wrap">true</property>
+                <style><class name="subtitle" /></style>
+              </object>
+            </child>
+            <child>
+              <object class="AdwWrapBox" id="rate_toggles">
+                <property name="child-spacing">6</property>
+                <property name="line-spacing">6</property>
+                <property name="margin-top">6</property>
+                <accessibility>
+                  <relation name="labelled-by">rates_title</relation>
+                </accessibility>
+              </object>
+            </child>
+          </object>
+        </property>
+      </object>
+    </child>
+    <child>
+      <object class="AdwSpinRow" id="lock_delay">
+        <property name="title" translatable="yes">Lock delay (ms)</property>
+        <property name="subtitle" translatable="yes">Silence before playback, for receivers slow to lock</property>
+        <property name="adjustment">
+          <object class="GtkAdjustment">
+            <property name="lower">0</property>
+            <property name="upper">5000</property>
+            <property name="step-increment">50</property>
+            <property name="page-increment">500</property>
+          </object>
+        </property>
+      </object>
+    </child>
+    <child>
+      <object class="AdwSwitchRow" id="receiver_ac3">
+        <property name="title" translatable="yes">Dolby Digital</property>
+        <property name="subtitle" translatable="yes">Your receiver decodes</property>
+        <property name="visible">false</property>
+      </object>
+    </child>
+    <child>
+      <object class="AdwSwitchRow" id="receiver_dts">
+        <property name="title" translatable="yes">DTS</property>
+        <property name="subtitle" translatable="yes">Your receiver decodes</property>
+        <property name="visible">false</property>
+      </object>
+    </child>
+    <child>
+      <object class="AdwActionRow" id="decodes">
+        <property name="use-markup">false</property>
+        <property name="title" translatable="yes">Your receiver decodes</property>
+        <property name="subtitle-selectable">true</property>
+        <property name="visible">false</property>
+        <style><class name="property" /></style>
+      </object>
+    </child>
+    <child>
+      <object class="AdwActionRow" id="volume">
+        <property name="use-markup">false</property>
+        <property name="title" translatable="yes">Volume</property>
+        <property name="subtitle-selectable">true</property>
+        <property name="visible">false</property>
+        <style><class name="property" /></style>
+      </object>
+    </child>
+  </object>
+</interface>

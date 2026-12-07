@@ -1710,6 +1710,36 @@ label.saved-filter-chip {
   background: color-mix(in srgb, currentColor 12%, transparent);
 }
 
+/* Bit-perfect playback's rates: one the output plays is tinted like an applied filter, one left
+   out is struck through. */
+button.rate-toggle {
+  min-height: 28px;
+  padding: 0 11px;
+  border-radius: 999px;
+  font-weight: 600;
+  background: none;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 15%, transparent);
+}
+
+button.rate-toggle:not(:checked) > label {
+  opacity: var(--dim-opacity);
+  text-decoration-line: line-through;
+}
+
+button.rate-toggle:hover {
+  background: color-mix(in srgb, currentColor 7%, transparent);
+}
+
+button.rate-toggle:checked {
+  color: var(--accent-color);
+  background: color-mix(in srgb, var(--accent-bg-color) 16%, transparent);
+  box-shadow: none;
+}
+
+button.rate-toggle:checked:hover {
+  background: color-mix(in srgb, var(--accent-bg-color) 24%, transparent);
+}
+
 .track-toolbar button.library-toolbar-icon-button.filter-on {
   color: var(--accent-color);
   background: color-mix(in srgb, var(--accent-bg-color) 16%, transparent);
@@ -4020,6 +4050,8 @@ preferencespage.backup-settings row:not(.entry):not(.spin) > box.header {
 
 
 .connect-device-online .subtitle { color: var(--success-color); }
+.bit-perfect-unchanged .subtitle { color: var(--success-color); }
+.bit-perfect-altered .subtitle { color: var(--warning-color); }
 .connect-device-offline .subtitle { color: var(--error-color); }
 
 .connect-progress trough,

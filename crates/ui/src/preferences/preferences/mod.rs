@@ -1,6 +1,7 @@
 mod activity;
 mod advanced;
 pub mod backup;
+mod bit_perfect;
 use crate::shell::shell::Shell;
 use crate::widgets::layout::{
     LARGE_POPUP_BASE_HEIGHT, large_popup_content_height, text_scaled_width,
@@ -439,6 +440,36 @@ fn present_preferences_on(shell: &Rc<Shell>, item: &PreferencesSearchItem) {
             focus_preferences_search_item(&page, &item);
         }
     });
+}
+
+/// Opens `url` in the browser when `row` is activated: a row that links out of Rufin.
+fn open_link(row: &adw::ActionRow, shell: &Rc<Shell>, url: &'static str) {
+    let shell = Rc::downgrade(shell);
+    row.connect_activated(move |_| {
+        let Some(shell) = shell.upgrade() else {
+            return;
+        };
+        gtk::UriLauncher::new(url).launch(
+            Some(&shell.chrome.window),
+            None::<&gtk::gio::Cancellable>,
+            |_| {},
+        );
+    });
+}
+
+/// Opens Preferences on the bit-perfect settings, as searching for them does.
+pub fn present_bit_perfect_settings(shell: &Rc<Shell>) {
+    let page = PreferencesPageKind::Playback;
+    present_preferences_on(
+        shell,
+        &PreferencesSearchItem {
+            page,
+            title: localization::tr(bit_perfect::BIT_PERFECT_TITLE),
+            context: page.title(),
+            searchable_text: String::new(),
+            target: None,
+        },
+    );
 }
 
 fn build_preferences_dialog(
@@ -921,6 +952,15 @@ fn preferences_search_target(
         if found {
             return Some(widget.clone());
         }
+    }
+    // A group whose rows are made as it shows is found by its own title.
+    if item.target.is_none()
+        && let Some(group) = widget.downcast_ref::<adw::PreferencesGroup>()
+        && group.is_visible()
+        && group.title() == item.title.as_str()
+        && item.context == item.page.title()
+    {
+        return Some(widget.clone());
     }
     if item.target.is_none()
         && let Some(label) = widget.downcast_ref::<gtk::Label>()

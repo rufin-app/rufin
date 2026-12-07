@@ -9,14 +9,71 @@ pub(super) fn routes() -> Router<ProductHandles> {
         .route("/api/equalizer/response", get(response))
         .route("/api/equalizer/autoeq", get(autoeq))
         .route("/api/playback/outputs", get(outputs))
+        .route("/api/playback/output-check", post(check_output))
+        .route("/api/playback/bit-perfect", post(set_bit_perfect))
+        .route("/api/playback/bit-perfect-options", post(save_options))
 }
-/// This host's audio devices, as GTK's Audio output lists them, and the receiver's name while casting.
+/// Holds the output, playing as {BitPerfectOptions} say ({output} alone for its saved or
+/// default way), and plays the check's tone through it; what it learns is saved once the tone
+/// ends. The playback view's `controls.output_setup` follows it.
+async fn check_output(
+    State(products): State<ProductHandles>,
+    axum::Json(options): axum::Json<playback::BitPerfectOptions>,
+) -> Result<Response<Body>, Error> {
+    let playback = Arc::clone(&products.playback);
+    tokio::task::spawn_blocking(move || playback.check_output(options))
+        .await
+        .map_err(internal)?;
+    Ok(json_response(StatusCode::OK, json!({"accepted": true})))
+}
+#[derive(Deserialize)]
+struct BitPerfectSwitch {
+    output: String,
+    on: bool,
+}
+/// Turns bit-perfect playback on or off for {output, on}; an output not set up yet is checked
+/// first and turns on once its check passes.
+async fn set_bit_perfect(
+    State(products): State<ProductHandles>,
+    axum::Json(switch): axum::Json<BitPerfectSwitch>,
+) -> Result<Response<Body>, Error> {
+    let playback = Arc::clone(&products.playback);
+    tokio::task::spawn_blocking(move || playback.set_bit_perfect(switch.output, switch.on))
+        .await
+        .map_err(internal)?;
+    Ok(json_response(StatusCode::OK, json!({"accepted": true})))
+}
+/// Saves how an output plays held, {BitPerfectOptions}; another Full mode checks it again.
+async fn save_options(
+    State(products): State<ProductHandles>,
+    axum::Json(options): axum::Json<playback::BitPerfectOptions>,
+) -> Result<Response<Body>, Error> {
+    let playback = Arc::clone(&products.playback);
+    tokio::task::spawn_blocking(move || playback.save_bit_perfect_options(options))
+        .await
+        .map_err(internal)?;
+    Ok(json_response(StatusCode::OK, json!({"accepted": true})))
+}
+/// This host's audio devices, as GTK's Audio output lists them, the receiver's name while
+/// casting, the Bit-perfect row beside the choice with why processing is off, and each output
+/// Rufin can hold as the bit-perfect settings show it (`bit_perfect_settings`).
 async fn outputs(State(products): State<ProductHandles>) -> Result<Response<Body>, Error> {
     let playback = products.playback.clone();
-    let selected = products.settings.load().playback.audio_output.clone();
+    let settings = products.settings.load().playback.clone();
     let value = tokio::task::spawn_blocking(move || {
-        let devices: Vec<_> = playback
-            .available_audio_outputs()
+        let outputs = playback.available_audio_outputs();
+        let bit_perfect = rufin_core::settings::bit_perfect_choice(&settings, &outputs);
+        let held: Vec<_> = playback
+            .bit_perfect_outputs(outputs.clone())
+            .into_iter()
+            .map(|view| {
+                json!({"output": view.output, "name": view.name, "on": view.on, "status": view.status,
+                    "checking": view.checking, "failed": view.failed, "result": view.result, "options": view.options,
+                    "rates": view.rates, "full_mode": view.full_mode, "asks_receiver": view.asks_receiver,
+                    "receiver_decodes": view.receiver_decodes, "volume": view.volume})
+            })
+            .collect();
+        let devices: Vec<_> = outputs
             .into_iter()
             .map(|output| json!({"id": output.id, "name": output.name}))
             .collect();
@@ -24,7 +81,8 @@ async fn outputs(State(products): State<ProductHandles>) -> Result<Response<Body
             playback::PlaybackOutput::Remote(output) => Some(output.name),
             _ => None,
         };
-        json!({"devices": devices, "selected": selected, "casting": casting})
+        let processing_off = rufin_core::settings::playback_rows(settings.clone()).processing_off;
+        json!({"devices": devices, "selected": settings.audio_output, "casting": casting, "bit_perfect": bit_perfect, "bit_perfect_outputs": settings.bit_perfect_outputs, "bit_perfect_options": settings.bit_perfect_options, "bit_perfect_settings": held, "processing_off": processing_off})
     })
     .await
     .map_err(internal)?;

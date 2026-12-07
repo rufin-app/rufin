@@ -40,6 +40,7 @@ fn configure_gstreamer<'local>(
 ) -> jni::errors::Result<()> {
     gst::init().or_else(|error| env.throw(error.to_string()))?;
     crate::audio::register(env)?;
+    crate::outputs::register().or_else(|error| env.throw(error.to_string()))?;
     // Use the bundled primary audio decoders before Android's MediaCodec adapters.
     for decoder in gst::ElementFactory::factories_with_type(
         gst::ElementFactoryType::DECODER | gst::ElementFactoryType::MEDIA_AUDIO,

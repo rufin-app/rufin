@@ -583,6 +583,7 @@ mod freedesktop {
                     audio_output: None,
                     playback_output: playback::PlaybackOutput::Local,
                     sleep_timer: None,
+                    output_setup: None,
                 },
             }
         }

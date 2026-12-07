@@ -1,5 +1,8 @@
 package app.rufin.rufin.settings
 
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -307,4 +310,15 @@ internal fun SettingsReorderRows(items: List<SettingsReorderItem>,
     } }
     }
     }
+}
+
+/** A row that opens [url] in the browser, its link mark at its end. */
+@Composable
+internal fun LinkRow(preferences: PreferencesConnection, title: String, summary: String?, url: String) {
+    val context = LocalContext.current
+    SettingsRow(title, summary = summary, trailing = { RufinIcon("rufin-external-link-symbolic", null, Modifier.size(20.dp)) },
+        modifier = Modifier.clickable {
+            try { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+            catch (error: Exception) { preferences.showFeedback(error.message ?: translate("Could not open browser")) }
+        })
 }

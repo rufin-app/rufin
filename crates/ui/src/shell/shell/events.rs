@@ -542,7 +542,7 @@ fn finish_playback_projection(
             playback::PlaybackNotice::OperationFailed(error) => {
                 show_playback_failure(shell, &next_player, error);
             }
-            playback::PlaybackNotice::ServerMessage(text) => {
+            playback::PlaybackNotice::Message(text) => {
                 shell.control_feedback.show_feedback_toast(text);
             }
         }
@@ -959,6 +959,7 @@ mod tests {
                 audio_output: None,
                 playback_output: playback::PlaybackOutput::Local,
                 sleep_timer: None,
+                output_setup: None,
             },
         }
     }

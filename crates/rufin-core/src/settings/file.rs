@@ -358,6 +358,8 @@ const STATE: &[&str] = &[
     "/lyrics_provider_settings_version",
     "/playback/audio_output",
     "/playback/bit_perfect_outputs",
+    "/playback/bit_perfect_options",
+    "/playback/full_mode_blocked",
     "/playback/muted",
     "/playback/volume",
     "/queue_lyrics_height",

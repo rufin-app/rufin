@@ -38,6 +38,59 @@
                       </object>
                     </child>
                     <child>
+                      <object class="AdwActionRow" id="bit_perfect">
+                        <property name="title" translatable="yes">Bit-perfect playback</property>
+                        <property name="use-markup">false</property>
+                        <property name="activatable-widget">bit_perfect_switch</property>
+                        <property name="visible">false</property>
+                        <child type="suffix">
+                          <object class="GtkMenuButton" id="bit_perfect_tip">
+                            <property name="icon-name">rufin-dialog-information-symbolic</property>
+                            <property name="tooltip-text" translatable="yes">About bit-perfect playback</property>
+                            <property name="valign">center</property>
+                            <style><class name="flat"/></style>
+                            <accessibility>
+                              <property name="label" translatable="yes">About bit-perfect playback</property>
+                            </accessibility>
+                            <property name="popover">
+                              <object class="GtkPopover">
+                                <property name="child">
+                                  <object class="GtkBox">
+                                    <property name="orientation">vertical</property>
+                                    <property name="spacing">8</property>
+                                    <property name="margin-top">6</property>
+                                    <property name="margin-bottom">6</property>
+                                    <property name="margin-start">6</property>
+                                    <property name="margin-end">6</property>
+                                    <child>
+                                      <object class="GtkLabel" id="bit_perfect_holding">
+                                        <property name="wrap">true</property>
+                                        <property name="max-width-chars">32</property>
+                                        <property name="xalign">0</property>
+                                      </object>
+                                    </child>
+                                    <child>
+                                      <object class="GtkLabel" id="bit_perfect_settings">
+                                        <property name="xalign">0</property>
+                                      </object>
+                                    </child>
+                                  </object>
+                                </property>
+                              </object>
+                            </property>
+                          </object>
+                        </child>
+                        <child type="suffix">
+                          <object class="GtkSwitch" id="bit_perfect_switch">
+                            <property name="valign">center</property>
+                            <accessibility>
+                              <property name="label" translatable="yes">Bit-perfect playback</property>
+                            </accessibility>
+                          </object>
+                        </child>
+                      </object>
+                    </child>
+                    <child>
                       <object class="AdwActionRow" id="equalizer">
                         <property name="title" translatable="yes">Equalizer</property>
                         <property name="activatable">true</property>

@@ -200,6 +200,19 @@ impl Default for Iec61937Framer {
     }
 }
 
+/// The caps of the bursts a parsed stream packs into, or None for a stream the framer refuses.
+/// Whether they carry only its core shows once frames arrive.
+pub fn iec61937_caps(parsed: &gst::CapsRef) -> Option<gst::Caps> {
+    let takes = <imp::Iec61937Framer as ElementImpl>::pad_templates()
+        .iter()
+        .find(|template| template.direction() == gst::PadDirection::Sink)?
+        .caps()
+        .can_intersect(parsed);
+    takes
+        .then(|| Input::from_caps(parsed))?
+        .map(|input| input.caps(false))
+}
+
 mod imp {
     use super::*;
 

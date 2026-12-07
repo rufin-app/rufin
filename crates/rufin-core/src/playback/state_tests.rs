@@ -2157,3 +2157,79 @@ fn first_sample() -> ClockSample {
         local_period: "2026-01".into(),
     }
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_held_output_goes_back_after_a_pause_or_when_another_app_asks() {
+    let output = "gst-device:card".to_string();
+    let settings = PlaybackSettings {
+        audio_output: Some(output.clone()),
+        bit_perfect_outputs: vec![output],
+        ..PlaybackSettings::default()
+    };
+    let (mut session, commands, _guards) = skip_session(settings).await;
+    let at = |millis| ClockSample {
+        monotonic_millis: millis,
+        unix_seconds: 0,
+        local_period: "1970-01".into(),
+    };
+    let released = || {
+        commands
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|command| matches!(command, BackendCommand::Release))
+            .count()
+    };
+    let run = session.current_run().unwrap();
+    session.stream_resolved(
+        run,
+        PreparedStream::from(audio_processing::ResolvedStream::new(
+            "https://example.test/track-0",
+        )),
+    );
+    let state = |session: &mut Player, state, millis| {
+        session.handle_backend(BackendEvent::State { run, state }, &at(millis));
+        session.check_release(&at(millis));
+    };
+    state(&mut session, BackendState::Playing, 0);
+
+    // Playing, it stays Rufin's, whoever asks.
+    session.handle_backend(BackendEvent::ReleaseRequested, &at(0));
+    session.check_release(&at(60_000));
+    assert_eq!(released(), 0);
+
+    // Paused, it goes back after the grace period; the run stays where it is.
+    session.sequence.set_progress_millis(42_000);
+    session.set_playing(false, &at(1_000));
+    state(&mut session, BackendState::Paused, 1_000);
+    session.check_release(&at(1_000 + RELEASE_AFTER_MILLIS - 1));
+    assert_eq!(released(), 0);
+    session.check_release(&at(1_000 + RELEASE_AFTER_MILLIS));
+    assert_eq!(released(), 1);
+    assert_eq!(session.status(), TransportStatus::Paused);
+
+    // Playing again loads the run where it was.
+    session.set_playing(true, &at(20_000));
+    assert!(commands.lock().unwrap().iter().any(|command| matches!(
+        command,
+        BackendCommand::Start { run: started, start_position_millis: 42_000, .. } if *started == run
+    )));
+    state(&mut session, BackendState::Playing, 20_000);
+
+    // Another application asking while it's paused gets it at once.
+    session.set_playing(false, &at(21_000));
+    state(&mut session, BackendState::Paused, 21_000);
+    session.handle_backend(BackendEvent::ReleaseRequested, &at(21_001));
+    assert_eq!(released(), 2);
+
+    // Stopped, turning bit-perfect off gives it back at once.
+    session.set_playing(true, &at(30_000));
+    state(&mut session, BackendState::Playing, 30_000);
+    session.stop(&at(31_000), false);
+    session.check_release(&at(31_000));
+    let mut settings = session.settings.clone();
+    settings.bit_perfect_outputs.clear();
+    session.update_settings(settings);
+    session.check_release(&at(31_001));
+    assert_eq!(released(), 3);
+}

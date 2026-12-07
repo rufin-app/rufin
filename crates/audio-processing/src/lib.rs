@@ -10,7 +10,7 @@ pub mod effects;
 mod fingerprint;
 pub use fingerprint::{AudioFingerprint, FINGERPRINT_VERSION, fingerprint_audio};
 mod iec61937;
-pub use iec61937::{IEC61937_CODEC, IEC61937_CORE, Iec61937Framer};
+pub use iec61937::{IEC61937_CODEC, IEC61937_CORE, Iec61937Framer, iec61937_caps};
 mod loudness;
 mod media_input;
 mod payload_hash;

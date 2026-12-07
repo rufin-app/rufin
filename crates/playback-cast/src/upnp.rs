@@ -262,6 +262,7 @@ impl UpnpController {
             BackendCommand::ConfigureAudio(_) => "ConfigureAudio",
             BackendCommand::SetPlaybackRate(_) => "SetPlaybackRate",
             BackendCommand::SetPictureEnabled(_) => "SetPictureEnabled",
+            BackendCommand::Release => "Release",
         };
         let _span = tracing::debug_span!(
             "upnp_command",
@@ -444,6 +445,7 @@ impl UpnpController {
             | BackendCommand::ConfigureAudio(_)
             | BackendCommand::SetPlaybackRate(_)
             | BackendCommand::SetPictureEnabled(_)
+            | BackendCommand::Release
             | BackendCommand::Play { .. }
             | BackendCommand::Pause { .. }
             | BackendCommand::FadeOut { .. }

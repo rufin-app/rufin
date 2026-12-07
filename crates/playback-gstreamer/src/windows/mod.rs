@@ -112,6 +112,10 @@ impl super::direct::DirectDevice for HeldEndpoint {
         }
         volume.can_mute()
     }
+
+    fn has_own_volume(&self) -> bool {
+        self.volume.is_some()
+    }
 }
 
 impl Drop for HeldEndpoint {

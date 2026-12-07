@@ -51,6 +51,7 @@ flate2 = "1.1.10"
 tar = "0.4.46"
 adw = { package = "libadwaita", version = "0.9.1" }
 alsa = "0.12.1"
+alsa-sys = "0.6.1"
 apple-native-keyring-store = { version = "1.0.1", features = ["keychain"] }
 async-channel = "2.5.0"
 ashpd = { version = "0.14.0", default-features = false, features = [
@@ -102,6 +103,7 @@ notify = "8.2.0"
 objc2 = "0.6.4"
 objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "NSImage"] }
 objc2-core-audio = { version = "0.3.2", default-features = false, features = ["std", "AudioHardware"] }
+objc2-core-audio-types = { version = "0.3.2", default-features = false, features = ["std", "CoreAudioBaseTypes"] }
 objc2-foundation = { version = "0.3.2", default-features = false, features = [
     "std",
     "NSDictionary",

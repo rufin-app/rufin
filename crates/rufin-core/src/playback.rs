@@ -8,6 +8,7 @@ pub use equalizer::{
 };
 mod connect;
 mod continuation;
+mod output_check;
 mod plex;
 mod preview;
 mod queue;
@@ -115,6 +116,10 @@ pub struct PlaybackOwner {
     station_feed: Mutex<Option<(playback::RunId, tokio::task::AbortHandle)>>,
     /// The Listening overview's background track.
     preview: Mutex<preview::Preview>,
+    /// The output checked for bit-perfect playback, on a backend of its own.
+    output_check: Mutex<output_check::OutputCheck>,
+    /// Playback holds an output for bit-perfect playback, where no preview plays.
+    holds_output: std::sync::atomic::AtomicBool,
 }
 
 enum PlaybackStoreWork {
@@ -399,6 +404,8 @@ impl PlaybackOwner {
             sought_cover: Mutex::default(),
             station_feed: Mutex::default(),
             preview: Mutex::default(),
+            output_check: Mutex::default(),
+            holds_output: Default::default(),
         });
         let weak = Arc::downgrade(&owner);
         // The queue restores after the Catalog loaded, so the first full pass has nothing to
@@ -586,8 +593,16 @@ impl PlaybackOwner {
         active
     }
 
-    fn publish(&self, projection: PlaybackProjection, current_media_changed: bool) {
-        if projection.view.transport.effective_state() == playback::TransportStatus::Playing {
+    fn publish(&self, mut projection: PlaybackProjection, current_media_changed: bool) {
+        projection.view.controls.output_setup = self.output_setup();
+        // Whatever starts playing here stops the preview first: a held output opens only once
+        // nothing else plays to it.
+        if matches!(
+            projection.view.transport.effective_state(),
+            playback::TransportStatus::Resolving
+                | playback::TransportStatus::Buffering
+                | playback::TransportStatus::Playing
+        ) {
             self.stop_preview();
         }
         if current_media_changed {

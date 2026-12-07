@@ -1,5 +1,6 @@
 use super::audio::{
-    OutputWatch, audio_output_is_available, passthrough_allowed, selected_output_unavailable,
+    OutputWatch, audio_output_is_available, passthrough_allowed, release_direct_device,
+    selected_output_unavailable, take_release_request,
 };
 use super::direct::decoded_format;
 use super::pipeline::{AboutToFinishAction, Picture, PlayerPipeline, SourceClock};
@@ -250,6 +251,8 @@ fn telemetry_key(event: &BackendEvent) -> Option<(RunId, TelemetryKind)> {
         | BackendEvent::NextPreparationFailed { .. }
         | BackendEvent::AudioApplied { .. }
         | BackendEvent::OutputReturned
+        | BackendEvent::ReleaseRequested
+        | BackendEvent::OutputHeld { .. }
         | BackendEvent::DefaultOutputChanged { .. }
         | BackendEvent::ProcessingApplied { .. }
         | BackendEvent::ProcessingFailed { .. }
@@ -507,6 +510,8 @@ pub(super) struct GaplessPlayback {
     pub(super) next_needed: Option<RunId>,
     // The output takes one stream: crossfades play as gapless.
     pub(super) one_stream: bool,
+    // Each item starts a session of its own: a held output passes this one's stream undecoded.
+    pub(super) ends_with_stream: bool,
 }
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) enum StatusFadeTarget {
@@ -1163,9 +1168,15 @@ impl GstEngine {
                     "GStreamer audio configuration requested"
                 );
                 let previous_settings = self.settings();
-                // A held output opens anew, and so does the shared one it gives way to.
+                // A held output opens anew, and so does the shared one it gives way to; so does
+                // a held one whose rates or lock delay change.
                 let output_changed = previous_settings.audio_output != settings.audio_output
-                    || previous_settings.bit_perfect != settings.bit_perfect;
+                    || previous_settings.bit_perfect != settings.bit_perfect
+                    || settings.bit_perfect
+                        && (previous_settings.bit_perfect_left_out
+                            != settings.bit_perfect_left_out
+                            || previous_settings.lock_delay_ms != settings.lock_delay_ms
+                            || previous_settings.full_mode != settings.full_mode);
                 if output_changed {
                     // A crossfade tail never moves to the new device.
                     self.finish_overlap();
@@ -1199,9 +1210,11 @@ impl GstEngine {
                             self.push_state(BackendState::Paused);
                         }
                     }
-                    // A passed-through session's output is outside the audio graph.
+                    // A passed-through session's output is outside the audio graph, and a held
+                    // one opens a session of its own.
                     let retargeted = if output_changed
                         && !audio_output_change_requires_restart()
+                        && !settings.bit_perfect
                         && !self.active_pipeline().takes_one_stream()
                     {
                         self.active_pipeline_mut()
@@ -1279,6 +1292,11 @@ impl GstEngine {
             BackendCommand::SetVisualizerEnabled(enabled) => self.set_visualizer_enabled(enabled),
             BackendCommand::SetPictureEnabled(enabled) => {
                 self.set_picture_enabled(enabled);
+                Ok(())
+            }
+            BackendCommand::Release => {
+                self.retire_playback();
+                self.release_held_output();
                 Ok(())
             }
             BackendCommand::Play { run } => {
@@ -1723,11 +1741,15 @@ impl GstEngine {
         }
     }
 
-    /// A setting that changes samples continues the current track decoded.
+    /// A setting that changes samples continues the current track decoded. A held output's
+    /// level is its own, and nothing else changes its samples.
     fn end_passthrough_if_needed(&mut self) -> Result<(), BackendFailure> {
         let Some(format) = self.active_pipeline().bitstream_format() else {
             return Ok(());
         };
+        if self.active_pipeline().direct_device().is_some() {
+            return Ok(());
+        }
         let current = self.current_item()?;
         let allowed = {
             let shared = lock_recover(&self.shared);
@@ -1889,11 +1911,28 @@ impl GstEngine {
         if outputs_changed {
             self.outputs_changed();
         }
+        self.sync_hold();
         true
+    }
+
+    /// The engine's identity as the holder of an output, as its pipelines name it.
+    fn holder(&self) -> usize {
+        Arc::as_ptr(&self.shared) as usize
+    }
+
+    /// A held output gives way to another application that asks only while nothing plays.
+    fn sync_hold(&self) {
+        let pipeline = self.active_pipeline();
+        if let Some(device) = pipeline.direct_device() {
+            device.set_playing(self.desired_playing && pipeline.has_session());
+        }
     }
 
     /// What plays on a device that left stops where it is, to play on when the device is back.
     fn outputs_changed(&mut self) {
+        if take_release_request(self.holder()) {
+            push_event(&self.events, BackendEvent::ReleaseRequested);
+        }
         let settings = self.settings();
         let Some(change) = self
             .outputs
@@ -1998,10 +2037,25 @@ impl GstEngine {
         let Some(tuple) = output.tuple() else {
             return;
         };
-        let decoded = caps
-            .cloned()
-            .or_else(|| output.element().static_pad("sink")?.current_caps())
-            .and_then(|caps| decoded_format(&caps));
+        // Each stream that reaches the held output tells what the output is, before what it gets.
+        if caps.is_some() {
+            push_event(
+                &self.events,
+                BackendEvent::OutputHeld {
+                    held: super::direct::held_output(&**device),
+                },
+            );
+        }
+        let reached = caps.cloned().or_else(|| output.facts().current_caps());
+        let decoded = reached.as_ref().and_then(|caps| decoded_format(caps));
+        let core_only = reached
+            .as_ref()
+            .and_then(|caps| {
+                caps.structure(0)?
+                    .get::<bool>(audio_processing::IEC61937_CORE)
+                    .ok()
+            })
+            .unwrap_or(false);
         let readback = match caps.is_none().then(|| device.readback()).transpose() {
             Ok(readback) => readback.flatten(),
             Err(reason) => {
@@ -2035,6 +2089,8 @@ impl GstEngine {
                     decoded,
                     output: tuple,
                     readback,
+                    own_volume: device.has_own_volume(),
+                    core_only,
                 },
             );
         }
@@ -2200,6 +2256,14 @@ impl GstEngine {
                 }
             }
             MessageView::Latency(_) => self.pipeline_for_slot(slot).recalculate_latency(),
+            // A held or passed-through output plays with no volume element, which playsink
+            // says each time it builds its audio chain.
+            MessageView::Warning(warning)
+                if warning.error().matches(gst::StreamError::NotImplemented)
+                    && self.pipeline_for_slot(slot).takes_one_stream() =>
+            {
+                debug!(?slot, message = %warning.error(), "GStreamer playback warning");
+            }
             MessageView::Warning(warning) => {
                 warn!(?slot, message = %warning.error(), details = ?warning.debug(), "GStreamer playback warning");
             }
@@ -3606,7 +3670,16 @@ impl GstEngine {
         self.transition = Transition::None;
         self.stop_pipeline(Slot::Primary);
         self.stop_pipeline(Slot::Secondary);
+        // A held output gets back its rate and level when Rufin quits.
+        self.release_held_output();
         self.sync_picture();
+    }
+
+    /// Lets go of the output held here: its sinks stop and the hold ends.
+    fn release_held_output(&mut self) {
+        self.pipeline_for_slot_mut(Slot::Primary).release_output();
+        self.pipeline_for_slot_mut(Slot::Secondary).release_output();
+        release_direct_device(self.holder());
     }
 }
 
@@ -3735,6 +3808,10 @@ pub(super) fn about_to_finish_action(
     if gapless.pending.is_some() {
         // The next source can finish reading before its stream-start arrives.
         gapless.about_to_finish_pending = true;
+        return AboutToFinishAction::Ignore;
+    }
+    if gapless.ends_with_stream {
+        gapless.about_to_finish_pending = false;
         return AboutToFinishAction::Ignore;
     }
 
@@ -4114,6 +4191,204 @@ mod tests {
                 if *run == RunId::new(1)
                     && *decoded == DecodedFormat { float: false, bits: 16, rate: 8_000, channels: 1 }
                     && *output == tuple(SampleFormat::S32)
+        )));
+    }
+
+    #[test]
+    fn held_output_passes_what_the_receiver_decodes_as_iec61937_bursts() {
+        let _device = lock_recover(&super::audio::TEST_DIRECT_DEVICE_USE);
+        use super::direct::TestDevice;
+        ensure_gstreamer_initialized().unwrap();
+        // 12 E-AC3 5.1 frames at 48 kHz: bursts at four times the rate.
+        let path =
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/surround-a.eac3");
+        let bursts = OutputTuple {
+            format: SampleFormat::S16,
+            valid_bits: 16,
+            rate: 192_000,
+            channels: 2,
+            channel_mask: None,
+        };
+        let framed = {
+            let pipeline = gst::Pipeline::new();
+            let source = gst::ElementFactory::make("filesrc")
+                .property("location", &path)
+                .build()
+                .unwrap();
+            let parser = gst::ElementFactory::make("ac3parse").build().unwrap();
+            let framer = audio_processing::Iec61937Framer::new().upcast::<gst::Element>();
+            let sink = gstreamer_app::AppSink::builder().sync(false).build();
+            let chain = [&source, &parser, &framer, sink.upcast_ref()];
+            pipeline.add_many(chain).unwrap();
+            gst::Element::link_many(chain).unwrap();
+            pipeline.set_state(gst::State::Playing).unwrap();
+            let mut framed = Vec::new();
+            while let Ok(sample) = sink.pull_sample() {
+                framed.extend_from_slice(&sample.buffer().unwrap().map_readable().unwrap());
+            }
+            pipeline.set_state(gst::State::Null).unwrap();
+            framed
+        };
+        *lock_recover(&super::audio::TEST_DIRECT_DEVICE) = Some(Arc::new(TestDevice {
+            tuples: vec![bursts],
+        }));
+        let events = Arc::new(Mutex::new(EventMailbox::default()));
+        let mut engine = GstEngine::new(Arc::clone(&events), None);
+        engine.handle_command(BackendCommand::ConfigureAudio(BackendAudioSettings {
+            bit_perfect: true,
+            fade_on_status_change: false,
+            ..BackendAudioSettings::default()
+        }));
+        engine.handle_command(BackendCommand::Start {
+            run: RunId::new(1),
+            current: ResolvedStream::new(gst::glib::filename_to_uri(&path, None).unwrap().as_str())
+                .into(),
+            next: None,
+            start_position_millis: 0,
+            playback_rate: 1.0,
+        });
+        let (mut output, mut reported) = (Vec::new(), Vec::new());
+        let deadline = Instant::now() + Duration::from_secs(10);
+        while !reported
+            .iter()
+            .any(|event| matches!(event, BackendEvent::Ended { .. }))
+        {
+            engine.poll_bus();
+            engine.tick();
+            reported.extend(lock_recover(&events).drain());
+            if let Some(error) = reported
+                .iter()
+                .find(|event| matches!(event, BackendEvent::Error { .. }))
+            {
+                panic!("passthrough failed: {error:?}");
+            }
+            let sink = engine
+                .active_pipeline()
+                .audio_output()
+                .and_then(|output| output.downcast::<gstreamer_app::AppSink>().ok());
+            while let Some(sample) = sink
+                .as_ref()
+                .and_then(|sink| sink.try_pull_sample(gst::ClockTime::ZERO))
+            {
+                output.extend_from_slice(&sample.buffer().unwrap().map_readable().unwrap());
+            }
+            assert!(
+                Instant::now() < deadline,
+                "passthrough stopped at {} bytes",
+                output.len()
+            );
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        *lock_recover(&super::audio::TEST_DIRECT_DEVICE) = None;
+        engine.shutdown();
+
+        assert!(!framed.is_empty());
+        assert_eq!(output, framed, "the bursts reached the output changed");
+        assert!(reported.iter().any(|event| matches!(
+            event,
+            BackendEvent::Bitstream { run, active: true } if *run == RunId::new(1)
+        )));
+        assert!(reported.iter().any(|event| matches!(
+            event,
+            BackendEvent::DirectOutput { run, output, core_only: false, .. }
+                if *run == RunId::new(1) && *output == bursts
+        )));
+    }
+
+    #[test]
+    fn shared_output_packs_the_bursts_it_names() {
+        ensure_gstreamer_initialized().unwrap();
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("stereo.ac3");
+        let encode = gst::parse::launch(&format!(
+            "audiotestsrc num-buffers=40 ! audio/x-raw,rate=48000,channels=2 \
+             ! avenc_ac3 bitrate=192000 ! ac3parse ! filesink location={}",
+            path.display()
+        ))
+        .unwrap();
+        encode.set_state(gst::State::Playing).unwrap();
+        encode
+            .bus()
+            .unwrap()
+            .timed_pop_filtered(gst::ClockTime::from_seconds(10), &[gst::MessageType::Eos]);
+        encode.set_state(gst::State::Null).unwrap();
+        let framed = {
+            let pipeline = gst::Pipeline::new();
+            let source = gst::ElementFactory::make("filesrc")
+                .property("location", &path)
+                .build()
+                .unwrap();
+            let parser = gst::ElementFactory::make("ac3parse").build().unwrap();
+            let framer = audio_processing::Iec61937Framer::new().upcast::<gst::Element>();
+            let sink = gstreamer_app::AppSink::builder().sync(false).build();
+            let chain = [&source, &parser, &framer, sink.upcast_ref()];
+            pipeline.add_many(chain).unwrap();
+            gst::Element::link_many(chain).unwrap();
+            pipeline.set_state(gst::State::Playing).unwrap();
+            let mut framed = Vec::new();
+            while let Ok(sample) = sink.pull_sample() {
+                framed.extend_from_slice(&sample.buffer().unwrap().map_readable().unwrap());
+            }
+            pipeline.set_state(gst::State::Null).unwrap();
+            framed
+        };
+        let events = Arc::new(Mutex::new(EventMailbox::default()));
+        let mut engine = GstEngine::new(Arc::clone(&events), None);
+        engine.handle_command(BackendCommand::ConfigureAudio(BackendAudioSettings {
+            audio_output: Some("appsink".into()),
+            fade_on_status_change: false,
+            ..BackendAudioSettings::default()
+        }));
+        engine.handle_command(BackendCommand::Start {
+            run: RunId::new(1),
+            current: ResolvedStream::new(gst::glib::filename_to_uri(&path, None).unwrap().as_str())
+                .into(),
+            next: None,
+            start_position_millis: 0,
+            playback_rate: 1.0,
+        });
+        let (mut output, mut reported) = (Vec::new(), Vec::new());
+        let deadline = Instant::now() + Duration::from_secs(10);
+        while !reported
+            .iter()
+            .any(|event| matches!(event, BackendEvent::Ended { .. }))
+        {
+            engine.poll_bus();
+            engine.tick();
+            reported.extend(lock_recover(&events).drain());
+            if let Some(error) = reported
+                .iter()
+                .find(|event| matches!(event, BackendEvent::Error { .. }))
+            {
+                panic!("passthrough failed: {error:?}");
+            }
+            let sink = engine
+                .active_pipeline()
+                .audio_output()
+                .and_then(|output| output.downcast::<gstreamer_app::AppSink>().ok());
+            while let Some(sample) = sink
+                .as_ref()
+                .and_then(|sink| sink.try_pull_sample(gst::ClockTime::ZERO))
+            {
+                let caps = sample.caps().unwrap().structure(0).unwrap().to_owned();
+                if caps.has_field(audio_processing::IEC61937_CODEC) {
+                    output.extend_from_slice(&sample.buffer().unwrap().map_readable().unwrap());
+                }
+            }
+            assert!(
+                Instant::now() < deadline,
+                "passthrough stopped at {} bytes",
+                output.len()
+            );
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        engine.shutdown();
+
+        assert!(!framed.is_empty());
+        assert_eq!(output, framed, "the bursts reached the output changed");
+        assert!(reported.iter().any(|event| matches!(
+            event,
+            BackendEvent::Bitstream { run, active: true } if *run == RunId::new(1)
         )));
     }
 
