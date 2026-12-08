@@ -375,6 +375,8 @@ pub fn copy_document(uri: &str, destination: &Path) -> SourceResult<()> {
     Ok(())
 }
 
+/// The document the playlist at `uri` names by `relative`: beside it, or for an absolute path
+/// the one a root holds at that place on storage.
 pub fn resolve_document_relative(
     uri: &str,
     relative: &str,

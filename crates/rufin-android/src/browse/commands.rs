@@ -556,13 +556,16 @@ impl AndroidLibrary {
             .await
             .map_err(error)?
             .map_err(error)?;
-        let row = self
-            .catalog
-            .playlists(&[imported.playlist], &ReadCancellation::new())
-            .await
-            .map_err(error)?
-            .pop()
-            .ok_or_else(|| error("Playlist no longer exists"))?;
+        let catalog = self.catalog.clone();
+        let row = run_read(&self.runtime, move |cancel| async move {
+            catalog
+                .playlists(&[imported.playlist], &cancel)
+                .await
+                .map_err(error)
+        })
+        .await?
+        .pop()
+        .ok_or_else(|| error("Playlist no longer exists"))?;
         Ok(AndroidPlaylistImport {
             row: Row::Playlist(library::PlaylistListRow::Playlist(row)).into(),
             skipped: imported.skipped,

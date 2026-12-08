@@ -412,13 +412,24 @@ pub(crate) async fn import_document_on(
         }
         let mut locators = Vec::new();
         for entry in &mut document.entries {
-            if url::Url::parse(&entry.locator).is_err()
+            // A path names the document a library folder holds there: beside the playlist, or
+            // on storage as another player wrote it. One no folder holds stays a path.
+            let relative = url::Url::parse(&entry.locator).is_err()
                 && !std::path::Path::new(&entry.locator).is_absolute()
-                && !entry.locator.starts_with("\\\\")
-            {
-                entry.locator = sources::resolve_document_relative(&uri, &entry.locator, &roots)
-                    .map_err(string_error)?
-                    .uri;
+                && !entry.locator.starts_with("\\\\");
+            let path = if relative {
+                Some(entry.locator.clone())
+            } else {
+                library::playlist_locator(&entry.locator, std::path::Path::new("."))
+                    .and_then(|uri| library::file_media_path(&uri))
+                    .map(|path| path.to_string_lossy().into_owned())
+            };
+            if let Some(path) = path {
+                match sources::resolve_document_relative(&uri, &path, &roots) {
+                    Ok(found) => entry.locator = found.uri,
+                    Err(sources::SourceError::NotFound) if !relative => {}
+                    Err(error) => return Err(string_error(error)),
+                }
             }
             if entry.locator.starts_with("content:") {
                 let identity = sources::document_identity(&entry.locator).map_err(string_error)?;

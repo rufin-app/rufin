@@ -11,6 +11,8 @@ import android.database.Cursor
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Environment
+import android.os.storage.StorageManager
 import android.provider.DocumentsContract
 import android.provider.MediaStore
 import android.provider.OpenableColumns
@@ -628,8 +630,9 @@ class AndroidDocuments(
             DocumentsContract.getDocumentId(first) == DocumentsContract.getDocumentId(second)
 
     private fun resolveRelative(uri: Uri, relative: String, roots: JSONArray): JSONObject {
-        if (isMedia(uri)) return resolveMediaRelative(uri, relative)
         val grants = (0 until roots.length()).map { Uri.parse(roots.getJSONObject(it).getString("uri")) }
+        if (relative.startsWith("/")) return resolveAbsolute(relative, grants)
+        if (isMedia(uri)) return resolveMediaRelative(uri, relative)
         val parents = findPath(documentUri(uri), grants).dropLast(1).toMutableList()
         for (part in relative.replace('\\', '/').split('/')) {
             when (part) {
@@ -666,11 +669,15 @@ class AndroidDocuments(
                 else -> parts.add(part)
             }
         }
-        val name = parts.removeAt(parts.lastIndex)
-        val folder = parts.joinToString("/") + "/"
-        val collection = MediaStore.Files.getContentUri(
-            if (Build.VERSION.SDK_INT >= 29) MediaStore.getVolumeName(uri) else uri.pathSegments.first(),
-        )
+        return mediaFile(if (Build.VERSION.SDK_INT >= 29) MediaStore.getVolumeName(uri) else uri.pathSegments.first(), parts)
+            ?: throw FileNotFoundException("The related document is unavailable; select its containing folder to grant access")
+    }
+
+    /** The media collection's file at [parts]: under its volume, or from the root before Android 10. */
+    private fun mediaFile(volume: String, parts: List<String>): JSONObject? {
+        val name = parts.last()
+        val folder = parts.dropLast(1).joinToString("/") + "/"
+        val collection = MediaStore.Files.getContentUri(volume)
         val (selection, arguments) = if (Build.VERSION.SDK_INT >= 29) {
             "${MediaStore.MediaColumns.RELATIVE_PATH}=? AND ${MediaStore.MediaColumns.DISPLAY_NAME}=?" to arrayOf(folder, name)
         } else {
@@ -679,6 +686,42 @@ class AndroidDocuments(
         resolver.query(collection, arrayOf(MediaStore.MediaColumns._ID), selection, arguments, null)?.use { cursor ->
             if (cursor.moveToFirst()) return stat(ContentUris.withAppendedId(collection, cursor.getLong(0)))
         }
-        throw FileNotFoundException("The related document is unavailable; select its containing folder to grant access")
+        return null
+    }
+
+    /**
+     * The document a granted folder holds at a path on storage, as other players write playlist
+     * entries. Android grants no reading by path, so the entry plays through that folder.
+     */
+    private fun resolveAbsolute(path: String, grants: List<Uri>): JSONObject {
+        // /sdcard and /storage/self/primary name the primary volume.
+        val file = File(path).canonicalFile
+        for (volume in context.getSystemService(StorageManager::class.java).storageVolumes) {
+            val emulated = volume.isPrimary && volume.isEmulated
+            val directory = (if (Build.VERSION.SDK_INT >= 30) volume.directory
+                else if (emulated) @Suppress("DEPRECATION") Environment.getExternalStorageDirectory()
+                else volume.uuid?.let { File("/storage/$it") })?.canonicalFile ?: continue
+            if (!file.startsWith(directory) || file == directory) continue
+            val relative = file.toRelativeString(directory)
+            // The external storage provider names a document by its volume and its path there.
+            val document = (if (emulated) "primary" else volume.uuid)?.let { "$it:$relative" }
+            for (grant in grants) {
+                if (isMediaCollection(grant)) {
+                    val found = if (Build.VERSION.SDK_INT >= 29) {
+                        (if (volume.isPrimary) MediaStore.VOLUME_EXTERNAL_PRIMARY else volume.uuid?.lowercase())
+                            ?.let { mediaFile(it, relative.split('/')) }
+                    } else mediaFile("external", file.path.trim('/').split('/'))
+                    if (found != null) return found
+                } else if (document != null && grant.authority == "com.android.externalstorage.documents" && DocumentsContract.isTreeUri(grant)) {
+                    val tree = DocumentsContract.getTreeDocumentId(grant)
+                    if (!document.startsWith(if (tree.endsWith(":")) tree else "$tree/")) continue
+                    try { return stat(DocumentsContract.buildDocumentUriUsingTree(grant, document)) }
+                    catch (_: FileNotFoundException) { }
+                    // The provider's answer for a file that is gone.
+                    catch (_: IllegalArgumentException) { }
+                }
+            }
+        }
+        throw FileNotFoundException("No library folder holds the file")
     }
 }
