@@ -212,6 +212,10 @@
           <img class="rufin-icon" src="/icons/rufin.svg" alt="" />
           <h2 id="about-title">Rufin</h2>
           <p class="version">{{ version }}</p>
+          <section class="about-credits" aria-labelledby="about-icon">
+            <h3 id="about-icon">{{ localization::tr("Rufin icon") }}</h3>
+            <a class="metadata-link" href="mailto:{{ rufin_core::about::ICON_EMAIL }}">{{ rufin_core::about::ICON_CREDIT }}</a>
+          </section>
           <section class="about-credits" aria-labelledby="about-avatars">
             <h3 id="about-avatars">{{ localization::tr("Avatars") }}</h3>
             {% for set in avatars %}<a class="metadata-link" href="{{ set.source }}" target="_blank" rel="noopener">{{ set.credit }}</a>{% endfor %}

@@ -65,6 +65,7 @@ internal fun AboutPage(version: String, navigate: (MoreDestination) -> Unit) {
         SettingsGroup {
             val credits = listOfNotNull("${translate("Developers")}\n${facts.developers.joinToString("\n") { it.substringBefore(" <") }}",
                 facts.translators.trim().takeIf { it.isNotEmpty() }?.let { "${translate("Translators")}\n$it" },
+                "${translate("Rufin icon")}\n${facts.icon}",
                 "${translate("Avatars")}\n${facts.avatars.joinToString("\n")}").joinToString("\n\n")
             SettingsRow(translate("Credits"), leading = { SettingsIcon("rufin-people-symbolic") },
                 modifier = Modifier.clickable { details = translate("Credits") to credits })

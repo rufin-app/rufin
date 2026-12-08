@@ -4393,6 +4393,9 @@ msgstr ""
 msgid "Rufin host"
 msgstr ""
 
+msgid "Rufin icon"
+msgstr ""
+
 msgid "Rufin lets go of it after 10 seconds paused."
 msgstr ""
 

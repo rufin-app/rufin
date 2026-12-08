@@ -136,6 +136,7 @@ pub struct AndroidAbout {
     pub chat: String,
     pub developers: Vec<String>,
     pub translators: String,
+    pub icon: String,
     /// Each avatar set's credit line.
     pub avatars: Vec<String>,
     pub copyright: String,
@@ -157,6 +158,7 @@ pub fn about() -> AndroidAbout {
             .map(|name| name.to_string())
             .collect(),
         translators: localization::TRANSLATOR_CREDITS.into(),
+        icon: format!("{} <{}>", about::ICON_CREDIT, about::ICON_EMAIL),
         avatars: (rufin_core::room::avatar_sets().iter())
             .map(|set| set.credit.clone())
             .collect(),

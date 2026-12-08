@@ -860,6 +860,10 @@ fn show_about_dialog(shell: &Shell) {
     dialog.set_application_name(DISPLAY_NAME);
     dialog.set_application_icon(APP_ID);
     dialog.set_translator_credits(TRANSLATOR_CREDITS);
+    dialog.add_credit_section(
+        Some(&tr("Rufin icon")),
+        &[&format!("{} <{}>", about::ICON_CREDIT, about::ICON_EMAIL)],
+    );
     let avatars = (rufin_core::room::avatar_sets().iter())
         .map(|set| format!("{} {}", set.credit, set.source))
         .collect::<Vec<_>>();
