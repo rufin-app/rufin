@@ -4,6 +4,7 @@ fn main() {
     println!("cargo:rerun-if-changed=build.rs");
     println!("cargo:rerun-if-env-changed=RUFIN_PACKAGE");
     println!("cargo:rerun-if-env-changed=RUFIN_COMMIT");
+    println!("cargo:rerun-if-env-changed=RUFIN_VERSION");
     let package = env::var("RUFIN_PACKAGE").unwrap_or_default();
     // A recipe that builds from an archive has no repository to ask and names the commit itself.
     let describe = env::var("RUFIN_COMMIT")
@@ -11,6 +12,13 @@ fn main() {
         .filter(|commit| !commit.trim().is_empty())
         .or_else(repository_describe)
         .unwrap_or_default();
+    // A Nightly build is told its version; Cargo.toml carries the last release's.
+    let version = env::var("RUFIN_VERSION")
+        .ok()
+        .filter(|version| !version.trim().is_empty())
+        .or_else(|| env::var("CARGO_PKG_VERSION").ok())
+        .unwrap_or_default();
+    println!("cargo:rustc-env=RUFIN_BUILD_VERSION={}", version.trim());
     println!("cargo:rustc-env=RUFIN_BUILD_PACKAGE={}", package.trim());
     println!("cargo:rustc-env=RUFIN_BUILD_DESCRIBE={}", describe.trim());
 }

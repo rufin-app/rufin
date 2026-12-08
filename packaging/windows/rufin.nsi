@@ -42,6 +42,10 @@
 !define RUFIN_PROJECT_NAME "Rufin"
 !endif
 
+!ifndef RUFIN_COMMAND_NAME
+!define RUFIN_COMMAND_NAME "rufin"
+!endif
+
 Unicode true
 Name "${RUFIN_DISPLAY_NAME}"
 OutFile "${RUFIN_OUTPUT_DIR}\${RUFIN_PROJECT_NAME}-${RUFIN_VERSION}-setup.exe"
@@ -707,13 +711,13 @@ create_existing_desktop:
         "$INSTDIR\rufin.ico"
 
 no_existing_desktop:
-    ; A terminal finds the rufin command through the user's Path. The command
+    ; A terminal finds the ${RUFIN_COMMAND_NAME} command through the user's Path. The command
     ; edits that value itself, and takes out the entry of an installation that moved.
     ${If} $LegacyInstallOwned == 1
-        nsExec::Exec '"$INSTDIR\cli\rufin.exe" --path-remove "$LegacyInstallDir\cli"'
+        nsExec::Exec '"$INSTDIR\cli\${RUFIN_COMMAND_NAME}.exe" --path-remove "$LegacyInstallDir\cli"'
         Pop $0
     ${EndIf}
-    nsExec::Exec '"$INSTDIR\cli\rufin.exe" --path-add "$INSTDIR\cli"'
+    nsExec::Exec '"$INSTDIR\cli\${RUFIN_COMMAND_NAME}.exe" --path-add "$INSTDIR\cli"'
     Pop $0
     ; All payload and registration writes succeeded. The old files can go now.
     StrCmp $DestinationBackup "" +2
@@ -800,7 +804,7 @@ uninstall_silent_abort:
 
 uninstall_runtime_not_running:
     SetOutPath "$TEMP"
-    nsExec::Exec '"$INSTDIR\cli\rufin.exe" --path-remove "$INSTDIR\cli"'
+    nsExec::Exec '"$INSTDIR\cli\${RUFIN_COMMAND_NAME}.exe" --path-remove "$INSTDIR\cli"'
     Pop $0
     StrCpy $CleanupDir "$INSTDIR"
     Call un.RemoveInstalledFiles

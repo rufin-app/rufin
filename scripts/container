@@ -237,6 +237,7 @@ container_run() {
     for environment_name in \
         RUFIN_RPM_FEDORA_VERSION \
         RUFIN_RPM_TAG \
+        RUFIN_VERSION \
         ANDROID_SERIAL \
         NEXTEST_JOBS; do
         if [[ -n "${!environment_name:-}" ]]; then

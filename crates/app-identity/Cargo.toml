@@ -18,6 +18,7 @@ tempfile.workspace = true
 
 [features]
 development = []
+nightly = []
 
 [lints]
 workspace = true

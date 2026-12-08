@@ -231,7 +231,12 @@ impl AndroidRuntime {
         let (diagnostics, _) = DIAGNOSTICS.get_or_init(|| {
             let installed = Diagnostics::install(
                 paths.state_dir(),
-                Build::new(build_info::DESCRIBE, &system.package, Client::Android),
+                Build::new(
+                    build_info::VERSION,
+                    build_info::DESCRIBE,
+                    &system.package,
+                    Client::Android,
+                ),
                 settings.load().ui.debug_logging,
             );
             installed.0.describe_platform(Platform {

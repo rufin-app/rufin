@@ -238,6 +238,42 @@ phone, or add `https://github.com/rufin-app/rufin` in Obtainium yourself. Androi
 Android Auto lists apps from outside the Play Store once it allows them: in the Android Auto settings, tap **Version**
 ten times to turn on developer mode, then open **Developer settings** from the menu and check **Unknown sources**.
 
+## Nightly builds
+
+Rufin (Nightly) is built from `master` every day. It installs next to a released Rufin and keeps
+its own settings and library. Changes land here first, so it can break.
+
+Flatpak, which updates with your other Flatpaks:
+
+```bash
+flatpak install --user https://nightly.rufin.app/app.rufin.rufin.Nightly.flatpakref
+```
+
+AUR, which installs the `rufin-nightly` command:
+
+```bash
+yay -S rufin-nightly-bin
+```
+
+Nix, downloaded from Rufin's cache:
+
+```bash
+nix run github:rufin-app/rufin-nightly
+```
+
+macOS on Apple Silicon:
+
+```bash
+brew install --cask screwys/tap/rufin@nightly
+xattr -dr com.apple.quarantine "/Applications/Rufin.Nightly.app"
+```
+
+Windows: download the installer from
+[Nightly releases](https://github.com/rufin-app/rufin-nightly/releases/latest). It updates the same
+way the release does.
+
+Android: add `https://github.com/rufin-app/rufin-nightly` in Obtainium.
+
 ## Building locally
 
 <p>

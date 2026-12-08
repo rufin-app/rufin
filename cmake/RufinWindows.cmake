@@ -19,16 +19,6 @@ pkg_get_variable(RUFIN_WINDOWS_GIO_MODULE_DIR gio-2.0 giomoduledir)
 cmake_path(GET RUFIN_WINDOWS_PIXBUF_MODULE_DIR PARENT_PATH RUFIN_WINDOWS_PIXBUF_ABI_DIR)
 cmake_path(GET RUFIN_WINDOWS_PIXBUF_ABI_DIR PARENT_PATH RUFIN_WINDOWS_PIXBUF_ROOT)
 
-if(RUFIN_BUILD_IDENTITY STREQUAL "development")
-  set(RUFIN_WINDOWS_APP_ID app.rufin.rufin.Devel)
-  set(RUFIN_WINDOWS_DISPLAY_NAME "Rufin (Development)")
-  set(RUFIN_WINDOWS_PROJECT_NAME Rufin.Devel)
-else()
-  set(RUFIN_WINDOWS_APP_ID app.rufin.rufin)
-  set(RUFIN_WINDOWS_DISPLAY_NAME Rufin)
-  set(RUFIN_WINDOWS_PROJECT_NAME Rufin)
-endif()
-
 set(RUFIN_WINDOWS_GSPAWN_HELPERS
   "${RUFIN_WINDOWS_GLIB_PREFIX}/bin/gspawn-win64-helper.exe"
   "${RUFIN_WINDOWS_GLIB_PREFIX}/bin/gspawn-win64-helper-console.exe"
@@ -46,7 +36,7 @@ elseif(NOT RUFIN_BUILD_IDENTITY STREQUAL "development")
 endif()
 
 # The app is a window program, which a terminal neither waits for nor shows the output of.
-# The `rufin` on the user's Path is this console program in a folder of its own.
+# The command on the user's Path is this console program in a folder of its own.
 add_custom_target(rufin-cli
   COMMAND "${CMAKE_COMMAND}" -E env
     ${RUFIN_CARGO_ENVIRONMENT}
@@ -60,7 +50,7 @@ add_custom_target(rufin-cli
 install(FILES LICENSE packaging/windows/assets/rufin.ico DESTINATION .)
 install(PROGRAMS
   "${RUFIN_CARGO_TARGET_DIR}/${RUFIN_RESOLVED_CARGO_PROFILE}/rufin-cli.exe"
-  DESTINATION cli RENAME rufin.exe)
+  DESTINATION cli RENAME "${RUFIN_COMMAND_NAME}.exe")
 install(FILES ${RUFIN_WINDOWS_GSPAWN_HELPERS} DESTINATION bin)
 install(FILES ${RUFIN_GSTREAMER_PLUGIN_FILES} DESTINATION lib/gstreamer-1.0)
 install(DIRECTORY
@@ -124,7 +114,7 @@ configure_file(
 install(SCRIPT "${CMAKE_CURRENT_BINARY_DIR}/RufinWindowsInstall.cmake")
 
 set(RUFIN_WINDOWS_STAGE_DIR
-  "${CMAKE_CURRENT_BINARY_DIR}/${RUFIN_WINDOWS_PROJECT_NAME}")
+  "${CMAKE_CURRENT_BINARY_DIR}/${RUFIN_PROJECT_NAME}")
 add_custom_target(rufin-stage
   COMMAND "${CMAKE_COMMAND}" -E rm -rf "${RUFIN_WINDOWS_STAGE_DIR}"
   COMMAND "${CMAKE_COMMAND}" --install "${CMAKE_BINARY_DIR}"
@@ -134,13 +124,13 @@ add_custom_target(rufin-stage
   VERBATIM
 )
 set(RUFIN_WINDOWS_INSTALLER
-  "${RUFIN_ARTIFACT_DIR}/${RUFIN_WINDOWS_PROJECT_NAME}-${RUFIN_VERSION}-setup.exe")
+  "${RUFIN_ARTIFACT_DIR}/${RUFIN_PROJECT_NAME}-${RUFIN_VERSION}-setup.exe")
 add_custom_target(rufin-installer
   COMMAND "${CMAKE_COMMAND}" -E env ${RUFIN_CARGO_ENVIRONMENT}
     "${RUFIN_CARGO}" run ${RUFIN_WINDOWS_CARGO_LOCK_FLAG} -p xtask --
     generate windows-installer "${RUFIN_WINDOWS_STAGE_DIR}" "${CMAKE_CURRENT_BINARY_DIR}/locale"
     "${RUFIN_MAKENSIS}" "${RUFIN_ARTIFACT_DIR}" "${RUFIN_VERSION}"
-    "${RUFIN_WINDOWS_PROJECT_NAME}" "${RUFIN_WINDOWS_DISPLAY_NAME}" "${RUFIN_WINDOWS_APP_ID}"
+    "${RUFIN_PROJECT_NAME}" "${RUFIN_DISPLAY_NAME}" "${RUFIN_APP_ID}" "${RUFIN_COMMAND_NAME}"
   DEPENDS rufin-stage
   BYPRODUCTS "${RUFIN_WINDOWS_INSTALLER}"
   WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"

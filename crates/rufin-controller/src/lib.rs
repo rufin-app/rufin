@@ -97,7 +97,12 @@ fn run_inner(arguments: impl Iterator<Item = std::ffi::OsString>) -> Result<(), 
     let settings = app::startup_settings(&paths);
     let (diagnostics, _stderr) = Diagnostics::install(
         paths.state_dir(),
-        Build::new(build_info::DESCRIBE, build_info::PACKAGE, Client::Headless),
+        Build::new(
+            build_info::VERSION,
+            build_info::DESCRIBE,
+            build_info::PACKAGE,
+            Client::Headless,
+        ),
         settings.load().ui.debug_logging,
     );
     app::with_runtime(|runtime| {

@@ -14,6 +14,11 @@ on:
         required: false
         default: ""
         type: string
+      nightly_version:
+        description: Nightly version that rufin-nightly-bin packages
+        required: false
+        default: ""
+        type: string
       publish:
         required: false
         default: false
@@ -49,6 +54,7 @@ jobs:
           PUBLISH: ${{ inputs.publish }}
           REQUESTED_PACKAGE: ${{ inputs.package }}
           REQUESTED_TAG: ${{ inputs.release_tag }}
+          NIGHTLY_VERSION: ${{ inputs.nightly_version }}
         run: |
           set -euo pipefail
 
@@ -57,6 +63,12 @@ jobs:
 
           case "$package" in
             rufin-bin|rufin-git|both) ;;
+            rufin-nightly-bin)
+              if [[ ! "$NIGHTLY_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ || -n "$release_tag" ]]; then
+                echo "rufin-nightly-bin takes a Nightly version like 1.2.3.45 and no release tag" >&2
+                exit 1
+              fi
+              ;;
             *) echo "Unknown package: $package" >&2; exit 1 ;;
           esac
 
@@ -65,7 +77,7 @@ jobs:
             exit 1
           fi
 
-          if [[ "$PUBLISH" == "true" && "$package" != "rufin-git" && -z "$release_tag" ]]; then
+          if [[ "$PUBLISH" == "true" && ( "$package" == "rufin-bin" || "$package" == "both" ) && -z "$release_tag" ]]; then
             echo "Publishing rufin-bin requires a release tag" >&2
             exit 1
           fi
@@ -81,9 +93,9 @@ jobs:
           } >> "$GITHUB_OUTPUT"
 
   bin-package:
-    name: Build rufin-bin package
+    name: Build ${{ inputs.package == 'rufin-nightly-bin' && 'rufin-nightly-bin' || 'rufin-bin' }} package
     needs: prepare
-    if: needs.prepare.outputs.package == 'rufin-bin' || needs.prepare.outputs.package == 'both'
+    if: needs.prepare.outputs.package == 'rufin-bin' || needs.prepare.outputs.package == 'both' || needs.prepare.outputs.package == 'rufin-nightly-bin'
     runs-on: ubuntu-24.04
     container: archlinux:latest
 
@@ -152,12 +164,26 @@ jobs:
           "
           test "$(uname -m)" = "x86_64"
 
-      - name: Select payload version
+      - name: Select payload
         env:
           RELEASE_TAG: ${{ needs.prepare.outputs.release_tag }}
+          NIGHTLY_VERSION: ${{ inputs.nightly_version }}
         run: |
           set -euo pipefail
           source_dir="$GITHUB_WORKSPACE"
+          if [[ -n "$NIGHTLY_VERSION" ]]; then
+            # The Nightly app keeps to its own prefix, so it installs beside a released Rufin.
+            {
+              echo "PACKAGE_VERSION=$NIGHTLY_VERSION"
+              echo "PACKAGE_NAME=rufin-nightly-bin"
+              echo "PAYLOAD_NAME=rufin-nightly"
+              echo "INSTALL_PREFIX=/opt/rufin-nightly"
+              echo "APP_ID=app.rufin.rufin.Nightly"
+              echo "BUILD_IDENTITY=nightly"
+              echo "RELEASE_URL=$GITHUB_SERVER_URL/rufin-app/rufin-nightly/releases/download/v$NIGHTLY_VERSION"
+            } >> "$GITHUB_ENV"
+            exit 0
+          fi
           version="$(sed -n 's/^version = "\(.*\)"/\1/p' "$source_dir/Cargo.toml" | head -n 1)"
           metainfo_version="$(
             sed -n 's/.*<release version="\([^"]*\)".*/\1/p' \
@@ -168,10 +194,20 @@ jobs:
           if [[ -n "$RELEASE_TAG" ]]; then
             test "${RELEASE_TAG#v}" = "$version"
           fi
-          echo "PACKAGE_VERSION=$version" >> "$GITHUB_ENV"
+          {
+            echo "PACKAGE_VERSION=$version"
+            echo "PACKAGE_NAME=rufin-bin"
+            echo "PAYLOAD_NAME=rufin"
+            echo "INSTALL_PREFIX=/usr"
+            echo "APP_ID=app.rufin.rufin"
+            echo "BUILD_IDENTITY=stable"
+            echo "RELEASE_URL=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$RELEASE_TAG"
+          } >> "$GITHUB_ENV"
 
       - name: Build release payload
         if: ${{ !inputs.publish }}
+        env:
+          NIGHTLY_VERSION: ${{ inputs.nightly_version }}
         run: |
           set -euo pipefail
           source_dir="$GITHUB_WORKSPACE"
@@ -189,21 +225,39 @@ jobs:
                 -B build-cmake \
                 -G Ninja \
                 -DCMAKE_BUILD_TYPE=Release \
-                -DCMAKE_INSTALL_PREFIX=/usr \
-                -DRUFIN_BUILD_IDENTITY=stable \
-                -DRUFIN_PACKAGE='AUR rufin-bin' \
+                -DCMAKE_INSTALL_PREFIX='$INSTALL_PREFIX' \
+                -DRUFIN_BUILD_IDENTITY='$BUILD_IDENTITY' \
+                -DRUFIN_NIGHTLY_VERSION='$NIGHTLY_VERSION' \
+                -DRUFIN_PACKAGE='AUR $PACKAGE_NAME' \
                 -DRUFIN_CARGO_FROZEN=ON
             CARGO_TARGET_DIR='$target_dir' cmake --build build-cmake --target rufin
             DESTDIR='$staging' cmake --install build-cmake
           "
 
-          strip --strip-unneeded "$staging/usr/bin/rufin"
+          strip --strip-unneeded "$staging$INSTALL_PREFIX/bin/rufin"
 
           runuser -u builder -- bash -lc "
             export PATH=/usr/local/sbin:/usr/local/bin:/usr/bin:/bin
             cd '$source_dir'
-            '$target_dir/debug/xtask' verify package-layout '$staging' /usr
+            '$target_dir/debug/xtask' verify package-layout '$staging' '$INSTALL_PREFIX' '$APP_ID'
           "
+          roots=(usr)
+          if [[ "$INSTALL_PREFIX" != /usr ]]; then
+            # Under /usr goes only what the desktop finds by the app's ID, and the command.
+            roots=(opt usr)
+            install -d "$staging/usr/bin"
+            ln -s "$INSTALL_PREFIX/bin/rufin" "$staging/usr/bin/$PAYLOAD_NAME"
+            for file in \
+              "applications/$APP_ID.desktop" \
+              "metainfo/$APP_ID.metainfo.xml" \
+              "icons/hicolor/scalable/apps/$APP_ID.svg" \
+              "icons/hicolor/symbolic/apps/$APP_ID-symbolic.svg"; do
+              install -Dm644 "$staging$INSTALL_PREFIX/share/$file" "$staging/usr/share/$file"
+              rm "$staging$INSTALL_PREFIX/share/$file"
+            done
+            sed -i "s|^Exec=rufin |Exec=$PAYLOAD_NAME |" "$staging/usr/share/applications/$APP_ID.desktop"
+            grep -q "^Exec=$PAYLOAD_NAME " "$staging/usr/share/applications/$APP_ID.desktop"
+          fi
           commit_time="$(runuser -u builder -- git -C "$source_dir" show -s --format=%ct HEAD)"
           tar \
             --sort=name \
@@ -212,35 +266,33 @@ jobs:
             --group=0 \
             --numeric-owner \
             --use-compress-program='zstd -19 -T0' \
-            -cf "$GITHUB_WORKSPACE/dist/rufin-${version}-archlinux-x86_64.tar.zst" \
+            -cf "$GITHUB_WORKSPACE/dist/${PAYLOAD_NAME}-${version}-archlinux-x86_64.tar.zst" \
             -C "$staging" \
-            usr
+            "${roots[@]}"
 
       - name: Download published release payload
         if: inputs.publish
-        env:
-          RELEASE_TAG: ${{ needs.prepare.outputs.release_tag }}
         run: |
           set -euo pipefail
-          archive="rufin-${PACKAGE_VERSION}-archlinux-x86_64.tar.zst"
+          archive="${PAYLOAD_NAME}-${PACKAGE_VERSION}-archlinux-x86_64.tar.zst"
           curl --fail --location \
             --output "$GITHUB_WORKSPACE/dist/$archive" \
-            "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$RELEASE_TAG/$archive"
+            "$RELEASE_URL/$archive"
 
-      - name: Render and build rufin-bin
+      - name: Render and build the package
         run: |
           set -euo pipefail
           asset_version="$PACKAGE_VERSION"
           pkgver="${asset_version//-/_}"
           output="$GITHUB_WORKSPACE/dist/aur-bin"
-          archive="dist/rufin-${asset_version}-archlinux-x86_64.tar.zst"
+          archive="dist/${PAYLOAD_NAME}-${asset_version}-archlinux-x86_64.tar.zst"
           checksum="$(sha256sum "$archive" | awk '{print $1}')"
           install -d -o builder -g builder "$output"
           sed \
             -e "s/@PKGVER@/$pkgver/g" \
             -e "s/@ASSET_VERSION@/$asset_version/g" \
             -e "s/@X86_64_SHA256@/$checksum/g" \
-            packaging/aur/rufin-bin/PKGBUILD.template > "$output/PKGBUILD"
+            "packaging/aur/$PACKAGE_NAME/PKGBUILD.template" > "$output/PKGBUILD"
           if grep -nE '@(PKGVER|ASSET_VERSION|X86_64_SHA256)@' "$output/PKGBUILD"; then
             echo "Rendered PKGBUILD still contains placeholders" >&2
             exit 1
@@ -255,20 +307,21 @@ jobs:
             makepkg --printsrcinfo > .SRCINFO
           "
 
-      - name: Verify built rufin-bin package
+      - name: Verify the built package
         run: |
           set -euo pipefail
-          pkgfile="$(find dist/aur-bin -maxdepth 1 -name 'rufin-bin-*.pkg.tar.zst' -print -quit)"
+          pkgfile="$(find dist/aur-bin -maxdepth 1 -name "$PACKAGE_NAME-*.pkg.tar.zst" -print -quit)"
           test -n "$pkgfile"
           pkgroot="$(mktemp -d)"
           bsdtar -xf "$pkgfile" -C "$pkgroot"
-          test -x "$pkgroot/usr/bin/rufin"
-          test -f "$pkgroot/usr/share/applications/app.rufin.rufin.desktop"
-          test -f "$pkgroot/usr/share/metainfo/app.rufin.rufin.metainfo.xml"
+          test -x "$pkgroot$INSTALL_PREFIX/bin/rufin"
+          test -f "$pkgroot/usr/share/applications/$APP_ID.desktop"
+          test -f "$pkgroot/usr/share/metainfo/$APP_ID.metainfo.xml"
           pacman -U --noconfirm "$pkgfile"
-          desktop-file-validate /usr/share/applications/app.rufin.rufin.desktop
-          appstreamcli validate --no-net /usr/share/metainfo/app.rufin.rufin.metainfo.xml
-          pacman -Rns --noconfirm rufin-bin
+          test -x "/usr/bin/$PAYLOAD_NAME"
+          desktop-file-validate "/usr/share/applications/$APP_ID.desktop"
+          appstreamcli validate --no-net "/usr/share/metainfo/$APP_ID.metainfo.xml"
+          pacman -Rns --noconfirm "$PACKAGE_NAME"
 
       - name: Upload Arch payload
         if: ${{ !inputs.publish }}
@@ -279,7 +332,7 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-      - name: Upload rufin-bin metadata
+      - name: Upload package metadata
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: aur-bin-metadata

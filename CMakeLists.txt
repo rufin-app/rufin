@@ -7,7 +7,9 @@ set(CMAKE_INSTALL_LIBDIR lib CACHE PATH "Library installation directory")
 include(GNUInstallDirs)
 
 set(RUFIN_BUILD_IDENTITY "stable" CACHE STRING "Rufin application identity")
-set_property(CACHE RUFIN_BUILD_IDENTITY PROPERTY STRINGS stable development)
+set_property(CACHE RUFIN_BUILD_IDENTITY PROPERTY STRINGS stable development nightly)
+set(RUFIN_NIGHTLY_VERSION "" CACHE STRING
+  "The version of a Nightly build: the last release and the commits since, as 1.2.3.45")
 set(RUFIN_PACKAGE "" CACHE STRING "How the build is packaged, as the app's log names it")
 set(RUFIN_COMMIT "" CACHE STRING "The source's git describe, for a build outside a repository")
 set(RUFIN_CARGO_PROFILE "auto" CACHE STRING "Cargo profile selected by CMake")
@@ -37,16 +39,28 @@ if(RUFIN_PACKAGE STREQUAL "")
   endif()
 endif()
 
-if(NOT RUFIN_BUILD_IDENTITY STREQUAL "stable"
-   AND NOT RUFIN_BUILD_IDENTITY STREQUAL "development")
-  message(FATAL_ERROR "RUFIN_BUILD_IDENTITY must be stable or development")
-endif()
+# Each identity is an app of its own, installed beside the others under its ID and name.
+# Windows puts a command on the user's Path, which a Nightly installed beside a release
+# cannot share with it.
+set(RUFIN_COMMAND_NAME rufin)
 if(RUFIN_BUILD_IDENTITY STREQUAL "development")
   set(RUFIN_APP_ID app.rufin.rufin.Devel)
-  set(RUFIN_DESKTOP_FILE resources/app.rufin.rufin.Devel.desktop)
-else()
+  set(RUFIN_DISPLAY_NAME "Rufin (Development)")
+  set(RUFIN_PROJECT_NAME Rufin.Devel)
+elseif(RUFIN_BUILD_IDENTITY STREQUAL "nightly")
+  set(RUFIN_APP_ID app.rufin.rufin.Nightly)
+  set(RUFIN_DISPLAY_NAME "Rufin (Nightly)")
+  set(RUFIN_PROJECT_NAME Rufin.Nightly)
+  set(RUFIN_COMMAND_NAME rufin-nightly)
+elseif(RUFIN_BUILD_IDENTITY STREQUAL "stable")
   set(RUFIN_APP_ID app.rufin.rufin)
-  set(RUFIN_DESKTOP_FILE resources/app.rufin.rufin.desktop)
+  set(RUFIN_DISPLAY_NAME Rufin)
+  set(RUFIN_PROJECT_NAME Rufin)
+else()
+  message(FATAL_ERROR "RUFIN_BUILD_IDENTITY must be stable, development or nightly")
+endif()
+if(NOT RUFIN_NIGHTLY_VERSION STREQUAL "" AND NOT RUFIN_BUILD_IDENTITY STREQUAL "nightly")
+  message(FATAL_ERROR "RUFIN_NIGHTLY_VERSION is for the nightly identity")
 endif()
 
 if(NOT CMAKE_BUILD_TYPE)
@@ -68,6 +82,12 @@ if(NOT RUFIN_VERSION_LINE)
 endif()
 string(REGEX REPLACE [=[^version = "([^"]+)".*]=] "\\1" RUFIN_VERSION
   "${RUFIN_VERSION_LINE}")
+if(NOT RUFIN_NIGHTLY_VERSION STREQUAL "")
+  if(NOT RUFIN_NIGHTLY_VERSION MATCHES [=[^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$]=])
+    message(FATAL_ERROR "RUFIN_NIGHTLY_VERSION must look like 1.2.3.45")
+  endif()
+  set(RUFIN_VERSION "${RUFIN_NIGHTLY_VERSION}")
+endif()
 
 find_program(RUFIN_CARGO cargo REQUIRED)
 find_program(RUFIN_RUSTC rustc REQUIRED)
@@ -265,11 +285,7 @@ foreach(RUFIN_EXECUTABLE_NAME rufin rufin-controller)
 endforeach()
 
 if(APPLE)
-  if(RUFIN_BUILD_IDENTITY STREQUAL "development")
-    set(RUFIN_BUNDLE_NAME Rufin.Devel)
-  else()
-    set(RUFIN_BUNDLE_NAME Rufin)
-  endif()
+  set(RUFIN_BUNDLE_NAME "${RUFIN_PROJECT_NAME}")
   set(RUFIN_INSTALL_BINDIR "${RUFIN_BUNDLE_NAME}.app/Contents/MacOS")
   set(RUFIN_INSTALL_DATADIR "${RUFIN_BUNDLE_NAME}.app/Contents/Resources/share")
   set(RUFIN_INSTALL_LOCALEDIR "${RUFIN_INSTALL_DATADIR}/locale")
@@ -312,27 +328,44 @@ install(PROGRAMS "${RUFIN_CARGO_EXECUTABLE}"
   DESTINATION "${RUFIN_INSTALL_BINDIR}"
   RENAME "rufin${CMAKE_EXECUTABLE_SUFFIX}")
 if(UNIX AND NOT APPLE)
-  install(FILES
-    "${RUFIN_DESKTOP_FILE}"
-    DESTINATION "${RUFIN_INSTALL_DATADIR}/applications"
-    RENAME "${RUFIN_APP_ID}.desktop")
+  set(RUFIN_DESKTOP_FILE resources/app.rufin.rufin.desktop)
   set(RUFIN_METAINFO resources/app.rufin.rufin.metainfo.xml)
-  if(RUFIN_BUILD_IDENTITY STREQUAL "development")
-    # The development app installs next to a released Rufin under its own ID.
-    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${RUFIN_METAINFO}")
+  if(NOT RUFIN_BUILD_IDENTITY STREQUAL "stable")
+    # An app installed next to a released Rufin has its own ID and name on its launcher,
+    # metadata and icons.
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+      "${RUFIN_DESKTOP_FILE}" "${RUFIN_METAINFO}")
+    if(RUFIN_BUILD_IDENTITY STREQUAL "development")
+      set(RUFIN_DESKTOP_FILE resources/app.rufin.rufin.Devel.desktop)
+    else()
+      file(READ "${RUFIN_DESKTOP_FILE}" RUFIN_DESKTOP_TEXT)
+      string(REPLACE "Name=Rufin\n" "Name=${RUFIN_DISPLAY_NAME}\n"
+        RUFIN_DESKTOP_TEXT "${RUFIN_DESKTOP_TEXT}")
+      string(REPLACE "Icon=app.rufin.rufin\n" "Icon=${RUFIN_APP_ID}\n"
+        RUFIN_DESKTOP_TEXT "${RUFIN_DESKTOP_TEXT}")
+      set(RUFIN_DESKTOP_FILE "${CMAKE_CURRENT_BINARY_DIR}/${RUFIN_APP_ID}.desktop")
+      file(WRITE "${RUFIN_DESKTOP_FILE}" "${RUFIN_DESKTOP_TEXT}")
+    endif()
     file(READ "${RUFIN_METAINFO}" RUFIN_METAINFO_TEXT)
     string(REPLACE "<id>app.rufin.rufin</id>" "<id>${RUFIN_APP_ID}</id>"
       RUFIN_METAINFO_TEXT "${RUFIN_METAINFO_TEXT}")
     string(REPLACE ">app.rufin.rufin.desktop<" ">${RUFIN_APP_ID}.desktop<"
       RUFIN_METAINFO_TEXT "${RUFIN_METAINFO_TEXT}")
-    string(REPLACE "<name>Rufin</name>" "<name>Rufin (Development)</name>"
+    string(REPLACE "<name>Rufin</name>" "<name>${RUFIN_DISPLAY_NAME}</name>"
       RUFIN_METAINFO_TEXT "${RUFIN_METAINFO_TEXT}")
     set(RUFIN_METAINFO "${CMAKE_CURRENT_BINARY_DIR}/${RUFIN_APP_ID}.metainfo.xml")
     file(WRITE "${RUFIN_METAINFO}" "${RUFIN_METAINFO_TEXT}")
     install(FILES resources/icons/hicolor/scalable/apps/app.rufin.rufin.svg
       DESTINATION "${RUFIN_INSTALL_DATADIR}/icons/hicolor/scalable/apps"
       RENAME "${RUFIN_APP_ID}.svg")
+    install(FILES resources/icons/hicolor/symbolic/apps/app.rufin.rufin-symbolic.svg
+      DESTINATION "${RUFIN_INSTALL_DATADIR}/icons/hicolor/symbolic/apps"
+      RENAME "${RUFIN_APP_ID}-symbolic.svg")
   endif()
+  install(FILES
+    "${RUFIN_DESKTOP_FILE}"
+    DESTINATION "${RUFIN_INSTALL_DATADIR}/applications"
+    RENAME "${RUFIN_APP_ID}.desktop")
   install(FILES
     "${RUFIN_METAINFO}"
     DESTINATION "${RUFIN_INSTALL_DATADIR}/metainfo"

@@ -68,6 +68,8 @@ mod platform {
     use std::path::{Path, PathBuf};
     use std::process::{Command, Output};
 
+    use app_identity::HOMEBREW_CASK;
+
     use super::{InstallOutcome, PreviousUpdateResult};
 
     #[derive(Clone)]
@@ -78,14 +80,18 @@ mod platform {
     pub(super) fn detect(_cache_dir: PathBuf) -> Option<Installer> {
         brew_candidates().into_iter().find_map(|brew| {
             let prefix = brew.parent()?.parent()?;
-            (brew.is_file() && prefix.join("Caskroom/rufin").is_dir()).then_some(Installer { brew })
+            (brew.is_file() && prefix.join("Caskroom").join(HOMEBREW_CASK).is_dir())
+                .then_some(Installer { brew })
         })
     }
 
     pub(super) fn install(installer: &Installer, version: &str) -> Result<InstallOutcome, String> {
         let update = brew_command(&installer.brew, ["update"]);
-        let upgrade = brew_command(&installer.brew, ["upgrade", "--cask", "rufin"]);
-        let installed = brew_command(&installer.brew, ["list", "--cask", "--versions", "rufin"])?;
+        let upgrade = brew_command(&installer.brew, ["upgrade", "--cask", HOMEBREW_CASK]);
+        let installed = brew_command(
+            &installer.brew,
+            ["list", "--cask", "--versions", HOMEBREW_CASK],
+        )?;
         if installed.status.success() && super::brew_output_has_version(&installed.stdout, version)
         {
             return Ok(InstallOutcome::Updated {

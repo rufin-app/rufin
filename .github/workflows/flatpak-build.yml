@@ -23,6 +23,11 @@ on:
         default: false
         required: false
         type: boolean
+      nightly_version:
+        description: Nightly version to build the Nightly app as
+        default: ""
+        required: false
+        type: string
 
 permissions:
   contents: read
@@ -32,7 +37,10 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  APP_ID: app.rufin.rufin
+  # A Nightly build is told its version and installs beside a release under its own ID.
+  APP_ID: ${{ inputs.nightly_version != '' && 'app.rufin.rufin.Nightly' || 'app.rufin.rufin' }}
+  BUILD_TARGET: ${{ inputs.nightly_version != '' && 'flatpak-nightly' || 'flatpak-release' }}
+  RUFIN_VERSION: ${{ inputs.nightly_version }}
   RUNTIME_REPO_URL: https://flathub.org/repo/flathub.flatpakrepo
 
 jobs:
@@ -41,13 +49,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # aarch64 builds run only for releases.
-        include: ${{ fromJSON(inputs.release_tag != ''
+        # aarch64 builds run only for releases and Nightly builds.
+        include: ${{ fromJSON((inputs.release_tag != '' || inputs.nightly_version != '')
           && '[{"architecture":"x86_64","runner":"ubuntu-24.04"},{"architecture":"aarch64","runner":"ubuntu-24.04-arm"}]'
           || '[{"architecture":"x86_64","runner":"ubuntu-24.04"}]') }}
     runs-on: ${{ matrix.runner }}
     env:
-      BUNDLE_NAME: app.rufin.rufin-${{ matrix.architecture }}.flatpak
+      BUNDLE_NAME: ${{ inputs.nightly_version != '' && 'app.rufin.rufin.Nightly' || 'app.rufin.rufin' }}-${{ matrix.architecture }}.flatpak
 
     steps:
       - name: Install Flatpak tooling
@@ -93,7 +101,7 @@ jobs:
       - name: Build Flatpak bundle
         env:
           RUFIN_ARTIFACT_ROOT: ${{ github.workspace }}/dist
-        run: just build flatpak-release
+        run: just build "$BUILD_TARGET"
 
       - name: Verify Flatpak bundle
         run: |
@@ -101,7 +109,7 @@ jobs:
           flatpak install --user --noninteractive --bundle "dist/$BUNDLE_NAME"
           flatpak info --user "$APP_ID"
           install_root="$(flatpak info --user --show-location "$APP_ID")/files"
-          cargo run --locked -p xtask -- verify package-layout "$install_root" /
+          cargo run --locked -p xtask -- verify package-layout "$install_root" / "$APP_ID"
 
       - name: Upload workflow artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7

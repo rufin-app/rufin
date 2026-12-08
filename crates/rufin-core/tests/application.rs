@@ -30,7 +30,7 @@ fn application_starts_on_a_worker_and_reopens_saved_settings_without_a_ui() {
     };
     let (diagnostics, _stderr) = Diagnostics::install(
         paths.state_dir(),
-        Build::new("", "", Client::Headless),
+        Build::new(env!("CARGO_PKG_VERSION"), "", "", Client::Headless),
         false,
     );
     let legacy_device = paths.connect_dir().join("device.json");

@@ -51,6 +51,17 @@
       "cacheVariables": {
         "RUFIN_ENABLE_PACKAGING": "ON"
       }
+    },
+    {
+      "name": "nightly-package",
+      "inherits": "release",
+      "displayName": "Rufin Nightly package",
+      "binaryDir": "${sourceDir}/.local/build/cmake/nightly-package",
+      "cacheVariables": {
+        "RUFIN_BUILD_IDENTITY": "nightly",
+        "RUFIN_NIGHTLY_VERSION": "$env{RUFIN_VERSION}",
+        "RUFIN_ENABLE_PACKAGING": "ON"
+      }
     }
   ],
   "buildPresets": [
@@ -76,6 +87,10 @@
     {
       "name": "release-package",
       "configurePreset": "release-package"
+    },
+    {
+      "name": "nightly-package",
+      "configurePreset": "nightly-package"
     }
   ]
 }

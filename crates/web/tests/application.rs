@@ -30,7 +30,7 @@ fn controller_http_api_and_browser_share_application_operations() {
     };
     let (diagnostics, _stderr) = Diagnostics::install(
         paths.state_dir(),
-        Build::new("", "", Client::Headless),
+        Build::new(env!("CARGO_PKG_VERSION"), "", "", Client::Headless),
         false,
     );
     app::with_runtime(|runtime| {

@@ -29,15 +29,21 @@ pub(crate) fn run(mut args: Vec<String>) -> Result<()> {
 
 fn package_layout(args: Vec<String>) -> Result<()> {
     if matches!(args.as_slice(), [arg] if arg == "-h" || arg == "--help") {
-        eprintln!("Usage: cargo run --locked -p xtask -- verify package-layout ROOT [PREFIX]");
+        eprintln!(
+            "Usage: cargo run --locked -p xtask -- verify package-layout ROOT [PREFIX] [APP_ID]"
+        );
         return Ok(());
     }
-    if args.is_empty() || args.len() > 2 {
-        return Err("verify package-layout requires ROOT and optional PREFIX".into());
+    if args.is_empty() || args.len() > 3 {
+        return Err("verify package-layout requires ROOT and optional PREFIX and APP_ID".into());
     }
 
     let root = trim_root(&args[0]);
     let prefix = trim_prefix(args.get(1).map(String::as_str).unwrap_or("/usr"));
+    // The ID the launcher and metadata are installed under: the Nightly app has its own.
+    let app_id = args
+        .get(2)
+        .map_or(app_identity::STABLE_APP_ID, String::as_str);
     let mut windows_package = false;
 
     if prefix.is_empty() {
@@ -72,10 +78,12 @@ fn package_layout(args: Vec<String>) -> Result<()> {
     }
     if !windows_package {
         for path in [
-            "share/applications/app.rufin.rufin.desktop",
-            "share/metainfo/app.rufin.rufin.metainfo.xml",
+            format!("share/applications/{app_id}.desktop"),
+            format!("share/metainfo/{app_id}.metainfo.xml"),
+            format!("share/icons/hicolor/scalable/apps/{app_id}.svg"),
+            format!("share/icons/hicolor/symbolic/apps/{app_id}-symbolic.svg"),
         ] {
-            require_file(&package_path(&root, &prefix, path))?;
+            require_file(&package_path(&root, &prefix, &path))?;
         }
     }
 

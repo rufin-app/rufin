@@ -71,6 +71,7 @@ fn main() -> ExitCode {
     let (diagnostics, _stderr_guard) = diagnostics::Diagnostics::install(
         paths::state_dir(),
         diagnostics::Build::new(
+            build_info::VERSION,
             build_info::DESCRIBE,
             build_info::PACKAGE,
             diagnostics::Client::Gtk,
@@ -156,7 +157,7 @@ fn restart_with_language(language: &str, updated_restart: bool) -> Option<ExitCo
         .env("LANGUAGE", language);
     if updated_restart {
         // The helper has already acknowledged this version before the language relaunch.
-        command.env(UPDATED_RESTART_VERSION_ENV, env!("CARGO_PKG_VERSION"));
+        command.env(UPDATED_RESTART_VERSION_ENV, build_info::VERSION);
     }
     match command.spawn() {
         Ok(mut child) => {
@@ -329,7 +330,7 @@ fn updated_restart_argument() -> Option<Result<(), String>> {
         if arguments.next().is_some() {
             return Err("Usage: rufin --updated-restart VERSION".to_string());
         }
-        if version != OsStr::new(env!("CARGO_PKG_VERSION")) {
+        if version != OsStr::new(build_info::VERSION) {
             return Err(
                 "The reopened Rufin version does not match the installed update.".to_string(),
             );

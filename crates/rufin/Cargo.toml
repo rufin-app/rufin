@@ -15,6 +15,7 @@ build = "build.rs"
 
 [features]
 development = ["app-identity/development"]
+nightly = ["app-identity/nightly"]
 
 [[bin]]
 name = "rufin"

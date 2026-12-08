@@ -24,15 +24,15 @@ pub(crate) fn run(args: Vec<String>) -> Result<()> {
     env::set_current_dir(&root)?;
     match args.iter().map(String::as_str).collect::<Vec<_>>().as_slice() {
         ["metadata"] => metadata(),
-        ["build", distribution @ ("stable" | "development")] => {
+        ["build", distribution @ ("stable" | "development" | "nightly")] => {
             let _lock = lock_checkout(&root)?;
             build(&root, distribution, None)
         }
-        ["build", distribution @ ("stable" | "development"), abi] => {
+        ["build", distribution @ ("stable" | "development" | "nightly"), abi] => {
             let _lock = lock_checkout(&root)?;
             build(&root, distribution, Some(abi))
         }
-        ["native", variant, distribution @ ("stable" | "development"), abis] => {
+        ["native", variant, distribution @ ("stable" | "development" | "nightly"), abis] => {
             native(&root, variant, distribution, abis)
         }
         ["install"] => {
@@ -44,7 +44,7 @@ pub(crate) fn run(args: Vec<String>) -> Result<()> {
             install(&root, true)
         }
         ["clippy"] => clippy(&root),
-        _ => Err("Usage: xtask android build stable|development [ABI]\n       xtask android install [emulator]\n       xtask android clippy\n       xtask android native VARIANT stable|development ABIS".into()),
+        _ => Err("Usage: xtask android build stable|development|nightly [ABI]\n       xtask android install [emulator]\n       xtask android clippy\n       xtask android native VARIANT stable|development|nightly ABIS".into()),
     }
 }
 
@@ -53,22 +53,66 @@ fn metadata() -> Result<()> {
         "cargo",
         ["metadata", "--locked", "--no-deps", "--format-version", "1"],
     )?)?;
-    let (version, version_code) = workspace_version()?;
+    let (version, version_codes) = match nightly_version()? {
+        Some((version, version_code)) => (
+            version,
+            // F-Droid, which needs a code per ABI, does not carry Nightly builds.
+            ABIS.iter()
+                .map(|abi| ((*abi).to_owned(), version_code.into()))
+                .collect(),
+        ),
+        None => {
+            let (version, version_code) = workspace_version()?;
+            (version, version_codes(version_code))
+        }
+    };
     println!(
         "{}",
         serde_json::json!({
             "version": version,
-            "versionCodes": version_codes(version_code),
+            "versionCodes": version_codes,
             "gstreamerVersion": GSTREAMER_VERSION,
             "stableId": app_identity::STABLE_APP_ID,
             "stableName": app_identity::STABLE_DISPLAY_NAME,
             "developmentId": app_identity::DEVELOPMENT_APP_ID,
             "developmentName": app_identity::DEVELOPMENT_DISPLAY_NAME,
+            "nightlyId": app_identity::NIGHTLY_APP_ID,
+            "nightlyName": app_identity::NIGHTLY_DISPLAY_NAME,
             "cargoTarget": cargo["target_directory"],
             "abis": ABIS.join(","),
         })
     );
     Ok(())
+}
+
+// The version a Nightly build is told in `RUFIN_VERSION`, as the Rust build reads it, and its
+// versionCode: each of the four numbers in its own digits, so a later build has a higher one.
+fn nightly_version() -> Result<Option<(String, u32)>> {
+    let Some(version) = env::var("RUFIN_VERSION")
+        .ok()
+        .map(|version| version.trim().to_owned())
+        .filter(|version| !version.is_empty())
+    else {
+        return Ok(None);
+    };
+    let numbers = version
+        .split('.')
+        .map(str::parse::<u32>)
+        .collect::<std::result::Result<Vec<_>, _>>();
+    match numbers.as_deref() {
+        Ok(
+            [
+                major @ 0..=20,
+                minor @ 0..=99,
+                patch @ 0..=99,
+                ahead @ 0..=9_999,
+            ],
+        ) => {
+            let code = major * 100_000_000 + minor * 1_000_000 + patch * 10_000 + ahead;
+            Ok(Some((version, code)))
+        }
+        _ => Err(format!("RUFIN_VERSION {version} has no Android versionCode").into()),
+    }
 }
 
 // Read at run time: `release prepare` runs this after rewriting the versions.
@@ -211,10 +255,10 @@ fn execute(command: &mut Command) -> Result<()> {
 
 fn build(root: &Path, distribution: &str, abi: Option<&str>) -> Result<()> {
     let android = root.join("android");
-    let (variant, build_type, prefix) = if distribution == "development" {
-        ("DevelopmentDebug", "debug", "Rufin.Devel")
-    } else {
-        ("StableRelease", "release", "Rufin-android")
+    let (variant, build_type, prefix) = match distribution {
+        "development" => ("DevelopmentDebug", "debug", "Rufin.Devel"),
+        "nightly" => ("NightlyRelease", "release", "Rufin.Nightly-android"),
+        _ => ("StableRelease", "release", "Rufin-android"),
     };
     let output = android.join(format!("app/build/outputs/apk/{distribution}/{build_type}"));
     // Incremental APK replacement can leave old native libraries as unused space.
@@ -540,8 +584,8 @@ fn native(root: &Path, variant: &str, distribution: &str, abis: &str) -> Result<
         )?;
         let mut cargo = toolchain.cargo(target, "build");
         cargo.args(["-p", "rufin-android", "--lib", "--profile", profile]);
-        if distribution == "development" {
-            cargo.args(["--features", "development"]);
+        if distribution != "stable" {
+            cargo.args(["--features", distribution]);
         }
         execute(&mut cargo)?;
         let library = android

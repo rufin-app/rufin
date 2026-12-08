@@ -21,8 +21,10 @@ use std::process::{Command, Stdio};
 #[cfg(target_os = "windows")]
 use std::sync::mpsc;
 
+#[cfg(any(target_os = "windows", test))]
+use app_identity::RELEASED_PROJECT_NAME;
 #[cfg(target_os = "windows")]
-use app_identity::PROJECT_NAME;
+use app_identity::{PROJECT_NAME, RELEASES_REPOSITORY};
 #[cfg(target_os = "windows")]
 use reqwest::blocking::Client;
 use serde::{Deserialize, Serialize};
@@ -536,12 +538,12 @@ fn owned_old_helper_files(path: &Path, version: &str) -> Option<Vec<PathBuf>> {
 
 #[cfg(target_os = "windows")]
 fn release_api_url(version: &str) -> String {
-    format!("https://api.github.com/repos/rufin-app/rufin/releases/tags/v{version}")
+    format!("https://api.github.com/repos/{RELEASES_REPOSITORY}/releases/tags/v{version}")
 }
 
 #[cfg(any(target_os = "windows", test))]
 fn installer_asset_name(version: &str) -> String {
-    format!("Rufin-{version}-setup.exe")
+    format!("{RELEASED_PROJECT_NAME}-{version}-setup.exe")
 }
 
 /// The installer's download address and SHA-256 digest, as the release lists them.

@@ -15,6 +15,8 @@ fn main() -> BuildResult<()> {
     println!("cargo:rerun-if-changed={}", icon_path.display());
     println!("cargo:rerun-if-changed=build.rs");
     println!("cargo:rerun-if-env-changed=CARGO_FEATURE_DEVELOPMENT");
+    println!("cargo:rerun-if-env-changed=CARGO_FEATURE_NIGHTLY");
+    println!("cargo:rerun-if-env-changed=RUFIN_VERSION");
 
     if env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("windows") {
         return Ok(());
@@ -56,9 +58,15 @@ fn compile_windows_resource(icon_path: &Path) -> BuildResult<()> {
 }
 
 fn windows_resource_script() -> BuildResult<String> {
-    let package_version = env::var("CARGO_PKG_VERSION")?;
+    // A Nightly build is told its version; Cargo.toml carries the last release's.
+    let package_version = match env::var("RUFIN_VERSION") {
+        Ok(version) if !version.trim().is_empty() => version.trim().to_string(),
+        _ => env::var("CARGO_PKG_VERSION")?,
+    };
     let display_name = if env::var_os("CARGO_FEATURE_DEVELOPMENT").is_some() {
         "Rufin (Development)"
+    } else if env::var_os("CARGO_FEATURE_NIGHTLY").is_some() {
+        "Rufin (Nightly)"
     } else {
         "Rufin"
     };

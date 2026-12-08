@@ -12,10 +12,14 @@ build target="" architecture="":
         esac; \
     elif [[ "{{ target }}" == "release" && -z "{{ architecture }}" ]]; then \
         just _build-native-package stable; \
+    elif [[ "{{ target }}" == "nightly" && -z "{{ architecture }}" ]]; then \
+        just _build-native-package nightly; \
     elif [[ "{{ target }}" == "apk" ]]; then \
         just _android cargo run -p xtask -- android build development {{ architecture }}; \
     elif [[ "{{ target }}" == "apk-release" ]]; then \
         just _android cargo run -p xtask -- android build stable {{ architecture }}; \
+    elif [[ "{{ target }}" == "apk-nightly" ]]; then \
+        just _android cargo run -p xtask -- android build nightly {{ architecture }}; \
     elif [[ "{{ target }}" == "headless" && -z "{{ architecture }}" ]]; then \
         scripts/container run none just _build rufin-controller; \
     elif [[ "{{ target }}" == "arch" && -z "{{ architecture }}" ]]; then \
@@ -28,8 +32,11 @@ build target="" architecture="":
     elif [[ "{{ target }}" == "flatpak-release" && -z "{{ architecture }}" ]]; then \
         scripts/container run sandbox env FLATPAK_BWRAP=/usr/bin/bwrap \
             just _build-flatpak stable; \
+    elif [[ "{{ target }}" == "flatpak-nightly" && -z "{{ architecture }}" ]]; then \
+        scripts/container run sandbox env FLATPAK_BWRAP=/usr/bin/bwrap \
+            just _build-flatpak nightly; \
     else \
-        echo "usage: just build [release|headless|apk [abi]|apk-release [abi]|arch|flatpak|flatpak-release|rpm [arm]]" >&2; \
+        echo "usage: just build [release|nightly|headless|apk [abi]|apk-release [abi]|apk-nightly [abi]|arch|flatpak|flatpak-release|flatpak-nightly|rpm [arm]]" >&2; \
         exit 2; \
     fi
 
@@ -405,7 +412,7 @@ debug *args:
             "$data_home/icons/hicolor/scalable/apps/app.rufin.rufin.Devel.svg"; \
         install -Dm0644 \
             resources/icons/hicolor/symbolic/apps/app.rufin.rufin-symbolic.svg \
-            "$data_home/icons/hicolor/symbolic/apps/app.rufin.rufin-symbolic.svg"; \
+            "$data_home/icons/hicolor/symbolic/apps/app.rufin.rufin.Devel-symbolic.svg"; \
         if command -v update-desktop-database >/dev/null 2>&1; then \
             update-desktop-database "$data_home/applications"; \
         fi; \
@@ -486,7 +493,8 @@ _build-native-package identity:
     case "$build_identity" in \
         development) preset=development-package ;; \
         stable) preset=release-package ;; \
-        *) echo "Native package identity must be 'development' or 'stable'." >&2; exit 2 ;; \
+        nightly) preset=nightly-package ;; \
+        *) echo "Native package identity must be 'development', 'stable' or 'nightly'." >&2; exit 2 ;; \
     esac; \
     if [[ "$(uname -s)" == Darwin && "$build_identity" == development \
         && -z "${RUFIN_MACOS_SIGN_IDENTITY:-}" ]]; then \
@@ -502,7 +510,8 @@ _build-flatpak identity:
     case "$identity" in
         development) app_id=app.rufin.rufin.Devel ;;
         stable) app_id=app.rufin.rufin ;;
-        *) echo "Flatpak identity must be 'development' or 'stable'." >&2; exit 2 ;;
+        nightly) app_id=app.rufin.rufin.Nightly ;;
+        *) echo "Flatpak identity must be 'development', 'stable' or 'nightly'." >&2; exit 2 ;;
     esac
     repo_root="$PWD"
     artifact_root="${RUFIN_ARTIFACT_ROOT:-${repo_root}/.local/artifacts}"
@@ -581,6 +590,23 @@ _build-flatpak identity:
                 else . end)
         ' "$manifest" > "$development_manifest"
         manifest="$development_manifest"
+    elif [[ "$identity" == nightly ]]; then
+        # The sources are copied without the repository, so the build is told its commit, and
+        # the version a Nightly release gave it when there is one.
+        nightly_manifest="${source_dir}/packaging/flatpak/${app_id}.json"
+        jq --arg app_id "$app_id" \
+            --arg commit "$(git describe --tags --long --abbrev=7 --match 'v[0-9]*')" \
+            --arg version "${RUFIN_VERSION:-}" '
+            .["app-id"] = $app_id
+            | .modules |= map(
+                if type == "object" and .name == "rufin" then
+                    .["build-commands"] |= map(
+                        sub("-DRUFIN_BUILD_IDENTITY=stable";
+                            "-DRUFIN_BUILD_IDENTITY=nightly -DRUFIN_COMMIT=" + $commit
+                            + " -DRUFIN_NIGHTLY_VERSION=" + $version))
+                else . end)
+        ' "$manifest" > "$nightly_manifest"
+        manifest="$nightly_manifest"
     fi
 
     flatpak remote-add --user --if-not-exists flathub "$runtime_repo_url"

@@ -16,6 +16,7 @@ path = "src/main.rs"
 
 [features]
 development = ["app-identity/development"]
+nightly = ["app-identity/nightly"]
 
 [dependencies]
 app-identity.workspace = true

@@ -1,0 +1,446 @@
+name: Nightly
+run-name: Nightly ${{ github.sha }}
+
+# Builds master as the Nightly app and releases it in rufin-app/rufin-nightly, one release per
+# commit. A run whose commit already has a release builds nothing, so the second daily run only
+# builds when the first one failed. Each place the release goes on to (the Flatpak repository
+# and the AUR) is compared with the release and caught up, so a failed step there is repaired by
+# the next run. The Homebrew tap follows the releases itself.
+on:
+  schedule:
+    - cron: "17 2 * * *"
+    - cron: "17 8 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nightly
+  cancel-in-progress: false
+
+env:
+  NIGHTLY_REPOSITORY: rufin-app/rufin-nightly
+  NIGHTLY_SITE: https://nightly.rufin.app
+
+jobs:
+  prepare:
+    name: Prepare
+    if: github.repository == 'rufin-app/rufin' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    outputs:
+      sha: ${{ steps.version.outputs.sha }}
+      version: ${{ steps.version.outputs.version }}
+      build: ${{ steps.state.outputs.build }}
+      released: ${{ steps.state.outputs.released }}
+      site_stale: ${{ steps.state.outputs.site_stale }}
+      aur_stale: ${{ steps.state.outputs.aur_stale }}
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # The Nightly version is the last release and the commits since: v1.2.3-45-gabcdef0 is
+      # 1.2.3.45, which every later commit and release sorts above.
+      - name: Name the version
+        id: version
+        run: |
+          set -euo pipefail
+          describe="$(git describe --tags --long --abbrev=7 --match 'v[0-9]*')"
+          if [[ ! "$describe" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)-([0-9]+)-g[0-9a-f]+$ ]]; then
+            echo "Cannot name a Nightly version from $describe" >&2
+            exit 1
+          fi
+          release="${BASH_REMATCH[1]}"
+          version="$release.${BASH_REMATCH[2]}"
+          cargo_version="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)"
+          {
+            echo "sha=$(git rev-parse HEAD)"
+            echo "version=$version"
+            echo "release=$release"
+            echo "cargo_version=$cargo_version"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Compare with what is published
+        id: state
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+          RELEASE: ${{ steps.version.outputs.release }}
+          CARGO_VERSION: ${{ steps.version.outputs.cargo_version }}
+          HAS_RELEASE_TOKEN: ${{ secrets.NIGHTLY_RELEASE_TOKEN != '' }}
+        run: |
+          set -euo pipefail
+          if [[ "$HAS_RELEASE_TOKEN" != true ]]; then
+            echo "::notice::NIGHTLY_RELEASE_TOKEN is not set, so there is nowhere to publish; nothing is built."
+            exit 0
+          fi
+          released=false
+          if [[ "$(gh release view "v$VERSION" --repo "$NIGHTLY_REPOSITORY" --json isDraft --jq .isDraft 2>/dev/null)" == false ]]; then
+            released=true
+          fi
+          build=false
+          if [[ "$released" == false ]]; then
+            if [[ "$CARGO_VERSION" == "$RELEASE" ]]; then
+              build=true
+            else
+              # A release is being prepared: its version is merged and its tag is not pushed yet.
+              echo "::notice::Cargo.toml is at $CARGO_VERSION and the last tag at $RELEASE; nothing is built until the tag is pushed."
+            fi
+          fi
+
+          stale() { if [[ "$1" == "$2" ]]; then echo false; else echo true; fi; }
+          site="$(curl --fail --silent --show-error --location --max-time 30 "$NIGHTLY_SITE/version" || true)"
+          aur="$(
+            curl --fail --silent --show-error --max-time 30 \
+              'https://aur.archlinux.org/rpc/v5/info?arg[]=rufin-nightly-bin' |
+              jq -r '.results[0].Version // ""' || true
+          )"
+          {
+            echo "released=$released"
+            echo "build=$build"
+            echo "site_stale=$(stale "$site" "$VERSION")"
+            echo "aur_stale=$(stale "$aur" "$VERSION-1")"
+          } | tee -a "$GITHUB_OUTPUT"
+
+  android:
+    name: Android
+    needs: prepare
+    if: needs.prepare.outputs.build == 'true'
+    uses: ./.github/workflows/android-build.yml
+    with:
+      ref: ${{ needs.prepare.outputs.sha }}
+      nightly_version: ${{ needs.prepare.outputs.version }}
+    secrets:
+      RUFIN_ANDROID_KEYSTORE_BASE64: ${{ secrets.RUFIN_ANDROID_KEYSTORE_BASE64 }}
+      RUFIN_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.RUFIN_ANDROID_KEYSTORE_PASSWORD }}
+      RUFIN_ANDROID_KEY_ALIAS: ${{ secrets.RUFIN_ANDROID_KEY_ALIAS }}
+      RUFIN_ANDROID_KEY_PASSWORD: ${{ secrets.RUFIN_ANDROID_KEY_PASSWORD }}
+
+  flatpak:
+    name: Flatpak
+    needs: prepare
+    if: needs.prepare.outputs.build == 'true'
+    uses: ./.github/workflows/flatpak-build.yml
+    with:
+      ref: ${{ needs.prepare.outputs.sha }}
+      nightly_version: ${{ needs.prepare.outputs.version }}
+
+  macos:
+    name: macOS
+    needs: prepare
+    if: needs.prepare.outputs.build == 'true'
+    uses: ./.github/workflows/macos-build.yml
+    with:
+      ref: ${{ needs.prepare.outputs.sha }}
+      nightly_version: ${{ needs.prepare.outputs.version }}
+    secrets:
+      MACOS_SIGNING_CERTIFICATE_PEM_BASE64: ${{ secrets.MACOS_SIGNING_CERTIFICATE_PEM_BASE64 }}
+      MACOS_SIGNING_PRIVATE_KEY_PEM_BASE64: ${{ secrets.MACOS_SIGNING_PRIVATE_KEY_PEM_BASE64 }}
+
+  windows:
+    name: Windows
+    needs: prepare
+    if: needs.prepare.outputs.build == 'true'
+    uses: ./.github/workflows/windows-build.yml
+    with:
+      ref: ${{ needs.prepare.outputs.sha }}
+      nightly_version: ${{ needs.prepare.outputs.version }}
+
+  arch:
+    name: Arch
+    needs: prepare
+    if: needs.prepare.outputs.build == 'true'
+    uses: ./.github/workflows/aur-build.yml
+    with:
+      ref: ${{ needs.prepare.outputs.sha }}
+      package: rufin-nightly-bin
+      nightly_version: ${{ needs.prepare.outputs.version }}
+
+  nix:
+    name: Nix
+    needs: prepare
+    if: needs.prepare.outputs.build == 'true'
+    uses: ./.github/workflows/nix.yml
+    with:
+      ref: ${{ needs.prepare.outputs.sha }}
+      nightly: true
+      upload_cache: true
+    secrets:
+      CACHIX_AUTH_TOKEN: ${{ secrets.CACHIX_AUTH_TOKEN }}
+
+  # The release appears with every package or not at all: no updater finds a version that
+  # lacks its own file.
+  publish:
+    name: Publish
+    needs: [prepare, android, flatpak, macos, windows, arch, nix]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+      artifact-metadata: write
+    env:
+      SHA: ${{ needs.prepare.outputs.sha }}
+      VERSION: ${{ needs.prepare.outputs.version }}
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ needs.prepare.outputs.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Download packages
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          pattern: "{Rufin-android-apks,app.rufin.rufin.Nightly-*.flatpak,Rufin-macos-*.dmg,Rufin-setup.exe,archlinux-*}"
+          merge-multiple: true
+          path: dist
+
+      - name: Verify packages
+        run: |
+          set -euo pipefail
+          for asset in \
+            "rufin-nightly-$VERSION-archlinux-x86_64.tar.zst" \
+            app.rufin.rufin.Nightly-x86_64.flatpak \
+            app.rufin.rufin.Nightly-aarch64.flatpak \
+            Rufin.Nightly-android-arm64-v8a.apk \
+            Rufin.Nightly-android-armeabi-v7a.apk \
+            Rufin.Nightly-android-x86_64.apk \
+            Rufin.Nightly-macos-arm64.dmg \
+            "Rufin.Nightly-$VERSION-setup.exe"; do
+            test -f "dist/$asset" || { echo "missing $asset" >&2; exit 1; }
+          done
+          ls -l dist
+          test "$(find dist -type f | wc -l)" -eq 8
+
+      - name: Attest packages
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
+        with:
+          subject-path: dist/*
+
+      # The notes are the commits since the previous Nightly, whose release names its commit.
+      - name: Write the release notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          previous="$(
+            gh release view --repo "$NIGHTLY_REPOSITORY" --json body --jq .body 2>/dev/null |
+              grep -oE '[0-9a-f]{40}' | head -n 1 || true
+          )"
+          if [[ -n "$previous" ]] && git merge-base --is-ancestor "$previous" "$SHA" 2>/dev/null; then
+            range="$previous..$SHA"
+          else
+            range="v${VERSION%.*}..$SHA"
+          fi
+          {
+            echo "Built from $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/commit/$SHA"
+            echo
+            git log --first-parent --format='- %s' "$range" |
+              sed -E "s|\(#([0-9]+)\)|($GITHUB_REPOSITORY#\1)|"
+          } | head -c 100000 > notes.md
+          cat notes.md
+
+      - name: Install Nix
+        uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # v31
+        with:
+          extra_nix_config: |
+            accept-flake-config = true
+            connect-timeout = 10
+            download-attempts = 5
+
+      # The Nightly repository's flake is this commit's Nightly app, so `nix run` of that
+      # repository gets the build the Nix job put in the cache, and a release's tag gets its own.
+      - name: Write the Nightly flake
+        run: |
+          set -euo pipefail
+          # Outside the checkout, where Nix would only see files Git tracks.
+          flake="$RUNNER_TEMP/nightly-flake"
+          mkdir "$flake"
+          cat > "$flake/flake.nix" <<EOF
+          {
+            description = "Rufin (Nightly), as its latest release was built";
+
+            nixConfig = {
+              extra-substituters = [ "https://rufin.cachix.org" ];
+              extra-trusted-public-keys = [
+                "rufin.cachix.org-1:7+XHqna/b9jZpCorYvZIoE0UjLju4IKbXlJGt35+SNc="
+              ];
+            };
+
+            inputs.rufin.url = "github:$GITHUB_REPOSITORY/$SHA";
+
+            outputs =
+              { rufin, ... }:
+              {
+                packages = builtins.mapAttrs (_: packages: {
+                  default = packages.rufin-nightly;
+                }) rufin.packages;
+              };
+          }
+          EOF
+          nix flake lock "$flake"
+          # Nothing may be left to compile: the release is only published with a cached build.
+          nix build "$flake" --max-jobs 0 --no-link --print-out-paths
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ secrets.NIGHTLY_RELEASE_TOKEN }}
+        run: |
+          set -euo pipefail
+          test -n "$GH_TOKEN"
+          tag="v$VERSION"
+          credentials="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 --wrap=0)"
+          echo "::add-mask::$credentials"
+          repository="$RUNNER_TEMP/nightly-repository"
+          git clone --quiet --depth 1 "$GITHUB_SERVER_URL/$NIGHTLY_REPOSITORY.git" "$repository"
+          cp "$RUNNER_TEMP/nightly-flake/flake.nix" "$RUNNER_TEMP/nightly-flake/flake.lock" "$repository/"
+          git -C "$repository" add flake.nix flake.lock
+          if ! git -C "$repository" diff --cached --quiet; then
+            git -C "$repository" \
+              -c user.name='Rufin Nightly' -c user.email='nightly@rufin.app' \
+              commit --quiet --message="Rufin Nightly $VERSION"
+            git -C "$repository" -c "http.extraheader=Authorization: Basic $credentials" \
+              push origin HEAD
+          fi
+          # A run that failed here left a draft, which this one continues.
+          if ! gh release view "$tag" --repo "$NIGHTLY_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$tag" --repo "$NIGHTLY_REPOSITORY" --draft \
+              --target "$(git -C "$repository" rev-parse HEAD)" \
+              --title "Rufin Nightly $VERSION" --notes-file notes.md
+          fi
+          gh release upload "$tag" dist/* --clobber --repo "$NIGHTLY_REPOSITORY"
+          gh release edit "$tag" --repo "$NIGHTLY_REPOSITORY" --draft=false --latest
+
+  # The Flatpak repository is made from the release's bundles, so it never needs the build.
+  site:
+    name: Flatpak repository
+    needs: [prepare, publish]
+    if: >-
+      !cancelled() && needs.prepare.outputs.site_stale == 'true'
+      && (needs.prepare.outputs.released == 'true' || needs.publish.result == 'success')
+    runs-on: ubuntu-24.04
+    env:
+      VERSION: ${{ needs.prepare.outputs.version }}
+      APP_ID: app.rufin.rufin.Nightly
+
+    steps:
+      - name: Install Flatpak tooling
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y flatpak gnupg ostree
+
+      - name: Download the release's bundles
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release download "v$VERSION" --repo "$NIGHTLY_REPOSITORY" \
+            --pattern "$APP_ID-*.flatpak" --dir bundles
+          test "$(find bundles -name '*.flatpak' | wc -l)" -eq 2
+
+      - name: Build the signed repository
+        env:
+          FLATPAK_GPG_KEY: ${{ secrets.NIGHTLY_FLATPAK_GPG_KEY }}
+        run: |
+          set -euo pipefail
+          test -n "$FLATPAK_GPG_KEY"
+          GNUPGHOME="$(mktemp -d)"
+          export GNUPGHOME
+          chmod 700 "$GNUPGHOME"
+          printf '%s\n' "$FLATPAK_GPG_KEY" | gpg --batch --import
+          key="$(gpg --batch --list-secret-keys --with-colons | awk -F: '$1 == "fpr" { print $10; exit }')"
+          test -n "$key"
+          public_key="$(gpg --batch --export "$key" | base64 --wrap=0)"
+
+          mkdir site
+          ostree init --mode=archive-z2 --repo=site/repo
+          for bundle in bundles/*.flatpak; do
+            flatpak build-import-bundle --gpg-sign="$key" --gpg-homedir="$GNUPGHOME" site/repo "$bundle"
+          done
+          # A whole-app delta makes an installation one download rather than one per file.
+          flatpak build-update-repo --generate-static-deltas \
+            --title="Rufin Nightly" --gpg-sign="$key" --gpg-homedir="$GNUPGHOME" site/repo
+
+          cat > site/rufin-nightly.flatpakrepo <<EOF
+          [Flatpak Repo]
+          Title=Rufin Nightly
+          Url=$NIGHTLY_SITE/repo/
+          Homepage=https://rufin.app
+          GPGKey=$public_key
+          EOF
+          cat > "site/$APP_ID.flatpakref" <<EOF
+          [Flatpak Ref]
+          Name=$APP_ID
+          Branch=master
+          Title=Rufin (Nightly)
+          Url=$NIGHTLY_SITE/repo/
+          Homepage=https://rufin.app
+          IsRuntime=false
+          SuggestRemoteName=rufin-nightly
+          RuntimeRepo=https://dl.flathub.org/repo/flathub.flatpakrepo
+          GPGKey=$public_key
+          EOF
+          printf '%s\n' "$VERSION" > site/version
+          printf '%s\n' "${NIGHTLY_SITE#https://}" > site/CNAME
+          touch site/.nojekyll
+          printf '<!doctype html>\n<meta charset="utf-8">\n<title>Rufin Nightly</title>\n<meta http-equiv="refresh" content="0; url=%s">\n' \
+            "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY#nightly-builds" > site/index.html
+
+          # The repository answers as a remote that trusts only this key.
+          gpg --batch --export "$key" > "$RUNNER_TEMP/rufin-nightly.gpg"
+          flatpak remote-add --user --gpg-import="$RUNNER_TEMP/rufin-nightly.gpg" \
+            rufin-nightly-check "file://$PWD/site/repo"
+          flatpak remote-ls --user --arch='*' --columns=ref rufin-nightly-check | tee refs.txt
+          for arch in x86_64 aarch64; do
+            grep -q "$APP_ID/$arch/master\$" refs.txt
+          done
+          rm -rf "$GNUPGHOME"
+
+      # One commit holds the whole site, so the branch does not grow with every Nightly.
+      - name: Publish the site
+        env:
+          NIGHTLY_RELEASE_TOKEN: ${{ secrets.NIGHTLY_RELEASE_TOKEN }}
+        run: |
+          set -euo pipefail
+          test -n "$NIGHTLY_RELEASE_TOKEN"
+          cd site
+          git init --quiet --initial-branch=gh-pages
+          git add --all
+          git -c user.name='Rufin Nightly' -c user.email='nightly@rufin.app' \
+            commit --quiet --message="Rufin Nightly $VERSION"
+          credentials="$(printf 'x-access-token:%s' "$NIGHTLY_RELEASE_TOKEN" | base64 --wrap=0)"
+          echo "::add-mask::$credentials"
+          git -c "http.extraheader=Authorization: Basic $credentials" \
+            push --force "$GITHUB_SERVER_URL/$NIGHTLY_REPOSITORY.git" gh-pages
+
+  # A run that built has the package's metadata from its Arch build; one that only catches the
+  # AUR up makes it from the released payload.
+  aur-metadata:
+    name: AUR metadata
+    needs: prepare
+    if: needs.prepare.outputs.released == 'true' && needs.prepare.outputs.aur_stale == 'true'
+    uses: ./.github/workflows/aur-build.yml
+    with:
+      ref: ${{ needs.prepare.outputs.sha }}
+      package: rufin-nightly-bin
+      nightly_version: ${{ needs.prepare.outputs.version }}
+      publish: true
+
+  aur:
+    name: AUR
+    needs: [prepare, publish, aur-metadata]
+    if: >-
+      !cancelled() && needs.prepare.outputs.aur_stale == 'true'
+      && (needs.publish.result == 'success' || needs.aur-metadata.result == 'success')
+    uses: ./.github/workflows/aur-publish.yml
+    with:
+      package: rufin-nightly-bin
+    secrets:
+      AUR_SSH_PRIVATE_KEY: ${{ secrets.AUR_SSH_PRIVATE_KEY }}

@@ -4,7 +4,7 @@ use std::path::{self, MAIN_SEPARATOR, Path};
 use crate::Result;
 use crate::process::{repo_root, run_command, temp_path, write_string};
 
-const USAGE: &str = "Usage: cargo run --locked -p xtask -- generate windows-installer STAGE_DIR LOCALE_DIR MAKENSIS OUTPUT_DIR VERSION PROJECT_NAME DISPLAY_NAME APP_ID";
+const USAGE: &str = "Usage: cargo run --locked -p xtask -- generate windows-installer STAGE_DIR LOCALE_DIR MAKENSIS OUTPUT_DIR VERSION PROJECT_NAME DISPLAY_NAME APP_ID COMMAND_NAME";
 
 struct Installer<'a> {
     stage: &'a Path,
@@ -15,6 +15,7 @@ struct Installer<'a> {
     project_name: &'a str,
     display_name: &'a str,
     app_id: &'a str,
+    command_name: &'a str,
 }
 
 pub(crate) fn command(args: Vec<String>) -> Result<()> {
@@ -27,6 +28,7 @@ pub(crate) fn command(args: Vec<String>) -> Result<()> {
         project_name,
         display_name,
         app_id,
+        command_name,
     ] = args.as_slice()
     else {
         return Err(USAGE.into());
@@ -40,6 +42,7 @@ pub(crate) fn command(args: Vec<String>) -> Result<()> {
         project_name,
         display_name,
         app_id,
+        command_name,
     };
     let work = temp_path("windows-installer");
     fs::create_dir_all(&work)?;
@@ -78,6 +81,7 @@ impl Installer<'_> {
             ("RUFIN_LANGUAGES_FILE", native(&languages)?),
             ("RUFIN_FILES_FILE", native(&inventory)?),
             ("RUFIN_APP_ID", self.app_id.to_owned()),
+            ("RUFIN_COMMAND_NAME", self.command_name.to_owned()),
             ("RUFIN_DISPLAY_NAME", self.display_name.to_owned()),
             ("RUFIN_PROJECT_NAME", self.project_name.to_owned()),
             ("RUFIN_VERSION", self.version.to_owned()),
@@ -122,7 +126,13 @@ fn version_quad(version: &str) -> Result<String> {
     {
         return Err(invalid().into());
     }
-    Ok(format!("{major}.{minor}.{patch}.0"))
+    // A Nightly version counts the commits since the release as a fourth number.
+    let build = rest[patch.len()..]
+        .strip_prefix('.')
+        .map(|build| &build[..build.bytes().take_while(u8::is_ascii_digit).count()])
+        .filter(|build| !build.is_empty())
+        .unwrap_or("0");
+    Ok(format!("{major}.{minor}.{patch}.{build}"))
 }
 
 fn write_inventory(root: &Path, output: &Path) -> Result<()> {

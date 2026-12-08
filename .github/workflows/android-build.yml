@@ -22,6 +22,11 @@ on:
         default: false
         required: false
         type: boolean
+      nightly_version:
+        description: Nightly version to build the Nightly app as
+        default: ""
+        required: false
+        type: string
     secrets:
       RUFIN_ANDROID_KEYSTORE_BASE64:
         required: false
@@ -41,17 +46,22 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Releases build the signed APKs; the PR that reached master already ran the checks.
-        include: ${{ fromJSON(inputs.release_tag != ''
+        # Releases and Nightly builds make the signed APKs; the PR that reached master already
+        # ran the checks.
+        include: ${{ fromJSON((inputs.release_tag != '' || inputs.nightly_version != '')
           && '[{"check":"build","name":"Build signed release"}]'
           || '[{"check":"build","name":"Build and test"},{"check":"clippy","name":"Clippy"}]') }}
     runs-on: ubuntu-latest
+    env:
+      # A Nightly build is told its version and installs beside a release under its own ID.
+      RUFIN_VERSION: ${{ inputs.nightly_version }}
+      DISTRIBUTION: ${{ inputs.nightly_version != '' && 'nightly' || 'stable' }}
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: ${{ inputs.ref }}
-          fetch-depth: ${{ inputs.release_tag != '' && 0 || 1 }}
+          fetch-depth: ${{ (inputs.release_tag != '' || inputs.nightly_version != '') && 0 || 1 }}
           persist-credentials: false
 
       - name: Verify signed release tag
@@ -124,7 +134,7 @@ jobs:
             . -> target
 
       - name: Check Android development build
-        if: matrix.check == 'build' && inputs.release_tag == ''
+        if: matrix.check == 'build' && inputs.release_tag == '' && inputs.nightly_version == ''
         run: android/gradlew -p android -PandroidAbis=arm64-v8a testDevelopmentDebugUnitTest lintDevelopmentDebug
 
       - name: Lint Android Rust
@@ -132,11 +142,11 @@ jobs:
         run: cargo run --locked -p xtask -- android clippy
 
       - name: Check optimized Android release
-        if: matrix.check == 'build' && github.event_name == 'workflow_dispatch' && inputs.release_tag == ''
+        if: matrix.check == 'build' && github.event_name == 'workflow_dispatch' && inputs.release_tag == '' && inputs.nightly_version == ''
         run: android/gradlew -p android assembleStableRelease lintStableRelease
 
       - name: Build signed Android release
-        if: matrix.check == 'build' && inputs.release_tag != ''
+        if: matrix.check == 'build' && (inputs.release_tag != '' || inputs.nightly_version != '')
         env:
           KEYSTORE_BASE64: ${{ secrets.RUFIN_ANDROID_KEYSTORE_BASE64 }}
           RUFIN_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.RUFIN_ANDROID_KEYSTORE_PASSWORD }}
@@ -147,17 +157,17 @@ jobs:
           test -n "$KEYSTORE_BASE64"
           export RUFIN_ANDROID_KEYSTORE="$RUNNER_TEMP/rufin-release.keystore"
           printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUFIN_ANDROID_KEYSTORE"
-          cargo run --locked -p xtask -- android build stable
-          for apk in .local/artifacts/Rufin-android-*.apk; do
+          cargo run --locked -p xtask -- android build "$DISTRIBUTION"
+          for apk in .local/artifacts/Rufin*-android-*.apk; do
             "$ANDROID_HOME/build-tools/36.1.0/apksigner" verify "$apk"
           done
 
       - name: Upload workflow artifact
-        if: matrix.check == 'build' && inputs.release_tag != ''
+        if: matrix.check == 'build' && (inputs.release_tag != '' || inputs.nightly_version != '')
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: Rufin-android-apks
-          path: .local/artifacts/Rufin-android-*.apk
+          path: .local/artifacts/Rufin*-android-*.apk
           if-no-files-found: error
           retention-days: 7
 

@@ -93,9 +93,9 @@ pub struct Build {
 }
 
 impl Build {
-    /// The build of a `git describe --long --dirty` and a package name, each empty when the
-    /// build was not told.
-    pub fn new(describe: &str, package: &str, client: Client) -> Self {
+    /// The build of a version, a `git describe --long --dirty` and a package name, the last
+    /// two empty when the build was not told.
+    pub fn new(version: &'static str, describe: &str, package: &str, client: Client) -> Self {
         let (describe, modified) = match describe.trim().strip_suffix("-dirty") {
             Some(describe) => (describe, true),
             None => (describe.trim(), false),
@@ -111,7 +111,7 @@ impl Build {
             None => (0, describe),
         };
         Self {
-            version: env!("CARGO_PKG_VERSION"),
+            version,
             commit: commit.to_string(),
             ahead,
             modified,
@@ -128,7 +128,8 @@ impl Build {
     /// The release and where it is from: `0.21.0 +37 (067a19f, modified)`.
     pub fn version_line(&self) -> String {
         let mut line = self.version.to_string();
-        if self.ahead > 0 {
+        // A Nightly version already counts the commits after the release.
+        if self.ahead > 0 && self.version == env!("CARGO_PKG_VERSION") {
             line.push_str(&format!(" +{}", self.ahead));
         }
         if !self.commit.is_empty() {
@@ -756,7 +757,12 @@ mod tests {
 
     #[test]
     fn a_build_names_its_release_commit_and_package() {
-        let release = Build::new("v0.21.0-0-g067a19f", "Flatpak", Client::Gtk);
+        let release = Build::new(
+            env!("CARGO_PKG_VERSION"),
+            "v0.21.0-0-g067a19f",
+            "Flatpak",
+            Client::Gtk,
+        );
         assert_eq!(
             release.line(),
             format!(
@@ -765,15 +771,24 @@ mod tests {
                 app_identity::CHANNEL
             )
         );
-        let development = Build::new("v0.21.0-37-g067a19f-dirty\n", "", Client::Gtk);
+        let development = Build::new(
+            env!("CARGO_PKG_VERSION"),
+            "v0.21.0-37-g067a19f-dirty\n",
+            "",
+            Client::Gtk,
+        );
         assert_eq!(
             development.version_line(),
             format!("{} +37 (067a19f, modified)", env!("CARGO_PKG_VERSION"))
         );
         assert_eq!(development.package, "source build");
         assert_eq!(
-            Build::new("", "", Client::Headless).version_line(),
+            Build::new(env!("CARGO_PKG_VERSION"), "", "", Client::Headless).version_line(),
             env!("CARGO_PKG_VERSION")
+        );
+        assert_eq!(
+            Build::new("0.21.0.37", "v0.21.0-37-g067a19f", "", Client::Gtk).version_line(),
+            "0.21.0.37 (067a19f)"
         );
     }
 
@@ -926,7 +941,12 @@ mod tests {
     #[test]
     fn an_export_has_the_build_and_each_session_under_its_heading() {
         let directory = tempfile::tempdir().unwrap();
-        let build = Build::new("v0.21.0-0-g067a19f", "Flatpak", Client::Gtk);
+        let build = Build::new(
+            env!("CARGO_PKG_VERSION"),
+            "v0.21.0-0-g067a19f",
+            "Flatpak",
+            Client::Gtk,
+        );
         let earlier = Store::new(directory.path().to_path_buf(), true);
         earlier.append(record::line(
             record::now(),

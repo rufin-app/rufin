@@ -17,6 +17,7 @@ required-features = ["bindgen"]
 [features]
 bindgen = ["uniffi/cli"]
 development = ["rufin-core/development"]
+nightly = ["rufin-core/nightly"]
 
 [dependencies]
 uniffi.workspace = true

@@ -10,33 +10,64 @@ pub const STABLE_DISPLAY_NAME: &str = "Rufin";
 pub const STABLE_PROJECT_NAME: &str = "Rufin";
 pub const DEVELOPMENT_APP_ID: &str = "app.rufin.rufin.Devel";
 pub const DEVELOPMENT_DISPLAY_NAME: &str = "Rufin (Development)";
+pub const NIGHTLY_APP_ID: &str = "app.rufin.rufin.Nightly";
+pub const NIGHTLY_DISPLAY_NAME: &str = "Rufin (Nightly)";
+
+#[cfg(all(feature = "development", feature = "nightly"))]
+compile_error!("a build is the development app or the Nightly one, not both");
 
 #[cfg(feature = "development")]
-pub const APP_ID: &str = DEVELOPMENT_APP_ID;
-#[cfg(not(feature = "development"))]
-pub const APP_ID: &str = STABLE_APP_ID;
+mod identity {
+    pub const APP_ID: &str = super::DEVELOPMENT_APP_ID;
+    pub const PREVIOUS_APP_ID: &str = "io.github.screwys.Rufin.Devel";
+    pub const DISPLAY_NAME: &str = super::DEVELOPMENT_DISPLAY_NAME;
+    pub const PROJECT_NAME: &str = "Rufin.Devel";
+    pub const CHANNEL: &str = "Development";
+}
+#[cfg(feature = "nightly")]
+mod identity {
+    pub const APP_ID: &str = super::NIGHTLY_APP_ID;
+    // Nightly builds began under this ID; no earlier one holds their keychain items.
+    pub const PREVIOUS_APP_ID: &str = super::NIGHTLY_APP_ID;
+    pub const DISPLAY_NAME: &str = super::NIGHTLY_DISPLAY_NAME;
+    pub const PROJECT_NAME: &str = "Rufin.Nightly";
+    pub const CHANNEL: &str = "Nightly";
+}
+#[cfg(not(any(feature = "development", feature = "nightly")))]
+mod identity {
+    pub const APP_ID: &str = super::STABLE_APP_ID;
+    pub const PREVIOUS_APP_ID: &str = "io.github.screwys.Rufin";
+    pub const DISPLAY_NAME: &str = super::STABLE_DISPLAY_NAME;
+    pub const PROJECT_NAME: &str = super::STABLE_PROJECT_NAME;
+    pub const CHANNEL: &str = "Stable";
+}
 
+pub const APP_ID: &str = identity::APP_ID;
 /// The ID releases up to 0.18 had; their keychain items are named after it.
-#[cfg(feature = "development")]
-pub const PREVIOUS_APP_ID: &str = "io.github.screwys.Rufin.Devel";
-#[cfg(not(feature = "development"))]
-pub const PREVIOUS_APP_ID: &str = "io.github.screwys.Rufin";
-
-#[cfg(feature = "development")]
-pub const DISPLAY_NAME: &str = DEVELOPMENT_DISPLAY_NAME;
-#[cfg(not(feature = "development"))]
-pub const DISPLAY_NAME: &str = STABLE_DISPLAY_NAME;
-
-#[cfg(feature = "development")]
-pub const PROJECT_NAME: &str = "Rufin.Devel";
-#[cfg(not(feature = "development"))]
-pub const PROJECT_NAME: &str = STABLE_PROJECT_NAME;
-
+pub const PREVIOUS_APP_ID: &str = identity::PREVIOUS_APP_ID;
+pub const DISPLAY_NAME: &str = identity::DISPLAY_NAME;
+pub const PROJECT_NAME: &str = identity::PROJECT_NAME;
 /// Which releases the build follows.
-#[cfg(feature = "development")]
-pub const CHANNEL: &str = "Development";
-#[cfg(not(feature = "development"))]
-pub const CHANNEL: &str = "Stable";
+pub const CHANNEL: &str = identity::CHANNEL;
+
+/// The GitHub repository whose releases the build updates from. Nightly builds are released
+/// from a repository of their own; the development app follows the stable releases.
+#[cfg(feature = "nightly")]
+pub const RELEASES_REPOSITORY: &str = "rufin-app/rufin-nightly";
+#[cfg(not(feature = "nightly"))]
+pub const RELEASES_REPOSITORY: &str = "rufin-app/rufin";
+
+/// The project name of the app those releases install; its Windows installer is named after it.
+#[cfg(feature = "nightly")]
+pub const RELEASED_PROJECT_NAME: &str = "Rufin.Nightly";
+#[cfg(not(feature = "nightly"))]
+pub const RELEASED_PROJECT_NAME: &str = STABLE_PROJECT_NAME;
+
+/// The Homebrew cask that installs the build.
+#[cfg(feature = "nightly")]
+pub const HOMEBREW_CASK: &str = "rufin@nightly";
+#[cfg(not(feature = "nightly"))]
+pub const HOMEBREW_CASK: &str = "rufin";
 
 /// Rufin's configuration, data and cache folders.
 pub struct Folders {

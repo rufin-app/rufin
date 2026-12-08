@@ -43,6 +43,11 @@ android {
             applicationId = metadata["developmentId"] as String
             resValue("string", "app_name", metadata["developmentName"] as String)
         }
+        create("nightly") {
+            dimension = "distribution"
+            applicationId = metadata["nightlyId"] as String
+            resValue("string", "app_name", metadata["nightlyName"] as String)
+        }
     }
     val signingProperties = Properties().apply {
         val config = rootProject.file("keystore.properties")
@@ -131,7 +136,7 @@ androidComponents.onVariants { variant ->
         mustRunAfter(earlierNativeBuilds)
         workingDir(repository)
         commandLine("cargo", "run", "-p", "xtask", "--", "android", "native", variant.name,
-            if (variant.productFlavors.any { it.second == "development" }) "development" else "stable", abis)
+            variant.productFlavors.single { it.first == "distribution" }.second, abis)
     }
     nativeBuildTasks += native
     val bindings = tasks.register<Exec>("generate${variant.name.replaceFirstChar(Char::uppercaseChar)}Bindings") {

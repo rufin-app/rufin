@@ -31,6 +31,13 @@ jobs:
           name: aur-bin-metadata
           path: packages/rufin-bin
 
+      - name: Download rufin-nightly-bin metadata
+        if: inputs.package == 'rufin-nightly-bin'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: aur-bin-metadata
+          path: packages/rufin-nightly-bin
+
       - name: Download rufin-git metadata
         if: inputs.package == 'rufin-git' || inputs.package == 'both'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
@@ -92,6 +99,7 @@ jobs:
           case "$REQUESTED_PACKAGE" in
             rufin-bin) packages=(rufin-bin) ;;
             rufin-git) packages=(rufin-git) ;;
+            rufin-nightly-bin) packages=(rufin-nightly-bin) ;;
             both) packages=(rufin-bin rufin-git) ;;
             *) echo "Unknown package: $REQUESTED_PACKAGE" >&2; exit 1 ;;
           esac

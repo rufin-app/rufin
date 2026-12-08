@@ -20,8 +20,12 @@ use tracing::debug;
 use self::install::{InstallOutcome, ReleaseInstaller};
 use crate::settings::SettingsFile;
 
-const GITHUB_RELEASES_URL: &str =
-    "https://api.github.com/repos/rufin-app/rufin/releases?per_page=5";
+fn github_releases_url() -> String {
+    format!(
+        "https://api.github.com/repos/{}/releases?per_page=5",
+        app_identity::RELEASES_REPOSITORY
+    )
+}
 const RELEASE_CHECK_TIMEOUT: Duration = Duration::from_secs(10);
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -60,6 +64,7 @@ impl ReleaseUpdateOwner {
         runtime: tokio::runtime::Handle,
         events: Sender<ReleaseUpdate>,
         cache_path: PathBuf,
+        installed_version: &str,
         take_previous_update_result: bool,
     ) -> Arc<Self> {
         let cache = match read_release_cache(&cache_path) {
@@ -74,7 +79,7 @@ impl ReleaseUpdateOwner {
             .map(Path::to_path_buf)
             .unwrap_or_default();
         let installer = ReleaseInstaller::detect(cache_dir);
-        let installed_version = env!("CARGO_PKG_VERSION").to_string();
+        let installed_version = installed_version.to_string();
         let previous_update_result = take_previous_update_result
             .then(install::take_previous_update_result)
             .flatten();
@@ -497,15 +502,16 @@ fn fetch_github_release_update() -> Result<Option<FetchedReleaseUpdate>, String>
         .user_agent(format!("Rufin/{}", env!("CARGO_PKG_VERSION")))
         .build()
         .map_err(|error| error.to_string())?;
+    let url = github_releases_url();
     debug!(
         service = "github",
         method = "GET",
-        public_url = GITHUB_RELEASES_URL,
+        public_url = url,
         "sending remote request"
     );
     let started = Instant::now();
     let response = client
-        .get(GITHUB_RELEASES_URL)
+        .get(url)
         .header("Accept", "application/vnd.github+json")
         .header("X-GitHub-Api-Version", "2022-11-28")
         .send()
