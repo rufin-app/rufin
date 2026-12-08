@@ -236,7 +236,7 @@ jobs:
         timeout-minutes: 2
         shell: msys2 {0}
         run: |
-          cargo run --locked -p xtask -- verify packaged-playback "$LOCALAPPDATA/Programs/$PROJECT_NAME/bin/rufin.exe"
+          cargo run --locked -p xtask ${{ inputs.nightly_version != '' && '--features nightly' || '' }} -- verify packaged-playback "$LOCALAPPDATA/Programs/$PROJECT_NAME/bin/rufin.exe"
 
       - name: Verify uninstallation
         shell: pwsh

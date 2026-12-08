@@ -247,7 +247,8 @@ jobs:
         if: matrix.architecture == 'arm64'
         timeout-minutes: 5
         run: |
-          cargo run --locked -p xtask -- verify packaged-playback \
+          cargo run --locked -p xtask ${{ inputs.nightly_version != '' && '--features nightly' || '' }} \
+            -- verify packaged-playback \
             "$PWD/.local/build/cmake/$BUILD_TARGET-package/stage/$BUNDLE_NAME.app/Contents/MacOS/rufin"
 
       - name: Remove code-signing keychain
