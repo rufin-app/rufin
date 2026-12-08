@@ -39,7 +39,7 @@ class RufinPlayerTest {
                 artists = emptyList(), albumArtists = emptyList(), genres = emptyList(), moods = emptyList(),
                 albumTags = null, sourceLoudness = null, albumLoudness = null, groupings = emptyList(),
             ),
-            state = TrackState(false, null, null, 0L, 0L),
+            state = TrackState(false, null, null, null, 0L, 0L),
             access = TrackAccess(null, "", null, null, null, false, null, null),
             links = TrackLinks(null, null, emptyList(), emptyList(), emptyList()),
         )

@@ -1426,14 +1426,6 @@ pub(super) fn random_salt() -> String {
     }
     bytes.iter().map(|byte| format!("{byte:02x}")).collect()
 }
-pub(super) fn favorite(value: &Option<serde_json::Value>) -> Option<bool> {
-    match value.as_ref()? {
-        serde_json::Value::Bool(value) => Some(*value),
-        serde_json::Value::String(value) => Some(!value.trim().is_empty()),
-        _ => None,
-    }
-}
-
 impl SubsonicSource {
     fn source_id(&self) -> &str {
         self.flavor.source_id()

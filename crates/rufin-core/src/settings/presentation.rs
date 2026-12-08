@@ -567,6 +567,7 @@ pub fn library_field_title(value: LibraryField) -> &'static str {
         LibraryField::ReleaseDate => msgid("Release date"),
         LibraryField::DateAdded => msgid("Date added"),
         LibraryField::DateModified => msgid("Date modified"),
+        LibraryField::DateFavorited => msgid("Date favorited"),
         LibraryField::LastPlayed => msgid("Last played"),
         LibraryField::PlayCount => msgid("Plays"),
         LibraryField::UserRating => msgid("Rating"),
@@ -782,6 +783,7 @@ pub fn track_row_field(row: &TrackRow, field: LibraryField) -> String {
             .join(", "),
         LibraryField::Duration => format_duration((row.duration_millis.max(0) / 1_000) as u32),
         LibraryField::Favorite => favorite_text(row.state.favorite),
+        LibraryField::DateFavorited => display_unix_date(row.state.favorited_at),
         _ => String::new(),
     }
 }
@@ -824,6 +826,7 @@ pub fn album_field(album: &library::AlbumRow, field: LibraryField) -> String {
             .collect::<Vec<_>>()
             .join(", "),
         LibraryField::Favorite => favorite_text(album.state.favorite),
+        LibraryField::DateFavorited => display_unix_date(album.state.favorited_at),
         LibraryField::SongCount => track_count_text(album.summary.track_count.max(0) as u64),
         LibraryField::Duration => {
             format_duration((album.summary.duration_millis.max(0) / 1_000) as u32)
@@ -839,6 +842,7 @@ pub fn artist_field(artist: &library::ArtistRow, field: LibraryField) -> String 
         LibraryField::PlayCount => count(artist.state.play_count),
         LibraryField::UserRating => stored_rating(artist.state.rating),
         LibraryField::Favorite => favorite_text(artist.state.favorite),
+        LibraryField::DateFavorited => display_unix_date(artist.state.favorited_at),
         LibraryField::AlbumCount => album_count_text(artist.summary.album_count.max(0) as u64),
         LibraryField::SongCount => track_count_text(artist.summary.track_count.max(0) as u64),
         _ => String::new(),

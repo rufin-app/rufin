@@ -41,7 +41,7 @@ impl SubsonicSource {
         cancelled: &(dyn Fn() -> bool + Send + Sync),
     ) -> SourceResult<()> {
         let body = self.get_json("getStarred2", &[]).await?;
-        let starred = body
+        let listing = body
             .get("starred2")
             .filter(|value| value.is_object())
             .ok_or_else(|| {
@@ -52,7 +52,7 @@ impl SubsonicSource {
             // The starred records are whole, so their ratings and plays are read too: a
             // check then shows them without waiting for the next listing. A record that
             // leaves the rating out says nothing of it.
-            let (ids, states): (Vec<_>, Vec<_>) = json::items(&starred[field])
+            let (ids, states): (Vec<_>, Vec<_>) = json::items(&listing[field])
                 .iter()
                 .filter_map(|item| {
                     let id = self.id(kind, &json::id(&item["id"])?);
@@ -61,7 +61,7 @@ impl SubsonicSource {
                         ..if kind == "track" {
                             song_state(item)
                         } else {
-                            Default::default()
+                            starred(item)
                         }
                     };
                     Some((id.clone(), (id, state)))

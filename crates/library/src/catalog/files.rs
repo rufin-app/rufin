@@ -424,9 +424,10 @@ pub(super) async fn move_user_state(
     for current in current {
         states.extend(
             sqlx::query_as::<_, super::write::StateRow>(sqlx::AssertSqlSafe(format!(
-                "INSERT INTO user_state(media_uri,favorite,rating,changed_at)
-                SELECT ?2,favorite,rating,changed_at FROM user_state WHERE media_uri=?1
+                "INSERT INTO user_state(media_uri,favorite,rating,changed_at,favorited_at)
+                SELECT ?2,favorite,rating,changed_at,favorited_at FROM user_state WHERE media_uri=?1
                 ON CONFLICT(media_uri) DO UPDATE SET
+                    favorited_at=iif(user_state.favorite IS NULL,excluded.favorited_at,user_state.favorited_at),
                     favorite=COALESCE(user_state.favorite,excluded.favorite),
                     rating=COALESCE(user_state.rating,excluded.rating)
                 WHERE (user_state.favorite IS NULL AND excluded.favorite IS NOT NULL)
@@ -588,7 +589,10 @@ pub(super) async fn merge_local_file_uris_on(
                 .source_path
                 .or_else(|| previous_track.source_path.clone());
             let state = &mut canonical.state;
-            state.favorite = state.favorite.or(previous_track.state.favorite);
+            if state.favorite.is_none() {
+                state.favorite = previous_track.state.favorite;
+                state.favorited_at = previous_track.state.favorited_at;
+            }
             state.rating = state.rating.or(previous_track.state.rating);
             state.play_count = state.play_count.or(previous_track.state.play_count);
             state.last_played = state.last_played.or(previous_track.state.last_played);

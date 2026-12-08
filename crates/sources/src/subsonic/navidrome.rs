@@ -624,6 +624,7 @@ fn album_from_navidrome(
         user_data: library::NativeUserState {
             rating: Some(rating(field(album, "rating")).map(|rating| i64::from(rating) * 10)),
             favorite: Some(boolean(&album["starred"]).unwrap_or(false)),
+            favorited_at: crate::policy::unix_seconds(field(album, "starredAt")),
             ..Default::default()
         },
         object_id: source.id("album", raw_id),
@@ -782,6 +783,7 @@ fn track_from_navidrome(
             play_count: capped_u32(field(track, "playCount")).map(i64::from),
             rating: Some(rating(field(track, "rating")).map(|rating| i64::from(rating) * 10)),
             favorite: Some(boolean(&track["starred"]).unwrap_or(false)),
+            favorited_at: crate::policy::unix_seconds(field(track, "starredAt")),
             ..Default::default()
         },
         object_id,
@@ -822,6 +824,7 @@ fn artist_from_navidrome(
         },
         user_data: library::NativeUserState {
             favorite: Some(boolean(&artist["starred"]).unwrap_or(false)),
+            favorited_at: crate::policy::unix_seconds(field(artist, "starredAt")),
             rating: Some(rating(field(artist, "rating")).map(|rating| i64::from(rating) * 10)),
             ..Default::default()
         },

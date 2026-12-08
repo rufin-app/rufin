@@ -60,6 +60,9 @@ pub(crate) async fn upgrade(path: &Path) -> LibraryResult<Option<bool>> {
         if version < 70 {
             to_70(&mut *transaction).await?;
         }
+        if version < 71 {
+            to_71(&mut *transaction).await?;
+        }
         sqlx::query(sqlx::AssertSqlSafe(format!(
             "PRAGMA user_version={STORE_VERSION}"
         )))
@@ -336,6 +339,20 @@ async fn to_70(connection: &mut SqliteConnection) -> LibraryResult<()> {
         ) STRICT;
         UPDATE sources SET synced_at=NULL, freshness=NULL
         WHERE kind IN('jellyfin','emby','plex');",
+    )
+    .execute(connection)
+    .await?;
+    Ok(())
+}
+
+/// Favorites keep when they were made. Rufin's own favorites were made when they last changed.
+async fn to_71(connection: &mut SqliteConnection) -> LibraryResult<()> {
+    sqlx::raw_sql(
+        "ALTER TABLE tracks ADD COLUMN native_favorited_at INTEGER;
+        ALTER TABLE albums ADD COLUMN native_favorited_at INTEGER;
+        ALTER TABLE artists ADD COLUMN native_favorited_at INTEGER;
+        ALTER TABLE user_state ADD COLUMN favorited_at INTEGER;
+        UPDATE user_state SET favorited_at=changed_at WHERE favorite=1;",
     )
     .execute(connection)
     .await?;

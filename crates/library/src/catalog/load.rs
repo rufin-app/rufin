@@ -25,7 +25,7 @@ use crate::{
 const RANGE_TRACKS: i64 = 8_192;
 const MAX_RANGES: usize = 4;
 
-const TRACKS: &str = "SELECT track_key,source_key,album_key,indexed,native_metadata,flags,title,display_artist,display_album,sort_text,comment,source_format,duration_millis,disc_number,track_number,year,released,added_at,bpm,native_favorite,native_rating,native_play_count,native_last_played,bitrate_kbps,sample_rate_hz,bit_depth,channels,modified_at FROM tracks WHERE track_key>?1 AND track_key<=?2 ORDER BY track_key";
+const TRACKS: &str = "SELECT track_key,source_key,album_key,indexed,native_metadata,flags,title,display_artist,display_album,sort_text,comment,source_format,duration_millis,disc_number,track_number,year,released,added_at,bpm,native_favorite,native_rating,native_play_count,native_last_played,native_favorited_at,bitrate_kbps,sample_rate_hz,bit_depth,channels,modified_at FROM tracks WHERE track_key>?1 AND track_key<=?2 ORDER BY track_key";
 const LINKS: &str = "SELECT track_key,role,target FROM track_links WHERE track_key>?1 AND track_key<=?2 ORDER BY track_key,role,position";
 
 fn native_state(row: &Rows<'_>, start: i32) -> NativeState {
@@ -34,6 +34,7 @@ fn native_state(row: &Rows<'_>, start: i32) -> NativeState {
         rating: row.optional_int(start + 1),
         play_count: row.optional_int(start + 2),
         last_played: row.optional_int(start + 3),
+        favorited_at: row.optional_int(start + 4),
     }
 }
 
@@ -101,8 +102,8 @@ async fn read_range(
                     release: tracks.int(16) as u32,
                     added: tracks.optional_int(17),
                     bpm: tracks.optional_int(18),
-                    audio: [23, 24, 25, 26].map(|column| tracks.optional_int(column)),
-                    modified: tracks.optional_int(27),
+                    audio: [24, 25, 26, 27].map(|column| tracks.optional_int(column)),
+                    modified: tracks.optional_int(28),
                     state: &native_state(&tracks, 19),
                     links: [&runs[0], &runs[1], &runs[2], &runs[3]],
                 },
@@ -213,12 +214,12 @@ fn small_families(handle: &Handle<'_>, snapshot: &mut Snapshot) -> LibraryResult
         snapshot.pack_folder(&folder, rows.int(6) & HAS_PICTURE != 0);
     }
     let mut rows = handle.prepare(
-        "SELECT artist_key,source_key,indexed,native_metadata,name,sort_text,native_favorite,native_rating,native_play_count,native_last_played,flags,object_id FROM artists ORDER BY artist_key",
+        "SELECT artist_key,source_key,indexed,native_metadata,name,sort_text,native_favorite,native_rating,native_play_count,native_last_played,native_favorited_at,flags,object_id FROM artists ORDER BY artist_key",
     )?;
     while rows.step()? {
         let mut artist = Artist::new(
             SourceKey::from_raw(rows.int(1)),
-            rows.text(11),
+            rows.text(12),
             String::new(),
         );
         artist.key = ArtistKey::from_raw(rows.int(0));
@@ -230,7 +231,7 @@ fn small_families(handle: &Handle<'_>, snapshot: &mut Snapshot) -> LibraryResult
             musicbrainz_artist_id: None,
         };
         artist.state = native_state(&rows, 6);
-        snapshot.pack_artist(&artist, rows.int(10) & HAS_PICTURE != 0);
+        snapshot.pack_artist(&artist, rows.int(11) & HAS_PICTURE != 0);
     }
     let mut rows = handle.prepare(
         "SELECT tag_key,source_key,kind,indexed,native_metadata,name,sort_text,flags,object_id FROM tags ORDER BY tag_key",
@@ -253,13 +254,13 @@ fn small_families(handle: &Handle<'_>, snapshot: &mut Snapshot) -> LibraryResult
     }
     let mut album_links = links(handle, "album_links", "album_key")?;
     let mut rows = handle.prepare(
-        "SELECT album_key,source_key,indexed,native_metadata,cached_local,title,display_artist,sort_text,year,released,added_at,is_compilation,native_favorite,native_rating,native_play_count,native_last_played,input_metadata IS NOT NULL,flags,object_id FROM albums ORDER BY album_key",
+        "SELECT album_key,source_key,indexed,native_metadata,cached_local,title,display_artist,sort_text,year,released,added_at,is_compilation,native_favorite,native_rating,native_play_count,native_last_played,native_favorited_at,input_metadata IS NOT NULL,flags,object_id FROM albums ORDER BY album_key",
     )?;
     while rows.step()? {
         let key = rows.int(0);
         let mut album = Album::new(
             SourceKey::from_raw(rows.int(1)),
-            rows.text(18),
+            rows.text(19),
             String::new(),
         );
         album.key = AlbumKey::from_raw(key);
@@ -275,8 +276,8 @@ fn small_families(handle: &Handle<'_>, snapshot: &mut Snapshot) -> LibraryResult
             ..AlbumFacts::default()
         };
         album.state = native_state(&rows, 12);
-        album.input = rows.flag(16);
-        album.class = crate::AlbumReleaseClass::stored(rows.int(17));
+        album.input = rows.flag(17);
+        album.class = crate::AlbumReleaseClass::stored(rows.int(18));
         for (role, target) in album_links.remove(&key).unwrap_or_default() {
             match role {
                 LINK_ARTIST => album.artists.push(ArtistKey::from_raw(target)),
@@ -286,7 +287,7 @@ fn small_families(handle: &Handle<'_>, snapshot: &mut Snapshot) -> LibraryResult
         }
         snapshot.pack_album(
             &album,
-            rows.int(17) & HAS_PICTURE != 0,
+            rows.int(18) & HAS_PICTURE != 0,
             rows.int(9) as u32,
             rows.optional_int(10),
         );
@@ -297,9 +298,9 @@ fn small_families(handle: &Handle<'_>, snapshot: &mut Snapshot) -> LibraryResult
 /// Favorites, ratings, plays, downloads and playlists, once every track is resident.
 fn user_data(handle: &Handle<'_>, snapshot: &mut Snapshot) -> LibraryResult<()> {
     let mut rows = handle.prepare(
-        "SELECT 0,track.track_key,state.favorite,state.rating FROM user_state state JOIN tracks track USING(media_uri)
-         UNION ALL SELECT 1,album.album_key,state.favorite,state.rating FROM user_state state JOIN albums album USING(media_uri)
-         UNION ALL SELECT 2,artist.artist_key,state.favorite,state.rating FROM user_state state JOIN artists artist USING(media_uri)",
+        "SELECT 0,track.track_key,state.favorite,state.rating,state.favorited_at FROM user_state state JOIN tracks track USING(media_uri)
+         UNION ALL SELECT 1,album.album_key,state.favorite,state.rating,state.favorited_at FROM user_state state JOIN albums album USING(media_uri)
+         UNION ALL SELECT 2,artist.artist_key,state.favorite,state.rating,state.favorited_at FROM user_state state JOIN artists artist USING(media_uri)",
     )?;
     while rows.step()? {
         let key = rows.int(1);
@@ -309,7 +310,10 @@ fn user_data(handle: &Handle<'_>, snapshot: &mut Snapshot) -> LibraryResult<()> 
             _ => UserItem::Artist(key),
         };
         let favorite = rows.optional_int(2).map(|value| value != 0);
-        snapshot.set_user_state(item, write::user_state(favorite, rows.optional_int(3)));
+        snapshot.set_user_state(
+            item,
+            write::user_state(favorite, rows.optional_int(4), rows.optional_int(3)),
+        );
     }
     let mut listened = HashMap::<i64, (i64, i64, Option<i64>)>::new();
     let mut rows = handle.prepare(

@@ -54,6 +54,10 @@ impl<'row> sqlx::Decode<'row, Sqlite> for AudioProperties {
 #[cfg_attr(feature = "bindings", derive(uniffi::Record))]
 pub struct TrackState {
     pub favorite: bool,
+    /// When the favorite was made, in unix seconds, when it is known.
+    #[serde(default)]
+    #[sqlx(default)]
+    pub favorited_at: Option<i64>,
     pub rating: Option<i64>,
     pub last_played: Option<i64>,
     pub play_count: i64,

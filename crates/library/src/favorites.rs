@@ -13,6 +13,9 @@ use crate::{Catalog, LibraryError, LibraryResult, ReadCancellation, SourceId};
 #[derive(Clone, Debug, Default, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct NativeUserState {
     pub favorite: Option<bool>,
+    /// When the source says the favorite was made, in unix seconds.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub favorited_at: Option<i64>,
     /// Outer None means absent; Some(None) clears the source rating (0..100).
     #[serde(
         default,
@@ -24,6 +27,22 @@ pub struct NativeUserState {
     pub last_played: Option<i64>,
 }
 
+/// A favorite and its date after a sparse source fact: an absent favorite keeps both, and a
+/// favorite reported again without a date keeps the date it had.
+pub(crate) fn merged_favorite(
+    stored: (Option<bool>, Option<i64>),
+    incoming: (Option<bool>, Option<i64>),
+) -> (Option<bool>, Option<i64>) {
+    match incoming {
+        (None, _) => stored,
+        (Some(false), _) => (Some(false), None),
+        (Some(true), date) => (
+            Some(true),
+            date.or(stored.1.filter(|_| stored.0 == Some(true))),
+        ),
+    }
+}
+
 fn native_rating<'de, D: serde::Deserializer<'de>>(
     deserializer: D,
 ) -> Result<Option<Option<i64>>, D::Error> {
@@ -32,7 +51,10 @@ fn native_rating<'de, D: serde::Deserializer<'de>>(
 
 impl NativeUserState {
     pub fn merge(&mut self, incoming: Self) {
-        self.favorite = incoming.favorite.or(self.favorite);
+        (self.favorite, self.favorited_at) = merged_favorite(
+            (self.favorite, self.favorited_at),
+            (incoming.favorite, incoming.favorited_at),
+        );
         self.rating = incoming.rating.or(self.rating);
         self.play_count = incoming.play_count.or(self.play_count);
         self.last_played = incoming.last_played.or(self.last_played);
@@ -197,9 +219,18 @@ impl Catalog {
         } else {
             value
         };
+        // A favorite is dated when it is made; a rating leaves the date alone.
+        let (dated, date, dated_set) = match kind {
+            DeliveryKind::Favorite => (
+                ",favorited_at",
+                ",CASE WHEN ?2=1 THEN unixepoch() END",
+                ",favorited_at=excluded.favorited_at",
+            ),
+            DeliveryKind::Rating => ("", "", ""),
+        };
         let changed: Vec<StateRow> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
-            "INSERT INTO user_state(media_uri,{column},changed_at) VALUES(?1,?2,unixepoch())
-             ON CONFLICT(media_uri) DO UPDATE SET {column}=excluded.{column},changed_at=excluded.changed_at
+            "INSERT INTO user_state(media_uri,{column},changed_at{dated}) VALUES(?1,?2,unixepoch(){date})
+             ON CONFLICT(media_uri) DO UPDATE SET {column}=excluded.{column},changed_at=excluded.changed_at{dated_set}
              WHERE {column} IS NOT excluded.{column}{STATE_RETURNING}"
         )))
         .bind(uri)
@@ -222,7 +253,7 @@ impl Catalog {
             write.held(vec![uri.to_owned()]);
         }
         if cleared && server {
-            put_native(&mut write, uri, kind, None).await?;
+            put_native(&mut write, uri, kind, None, None).await?;
         }
         write.set_states(changed);
         write.commit().await?;
@@ -283,11 +314,19 @@ impl Catalog {
         }
         write.held(vec![delivery.media_uri.clone()]);
         if !keep_copy {
+            // The server keeps no date for a favorite, so the row keeps the one Rufin made.
+            let favorited_at: Option<i64> =
+                sqlx::query_scalar("SELECT favorited_at FROM user_state WHERE media_uri=?1")
+                    .bind(&delivery.media_uri)
+                    .fetch_optional(write.connection().await?)
+                    .await?
+                    .flatten();
             put_native(
                 &mut write,
                 &delivery.media_uri,
                 delivery.kind,
                 delivery.value,
+                favorited_at,
             )
             .await?;
             drop_copy(&mut write, &delivery.media_uri, delivery.kind).await?;
@@ -460,12 +499,13 @@ fn source_tracks(parameter: &str) -> String {
     )
 }
 
-/// Puts a value as the one the source reports on the row of a URI.
+/// Puts a value, and a favorite's date, as the one the source reports on the row of a URI.
 async fn put_native(
     write: &mut Write<'_>,
     uri: &str,
     kind: DeliveryKind,
     value: Option<i64>,
+    favorited_at: Option<i64>,
 ) -> LibraryResult<()> {
     async fn put<R: Row>(
         write: &mut Write<'_>,
@@ -481,7 +521,12 @@ async fn put_native(
         Ok(())
     }
     let apply = |state: &mut NativeState| match kind {
-        DeliveryKind::Favorite => state.favorite = value.map(|value| value != 0),
+        DeliveryKind::Favorite => {
+            (state.favorite, state.favorited_at) = merged_favorite(
+                (state.favorite, state.favorited_at),
+                (value.map(|value| value != 0), favorited_at),
+            );
+        }
         DeliveryKind::Rating => state.rating = value,
     };
     // A server's URI names the kind of its row; a file source delivers the ratings of tracks.
@@ -501,9 +546,9 @@ async fn drop_copy(
     media_uri: &str,
     kind: DeliveryKind,
 ) -> LibraryResult<()> {
-    let (column, other) = match kind {
-        DeliveryKind::Favorite => ("favorite", "rating"),
-        DeliveryKind::Rating => ("rating", "favorite"),
+    let (column, other, cleared) = match kind {
+        DeliveryKind::Favorite => ("favorite", "rating", ",favorited_at=NULL"),
+        DeliveryKind::Rating => ("rating", "favorite", ""),
     };
     let connection = write.connection().await?;
     let mut states: Vec<StateRow> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
@@ -514,7 +559,7 @@ async fn drop_copy(
     .await?;
     if states.is_empty() {
         states = sqlx::query_as(sqlx::AssertSqlSafe(format!(
-            "UPDATE user_state SET {column}=NULL,changed_at=unixepoch() WHERE media_uri=?1 AND {column} IS NOT NULL{STATE_RETURNING}"
+            "UPDATE user_state SET {column}=NULL{cleared},changed_at=unixepoch() WHERE media_uri=?1 AND {column} IS NOT NULL{STATE_RETURNING}"
         )))
         .bind(media_uri)
         .fetch_all(&mut *connection)
@@ -530,6 +575,10 @@ pub struct UserMediaStateWrite {
     pub favorite: Option<bool>,
     /// Rufin precision, independent of a provider's coarser rating scale.
     pub rating: Option<i64>,
+    /// When the favorite was made; none when it is not a favorite or the date is not known.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[sqlx(default)]
+    pub favorited_at: Option<i64>,
     /// When the value was set. Backups do not carry it; a restored value is set when restored.
     #[serde(skip)]
     #[sqlx(default)]
@@ -544,8 +593,8 @@ impl Catalog {
         uris: Option<&[String]>,
     ) -> LibraryResult<Vec<(UserMediaStateWrite, bool)>> {
         let mut connection = self.acquire_reader().await?;
-        let rows: Vec<(String, Option<bool>, Option<i64>, i64, bool)> = sqlx::query_as(
-            "SELECT state.media_uri,state.favorite,state.rating,state.changed_at,
+        let rows: Vec<(String, Option<bool>, Option<i64>, Option<i64>, i64, bool)> = sqlx::query_as(
+            "SELECT state.media_uri,state.favorite,state.rating,state.favorited_at,state.changed_at,
                 EXISTS(SELECT 1 FROM outbox WHERE outbox.media_uri=state.media_uri)
              FROM user_state state
              WHERE ?1 IS NULL OR state.media_uri IN(SELECT value FROM json_each(?1))
@@ -556,17 +605,20 @@ impl Catalog {
         .await?;
         Ok(rows
             .into_iter()
-            .map(|(media_uri, favorite, rating, changed_at, delivering)| {
-                (
-                    UserMediaStateWrite {
-                        media_uri,
-                        favorite,
-                        rating,
-                        changed_at: Some(changed_at),
-                    },
-                    delivering,
-                )
-            })
+            .map(
+                |(media_uri, favorite, rating, favorited_at, changed_at, delivering)| {
+                    (
+                        UserMediaStateWrite {
+                            media_uri,
+                            favorite,
+                            rating,
+                            favorited_at,
+                            changed_at: Some(changed_at),
+                        },
+                        delivering,
+                    )
+                },
+            )
             .collect())
     }
 
@@ -589,7 +641,7 @@ pub(crate) async fn export_user_media_state_jsonl_on(
     use futures_util::TryStreamExt;
     output.write_all(b"{\"version\":1}\n")?;
     let mut rows = sqlx::query_as::<_, UserMediaStateWrite>(
-        "SELECT media_uri,favorite,rating FROM user_state ORDER BY media_uri",
+        "SELECT media_uri,favorite,rating,favorited_at FROM user_state ORDER BY media_uri",
     )
     .fetch(connection);
     let mut count = 0;
@@ -645,14 +697,15 @@ pub(crate) async fn write_user_media_state(
         .await?
     } else {
         sqlx::query_as(sqlx::AssertSqlSafe(format!(
-            "INSERT INTO user_state(media_uri,favorite,rating,changed_at) VALUES(?1,?2,?3,coalesce(?4,unixepoch()))
-            ON CONFLICT(media_uri) DO UPDATE SET favorite=excluded.favorite,rating=excluded.rating,changed_at=excluded.changed_at
-            WHERE (favorite,rating) IS NOT (excluded.favorite,excluded.rating){STATE_RETURNING}"
+            "INSERT INTO user_state(media_uri,favorite,rating,changed_at,favorited_at) VALUES(?1,?2,?3,coalesce(?4,unixepoch()),?5)
+            ON CONFLICT(media_uri) DO UPDATE SET favorite=excluded.favorite,rating=excluded.rating,changed_at=excluded.changed_at,favorited_at=excluded.favorited_at
+            WHERE (favorite,favorited_at,rating) IS NOT (excluded.favorite,excluded.favorited_at,excluded.rating){STATE_RETURNING}"
         )))
         .bind(&state.media_uri)
         .bind(state.favorite)
         .bind(state.rating)
         .bind(state.changed_at)
+        .bind(state.favorited_at.filter(|_| state.favorite == Some(true)))
         .fetch_all(&mut *connection)
         .await?
     };

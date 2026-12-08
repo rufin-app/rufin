@@ -13,7 +13,7 @@ pub(crate) async fn pragma(
             .await?,
     )
 }
-pub const STORE_VERSION: i64 = 70;
+pub const STORE_VERSION: i64 = 71;
 
 /// Bits of the `flags` column of tracks, albums, artists, tags and folders, copied from the
 /// artwork binding and the details row so the Catalog load reads neither.
@@ -35,7 +35,7 @@ pub(crate) const LINK_GENRE: i64 = 2;
 pub(crate) const LINK_MOOD: i64 = 3;
 pub(crate) const LINK_FOLDER: i64 = 4;
 
-pub(crate) const STORE_SCHEMA: &str = r#"PRAGMA user_version = 70;
+pub(crate) const STORE_SCHEMA: &str = r#"PRAGMA user_version = 71;
 
 CREATE TABLE sources (
     source_key INTEGER PRIMARY KEY,
@@ -81,6 +81,8 @@ CREATE TABLE albums (
     input_metadata BLOB,
     native_artwork BLOB,
     flags INTEGER NOT NULL DEFAULT 0,
+    -- When the source's favorite was made, when it says.
+    native_favorited_at INTEGER,
     UNIQUE(source_key,object_id)
 ) STRICT;
 CREATE INDEX albums_release_identity_idx ON albums(release_identity) WHERE release_identity IS NOT NULL;
@@ -120,6 +122,8 @@ CREATE TABLE tracks (
     bit_depth INTEGER,
     channels INTEGER,
     modified_at INTEGER,
+    -- When the source's favorite was made, when it says.
+    native_favorited_at INTEGER,
     UNIQUE(source_key,object_id)
 ) STRICT;
 CREATE INDEX tracks_album_idx ON tracks(album_key) WHERE album_key IS NOT NULL;
@@ -161,6 +165,8 @@ CREATE TABLE artists (
     native_last_played INTEGER,
     native_artwork BLOB,
     flags INTEGER NOT NULL DEFAULT 0,
+    -- When the source's favorite was made, when it says.
+    native_favorited_at INTEGER,
     UNIQUE(source_key,object_id)
 ) STRICT;
 
@@ -273,7 +279,9 @@ CREATE TABLE user_state (
     media_uri TEXT PRIMARY KEY CHECK (media_uri <> ''),
     favorite INTEGER CHECK (favorite IS NULL OR favorite IN (0,1)),
     rating INTEGER CHECK (rating IS NULL OR rating BETWEEN 0 AND 100),
-    changed_at INTEGER NOT NULL
+    changed_at INTEGER NOT NULL,
+    -- When the user's favorite was made; none when it is not a favorite.
+    favorited_at INTEGER
 ) STRICT;
 
 -- The video a person paired a track with, or none where they took its video away.

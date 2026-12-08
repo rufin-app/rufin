@@ -770,7 +770,7 @@ fn boolean(parameters: &HashMap<String, String>, key: &str) -> Result<bool, Erro
 }
 
 /// The `sort` names help.json documents, and the field each one names.
-const SORTS: [(&str, LibraryField); 26] = [
+const SORTS: [(&str, LibraryField); 27] = [
     ("position", LibraryField::RowIndex),
     ("title", LibraryField::Title),
     ("track_number", LibraryField::TrackNumber),
@@ -781,6 +781,7 @@ const SORTS: [(&str, LibraryField); 26] = [
     ("release_date", LibraryField::ReleaseDate),
     ("date_added", LibraryField::DateAdded),
     ("date_modified", LibraryField::DateModified),
+    ("date_favorited", LibraryField::DateFavorited),
     ("last_played", LibraryField::LastPlayed),
     ("play_count", LibraryField::PlayCount),
     ("rating", LibraryField::UserRating),

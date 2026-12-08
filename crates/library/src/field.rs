@@ -18,6 +18,7 @@ pub enum LibraryField {
     ReleaseDate,
     DateAdded,
     DateModified,
+    DateFavorited,
     LastPlayed,
     PlayCount,
     UserRating,

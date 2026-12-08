@@ -113,7 +113,7 @@ pub(crate) static TRACKS: Table = Table {
         Held display_album, Held sort_text, Read duration_millis, Read disc_number,
         Read track_number, Read year, Read release_date, Read date_added, Held released,
         Held added_at, Read first_seen_at, Read bpm, Held comment, Held source_format, Held flags, Read native_favorite,
-        Read native_rating, Read native_play_count, Read native_last_played,
+        Read native_rating, Read native_play_count, Read native_last_played, Read native_favorited_at,
         Read bitrate_kbps, Read sample_rate_hz, Read bit_depth, Read channels, Read modified_at,
     ],
     details: Some(&TRACK_DETAILS),
@@ -137,7 +137,7 @@ pub(crate) static ALBUMS: Table = Table {
         Read release_date, Read date_added, Held released, Held added_at, Read is_compilation,
         Read first_seen_at, Read release_identity,
         Read native_favorite, Read native_rating, Read native_play_count,
-        Read native_last_played, Read native_artwork, Held flags, Json input_metadata, Json metadata,
+        Read native_last_played, Read native_favorited_at, Read native_artwork, Held flags, Json input_metadata, Json metadata,
     ],
     details: None,
     tagged: false,
@@ -154,7 +154,7 @@ pub(crate) static ARTISTS: Table = Table {
     columns: columns![
         Held source_key, Read object_id, Read media_uri, Held indexed, Held native_metadata,
         Held name, Held sort_text, Read musicbrainz_artist_id, Read native_favorite,
-        Read native_rating, Read native_play_count, Read native_last_played,
+        Read native_rating, Read native_play_count, Read native_last_played, Read native_favorited_at,
         Read native_artwork, Held flags,
     ],
     details: None,
@@ -386,12 +386,13 @@ fn json_cell(value: Option<Option<&Value>>) -> Option<Cell> {
     value.map(|value| value.map_or(Cell::Null, |value| Cell::Text(value.to_string())))
 }
 
-fn state_cells(state: &NativeState) -> [Option<Cell>; 4] {
+fn state_cells(state: &NativeState) -> [Option<Cell>; 5] {
     [
         int(state.favorite.map(i64::from)),
         int(state.rating),
         int(state.play_count),
         int(state.last_played),
+        int(state.favorited_at),
     ]
 }
 
@@ -400,6 +401,7 @@ fn native_state(row: &SqliteRow) -> LibraryResult<NativeState> {
         favorite: row
             .try_get::<Option<i64>, _>("native_favorite")?
             .map(|value| value != 0),
+        favorited_at: row.try_get("native_favorited_at")?,
         rating: row.try_get("native_rating")?,
         play_count: row.try_get("native_play_count")?,
         last_played: row.try_get("native_last_played")?,

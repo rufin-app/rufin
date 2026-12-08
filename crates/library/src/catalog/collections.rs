@@ -213,7 +213,11 @@ impl super::Observation<'_> {
                 if let Some(mut record) =
                     (write.get::<R>(key).await?).filter(|_| !write.newer(R::FAMILY, key))
                 {
-                    state(&mut record).favorite = Some(favorite);
+                    let state = state(&mut record);
+                    (state.favorite, state.favorited_at) = crate::favorites::merged_favorite(
+                        (state.favorite, state.favorited_at),
+                        (Some(favorite), None),
+                    );
                     write.put(record);
                 }
             }

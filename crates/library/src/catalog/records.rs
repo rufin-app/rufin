@@ -91,6 +91,7 @@ pub(crate) fn added(date_added: Option<&str>, first_seen: Option<i64>) -> Option
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub(crate) struct NativeState {
     pub(crate) favorite: Option<bool>,
+    pub(crate) favorited_at: Option<i64>,
     /// 0..100.
     pub(crate) rating: Option<i64>,
     pub(crate) play_count: Option<i64>,
@@ -100,7 +101,10 @@ pub(crate) struct NativeState {
 impl NativeState {
     /// Sparse source facts: an absent field keeps the stored value; plays apply when `plays`.
     pub(crate) fn merge(&mut self, incoming: &NativeUserState, plays: bool) {
-        self.favorite = incoming.favorite.or(self.favorite);
+        (self.favorite, self.favorited_at) = crate::favorites::merged_favorite(
+            (self.favorite, self.favorited_at),
+            (incoming.favorite, incoming.favorited_at),
+        );
         if let Some(rating) = incoming.rating {
             self.rating = rating;
         }

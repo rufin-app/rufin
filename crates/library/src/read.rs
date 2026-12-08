@@ -13,7 +13,7 @@ use crate::catalog::snapshot::{
 use crate::catalog::strings::StrId;
 use crate::catalog::views::{
     Activity, Art, Context, Derived, Downloaded, Inputs, Played, Totaled, Totals, date_text,
-    favorite, known, rating, year_of,
+    favorite, favorited, known, rating, year_of,
 };
 use crate::*;
 
@@ -558,10 +558,11 @@ pub(crate) fn shown_rating(rating: Option<u8>) -> Option<i64> {
     rating.map(|rating| i64::from(rating / 10))
 }
 
-/// The state a row shows: its favorite and rating, user's first, and its plays.
-fn state(flags: u16, user: u8, native: u8, played: Played) -> TrackState {
+/// The state a row shows: its favorite, its date and rating, user's first, and its plays.
+fn state(flags: u16, dates: [u32; 2], user: u8, native: u8, played: Played) -> TrackState {
     TrackState {
         favorite: favorite(flags),
+        favorited_at: favorited(flags, dates).map(i64::from),
         rating: shown_rating(rating(user, native)),
         last_played: played.last.map(i64::from),
         play_count: i64::from(played.plays),
@@ -816,6 +817,7 @@ impl<'a> Builder<'a> {
             source_format: optional(snapshot, record.format),
             state: state(
                 record.flags,
+                [record.favorited, record.native_favorited],
                 record.rating,
                 record.native_rating,
                 self.context.played(slot, record),
@@ -937,6 +939,7 @@ impl<'a> Builder<'a> {
             release_class: AlbumReleaseClass::of(record.flags),
             state: state(
                 record.flags,
+                [record.favorited, record.native_favorited],
                 record.rating,
                 record.native_rating,
                 collection_played(&totals, activity),
@@ -996,6 +999,7 @@ impl<'a> Builder<'a> {
             sort_text: text(snapshot, record.sort),
             state: state(
                 record.flags,
+                [record.favorited, record.native_favorited],
                 record.rating,
                 record.native_rating,
                 collection_played(&totals, activity),

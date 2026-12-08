@@ -1409,7 +1409,7 @@ async fn a_moved_folder_larger_than_a_write_keeps_every_track_identity() {
     )
     .await
     .unwrap();
-    sqlx::query("INSERT INTO user_state SELECT media_uri,1,80,0 FROM tracks WHERE indexed=1")
+    sqlx::query("INSERT INTO user_state SELECT media_uri,1,80,0,0 FROM tracks WHERE indexed=1")
         .execute(&mut stored)
         .await
         .unwrap();

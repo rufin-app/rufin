@@ -26,7 +26,7 @@ use crate::{
 };
 
 /// The favorite and rating a row shows.
-type Shown = (bool, Option<u8>);
+type Shown = (bool, Option<u32>, Option<u8>);
 
 const PERSIST_ROWS: usize = 256;
 const READ_KEYS: usize = 256;
@@ -148,6 +148,8 @@ pub struct StateChange {
     pub key: i64,
     /// The favorite it shows now.
     pub favorite: bool,
+    /// When that favorite was made, when it is known.
+    pub favorited_at: Option<i64>,
     /// The rating it shows now.
     pub rating: Option<u8>,
 }
@@ -173,12 +175,15 @@ impl StateChange {
 
     /// Whether a row's `state` already shows this favorite and rating.
     pub fn shown_in(&self, state: &crate::TrackState) -> bool {
-        state.favorite == self.favorite && state.rating == crate::read::shown_rating(self.rating)
+        state.favorite == self.favorite
+            && state.favorited_at == self.favorited_at
+            && state.rating == crate::read::shown_rating(self.rating)
     }
 
     /// Shows this favorite and rating in a row's `state`.
     pub fn show_in(&self, state: &mut crate::TrackState) {
         state.favorite = self.favorite;
+        state.favorited_at = self.favorited_at;
         state.rating = crate::read::shown_rating(self.rating);
     }
 }
@@ -511,7 +516,8 @@ impl<R: Row> Staged<R> {
             .state()
             .zip(current.state())
             .is_some_and(|(prior, state)| {
-                (prior.favorite, prior.rating) != (state.favorite, state.rating)
+                (prior.favorite, prior.favorited_at, prior.rating)
+                    != (state.favorite, state.favorited_at, state.rating)
             })
     }
 }
@@ -573,14 +579,16 @@ enum Stage {
     Done,
 }
 
-/// RETURNING of a user_state statement: the URI, the favorite and rating it holds now, and the
+/// RETURNING of a user_state statement: the URI, the favorite, its date and the rating it holds
+/// now, and the
 /// track, album and artist with that URI.
-pub(crate) const STATE_RETURNING: &str = " RETURNING media_uri,favorite,rating,(SELECT track_key FROM tracks WHERE tracks.media_uri=user_state.media_uri),(SELECT album_key FROM albums WHERE albums.media_uri=user_state.media_uri),(SELECT artist_key FROM artists WHERE artists.media_uri=user_state.media_uri)";
+pub(crate) const STATE_RETURNING: &str = " RETURNING media_uri,favorite,favorited_at,rating,(SELECT track_key FROM tracks WHERE tracks.media_uri=user_state.media_uri),(SELECT album_key FROM albums WHERE albums.media_uri=user_state.media_uri),(SELECT artist_key FROM artists WHERE artists.media_uri=user_state.media_uri)";
 /// The same for a DELETE: the URI holds no state any more.
-pub(crate) const STATE_DELETED: &str = " RETURNING media_uri,NULL,NULL,(SELECT track_key FROM tracks WHERE tracks.media_uri=user_state.media_uri),(SELECT album_key FROM albums WHERE albums.media_uri=user_state.media_uri),(SELECT artist_key FROM artists WHERE artists.media_uri=user_state.media_uri)";
+pub(crate) const STATE_DELETED: &str = " RETURNING media_uri,NULL,NULL,NULL,(SELECT track_key FROM tracks WHERE tracks.media_uri=user_state.media_uri),(SELECT album_key FROM albums WHERE albums.media_uri=user_state.media_uri),(SELECT artist_key FROM artists WHERE artists.media_uri=user_state.media_uri)";
 pub(crate) type StateRow = (
     String,
     Option<bool>,
+    Option<i64>,
     Option<i64>,
     Option<i64>,
     Option<i64>,
@@ -1142,8 +1150,8 @@ impl<'a> Write<'a> {
 
     /// Stages what user_state rows read with STATE_RETURNING show.
     pub(crate) fn set_states(&mut self, rows: Vec<StateRow>) {
-        for (uri, favorite, rating, track, album, artist) in rows {
-            let state = user_state(favorite, rating);
+        for (uri, favorite, favorited_at, rating, track, album, artist) in rows {
+            let state = user_state(favorite, favorited_at, rating);
             for item in [
                 track.map(UserItem::Track),
                 album.map(UserItem::Album),
@@ -1455,7 +1463,8 @@ impl<'a> Write<'a> {
                     target: item.target(uri),
                     key: item.key(),
                     favorite: after.0,
-                    rating: after.1,
+                    favorited_at: after.1.map(i64::from),
+                    rating: after.2,
                 })
             })
             .collect::<Vec<_>>();
@@ -2077,7 +2086,7 @@ async fn read_states(
     let mut states = Vec::new();
     for page in uris.iter().collect::<Vec<_>>().chunks(READ_KEYS) {
         let sql = format!(
-            "WITH input(uri) AS(VALUES {}) SELECT input.uri,state.favorite,state.rating,(SELECT track_key FROM tracks WHERE media_uri=input.uri),(SELECT album_key FROM albums WHERE media_uri=input.uri),(SELECT artist_key FROM artists WHERE media_uri=input.uri) FROM input LEFT JOIN user_state state ON state.media_uri=input.uri",
+            "WITH input(uri) AS(VALUES {}) SELECT input.uri,state.favorite,state.favorited_at,state.rating,(SELECT track_key FROM tracks WHERE media_uri=input.uri),(SELECT album_key FROM albums WHERE media_uri=input.uri),(SELECT artist_key FROM artists WHERE media_uri=input.uri) FROM input LEFT JOIN user_state state ON state.media_uri=input.uri",
             vec!["(?)"; page.len()].join(",")
         );
         let mut query = sqlx::query_as::<_, StateRow>(sqlx::AssertSqlSafe(sql.as_str()));
@@ -2089,9 +2098,16 @@ async fn read_states(
     Ok(states)
 }
 
-pub(crate) fn user_state(favorite: Option<bool>, rating: Option<i64>) -> UserState {
+pub(crate) fn user_state(
+    favorite: Option<bool>,
+    favorited_at: Option<i64>,
+    rating: Option<i64>,
+) -> UserState {
     UserState {
         favorite,
+        favorited_at: favorited_at
+            .filter(|_| favorite == Some(true))
+            .map(|at| at.clamp(0, i64::from(super::snapshot::NONE - 1)) as u32),
         rating: rating.map(|rating| rating.clamp(0, 100) as u8),
     }
 }

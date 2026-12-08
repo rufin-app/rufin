@@ -57,6 +57,19 @@ pub(crate) fn favorite(flags: u16) -> bool {
     }
 }
 
+/// When the favorite a row shows was made, from the user's and the source's dates: none when
+/// it is not a favorite or the date is not known.
+pub(crate) fn favorited(flags: u16, [user, native]: [u32; 2]) -> Option<u32> {
+    if !favorite(flags) {
+        return None;
+    }
+    known(if flags & FAVORITE_KNOWN != 0 {
+        user
+    } else {
+        native
+    })
+}
+
 /// The rating a row shows, 1..100: the user's own, else the one its source reports. A zero
 /// is unrated, and the user's zero hides the source's rating.
 pub(crate) fn rating(user: u8, native: u8) -> Option<u8> {
@@ -847,6 +860,16 @@ fn nulls_last<T: Ord>(left: Option<T>, right: Option<T>, descending: bool) -> Or
     }
 }
 
+/// The Date favorited order of two rows' favorite and its date: dated favorites by date, then
+/// favorites without a date, then the rest, in either direction.
+fn by_favorited(
+    (left, left_at): (bool, Option<u32>),
+    (right, right_at): (bool, Option<u32>),
+    descending: bool,
+) -> Ordering {
+    nulls_last(left_at, right_at, descending).then(right.cmp(&left))
+}
+
 fn directed(order: Ordering, descending: bool) -> Ordering {
     if descending { order.reverse() } else { order }
 }
@@ -1025,6 +1048,17 @@ fn compare_tracks(
         ),
         S::Duration => first(left.duration_ms.cmp(&right.duration_ms)),
         S::Favorite => first(favorite(left.flags).cmp(&favorite(right.flags))),
+        S::DateFavorited => by_favorited(
+            (
+                favorite(left.flags),
+                favorited(left.flags, [left.favorited, left.native_favorited]),
+            ),
+            (
+                favorite(right.flags),
+                favorited(right.flags, [right.favorited, right.native_favorited]),
+            ),
+            descending,
+        ),
         S::AlbumCount | S::SongCount => Ordering::Equal,
         _ => return first(text).then(key),
     };
@@ -1533,6 +1567,7 @@ struct ListRow<'a> {
     totals: Totals,
     rating: Option<u8>,
     favorite: bool,
+    favorited: Option<u32>,
     /// Albums: year, release, added and the first artist's and genre's sort texts.
     year: Option<i16>,
     release: Option<u32>,
@@ -1550,6 +1585,7 @@ impl ListRow<'_> {
             totals: Totals::default(),
             rating: None,
             favorite: false,
+            favorited: None,
             year: None,
             release: None,
             added: None,
@@ -1586,6 +1622,11 @@ fn compare_albums(
         S::PlayCount => directed(a.totals.plays.cmp(&b.totals.plays), descending),
         S::UserRating => nulls_last(a.rating, b.rating, descending),
         S::Favorite => directed(a.favorite.cmp(&b.favorite), descending),
+        S::DateFavorited => by_favorited(
+            (a.favorite, a.favorited),
+            (b.favorite, b.favorited),
+            descending,
+        ),
         S::SongCount => directed(a.totals.tracks.cmp(&b.totals.tracks), descending),
         S::Duration => directed(a.totals.duration.cmp(&b.totals.duration), descending),
         _ => Ordering::Equal,
@@ -1612,6 +1653,11 @@ fn compare_named(
         S::LastPlayed => nulls_last(a.totals.last_played, b.totals.last_played, descending),
         S::UserRating => nulls_last(a.rating, b.rating, descending),
         S::Favorite => directed(a.favorite.cmp(&b.favorite), descending),
+        S::DateFavorited => by_favorited(
+            (a.favorite, a.favorited),
+            (b.favorite, b.favorited),
+            descending,
+        ),
         _ => Ordering::Equal,
     };
     order.then(text).then(key)
@@ -1880,6 +1926,7 @@ impl Context<'_> {
         row.totals = totals;
         row.rating = rating(record.rating, record.native_rating);
         row.favorite = favorite(record.flags);
+        row.favorited = favorited(record.flags, [record.favorited, record.native_favorited]);
         row.year = year_of(record.year);
         row.release = release_of(record.release);
         row.added = known(record.added);
@@ -1994,6 +2041,8 @@ impl Context<'_> {
                         row.totals = totals;
                         row.rating = rating(record.rating, record.native_rating);
                         row.favorite = favorite(record.flags);
+                        row.favorited =
+                            favorited(record.flags, [record.favorited, record.native_favorited]);
                         rows.push(row);
                     }
                 }
@@ -2539,7 +2588,12 @@ impl MemberRead {
             _ => [
                 self.filters.favorites
                     || self.filters.rating.is_some()
-                    || matches!(sort, LibraryField::Favorite | LibraryField::UserRating),
+                    || matches!(
+                        sort,
+                        LibraryField::Favorite
+                            | LibraryField::DateFavorited
+                            | LibraryField::UserRating
+                    ),
                 sort.activity_sensitive() || matches!(self.collection, Collection::History { .. }),
                 self.filters.downloaded,
                 matches!(self.collection, Collection::Playlist(_)),
@@ -2572,7 +2626,12 @@ impl ListRead {
             _ => [
                 self.filters.favorites
                     || self.filters.rating.is_some()
-                    || matches!(sort, LibraryField::Favorite | LibraryField::UserRating),
+                    || matches!(
+                        sort,
+                        LibraryField::Favorite
+                            | LibraryField::DateFavorited
+                            | LibraryField::UserRating
+                    ),
                 sort.activity_sensitive(),
                 false,
                 false,

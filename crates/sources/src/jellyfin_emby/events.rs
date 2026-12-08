@@ -219,6 +219,8 @@ fn library_socket_message(
                         item,
                         "LastPlayedDate",
                     )),
+                    // Jellyfin and Emby keep no date for a favorite.
+                    favorited_at: None,
                 };
                 if let Some(favorite) = facts.favorite {
                     tracing::info!(favorite, "Received server favorite state");

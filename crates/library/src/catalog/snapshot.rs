@@ -97,6 +97,8 @@ fn native_flags(indexed: bool, native: bool, picture: bool, state: &NativeState)
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub(crate) struct UserState {
     pub(crate) favorite: Option<bool>,
+    /// When the favorite was made, in unix seconds.
+    pub(crate) favorited_at: Option<u32>,
     /// 0..100.
     pub(crate) rating: Option<u8>,
 }
@@ -108,9 +110,10 @@ impl UserState {
         })
     }
 
-    fn of(flags: u16, rating: u8) -> Self {
+    fn of(flags: u16, favorited: u32, rating: u8) -> Self {
         Self {
             favorite: (flags & FAVORITE_KNOWN != 0).then_some(flags & FAVORITE != 0),
+            favorited_at: (favorited != NONE).then_some(favorited),
             rating: (rating != UNRATED).then_some(rating),
         }
     }
@@ -197,6 +200,9 @@ pub(crate) struct TrackRec {
     pub(crate) sample_rate_hz: u32,
     /// When the track's file last changed, in unix seconds.
     pub(crate) modified: u32,
+    /// When the user's and the source's favorites were made, in unix seconds.
+    pub(crate) favorited: u32,
+    pub(crate) native_favorited: u32,
 }
 
 #[derive(Clone, Copy, Debug, Pod, Zeroable)]
@@ -217,6 +223,8 @@ pub(crate) struct AlbumRec {
     pub(crate) flags: u16,
     pub(crate) native_rating: u8,
     pub(crate) rating: u8,
+    pub(crate) favorited: u32,
+    pub(crate) native_favorited: u32,
 }
 
 #[derive(Clone, Copy, Debug, Pod, Zeroable)]
@@ -231,6 +239,8 @@ pub(crate) struct ArtistRec {
     pub(crate) native_rating: u8,
     pub(crate) rating: u8,
     pub(crate) padding: u16,
+    pub(crate) favorited: u32,
+    pub(crate) native_favorited: u32,
 }
 
 #[derive(Clone, Copy, Debug, Pod, Zeroable)]
@@ -940,6 +950,8 @@ impl Snapshot {
             flags,
             native_rating: rating(album.state.rating),
             rating: previous.map_or(UNRATED, |record| record.rating),
+            favorited: previous.map_or(NONE, |record| record.favorited),
+            native_favorited: optional_u32(album.state.favorited_at),
         };
         self.albums.place(record);
     }
@@ -973,6 +985,8 @@ impl Snapshot {
             native_rating: rating(artist.state.rating),
             rating: previous.map_or(UNRATED, |record| record.rating),
             padding: 0,
+            favorited: previous.map_or(NONE, |record| record.favorited),
+            native_favorited: optional_u32(artist.state.favorited_at),
         };
         self.artists.place(record);
     }
@@ -1050,68 +1064,60 @@ impl Snapshot {
         self.folders.tombstone(key.raw());
     }
 
-    /// The user's favorite and rating of a track, album or artist.
-    pub(crate) fn user_state(&self, item: UserItem) -> Option<UserState> {
-        let (flags, rating) = match item {
-            UserItem::Track(key) => self
-                .tracks
-                .get(key)
-                .map(|record| (record.flags, record.rating))?,
-            UserItem::Album(key) => self
-                .albums
-                .get(key)
-                .map(|record| (record.flags, record.rating))?,
-            UserItem::Artist(key) => self
-                .artists
-                .get(key)
-                .map(|record| (record.flags, record.rating))?,
-        };
-        Some(UserState::of(flags, rating))
+    /// The favorite fields of a track, album or artist: flags, the user's and the source's
+    /// favorite dates, and the user's and the source's ratings.
+    fn liked(&self, item: UserItem) -> Option<(u16, [u32; 2], u8, u8)> {
+        macro_rules! of {
+            ($records:expr, $key:expr) => {
+                $records.get($key).map(|record| {
+                    (
+                        record.flags,
+                        [record.favorited, record.native_favorited],
+                        record.rating,
+                        record.native_rating,
+                    )
+                })
+            };
+        }
+        match item {
+            UserItem::Track(key) => of!(self.tracks, key),
+            UserItem::Album(key) => of!(self.albums, key),
+            UserItem::Artist(key) => of!(self.artists, key),
+        }
     }
 
-    /// The favorite and rating a track, album or artist shows: the user's own, else its
-    /// source's.
-    pub(crate) fn shown_state(&self, item: UserItem) -> Option<(bool, Option<u8>)> {
-        let (flags, rating, native) = match item {
-            UserItem::Track(key) => self
-                .tracks
-                .get(key)
-                .map(|record| (record.flags, record.rating, record.native_rating))?,
-            UserItem::Album(key) => self
-                .albums
-                .get(key)
-                .map(|record| (record.flags, record.rating, record.native_rating))?,
-            UserItem::Artist(key) => self
-                .artists
-                .get(key)
-                .map(|record| (record.flags, record.rating, record.native_rating))?,
-        };
+    /// The user's favorite and rating of a track, album or artist.
+    pub(crate) fn user_state(&self, item: UserItem) -> Option<UserState> {
+        let (flags, [favorited, _], rating, _) = self.liked(item)?;
+        Some(UserState::of(flags, favorited, rating))
+    }
+
+    /// The favorite, its date and the rating a track, album or artist shows: the user's own,
+    /// else its source's.
+    pub(crate) fn shown_state(&self, item: UserItem) -> Option<(bool, Option<u32>, Option<u8>)> {
+        let (flags, dates, rating, native) = self.liked(item)?;
         Some((
             super::views::favorite(flags),
+            super::views::favorited(flags, dates),
             super::views::rating(rating, native),
         ))
     }
 
     pub(crate) fn set_user_state(&mut self, item: UserItem, state: UserState) {
-        let rating = state.rating.unwrap_or(UNRATED);
-        let flags = state.flags();
-        let record = match item {
-            UserItem::Track(key) => self.tracks.slot(key).map(|slot| {
-                let record = &mut self.tracks.records[slot as usize];
-                (&mut record.flags, &mut record.rating)
-            }),
-            UserItem::Album(key) => self.albums.slot(key).map(|slot| {
-                let record = &mut self.albums.records[slot as usize];
-                (&mut record.flags, &mut record.rating)
-            }),
-            UserItem::Artist(key) => self.artists.slot(key).map(|slot| {
-                let record = &mut self.artists.records[slot as usize];
-                (&mut record.flags, &mut record.rating)
-            }),
-        };
-        if let Some((record_flags, record_rating)) = record {
-            *record_flags = *record_flags & !(FAVORITE_KNOWN | FAVORITE) | flags;
-            *record_rating = rating;
+        macro_rules! set {
+            ($records:expr, $key:expr) => {
+                if let Some(slot) = $records.slot($key) {
+                    let record = &mut $records.records[slot as usize];
+                    record.flags = record.flags & !(FAVORITE_KNOWN | FAVORITE) | state.flags();
+                    record.favorited = state.favorited_at.unwrap_or(NONE);
+                    record.rating = state.rating.unwrap_or(UNRATED);
+                }
+            };
+        }
+        match item {
+            UserItem::Track(key) => set!(self.tracks, key),
+            UserItem::Album(key) => set!(self.albums, key),
+            UserItem::Artist(key) => set!(self.artists, key),
         }
     }
 
@@ -1659,6 +1665,8 @@ impl Packing<'_> {
             bitrate_kbps: audio_value(input.audio[0]),
             sample_rate_hz: audio_value(input.audio[1]),
             modified: optional_u32(input.modified),
+            favorited: previous.map_or(NONE, |record| record.favorited),
+            native_favorited: optional_u32(input.state.favorited_at),
         };
         let slot = self.tracks.place(record);
         let stats = self.stats.entry(slot).or_default();

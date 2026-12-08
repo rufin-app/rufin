@@ -127,6 +127,9 @@ struct StateValue {
     favorite: Option<bool>,
     rating: Option<i64>,
     changed_at: Option<i64>,
+    /// When the favorite was made; peers before it send none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    favorited_at: Option<i64>,
 }
 
 /// The video a person paired a track with, or none where they took its video away.
@@ -1048,6 +1051,7 @@ impl Records {
                         favorite: state.favorite,
                         rating: state.rating,
                         changed_at: state.changed_at,
+                        favorited_at: state.favorited_at,
                     },
                     &(state.favorite, state.rating),
                 )
@@ -1773,6 +1777,7 @@ impl Records {
                             favorite: None,
                             rating: None,
                             changed_at: None,
+                            favorited_at: None,
                         },
                         false => decode(row)?,
                     };
@@ -1780,6 +1785,7 @@ impl Records {
                         media_uri: local.get(&uri).cloned().unwrap_or(uri),
                         favorite: value.favorite,
                         rating: value.rating,
+                        favorited_at: value.favorited_at,
                         changed_at: value.changed_at,
                     });
                 }
