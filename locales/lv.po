@@ -1860,6 +1860,11 @@ msgid "Date added"
 msgstr "Pievienošanas datums"
 
 #, fuzzy
+#| msgid "Could not update favorites"
+msgid "Date favorited"
+msgstr "Nevarēja atjaunināt izlasi"
+
+#, fuzzy
 #| msgid "Date added"
 msgid "Date modified"
 msgstr "Pievienošanas datums"

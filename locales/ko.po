@@ -1506,6 +1506,9 @@ msgstr ""
 msgid "Date added"
 msgstr ""
 
+msgid "Date favorited"
+msgstr ""
+
 msgid "Date modified"
 msgstr ""
 

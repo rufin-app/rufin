@@ -1616,6 +1616,11 @@ msgstr ""
 msgid "Date added"
 msgstr ""
 
+#, fuzzy
+#| msgid "Add to Favorites"
+msgid "Date favorited"
+msgstr "Dodaj do Ulubione"
+
 msgid "Date modified"
 msgstr ""
 

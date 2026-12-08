@@ -1562,6 +1562,11 @@ msgstr "数据库大小仅包含已存储数据，不含数据库开销。"
 msgid "Date added"
 msgstr "添加日期"
 
+#, fuzzy
+#| msgid "Forgotten favorites"
+msgid "Date favorited"
+msgstr "尘封收藏"
+
 msgid "Date modified"
 msgstr "修改日期"
 

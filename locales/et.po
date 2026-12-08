@@ -1674,6 +1674,11 @@ msgid "Date added"
 msgstr "Lisamise kuupäev"
 
 #, fuzzy
+#| msgid "Forgotten favorites"
+msgid "Date favorited"
+msgstr "Unustatud lemmikud"
+
+#, fuzzy
 #| msgid "Date added"
 msgid "Date modified"
 msgstr "Lisamise kuupäev"

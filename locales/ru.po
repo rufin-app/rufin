@@ -1684,6 +1684,11 @@ msgstr ""
 msgid "Date added"
 msgstr "Дата добавления"
 
+#, fuzzy
+#| msgid "Forgotten favorites"
+msgid "Date favorited"
+msgstr "Забытые избранные"
+
 msgid "Date modified"
 msgstr "Дата изменена"
 

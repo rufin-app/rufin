@@ -1681,6 +1681,11 @@ msgid "Date added"
 msgstr "Data de adição"
 
 #, fuzzy
+#| msgid "Forgotten favorites"
+msgid "Date favorited"
+msgstr "Não foi possível atualizar os favoritos"
+
+#, fuzzy
 #| msgid "Date added"
 msgid "Date modified"
 msgstr "Data de adição"

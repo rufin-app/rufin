@@ -7,7 +7,7 @@ msgstr ""
 "Project-Id-Version: Rufin\n"
 "Report-Msgid-Bugs-To: https://github.com/rufin-app/rufin/issues\n"
 "POT-Creation-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"PO-Revision-Date: 2026-12-08 07:58+0000\n"
+"PO-Revision-Date: 2026-12-08 16:14+0000\n"
 "Last-Translator: ByronJY <byronjy@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Chinese (Traditional Han script) <https://hosted.weblate.org/"
 "projects/rufin/app/zh_Hant/>\n"
@@ -554,10 +554,8 @@ msgstr "專輯封面"
 msgid "Album details"
 msgstr "專輯詳情"
 
-#, fuzzy
-#| msgid "Album radio"
 msgid "Album gain"
-msgstr "專輯電台"
+msgstr "專輯增益"
 
 #, fuzzy
 #| msgid "Album tracks"
@@ -874,10 +872,8 @@ msgstr "頻段"
 msgid "Band"
 msgstr "頻段"
 
-#, fuzzy
-#| msgid "Play count"
 msgid "Bar count"
-msgstr "播放次數"
+msgstr "柱數"
 
 msgid "Bar spacing (px)"
 msgstr "柱形間距 (px)"
@@ -1642,6 +1638,11 @@ msgid "Date added"
 msgstr "新增日期"
 
 #, fuzzy
+#| msgid "Could not update favorites"
+msgid "Date favorited"
+msgstr "無法更新最愛"
+
+#, fuzzy
 #| msgid "Date added"
 msgid "Date modified"
 msgstr "新增日期"
@@ -1669,7 +1670,7 @@ msgid "Debug logging"
 msgstr "除錯記錄"
 
 msgid "December {year}"
-msgstr ""
+msgstr "{year} 年 12 月"
 
 msgid "Decline"
 msgstr ""
@@ -1945,13 +1946,11 @@ msgstr "拖曳以重新排序"
 msgid "Drag to reorder"
 msgstr "拖曳以重新排序"
 
-#, fuzzy
-#| msgid "Preset"
 msgid "Duplicate preset"
-msgstr "預設集"
+msgstr "複製預設"
 
 msgid "Duplicate"
-msgstr ""
+msgstr "複製"
 
 msgid "Duration"
 msgstr "時長"
@@ -1981,7 +1980,7 @@ msgid "ERB"
 msgstr ""
 
 msgid "Each plays whole"
-msgstr ""
+msgstr "整張播放"
 
 msgid "Each rating you change is also written to its file's tags"
 msgstr ""
@@ -2291,7 +2290,7 @@ msgid "Featured genres"
 msgstr ""
 
 msgid "February {year}"
-msgstr ""
+msgstr "{year} 年 2 月"
 
 msgid "Fetches the next tracks before they play and keeps played ones"
 msgstr ""
@@ -2369,7 +2368,7 @@ msgid "Filled spectrum"
 msgstr ""
 
 msgid "Filter type"
-msgstr ""
+msgstr "濾波器類型"
 
 msgid "Filter"
 msgstr ""
@@ -2431,10 +2430,10 @@ msgid "Follow the app accent with lighter and darker tones"
 msgstr ""
 
 msgid "Font family"
-msgstr ""
+msgstr "字型"
 
 msgid "Font size (px)"
-msgstr ""
+msgstr "字體大小 (px)"
 
 msgid "For this import or export only. Leave empty for an unencrypted archive."
 msgstr ""
@@ -2494,10 +2493,8 @@ msgstr ""
 msgid "Friday"
 msgstr ""
 
-#, fuzzy
-#| msgid "Maximum year"
 msgid "From {year}"
-msgstr "最大年份"
+msgstr "由 {year}"
 
 msgid "Full Bass & Treble"
 msgstr ""
@@ -2530,10 +2527,10 @@ msgid "Furigana"
 msgstr "注音假名"
 
 msgid "Gain · dB"
-msgstr ""
+msgstr "增益 · dB"
 
 msgid "Gain"
-msgstr ""
+msgstr "增益"
 
 msgid "Gapless mode"
 msgstr "無縫銜接模式"
@@ -2700,7 +2697,7 @@ msgid "Hour"
 msgstr ""
 
 msgid "Hours"
-msgstr ""
+msgstr "小時"
 
 msgid "How bit-perfect playback works"
 msgstr ""
@@ -2825,7 +2822,7 @@ msgid "Its level is fixed: set the volume on your amplifier or headphones."
 msgstr ""
 
 msgid "January {year}"
-msgstr ""
+msgstr "{year} 年 1 月"
 
 msgid "Japanese dictionary"
 msgstr ""
@@ -2853,21 +2850,19 @@ msgid "Join"
 msgstr ""
 
 msgid "July {year}"
-msgstr ""
+msgstr "{year} 年 7 月"
 
 msgid "June {year}"
-msgstr ""
+msgstr "{year} 年 6 月"
 
-#, fuzzy
-#| msgid "Playback"
 msgid "Karaoke Playback"
-msgstr "播放"
+msgstr "卡拉 OK 播放"
 
 msgid "Karaoke highlight color"
-msgstr ""
+msgstr "卡拉 OK 突顯色"
 
 msgid "Karaoke mode"
-msgstr ""
+msgstr "卡拉 OK 模式"
 
 msgid "Keep Editing"
 msgstr ""
@@ -2919,7 +2914,7 @@ msgid "Language"
 msgstr "語言"
 
 msgid "Laptop/Headphones"
-msgstr ""
+msgstr "筆記型電腦/耳機"
 
 msgid "Large"
 msgstr ""
@@ -3208,7 +3203,7 @@ msgid "Lyrics and visualizer"
 msgstr "無歌詞"
 
 msgid "Lyrics background opacity"
-msgstr ""
+msgstr "歌詞背景不透明度"
 
 msgid "Lyrics from LRCLIB, NetEase, Genius and SimpMusic when a track has none"
 msgstr ""
@@ -3224,10 +3219,8 @@ msgstr "歌詞延遲 (ms)"
 msgid "Lyrics on the picture"
 msgstr "歌詞已載入"
 
-#, fuzzy
-#| msgid "Lyrics loaded"
 msgid "Lyrics storage"
-msgstr "歌詞已載入"
+msgstr "歌詞儲存"
 
 msgid "Lyrics will appear here."
 msgstr ""
@@ -3262,7 +3255,7 @@ msgid "Mapped Local Path"
 msgstr ""
 
 msgid "March {year}"
-msgstr ""
+msgstr "{year} 年 3 月"
 
 #, fuzzy
 #| msgid "Cached"
@@ -3293,10 +3286,8 @@ msgstr "最大年份"
 msgid "Maximum"
 msgstr "最大年份"
 
-#, fuzzy
-#| msgid "Maximum year"
 msgid "May {year}"
-msgstr "最大年份"
+msgstr "{year} 年 5 月"
 
 msgid "Members can control playback"
 msgstr ""
@@ -3358,10 +3349,10 @@ msgid "Minutes"
 msgstr ""
 
 msgid "Mirrored bars"
-msgstr ""
+msgstr "鏡像柱型"
 
 msgid "Mirrored"
-msgstr ""
+msgstr "鏡像"
 
 #, fuzzy
 #| msgid "Play random (play later)"
@@ -3872,7 +3863,7 @@ msgid "Notifications"
 msgstr "通知"
 
 msgid "November {year}"
-msgstr ""
+msgstr "{year} 年 11 月"
 
 #, fuzzy
 #| msgid "New Playlist"
@@ -3894,7 +3885,7 @@ msgid "Number of songs"
 msgstr "歌曲數量"
 
 msgid "October {year}"
-msgstr ""
+msgstr "{year} 年 10 月"
 
 msgid "Off only for a server you control"
 msgstr ""
@@ -3951,7 +3942,7 @@ msgid "Only the host turns Auto DJ on or off"
 msgstr ""
 
 msgid "Opacity (%)"
-msgstr ""
+msgstr "不透明度 (%)"
 
 #, fuzzy
 #| msgid "Folder"
@@ -4086,7 +4077,7 @@ msgid "Outline bars"
 msgstr ""
 
 msgid "Output gain"
-msgstr ""
+msgstr "輸出增益"
 
 msgid "Output"
 msgstr ""
@@ -4207,10 +4198,8 @@ msgstr "接續播放"
 msgid "Play Rufin's picks instead of the server's own"
 msgstr ""
 
-#, fuzzy
-#| msgid "New Playlist"
 msgid "Play again"
-msgstr "新增播放清單"
+msgstr "再次播放"
 
 msgid "Play album"
 msgstr "播放專輯"
@@ -4273,15 +4262,11 @@ msgstr "已播放"
 msgid "Player"
 msgstr "已播放"
 
-#, fuzzy
-#| msgid "Playing on {device}"
 msgid "Playing from {}"
-msgstr "在 {device} 上播放"
+msgstr "正在播放：{}"
 
-#, fuzzy
-#| msgid "Play random"
 msgid "Playing from"
-msgstr "任意播放"
+msgstr "正在播放"
 
 msgid "Playing on this device"
 msgstr "在此裝置上播放"
@@ -4341,10 +4326,10 @@ msgid "Plays from"
 msgstr "任意播放"
 
 msgid "Plays this device's music on the others"
-msgstr ""
+msgstr "在其他裝置上播放此裝置的音樂"
 
 msgid "Plays"
-msgstr ""
+msgstr "播放次數"
 
 #, fuzzy
 #| msgid "Play count"
@@ -4641,18 +4626,14 @@ msgstr "發行日期"
 msgid "Release notifications"
 msgstr ""
 
-#, fuzzy
-#| msgid "Release date"
 msgid "Release type"
-msgstr "發行日期"
+msgstr "發行類型"
 
 msgid "Release"
 msgstr ""
 
-#, fuzzy
-#| msgid "Release date"
 msgid "Released {year}"
-msgstr "發行日期"
+msgstr "{year} 年發行"
 
 #, fuzzy
 #| msgid "Removed from favorites"
@@ -4852,7 +4833,7 @@ msgid "ReplayGain tags"
 msgstr "回放增益標籤"
 
 msgid "ReplayGain"
-msgstr ""
+msgstr "回放增益"
 
 msgid "Report an Issue"
 msgstr ""
@@ -4901,7 +4882,7 @@ msgid "Restore player layout"
 msgstr ""
 
 msgid "Restore readings, karaoke, fonts and layout; storage stays"
-msgstr ""
+msgstr "恢復讀音、卡拉 OK、字體和佈局；儲存保持不變"
 
 msgid "Restore"
 msgstr "復原"
@@ -5108,7 +5089,7 @@ msgid "Scheduled backup password saved"
 msgstr ""
 
 msgid "Scrobble plays"
-msgstr ""
+msgstr "記錄播放"
 
 msgid "Scrobbling"
 msgstr ""
@@ -5194,10 +5175,8 @@ msgstr "搜尋將自動開始"
 msgid "Searching..."
 msgstr "正在搜尋..."
 
-#, fuzzy
-#| msgid "Open release notes"
 msgid "Secondary release types"
-msgstr "開啟更新記錄"
+msgstr "次要發行類型"
 
 msgid "Secret storage"
 msgstr "私密儲存空間"
@@ -5293,7 +5272,7 @@ msgid "Send"
 msgstr ""
 
 msgid "September {year}"
-msgstr ""
+msgstr "{year} 年 9 月"
 
 msgid "Server Actions"
 msgstr "伺服器操作"
@@ -5350,7 +5329,7 @@ msgid "Set from the line you picked"
 msgstr ""
 
 msgid "Set the Discord activity type to Listening"
-msgstr ""
+msgstr "將 Discord 活動類型設為「正在收聽」"
 
 msgid "Set {count} play count."
 msgid_plural "Set {count} play counts."
@@ -5367,24 +5346,22 @@ msgid "Settings"
 msgstr "應用程式設定"
 
 msgid "Shadow"
-msgstr ""
+msgstr "倒影"
 
 msgid "Share invite"
-msgstr ""
+msgstr "分享邀請"
 
 msgid "Share"
-msgstr ""
+msgstr "分享"
 
 msgid "Shared file size"
-msgstr ""
+msgstr "共享檔案大小"
 
 msgid "Shared secret"
-msgstr ""
+msgstr "共享金鑰"
 
-#, fuzzy
-#| msgid "Search queue"
 msgid "Shares your queue"
-msgstr "搜尋佇列"
+msgstr "分享播放佇列"
 
 msgid "Shortened from {from} to {to} bits"
 msgstr ""
@@ -5534,7 +5511,7 @@ msgid "Sign In with Password"
 msgstr ""
 
 msgid "Sign in again"
-msgstr ""
+msgstr "重新登入"
 
 msgid "Sign in to Plex first"
 msgstr ""
@@ -5616,7 +5593,7 @@ msgid "Slate"
 msgstr ""
 
 msgid "Sleep timer"
-msgstr ""
+msgstr "睡眠定時"
 
 msgid "Small"
 msgstr ""
@@ -5701,10 +5678,8 @@ msgstr "元資料已經不再能編輯"
 msgid "Source setup is unavailable"
 msgstr "藝人名稱"
 
-#, fuzzy
-#| msgid "No source"
 msgid "Source type"
-msgstr "無來源"
+msgstr "來源類型"
 
 #, fuzzy
 #| msgid "No source"
@@ -5798,7 +5773,7 @@ msgid "Stop casting to listen together"
 msgstr ""
 
 msgid "Stop"
-msgstr ""
+msgstr "停止"
 
 #, fuzzy
 #| msgid "Secret storage"
@@ -5842,7 +5817,7 @@ msgid "Studios"
 msgstr "音訊"
 
 msgid "Style"
-msgstr ""
+msgstr "樣式"
 
 msgid "Subtitles and audio"
 msgstr ""
@@ -6063,7 +6038,7 @@ msgid "This isn't available"
 msgstr ""
 
 msgid "This item has no link to share"
-msgstr ""
+msgstr "此項目無分享連結"
 
 msgid "This output doesn't allow exclusive mode."
 msgstr ""
@@ -6163,10 +6138,8 @@ msgstr "氛圍曲目"
 msgid "Track details"
 msgstr "曲目電台"
 
-#, fuzzy
-#| msgid "Track radio"
 msgid "Track gain"
-msgstr "曲目電台"
+msgstr "曲目增益"
 
 msgid "Track number"
 msgstr "曲序"
@@ -6268,7 +6241,7 @@ msgid "Turns off lookups, scrobbling, play reporting and update checks"
 msgstr ""
 
 msgid "Type a time"
-msgstr ""
+msgstr "不限"
 
 msgid "Type to search or create a new playlist"
 msgstr "輸入以搜尋，或建立播放清單"
@@ -6277,7 +6250,7 @@ msgid "Type to search"
 msgstr "輸入以搜尋"
 
 msgid "Typography"
-msgstr ""
+msgstr "字型排版"
 
 msgid "UPnP"
 msgstr "UPnP"
@@ -6299,13 +6272,13 @@ msgid "Undo"
 msgstr ""
 
 msgid "Unknown artist"
-msgstr ""
+msgstr "未知藝人"
 
 msgid "Unknown browser"
-msgstr ""
+msgstr "未知瀏覽器"
 
 msgid "Unknown disc"
-msgstr ""
+msgstr "未知碟片"
 
 msgid "Unlink"
 msgstr ""
@@ -6321,10 +6294,8 @@ msgstr ""
 msgid "Unplayed"
 msgstr "從未播放"
 
-#, fuzzy
-#| msgid "Maximum year"
 msgid "Until {year}"
-msgstr "最大年份"
+msgstr "至 {year}"
 
 #, fuzzy
 #| msgid "Song title"
@@ -6437,7 +6408,7 @@ msgid "Username"
 msgstr "使用者名稱"
 
 msgid "Uses available karaoke lyrics or fetches them from the internet"
-msgstr ""
+msgstr "使用現有卡拉 OK 歌詞，或從網路獲取"
 
 #, fuzzy
 #| msgid "Notifications"
@@ -6545,7 +6516,7 @@ msgid "Weekly"
 msgstr ""
 
 msgid "Weighting"
-msgstr ""
+msgstr "權重"
 
 #, fuzzy
 #| msgid "Connection"
@@ -6559,7 +6530,7 @@ msgid "Where are your devices?"
 msgstr "裝置位於何處？"
 
 msgid "While Rufin plays, other apps aren't heard on this output."
-msgstr ""
+msgstr "Rufin 播放時，其他應用程式的聲音不會出現在這個輸出中。"
 
 msgid "Wide"
 msgstr ""
@@ -6928,7 +6899,7 @@ msgid "{name} wants to play {count} songs now"
 msgstr ""
 
 msgid "{name} will need to sign in again."
-msgstr ""
+msgstr "{name} 需要重新登入。"
 
 msgid "{name}'s menu"
 msgstr ""
@@ -6957,10 +6928,8 @@ msgstr ""
 msgid "{title} and {count} more"
 msgstr ""
 
-#, fuzzy
-#| msgid "Maximum year"
 msgid "{year}s"
-msgstr "最大年份"
+msgstr "{year} 年"
 
 #. Windows installer: FinishText.
 msgctxt "Windows installer"
@@ -6996,12 +6965,12 @@ msgstr "請選擇單獨的安裝資料夾。"
 #. Windows installer: CloseToInstall. {app_name} is the application display name.
 msgctxt "Windows installer"
 msgid "Close {app_name} and try the installation again."
-msgstr ""
+msgstr "關閉 {app_name}，然後重試安裝。"
 
 #. Windows installer: CloseToUninstall. {app_name} is the application display name.
 msgctxt "Windows installer"
 msgid "Close {app_name} and try the uninstall again."
-msgstr ""
+msgstr "關閉 {app_name}，然後重試解除安裝。"
 
 #. Windows installer: FinishTitle.
 msgctxt "Windows installer"
@@ -7011,7 +6980,7 @@ msgstr ""
 #. Windows installer: DesktopShortcut.
 msgctxt "Windows installer"
 msgid "Create desktop shortcut"
-msgstr ""
+msgstr "建立桌面捷徑"
 
 #. Windows installer: RemoveCache. {app_name} is the application display name.
 msgctxt "Windows installer"
@@ -7021,7 +6990,7 @@ msgstr ""
 #. Windows installer: InstallWriteFailed.
 msgctxt "Windows installer"
 msgid "Setup could not complete the installation. Please try again."
-msgstr ""
+msgstr "安裝程式無法完成安裝，請重試。"
 
 #. Windows installer: InvalidUpdate. {app_name} is the application display name.
 msgctxt "Windows installer"

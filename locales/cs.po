@@ -1885,6 +1885,11 @@ msgid "Date added"
 msgstr "Datum přidání"
 
 #, fuzzy
+#| msgid "Could not update favorites"
+msgid "Date favorited"
+msgstr "Nelze aktualizovat oblíbené"
+
+#, fuzzy
 #| msgid "Date added"
 msgid "Date modified"
 msgstr "Datum přidání"

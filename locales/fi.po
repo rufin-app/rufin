@@ -1679,6 +1679,11 @@ msgid "Date added"
 msgstr "Lisäyspäivä"
 
 #, fuzzy
+#| msgid "Forgotten favorites"
+msgid "Date favorited"
+msgstr "Unohdetut suosikit"
+
+#, fuzzy
 #| msgid "Date added"
 msgid "Date modified"
 msgstr "Lisäyspäivä"

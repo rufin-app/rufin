@@ -1805,6 +1805,11 @@ msgid "Date added"
 msgstr "Data aggiunta"
 
 #, fuzzy
+#| msgid "Could not update favorites"
+msgid "Date favorited"
+msgstr "Non è stato possibile aggiornare i preferiti"
+
+#, fuzzy
 #| msgid "Date added"
 msgid "Date modified"
 msgstr "Data aggiunta"
