@@ -1217,21 +1217,7 @@ impl GstEngine {
                             self.push_state(BackendState::Paused);
                         }
                     }
-                    // A passed-through session's output is outside the audio graph, and a held
-                    // one opens a session of its own.
-                    let retargeted = if output_changed
-                        && !audio_output_change_requires_restart()
-                        && !settings.bit_perfect
-                        && !self.active_pipeline().takes_one_stream()
-                    {
-                        self.active_pipeline_mut()
-                            .try_reconfigure_audio(&settings)?
-                    } else {
-                        false
-                    };
-                    let reopen = output_changed
-                        && !retargeted
-                        && lock_recover(&self.shared).current.is_some();
+                    let reopen = output_changed && lock_recover(&self.shared).current.is_some();
                     lock_recover(&self.shared).settings = settings.clone();
                     if reopen {
                         ended_run = self.reopen_output()?;
@@ -3734,15 +3720,6 @@ impl Drop for GstEngine {
     }
 }
 
-#[cfg(target_os = "linux")]
-fn audio_output_change_requires_restart() -> bool {
-    std::env::var_os("FLATPAK_ID").is_some()
-}
-
-#[cfg(not(target_os = "linux"))]
-fn audio_output_change_requires_restart() -> bool {
-    false
-}
 #[instrument(skip_all)]
 fn run_gstreamer_thread(
     events: Arc<Mutex<EventMailbox>>,

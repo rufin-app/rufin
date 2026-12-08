@@ -403,18 +403,10 @@ impl AudioGraph {
             .clone()
             .or_else(|| state.pending.as_ref().and_then(|(_, tempo)| tempo.clone()));
         let tempo = prepare_tempo(settings, playback_rate, available.as_ref())?;
-        if self.audio_output != settings.audio_output
-            && !set_output_target(
-                &self.output,
-                settings
-                    .audio_output
-                    .as_deref()
-                    .and_then(audio_output_device_selector),
-            )
-        {
+        // An output is made for the device it plays to, with that device's stream properties.
+        if self.audio_output != settings.audio_output {
             return Ok(false);
         }
-        self.audio_output = settings.audio_output.clone();
         if state.pending.is_none()
             && (state.tempo == tempo || self.sink.current_state() < gst::State::Paused)
         {
@@ -1261,12 +1253,15 @@ pub(super) fn make_audio_output(
                     .create_element(Some(name))
                     .map_err(|_| selected_output_unavailable(selected))?;
                 // PipeWire then ends the stream when its device leaves, instead of moving it
-                // to another one.
+                // to another one. The stream stays on the device Rufin names: WirePlumber
+                // marks one that plays to the system default as following the default, and
+                // through 0.5.20 then ends it as a stream whose device is gone.
                 if output.find_property("stream-properties").is_some() {
                     output.set_property(
                         "stream-properties",
                         gst::Structure::builder("props")
                             .field("node.dont-fallback", "true")
+                            .field("node.dont-move", "true")
                             .build(),
                     );
                 }
@@ -1293,33 +1288,6 @@ fn default_audio_output_factory() -> &'static str {
 pub(super) fn selected_output_unavailable(selected: &str) -> BackendFailure {
     tracing::warn!(selected, "Selected audio output is unavailable");
     BackendFailure::with_kind(FailureKind::Output, "Selected audio output is unavailable")
-}
-
-fn set_output_target(output: &gst::Element, target: Option<&str>) -> bool {
-    // osxaudiosink's `device` is a number: that sink plays to the device it was made for.
-    let named = |element: &gst::glib::Object, property: &str| {
-        element
-            .find_property(property)
-            .is_some_and(|property| property.value_type() == String::static_type())
-    };
-    let apply = |element: &gst::glib::Object| {
-        if named(element, "device") {
-            element.set_property("device", target.unwrap_or("@DEFAULT_SINK@"));
-            true
-        } else if named(element, "target-object") {
-            element.set_property("target-object", target);
-            true
-        } else {
-            false
-        }
-    };
-    if apply(output.upcast_ref()) {
-        return true;
-    }
-    output
-        .dynamic_cast_ref::<gst::ChildProxy>()
-        .and_then(|proxy| proxy.child_by_index(0))
-        .is_some_and(|child| apply(&child))
 }
 
 fn controlled_volume(
@@ -1576,37 +1544,6 @@ mod tests {
         assert_eq!(
             audio_output_selector_from_properties(&properties).as_deref(),
             Some("alsa_output.persisted")
-        );
-    }
-
-    #[cfg(target_os = "linux")]
-    #[test]
-    fn device_change_retargets_the_selected_sink() {
-        initialize_gstreamer();
-        let settings = BackendAudioSettings {
-            audio_output: Some("pulsesink".to_string()),
-            ..BackendAudioSettings::default()
-        };
-        let mut graph = test_graph(&settings, DEFAULT_PLAYBACK_RATE, empty_stream())
-            .expect("Pulse output graph");
-        let mut changed = settings;
-        changed.audio_output = Some(audio_output_device_id("alsa_output.selected"));
-
-        assert!(
-            graph
-                .reconfigure(&changed, DEFAULT_PLAYBACK_RATE)
-                .expect("retarget output")
-        );
-        assert_eq!(
-            graph
-                .output
-                .factory()
-                .map(|factory| factory.name().to_string()),
-            Some("pulsesink".to_string())
-        );
-        assert_eq!(
-            graph.output.property::<Option<String>>("device").as_deref(),
-            Some("alsa_output.selected")
         );
     }
 
