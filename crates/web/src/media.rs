@@ -336,7 +336,7 @@ async fn mix(
     struct Input {
         source: Option<sources::SourceId>,
         folder: Option<String>,
-        count: usize,
+        count: Option<usize>,
         min_year: Option<u16>,
         max_year: Option<u16>,
         genre: Option<library::GenreKey>,
@@ -369,15 +369,15 @@ async fn mix(
     let settings = products.settings.clone();
     let mix = tokio::task::spawn_blocking(move || {
         let saved = settings.mix_preferences();
+        // Without a count the request names no selection: the Mix as it was last set plays.
+        let Some(count) = input.count else {
+            return Ok(saved);
+        };
         let mix = rufin_core::settings::MixSettings {
             albums: input.albums,
-            limit: if input.albums {
-                saved.limit
-            } else {
-                input.count
-            },
+            limit: if input.albums { saved.limit } else { count },
             album_limit: if input.albums {
-                input.count
+                count
             } else {
                 saved.album_limit
             },

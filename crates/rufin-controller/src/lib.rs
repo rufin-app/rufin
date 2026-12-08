@@ -51,7 +51,7 @@ fn run_inner(arguments: impl Iterator<Item = std::ffi::OsString>) -> Result<(), 
     let mut files = Vec::new();
     while let Some(option) = arguments.next() {
         if option == "--help" {
-            let _ = writeln!(io::stdout().lock(), "{USAGE}");
+            let _ = writeln!(io::stdout().lock(), "{USAGE}\n\n{}", cli::usage());
             return Ok(());
         } else if option == "--listen" {
             address = Some(
@@ -104,6 +104,22 @@ fn run_inner(arguments: impl Iterator<Item = std::ffi::OsString>) -> Result<(), 
         // An unattached presentation has no event backlog to retain.
         inputs.receivers.visualizer.close();
         drop(inputs.receivers);
+        let _commands = web::Local::start(inputs.products.clone(), {
+            let products = inputs.products.clone();
+            Arc::new(move |request: web::OpenRequest| {
+                let products = products.clone();
+                Box::pin(async move {
+                    let local = products.settings.local_configuration();
+                    rufin_core::open::arguments(
+                        Arc::clone(&products.playback),
+                        &products.library,
+                        local.as_ref(),
+                        request.files.into_iter().map(Into::into).collect(),
+                    )
+                    .await
+                })
+            })
+        });
         let result = runtime.block_on(async {
             if !files.is_empty() {
                 let local = inputs.products.settings.local_configuration();

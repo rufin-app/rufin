@@ -58,7 +58,10 @@ pub async fn build(
     force_initial_presentation: bool,
     presented: Option<Box<dyn FnOnce()>>,
     window_bar_preview: Option<crate::shell::application::WindowBarPreview>,
-    open_requests: async_channel::Receiver<Vec<gtk::gio::File>>,
+    (open_commands, open_requests): (
+        async_channel::Sender<crate::shell::application::Opening>,
+        async_channel::Receiver<crate::shell::application::Opening>,
+    ),
 ) -> Result<(), String> {
     let appearance = Rc::new(crate::preferences::appearance::ApplicationAppearance::install());
 
@@ -436,32 +439,68 @@ pub async fn build(
     install_sidebar_drop_feedback(&shell);
     connect_shell_actions(&shell);
     super::drop_import::install(&shell);
+    // A `rufin` command's files join the ones the desktop opens, and wait for the answer.
+    let commands = web::Local::start(
+        shell.products.clone(),
+        std::sync::Arc::new(move |request: web::OpenRequest| {
+            let open_commands = open_commands.clone();
+            Box::pin(async move {
+                let closing = || "Rufin is closing".to_owned();
+                let (answer, answered) = tokio::sync::oneshot::channel();
+                open_commands
+                    .send(crate::shell::application::Opening {
+                        files: request
+                            .files
+                            .iter()
+                            .map(|address| gtk::gio::File::for_uri(address))
+                            .collect(),
+                        command: Some((request.activation, answer)),
+                    })
+                    .await
+                    .map_err(|_| closing())?;
+                answered.await.map_err(|_| closing())?
+            })
+        }),
+    );
     let weak = Rc::downgrade(&shell);
     let open_task = gtk::glib::spawn_future_local(async move {
-        while let Ok(files) = open_requests.recv().await {
+        let _commands = commands;
+        while let Ok(opening) = open_requests.recv().await {
             let Some(shell) = weak.upgrade() else {
                 break;
             };
+            let answer = opening.command.map(|(activation, answer)| {
+                // The desktop's opens come with the window already raised; a command's do not.
+                if let Some(activation) = activation {
+                    shell.chrome.window.set_startup_id(&activation);
+                }
+                shell.chrome.application.activate();
+                answer
+            });
             // A room's invite link asks whether to join; everything else is music to play.
-            let (invites, files): (Vec<_>, Vec<_>) = files
+            let (invites, files): (Vec<_>, Vec<_>) = opening
+                .files
                 .into_iter()
                 .partition(|file| file.uri_scheme().as_deref() == Some("rufin"));
             if let Some(invite) = invites.last() {
                 shell.chrome.topbar.offer_room(&invite.uri());
             }
-            if files.is_empty() {
-                continue;
+            let mut opened = Ok(());
+            if !files.is_empty() {
+                let local = shell.products.settings.local_configuration();
+                opened = rufin_core::open::files(
+                    std::sync::Arc::clone(&shell.products.playback),
+                    &shell.products.library,
+                    local.as_ref(),
+                    files,
+                )
+                .await;
+                if let Err(error) = &opened {
+                    shell.control_feedback.show_feedback_toast(error.clone());
+                }
             }
-            let local = shell.products.settings.local_configuration();
-            if let Err(error) = rufin_core::open::files(
-                std::sync::Arc::clone(&shell.products.playback),
-                &shell.products.library,
-                local.as_ref(),
-                files,
-            )
-            .await
-            {
-                shell.control_feedback.show_feedback_toast(error);
+            if let Some(answer) = answer {
+                let _ = answer.send(opened);
             }
         }
     });

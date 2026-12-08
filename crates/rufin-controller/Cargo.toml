@@ -15,6 +15,7 @@ development = ["app-identity/development"]
 
 [dependencies]
 app-identity.workspace = true
+cli.workspace = true
 localization.workspace = true
 rufin-core.workspace = true
 web.workspace = true

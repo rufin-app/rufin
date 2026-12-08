@@ -707,6 +707,14 @@ create_existing_desktop:
         "$INSTDIR\rufin.ico"
 
 no_existing_desktop:
+    ; A terminal finds the rufin command through the user's Path. The command
+    ; edits that value itself, and takes out the entry of an installation that moved.
+    ${If} $LegacyInstallOwned == 1
+        nsExec::Exec '"$INSTDIR\cli\rufin.exe" --path-remove "$LegacyInstallDir\cli"'
+        Pop $0
+    ${EndIf}
+    nsExec::Exec '"$INSTDIR\cli\rufin.exe" --path-add "$INSTDIR\cli"'
+    Pop $0
     ; All payload and registration writes succeeded. The old files can go now.
     StrCmp $DestinationBackup "" +2
     RMDir /r "$DestinationBackup"
@@ -792,6 +800,8 @@ uninstall_silent_abort:
 
 uninstall_runtime_not_running:
     SetOutPath "$TEMP"
+    nsExec::Exec '"$INSTDIR\cli\rufin.exe" --path-remove "$INSTDIR\cli"'
+    Pop $0
     StrCpy $CleanupDir "$INSTDIR"
     Call un.RemoveInstalledFiles
     IfErrors uninstall_cleanup_failed

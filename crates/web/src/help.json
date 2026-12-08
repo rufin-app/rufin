@@ -29,12 +29,14 @@
     "GET /api/playback/events": "Follow playback changes",
     "POST /api/playback/play": {},
     "POST /api/playback/pause": {},
+    "POST /api/playback/play-pause": {},
     "POST /api/playback/stop": {},
     "POST /api/playback/next": {},
     "POST /api/playback/previous": {},
     "POST /api/playback/seek": {
       "position_ms": 30000
     },
+    "Relative playback commands": "Seek also takes {offset_ms}, an integer that moves from the position now, within the track. Volume also takes {change}, a part of the range such as 0.05 or -0.05: it moves from the volume shown, unmutes as the app's volume keys do, and saves the result. Mute and shuffle also take {toggle:true}, and repeat the mode cycle, each from what the player shows.",
     "POST /api/playback/volume": {
       "volume": 0.5,
       "persist": true
@@ -46,8 +48,9 @@
       "enabled": true
     },
     "POST /api/playback/repeat": {
-      "mode": "off | one | all"
+      "mode": "off | one | all | cycle"
     },
+    "POST /api/open": "Only on the local socket the rufin command uses, which needs no token. Opens {files:[file or stream address]} in the running Rufin as the app opens files given on its command line: audio files, and M3U, PLS and XSPF playlists. activation is the desktop's token for raising the window, when the command was given one.",
     "GET /api/sources": "Your sources and the source currently in use",
     "GET /api/sources/edit?id=...": "Saved source settings, without passwords or tokens.",
     "POST /api/sources/library": {
@@ -242,6 +245,7 @@
     },
     "POST /api/queue/clear": "Clear the queue, including from a browser form.",
     "DELETE /api/queue": "Clear the queue using the app's setting for keeping the current song.",
+    "GET /api/search?q=...": "The first tracks, albums and artists the selected library has for q, as {tracks,albums,artists,page}, up to 30 of each; rows are a page's. mode=lyrics searches the words of tracks instead, and each track then carries lyrics, the matching words as [{text,highlighted}]. A track's uri plays with POST /api/queue, an album's or artist's id with POST /api/queue/album or /api/queue/artist.",
     "DELETE /api/search/recent": "Forget the recent search result {kind,uri}, or with {} all of them.",
     "POST /api/favorite": "Set favorite with {kind: track, album or artist, uri, favorite: true or false}. Returns the effective favorite state.",
     "GET /api/video-pair?uri=...&q=...": "What a track can pair with, the likeliest first: videos for a track, tracks without a video for a video, in every source. Returns {tracks:[{uri,title,artist,album,source,duration}]}. A track menu's video says which entry it offers: PairVideo, PairTrack or Remove.",
@@ -342,7 +346,7 @@
       "descending": false,
       "mode": "replace"
     },
-    "POST /api/playback/auto-dj": "Toggle Auto DJ using the app’s existing settings.",
+    "POST /api/playback/auto-dj": "Turn Auto DJ on or off with {enabled}, or the other way with {}, using the app’s existing settings.",
     "GET /api/mix?source=...": "Saved Mix settings, the kinds Mix offers in page order as {kind,title,icon}, and genres. Use q and offset to browse genres, 64 at a time.",
     "POST /api/queue/mix": {
       "source": "source ID",
@@ -354,7 +358,7 @@
       "played": "a kind from GET /api/mix, such as All | Unplayed | Played | NotPlayedRecently | RecentlyAdded | OnRepeat",
       "favorites": "false; true plays favorite tracks, or favorite albums when albums is true",
       "mode": "replace | next | append",
-      "note": "Saves the selection as the app's Mix settings."
+      "note": "Saves the selection as the app's Mix settings. Without count, as in {mode}, the Mix plays as it was last set and nothing is saved. Returns {empty}: true when nothing matched."
     },
     "GET /api/equalizer": "Current equalizer editor. Optional output selects an existing output identity; omitted follows the selected output.",
     "POST /api/equalizer": "Shared EQ operations: preview {output,edit}, commit {output}, select {output,preset:null or ID}, save {output,name:null or text}, duplicate {output,name}, rename {id,name}, delete {id}, import {output,text,format:Json|Apo}, export {output,format}, assign {output,assigned}, apply {output}. Edits use enum objects such as {BandGain:{index:0,value:6}} and {Enabled:{value:true}}. Preview does not write settings; commit persists the final editor. Cast previews await apply except discrete bypass/format changes.",
@@ -363,7 +367,7 @@
     "GET /api/equalizer/response": "Calculated response from the shared filter model, with frequency and dB arrays. Uses actual stream sample rate or 48 kHz for preview.",
     "GET /api/playback/outputs": "This host's audio devices as {devices:[{id,name}], selected:null or a device id, casting:null or the receiver's name}. Choose one with the /playback/audio_output preference (null is the system default)."
   },
-  "commands": "Playback and queue commands return 202 when received. Check playback status or follow playback updates to see the result or any error. Source and playlist changes return when finished. Use IDs exactly as returned, including negative numbers. Positions and offsets start at zero. Each copy of a track in a playlist or queue has its own ID.",
+  "commands": "Playback and queue commands return 202 when received. Check playback status or follow playback updates to see the result or any error. A /api/playback command sent with ?wait=true answers once the player has handled it: 200 with the playback status, or 409 with the error it reported; a command a room or another device carries out answers when it is passed on. Source and playlist changes return when finished. Use IDs exactly as returned, including negative numbers. Positions and offsets start at zero. Each copy of a track in a playlist or queue has its own ID.",
   "login": "Keep the login connection open until sign-in finishes. Closing it cancels sign-in. Updates use event: login with JSON {event,data}, or {error}. Plex also accepts {method: password, data: {username,password,verification_code:null}}; Emby accepts {method: password, data: {username,password}}. Use the returned login details unchanged when adding the source.",
   "source_setup": {
     "local": {

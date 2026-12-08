@@ -15,7 +15,7 @@ use localization::{TRANSLATOR_CREDITS, tr, tr_with};
 
 use super::{Shell, layout, navigation};
 
-const KEY_SEEK_SECONDS: i32 = 10;
+const KEY_SEEK_MILLIS: i64 = 10_000;
 
 pub(crate) fn connect_shell_actions(shell: &Rc<Shell>) {
     install_window_actions(shell);
@@ -172,7 +172,7 @@ pub(crate) fn install_window_actions(shell: &Rc<Shell>) {
     let seek_backward_accels = &["<Control>Left"][..];
     add_window_action(shell, "seek-backward", seek_backward_accels, {
         let shell = Rc::clone(shell);
-        move || seek_by(&shell, -KEY_SEEK_SECONDS)
+        move || shell.products.playback.seek_by(-KEY_SEEK_MILLIS)
     });
     #[cfg(target_os = "macos")]
     let seek_forward_accels = &["<Shift><Meta>Right"][..];
@@ -180,7 +180,7 @@ pub(crate) fn install_window_actions(shell: &Rc<Shell>) {
     let seek_forward_accels = &["<Control>Right"][..];
     add_window_action(shell, "seek-forward", seek_forward_accels, {
         let shell = Rc::clone(shell);
-        move || seek_by(&shell, KEY_SEEK_SECONDS)
+        move || shell.products.playback.seek_by(KEY_SEEK_MILLIS)
     });
     #[cfg(target_os = "macos")]
     let shuffle_accels = &["<Meta>s"][..];
@@ -188,7 +188,7 @@ pub(crate) fn install_window_actions(shell: &Rc<Shell>) {
     let shuffle_accels = &["<Control>s"][..];
     add_window_action(shell, "toggle-shuffle", shuffle_accels, {
         let shell = Rc::clone(shell);
-        move || toggle_shuffle_shortcut(&shell)
+        move || shell.products.playback.toggle_shuffle()
     });
     #[cfg(target_os = "macos")]
     let repeat_accels = &["<Meta>r"][..];
@@ -678,28 +678,6 @@ fn add_window_action(
     }
 }
 
-fn seek_by(shell: &Shell, delta_seconds: i32) {
-    let Some(seconds) = ({
-        let player = shell.player_ui.selected_playback();
-        let Some(player) = player.as_ref() else {
-            return;
-        };
-        let duration_seconds =
-            (player.transport.duration_millis / 1_000).min(u64::from(u32::MAX)) as u32;
-        if player.transport.current.is_none() || duration_seconds == 0 {
-            None
-        } else {
-            let position_seconds =
-                (player.transport.position_millis / 1_000).min(u64::from(u32::MAX)) as u32;
-            let target = position_seconds as i32 + delta_seconds;
-            Some(target.clamp(0, duration_seconds as i32) as u32)
-        }
-    }) else {
-        return;
-    };
-    shell.products.playback.seek_seconds(seconds);
-}
-
 fn adjust_volume(shell: &Rc<Shell>, direction: f64) {
     let delta = direction * shell.settings.current.borrow().volume_step_fraction();
     let Some(volume) = shell
@@ -738,18 +716,6 @@ fn refresh_selected_library(shell: &Shell) {
     }
 }
 
-fn toggle_shuffle_shortcut(shell: &Shell) {
-    let Some(enabled) = shell
-        .player_ui
-        .selected_playback()
-        .as_deref()
-        .map(|player| !player.controls.shuffle_enabled)
-    else {
-        return;
-    };
-    shell.products.playback.set_shuffle(enabled);
-}
-
 fn cycle_repeat_shortcut(shell: &Shell) {
     if shell.player_ui.selected_playback().is_none() {
         return;
@@ -765,15 +731,9 @@ fn toggle_auto_dj_shortcut(shell: &Shell) {
 }
 
 pub(crate) fn toggle_mute_shortcut(shell: &Rc<Shell>) {
-    let Some(muted) = shell
-        .player_ui
-        .selected_playback()
-        .as_deref()
-        .map(|player| !player.controls.muted)
-    else {
+    let Some(muted) = shell.products.playback.toggle_mute() else {
         return;
     };
-    shell.products.playback.set_muted(muted);
     let title = if muted { tr("Muted") } else { tr("Unmuted") };
     shell.control_feedback.show_control_feedback_toast(title);
 }

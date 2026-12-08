@@ -88,8 +88,12 @@ where
     let presented = Rc::new(RefCell::new(presented));
     let quitting = Rc::new(Cell::new(false));
     let (open_sender, open_receiver) = async_channel::unbounded();
+    let opened = open_sender.clone();
     app.connect_open(move |app, files, _| {
-        let _ = open_sender.try_send(files.to_vec());
+        let _ = opened.try_send(Opening {
+            files: files.to_vec(),
+            command: None,
+        });
         app.activate();
     });
     app.connect_activate(move |app| {
@@ -113,7 +117,7 @@ where
         let storage_reset = Rc::clone(&storage_reset);
         let presented = presented.borrow_mut().take();
         let window_bar_preview = options.borrow().window_bar_preview;
-        let open_receiver = open_receiver.clone();
+        let open = (open_sender.clone(), open_receiver.clone());
         gtk::glib::spawn_future_local(async move {
             let _hold = hold;
             if let Err(error) = crate::shell::shell::build::build(
@@ -125,7 +129,7 @@ where
                 force_initial_presentation,
                 presented,
                 window_bar_preview,
-                open_receiver,
+                open,
             )
             .await
             {
@@ -166,6 +170,17 @@ pub fn run_startup_error_application(error: String) -> ApplicationExit {
     }
 }
 
+/// Files and addresses for the window to open: the desktop's, or a `rufin` command's.
+pub(crate) struct Opening {
+    pub(crate) files: Vec<gio::File>,
+    /// A command brings the desktop's permission to raise the window, when it was given one,
+    /// and waits for the answer.
+    pub(crate) command: Option<(
+        Option<String>,
+        tokio::sync::oneshot::Sender<Result<(), String>>,
+    )>,
+}
+
 fn application() -> (adw::Application, Rc<RefCell<ApplicationOptions>>) {
     let app = adw::Application::builder()
         .application_id(APP_ID)
@@ -175,6 +190,7 @@ fn application() -> (adw::Application, Rc<RefCell<ApplicationOptions>>) {
     app.set_option_context_summary(Some(
         "Open audio files or M3U, PLS and XSPF playlists. Use --headless --help for playback without a window.",
     ));
+    app.set_option_context_description(Some(&cli::usage()));
     #[cfg(target_os = "windows")]
     app.add_main_option(
         "updated-restart",

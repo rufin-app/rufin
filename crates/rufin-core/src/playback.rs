@@ -1253,6 +1253,55 @@ impl PlaybackOwner {
         }
     }
 
+    /// Turns Auto DJ on or off, or with `None` the other way from what it is.
+    fn auto_dj(&self, enabled: Option<bool>) {
+        // In a room Auto DJ is the room's, turned on and off by its host.
+        if let Some(room) = self.room() {
+            return match room.hosting() {
+                true => room.ask(crate::room::Ask::AutoDj {
+                    on: enabled.unwrap_or_else(|| !room.read(|shared| shared.modes.auto_dj)),
+                }),
+                false => self.own(Command::OperationFailed(localization::tr(
+                    "Only the host turns Auto DJ on or off",
+                ))),
+            };
+        }
+        if self
+            .rufin
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .is_some()
+            && let Some(projection) = self.current_projection()
+        {
+            self.send_cast_auto_dj(enabled.unwrap_or(!projection.view.controls.auto_dj_enabled));
+            return;
+        }
+        let (value, threshold) = self
+            .settings
+            .edit(|stored| {
+                stored.ui.auto_dj_enabled = enabled.unwrap_or(!stored.ui.auto_dj_enabled);
+                Ok((
+                    stored.ui.auto_dj_enabled,
+                    stored.ui.application.auto_dj_refill_threshold,
+                ))
+            })
+            .unwrap_or_else(|error| {
+                warn!(%error, "could not save Auto DJ setting");
+                (false, 1)
+            });
+        self.send(Command::SetAutoDj {
+            enabled: value,
+            refill_threshold: usize::from(threshold),
+        })
+    }
+    /// Returns once the player has handled every command sent before this call and has
+    /// published what they changed. A command a room or another device carries out is theirs
+    /// to answer.
+    pub fn settle(&self) {
+        if let Some(active) = self.active() {
+            let _ = active.projection();
+        }
+    }
     pub(crate) fn current_projection(&self) -> Option<PlaybackProjection> {
         self.updates.current().map(|view| PlaybackProjection {
             view: (*view).clone(),
@@ -1530,14 +1579,47 @@ impl PlaybackOwner {
     pub fn seek_millis(&self, millis: u64) {
         self.send(Command::Seek(millis))
     }
+    /// Moves the position by `millis` from where playback is now, within the track.
+    pub fn seek_by(&self, millis: i64) {
+        let Some(projection) = self.current_projection() else {
+            return;
+        };
+        let transport = &projection.view.transport;
+        if transport.current.is_none() || transport.duration_millis == 0 {
+            return;
+        }
+        let now = self.observed(Some(&projection));
+        self.seek_millis(
+            now.position_ms
+                .saturating_add_signed(millis)
+                .min(now.duration_ms),
+        );
+    }
     pub fn set_volume(&self, volume: f64) {
         self.send(Command::SetVolume(volume))
     }
     pub fn persist_volume(&self, volume: f64) {
         self.send(Command::PersistVolume(volume))
     }
+    /// Moves the volume by `change` of its range from what the player shows, as a volume key
+    /// does: a muted player sounds again, and this device keeps the new volume.
+    pub fn adjust_volume(&self, change: f64) {
+        if let Some(view) = self.updates.current() {
+            let volume = (view.controls.volume + change).clamp(0.0, 1.0);
+            self.set_volume(volume);
+            if self.playback_output().is_local() {
+                self.persist_volume(volume);
+            }
+        }
+    }
     pub fn set_muted(&self, muted: bool) {
         self.send(Command::SetMuted(muted))
+    }
+    /// Mutes or unmutes from what the player shows, and says which it asked for.
+    pub fn toggle_mute(&self) -> Option<bool> {
+        let muted = !self.updates.current()?.controls.muted;
+        self.set_muted(muted);
+        Some(muted)
     }
     pub fn set_shuffle(&self, enabled: bool) {
         // A room's modes are the room's: this device keeps its own for after.
@@ -1553,6 +1635,12 @@ impl PlaybackOwner {
             enabled,
             seed: random_u64(),
         })
+    }
+    /// Turns shuffle the other way from what the player shows.
+    pub fn toggle_shuffle(&self) {
+        if let Some(view) = self.updates.current() {
+            self.set_shuffle(!view.controls.shuffle_enabled);
+        }
     }
     /// Moves on from the repeat mode the player shows, wherever it plays.
     pub fn cycle_repeat(&self) {
@@ -1573,44 +1661,10 @@ impl PlaybackOwner {
         self.send(Command::SetRepeat(repeat))
     }
     pub fn toggle_auto_dj(&self) {
-        // In a room Auto DJ is the room's, turned on and off by its host.
-        if let Some(room) = self.room() {
-            return match room.hosting() {
-                true => room.ask(crate::room::Ask::AutoDj {
-                    on: !room.read(|shared| shared.modes.auto_dj),
-                }),
-                false => self.own(Command::OperationFailed(localization::tr(
-                    "Only the host turns Auto DJ on or off",
-                ))),
-            };
-        }
-        if self
-            .rufin
-            .lock()
-            .unwrap_or_else(|p| p.into_inner())
-            .is_some()
-            && let Some(projection) = self.current_projection()
-        {
-            self.send_cast_auto_dj(!projection.view.controls.auto_dj_enabled);
-            return;
-        }
-        let (value, threshold) = self
-            .settings
-            .edit(|stored| {
-                stored.ui.auto_dj_enabled = !stored.ui.auto_dj_enabled;
-                Ok((
-                    stored.ui.auto_dj_enabled,
-                    stored.ui.application.auto_dj_refill_threshold,
-                ))
-            })
-            .unwrap_or_else(|error| {
-                warn!(%error, "could not save Auto DJ setting");
-                (false, 1)
-            });
-        self.send(Command::SetAutoDj {
-            enabled: value,
-            refill_threshold: usize::from(threshold),
-        })
+        self.auto_dj(None)
+    }
+    pub fn set_auto_dj(&self, enabled: bool) {
+        self.auto_dj(Some(enabled))
     }
     pub fn set_sleep_timer(&self, request: SleepTimerRequest) {
         self.send(Command::SetSleepTimer(request))

@@ -1,7 +1,8 @@
 set(RUFIN_INSTALL_ROOT "${CMAKE_INSTALL_PREFIX}")
 if("@RUFIN_RESOLVED_CARGO_PROFILE@" STREQUAL "release")
   execute_process(
-    COMMAND "@RUFIN_WINDOWS_STRIP@" --strip-all "${RUFIN_INSTALL_ROOT}/bin/rufin.exe"
+    COMMAND "@RUFIN_WINDOWS_STRIP@" --strip-all
+      "${RUFIN_INSTALL_ROOT}/bin/rufin.exe" "${RUFIN_INSTALL_ROOT}/cli/rufin.exe"
     COMMAND_ERROR_IS_FATAL ANY
   )
 endif()

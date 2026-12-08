@@ -23,6 +23,7 @@ uniffi = "0.32"
 app-identity = { path = "crates/app-identity" }
 artwork = { path = "crates/artwork" }
 audio-processing = { path = "crates/audio-processing" }
+cli = { path = "crates/cli" }
 desktop-integration = { path = "crates/desktop-integration" }
 library = { path = "crates/library" }
 localization = { path = "crates/localization" }

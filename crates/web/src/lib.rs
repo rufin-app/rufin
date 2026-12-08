@@ -10,6 +10,7 @@ mod catalog;
 mod connect;
 mod controller;
 mod equalizer;
+mod local;
 mod media;
 mod metadata;
 mod page;
@@ -25,6 +26,7 @@ use access::{Authorization, BrowserSession};
 pub use controller::{
     Controller, ControllerSession, ControllerStatus, QuickConnectDevice, controller_addresses,
 };
+pub use local::{Local, Open, OpenRequest};
 
 use axum::{
     Extension, Router,
@@ -571,73 +573,126 @@ async fn playback_command(
     State(products): State<ProductHandles>,
     request: Request<Body>,
 ) -> Result<Response<Body>, Error> {
-    let products = &products;
     let path = request.uri().path().to_owned();
     let transport = products.playback.clone();
     let action = path.trim_start_matches("/api/playback/").to_owned();
+    let wait = request.uri().query().is_some_and(|query| {
+        url::form_urlencoded::parse(query.as_bytes())
+            .any(|(key, value)| key == "wait" && value != "false")
+    });
     let value: Value = if matches!(
         action.as_str(),
-        "play" | "pause" | "stop" | "next" | "previous"
+        "play" | "pause" | "play-pause" | "stop" | "next" | "previous"
     ) {
         Value::Null
     } else {
         body(request).await?
     };
+    // What the player reports from here on is this command's, for a caller that waits.
+    let mut handled = wait.then(|| products.playback.updates.subscribe());
     tokio::task::spawn_blocking(move || -> Result<(), Error> {
+        let toggles = value.get("toggle").and_then(Value::as_bool) == Some(true);
         match action.as_str() {
             "play" => transport.play(),
             "pause" => transport.pause(),
+            "play-pause" => transport.play_pause(),
             "stop" => transport.stop(),
             "next" => transport.next(),
             "previous" => transport.previous(),
-            "auto-dj" => transport.toggle_auto_dj(),
+            "auto-dj" => match value.get("enabled").and_then(Value::as_bool) {
+                Some(enabled) => transport.set_auto_dj(enabled),
+                None => transport.toggle_auto_dj(),
+            },
             "sleep-timer" => transport.set_sleep_timer(sleep_timer_request(&value)?),
-            "seek" => transport.seek_millis(
-                value
-                    .get("position_ms")
-                    .and_then(Value::as_u64)
-                    .ok_or_else(|| bad_request("position_ms must be a nonnegative integer"))?,
-            ),
-            "volume" => {
-                let volume = value
-                    .get("volume")
-                    .and_then(Value::as_f64)
-                    .ok_or_else(|| bad_request("volume must be a number"))?;
-                if value
-                    .get("persist")
-                    .and_then(Value::as_bool)
-                    .unwrap_or(true)
-                {
-                    transport.persist_volume(volume);
-                } else {
-                    transport.set_volume(volume);
+            "seek" => match (
+                value.get("position_ms").and_then(Value::as_u64),
+                value.get("offset_ms").and_then(Value::as_i64),
+            ) {
+                (Some(position), None) => transport.seek_millis(position),
+                (None, Some(offset)) => transport.seek_by(offset),
+                _ => {
+                    return Err(bad_request(
+                        "Send position_ms, a nonnegative integer, or offset_ms, an integer",
+                    ));
                 }
+            },
+            "volume" => match (
+                value.get("volume").and_then(Value::as_f64),
+                value.get("change").and_then(Value::as_f64),
+            ) {
+                (Some(volume), None) => {
+                    if value
+                        .get("persist")
+                        .and_then(Value::as_bool)
+                        .unwrap_or(true)
+                    {
+                        transport.persist_volume(volume);
+                    } else {
+                        transport.set_volume(volume);
+                    }
+                }
+                (None, Some(change)) => transport.adjust_volume(change),
+                _ => return Err(bad_request("Send volume or change, a number")),
+            },
+            "mute" if toggles => {
+                transport.toggle_mute();
             }
             "mute" => transport.set_muted(
                 value
                     .get("muted")
                     .and_then(Value::as_bool)
-                    .ok_or_else(|| bad_request("muted must be true or false"))?,
+                    .ok_or_else(|| bad_request("Send muted, true or false, or toggle: true"))?,
             ),
+            "shuffle" if toggles => transport.toggle_shuffle(),
             "shuffle" => transport.set_shuffle(
                 value
                     .get("enabled")
                     .and_then(Value::as_bool)
-                    .ok_or_else(|| bad_request("enabled must be true or false"))?,
+                    .ok_or_else(|| bad_request("Send enabled, true or false, or toggle: true"))?,
             ),
-            "repeat" => transport.set_repeat(match value.get("mode").and_then(Value::as_str) {
-                Some("off") => playback::QueueRepeatMode::Off,
-                Some("one") => playback::QueueRepeatMode::One,
-                Some("all") => playback::QueueRepeatMode::All,
-                _ => return Err(bad_request("Repeat mode must be off, one or all")),
-            }),
+            "repeat" => match value.get("mode").and_then(Value::as_str) {
+                Some("off") => transport.set_repeat(playback::QueueRepeatMode::Off),
+                Some("one") => transport.set_repeat(playback::QueueRepeatMode::One),
+                Some("all") => transport.set_repeat(playback::QueueRepeatMode::All),
+                Some("cycle") => transport.cycle_repeat(),
+                _ => return Err(bad_request("Repeat mode must be off, one, all or cycle")),
+            },
             _ => return Err(error(StatusCode::NOT_FOUND, "Route not found")),
+        }
+        if wait {
+            transport.settle();
         }
         Ok(())
     })
     .await
     .map_err(internal)??;
-    Ok(accepted())
+    let Some(handled) = handled.as_mut() else {
+        return Ok(accepted());
+    };
+    // The player has published by now, so what it reported is already waiting.
+    let failure = futures_util::FutureExt::now_or_never(handled.recv())
+        .and_then(Result::ok)
+        .flatten()
+        .and_then(|publication| {
+            publication
+                .notices
+                .into_iter()
+                .find_map(|notice| match notice {
+                    playback::PlaybackNotice::OperationFailed(error) => Some(error),
+                    _ => None,
+                })
+        });
+    match failure {
+        Some(failure) => Err(error(StatusCode::CONFLICT, failure)),
+        None => Ok(json_response(
+            StatusCode::OK,
+            playback_json(
+                &products,
+                products.playback.updates.current().as_deref(),
+                true,
+            ),
+        )),
+    }
 }
 
 #[derive(Deserialize)]

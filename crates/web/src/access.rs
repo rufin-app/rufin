@@ -160,7 +160,7 @@ pub fn session_summary(session: &ControllerSessionRecord) -> String {
 }
 
 impl Authorization {
-    fn new(
+    pub(crate) fn new(
         token: &str,
         sessions: Vec<ControllerSessionRecord>,
         store: Option<(rufin_core::SettingsHandle, String)>,

@@ -410,19 +410,14 @@ internal fun VideoFullscreen(player: PlayerConnection) {
     LaunchedEffect(controls, touched, choosing) { if (controls && !choosing) { delay(CONTROLS_REST); controls = false } }
     LaunchedEffect(level) { if (level != null) { delay(900); level = null } }
     val audio = remember(activity) { activity?.getSystemService(Context.AUDIO_SERVICE) as? AudioManager }
-    val duration = player.playback?.transport?.durationMillis ?: 0UL
-    fun seekBy(millis: Long) {
-        val target = (player.positionNow().toLong() + millis).coerceIn(0L, duration.toLong())
-        player.seek(target.toULong())
-    }
     Box(Modifier.fillMaxSize().background(Color.Black).clipToBounds()
         .pointerInput(alone) {
             if (alone) return@pointerInput
             detectTapGestures(onTap = { controls = !controls; touched++ }, onDoubleTap = { at ->
                 when {
                     // A room's host keeps the position.
-                    at.x < size.width / 3f -> if (!player.held) { seekBy(-10_000); level = "−10 s" }
-                    at.x > size.width * 2f / 3f -> if (!player.held) { seekBy(10_000); level = "+10 s" }
+                    at.x < size.width / 3f -> if (!player.held) { player.seekBy(-10_000); level = "−10 s" }
+                    at.x > size.width * 2f / 3f -> if (!player.held) { player.seekBy(10_000); level = "+10 s" }
                     else -> player.togglePlayback()
                 }
             })

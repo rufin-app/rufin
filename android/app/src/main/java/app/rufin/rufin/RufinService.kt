@@ -168,7 +168,7 @@ class RufinService : MediaLibraryService() {
             val uri = state?.transport?.current?.id?.mediaUri
             scope.launch(Dispatchers.IO) {
                 try {
-                    if (command == shuffleCommand && state != null) setShuffle(!state.controls.shuffleEnabled)
+                    if (command == shuffleCommand) transport().toggleShuffle()
                     else if (command == repeatCommand) transport().cycleRepeat()
                     else if (command == autoDjCommand) transport().toggleAutoDj()
                     else if (command == favoriteCommand && uri != null) core().source().let { source ->

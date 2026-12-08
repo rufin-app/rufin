@@ -378,6 +378,10 @@ internal class PlayerConnection(private val connection: RufinConnection) {
     }
     fun previous() = action { service?.previous() }
     fun seek(millis: ULong) = action { service?.seekMillis(millis) }
+    fun seekBy(millis: Long) = action {
+        val current = playbackOwner ?: return@action
+        withContext(Dispatchers.IO) { current.seekBy(millis) }
+    }
     fun seekFromLyrics(token: CurrentMediaId, millis: ULong) = action {
         if (token == currentId) service?.seekMillis(playbackPositionForLyricsPosition(millis, lyricsOffset))
     }
@@ -389,9 +393,8 @@ internal class PlayerConnection(private val connection: RufinConnection) {
         action { sourceOwner?.setFavoriteWithResult(FavoriteTarget.Track(uri), favorite) }
     }
     fun shuffle() = action {
-        val enabled = playback?.controls?.shuffleEnabled != true
-        val current = service ?: return@action
-        withContext(Dispatchers.IO) { current.setShuffle(enabled) }
+        val current = playbackOwner ?: return@action
+        withContext(Dispatchers.IO) { current.toggleShuffle() }
     }
     fun autoDj() = action {
         val current = playbackOwner ?: return@action

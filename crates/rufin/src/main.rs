@@ -20,6 +20,9 @@ const UPDATED_RESTART_VERSION_ENV: &str = "RUFIN_UPDATED_RESTART_VERSION";
 
 fn main() -> ExitCode {
     process_memory::configure_allocator();
+    if let Some(result) = cli::run(env::args_os().skip(1)) {
+        return result;
+    }
     let headless = env::args_os().nth(1).as_deref() == Some(OsStr::new("--headless"));
     #[cfg(target_os = "windows")]
     if headless {

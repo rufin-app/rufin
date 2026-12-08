@@ -45,7 +45,22 @@ elseif(NOT RUFIN_BUILD_IDENTITY STREQUAL "development")
   set(RUFIN_WINDOWS_CARGO_LOCK_FLAG --locked)
 endif()
 
+# The app is a window program, which a terminal neither waits for nor shows the output of.
+# The `rufin` on the user's Path is this console program in a folder of its own.
+add_custom_target(rufin-cli
+  COMMAND "${CMAKE_COMMAND}" -E env
+    ${RUFIN_CARGO_ENVIRONMENT}
+    "${RUFIN_CARGO}" ${RUFIN_CARGO_ARGUMENTS} --package cli
+  WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+  USES_TERMINAL
+  COMMAND_EXPAND_LISTS
+  VERBATIM
+)
+
 install(FILES LICENSE packaging/windows/assets/rufin.ico DESTINATION .)
+install(PROGRAMS
+  "${RUFIN_CARGO_TARGET_DIR}/${RUFIN_RESOLVED_CARGO_PROFILE}/rufin-cli.exe"
+  DESTINATION cli RENAME rufin.exe)
 install(FILES ${RUFIN_WINDOWS_GSPAWN_HELPERS} DESTINATION bin)
 install(FILES ${RUFIN_GSTREAMER_PLUGIN_FILES} DESTINATION lib/gstreamer-1.0)
 install(DIRECTORY
@@ -114,7 +129,7 @@ add_custom_target(rufin-stage
   COMMAND "${CMAKE_COMMAND}" -E rm -rf "${RUFIN_WINDOWS_STAGE_DIR}"
   COMMAND "${CMAKE_COMMAND}" --install "${CMAKE_BINARY_DIR}"
     --prefix "${RUFIN_WINDOWS_STAGE_DIR}"
-  DEPENDS rufin
+  DEPENDS rufin rufin-cli
   USES_TERMINAL
   VERBATIM
 )

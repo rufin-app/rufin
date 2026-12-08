@@ -1277,6 +1277,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1c133bc6a41be0d194c306b5506d15e6feeea7b1d6604bd3f8310dfb2ca96486"
 
 [[package]]
+name = "cli"
+version = "0.21.0"
+dependencies = [
+ "app-identity",
+ "serde_json",
+ "windows-registry 0.100.0",
+]
+
+[[package]]
 name = "cmac"
 version = "0.8.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -7545,6 +7554,7 @@ name = "rufin"
 version = "0.21.0"
 dependencies = [
  "app-identity",
+ "cli",
  "desktop-integration",
  "gst-plugin-gtk4",
  "gstreamer",
@@ -7620,6 +7630,7 @@ name = "rufin-controller"
 version = "0.21.0"
 dependencies = [
  "app-identity",
+ "cli",
  "localization",
  "playback-gstreamer",
  "process-memory",
@@ -9679,6 +9690,7 @@ dependencies = [
  "ashpd 0.14.3",
  "async-channel",
  "audio-processing",
+ "cli",
  "desktop-integration",
  "glib-build-tools",
  "gtk4",
@@ -10191,6 +10203,7 @@ dependencies = [
  "base64 0.23.1",
  "blake3",
  "bytes",
+ "cli",
  "futures-util",
  "getrandom 0.4.3",
  "http-body-util",
