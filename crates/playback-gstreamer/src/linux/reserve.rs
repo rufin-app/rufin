@@ -26,6 +26,7 @@ const ALLOW_REPLACEMENT: u32 = 1;
 const REPLACE_EXISTING: u32 = 2;
 const DO_NOT_QUEUE: u32 = 4;
 const PRIMARY_OWNER: u32 = 1;
+const ALREADY_OWNER: u32 = 4;
 const XML: &str = r#"<node><interface name="org.freedesktop.ReserveDevice1">
 <method name="RequestRelease"><arg name="priority" type="i" direction="in"/><arg name="result" type="b" direction="out"/></method>
 <property name="Priority" type="i" access="read"/>
@@ -272,9 +273,12 @@ impl Reservation {
         Ok(reservation)
     }
 
-    /// reserve.c's acquire: the name when it is free, else after its owner releases it.
+    /// reserve.c's acquire: the name when it is free, else after its owner releases it. Rufin
+    /// waits in the name's queue meanwhile, so the bus hands it over as the owner lets go:
+    /// WirePlumber takes a name it sees free back at once, sets the card up again, and then
+    /// lists the card's outputs under new names (through 0.5.20).
     fn acquire(&self, device: &AlsaDevice, path: &str) -> Result<(), String> {
-        let first = self.request_name(DO_NOT_QUEUE | ALLOW_REPLACEMENT);
+        let first = self.request_name(ALLOW_REPLACEMENT);
         if let Ok(app_id) = std::env::var("FLATPAK_ID") {
             let own_name = first.is_err();
             let devices = !Path::new(&format!("/dev/snd/controlC{}", device.index)).exists();
@@ -306,7 +310,7 @@ impl Reservation {
             return Err(busy());
         }
         match self.request_name(DO_NOT_QUEUE | ALLOW_REPLACEMENT | REPLACE_EXISTING) {
-            Ok(PRIMARY_OWNER) => Ok(()),
+            Ok(PRIMARY_OWNER | ALREADY_OWNER) => Ok(()),
             Ok(_) => Err(busy()),
             Err(error) => Err(error.to_string()),
         }
@@ -331,7 +335,7 @@ impl Reservation {
 
 impl Drop for Reservation {
     fn drop(&mut self) {
-        // A name it does not own is answered as such.
+        // A name it waits for leaves the queue; one it does not own is answered as such.
         if let Err(error) = self.bus.call_sync(
             Some(BUS),
             BUS_PATH,

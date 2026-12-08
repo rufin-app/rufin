@@ -1261,12 +1261,15 @@ pub(super) fn make_audio_output(
                     .create_element(Some(name))
                     .map_err(|_| selected_output_unavailable(selected))?;
                 // PipeWire then ends the stream when its device leaves, instead of moving it
-                // to another one.
+                // to another one. The stream stays on the device Rufin names: WirePlumber
+                // marks one that plays to the system default as following the default, and
+                // through 0.5.20 then ends it as a stream whose device is gone.
                 if output.find_property("stream-properties").is_some() {
                     output.set_property(
                         "stream-properties",
                         gst::Structure::builder("props")
                             .field("node.dont-fallback", "true")
+                            .field("node.dont-move", "true")
                             .build(),
                     );
                 }
