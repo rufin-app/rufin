@@ -1,3 +1,7 @@
+//! Headless Rufin: runs the shared runtime without GTK, optionally serving the browser controller
+//! and HTTP API. Its own executable is the GTK-free build; the packaged `rufin --headless` runs
+//! the same `run`. It also hosts the source discovery worker process.
+
 use std::io::{self, Write};
 use std::net::SocketAddr;
 use std::process::ExitCode;

@@ -1,3 +1,5 @@
+//! Development and packaging commands behind the `just` recipes: generated files, lint, Android
+//! and package builds, and release checks. Run `cargo run -p xtask -- --help` for the list.
 #![allow(clippy::print_stderr, clippy::print_stdout, clippy::string_slice)]
 
 use std::env;

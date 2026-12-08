@@ -1,3 +1,8 @@
+//! The contract between Rufin's playback decisions and the engines that carry them out: the
+//! `PlaybackBackend` trait with its commands and events, output facts, playback settings, and
+//! the transport, controls and output views clients draw. It runs nothing itself; the queue and
+//! its decisions are in `rufin-core`, the engines in `playback-gstreamer` and `playback-cast`.
+
 #[cfg(feature = "bindings")]
 uniffi::setup_scaffolding!();
 

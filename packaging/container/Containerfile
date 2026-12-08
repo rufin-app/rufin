@@ -15,6 +15,9 @@ FROM registry.fedoraproject.org/fedora-minimal:45
 LABEL org.opencontainers.image.source="https://github.com/rufin-app/rufin" \
       org.opencontainers.image.description="Rufin development environment"
 
+# mutter, PipeWire, at-spi2-core and PyGObject run scripts/check.py's headless checks; fonts,
+# icons and Mesa draw the GTK client there.
+# The JDK and make build the Android app against the host's Android SDK.
 # RPM Fusion's FFmpeg decodes E-AC-3 and the other codecs Fedora's ffmpeg-free leaves out.
 RUN dnf -y --setopt='*.countme=0' install \
         "https://mirrors.rpmfusion.org/free/fedora/rpmfusion-free-release-$(rpm -E %fedora).noarch.rpm" \
@@ -23,7 +26,9 @@ RUN dnf -y --setopt='*.countme=0' install \
         --setopt=install_weak_deps=False \
         --setopt=tsflags=nodocs \
         install --allowerasing \
+            adwaita-icon-theme \
             appstream \
+            at-spi2-core \
             bash \
             bsdtar \
             bubblewrap \
@@ -35,6 +40,7 @@ RUN dnf -y --setopt='*.countme=0' install \
             curl \
             dbus-daemon \
             debugedit \
+            default-fonts-core-sans \
             desktop-file-utils \
             docker-cli \
             fakeroot \
@@ -54,11 +60,17 @@ RUN dnf -y --setopt='*.countme=0' install \
             gstreamer1-plugins-good \
             gstreamer1-plugins-ugly-free \
             gzip \
+            java-25-openjdk-devel \
             jq \
             just \
+            make \
+            mesa-dri-drivers \
+            mutter \
             ninja-build \
             pacman \
             perl-interpreter \
+            pipewire \
+            pipewire-gstreamer \
             pkgconf-pkg-config \
             'pkgconfig(alsa)' \
             'pkgconfig(gdk-pixbuf-2.0)' \
@@ -76,16 +88,27 @@ RUN dnf -y --setopt='*.countme=0' install \
             'pkgconfig(gstreamer-video-1.0)' \
             'pkgconfig(gtk4)' \
             'pkgconfig(libadwaita-1)' \
+            python3-gobject \
             rust \
             rustfmt \
+            rustup \
             shadow-utils \
             tar \
             wavpack \
             which \
+            wireplumber \
             xz \
             zstd \
     && dnf clean all \
     && rm -rf /var/cache/dnf
+
+# Fedora's Rust has no Android targets, so Android builds use a rustup toolchain of the same version.
+RUN RUSTUP_HOME=/opt/rustup CARGO_HOME=/opt/rustup RUSTUP_INIT_SKIP_PATH_CHECK=yes \
+        rustup-init -y --no-modify-path \
+        --profile minimal --component clippy \
+        --default-toolchain "$(rustc --version | cut -d ' ' -f 2)" \
+        --target aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android \
+    && rm -rf /opt/rustup/downloads /opt/rustup/tmp
 
 COPY --from=tools /opt/tools/bin/ /usr/local/bin/
 
