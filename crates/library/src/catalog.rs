@@ -59,6 +59,9 @@ pub struct Observation<'a> {
     pub(crate) playlist_entries: Vec<(String, crate::TrackKey)>,
     /// Some Write of this observation stored, moved or removed a playlist file.
     pub playlist_files: bool,
+    /// The playlist of each playlist file this observation removed, by the file's path: a
+    /// file that moved stays its playlist's.
+    pub(crate) playlist_ties: HashMap<String, String>,
 }
 
 /// The table and key column of a source-owned record kind.
@@ -145,6 +148,7 @@ impl Catalog {
             memberships: HashMap::new(),
             playlist_entries: Vec::new(),
             playlist_files: false,
+            playlist_ties: HashMap::new(),
         })
     }
 

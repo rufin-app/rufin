@@ -63,6 +63,9 @@ pub(crate) async fn upgrade(path: &Path) -> LibraryResult<Option<bool>> {
         if version < 71 {
             to_71(&mut *transaction).await?;
         }
+        if version < 72 {
+            to_72(&mut *transaction).await?;
+        }
         sqlx::query(sqlx::AssertSqlSafe(format!(
             "PRAGMA user_version={STORE_VERSION}"
         )))
@@ -353,6 +356,21 @@ async fn to_71(connection: &mut SqliteConnection) -> LibraryResult<()> {
         ALTER TABLE artists ADD COLUMN native_favorited_at INTEGER;
         ALTER TABLE user_state ADD COLUMN favorited_at INTEGER;
         UPDATE user_state SET favorited_at=changed_at WHERE favorite=1;",
+    )
+    .execute(connection)
+    .await?;
+    Ok(())
+}
+
+/// Playlist files are found by name. The ones in a document folder were never found, so the
+/// next walk lists them anew and their playlists are made.
+async fn to_72(connection: &mut SqliteConnection) -> LibraryResult<()> {
+    sqlx::raw_sql(
+        "DROP INDEX files_playlist_idx;
+        CREATE INDEX files_playlist_idx ON files(source_key, file_key)
+            WHERE lower(relative_path) LIKE '%.m3u' OR lower(relative_path) LIKE '%.m3u8' OR lower(relative_path) LIKE '%.pls' OR lower(relative_path) LIKE '%.xspf';
+        DELETE FROM files WHERE root LIKE 'rufin-document:%' AND kind<>'directory'
+            AND (lower(relative_path) LIKE '%.m3u' OR lower(relative_path) LIKE '%.m3u8' OR lower(relative_path) LIKE '%.pls' OR lower(relative_path) LIKE '%.xspf');",
     )
     .execute(connection)
     .await?;
