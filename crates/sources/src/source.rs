@@ -2200,6 +2200,20 @@ impl Source {
         .ok()?
     }
 
+    /// How a playlist file in one of the library's document folders is shown: the folder's
+    /// name and the file's path in it.
+    pub fn playlist_file_display(&self, path: &str) -> Option<String> {
+        let Implementation::Local(local) = &self.implementation else {
+            return None;
+        };
+        let (folder, path) = local.document_playlist(path)?;
+        Some(format!(
+            "{}/{}",
+            folder.document_access()?.root.name,
+            crate::file::documents::display_path(&path)
+        ))
+    }
+
     pub fn local_playlist_path(&self, path: &str) -> Option<std::path::PathBuf> {
         let Implementation::Local(source) = &self.implementation else {
             return None;

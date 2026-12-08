@@ -106,8 +106,14 @@ impl super::Observation<'_> {
         if batch.is_empty() {
             return Ok(Vec::new());
         }
-        let playlist =
-            |path: &String| crate::PlaylistFormat::from_path(std::path::Path::new(path)).is_some();
+        let playlist = |path: &String| {
+            // A document folder's file carries its document's identity after its name.
+            let name = path
+                .rsplit_once('#')
+                .filter(|(_, identity)| crate::document_fragment_parts(identity).is_some())
+                .map_or(path.as_str(), |(name, _)| name);
+            crate::PlaylistFormat::from_path(std::path::Path::new(name)).is_some()
+        };
         self.playlist_files |= batch.files.iter().any(|file| playlist(&file.path))
             || batch.removed.iter().any(|file| playlist(&file.path))
             || batch
@@ -149,8 +155,12 @@ impl super::Observation<'_> {
                 .iter()
                 .map(|file| (&file.path, &file.root, &file.relative_path))
                 .collect::<Vec<_>>();
+            let rows = serde_json::to_string(&rows)?;
+            let ties: Vec<(String, String)> = sqlx::query_as("SELECT path,playlist_identity FROM files WHERE source_key=?1 AND playlist_identity IS NOT NULL AND(path,root,relative_path) IN(SELECT json_extract(value,'$[0]'),json_extract(value,'$[1]'),json_extract(value,'$[2]') FROM json_each(?2))")
+                .bind(source).bind(&rows).fetch_all(write.connection().await?).await?;
+            self.playlist_ties.extend(ties);
             removed = sqlx::query_scalar("DELETE FROM files WHERE source_key=?1 AND(path,root,relative_path) IN(SELECT json_extract(value,'$[0]'),json_extract(value,'$[1]'),json_extract(value,'$[2]') FROM json_each(?2)) RETURNING path")
-                .bind(source).bind(serde_json::to_string(&rows)?).fetch_all(write.connection().await?).await?;
+                .bind(source).bind(&rows).fetch_all(write.connection().await?).await?;
         }
         for page in batch.files.chunks(128) {
             let mut query = QueryBuilder::<Sqlite>::new(
@@ -194,6 +204,16 @@ impl super::Observation<'_> {
                 .collect::<Vec<_>>();
             sqlx::query("UPDATE files SET device_id=json_extract(item.value,'$[1]'),inode=json_extract(item.value,'$[2]'),birth_ns=json_extract(item.value,'$[3]'),native_id=json_extract(item.value,'$[4]'),revision=json_extract(item.value,'$[5]') FROM json_each(?2) item WHERE files.source_key=?1 AND files.path=json_extract(item.value,'$[0]')")
                 .bind(source).bind(serde_json::to_string(&rows)?).execute(write.connection().await?).await?;
+        }
+        // A playlist file that moved is still its playlist's file.
+        let moved = batch
+            .renames
+            .iter()
+            .filter_map(|(old, new)| Some((new, self.playlist_ties.get(old)?)))
+            .collect::<Vec<_>>();
+        if !moved.is_empty() {
+            sqlx::query("UPDATE files SET playlist_identity=json_extract(item.value,'$[1]') FROM json_each(?2) item WHERE files.source_key=?1 AND files.path=json_extract(item.value,'$[0]') AND files.playlist_identity IS NULL")
+                .bind(source).bind(serde_json::to_string(&moved)?).execute(write.connection().await?).await?;
         }
         if !batch.inputs.is_empty() {
             sqlx::query("INSERT INTO file_inputs(file_key,position,path) SELECT cue.file_key,CAST(input.key AS INTEGER),input.value FROM json_each(?2) requested JOIN files cue ON cue.source_key=?1 AND cue.path=json_extract(requested.value,'$[0]') CROSS JOIN json_each(json_extract(requested.value,'$[1]')) input")

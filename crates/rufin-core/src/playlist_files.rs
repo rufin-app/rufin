@@ -129,6 +129,12 @@ pub fn settings(
                                 .to_string_lossy()
                                 .into_owned()
                         })
+                        .or_else(|| {
+                            owner
+                                .client(link.source_id.as_ref()?)
+                                .ok()?
+                                .playlist_file_display(&link.path)
+                        })
                         .unwrap_or_else(|| link.path.clone())
                 },
             )
@@ -1028,6 +1034,13 @@ pub(crate) async fn discover(owner: &SourceOwner, source_id: &SourceId) {
                     }
                 };
                 remember(owner, playlist, Some(source_id.clone()), path.clone(), None).await?;
+                // The file is this playlist's from now on, so the link follows it when it moves.
+                owner
+                    .shared
+                    .catalog
+                    .associate_playlist_files(source_id, &[(file.path.clone(), playlist)])
+                    .await
+                    .map_err(string_error)?;
                 Ok::<_, String>(())
             }
             .await;
