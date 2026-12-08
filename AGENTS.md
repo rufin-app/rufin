@@ -61,11 +61,13 @@ are not enough. `scripts/check.py` builds Rufin and runs it on its own profile a
 silently, so it never reaches the desktop or a Rufin already running. `scripts/check.py --help`
 lists every command.
 
-- Behavior and playback: `scripts/check.py start --headless` prints the HTTP API's address and
-  token, and `GET /api` lists every route. Add files with `POST /api/sources/local`, queue
-  them with `POST /api/queue` and read `GET /api/playback`. A `playing` state is not proof:
-  check the position, track boundaries, seeks and errors the change can affect.
-- Browser controller: open the same address and sign in with the token.
+- Behavior and playback: `scripts/check.py start --headless`, then `scripts/check.py rufin ...`
+  is the `rufin` command against that run (`rufin --help` lists it; it works on a GTK run as
+  well). `rufin FILE...` plays files, `rufin status` reads playback, and `rufin api METHOD PATH
+  [JSON]` calls any route: `GET /api` lists them, `POST /api/sources/local` adds a folder and
+  `POST /api/queue` queues tracks. A `playing` state is not proof: check the position, track
+  boundaries, seeks and errors the change can affect.
+- Browser controller: open the address `start --headless` prints and sign in with its token.
 - GTK: `scripts/check.py start`, then `tree`, `click`, `type`, `key` and `shot`.
 - Android: `just install android emulator`, then `adb exec-out screencap -p` and
   `adb shell uiautomator dump`.

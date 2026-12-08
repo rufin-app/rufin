@@ -1,17 +1,22 @@
 #!/usr/bin/env python3
 """Builds Rufin and runs it for a check: the GTK client in headless mutter, which the commands below
-drive, or with `start --headless` the headless runtime and its HTTP API. One isolated run per agent
+drive, or with `start --headless` the headless runtime. `rufin` sends either one commands. One isolated run per agent
 session (its own D-Bus, PipeWire, accessibility bus, compositor and XDG folders), so it never meets
 the desktop, a running Rufin or another session. Playback is silent. Coordinates are screenshot
 pixels; the window fills the screen.
 
+Of the host's sound cards the app sees only the kernel's loopback card, when it is loaded
+(`modprobe snd-aloop`): the one output it can hold for bit-perfect playback. What it plays there is
+heard nowhere, and `arecord -D hw:Loopback,1,0` with the format and rate of
+/proc/asound/Loopback/pcm0p/sub0/hw_params records it for a comparison with the file.
+
 With the development container set up (`just container setup`), the build and the run happen in it;
 then `shot` and `film` write only inside the checkout (.local/tmp, say). Otherwise the host needs
-mutter, pipewire, wireplumber, at-spi2-core, dbus-run-session and PyGObject with GStreamer, Atspi
-and Gdk 4. Without mutter the GTK run uses GTK's Broadway backend (gtk4-broadwayd) instead: `start`
-prints an address to open in a browser, where you look and click; shot, tree, click and the other
-input commands need mutter. Broadway draws differently, so a check of the look needs a mutter run or
-the user's confirmation.
+mutter, pipewire, wireplumber, at-spi2-core, dbus-run-session, bubblewrap and PyGObject with
+GStreamer, Atspi and Gdk 4, and pipewire-pulse for the loopback card. Without mutter the GTK run uses
+GTK's Broadway backend (gtk4-broadwayd) instead: `start` prints an address to open in a browser,
+where you look and click; shot, tree, click and the other input commands need mutter. Broadway draws
+differently, so a check of the look needs a mutter run or the user's confirmation.
 
 An optional headless-gui.toml in the checkout's root or a folder right below it (an ignored .local/,
 say) overrides these settings; commands run in the current checkout:
@@ -23,7 +28,8 @@ say) overrides these settings; commands run in the current checkout:
 
 check.py start [--headless] [--size 1280x800] [--screen 1280x1000] [--text-scale 1.5] [--orca] [--binary PATH] ...
                        builds the app (not with --binary) and returns once the window has drawn;
-                       --headless returns once the API answers and prints its address and token;
+                       --headless returns once the API answers and prints the browser controller's
+                       address and token;
                        the project's hooks may add options
 check.py restart         build again and relaunch the app on the same profile
 check.py shot FILE [--crop X,Y,WxH]   PNG of the screen or of one rectangle, taken once it stops
@@ -39,6 +45,10 @@ check.py film DIR X Y [--seconds 0.8]   click, then save every frame of the anim
 check.py move X Y        hover            check.py drag X1 Y1 X2 Y2
 check.py scroll X Y N    N wheel steps, negative is up
 check.py type TEXT       check.py key ctrl+f Escape Return Tab Down ctrl+comma ...   (GDK key names)
+check.py rufin ARGS...   the app's own command line against this run, headless or not: `rufin next`,
+                       `rufin status --json`, `rufin track.flac`, and every route of the API without
+                       an address or token as `rufin api METHOD PATH [JSON]` (`rufin api GET /api`
+                       lists them); exits as it does
 check.py log [N]         the app's last log lines
 check.py speech [N]      after `start --orca`: the last lines the Orca screen reader would have spoken
                        (it runs silently); move focus with `key Tab` or a click, then read them
@@ -55,7 +65,7 @@ Hooks, all optional, in the module headless-gui.toml names:
   serve(folder, options)         runs in the run's own D-Bus once the app is up (a helper server, say)
 """
 import argparse, hashlib, importlib.util, json, os, pathlib, shutil, signal, socket, tempfile
-import socketserver, subprocess, sys, threading, time, tomllib
+import re, socketserver, subprocess, sys, threading, time, tomllib
 
 
 def git(*args):
@@ -125,6 +135,22 @@ def in_container():
     return CONTAINER.exists() and os.environ.get("RUFIN_CONTAINER") != "1"
 
 
+def loopback():
+    """The index of the kernel's loopback sound card (snd-aloop), or None where the run can't open one."""
+    cards = pathlib.Path("/proc/asound/cards")
+    card = re.search(r"^ *(\d+) \[.*\]: Loopback - ", cards.read_text(), re.M) if cards.exists() else None
+    return card[1] if card and os.path.exists(f"/dev/snd/controlC{card[1]}") else None
+
+
+def one_sound_card():
+    """bwrap's command line that leaves the app one of the host's sound cards, the loopback, or none
+    without it: what the app plays to a card it holds for itself is heard nowhere."""
+    nodes = [str(node) for node in sorted(pathlib.Path("/dev/snd").glob("*C*"))
+             if re.fullmatch(rf"\D+C{loopback()}(D\d+[pc]?)?", node.name)]
+    return ["bwrap", "--dev-bind", "/", "/", "--tmpfs", "/dev/snd",
+            *(part for node in nodes for part in ("--dev-bind", node, node))]
+
+
 def build(project):
     """Builds the app the project's way, so the window never shows a stale binary."""
     for command in project.get("build", []):
@@ -141,13 +167,15 @@ def make_profile(profile, args, size, module):
     for real, link in ((".gitconfig", "home/.gitconfig"), (".config/git", "config/git"), (".config/jj", "config/jj")):
         if (pathlib.Path.home() / real).exists():
             (profile / link).symlink_to(pathlib.Path.home() / real)
-    # The private PipeWire only carries the screen; it must not open sound or camera devices.
+    # The private PipeWire carries the screen and plays to the loopback sound card; it opens no other
+    # device.
     wireplumber = profile / "config/wireplumber/wireplumber.conf.d"
     wireplumber.mkdir(parents=True)
-    (wireplumber / "no-devices.conf").write_text(
-        "wireplumber.profiles = { main = { monitor.alsa = disabled, monitor.alsa-midi = disabled, "
-        "monitor.bluez = disabled, monitor.bluez-midi = disabled, monitor.v4l2 = disabled, "
-        "monitor.libcamera = disabled } }\n")
+    (wireplumber / "devices.conf").write_text(
+        "wireplumber.profiles = { main = { monitor.alsa-midi = disabled, monitor.bluez = disabled, "
+        "monitor.bluez-midi = disabled, monitor.v4l2 = disabled, monitor.libcamera = disabled } }\n"
+        'monitor.alsa.rules = [ { matches = [ { device.name = "!alsa_card.platform-snd_aloop.0" } ]'
+        " actions = { update-props = { device.disabled = true } } } ]\n")
     if args.text_scale:
         # Text only, pixels unchanged: Windows at 125-175% before GTK 4.26, or GNOME's Large Text.
         gtk = profile / "config/gtk-4.0"
@@ -181,6 +209,12 @@ class Run:
             self.helpers.append(subprocess.Popen(command, stdout=log, stderr=subprocess.STDOUT))
 
         self.bus = Gio.bus_get_sync(Gio.BusType.SESSION)
+        helper("pipewire")
+        time.sleep(0.3)
+        helper("wireplumber")
+        if loopback():
+            # The app lists its outputs from the audio server, as it does on a desktop.
+            helper("pipewire-pulse")
         if options["headless"]:
             self.launch()
             return
@@ -189,9 +223,6 @@ class Run:
             self.wait(lambda: not free(8080 + options["broadway"]), 10, "gtk4-broadwayd did not start")
             self.launch()
             return
-        helper("pipewire")
-        time.sleep(0.3)
-        helper("wireplumber")
         # The accessibility bus and its registry, in that order, so the app can register for `tree`.
         helper(helper_path("at-spi-bus-launcher"), "--launch-immediately")
         self.wait(lambda: self.has_name("org.a11y.Bus"), 10, "the accessibility bus did not start")
@@ -297,8 +328,19 @@ class Run:
             env.update(GDK_BACKEND="broadway", BROADWAY_DISPLAY=f":{self.options['broadway']}")
         if self.options["fatal_criticals"]:
             env["G_DEBUG"] = "fatal-criticals"
-        self.app = subprocess.Popen(self.options["run"], env=env, cwd=self.options["checkout"],
+        command, status = self.options["run"], None
+        if os.path.isdir("/dev/snd"):
+            status, child = os.pipe()
+            command = [*one_sound_card(), "--json-status-fd", str(child), "--", *command]
+        self.app = subprocess.Popen(command, env=env, cwd=self.options["checkout"],
+                                    pass_fds=[child] if status else [],
                                     stdout=open(self.folder / "app.log", "w"), stderr=subprocess.STDOUT)
+        # bwrap stays as the app's parent and ends with it; signals go to the app.
+        self.pid = self.app.pid
+        if status:
+            os.close(child)
+            with os.fdopen(status) as told:
+                self.pid = json.loads(told.readline())["child-pid"]
         if self.options["headless"]:
             end = time.time() + 60
             while time.time() < end and self.app.poll() is None:
@@ -393,7 +435,7 @@ class Run:
     def handle(self, request):
         command = request["command"]
         if self.options["headless"] and command not in ("restart", "stop"):
-            raise RuntimeError(f"a headless run has no screen; call the API at {self.options['address']}")
+            raise RuntimeError("a headless run has no screen; send it commands with `check.py rufin`")
         if self.options["broadway"] and command not in ("restart", "stop"):
             raise RuntimeError(f"{command} needs mutter; on Broadway, look and click at {self.options['address']}")
         if command == "shot":
@@ -472,7 +514,7 @@ class Run:
                 time.sleep(0.05)
         elif command == "restart":
             if self.app.poll() is None:
-                self.app.terminate()
+                os.kill(self.pid, signal.SIGTERM)
                 self.app.wait(15)
             self.launch()
         elif command == "stop":
@@ -486,7 +528,7 @@ class Run:
         runtime = os.environ["XDG_RUNTIME_DIR"]
         for process in processes:
             if process.poll() is None:
-                process.terminate()
+                os.kill(self.pid if process is self.app else process.pid, signal.SIGTERM)
         for process in processes:
             try:
                 process.wait(10)
@@ -501,6 +543,7 @@ def serve(folder):
     options = json.loads((folder / "options.json").read_text())
     # Socket paths are limited to 108 bytes, which a deep checkout's run folder can exceed.
     os.environ["XDG_RUNTIME_DIR"] = tempfile.mkdtemp(prefix="rufin-check-")
+    (folder / "runtime").write_text(os.environ["XDG_RUNTIME_DIR"])
     try:
         run = Run(folder, options)
     except Exception as error:
@@ -539,6 +582,28 @@ def request(folder, **body):
     if not reply["ok"]:
         sys.exit(reply["out"])
     return reply["out"]
+
+
+def profile_env(profile):
+    """The folders that make a run its own, for the app and for commands sent to it."""
+    return dict(HOME=str(profile / "home"), XDG_RUNTIME_DIR=str(profile / "runtime"),
+                XDG_CONFIG_HOME=str(profile / "config"), XDG_DATA_HOME=str(profile / "data"),
+                XDG_STATE_HOME=str(profile / "state"), XDG_CACHE_HOME=str(profile / "cache"))
+
+
+def rufin(folder, arguments):
+    """Runs the app's command line with the run's folders, so it reaches the run's app."""
+    if not (folder / "options.json").exists():
+        sys.exit(f"no run in {folder}; start one")
+    options = json.loads((folder / "options.json").read_text())
+    env = profile_env(folder / "profile") | {"XDG_RUNTIME_DIR": (folder / "runtime").read_text()}
+    command = [options["run"][0], *arguments]
+    if in_container():
+        command = [str(CHECKOUT / "scripts/container"), "run", "check", "env",
+                   *(f"{key}={value}" for key, value in env.items()), *command]
+        env = {}
+    # The command takes this process's place, so its exit code and a signal meant for it are its own.
+    os.execvpe(command[0], command, os.environ | env)
 
 
 def end(folder):
@@ -598,9 +663,7 @@ def start(folder, args, module, project):
     (folder / "options.json").write_text(json.dumps(options))
     profile = folder / "profile"
     env = {key: os.environ[key] for key in ("PATH", "USER", "LOGNAME", "TZ", "LANG") if key in os.environ}
-    env.update(HOME=str(profile / "home"), XDG_RUNTIME_DIR=str(profile / "runtime"),
-               XDG_CONFIG_HOME=str(profile / "config"), XDG_DATA_HOME=str(profile / "data"),
-               XDG_STATE_HOME=str(profile / "state"), XDG_CACHE_HOME=str(profile / "cache"))
+    env.update(profile_env(profile))
     serve = ["dbus-run-session", "--", sys.executable, "-I", __file__, "_serve", str(folder)]
     if in_container():
         # The run lives as long as this container; its socket is in the checkout both sides share.
@@ -620,10 +683,11 @@ def start(folder, args, module, project):
         time.sleep(0.2)
     if args.headless:
         address = (folder / "address").read_text()
-        return print(f"API at {address} (Authorization: Bearer {options['env']['RUFIN_API_TOKEN']}); "
-                     "GET /api lists the routes; "
-                     f"log {folder / 'app.log'}")
-    print(f"running {size[0]}x{size[1]}; app log {folder / 'app.log'}")
+        return print("send commands with `check.py rufin ...`; `check.py rufin api GET /api` lists the "
+                     f"routes; the browser controller is at {address} (token "
+                     f"{options['env']['RUFIN_API_TOKEN']}); log {folder / 'app.log'}")
+    print(f"running {size[0]}x{size[1]}; send commands with `check.py rufin ...`; "
+          f"app log {folder / 'app.log'}")
     if options["broadway"]:
         print(f"mutter is not installed, so this run uses Broadway: open {options['address']} in a browser to "
               "look and click; a check of the look needs a mutter run or the user's confirmation")
@@ -638,7 +702,7 @@ def main():
     parser.add_argument("--run", default=os.environ.get("CLAUDE_CODE_SESSION_ID", "default")[:8])
     commands = parser.add_subparsers(dest="command", required=True)
     begin = commands.add_parser("start")
-    begin.add_argument("--headless", action="store_true", help="the headless runtime and its HTTP API")
+    begin.add_argument("--headless", action="store_true", help="the headless runtime")
     begin.add_argument("--size", default="1280x800")
     begin.add_argument("--screen", help="a screen larger than the window, e.g. 1280x1000")
     begin.add_argument("--text-scale", type=float)
@@ -671,6 +735,7 @@ def main():
     commands.add_parser("log").add_argument("lines", type=int, nargs="?", default=40)
     commands.add_parser("speech").add_argument("lines", type=int, nargs="?", default=20)
     commands.add_parser("stop")
+    commands.add_parser("rufin").add_argument("arguments", nargs=argparse.REMAINDER)
     project = settings()
     module = hooks(config_file().parent / project["hooks"] if project.get("hooks") else None)
     hook(module, "add_arguments", begin)
@@ -680,6 +745,8 @@ def main():
         return start(folder, args, module, project)
     if args.command == "stop":
         return end(folder)
+    if args.command == "rufin":
+        return rufin(folder, args.arguments)
     if args.command == "speech":
         spoken = [line.split("SPEECH OUTPUT: '", 1)[1].rsplit("'{", 1)[0] for line in
                   (folder / "orca.log").read_text(errors="replace").splitlines() if "SPEECH OUTPUT: '" in line]
