@@ -10,7 +10,7 @@ use crate::file::remote::input::{FileInput, FileInputServer};
 use crate::file::walk::{self, Entry, Root};
 use crate::{LocalImageRef, SourceError, SourceResult};
 
-pub const PARSER_VERSION: i64 = 25;
+pub const PARSER_VERSION: i64 = 26;
 
 pub(crate) fn audio_revision(
     path: &str,

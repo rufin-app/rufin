@@ -419,7 +419,7 @@ fn display_names(tags: &Tags, single: &str, plural: &str) -> Option<String> {
 }
 
 /// The number a track or disc tag leads with, as `3` and `3/12` do.
-fn tag_number(value: Option<&str>) -> Option<i64> {
+pub(crate) fn tag_number(value: Option<&str>) -> Option<i64> {
     let digits = value?
         .trim()
         .chars()
@@ -438,14 +438,24 @@ fn tag_bpm(value: Option<&str>) -> Option<i64> {
         .then_some(rounded as i64)
 }
 
+/// What a compilation flag says, when it says either.
+pub(crate) fn compilation_flag(flag: Option<&str>) -> Option<bool> {
+    let flag = flag?.trim();
+    if flag == "1" || flag.eq_ignore_ascii_case("true") {
+        Some(true)
+    } else if flag == "0" || flag.eq_ignore_ascii_case("false") {
+        Some(false)
+    } else {
+        None
+    }
+}
+
 /// Whether the album is a compilation: its flag, else what its release types say.
 fn album_compilation(flag: Option<&str>, release_types: &[String]) -> Option<bool> {
-    let flag = flag.map(str::trim);
-    let explicit_true = flag.is_some_and(|flag| flag == "1" || flag.eq_ignore_ascii_case("true"));
-    let explicit_false = flag.is_some_and(|flag| flag == "0" || flag.eq_ignore_ascii_case("false"));
-    if explicit_true || release_types.iter().any(|value| value == "compilation") {
+    let flag = compilation_flag(flag);
+    if flag == Some(true) || release_types.iter().any(|value| value == "compilation") {
         Some(true)
-    } else if explicit_false || !release_types.is_empty() {
+    } else if flag == Some(false) || !release_types.is_empty() {
         Some(false)
     } else {
         None

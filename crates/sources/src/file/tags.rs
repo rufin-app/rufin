@@ -91,7 +91,9 @@ struct Mapping {
 /// Navidrome's tags and aliases: its main tags, then its additional ones, with the few keys
 /// the editor writes that it lacks. Genres and moods split at commas and as names do, so that one
 /// keeps its own slash, as Pop/Rock does; a bare year is its own tag, the last a date is read from.
-/// Lyrics are read by `lyrics`, so they have no row.
+/// A track or disc number is read from its format's own key first, the one taggers show and
+/// edit, where Navidrome reads `track` and `disc` ahead of it; an MP4 `©day` is the date, the
+/// key Lofty writes one under. Lyrics are read by `lyrics`, so they have no row.
 #[rustfmt::skip]
 const MAPPINGS: &[Mapping] = &[
     Mapping { name: "title", aliases: &["tit2", "title", "©nam", "inam"], split: &[], kind: Kind::Text, max_length: 1024 },
@@ -122,16 +124,16 @@ const MAPPINGS: &[Mapping] = &[
     Mapping { name: "genre", aliases: &["tcon", "genre", "©gen", "wm/genre", "ignr"], split: &GENRE_SEPARATORS, kind: Kind::Text, max_length: 1024 },
     Mapping { name: "mood", aliases: &["tmoo", "mood", "----:com.apple.itunes:mood", "wm/mood"], split: &GENRE_SEPARATORS, kind: Kind::Text, max_length: 1024 },
     Mapping { name: "compilation", aliases: &["tcmp", "compilation", "cpil", "wm/iscompilation"], split: &[], kind: Kind::Text, max_length: 1024 },
-    Mapping { name: "track", aliases: &["track", "trck", "tracknumber", "trkn", "wm/tracknumber", "itrk", "iprt"], split: &[], kind: Kind::Text, max_length: 1024 },
+    Mapping { name: "track", aliases: &["trck", "tracknumber", "track", "trkn", "wm/tracknumber", "itrk", "iprt"], split: &[], kind: Kind::Text, max_length: 1024 },
     Mapping { name: "tracktotal", aliases: &["tracktotal", "totaltracks", "ifrm"], split: &[], kind: Kind::Text, max_length: 1024 },
-    Mapping { name: "disc", aliases: &["tpos", "disc", "discnumber", "disk", "wm/partofset"], split: &[], kind: Kind::Text, max_length: 1024 },
+    Mapping { name: "disc", aliases: &["tpos", "discnumber", "disc", "disk", "wm/partofset"], split: &[], kind: Kind::Text, max_length: 1024 },
     Mapping { name: "disctotal", aliases: &["disctotal", "totaldiscs"], split: &[], kind: Kind::Text, max_length: 1024 },
     Mapping { name: "discsubtitle", aliases: &["tsst", "discsubtitle", "----:com.apple.itunes:discsubtitle", "setsubtitle", "wm/setsubtitle"], split: &[], kind: Kind::Text, max_length: 1024 },
     Mapping { name: "bpm", aliases: &["tbpm", "bpm", "tmpo", "----:com.apple.itunes:bpm", "wm/beatsperminute"], split: &[], kind: Kind::Text, max_length: 1024 },
     Mapping { name: "comment", aliases: &["comm:description", "comment", "©cmt", "description", "icmt"], split: &[], kind: Kind::Text, max_length: 4096 },
     Mapping { name: "originaldate", aliases: &["tdor", "originaldate", "----:com.apple.itunes:originaldate", "wm/originalreleasetime", "tory", "originalyear", "----:com.apple.itunes:originalyear", "wm/originalreleaseyear", "origyear", "----:com.apple.itunes:origyear"], split: &[], kind: Kind::Date, max_length: 1024 },
-    Mapping { name: "recordingdate", aliases: &["tdrc", "date", "recordingdate", "icrd", "record date"], split: &[], kind: Kind::Date, max_length: 1024 },
-    Mapping { name: "releasedate", aliases: &["tdrl", "releasedate", "©day", "----:com.apple.itunes:releasedate"], split: &[], kind: Kind::Date, max_length: 1024 },
+    Mapping { name: "recordingdate", aliases: &["tdrc", "date", "recordingdate", "©day", "icrd", "record date"], split: &[], kind: Kind::Date, max_length: 1024 },
+    Mapping { name: "releasedate", aliases: &["tdrl", "releasedate", "----:com.apple.itunes:releasedate"], split: &[], kind: Kind::Date, max_length: 1024 },
     Mapping { name: "year", aliases: &["year", "wm/year"], split: &[], kind: Kind::Date, max_length: 1024 },
     Mapping { name: "catalognumber", aliases: &["txxx:catalognumber", "catalognumber", "----:com.apple.itunes:catalognumber", "wm/catalogno"], split: &[], kind: Kind::Text, max_length: 1024 },
     Mapping { name: "musicbrainz_artistid", aliases: &["txxx:musicbrainz artist id", "musicbrainz_artistid", "musicbrainz artist id", "----:com.apple.itunes:musicbrainz artist id", "musicbrainz/artist id"], split: &[], kind: Kind::Uuid, max_length: 1024 },
@@ -264,8 +266,15 @@ impl Tags {
     }
 }
 
+/// The keys a tag is read from, the first a file carries.
+pub(crate) fn aliases(name: &str) -> &'static [&'static str] {
+    MAPPINGS
+        .iter()
+        .find(|mapping| mapping.name == name)
+        .map_or(&[], |mapping| mapping.aliases)
+}
+
 /// The tag a format's key names.
-#[cfg(test)]
 pub(crate) fn named(key: &str) -> Option<&'static str> {
     let key = key.to_lowercase();
     MAPPINGS

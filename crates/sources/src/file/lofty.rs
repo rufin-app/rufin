@@ -6,6 +6,8 @@ use std::path::Path;
 
 use lofty::config::{GlobalOptions, ParseOptions, ParsingMode, apply_global_options};
 use lofty::file::{FileType, TaggedFile};
+use lofty::id3::v2::{Frame, SyncTextContentType, SynchronizedTextFrame, TimestampFormat};
+use lofty::mp4::{Atom, AtomIdent};
 use lofty::probe::Probe;
 use lofty::tag::{ItemKey, TagType};
 
@@ -154,6 +156,146 @@ pub(crate) fn read_lofty_file(
     probe.read().map(Some)
 }
 
+/// A TCON value as a genre name: `17` and `(17)` name a genre of ID3v1's list, and
+/// `(17)Rock` refines one.
+fn id3_genre(value: &str) -> String {
+    let listed = |number: &str| {
+        let index = number.trim().parse::<usize>().ok()?;
+        lofty::id3::v1::GENRES.get(index).map(ToString::to_string)
+    };
+    match value
+        .strip_prefix('(')
+        .and_then(|rest| rest.split_once(')'))
+    {
+        Some((_, refinement)) if !refinement.trim().is_empty() => {
+            Some(refinement.trim().to_owned())
+        }
+        Some((number, _)) => listed(number),
+        None => listed(value),
+    }
+    .unwrap_or_else(|| value.to_owned())
+}
+
+/// Reads one ID3v2 frame's values under the keys a scan names them by.
+pub(crate) fn id3v2_frame(frame: &Frame<'_>, raw: &mut RawTags) {
+    let id = frame.id_str();
+    match frame {
+        Frame::Text(text) => {
+            for value in text.value.split('\0') {
+                if id == "TCON" {
+                    push(raw, id, &id3_genre(value));
+                } else {
+                    push(raw, id, value);
+                }
+            }
+        }
+        Frame::UserText(text) if !text.description.is_empty() => {
+            for value in text.content.split('\0') {
+                push(raw, &text.description, value);
+                push(raw, &format!("txxx:{}", text.description), value);
+            }
+        }
+        Frame::Comment(comment) if comment.description.is_empty() => {
+            push(raw, "comment", &comment.content);
+        }
+        Frame::UniqueFileIdentifier(file) => {
+            if let Ok(identifier) = std::str::from_utf8(&file.identifier) {
+                push(raw, &format!("ufid:{}", file.owner), identifier);
+            }
+        }
+        Frame::KeyValue(people) => {
+            for (role, name) in people.key_value_pairs.iter() {
+                push(raw, &format!("{id}:{role}"), name);
+            }
+        }
+        Frame::Timestamp(time) => push(raw, id, &time.timestamp.to_string()),
+        Frame::Popularimeter(rating) => {
+            let byte = rating.rating.to_string();
+            push(raw, id, &byte);
+            push(raw, &format!("{id}:{}", rating.email), &byte);
+        }
+        Frame::Url(link) => push(raw, id, link.url()),
+        Frame::UnsynchronizedText(lyrics) => push(raw, id, &lyrics.content),
+        Frame::Binary(frame) if id == "SYLT" => {
+            if let Some(lyrics) =
+                SynchronizedTextFrame::parse(&frame.data, ParsingMode::BestAttempt, frame.flags())
+                    .ok()
+                    .and_then(|frame| synced_lyrics_lrc(&frame))
+            {
+                push(raw, id, &lyrics);
+            }
+        }
+        _ => {}
+    }
+}
+
+/// A SYLT frame of lyrics timed in milliseconds as LRC, the frames Strawberry reads. Its
+/// entries are lines, or syllables when line breaks start or end some of them, which become
+/// the line's word times. A break inside an entry starts another line at its time.
+fn synced_lyrics_lrc(frame: &SynchronizedTextFrame<'_>) -> Option<String> {
+    if frame.timestamp_format != TimestampFormat::MS
+        || !matches!(
+            frame.content_type,
+            SyncTextContentType::Lyrics | SyncTextContentType::Other
+        )
+    {
+        return None;
+    }
+    let line_break = ['\n', '\r'];
+    let syllables = frame
+        .content
+        .iter()
+        .any(|(_, text)| text.starts_with(line_break) || text.ends_with(line_break));
+    let mut lrc = String::new();
+    let mut line_open = false;
+    for (millis, text) in &frame.content {
+        let time = format!(
+            "{:02}:{:02}.{:03}",
+            millis / 60_000,
+            millis / 1_000 % 60,
+            millis % 1_000
+        );
+        line_open &= syllables;
+        for (index, words) in text.split(line_break).enumerate() {
+            line_open &= index == 0;
+            if words.is_empty() {
+                continue;
+            }
+            if line_open {
+                lrc.push_str(&format!("<{time}>{words}"));
+            } else {
+                if !lrc.is_empty() {
+                    lrc.push('\n');
+                }
+                lrc.push_str(&format!("[{time}]{words}"));
+                line_open = true;
+            }
+        }
+    }
+    Some(lrc)
+}
+
+/// The keys a scan reads a value under that Lofty writes as `key`: a user text frame by its
+/// description alone and after `txxx:`, an ID3v2 comment as `comment` and a MusicBrainz file
+/// identifier under its owner.
+pub(crate) fn scan_keys(key: &str) -> [String; 2] {
+    let key = match key {
+        "COMM" => "comment",
+        "UFID" => "ufid:http://musicbrainz.org",
+        key => key,
+    }
+    .to_lowercase();
+    [format!("txxx:{key}"), key]
+}
+
+/// The key a scan names an MP4 atom by.
+pub(crate) fn ilst_key(atom: &Atom<'_>) -> String {
+    match atom.ident() {
+        AtomIdent::Fourcc(fourcc) => fourcc.iter().map(|byte| char::from(*byte)).collect(),
+        AtomIdent::Freeform { mean, name } => format!("----:{mean}:{name}"),
+    }
+}
+
 /// The tag keys of an album's version, as Navidrome reads them.
 /// Reads a file for its scan, with the values of its own tag under that format's keys:
 /// Lofty's generic tag keeps only the keys it maps. The tag is the format's own, or else the
@@ -168,12 +310,10 @@ pub(crate) fn read_lofty_scan(
     use lofty::file::AudioFile;
     use lofty::flac::FlacFile;
     use lofty::id3::v1::Id3v1Tag;
-    use lofty::id3::v2::{
-        Frame, Id3v2Tag, SyncTextContentType, SynchronizedTextFrame, TimestampFormat,
-    };
+    use lofty::id3::v2::Id3v2Tag;
     use lofty::iff::dff::{DffCompressionType, DffFile};
     use lofty::iff::{aiff::AiffFile, wav::WavFile};
-    use lofty::mp4::{AtomData, AtomIdent, Ilst, Mp4File};
+    use lofty::mp4::{AtomData, Ilst, Mp4File};
     use lofty::mpeg::MpegFile;
     use lofty::musepack::MpcFile;
     use lofty::ogg::tag::VorbisComments;
@@ -185,125 +325,10 @@ pub(crate) fn read_lofty_scan(
             push(raw, key, value);
         }
     }
-    /// A TCON value as a genre name: `17` and `(17)` name a genre of ID3v1's list, and
-    /// `(17)Rock` refines one.
-    fn id3_genre(value: &str) -> String {
-        let listed = |number: &str| {
-            let index = number.trim().parse::<usize>().ok()?;
-            lofty::id3::v1::GENRES.get(index).map(ToString::to_string)
-        };
-        match value
-            .strip_prefix('(')
-            .and_then(|rest| rest.split_once(')'))
-        {
-            Some((_, refinement)) if !refinement.trim().is_empty() => {
-                Some(refinement.trim().to_owned())
-            }
-            Some((number, _)) => listed(number),
-            None => listed(value),
-        }
-        .unwrap_or_else(|| value.to_owned())
-    }
     fn id3v2(tag: &Id3v2Tag, raw: &mut RawTags) {
         for frame in tag {
-            let id = frame.id_str();
-            match frame {
-                Frame::Text(text) => {
-                    for value in text.value.split('\0') {
-                        if id == "TCON" {
-                            push(raw, id, &id3_genre(value));
-                        } else {
-                            push(raw, id, value);
-                        }
-                    }
-                }
-                Frame::UserText(text) if !text.description.is_empty() => {
-                    for value in text.content.split('\0') {
-                        push(raw, &text.description, value);
-                        push(raw, &format!("txxx:{}", text.description), value);
-                    }
-                }
-                Frame::Comment(comment) if comment.description.is_empty() => {
-                    push(raw, "comment", &comment.content);
-                }
-                Frame::UniqueFileIdentifier(file) => {
-                    if let Ok(identifier) = std::str::from_utf8(&file.identifier) {
-                        push(raw, &format!("ufid:{}", file.owner), identifier);
-                    }
-                }
-                Frame::KeyValue(people) => {
-                    for (role, name) in people.key_value_pairs.iter() {
-                        push(raw, &format!("{id}:{role}"), name);
-                    }
-                }
-                Frame::Timestamp(time) => push(raw, id, &time.timestamp.to_string()),
-                Frame::Popularimeter(rating) => {
-                    let byte = rating.rating.to_string();
-                    push(raw, id, &byte);
-                    push(raw, &format!("{id}:{}", rating.email), &byte);
-                }
-                Frame::Url(link) => push(raw, id, link.url()),
-                Frame::UnsynchronizedText(lyrics) => push(raw, id, &lyrics.content),
-                Frame::Binary(frame) if id == "SYLT" => {
-                    if let Some(lyrics) = SynchronizedTextFrame::parse(
-                        &frame.data,
-                        ParsingMode::BestAttempt,
-                        frame.flags(),
-                    )
-                    .ok()
-                    .and_then(|frame| synced_lyrics_lrc(&frame))
-                    {
-                        push(raw, id, &lyrics);
-                    }
-                }
-                _ => {}
-            }
+            id3v2_frame(frame, raw);
         }
-    }
-    /// A SYLT frame of lyrics timed in milliseconds as LRC, the frames Strawberry reads. Its
-    /// entries are lines, or syllables when line breaks start or end some of them, which become
-    /// the line's word times. A break inside an entry starts another line at its time.
-    fn synced_lyrics_lrc(frame: &SynchronizedTextFrame<'_>) -> Option<String> {
-        if frame.timestamp_format != TimestampFormat::MS
-            || !matches!(
-                frame.content_type,
-                SyncTextContentType::Lyrics | SyncTextContentType::Other
-            )
-        {
-            return None;
-        }
-        let line_break = ['\n', '\r'];
-        let syllables = frame
-            .content
-            .iter()
-            .any(|(_, text)| text.starts_with(line_break) || text.ends_with(line_break));
-        let mut lrc = String::new();
-        let mut line_open = false;
-        for (millis, text) in &frame.content {
-            let time = format!(
-                "{:02}:{:02}.{:03}",
-                millis / 60_000,
-                millis / 1_000 % 60,
-                millis % 1_000
-            );
-            line_open &= syllables;
-            for (index, words) in text.split(line_break).enumerate() {
-                line_open &= index == 0;
-                if words.is_empty() {
-                    continue;
-                }
-                if line_open {
-                    lrc.push_str(&format!("<{time}>{words}"));
-                } else {
-                    if !lrc.is_empty() {
-                        lrc.push('\n');
-                    }
-                    lrc.push_str(&format!("[{time}]{words}"));
-                    line_open = true;
-                }
-            }
-        }
-        Some(lrc)
     }
     fn id3v1(tag: &Id3v1Tag, raw: &mut RawTags) {
         for (key, value) in [
@@ -338,10 +363,7 @@ pub(crate) fn read_lofty_scan(
     }
     fn ilst(tag: &Ilst, raw: &mut RawTags) {
         for atom in tag {
-            let key = match atom.ident() {
-                AtomIdent::Fourcc(fourcc) => fourcc.iter().map(|byte| char::from(*byte)).collect(),
-                AtomIdent::Freeform { mean, name } => format!("----:{mean}:{name}"),
-            };
+            let key = ilst_key(atom);
             for data in atom.data() {
                 match data {
                     AtomData::UTF8(text) | AtomData::UTF16(text) => push(raw, &key, text),
