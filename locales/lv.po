@@ -65,6 +65,11 @@ msgid ""
 msgstr ""
 
 msgid ""
+"Copied and saved logs start with Rufin’s version, the system, playback "
+"settings and library size"
+msgstr ""
+
+msgid ""
 "Devices using Rufin Connect are no longer compatible. Please update Rufin."
 msgstr ""
 
@@ -2319,6 +2324,9 @@ msgstr "Rediģēt metadatus"
 msgid "End"
 msgstr "Ieslēgt"
 
+msgid "Ended without shutdown"
+msgstr ""
+
 #, fuzzy
 #| msgid "Enable background image"
 msgid "Ends around {time}"
@@ -2993,8 +3001,15 @@ msgstr "Jauns atskaņošanas saraksts"
 msgid "Inactive at this sample rate"
 msgstr ""
 
-msgid "Include detailed Rufin diagnostics in this session"
+#, fuzzy
+#| msgid "Include detailed Rufin diagnostics in this session"
+msgid "Include detailed Rufin diagnostics"
 msgstr "Iekļaut detalizētu Rufin diagnostikas informāciju šajā sesijā"
+
+#, fuzzy
+#| msgid "Loudness normalization"
+msgid "Include system information"
+msgstr "Skaļuma normalizācija"
 
 msgid "Increase"
 msgstr "Palielināt"
@@ -5666,6 +5681,11 @@ msgstr "Rādīt Rufin"
 
 msgid "Show Rufin"
 msgstr "Rādīt Rufin"
+
+#, fuzzy
+#| msgid "Show tray icon"
+msgid "Show System Information"
+msgstr "Rādīt sistēmas joslas ikonu"
 
 msgid "Show a badge for favorited items"
 msgstr ""

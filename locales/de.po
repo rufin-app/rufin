@@ -78,6 +78,11 @@ msgstr ""
 "Gerät entfernt. Möchtest du wirklich fortfahren?"
 
 msgid ""
+"Copied and saved logs start with Rufin’s version, the system, playback "
+"settings and library size"
+msgstr ""
+
+msgid ""
 "Devices using Rufin Connect are no longer compatible. Please update Rufin."
 msgstr ""
 "Geräte, die Rufin Connect verwenden, sind nicht mehr kompatibel. Bitte "
@@ -2045,6 +2050,9 @@ msgstr "Raum schließen?"
 msgid "End"
 msgstr "Beenden"
 
+msgid "Ended without shutdown"
+msgstr ""
+
 msgid "Ends around {time}"
 msgstr "Endet gegen {time}"
 
@@ -2623,8 +2631,15 @@ msgstr "In Playlist"
 msgid "Inactive at this sample rate"
 msgstr "Inaktiv bei dieser Abtastrate"
 
-msgid "Include detailed Rufin diagnostics in this session"
+#, fuzzy
+#| msgid "Include detailed Rufin diagnostics in this session"
+msgid "Include detailed Rufin diagnostics"
 msgstr "Detaillierte Rufin-Diagnosedaten in dieser Sitzung einschließen"
+
+#, fuzzy
+#| msgid "Loudness normalization"
+msgid "Include system information"
+msgstr "Lautstärkenormalisierung"
 
 msgid "Increase"
 msgstr "Erhöhen"
@@ -4907,6 +4922,11 @@ msgstr "Rufin in der Kopfzeile anzeigen"
 
 msgid "Show Rufin"
 msgstr "Rufin anzeigen"
+
+#, fuzzy
+#| msgid "Show star ratings"
+msgid "Show System Information"
+msgstr "Sternebewertungen anzeigen"
 
 msgid "Show a badge for favorited items"
 msgstr "Favoriten mit einem Symbol kennzeichnen"

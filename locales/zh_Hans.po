@@ -61,6 +61,11 @@ msgid ""
 msgstr "连接现有配置文件后将清除本设备上的全部数据，是否继续？"
 
 msgid ""
+"Copied and saved logs start with Rufin’s version, the system, playback "
+"settings and library size"
+msgstr ""
+
+msgid ""
 "Devices using Rufin Connect are no longer compatible. Please update Rufin."
 msgstr "设备上的Rufin Connect已不再兼容，请更新Rufin。"
 
@@ -1948,6 +1953,9 @@ msgstr "结束房间？"
 msgid "End"
 msgstr "已启用"
 
+msgid "Ended without shutdown"
+msgstr ""
+
 msgid "Ends around {time}"
 msgstr "约在 {time} 结束"
 
@@ -2527,8 +2535,15 @@ msgstr "播放列表"
 msgid "Inactive at this sample rate"
 msgstr "此采样率下未激活"
 
-msgid "Include detailed Rufin diagnostics in this session"
+#, fuzzy
+#| msgid "Include detailed Rufin diagnostics in this session"
+msgid "Include detailed Rufin diagnostics"
 msgstr "记录本次会话的详细诊断信息"
+
+#, fuzzy
+#| msgid "Loudness normalization"
+msgid "Include system information"
+msgstr "响度标准化"
 
 msgid "Increase"
 msgstr "调高"
@@ -4827,6 +4842,11 @@ msgstr "在标题中显示 Rufin"
 
 msgid "Show Rufin"
 msgstr "显示 Rufin"
+
+#, fuzzy
+#| msgid "Show star ratings"
+msgid "Show System Information"
+msgstr "显示星级评分"
 
 msgid "Show a badge for favorited items"
 msgstr "显示收藏条目角标"

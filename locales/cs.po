@@ -61,6 +61,11 @@ msgid ""
 msgstr ""
 
 msgid ""
+"Copied and saved logs start with Rufin’s version, the system, playback "
+"settings and library size"
+msgstr ""
+
+msgid ""
 "Devices using Rufin Connect are no longer compatible. Please update Rufin."
 msgstr ""
 
@@ -2360,6 +2365,9 @@ msgstr "Upravit metadata"
 msgid "End"
 msgstr ""
 
+msgid "Ended without shutdown"
+msgstr ""
+
 msgid "Ends around {time}"
 msgstr ""
 
@@ -3047,8 +3055,15 @@ msgstr "Nový playlist"
 msgid "Inactive at this sample rate"
 msgstr ""
 
-msgid "Include detailed Rufin diagnostics in this session"
+#, fuzzy
+#| msgid "Include detailed Rufin diagnostics in this session"
+msgid "Include detailed Rufin diagnostics"
 msgstr "Do této relace zahrňte podrobnou diagnostiku aplikace Rufin"
+
+#, fuzzy
+#| msgid "Loudness normalization"
+msgid "Include system information"
+msgstr "Normalizace hlasitosti"
 
 msgid "Increase"
 msgstr "Zvýšit"
@@ -5830,6 +5845,11 @@ msgstr "Zobrazit Rufin"
 
 msgid "Show Rufin"
 msgstr "Zobrazit Rufin"
+
+#, fuzzy
+#| msgid "Show tray icon"
+msgid "Show System Information"
+msgstr "Zobrazit ikonu v systémové liště"
 
 msgid "Show a badge for favorited items"
 msgstr ""
