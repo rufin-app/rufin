@@ -115,6 +115,23 @@ rufin --headless --listen
 
 # Installation
 
+## Android
+
+<p>
+  <a href="https://f-droid.org/packages/app.rufin.rufin/">
+    <img width="240" alt="Get it on F-Droid" src="https://f-droid.org/badge/get-it-on.png">
+  </a>
+  <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22app.rufin.rufin%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Frufin-app%2Frufin%22%2C%22author%22%3A%22screwys%22%2C%22name%22%3A%22Rufin%22%7D">
+    <img width="240" alt="Get it on Obtainium" src="https://raw.githubusercontent.com/ImranR98/Obtainium/main/assets/graphics/badge_obtainium.png">
+  </a>
+</p>
+
+Rufin for Android is on [F-Droid](https://f-droid.org/packages/app.rufin.rufin/), or installed and kept up to date with [Obtainium](https://obtainium.imranr.dev/): open the badge on your
+phone, or add `https://github.com/rufin-app/rufin` in Obtainium yourself. Android 7.0 or newer is required.
+
+Android Auto lists apps from outside the Play Store once it allows them: in the Android Auto settings, tap **Version**
+ten times to turn on developer mode, then open **Developer settings** from the menu and check **Unknown sources**.
+
 ## Flatpak
 <p>
   <a href="https://flathub.org/apps/app.rufin.rufin">
@@ -221,58 +238,57 @@ Rufin install an available update when the app starts or manually click `Update`
 You can also download `.dmg` files directly from
 [GitHub Releases](https://github.com/rufin-app/rufin/releases/latest), but then you have to update manually.
 
-## Android
+
+## Nightly builds
+
+If you want to get the latest changes first, and help the development by testing them, you can try the our Nightly package. It is automatically built from `master` every day and uses a different application ID, so it separate app from the stable package you have.
+
+### Android
 
 <p>
-  <a href="https://f-droid.org/packages/app.rufin.rufin/">
-    <img width="240" alt="Get it on F-Droid" src="https://f-droid.org/badge/get-it-on.png">
-  </a>
   <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22app.rufin.rufin%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Frufin-app%2Frufin%22%2C%22author%22%3A%22screwys%22%2C%22name%22%3A%22Rufin%22%7D">
     <img width="240" alt="Get it on Obtainium" src="https://raw.githubusercontent.com/ImranR98/Obtainium/main/assets/graphics/badge_obtainium.png">
   </a>
 </p>
 
-Rufin for Android is on [F-Droid](https://f-droid.org/packages/app.rufin.rufin/), or installed and kept up to date with [Obtainium](https://obtainium.imranr.dev/): open the badge on your
-phone, or add `https://github.com/rufin-app/rufin` in Obtainium yourself. Android 7.0 or newer is required.
+or add `https://github.com/rufin-app/rufin-nightly` in Obtainium.
 
-Android Auto lists apps from outside the Play Store once it allows them: in the Android Auto settings, tap **Version**
-ten times to turn on developer mode, then open **Developer settings** from the menu and check **Unknown sources**.
+### Flatpak 
 
-## Nightly builds
-
-Rufin (Nightly) is built from `master` every day. It installs next to a released Rufin and keeps
-its own settings and library. Changes land here first, so it can break.
-
-Flatpak, which updates with your other Flatpaks:
+It updates automatically like your other flatpaks:
 
 ```bash
 flatpak install --user https://nightly.rufin.app/app.rufin.rufin.Nightly.flatpakref
 ```
 
-AUR, which installs the `rufin-nightly` command:
+### AUR
 
 ```bash
 yay -S rufin-nightly-bin
 ```
 
-Nix, downloaded from Rufin's cache:
+### Nix 
 
 ```bash
 nix run github:rufin-app/rufin-nightly
 ```
 
-macOS on Apple Silicon:
+or
+
+```bash
+nix profile install github:rufin-app/rufin-nightly
+```
+
+### Windows: 
+
+Download the installer from [Nightly releases](https://github.com/rufin-app/rufin-nightly/releases/latest). It updates the same way the release does.
+
+### macOS (Apple Silicon)
 
 ```bash
 brew install --cask screwys/tap/rufin@nightly
 xattr -dr com.apple.quarantine "/Applications/Rufin.Nightly.app"
 ```
-
-Windows: download the installer from
-[Nightly releases](https://github.com/rufin-app/rufin-nightly/releases/latest). It updates the same
-way the release does.
-
-Android: add `https://github.com/rufin-app/rufin-nightly` in Obtainium.
 
 ## Building locally
 
