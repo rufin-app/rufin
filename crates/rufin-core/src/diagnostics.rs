@@ -1,6 +1,6 @@
 //! Rufin's log. Everything logged becomes one record, with secrets, addresses and paths taken
 //! out, and goes to the terminal, to memory for the clients' Logs views, and to a file. The
-//! file grows by appending and turns over by size alone; each run of the app is a session in it,
+//! file grows by appending and drops its older half when it is full; each run of the app is a session in it,
 //! from a record that names the build to one that says it stopped.
 
 use std::backtrace::Backtrace;

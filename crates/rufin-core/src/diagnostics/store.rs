@@ -1,5 +1,5 @@
 //! The log's records: the recent ones in memory for a client to show, and all of them in a file
-//! that grows by appending and turns over by size alone.
+//! that grows by appending and is cut back to its newer half when it is full.
 
 use std::collections::VecDeque;
 use std::fs::{self, File, OpenOptions};
@@ -13,9 +13,11 @@ use super::redact::sanitize_free_text;
 use super::{DiagnosticEntry, DiagnosticLevel, DiagnosticSession, DiagnosticUpdate};
 
 pub(super) const BUFFER_MAX_BYTES: usize = 2 * 1024 * 1024;
-const LOG_SEGMENT_MAX_BYTES: u64 = 2 * 1024 * 1024;
-const LOG_SEGMENTS: usize = 3;
+/// The file is cut back to its newer half when it would grow past this.
+const LOG_MAX_BYTES: u64 = 4 * 1024 * 1024;
 const LOG_FILE: &str = "rufin.log";
+/// The logs of earlier launches that releases up to 0.21 kept beside the log.
+const RELEASED_LOG_FILES: [&str; 2] = ["rufin.log.2", "rufin.log.1"];
 /// How much of the session before this one a start reads back.
 const PREVIOUS_SESSION_MAX_BYTES: u64 = 1024 * 1024;
 /// Crash reports releases up to 0.21 kept beside the log.
@@ -95,6 +97,9 @@ impl Store {
             for report in released_crash_reports(&self.log_dir) {
                 ring.append(report, false);
             }
+            for name in RELEASED_LOG_FILES {
+                let _ = fs::remove_file(self.log_dir.join(name));
+            }
         }
         let store = Arc::clone(self);
         *writer = Some(
@@ -161,7 +166,7 @@ impl Store {
     }
 
     fn run(&self) {
-        let mut file = match RotatingLog::open(&self.log_dir) {
+        let mut file = match LogFile::open(&self.log_dir) {
             Ok(file) => Some(file),
             Err(error) => {
                 self.unavailable(&error);
@@ -303,14 +308,7 @@ impl Ring {
 /// What the session before this one last logged, from its first record where the file still
 /// has it within reach.
 fn previous_session(log_dir: &Path) -> Vec<String> {
-    let mut text = tail(&log_dir.join(LOG_FILE), PREVIOUS_SESSION_MAX_BYTES);
-    if (text.len() as u64) < PREVIOUS_SESSION_MAX_BYTES {
-        let earlier = tail(
-            &log_dir.join(format!("{LOG_FILE}.1")),
-            PREVIOUS_SESSION_MAX_BYTES - text.len() as u64,
-        );
-        text.insert_str(0, &earlier);
-    }
+    let text = tail(&log_dir.join(LOG_FILE), PREVIOUS_SESSION_MAX_BYTES);
     let records: Vec<&str> = record::records(&text).collect();
     let first = records
         .iter()
@@ -393,23 +391,21 @@ fn released_crash_reports(log_dir: &Path) -> Vec<String> {
     records
 }
 
-struct RotatingLog {
-    directory: PathBuf,
+struct LogFile {
+    path: PathBuf,
     file: Option<File>,
     bytes: u64,
 }
 
-impl RotatingLog {
+impl LogFile {
     fn open(directory: &Path) -> io::Result<Self> {
         fs::create_dir_all(directory)?;
-        let file = OpenOptions::new()
-            .create(true)
-            .append(true)
-            .open(directory.join(LOG_FILE))?;
+        let path = directory.join(LOG_FILE);
+        let file = OpenOptions::new().create(true).append(true).open(&path)?;
         Ok(Self {
-            directory: directory.to_path_buf(),
             bytes: file.metadata()?.len(),
             file: Some(file),
+            path,
         })
     }
 
@@ -419,18 +415,15 @@ impl RotatingLog {
         if bytes.is_empty() {
             return Ok(());
         }
-        if self.bytes > 0 && self.bytes.saturating_add(bytes.len() as u64) > LOG_SEGMENT_MAX_BYTES {
-            if let Some(mut file) = self.file.take() {
-                file.flush()?;
-            }
-            rotate_files(&self.directory)?;
-            self.file = Some(
-                OpenOptions::new()
-                    .create(true)
-                    .append(true)
-                    .open(self.directory.join(LOG_FILE))?,
-            );
-            self.bytes = 0;
+        if self.bytes > 0 && self.bytes.saturating_add(bytes.len() as u64) > LOG_MAX_BYTES {
+            self.file = None;
+            let newer = tail(&self.path, LOG_MAX_BYTES / 2);
+            // The newer half takes the file's place in one step: a crash here leaves one of the two.
+            let half = self.path.with_extension("log.half");
+            fs::write(&half, &newer)?;
+            fs::rename(&half, &self.path)?;
+            self.file = Some(OpenOptions::new().append(true).open(&self.path)?);
+            self.bytes = newer.len() as u64;
         }
         let Some(file) = self.file.as_mut() else {
             return Err(io::Error::other("log file is unavailable"));
@@ -439,24 +432,6 @@ impl RotatingLog {
         self.bytes = self.bytes.saturating_add(bytes.len() as u64);
         Ok(())
     }
-}
-
-fn rotate_files(directory: &Path) -> io::Result<()> {
-    let oldest = directory.join(format!("{LOG_FILE}.{}", LOG_SEGMENTS - 1));
-    if oldest.exists() {
-        fs::remove_file(oldest)?;
-    }
-    for index in (1..LOG_SEGMENTS - 1).rev() {
-        let from = directory.join(format!("{LOG_FILE}.{index}"));
-        if from.exists() {
-            fs::rename(from, directory.join(format!("{LOG_FILE}.{}", index + 1)))?;
-        }
-    }
-    let current = directory.join(LOG_FILE);
-    if current.exists() {
-        fs::rename(current, directory.join(format!("{LOG_FILE}.1")))?;
-    }
-    Ok(())
 }
 
 #[cfg(test)]
@@ -468,20 +443,14 @@ mod tests {
     }
 
     fn kept(directory: &Path) -> String {
-        [
-            format!("{LOG_FILE}.2"),
-            format!("{LOG_FILE}.1"),
-            LOG_FILE.to_string(),
-        ]
-        .iter()
-        .filter_map(|name| fs::read_to_string(directory.join(name)).ok())
-        .collect()
+        fs::read_to_string(directory.join(LOG_FILE)).unwrap_or_default()
     }
 
     #[test]
-    fn the_file_keeps_every_session_in_order_and_turns_over_by_size() {
+    fn the_one_file_keeps_sessions_in_order_and_drops_its_older_half_when_full() {
         let directory = tempfile::tempdir().unwrap();
-        for session in 0..3 {
+        fs::write(directory.path().join("rufin.log.1"), "an earlier launch").unwrap();
+        for session in 0..5 {
             let store = Store::new(directory.path().to_path_buf(), true);
             store.append(record::line(
                 record::now(),
@@ -510,16 +479,25 @@ mod tests {
             assert!(kept(directory.path()).ends_with(text.get(text.len() - 64 * 1024..).unwrap()));
         }
         let kept = kept(directory.path());
+        assert!(kept.len() as u64 <= LOG_MAX_BYTES);
         let sessions: Vec<_> = record::records(&kept)
             .filter_map(record::parse)
             .filter(|record| record.origin == SESSION)
             .map(|record| record.message)
             .collect();
-        assert_eq!(
-            sessions,
-            ["Rufin 0", STOPPED, "Rufin 1", STOPPED, "Rufin 2", STOPPED]
-        );
-        assert!(directory.path().join(format!("{LOG_FILE}.1")).exists());
+        // The first sessions went with the older half; the rest are whole and in order.
+        assert!(!sessions.contains(&"Rufin 0".to_string()));
+        assert!(sessions.ends_with(&[
+            "Rufin 3".to_string(),
+            STOPPED.to_string(),
+            "Rufin 4".to_string(),
+            STOPPED.to_string()
+        ]));
+        let files: Vec<_> = fs::read_dir(directory.path())
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name())
+            .collect();
+        assert_eq!(files, [LOG_FILE]);
     }
 
     #[test]
