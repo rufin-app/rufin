@@ -344,6 +344,15 @@ impl LocalSource {
             .any(|folder| path.starts_with(folder))
     }
 
+    /// The library's document folders.
+    pub(crate) fn document_roots(&self) -> Vec<crate::DocumentRoot> {
+        self.documents
+            .iter()
+            .filter_map(|source| source.document_access())
+            .map(|access| access.root.clone())
+            .collect()
+    }
+
     pub(crate) fn configured_file_roots(&self) -> SourceResult<Vec<String>> {
         let mut roots = self
             .roots
@@ -428,7 +437,55 @@ impl LocalSource {
             .await;
             failure = failure.or(walked.err());
         }
+        if !self.documents.is_empty() && !matches!(failure, Some(SourceError::Cancelled)) {
+            failure = failure.or(self.relink(observation).await.err());
+        }
         failure.map_or(Ok(()), Err)
+    }
+
+    /// Folds the tracks playlists name by a place on storage, or by a document, into the
+    /// library's tracks of the files the document folders hold there: a playlist read before
+    /// its files were listed, or before their folder was added, plays them once they are.
+    async fn relink(&self, observation: &mut library::Observation<'_>) -> SourceResult<()> {
+        let uris = observation.catalog.referenced_file_uris().await?;
+        if uris.is_empty() {
+            return Ok(());
+        }
+        let roots = self.document_roots();
+        let (uris, held) = tokio::task::spawn_blocking(move || {
+            let folders = crate::PlaylistFolders::of(&roots);
+            let held = uris
+                .iter()
+                .map(|uri| {
+                    library::file_media_path(uri)
+                        .map(|place| folders.locate(&place))
+                        .unwrap_or_default()
+                })
+                .collect::<Vec<_>>();
+            (uris, held)
+        })
+        .await
+        .map_err(|error| SourceError::Other(error.to_string()))?;
+        let ids = uris
+            .iter()
+            .map(|uri| library::document_media_id(uri).unwrap_or_default())
+            .collect::<Vec<_>>();
+        let documents = observation
+            .catalog
+            .media_uris_for_document_ids(&ids)
+            .await?;
+        let files = crate::file::playlist::held_files(observation.catalog, &held).await?;
+        let aliases = uris
+            .into_iter()
+            .zip(files)
+            .zip(documents)
+            .filter_map(|((uri, files), document)| {
+                let track = files.into_iter().find_map(|file| file.track).or(document)?;
+                Some((uri, track))
+            })
+            .collect::<Vec<_>>();
+        observation.relink_tracks(&aliases).await?;
+        Ok(())
     }
 
     /// A playlist's local entries: each file outside the folders is an import root and stays
@@ -463,11 +520,30 @@ impl LocalSource {
             }
         }
         let configured = self.configured_file_roots()?;
-        paths.retain(|path| {
-            let path_ref = std::path::Path::new(path);
-            !configured.iter().any(|root| path_ref.starts_with(root))
-                && (path.starts_with("content:") || path_ref.exists())
-        });
+        let roots = self.document_roots();
+        let paths = tokio::task::spawn_blocking(move || {
+            // A file a document folder holds is the library's, not an import.
+            let folders = crate::PlaylistFolders::of(&roots);
+            paths.retain(|path| {
+                let path_ref = std::path::Path::new(path);
+                if path.starts_with("content:") {
+                    crate::stat_document(path).is_ok()
+                } else {
+                    folders.locate(path_ref).is_empty() && path_ref.exists()
+                }
+            });
+            paths
+        })
+        .await
+        .map_err(|error| SourceError::Other(error.to_string()))?;
+        let paths = paths
+            .into_iter()
+            .filter(|path| {
+                !configured
+                    .iter()
+                    .any(|root| std::path::Path::new(path).starts_with(root))
+            })
+            .collect::<Vec<_>>();
         if !paths.is_empty() {
             walk::walk(
                 &LocalFiles::importing(self, &paths),

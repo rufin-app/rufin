@@ -359,7 +359,9 @@ pub fn import_source_playlist(
                 )
                 .await?;
             }
-            enrich_imported_playlist(&owner, report.playlist).await?;
+            if let Err(error) = enrich_imported_playlist(&owner, report.playlist).await {
+                owner.shared.warn_nonfatal(&error);
+            }
             Ok(report)
         }
         .await;
@@ -375,7 +377,9 @@ pub fn import_document_playlist(
 ) -> Receiver<Result<library::PlaylistImportReport, String>> {
     crate::playlist_files::run(owner, move |owner| async move {
         let report = import_document_on(&owner, uri, None, current).await?;
-        enrich_imported_playlist(&owner, report.playlist).await?;
+        if let Err(error) = enrich_imported_playlist(&owner, report.playlist).await {
+            owner.shared.warn_nonfatal(&error);
+        }
         Ok(report)
     })
 }
@@ -396,112 +400,13 @@ pub(crate) async fn import_document_on(
         Some(sources::EditableSource::Local { document_roots, .. }) => document_roots,
         _ => Vec::new(),
     };
-    let (mut document, file, locators) = tokio::task::spawn_blocking(move || {
-        let file = sources::stat_document(&uri).map_err(string_error)?.name;
-        let input = sources::open_document_input(&uri).map_err(string_error)?;
-        let format = library::PlaylistFormat::from_path(std::path::Path::new(&file))
-            .ok_or("Unsupported playlist format")?;
-        let mut document = library::PlaylistFile::read_as(
-            std::io::BufReader::new(input),
-            std::path::Path::new(&uri),
-            format,
-        )
-        .map_err(string_error)?;
-        if target.is_none() {
-            document.identity = None;
-        }
-        let mut locators = Vec::new();
-        for entry in &mut document.entries {
-            // A path names the document a library folder holds there: beside the playlist, or
-            // on storage as another player wrote it. One no folder holds stays a path.
-            let relative = url::Url::parse(&entry.locator).is_err()
-                && !std::path::Path::new(&entry.locator).is_absolute()
-                && !entry.locator.starts_with("\\\\");
-            let path = if relative {
-                Some(entry.locator.clone())
-            } else {
-                library::playlist_locator(&entry.locator, std::path::Path::new("."))
-                    .and_then(|uri| library::file_media_path(&uri))
-                    .map(|path| path.to_string_lossy().into_owned())
-            };
-            if let Some(path) = path {
-                match sources::resolve_document_relative(&uri, &path, &roots) {
-                    Ok(found) => entry.locator = found.uri,
-                    Err(sources::SourceError::NotFound) if !relative => {}
-                    Err(error) => return Err(string_error(error)),
-                }
-            }
-            if entry.locator.starts_with("content:") {
-                let identity = sources::document_identity(&entry.locator).map_err(string_error)?;
-                let media_uri = library::document_media_uri(&identity);
-                locators.push(library::LocalLocatorWrite {
-                    source_id: None,
-                    media_uri: media_uri.clone(),
-                    origin: "import".into(),
-                    path: entry.locator.clone(),
-                    root: entry.locator.clone(),
-                    relative_path: sources::stat_document(&entry.locator)
-                        .map_err(string_error)?
-                        .name,
-                    access_uri: entry.locator.clone(),
-                });
-                entry.locator = media_uri;
-            }
-        }
-        Ok::<_, String>((document, file, locators))
+    sources::import_document_playlist_file(&owner.shared.catalog, &uri, &roots, target, |locator| {
+        current
+            .as_ref()
+            .and_then(|source| source.recognize_media_locator(locator))
     })
     .await
-    .map_err(string_error)??;
-    let mut rekeys = std::collections::HashMap::new();
-    for page in locators.chunks(128) {
-        let ids = page
-            .iter()
-            .map(|locator| {
-                library::document_media_id(&locator.media_uri).expect("parsed document identity")
-            })
-            .collect::<Vec<_>>();
-        let canonical = owner
-            .shared
-            .catalog
-            .media_uris_for_document_ids(&ids)
-            .await
-            .map_err(string_error)?;
-        for (mut locator, canonical) in page.iter().cloned().zip(canonical) {
-            if let Some(canonical) = canonical {
-                rekeys.insert(locator.media_uri.clone(), canonical.clone());
-                locator.media_uri = canonical;
-            }
-            owner
-                .shared
-                .catalog
-                .upsert_local_locator(&locator)
-                .await
-                .map_err(string_error)?;
-        }
-    }
-    for entry in &mut document.entries {
-        if let Some(canonical) = rekeys.get(&entry.locator) {
-            entry.locator = canonical.clone();
-        }
-    }
-    let before = document.entries.len();
-    document.entries.retain(|entry| {
-        library::playlist_locator(&entry.locator, std::path::Path::new("."))
-            .and_then(|uri| library::file_media_path(&uri))
-            .is_none_or(|path| !sources::playlist_file_is_non_audio(&path))
-    });
-    document.skipped += (before - document.entries.len()) as u64;
-    let report = owner
-        .shared
-        .catalog
-        .import_playlist_document(document, std::path::Path::new(&file), target, |locator| {
-            current
-                .as_ref()
-                .and_then(|source| source.recognize_media_locator(locator))
-        })
-        .await
-        .map_err(string_error)?;
-    Ok(report)
+    .map_err(string_error)
 }
 
 pub fn export_playlist(
@@ -561,7 +466,14 @@ pub(crate) async fn export_source_playlist_on(
         )
         .await;
     }
-    let file = export_contents(owner, std::path::Path::new(path), target, mode).await?;
+    let place = source.playlist_file_place(path).await;
+    let file = export_contents(
+        owner,
+        place.as_deref().unwrap_or(std::path::Path::new(path)),
+        target,
+        mode,
+    )
+    .await?;
     source
         .save_playlist_file(&owner.shared.catalog, path, file, mode, expected_revision)
         .await

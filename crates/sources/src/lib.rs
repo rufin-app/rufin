@@ -311,9 +311,9 @@ pub use file::discovery::{DiscoveryHost, DiscoverySession, install_discovery_hos
 pub use file::documents::{
     DocumentEntry, DocumentHost, DocumentPage, DocumentReader, DocumentRoot, copy_document,
     create_document, create_document_directories, create_document_directory, delete_document,
-    document_holds, document_identity, document_root, find_document, find_document_child,
-    install_document_host, list_documents, open_document_input, rename_document,
-    resolve_document_relative, resolve_document_stream, save_document, stat_document,
+    document_holds, document_host_path, document_identity, document_root, find_document,
+    find_document_child, install_document_host, list_documents, open_document_input,
+    rename_document, resolve_document_stream, save_document, stat_document,
 };
 pub use file::documents::{
     read_document_image, read_document_prefix, read_document_track_reference,
@@ -325,7 +325,8 @@ pub use file::local::scan::LOCAL_PARSER_VERSION;
 pub use file::media::{FileGrouping, regroup_file_source, set_file_grouping};
 pub use file::metadata::read_embedded_lyrics;
 pub use file::playlist::{
-    import_local_playlist_file, playlist_file_is_non_audio, playlist_file_revision,
+    PlaylistFolders, import_document_playlist_file, import_local_playlist_file,
+    playlist_file_is_non_audio, playlist_file_revision,
 };
 pub use file::remote::scan::PARSER_VERSION as REMOTE_PARSER_VERSION;
 pub use file::remote::smb::list_smb_shares;

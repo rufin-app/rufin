@@ -133,8 +133,8 @@ pub use keys::{
     source_entity_uri, source_id_for_uri, station_media_uri, station_song_uri, station_stream,
 };
 pub use local::{
-    Downloads, FileEditRow, LocalFileKind, LocalFileState, LocalFileWrite, LocalLocatorWrite,
-    LocalMediaLocation, MappingTrackRow,
+    Downloads, FileAt, FileEditRow, LocalFileKind, LocalFileState, LocalFileWrite,
+    LocalLocatorWrite, LocalMediaLocation, MappingTrackRow,
 };
 pub use loudness::{AnalysisCopy, LoudnessMeasurement, R128TagWrite};
 pub use lyrics::LyricsCacheRow;

@@ -795,6 +795,12 @@ async fn save_on(
                 format,
                 link.path_mode,
                 &mut output,
+                |uri| {
+                    sources::document_host_path(uri)
+                        .ok()
+                        .flatten()
+                        .map(std::path::PathBuf::from)
+                },
             )
             .await
             .map_err(string_error)?;

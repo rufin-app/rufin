@@ -2130,7 +2130,14 @@ impl Source {
         if let Implementation::Local(local) = &self.implementation
             && let Some((source, path)) = local.document_playlist(path)
         {
-            return source.import_playlist_file(catalog, &path, target).await;
+            return crate::file::playlist::import_folder_playlist_file(
+                catalog,
+                source,
+                &path,
+                local.document_roots(),
+                target,
+            )
+            .await;
         }
         match &self.implementation {
             Implementation::Files(source) => {
@@ -2174,6 +2181,23 @@ impl Source {
                 "This source does not store playlist files",
             )),
         }
+    }
+
+    /// Where a playlist file in one of the library's document folders is on the device's
+    /// storage, which is what its relative entries are relative to.
+    pub async fn playlist_file_place(&self, path: &str) -> Option<std::path::PathBuf> {
+        let Implementation::Local(local) = &self.implementation else {
+            return None;
+        };
+        let (folder, path) = local.document_playlist(path)?;
+        let root = folder.location("").ok()?;
+        let relative = crate::file::documents::display_path(&path);
+        let roots = local.document_roots();
+        tokio::task::spawn_blocking(move || {
+            crate::PlaylistFolders::of(&roots).place_in(&root, &relative)
+        })
+        .await
+        .ok()?
     }
 
     pub fn local_playlist_path(&self, path: &str) -> Option<std::path::PathBuf> {

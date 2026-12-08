@@ -34,12 +34,14 @@ pub async fn files(
     let catalog = catalog.clone();
     let runtime = tokio::runtime::Handle::current();
     tokio::task::spawn_blocking(move || {
-        let document_roots = match local
+        let folders = match local
             .as_ref()
             .and_then(|configuration| configuration.editable().ok())
         {
-            Some(sources::EditableSource::Local { document_roots, .. }) => document_roots,
-            _ => Vec::new(),
+            Some(sources::EditableSource::Local { document_roots, .. }) => {
+                sources::PlaylistFolders::of(&document_roots)
+            }
+            _ => sources::PlaylistFolders::default(),
         };
         let client = reqwest::blocking::Client::new();
         let entries = files
@@ -51,6 +53,7 @@ pub async fn files(
             .collect::<Vec<_>>();
         let mut playlists = vec![PlaylistFrame {
             base: None,
+            folder: None,
             identity: String::new(),
             entries: entries.into_iter(),
         }];
@@ -87,33 +90,26 @@ pub async fn files(
                 playlists.pop();
                 continue;
             };
-            let base = frame.base.clone();
+            let (base, folder) = (frame.base.clone(), frame.folder.clone());
             let result = (|| -> Result<(), String> {
-                let location = match base.as_ref() {
-                    None => entry.locator.clone(),
-                    Some(base) if base.path().is_some() => {
-                        let path = base.path().expect("local playlist path");
-                        let Some(location) = library::playlist_locator(
-                            &entry.locator,
-                            &library::playlist_base(&path),
-                        ) else {
+                let location = match (base, folder) {
+                    (None, _) => entry.locator.clone(),
+                    (Some(_), Some(folder)) => {
+                        let Some(location) = library::playlist_locator(&entry.locator, &folder)
+                        else {
                             return Ok(());
                         };
-                        location
+                        // A place in a document folder opens as the document the library
+                        // holds there: Android grants no reading by path.
+                        match library::file_media_path(&location).filter(|_| !folders.is_empty()) {
+                            Some(place) => runtime
+                                .block_on(folders.document_at(&catalog, &place))
+                                .map_err(|error| error.to_string())?
+                                .unwrap_or(location),
+                            None => location,
+                        }
                     }
-                    Some(base)
-                        if base.uri_scheme().as_deref() == Some("content")
-                            && url::Url::parse(&entry.locator).is_err() =>
-                    {
-                        sources::resolve_document_relative(
-                            &base.uri(),
-                            &entry.locator,
-                            &document_roots,
-                        )
-                        .map_err(|error| error.to_string())?
-                        .uri
-                    }
-                    Some(base) => {
+                    (Some(base), None) => {
                         let Some(location) = url::Url::parse(&base.uri())
                             .and_then(|base| base.join(&entry.locator))
                             .ok()
@@ -161,6 +157,14 @@ pub async fn files(
                         tracing::warn!("skipping circular playlist reference");
                     } else {
                         playlists.push(PlaylistFrame {
+                            // The folder its relative entries are relative to, on storage.
+                            folder: match base.path() {
+                                Some(path) => Some(library::playlist_base(&path)),
+                                None if base.uri_scheme().as_deref() == Some("content") => folders
+                                    .place(&base.uri())
+                                    .and_then(|place| place.parent().map(Path::to_path_buf)),
+                                None => None,
+                            },
                             base: Some(base),
                             identity,
                             entries: playlist.entries.into_iter(),
@@ -226,6 +230,7 @@ pub async fn files(
 
 struct PlaylistFrame {
     base: Option<gio::File>,
+    folder: Option<std::path::PathBuf>,
     identity: String,
     entries: std::vec::IntoIter<library::PlaylistFileEntry>,
 }

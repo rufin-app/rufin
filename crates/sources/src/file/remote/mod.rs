@@ -315,7 +315,7 @@ impl FileSource {
     }
 
     pub fn document_profile(root: crate::DocumentRoot) -> Self {
-        let namespace_url = format!("rufin-document://{}/", root.id);
+        let namespace_url = root.location();
         Self {
             source_id: SourceId::new(root.id.clone()),
             kind: crate::file::local::LOCAL_SOURCE_ID.into(),

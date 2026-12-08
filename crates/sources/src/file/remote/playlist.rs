@@ -8,6 +8,7 @@ use super::{FileSource, input::FileInput};
 use crate::{SourceError, SourceResult};
 
 impl FileSource {
+    /// A playlist file on the share: its entries name files there.
     pub(crate) async fn import_playlist_file(
         &self,
         catalog: &Catalog,
@@ -15,18 +16,13 @@ impl FileSource {
         target: Option<PlaylistKey>,
     ) -> SourceResult<PlaylistImportReport> {
         self.location(path)?;
-        let display_path = if self.document_access().is_some() {
-            crate::file::documents::display_path(path)
-        } else {
-            path.to_owned()
-        };
         let copy = tempfile::NamedTempFile::new().map_err(error)?;
         self.copy_file(path, copy.path())
             .await?
             .ok_or(SourceError::NotFound)?;
         let mut playlist = PlaylistFile::read(
             BufReader::new(std::fs::File::open(copy.path()).map_err(error)?),
-            Path::new(&display_path),
+            Path::new(path),
         )?;
         if target.is_none() {
             playlist.identity = None;
@@ -35,7 +31,7 @@ impl FileSource {
         let entries = std::mem::take(&mut playlist.entries);
         playlist.entries.reserve(entries.len());
         for mut entry in entries {
-            if let Some(location) = self.playlist_location(path, &entry.locator).await? {
+            if let Some(location) = self.playlist_location(path, &entry.locator) {
                 if catalog
                     .file_path_is_rejected(&self.source_id, &location)
                     .await?
@@ -110,6 +106,10 @@ impl FileSource {
             BufReader::new(std::fs::File::open(&file).map_err(error)?),
             Path::new(&display_path),
         )?;
+        // Where a document folder is on the device's storage.
+        let folder = self
+            .document_access()
+            .and_then(|access| crate::document_host_path(&access.root.uri).ok().flatten());
         for entry in &mut playlist.entries {
             let uri = &entry.locator;
             if library::source_entity_parts(uri)
@@ -118,36 +118,59 @@ impl FileSource {
                 && playable.cue_path.is_none()
                 && let Some(file) = &playable.file
             {
-                let file = self.relative(&file.path)?;
-                let file = if self.document_access().is_some() {
-                    crate::file::documents::display_path(&file)
-                } else {
-                    file
+                // A document's place on the device's storage is how other players name it,
+                // and what a path beside the playlist is counted from; one whose provider
+                // tells none keeps the library's own address.
+                let place = library::document_access_uri(&file.path)
+                    .and_then(|uri| crate::document_host_path(&uri).ok().flatten());
+                let (playlist, file, address) = match (&folder, place) {
+                    (Some(folder), Some(place)) => {
+                        (format!("{folder}/{display_path}"), place.clone(), place)
+                    }
+                    (_, place) => {
+                        let Ok(file) = self.relative(&file.path) else {
+                            // A file in another of the library's folders.
+                            let address = file
+                                .path
+                                .split_once('#')
+                                .map_or(&*file.path, |(path, _)| path);
+                            entry.locator = place.unwrap_or_else(|| address.to_owned());
+                            continue;
+                        };
+                        let file = if self.document_access().is_some() {
+                            crate::file::documents::display_path(&file)
+                        } else {
+                            file
+                        };
+                        let address = self.location(&file)?;
+                        (display_path.clone(), file, address)
+                    }
                 };
                 if mode == PlaylistPathMode::Absolute {
-                    entry.locator = self.location(&file)?;
+                    entry.locator = address;
                     continue;
                 }
-                let parent = display_path
-                    .rsplit_once('/')
-                    .map_or("", |(parent, _)| parent);
+                let parent = playlist.rsplit_once('/').map_or("", |(parent, _)| parent);
                 let parents = parent
                     .split('/')
                     .filter(|part| !part.is_empty())
                     .collect::<Vec<_>>();
-                let parts = file.split('/').collect::<Vec<_>>();
+                let parts = file
+                    .split('/')
+                    .filter(|part| !part.is_empty())
+                    .collect::<Vec<_>>();
                 let common = parents
                     .iter()
                     .zip(&parts)
                     .take_while(|(a, b)| a == b)
                     .count();
                 if mode == PlaylistPathMode::Automatic && common < parents.len() {
-                    entry.locator = self.location(&file)?;
+                    entry.locator = address;
                     continue;
                 }
                 let mut locator = "../".repeat(parents.len() - common) + &parts[common..].join("/");
                 if locator.contains(['\r', '\n']) {
-                    locator = self.location(&file)?;
+                    locator = address;
                 }
                 if locator.starts_with('#')
                     || locator
@@ -175,27 +198,7 @@ impl FileSource {
             })
     }
 
-    async fn playlist_location(&self, playlist: &str, value: &str) -> SourceResult<Option<String>> {
-        if self.document_access().is_some() {
-            let relative = match Url::parse(value) {
-                Ok(uri) if uri.scheme() == "rufin-document" => self.relative(value)?,
-                Ok(_) => return Ok(None),
-                Err(_) => super::referenced_path(
-                    crate::file::documents::relative_parts(playlist).0,
-                    value,
-                )?,
-            };
-            let input = self.input().await?;
-            return match self.stat(&input, &relative).await {
-                Ok(entry) => Ok(Some(entry.path)),
-                Err(SourceError::NotFound) => Ok(Some(self.location(&relative)?)),
-                Err(error) => Err(error),
-            };
-        }
-        Ok(self.network_playlist_location(playlist, value))
-    }
-
-    fn network_playlist_location(&self, playlist: &str, value: &str) -> Option<String> {
+    fn playlist_location(&self, playlist: &str, value: &str) -> Option<String> {
         if let Ok(uri) = Url::parse(value) {
             if !uri.username().is_empty()
                 || uri.password().is_some()

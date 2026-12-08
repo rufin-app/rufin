@@ -320,6 +320,33 @@ impl super::Observation<'_> {
         Ok(released)
     }
 
+    /// Folds each track a playlist names by a place on storage, or by a document, into the
+    /// library track of the file a folder holds there: `aliases` pairs the two URIs. The copy
+    /// once imported for the old track is no longer kept listed.
+    pub async fn relink_tracks(&mut self, aliases: &[(String, String)]) -> LibraryResult<()> {
+        if aliases.is_empty() {
+            return Ok(());
+        }
+        let mut write = self.write().await?;
+        let mut touched = Touched::default();
+        let aliases = serde_json::to_string(aliases)?;
+        let merged: Vec<(String, String, String)> = sqlx::query_as(
+            "SELECT requested.value->>0,track.media_uri,track.object_id FROM json_each(?1) requested
+             CROSS JOIN tracks track ON track.media_uri=requested.value->>1
+             WHERE track.object_id IS NOT NULL AND requested.value->>0<>track.media_uri",
+        )
+        .bind(&aliases)
+        .fetch_all(write.connection().await?)
+        .await?;
+        merge_local_file_uris_on(&mut write, &merged, &mut touched).await?;
+        sqlx::query("DELETE FROM local_locators WHERE origin='import' AND media_uri IN(SELECT value->>0 FROM json_each(?1))")
+            .bind(serde_json::to_string(&merged.iter().map(|(previous, _, _)| [previous]).collect::<Vec<_>>())?)
+            .execute(write.connection().await?)
+            .await?;
+        super::merge::resolve(&mut write, &mut touched).await?;
+        self.commit(write).await
+    }
+
     /// Import locators for a playlist's tracks outside the `configured` roots, which keep them
     /// listed. A track inside a root hides and returns with its folder, entries kept.
     pub async fn record_imported_files(

@@ -27,6 +27,11 @@ impl DocumentRoot {
             name: name.into(),
         })
     }
+
+    /// The library root the folder's files are listed under.
+    pub(crate) fn location(&self) -> String {
+        format!("rufin-document://{}/", self.id)
+    }
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -158,6 +163,56 @@ pub fn read_document_prefix(uri: &str, length: u32) -> SourceResult<Vec<u8>> {
     base64::engine::general_purpose::STANDARD
         .decode(prefix.bytes)
         .map_err(|error| SourceError::Other(error.to_string()))
+}
+
+#[derive(Deserialize)]
+struct Place {
+    path: Option<String>,
+    root: Option<String>,
+    #[serde(default)]
+    names: Vec<String>,
+}
+
+/// Where a document is on the device's storage, as other players name it; none when its
+/// provider does not tell.
+pub fn document_host_path(uri: &str) -> SourceResult<Option<String>> {
+    request::<Place>(serde_json::json!({"op":"place", "uri":uri})).map(|place| place.path)
+}
+
+/// Where a document is: on the device's storage, or, for a provider that tells no place
+/// there, the names that lead to it from the one of the folders `roots` that holds it.
+pub(crate) fn document_place(uri: &str, roots: &[&str]) -> SourceResult<DocumentPlace> {
+    let place: Place = request(serde_json::json!({"op":"place", "uri":uri, "roots":roots}))?;
+    Ok(match (place.path, place.root) {
+        (Some(path), _) => DocumentPlace::Storage(path),
+        (None, Some(root)) => DocumentPlace::Under {
+            root,
+            names: place.names,
+        },
+        (None, None) => DocumentPlace::Unknown,
+    })
+}
+
+pub(crate) enum DocumentPlace {
+    Storage(String),
+    Under { root: String, names: Vec<String> },
+    Unknown,
+}
+
+/// A place on the device's storage where a library folder lists files, and what the folder's
+/// paths start with there: the media collection is on every volume, under the volume's name.
+#[derive(Deserialize)]
+pub(crate) struct FolderPlace {
+    pub path: String,
+    pub prefix: String,
+}
+
+pub(crate) fn document_folder_places(root: &str) -> SourceResult<Vec<FolderPlace>> {
+    #[derive(Deserialize)]
+    struct Places {
+        places: Vec<FolderPlace>,
+    }
+    request::<Places>(serde_json::json!({"op":"places", "uri":root})).map(|places| places.places)
 }
 
 pub fn document_root(uri: &str) -> SourceResult<DocumentRoot> {
@@ -373,16 +428,6 @@ pub fn copy_document(uri: &str, destination: &Path) -> SourceResult<()> {
         serde_json::json!({"op":"copy", "uri":uri, "destination":destination}),
     )?;
     Ok(())
-}
-
-/// The document the playlist at `uri` names by `relative`: beside it, or for an absolute path
-/// the one a root holds at that place on storage.
-pub fn resolve_document_relative(
-    uri: &str,
-    relative: &str,
-    roots: &[DocumentRoot],
-) -> SourceResult<DocumentEntry> {
-    request(serde_json::json!({"op":"resolve", "uri":uri, "relative":relative, "roots":roots}))
 }
 
 pub async fn read_document_track_reference(

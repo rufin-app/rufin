@@ -291,10 +291,11 @@ internal fun LibraryScreen(model: RufinConnection, preferences: PreferencesConne
                 ?: listOfNotNull(intent?.data)
             model.runAction {
                 uris.forEach { uri ->
-                    if (intent != null && intent.flags and Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION != 0 &&
-                        intent.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION != 0)
-                        context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                    val imported = browse.library?.importPlaylist(uri.toString()) ?: return@forEach
+                    // A file that fails leaves the others to import.
+                    val imported = try { browse.library?.importPlaylist(uri.toString()) }
+                        catch (cancelled: CancellationException) { throw cancelled }
+                        catch (error: Exception) { model.showFeedback(error); null }
+                        ?: return@forEach
                     playlistFolder?.let { folder ->
                         imported.row.playlistFolderMember?.let { member ->
                             model.sourceOwner?.let { addToPlaylistFolder(it, listOf(member), folder.key) }
@@ -866,7 +867,7 @@ internal fun LibraryScreen(model: RufinConnection, preferences: PreferencesConne
                 CreateAction("rufin-document-open-symbolic", "Import Playlist") {
                     importPlaylist.launch(Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*")
                         .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
-                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION))
+                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
                 }.takeIf { !smartPlaylistList && picker },
                 CreateAction("rufin-folder-new-symbolic", "New folder") { createFolder = true }.takeIf { playlistFolder == null },
                 CreateAction("rufin-list-add-symbolic", if (smartPlaylistList) "New Smart Playlist" else "New Playlist") {

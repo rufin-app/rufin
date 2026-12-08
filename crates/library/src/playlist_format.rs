@@ -107,7 +107,8 @@ impl PlaylistFile {
         match format {
             PlaylistFormat::M3u => {
                 let mut entry = PlaylistFileEntry::default();
-                for line in bytes.split(|byte| *byte == b'\n') {
+                // Lines end with a line feed, a carriage return or both.
+                for line in bytes.split(|byte| matches!(*byte, b'\n' | b'\r')) {
                     let line = match std::str::from_utf8(line) {
                         Ok(line) => line.trim_start_matches('\u{feff}').trim(),
                         Err(_) => {
@@ -361,6 +362,8 @@ impl Catalog {
         .await
     }
 
+    /// Writes a playlist to a document. `place` tells where a document is on the device's
+    /// storage, which is how the file names its tracks for other players to read.
     pub async fn export_playlist_file_as(
         &self,
         playlist: PlaylistKey,
@@ -368,6 +371,7 @@ impl Catalog {
         format: PlaylistFormat,
         mode: PlaylistPathMode,
         output: impl Write,
+        place: impl Fn(&str) -> Option<std::path::PathBuf>,
     ) -> LibraryResult<u64> {
         let (_export, mut connection) = self.acquire_export().await?;
         export_playlist_as_on(
@@ -378,6 +382,7 @@ impl Catalog {
             mode,
             output,
             |source, path, size| self.mapped_file(source, path, size),
+            place,
         )
         .await
     }
@@ -507,7 +512,17 @@ pub(crate) async fn export_playlist_on(
 ) -> LibraryResult<u64> {
     let format =
         PlaylistFormat::from_path(file).ok_or_else(|| invalid("Unsupported playlist format"))?;
-    export_playlist_as_on(connection, playlist, file, format, mode, output, mapped).await
+    export_playlist_as_on(
+        connection,
+        playlist,
+        file,
+        format,
+        mode,
+        output,
+        mapped,
+        |_| None,
+    )
+    .await
 }
 
 async fn export_playlist_as_on(
@@ -518,7 +533,13 @@ async fn export_playlist_as_on(
     mode: PlaylistPathMode,
     output: impl Write,
     mapped: impl Fn(&str, &str, Option<u64>) -> Option<crate::MappedFile>,
+    place: impl Fn(&str) -> Option<std::path::PathBuf>,
 ) -> LibraryResult<u64> {
+    let document = file
+        .to_str()
+        .is_some_and(|file| file.starts_with("content:"));
+    // Relative entries are relative to where the playlist document is on storage.
+    let placed = file.to_str().filter(|_| document).and_then(&place);
     let identity = sqlx::query_as::<_, PlaylistIdentity>(
         "SELECT playlist.owner='source' source_owned,source.object_id source_id,
                 playlist.object_id,playlist.name,0 position
@@ -530,7 +551,7 @@ async fn export_playlist_as_on(
     .await?;
     let mut writer = PlaylistWriter::new_as(
         output,
-        file,
+        placed.as_deref().unwrap_or(file),
         format,
         mode,
         identity.name.as_deref(),
@@ -549,7 +570,7 @@ async fn export_playlist_as_on(
          LEFT JOIN track_details details USING(track_key) LEFT JOIN sources source ON source.source_key=track.source_key
          WHERE entry.playlist_key=?1 ORDER BY entry.rank,entry.playlist_entry_key",
         crate::track_metadata_sql("track", "details")
-    ))).bind(playlist).bind(file.to_str().is_some_and(|file| file.starts_with("content:"))).fetch(&mut *connection);
+    ))).bind(playlist).bind(document).fetch(&mut *connection);
     while let Some(row) = entries.try_next().await? {
         let entry = PlaylistEntryWrite::from_row(&row)?;
         let locator: Option<String> = row.try_get("document_locator")?;
@@ -578,6 +599,13 @@ async fn export_playlist_as_on(
                 }),
             None => direct,
         };
+        // A document a provider places on storage is written as that place; any other can
+        // only be named by its own address.
+        let locator = locator.map(|uri| {
+            place(&uri)
+                .and_then(|path| url::Url::from_file_path(path).ok())
+                .map_or(uri, String::from)
+        });
         writer.entry_with_locator(&entry, locator.as_deref().unwrap_or(&entry.track.media_uri))?;
     }
     writer.finish()
@@ -680,7 +708,15 @@ impl<'a, W: Write> PlaylistWriter<'a, W> {
         {
             return Ok(());
         }
-        let locator = export_locator(locator, self.file, self.mode);
+        let mut locator = export_locator(locator, self.file, self.mode);
+        // M3U and PLS name a local file by its path, which every player reads; XSPF by a URL.
+        if self.format != PlaylistFormat::Xspf
+            && locator.starts_with("file:")
+            && let Some(path) = crate::file_media_path(&locator)
+            && let Some(path) = path.to_str().filter(|path| !path.contains(['\r', '\n']))
+        {
+            locator = path.to_owned();
+        }
         let display = entry_display(entry);
         let seconds = if entry.track.metadata.duration_millis > 0 {
             entry.track.metadata.duration_millis as f64 / 1000.0
@@ -1256,6 +1292,7 @@ mod tests {
                 PlaylistFormat::M3u,
                 PlaylistPathMode::Relative,
                 &mut output,
+                |_| None,
             )
             .await
             .unwrap();
@@ -1265,7 +1302,7 @@ mod tests {
             PlaylistFormat::M3u,
         )
         .unwrap();
-        assert_eq!(parsed.entries[0].locator, uri);
+        assert_eq!(parsed.entries[0].locator, song.to_str().unwrap());
         let local_document = "content://documents.example/document/22";
         for (origin, access_uri) in [("import", local_document)] {
             catalog
@@ -1294,8 +1331,12 @@ mod tests {
                 .execute(&mut *writer)
                 .await
                 .unwrap();
-            sqlx::query("INSERT INTO files(source_key,path,root,relative_path,kind,mtime_ns,native_id,state) SELECT track.source_key,details.source_path,'root','Artist/one.flac','media',0,'native-track','accepted' FROM tracks track JOIN track_details details USING(track_key) WHERE track.media_uri=?1")
+            sqlx::query("INSERT INTO files(source_key,path,root,relative_path,kind,mtime_ns,native_id,state) SELECT track.source_key,details.source_path,'rufin-document://root/','Artist/one.flac','media',0,'native-track','accepted' FROM tracks track JOIN track_details details USING(track_key) WHERE track.media_uri=?1")
                 .bind(&provider).execute(&mut *writer).await.unwrap();
+            sqlx::query("UPDATE sources SET kind='local'")
+                .execute(&mut *writer)
+                .await
+                .unwrap();
         }
         assert_eq!(
             catalog
@@ -1308,6 +1349,53 @@ mod tests {
                 .unwrap(),
             vec![Some(provider.clone()), None, Some(provider.clone())]
         );
+        // A playlist that names the file by its place on storage plays the library's track.
+        let root = "rufin-document://root/".to_owned();
+        assert_eq!(
+            catalog
+                .files_at(&[
+                    (root.clone(), "Artist/one.flac".into()),
+                    (root.clone(), "artist/ONE.flac".into()),
+                    (root, "Artist/two.flac".into()),
+                ])
+                .await
+                .unwrap()
+                .into_iter()
+                .map(|file| file.and_then(|file| file.track))
+                .collect::<Vec<_>>(),
+            vec![Some(provider.clone()), Some(provider.clone()), None]
+        );
+        let place = "file:///storage/Music/Artist/one.flac";
+        let named = catalog
+            .import_playlist_file(
+                std::io::Cursor::new(format!("{place}\n{place}\n")),
+                Path::new("/storage/named.m3u"),
+                None,
+                |_| None,
+            )
+            .await
+            .unwrap();
+        assert_eq!(
+            catalog.referenced_file_uris().await.unwrap(),
+            vec![uri.clone(), place.to_owned()]
+        );
+        catalog
+            .observe("source")
+            .await
+            .unwrap()
+            .relink_tracks(&[(place.into(), provider.clone())])
+            .await
+            .unwrap();
+        let mut reader = catalog.acquire_reader().await.unwrap();
+        assert_eq!(
+            sqlx::query_scalar::<_, String>("SELECT track.media_uri FROM playlist_entries entry JOIN tracks track USING(track_key) WHERE entry.playlist_key=?1 ORDER BY entry.rank")
+                .bind(named.playlist)
+                .fetch_all(&mut *reader)
+                .await
+                .unwrap(),
+            vec![provider.clone(), provider.clone()]
+        );
+        drop(reader);
         for format in [
             PlaylistFormat::M3u,
             PlaylistFormat::Pls,
@@ -1322,6 +1410,7 @@ mod tests {
                         format,
                         PlaylistPathMode::Relative,
                         &mut output,
+                        |_| None,
                     )
                     .await
                     .unwrap(),
@@ -1511,7 +1600,7 @@ mod tests {
             String::from_utf8(output)
                 .unwrap()
                 .lines()
-                .any(|line| line == host_uri)
+                .any(|line| Path::new(line) == host.join("Artist/song.flac"))
         );
     }
 
