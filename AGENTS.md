@@ -29,7 +29,9 @@ Rufin takes a pragmatic approach to the guarantees it wants, and moves between h
 - A library, and what its owner did in it, survives every update. The Store (`crates/library`)
   is upgraded in place, one step per schema version: a change to `STORE_SCHEMA` or to what is
   stored raises `STORE_VERSION` once per pull request and adds its step in
-  `migration/steps.rs`.
+  `migration/steps.rs`. Later changes in that pull request edit the same step; when your
+  development Store already opened at the raised version, `scripts/convert-devel-store.py` (with
+  the development app closed) brings it to the new schema.
 - Paired devices keep syncing across releases. Connect sends records as JSON
   (`rufin-core/src/connect/records.rs`) to peers that may run an older Rufin: a new field gets
   `#[serde(default)]`, and an existing one keeps its name and meaning.
@@ -57,20 +59,25 @@ Each crate's `lib.rs` says what it owns.
 ## Check it in the app
 
 A change to behavior is done when you have seen it work in the running app; unit tests alone
-are not enough. `scripts/check.py` builds Rufin and runs it on its own profile and D-Bus,
-silently, so it never reaches the desktop or a Rufin already running. `scripts/check.py --help`
-lists every command.
+are not enough. `scripts/check.py` builds Rufin and runs it on its own D-Bus and its own copy of
+your development profile (library, settings, signed-in sources), silently and sending nothing
+out, so it never reaches the desktop, a Rufin already running or your accounts.
+`scripts/check.py --help` lists every command.
 
 - Behavior and playback: `scripts/check.py start --headless`, then `scripts/check.py rufin ...`
   is the `rufin` command against that run (`rufin --help` lists it; it works on a GTK run as
-  well). `rufin FILE...` plays files, `rufin status` reads playback, and `rufin api METHOD PATH
-  [JSON]` calls any route: `GET /api` lists them, `POST /api/sources/local` adds a folder and
-  `POST /api/queue` queues tracks. A `playing` state is not proof: check the position, track
-  boundaries, seeks and errors the change can affect.
-- Browser controller: open the address `start --headless` prints and sign in with its token.
-- GTK: `scripts/check.py start`, then `tree`, `click`, `type`, `key` and `shot`.
-- Android: `just install android emulator`, then `adb exec-out screencap -p` and
-  `adb shell uiautomator dump`.
+  well): `rufin FILE...` plays files and `rufin status` reads playback. `scripts/check.py api
+  METHOD PATH [JSON]` calls any route: `GET /api` lists them, `POST /api/sources/local` adds a
+  folder, `wait-scan` waits for its scan and `POST /api/queue` queues tracks. A `playing` state
+  is not proof: check the position, track boundaries, seeks and errors the change can affect.
+- Browser controller: open the address `start --headless` prints; it is already signed in.
+- GTK: `scripts/check.py start`, then `tree`, `click`, `type`, `key` and `shot`; `--web` also
+  serves its browser controller.
+- Android: `scripts/emu.py install` builds Rufin and opens it on an emulator without a window,
+  then `tree`, `tap`, `type`, `key`, `shot` and `log`. `scripts/emu.py controller` lets
+  `scripts/check.py --run emulator api ...` drive it.
+- Bit-perfect output: `scripts/loopback-capture.py FILE` compares what a run plays to the kernel's
+  loopback card with the file.
 
 ## Contributions
 

@@ -1,14 +1,19 @@
 #!/usr/bin/env python3
 """Builds Rufin and runs it for a check: the GTK client in headless mutter, which the commands below
-drive, or with `start --headless` the headless runtime. `rufin` sends either one commands. One isolated run per agent
-session (its own D-Bus, PipeWire, accessibility bus, compositor and XDG folders), so it never meets
-the desktop, a running Rufin or another session. Playback is silent. Coordinates are screenshot
-pixels; the window fills the screen.
+drive, or with `start --headless` the headless runtime. `rufin` sends either one commands, `api`
+calls the HTTP API. One isolated run per agent session (its own D-Bus, PipeWire, accessibility bus,
+compositor and XDG folders), so it never meets the desktop, a running Rufin or another session.
+Playback is silent. Coordinates are screenshot pixels; the window fills the screen.
+
+A run plays on its own copy of the development app's profile (rufin.devel, or the checkout's
+.local/profile as `just debug` uses it): the library, settings and covers, with sources still
+signed in. The copy is silent and sends nothing out: no notifications, scrobbling, online lookups,
+rooms or keyring. The first start makes it and later starts and stops keep it, with what a check
+set up; `start --fresh` makes a new one. Without a development profile a run starts empty.
 
 Of the host's sound cards the app sees only the kernel's loopback card, when it is loaded
 (`modprobe snd-aloop`): the one output it can hold for bit-perfect playback. What it plays there is
-heard nowhere, and `arecord -D hw:Loopback,1,0` with the format and rate of
-/proc/asound/Loopback/pcm0p/sub0/hw_params records it for a comparison with the file.
+heard nowhere; scripts/loopback-capture.py records it and compares it with the file.
 
 With the development container set up (`just container setup`), the build and the run happen in it;
 then `shot` and `film` write only inside the checkout (.local/tmp, say). Otherwise the host needs
@@ -18,19 +23,13 @@ GTK's Broadway backend (gtk4-broadwayd) instead: `start` prints an address to op
 where you look and click; shot, tree, click and the other input commands need mutter. Broadway draws
 differently, so a check of the look needs a mutter run or the user's confirmation.
 
-An optional headless-gui.toml in the checkout's root or a folder right below it (an ignored .local/,
-say) overrides these settings; commands run in the current checkout:
-  build = [["cmake", "--preset", "development"], ...]   the commands that build the app, in order
-  run = ["target/debug/rufin"]                          the app's command line
-  hooks = "gui_project.py"                              optional, beside headless-gui.toml; see the end
-  [env]                                                 the app's environment; an exported variable wins
-  RUST_LOG = "info"
-
-check.py start [--headless] [--size 1280x800] [--screen 1280x1000] [--text-scale 1.5] [--orca] [--binary PATH] ...
+check.py start [--headless] [--web] [--fresh] [--store PATH] [--size 1280x800] [--screen 1280x1000]
+               [--text-scale 1.5] [--orca] [--binary PATH] [--fatal-criticals]
                        builds the app (not with --binary) and returns once the window has drawn;
-                       --headless returns once the API answers and prints the browser controller's
-                       address and token;
-                       the project's hooks may add options
+                       --headless returns once the API answers. A headless run, and a GTK run with
+                       --web, print the browser controller's address, already signed in; `api`
+                       goes through it. --store copies that Store instead of the development one.
+                       --fatal-criticals aborts the app on a GLib critical
 check.py restart         build again and relaunch the app on the same profile
 check.py shot FILE [--crop X,Y,WxH]   PNG of the screen or of one rectangle, taken once it stops
                        repainting: no sleep needed before it
@@ -46,26 +45,24 @@ check.py move X Y        hover            check.py drag X1 Y1 X2 Y2
 check.py scroll X Y N    N wheel steps, negative is up
 check.py type TEXT       check.py key ctrl+f Escape Return Tab Down ctrl+comma ...   (GDK key names)
 check.py rufin ARGS...   the app's own command line against this run, headless or not: `rufin next`,
-                       `rufin status --json`, `rufin track.flac`, and every route of the API without
-                       an address or token as `rufin api METHOD PATH [JSON]` (`rufin api GET /api`
-                       lists them); exits as it does
+                       `rufin status --json`, `rufin track.flac`; exits as it does
+check.py api METHOD PATH [JSON | @FILE]
+                       calls the run's API signed in and prints the reply; `api GET /api` lists
+                       every route and its payload. A reply that is not text (an image) is saved in
+                       the run's folder and its path printed; a JSON string "@base64:PATH" in the
+                       body is sent as that file's base64, as uploads take it
+check.py wait-scan [SECONDS]   returns once the app's source work is idle; fails on its error
+check.py attach PORT TOKEN     a signed-in address and `api` for a Rufin already listening on
+                       127.0.0.1:PORT, such as the emulator's (`scripts/emu.py controller`)
 check.py log [N]         the app's last log lines
 check.py speech [N]      after `start --orca`: the last lines the Orca screen reader would have spoken
                        (it runs silently); move focus with `key Tab` or a click, then read them
 check.py stop
 --run NAME picks a run (default: this Claude session's). A run's files are in .local/tmp/check/NAME of
 the checkout: app.log, compositor.log, and profile/ with the app's XDG folders.
-`start --fatal-criticals` aborts the app on a GLib critical.
-
-Hooks, all optional, in the module headless-gui.toml names:
-  add_arguments(parser)          more `start` options
-  prepare(profile, args, size)   fill the profile (config/, data/, cache/, state/, home/) before the
-                                 app starts; returns a JSON dict kept with the run, whose "message"
-                                 `start` prints
-  serve(folder, options)         runs in the run's own D-Bus once the app is up (a helper server, say)
 """
-import argparse, hashlib, importlib.util, json, os, pathlib, shutil, signal, socket, tempfile
-import re, socketserver, subprocess, sys, threading, time, tomllib
+import argparse, base64, hashlib, http.client, http.server, json, os, pathlib, shutil, signal, socket
+import re, socketserver, sqlite3, subprocess, sys, tempfile, threading, time, tomllib, urllib.parse
 
 
 def git(*args):
@@ -92,18 +89,9 @@ PASSIVE = ("label", "image", "grouping", "list", "panel", "dialog", "frame", "ta
 BUTTONS = {"left": 272, "right": 273, "middle": 274}
 
 
-def config_file():
-    """headless-gui.toml in the main checkout's root or a folder right below it; None when absent."""
-    found = [path for path in [MAIN / "headless-gui.toml", *sorted(MAIN.glob("*/headless-gui.toml"))]
-             if path.is_file()]
-    if len(found) > 1:
-        sys.exit("several headless-gui.toml files: " + ", ".join(map(str, found)))
-    return found[0] if found else None
-
-
-def settings():
-    path = config_file()
-    return RUFIN | (tomllib.loads(path.read_text()) if path else {})
+DEVEL = "rufin.devel"
+XDG = {"config": ("XDG_CONFIG_HOME", ".config"), "data": ("XDG_DATA_HOME", ".local/share"),
+       "cache": ("XDG_CACHE_HOME", ".cache"), "state": ("XDG_STATE_HOME", ".local/state")}
 
 
 def helper_path(name):
@@ -112,23 +100,6 @@ def helper_path(name):
         if os.access(f"{folder}/{name}", os.X_OK):
             return f"{folder}/{name}"
     raise RuntimeError(f"{name} not found; install at-spi2-core")
-
-
-def hooks(path):
-    """The project's hooks module, or None."""
-    if not path:
-        return None
-    path = pathlib.Path(path)
-    sys.path.insert(0, str(path.parent))
-    spec = importlib.util.spec_from_file_location("gui_hooks", path)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
-def hook(module, name, *args):
-    function = getattr(module, name, None) if module else None
-    return function(*args) if function else None
 
 
 def in_container():
@@ -159,29 +130,205 @@ def build(project):
             sys.exit("\n".join(result.stdout.splitlines()[-40:]) + "\nthe build failed; nothing was started")
 
 
-def make_profile(profile, args, size, module):
-    for name in ("config", "data", "state", "cache", "home"):
-        (profile / name).mkdir(parents=True)
+def devel(kind):
+    """One of the development app's own folders: the checkout's .local/profile when it has one, as for
+    `just debug`."""
+    if (CHECKOUT / ".local/profile").is_dir():
+        return CHECKOUT / ".local/profile" / kind / DEVEL
+    variable, fallback = XDG[kind]
+    return pathlib.Path(os.environ.get(variable) or pathlib.Path.home() / fallback) / DEVEL
+
+
+def toml_value(value):
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, (int, float)):
+        return repr(value)
+    if isinstance(value, str):
+        return json.dumps(value, ensure_ascii=False)
+    if isinstance(value, list):
+        return "[" + ", ".join(toml_value(item) for item in value) + "]"
+    return "{ " + ", ".join(f"{json.dumps(key)} = {toml_value(item)}" for key, item in value.items()) + " }"
+
+
+def toml_tables(data, prefix=()):
+    if prefix:
+        yield "[" + ".".join(part if part.isidentifier() else json.dumps(part) for part in prefix) + "]"
+    for key, value in data.items():
+        if not isinstance(value, dict):
+            yield f"{key if key.replace('_', 'a').isalnum() else json.dumps(key)} = {toml_value(value)}"
+    yield ""
+    for key, value in data.items():
+        if isinstance(value, dict):
+            yield from toml_tables(value, prefix + (key,))
+
+
+def copy_devel(profile, store):
+    """The run's copy of the development profile: its Store, settings, settings key and covers."""
+    data = profile / "data" / DEVEL / "store"
+    data.mkdir(parents=True)
+    store = pathlib.Path(store) if store else devel("data") / "store/rufin-library.sqlite"
+    if store.exists():
+        # A backup, not a file copy: the development app may have the Store open.
+        source = sqlite3.connect(f"file:{store}?mode=ro", uri=True)
+        copy = sqlite3.connect(data / "rufin-library.sqlite")
+        source.backup(copy)
+        copy.close()
+        source.close()
+    config = profile / "config" / DEVEL
+    config.mkdir(parents=True)
+    for name in ("rufin.toml", "state.json"):
+        if (devel("config") / name).exists():
+            shutil.copy(devel("config") / name, config / name)
+    state = json.loads((config / "state.json").read_text()) if (config / "state.json").exists() else {}
+    # Source credentials are sealed by the development settings key in the desktop keyring; the copy
+    # keeps that key in its own secrets file, so the run never asks for a keyring.
+    if any(source.get("credential") for source in state.get("sources", {}).get("configured", [])):
+        scope = state.get("secret_scope_id") or ""
+        try:
+            key = subprocess.run(["secret-tool", "lookup", "application", "Rufin.Devel", "scope", scope,
+                                  "namespace", "settings", "kind", "encryption-key"],
+                                 capture_output=True, text=True).stdout.strip()
+        except FileNotFoundError:
+            key = ""
+        if key:
+            name = f"scope:{scope}:settings:encryption-key" if scope else "settings:encryption-key"
+            secrets = os.open(config / "secrets.json", os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+            with os.fdopen(secrets, "w") as file:
+                json.dump({"format": "config-base64", "secrets": {name: base64.b64encode(key.encode()).decode()}},
+                          file)
+        else:
+            print("the development settings key is not in the keyring (secret-tool), so the run's sources "
+                  "cannot sign in", file=sys.stderr)
+    cache = profile / "cache" / DEVEL
+    cache.mkdir(parents=True)
+    # Reflinks make the covers' copy instant and free where the file system has them.
+    if (devel("cache") / "covers").exists():
+        subprocess.run(["cp", "-r", "--reflink=auto", str(devel("cache") / "covers"), str(cache)], check=True)
+    (profile / "state" / DEVEL).mkdir(parents=True)
+
+
+def set_up(profile, args, size, web_port):
+    """What every start sets in the run's copy: silent, sending nothing out, and its controller."""
+    config = profile / "config" / DEVEL
+    choices = tomllib.loads((config / "rufin.toml").read_text()) if (config / "rufin.toml").exists() else {}
+    state = json.loads((config / "state.json").read_text()) if (config / "state.json").exists() else {}
+    for table, values in {
+        "updates": {"automatic": False, "notifications": False},
+        "general": {"notifications": False},
+        "discord": {"enabled": False},
+        "metadata": {"external_lookups": False, "download_artwork_automatically": False},
+        "lyrics": {"external": False, "download_automatically": False},
+        "privacy": {"secret_storage": "config-file"},
+        "web_controller": {"enabled": web_port is not None, "address": "127.0.0.1", "port": web_port or 0},
+    }.items():
+        choices.setdefault(table, {}).update(values)
+    state.setdefault("playback", {}).update(audio_output="fakeaudiosink", muted=True, volume=0.0)
+    state.update(window_width=size[0], window_height=size[1])
+    # Test plays never reach real accounts, and the copy never opens or rejoins the development
+    # app's room as another listener.
+    state["scrobbling_credentials"] = {}
+    for name in ("kept_room", "room_identity"):
+        state.pop(name, None)
+    (config / "rufin.toml").write_text("\n".join(toml_tables(choices)))
+    (config / "state.json").write_text(json.dumps(state))
+    for name in ("home", "config/wireplumber/wireplumber.conf.d", "config/gtk-4.0"):
+        (profile / name).mkdir(parents=True, exist_ok=True)
+    shutil.rmtree(profile / "runtime", ignore_errors=True)
     (profile / "runtime").mkdir(mode=0o700)
     # An app that runs git or jj on a real checkout needs the user's ignores, identity and signing.
     for real, link in ((".gitconfig", "home/.gitconfig"), (".config/git", "config/git"), (".config/jj", "config/jj")):
-        if (pathlib.Path.home() / real).exists():
+        if (pathlib.Path.home() / real).exists() and not (profile / link).is_symlink():
             (profile / link).symlink_to(pathlib.Path.home() / real)
     # The private PipeWire carries the screen and plays to the loopback sound card; it opens no other
     # device.
-    wireplumber = profile / "config/wireplumber/wireplumber.conf.d"
-    wireplumber.mkdir(parents=True)
-    (wireplumber / "devices.conf").write_text(
+    (profile / "config/wireplumber/wireplumber.conf.d/devices.conf").write_text(
         "wireplumber.profiles = { main = { monitor.alsa-midi = disabled, monitor.bluez = disabled, "
         "monitor.bluez-midi = disabled, monitor.v4l2 = disabled, monitor.libcamera = disabled } }\n"
         'monitor.alsa.rules = [ { matches = [ { device.name = "!alsa_card.platform-snd_aloop.0" } ]'
         " actions = { update-props = { device.disabled = true } } } ]\n")
+    # Text only, pixels unchanged: Windows at 125-175% before GTK 4.26, or GNOME's Large Text.
+    gtk = profile / "config/gtk-4.0/settings.ini"
     if args.text_scale:
-        # Text only, pixels unchanged: Windows at 125-175% before GTK 4.26, or GNOME's Large Text.
-        gtk = profile / "config/gtk-4.0"
-        gtk.mkdir(parents=True)
-        (gtk / "settings.ini").write_text(f"[Settings]\ngtk-xft-dpi={round(96 * 1024 * args.text_scale)}\n")
-    return hook(module, "prepare", profile, args, size) or {}
+        gtk.write_text(f"[Settings]\ngtk-xft-dpi={round(96 * 1024 * args.text_scale)}\n")
+    else:
+        gtk.unlink(missing_ok=True)
+
+
+class SignedIn(http.server.BaseHTTPRequestHandler):
+    """Forwards to a Rufin's API with a session of its own, so no browser or agent handles the token.
+    `target` is the API's (host, port) and `token` returns its access token."""
+    protocol_version = "HTTP/1.1"
+    target, token, cookie = None, None, []  # cookie: [(cookie header, form token)]
+
+    def log_message(self, *args):
+        pass
+
+    def session(self):
+        if not self.cookie:
+            connection = http.client.HTTPConnection(*self.target, timeout=60)
+            connection.request("POST", "/session", body=urllib.parse.urlencode({"token": type(self).token()}),
+                               headers={"Content-Type": "application/x-www-form-urlencoded",
+                                        "Accept": "application/json"})
+            response = connection.getresponse()
+            csrf = json.loads(response.read())["csrf"]
+            self.cookie.append(("; ".join(value.split(";", 1)[0] for name, value in response.getheaders()
+                                          if name.lower() == "set-cookie"), csrf))
+        return self.cookie[0]
+
+    def forward(self):
+        length = int(self.headers.get("Content-Length") or 0)
+        body = self.rfile.read(length) if length else None
+        headers = {name: value for name, value in self.headers.items()
+                   if name.lower() not in ("host", "connection", "accept-encoding", "cookie")}
+        for _ in range(2):
+            # Writes carry the session's form token too, so `api` and curl can POST like the page does.
+            headers["Cookie"], csrf = self.session()
+            if not self.headers.get("X-Rufin-CSRF"):
+                headers["X-Rufin-CSRF"] = csrf
+            connection = http.client.HTTPConnection(*self.target, timeout=120)
+            connection.request(self.command, self.path, body=body, headers=headers)
+            response = connection.getresponse()
+            if response.status != 401:
+                break
+            # A restarted app no longer knows the session: sign in again.
+            response.read()
+            self.cookie.clear()
+        self.send_response(response.status)
+        for name, value in response.getheaders():
+            if name.lower() not in ("connection", "transfer-encoding", "content-length", "set-cookie"):
+                self.send_header(name, value)
+        if (response.getheader("Content-Type") or "").startswith("text/event-stream"):
+            self.send_header("Connection", "close")
+            self.end_headers()
+            self.close_connection = True
+            try:
+                while chunk := response.read1(4096):
+                    self.wfile.write(chunk)
+                    self.wfile.flush()
+            except OSError:
+                pass
+            return
+        data = response.read()
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    do_GET = do_POST = do_PATCH = do_PUT = do_DELETE = forward
+
+
+def serve_signed_in(folder, target, token):
+    """Serves the signed-in address from a background thread and keeps its port in the run's folder."""
+    SignedIn.target, SignedIn.token = target, staticmethod(token)
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), SignedIn)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    (folder / "signed-in").write_text(str(server.server_address[1]))
+
+
+def free_port():
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        return probe.getsockname()[1]
 
 
 # ---------------------------------------------------------------- the run, inside its own D-Bus
@@ -541,6 +688,11 @@ class Run:
 def serve(folder):
     """The run's controller: started inside `dbus-run-session`, answers the CLI on ctl.sock."""
     options = json.loads((folder / "options.json").read_text())
+    if options.get("attach"):
+        port, token = options["attach"]
+        serve_signed_in(folder, ("127.0.0.1", port), lambda: token)
+        (folder / "ready").write_text("")
+        return threading.Event().wait()
     # Socket paths are limited to 108 bytes, which a deep checkout's run folder can exceed.
     os.environ["XDG_RUNTIME_DIR"] = tempfile.mkdtemp(prefix="rufin-check-")
     (folder / "runtime").write_text(os.environ["XDG_RUNTIME_DIR"])
@@ -549,7 +701,15 @@ def serve(folder):
     except Exception as error:
         (folder / "failed").write_text(str(error))
         raise
-    hook(hooks(options["hooks"]), "serve", folder, options)
+    if options["headless"]:
+        address = urllib.parse.urlsplit("//" + options["address"].removeprefix("http://"))
+        serve_signed_in(folder, (address.hostname, address.port), lambda: options["env"]["RUFIN_API_TOKEN"])
+    elif options["web_port"]:
+        # The GTK app keeps the token it made for its controller in the profile's secrets file.
+        secrets = folder / "profile/config" / DEVEL / "secrets.json"
+        serve_signed_in(folder, ("127.0.0.1", options["web_port"]), lambda: base64.b64decode(next(
+            value for name, value in json.loads(secrets.read_text())["secrets"].items()
+            if name.endswith("web-controller:token"))).decode())
     lock = threading.Lock()
 
     class Control(socketserver.StreamRequestHandler):
@@ -607,7 +767,7 @@ def rufin(folder, arguments):
 
 
 def end(folder):
-    """Stops a run's whole process group and drops its profile; the logs stay."""
+    """Stops a run's whole process group; its profile and logs stay."""
     pid = folder / "pid"
     if pid.exists():
         group = int(pid.read_text())
@@ -625,8 +785,7 @@ def end(folder):
         else:
             os.killpg(group, signal.SIGKILL)
         pid.unlink()
-    shutil.rmtree(folder / "profile", ignore_errors=True)
-    for name in ("ctl.sock", "ready", "failed"):
+    for name in ("ctl.sock", "ready", "failed", "signed-in"):
         (folder / name).unlink(missing_ok=True)
 
 
@@ -635,33 +794,40 @@ def free(port):
         return probe.connect_ex(("127.0.0.1", port)) != 0
 
 
-def start(folder, args, module, project):
-    if args.headless:
-        project = HEADLESS | {"hooks": project.get("hooks")}
+def start(folder, args):
+    project = HEADLESS if args.headless else RUFIN
     if not args.binary:
         build(project)
     end(folder)
-    shutil.rmtree(folder, ignore_errors=True)
-    folder.mkdir(parents=True)
+    folder.mkdir(parents=True, exist_ok=True)
+    for entry in folder.iterdir():
+        if entry.name != "profile":
+            shutil.rmtree(entry) if entry.is_dir() else entry.unlink()
+    profile = folder / "profile"
+    if args.fresh or args.store or not profile.is_dir():
+        shutil.rmtree(profile, ignore_errors=True)
+        copy_devel(profile, args.store)
     size = tuple(int(part) for part in args.size.split("x"))
-    extra = make_profile(folder / "profile", args, size, module)
+    # The API's port stays the same across restarts, so the signed-in address keeps reaching it.
+    port = free_port() if args.headless or args.web else None
+    set_up(profile, args, size, None if args.headless else port)
     screen = tuple(int(part) for part in args.screen.split("x")) if args.screen else size
     command = list(project["run"])
+    if args.headless:
+        command[-1] = f"127.0.0.1:{port}"
     if args.binary:
         command[0] = args.binary
     if "/" in command[0]:
         command[0] = str((CHECKOUT / command[0]).resolve())
-    options = extra | dict(size=size, screen=screen, run=command, checkout=str(CHECKOUT), built=not args.binary,
-                           env={key: os.environ.get(key, str(value)) for key, value in project.get("env", {}).items()},
-                           hooks=str(config_file().parent / project["hooks"]) if project.get("hooks") else None,
-                           fatal_criticals=args.fatal_criticals, orca=args.orca, broadway=None,
-                           headless=args.headless)
+    options = dict(size=size, screen=screen, run=command, checkout=str(CHECKOUT), built=not args.binary,
+                   env={key: os.environ.get(key, str(value)) for key, value in project["env"].items()},
+                   fatal_criticals=args.fatal_criticals, orca=args.orca, broadway=None, headless=args.headless,
+                   web_port=None if args.headless else port)
     if not args.headless and not in_container() and not shutil.which("mutter"):
         # Broadway serves display :N at port 8080 + N.
         display = next(number for number in range(1, 90) if free(8080 + number))
         options.update(broadway=display, address=f"http://127.0.0.1:{8080 + display}")
     (folder / "options.json").write_text(json.dumps(options))
-    profile = folder / "profile"
     env = {key: os.environ[key] for key in ("PATH", "USER", "LOGNAME", "TZ", "LANG") if key in os.environ}
     env.update(profile_env(profile))
     serve = ["dbus-run-session", "--", sys.executable, "-I", __file__, "_serve", str(folder)]
@@ -671,7 +837,22 @@ def start(folder, args, module, project):
                  *(f"{key}={value}" for key, value in env.items() if key.startswith(("HOME", "XDG_"))),
                  "dbus-run-session", "--", "python3", "-I", __file__, "_serve", str(folder)]
         env = os.environ.copy()
-    process = subprocess.Popen(serve, env=env, cwd=folder, stdin=subprocess.DEVNULL,
+    launch(folder, serve, env)
+    signed_in = (f"; the browser controller, signed in: http://127.0.0.1:{(folder / 'signed-in').read_text()}/"
+                 if (folder / "signed-in").exists() else "")
+    if args.headless:
+        return print(f"send commands with `check.py rufin ...` and `check.py api ...`{signed_in}; "
+                     f"log {folder / 'app.log'}")
+    print(f"running {size[0]}x{size[1]}; send commands with `check.py rufin ...`{signed_in}; "
+          f"app log {folder / 'app.log'}")
+    if options["broadway"]:
+        print(f"mutter is not installed, so this run uses Broadway: open {options['address']} in a browser to "
+              "look and click; a check of the look needs a mutter run or the user's confirmation")
+
+
+def launch(folder, command, env):
+    """Runs the run's own process in a process group of its own and returns once it is ready."""
+    process = subprocess.Popen(command, env=env, cwd=folder, stdin=subprocess.DEVNULL,
                                stdout=open(folder / "session.log", "w"), stderr=subprocess.STDOUT,
                                start_new_session=True)
     (folder / "pid").write_text(str(process.pid))
@@ -681,18 +862,62 @@ def start(folder, args, module, project):
             end(folder)
             sys.exit(f"start failed: {reason} (logs in {folder})")
         time.sleep(0.2)
-    if args.headless:
-        address = (folder / "address").read_text()
-        return print("send commands with `check.py rufin ...`; `check.py rufin api GET /api` lists the "
-                     f"routes; the browser controller is at {address} (token "
-                     f"{options['env']['RUFIN_API_TOKEN']}); log {folder / 'app.log'}")
-    print(f"running {size[0]}x{size[1]}; send commands with `check.py rufin ...`; "
-          f"app log {folder / 'app.log'}")
-    if options["broadway"]:
-        print(f"mutter is not installed, so this run uses Broadway: open {options['address']} in a browser to "
-              "look and click; a check of the look needs a mutter run or the user's confirmation")
-    if options.get("message"):
-        print(options["message"])
+
+
+def attach(folder, port, token):
+    end(folder)
+    shutil.rmtree(folder, ignore_errors=True)
+    folder.mkdir(parents=True)
+    (folder / "options.json").write_text(json.dumps({"attach": [port, token]}))
+    launch(folder, [sys.executable, "-I", __file__, "_serve", str(folder)], os.environ)
+    print(f"signed in: http://127.0.0.1:{(folder / 'signed-in').read_text()}/; `check.py --run {folder.name} api ...` "
+          "calls it")
+
+
+def api(folder, method, path, body=None):
+    """One request through the run's signed-in address; returns (status, text)."""
+    if not (folder / "signed-in").exists():
+        sys.exit(f"no signed-in address in {folder}: start a headless run, a GTK run with --web, or attach")
+    if body and body.startswith("@"):
+        body = pathlib.Path(body[1:]).read_text()
+    if body and "@base64:" in body:
+        def inline(value):
+            if isinstance(value, dict):
+                return {key: inline(item) for key, item in value.items()}
+            if isinstance(value, list):
+                return [inline(item) for item in value]
+            if isinstance(value, str) and value.startswith("@base64:"):
+                return base64.b64encode(pathlib.Path(value[8:]).read_bytes()).decode()
+            return value
+        body = json.dumps(inline(json.loads(body)))
+    connection = http.client.HTTPConnection("127.0.0.1", int((folder / "signed-in").read_text()), timeout=600)
+    # A page token goes in a path as it is: what a URL cannot carry is percent-encoded.
+    path = urllib.parse.quote(path, safe="/?&=%:,+@!$'()*;~")
+    connection.request(method.upper(), path, body=body.encode() if body else None,
+                       headers={"Content-Type": "application/json"} if body else {})
+    response = connection.getresponse()
+    kind = response.getheader("Content-Type", "")
+    data = response.read()
+    if not data or kind.startswith("text/") or "json" in kind:
+        return response.status, data.decode(errors="replace")
+    reply = folder / f"reply.{kind.split('/')[-1].split(';')[0] or 'bin'}"
+    reply.write_bytes(data)
+    return response.status, json.dumps({"file": str(reply), "content_type": kind, "bytes": len(data)})
+
+
+def wait_scan(folder, seconds):
+    """Idle twice in a row, a second apart, so a scan a request just started is not missed."""
+    deadline, idle, text = time.time() + seconds, 0, ""
+    while time.time() < deadline:
+        status, text = api(folder, "GET", "/api/sources/progress")
+        state = json.loads(text) if status == 200 else {}
+        if state.get("state") == "failed":
+            sys.exit(f"source work failed: {state.get('message')}")
+        idle = idle + 1 if state.get("state") == "idle" else 0
+        if idle == 2:
+            return
+        time.sleep(1)
+    sys.exit(f"source work still running after {seconds} s: {text}")
 
 
 def main():
@@ -703,6 +928,9 @@ def main():
     commands = parser.add_subparsers(dest="command", required=True)
     begin = commands.add_parser("start")
     begin.add_argument("--headless", action="store_true", help="the headless runtime")
+    begin.add_argument("--web", action="store_true", help="a GTK run serves the browser controller too")
+    begin.add_argument("--fresh", action="store_true", help="a new copy of the development profile")
+    begin.add_argument("--store", help="a new copy with this Store instead of the development one")
     begin.add_argument("--size", default="1280x800")
     begin.add_argument("--screen", help="a screen larger than the window, e.g. 1280x1000")
     begin.add_argument("--text-scale", type=float)
@@ -736,17 +964,30 @@ def main():
     commands.add_parser("speech").add_argument("lines", type=int, nargs="?", default=20)
     commands.add_parser("stop")
     commands.add_parser("rufin").add_argument("arguments", nargs=argparse.REMAINDER)
-    project = settings()
-    module = hooks(config_file().parent / project["hooks"] if project.get("hooks") else None)
-    hook(module, "add_arguments", begin)
+    call = commands.add_parser("api")
+    call.add_argument("method")
+    call.add_argument("path")
+    call.add_argument("body", nargs="?")
+    commands.add_parser("wait-scan").add_argument("seconds", type=int, nargs="?", default=900)
+    joined = commands.add_parser("attach")
+    joined.add_argument("port", type=int)
+    joined.add_argument("token")
     args = parser.parse_args()
     folder = RUNS / args.run
     if args.command == "start":
-        return start(folder, args, module, project)
+        return start(folder, args)
+    if args.command == "attach":
+        return attach(folder, args.port, args.token)
     if args.command == "stop":
         return end(folder)
     if args.command == "rufin":
         return rufin(folder, args.arguments)
+    if args.command == "api":
+        status, text = api(folder, args.method, args.path, args.body)
+        print(text)
+        return f"HTTP {status}" if status >= 400 else None
+    if args.command == "wait-scan":
+        return wait_scan(folder, args.seconds)
     if args.command == "speech":
         spoken = [line.split("SPEECH OUTPUT: '", 1)[1].rsplit("'{", 1)[0] for line in
                   (folder / "orca.log").read_text(errors="replace").splitlines() if "SPEECH OUTPUT: '" in line]
@@ -758,7 +999,7 @@ def main():
     if args.command == "restart":
         options = json.loads((folder / "options.json").read_text())
         if options["built"]:
-            build(HEADLESS if options["headless"] else project)
+            build(HEADLESS if options["headless"] else RUFIN)
     if args.command == "click":
         target = body.pop("target")
         body["button"] = target.pop() if len(target) > 1 and target[-1] in BUTTONS else "left"

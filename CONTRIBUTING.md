@@ -76,6 +76,12 @@ Android app, but it cannot start Rufin or build the native macOS and Windows pac
 just container setup
 ```
 
+Linux builds and checks then run in the container, while `just debug` and macOS and Windows
+builds stay on the host. Flatpak builds use a privileged container for nested sandboxing, and RPM
+builds mount the host's container engine socket, which can control the engine, only during their
+command. Finished artifacts go to `.local/artifacts`. `just container shell` opens a shell in it,
+`just container disable` returns commands to the host and `just container reset` clears its state.
+
 A binary built in the container runs only on a host at least as new as its
 Fedora base, with GTK, libadwaita and the GStreamer plugins installed. To run
 Rufin without installing them, `just install flatpak` builds the development app
@@ -94,55 +100,35 @@ development container when it is set up:
 just install android-sdk
 ```
 
-Android Studio's SDK Manager installs the same packages: platform 37.2, build-tools 36.1.0, NDK
-29.0.14206865 and platform-tools; tick Show Package Details to pick these versions.
+Android Studio's SDK Manager installs them too, at the versions `just install android-sdk` lists
+in the `justfile`.
 
 On Linux with the development container set up, that is all: Android commands run in the
-container against your SDK. Otherwise install rustup, a JDK 17 or newer, `just`, CMake 3.25 or
+container against your SDK and `~/.android`, and reach the host's adb server. Otherwise install rustup, a JDK 17 or newer, `just`, CMake 3.25 or
 newer, Make, `pkg-config`, gettext, curl, tar and xz (on Linux, `nix develop` provides them), then:
 
 ```bash
 rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
 ```
 
-The first build downloads GStreamer 1.28.9 into `android/.toolchains/gstreamer-1.28.9`
-and reuses it afterward. Outside the container, set `GSTREAMER_ROOT_ANDROID` or `gstreamer.dir`
-in `android/local.properties` to use an existing GStreamer SDK; that file also accepts `sdk.dir`
-for the Android SDK.
+The first build downloads the GStreamer Android SDK into `android/.toolchains`.
 
 Run `just test android` for JVM unit tests, Android lint and Clippy, without an emulator.
 Run `just build apk` to build the development APK.
 
+`scripts/emu.py` runs an emulator without a window and drives Rufin on it; `scripts/emu.py --help`
+lists its commands. It boots your only AVD, or the one `RUFIN_AVD` names. Android Studio's Device
+Manager creates one, and so do the command-line tools (use `arm64-v8a` on an ARM host):
+
+```bash
+"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" emulator "system-images;android-35;default;x86_64"
+"$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd --name Rufin --package "system-images;android-35;default;x86_64"
+printf 'hw.gpu.enabled=yes\nhw.gpu.mode=host\n' >> ~/.android/avd/Rufin.avd/config.ini
+```
+
 ## Project structure
 
-Rufin's crates try to follow a product ownership model. The goal is to separate parts that can grow vertically (or parts we want to scale) and work on them independently, while only doing minimal or no work for their integration with other parts.
-
-| Crate | What it is for |
-| :--- | :--- |
-| `app-identity` | single-file crate to separate development builds |
-| `artwork` | artwork selection, loading, and caching |
-| `audio-processing` | waveform, loudness, transcoding and spectrum analysis |
-| `desktop-integration` | desktop media controls, notifications, the tray, and Discord IPC |
-| `library` | music items, listening activity, and the database |
-| `localization` | translation tooling and locales |
-| `lyrics` | lyrics documents, parsing, lookup and reading aids |
-| `metadata-lookup` | external metadata and artwork lookups |
-| `names` | name folding and comparison keys, artist credits and title versions |
-| `playback` | the playback backend contract, output facts and the playback views clients draw |
-| `playback-cast` | UPnP, Google Cast and Plex casting outputs |
-| `playback-gstreamer` | the GStreamer playback backend |
-| `process-memory` | allocator setup and memory reclaim on Linux |
-| `rufin` | executable startup, desktop paths, backend construction and native observers |
-| `rufin-android` | the Android client's Rust side and its UniFFI exports to Kotlin |
-| `rufin-core` | shared application runtime, operations, settings, sources, the queue and playback decisions |
-| `rufin-connect` | Connect networking, pairing, and profile synchronization|
-| `rufin-controller` | headless executable with optional HTTP access |
-| `secrets` | storage for credentials and service keys |
-| `sources` | source-specific operations |
-| `ui` | the GTK desktop client: window composition, pages, player, menus, editors, preferences and resources |
-| `web` | HTTP routes, server lifetime and embedded browser presentation |
-| `windows-updater` | automatic windows updates from .exe |
-| `xtask` | development and packaging commands |
+The top of each crate's `lib.rs` says what it owns.
 
 The `web/` directory contains the browser interface: Askama templates,
 HTMX, JavaScript and CSS. Assets are bundled into the executable.
@@ -154,29 +140,21 @@ The HTTP command reference is in `crates/web/src/help.json` and served by `GET /
 just build # builds the native binary, macOS disk image, or Windows installer
 just build release # builds the macOS disk image or Windows installer with the stable app identity
 just build headless # builds the headless development executable
-just build apk # builds the debug Android APKs, one per ABI, with the development app identity
-just build apk-release # builds the optimized Android release APKs, one per ABI, with the stable app identity
-just build apk arm64-v8a # builds only one ABI; apk-release takes one too
+just build apk [arm64-v8a] # builds the development Android APKs, one per ABI or only the one named; apk-release builds the release ones
 just install android # builds the development APK for the connected device and installs it, retaining app data
-just install android emulator # the same on the running emulator
 just install android-sdk # installs the Android SDK packages Rufin builds against
 just install flatpak # builds the development Flatpak and installs it for your user
 just build arch # builds the Arch package
-just build flatpak # builds the development Flatpak
-just build flatpak-release # builds the release Flatpak
-just build rpm # builds Fedora RPMs for x86_64
-just build rpm arm # builds Fedora RPMs for AArch64
+just build flatpak # builds the development Flatpak; flatpak-release builds the release one
+just build rpm [arm] # builds Fedora RPMs for x86_64, or AArch64
 just clean # clears Rufin build state while keeping finished artifacts
 just debug # runs the development app on the host
 just debug headless # runs the headless development executable on the host
 just debug headless --listen # also enables browser and HTTP API access; requires RUFIN_API_TOKEN
-just fmt # formats Rust code
 just generate # formats Rust code and regenerates the translation template and Flatpak Cargo sources
 just lint # checks the commits since origin/master, not uncommitted changes: whitespace, dependency policy, formatting, the translation template and Clippy
 just test # runs the test suite
 just test android # runs Android development unit tests, lint and Clippy without an emulator
-just i18n # regenerates the shared desktop and web translation template
-just i18n --check # checks the translation template without changing it
 ```
 
 The packaged executable also supports `rufin --headless [--listen]`.
@@ -218,15 +196,4 @@ from gettext.
 `cargo-nextest` and `ast-grep` (which CI runs by default) are used when available.
 
 To enable the debug logging, refer to [README.md#troubleshooting](README.md#troubleshooting).
-
-Most commands work the same for local and container development. Linux builds, formatting,
-test, and check commands use the host by default or the development container after it
-is set up; macOS and Windows package builds always run on their matching host. Android commands
-mount your Android SDK and `~/.android`, and use the host network to reach its adb server. Flatpak uses a
-privileged container for nested sandboxing only during that command. RPM mounts the selected host
-engine socket only during its command; that socket can control the engine. Disposable package work
-is kept under `.local/build`, container state under `.local/container`, and finished artifacts under
-`.local/artifacts`. Use `just container shell` for an interactive shell, `just container disable` to
-return commands to the host, or `just container reset` to clear the container state. `just debug`
-always runs on the host and is unavailable inside the container shell.
 
