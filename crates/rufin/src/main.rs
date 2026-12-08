@@ -1,3 +1,5 @@
+//! The `rufin` executable: process setup, the language, and then the GTK client or, with
+//! `--headless`, the headless runtime from `rufin-controller`.
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
 use rufin_core::{app, diagnostics, paths};

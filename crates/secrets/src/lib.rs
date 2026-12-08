@@ -1,3 +1,8 @@
+//! Stores for credentials and service keys: the system keyring (Secret Service on Linux and
+//! BSD, the native stores on macOS, Windows and Android), an encoded copy in Rufin's
+//! configuration, and an in-memory store for tests. Callers ask by `SecretKey`; which store
+//! keeps a profile's secrets is a setting that `rufin-core` applies.
+
 use std::collections::HashMap;
 use std::fs;
 #[cfg(all(unix, not(any(target_os = "android", target_vendor = "apple"))))]

@@ -1,3 +1,8 @@
+//! Casting outputs: a `playback::PlaybackBackend` that plays on UPnP renderers, Google Cast
+//! devices and Plex players instead of this device, with their discovery and the relay that
+//! serves them the stream. The queue and playback decisions stay in `rufin-core`, as for the
+//! GStreamer backend.
+
 mod chromecast;
 mod discovery;
 pub mod plex;

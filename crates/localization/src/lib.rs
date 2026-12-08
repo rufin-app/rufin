@@ -1,3 +1,8 @@
+//! Translation at runtime for every client: finding the compiled catalogs, choosing the language
+//! from the saved preference or the system, and `tr`/`trn` lookups in the `rufin` domain. Android
+//! installs its catalogs from the app (`install_catalogs`). The template and catalogs are in
+//! `locales/`: `xtask` extracts the template and translators own the catalogs.
+
 use std::{
     collections::BTreeSet,
     env, fs,

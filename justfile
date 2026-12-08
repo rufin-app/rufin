@@ -7,13 +7,15 @@ default:
 build target="" architecture="":
     @if [[ -z "{{ target }}" && -z "{{ architecture }}" ]]; then \
         case "$(uname -s)" in \
-            Darwin|CYGWIN*|MINGW*|MSYS*) just _build-native-package ;; \
+            Darwin|CYGWIN*|MINGW*|MSYS*) just _build-native-package development ;; \
             *) scripts/container run none just _build ;; \
         esac; \
+    elif [[ "{{ target }}" == "release" && -z "{{ architecture }}" ]]; then \
+        just _build-native-package stable; \
     elif [[ "{{ target }}" == "apk" ]]; then \
-        cargo run -p xtask -- android build stable {{ architecture }}; \
-    elif [[ "{{ target }}" == "apk-dev" ]]; then \
-        cargo run -p xtask -- android build development {{ architecture }}; \
+        just _android cargo run -p xtask -- android build development {{ architecture }}; \
+    elif [[ "{{ target }}" == "apk-release" ]]; then \
+        just _android cargo run -p xtask -- android build stable {{ architecture }}; \
     elif [[ "{{ target }}" == "headless" && -z "{{ architecture }}" ]]; then \
         scripts/container run none just _build rufin-controller; \
     elif [[ "{{ target }}" == "arch" && -z "{{ architecture }}" ]]; then \
@@ -22,19 +24,33 @@ build target="" architecture="":
         scripts/container run engine just _build-rpm "{{ architecture }}"; \
     elif [[ "{{ target }}" == "flatpak" && -z "{{ architecture }}" ]]; then \
         scripts/container run sandbox env FLATPAK_BWRAP=/usr/bin/bwrap \
-            just _build-flatpak; \
+            just _build-flatpak development; \
+    elif [[ "{{ target }}" == "flatpak-release" && -z "{{ architecture }}" ]]; then \
+        scripts/container run sandbox env FLATPAK_BWRAP=/usr/bin/bwrap \
+            just _build-flatpak stable; \
     else \
-        echo "usage: just build [headless|apk [abi]|apk-dev [abi]|arch|flatpak|rpm [arm]]" >&2; \
+        echo "usage: just build [release|headless|apk [abi]|apk-release [abi]|arch|flatpak|flatpak-release|rpm [arm]]" >&2; \
         exit 2; \
     fi
 
 install target device="":
     @if [[ "{{ target }}" == "android" ]]; then \
-        cargo run -p xtask -- android install {{ device }}; \
+        just _android cargo run -p xtask -- android install {{ device }}; \
+    elif [[ "{{ target }}" == "android-sdk" && -z "{{ device }}" ]]; then \
+        just _android "${ANDROID_HOME:-$HOME/Android/Sdk}/cmdline-tools/latest/bin/sdkmanager" \
+            "platforms;android-37.2" "build-tools;36.1.0" "ndk;29.0.14206865" "platform-tools"; \
+    elif [[ "{{ target }}" == "flatpak" && -z "{{ device }}" ]]; then \
+        just build flatpak; \
+        flatpak install --user --reinstall --noninteractive --bundle \
+            "${RUFIN_ARTIFACT_ROOT:-$PWD/.local/artifacts}/app.rufin.rufin.Devel-$(flatpak --default-arch).flatpak"; \
     else \
-        echo "usage: just install android [emulator]" >&2; \
+        echo "usage: just install android [emulator]|android-sdk|flatpak" >&2; \
         exit 2; \
     fi
+
+# The container runs Linux binaries, so on macOS the host's Android SDK is used from the host.
+_android *command:
+    @if [[ "$(uname -s)" == Darwin ]]; then "$@"; else scripts/container run android "$@"; fi
 
 _build target="rufin":
     @preset=development; \
@@ -338,72 +354,64 @@ debug *args:
     if [[ "${1:-}" == "--" ]]; then \
         shift; \
     fi; \
-    if [[ "${1:-}" == "flatpak" ]]; then \
+    executable_name=rufin; \
+    if [[ "${1:-}" == "headless" ]]; then \
         shift; \
         if [[ "${1:-}" == "--" ]]; then \
             shift; \
         fi; \
-        flatpak run --env=RUST_LOG="${RUST_LOG:-debug}" app.rufin.rufin "$@" 2>&1; \
+        executable_name=rufin-controller; \
+    fi; \
+    cmake --preset development; \
+    cmake --build --preset development --target "$executable_name"; \
+    if [[ -d .local/profile ]]; then \
+        export XDG_CONFIG_HOME="$PWD/.local/profile/config" XDG_DATA_HOME="$PWD/.local/profile/data"; \
+        export XDG_CACHE_HOME="$PWD/.local/profile/cache" XDG_STATE_HOME="$PWD/.local/profile/state"; \
+    fi; \
+    executable="${CARGO_TARGET_DIR:-$PWD/target}/debug/$executable_name"; \
+    if [[ "$(rustc -vV | sed -n 's/^host: //p')" == *-windows-* ]]; then \
+        executable="${executable}.exe"; \
+    fi; \
+    if [[ "$(uname -s)" == Darwin ]]; then \
+        brew_prefix="$(brew --prefix)"; \
+        export GIO_MODULE_DIR="${brew_prefix}/lib/gio/modules"; \
+        export GSETTINGS_SCHEMA_DIR="${brew_prefix}/share/glib-2.0/schemas"; \
+        export XDG_DATA_DIRS="${brew_prefix}/share${XDG_DATA_DIRS:+:${XDG_DATA_DIRS}}"; \
+        export GST_PLUGIN_PATH="$PWD/.local/build/cmake/development/gst-plugins${GST_PLUGIN_PATH:+:${GST_PLUGIN_PATH}}"; \
+        if [[ -z "${RUFIN_MACOS_SIGN_IDENTITY:-}" ]]; then \
+            just setup-macos-signing; \
+        fi; \
+        signing_args=( \
+            --force \
+            --sign "${RUFIN_MACOS_SIGN_IDENTITY:-Rufin Development}" \
+        ); \
+        if [[ -n "${RUFIN_MACOS_SIGN_KEYCHAIN:-}" ]]; then \
+            signing_args+=(--keychain "$RUFIN_MACOS_SIGN_KEYCHAIN"); \
+        fi; \
+        codesign "${signing_args[@]}" \
+            --identifier app.rufin.rufin.Devel \
+            "$executable"; \
+        RUST_LOG="${RUST_LOG:-debug}" "$executable" "$@"; \
+    elif [[ "$(uname -s)" == Linux && "$executable_name" == rufin ]]; then \
+        data_home="${XDG_DATA_HOME:-${HOME:?}/.local/share}"; \
+        mkdir -p "$data_home/applications"; \
+        desktop-file-install \
+            --dir="$data_home/applications" \
+            --set-key=Exec \
+            --set-value="$executable" \
+            resources/app.rufin.rufin.Devel.desktop; \
+        install -Dm0644 \
+            resources/icons/hicolor/scalable/apps/app.rufin.rufin.svg \
+            "$data_home/icons/hicolor/scalable/apps/app.rufin.rufin.Devel.svg"; \
+        install -Dm0644 \
+            resources/icons/hicolor/symbolic/apps/app.rufin.rufin-symbolic.svg \
+            "$data_home/icons/hicolor/symbolic/apps/app.rufin.rufin-symbolic.svg"; \
+        if command -v update-desktop-database >/dev/null 2>&1; then \
+            update-desktop-database "$data_home/applications"; \
+        fi; \
+        RUST_LOG="${RUST_LOG:-debug}" "$executable" "$@"; \
     else \
-        executable_name=rufin; \
-        if [[ "${1:-}" == "headless" ]]; then \
-            shift; \
-            if [[ "${1:-}" == "--" ]]; then \
-                shift; \
-            fi; \
-            executable_name=rufin-controller; \
-        fi; \
-        cmake --preset development; \
-        cmake --build --preset development --target "$executable_name"; \
-        if [[ -d .local/profile ]]; then \
-            export XDG_CONFIG_HOME="$PWD/.local/profile/config" XDG_DATA_HOME="$PWD/.local/profile/data"; \
-            export XDG_CACHE_HOME="$PWD/.local/profile/cache" XDG_STATE_HOME="$PWD/.local/profile/state"; \
-        fi; \
-        executable="${CARGO_TARGET_DIR:-$PWD/target}/debug/$executable_name"; \
-        if [[ "$(rustc -vV | sed -n 's/^host: //p')" == *-windows-* ]]; then \
-            executable="${executable}.exe"; \
-        fi; \
-        if [[ "$(uname -s)" == Darwin ]]; then \
-            brew_prefix="$(brew --prefix)"; \
-            export GIO_MODULE_DIR="${brew_prefix}/lib/gio/modules"; \
-            export GSETTINGS_SCHEMA_DIR="${brew_prefix}/share/glib-2.0/schemas"; \
-            export XDG_DATA_DIRS="${brew_prefix}/share${XDG_DATA_DIRS:+:${XDG_DATA_DIRS}}"; \
-            export GST_PLUGIN_PATH="$PWD/.local/build/cmake/development/gst-plugins${GST_PLUGIN_PATH:+:${GST_PLUGIN_PATH}}"; \
-            if [[ -z "${RUFIN_MACOS_SIGN_IDENTITY:-}" ]]; then \
-                just setup-macos-signing; \
-            fi; \
-            signing_args=( \
-                --force \
-                --sign "${RUFIN_MACOS_SIGN_IDENTITY:-Rufin Development}" \
-            ); \
-            if [[ -n "${RUFIN_MACOS_SIGN_KEYCHAIN:-}" ]]; then \
-                signing_args+=(--keychain "$RUFIN_MACOS_SIGN_KEYCHAIN"); \
-            fi; \
-            codesign "${signing_args[@]}" \
-                --identifier app.rufin.rufin.Devel \
-                "$executable"; \
-            RUST_LOG="${RUST_LOG:-debug}" "$executable" "$@"; \
-        elif [[ "$(uname -s)" == Linux && "$executable_name" == rufin ]]; then \
-            data_home="${XDG_DATA_HOME:-${HOME:?}/.local/share}"; \
-            mkdir -p "$data_home/applications"; \
-            desktop-file-install \
-                --dir="$data_home/applications" \
-                --set-key=Exec \
-                --set-value="$executable" \
-                resources/app.rufin.rufin.Devel.desktop; \
-            install -Dm0644 \
-                resources/icons/hicolor/scalable/apps/app.rufin.rufin.svg \
-                "$data_home/icons/hicolor/scalable/apps/app.rufin.rufin.Devel.svg"; \
-            install -Dm0644 \
-                resources/icons/hicolor/symbolic/apps/app.rufin.rufin-symbolic.svg \
-                "$data_home/icons/hicolor/symbolic/apps/app.rufin.rufin-symbolic.svg"; \
-            if command -v update-desktop-database >/dev/null 2>&1; then \
-                update-desktop-database "$data_home/applications"; \
-            fi; \
-            RUST_LOG="${RUST_LOG:-debug}" "$executable" "$@"; \
-        else \
-            RUST_LOG="${RUST_LOG:-debug}" "$executable" "$@"; \
-        fi; \
+        RUST_LOG="${RUST_LOG:-debug}" "$executable" "$@"; \
     fi
 
 fmt:
@@ -432,8 +440,8 @@ i18n-merge:
 
 test *args:
     @if [[ "$*" == "android" ]]; then \
-        android/gradlew -p android -PandroidAbis=arm64-v8a testDevelopmentDebugUnitTest lintDevelopmentDebug; \
-        cargo run --locked -p xtask -- android clippy; \
+        just _android android/gradlew -p android -PandroidAbis=arm64-v8a testDevelopmentDebugUnitTest lintDevelopmentDebug; \
+        just _android cargo run --locked -p xtask -- android clippy; \
     else \
         scripts/container run none just _test "$@"; \
     fi
@@ -473,7 +481,7 @@ _lint:
     fi; \
     cargo clippy --workspace --all-targets --locked --features app-identity/development
 
-_build-native-package identity="development":
+_build-native-package identity:
     @build_identity="{{ identity }}"; \
     case "$build_identity" in \
         development) preset=development-package ;; \
@@ -486,10 +494,16 @@ _build-native-package identity="development":
     fi; \
     cmake --preset "$preset"; \
     cmake --build --preset "$preset" --target rufin-native-package
-_build-flatpak:
+_build-flatpak identity:
     #!/usr/bin/env bash
     set -euo pipefail
 
+    identity="{{ identity }}"
+    case "$identity" in
+        development) app_id=app.rufin.rufin.Devel ;;
+        stable) app_id=app.rufin.rufin ;;
+        *) echo "Flatpak identity must be 'development' or 'stable'." >&2; exit 2 ;;
+    esac
     repo_root="$PWD"
     artifact_root="${RUFIN_ARTIFACT_ROOT:-${repo_root}/.local/artifacts}"
     work_root="${repo_root}/.local/build/flatpak"
@@ -497,7 +511,7 @@ _build-flatpak:
     repository_dir="${work_root}/repo"
     state_dir="${work_root}/state"
     source_dir="${work_root}/source"
-    bundle_name="app.rufin.rufin-$(flatpak --default-arch).flatpak"
+    bundle_name="${app_id}-$(flatpak --default-arch).flatpak"
     bundle_path="${artifact_root}/${bundle_name}"
     temporary_bundle_path="${bundle_path}.new"
     work_bundle_path="${work_root}/${bundle_name}"
@@ -546,6 +560,29 @@ _build-flatpak:
         | tar --null --files-from=- -cf - \
         | tar -xf - -C "$source_dir"
 
+    # The development app is a debug build whose Cargo target outlives the build, so a rebuild
+    # compiles only what changed. Flatpak Builder copies the sources with new directory mtimes,
+    # which build scripts watching a directory read as a change, so the build pins them first.
+    if [[ "$identity" == development ]]; then
+        cargo_target="${work_root}/target"
+        mkdir -p "$cargo_target"
+        development_manifest="${source_dir}/packaging/flatpak/${app_id}.json"
+        jq --arg app_id "$app_id" --arg target "$cargo_target" '
+            .["app-id"] = $app_id
+            | .modules |= map(
+                if type == "object" and .name == "rufin" then
+                    .["build-commands"] |= ["find . -type d -exec touch -d @0 {} +"] + map(
+                        sub("-DCMAKE_BUILD_TYPE=Release"; "-DCMAKE_BUILD_TYPE=Debug")
+                        | sub("-DRUFIN_BUILD_IDENTITY=stable"; "-DRUFIN_BUILD_IDENTITY=development"))
+                    | .["build-options"] = {
+                        "env": {"CARGO_TARGET_DIR": $target},
+                        "build-args": ["--filesystem=" + $target]
+                    }
+                else . end)
+        ' "$manifest" > "$development_manifest"
+        manifest="$development_manifest"
+    fi
+
     flatpak remote-add --user --if-not-exists flathub "$runtime_repo_url"
     "${builder[@]}" \
         "${builder_args[@]}" \
@@ -561,7 +598,7 @@ _build-flatpak:
         --runtime-repo="$runtime_repo_url" \
         "$repository_dir" \
         "$work_bundle_path" \
-        app.rufin.rufin \
+        "$app_id" \
         master
 
     cp "$work_bundle_path" "$temporary_bundle_path"

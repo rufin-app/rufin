@@ -1,3 +1,7 @@
+//! Updates for the Windows installer build: preparing a downloaded installer, checking it,
+//! running it when Rufin exits, and reporting the result when the updated Rufin restarts.
+//! Other builds update through their package manager.
+
 #[cfg(any(target_os = "windows", test))]
 use std::ffi::OsStr;
 use std::fs::{self, File};

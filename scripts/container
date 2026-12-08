@@ -212,7 +212,7 @@ engine_side_socket_gid() {
 }
 
 container_run() {
-    local container_uid engine_socket_gid environment_name git_dir image profile runtime
+    local android_sdk container_uid engine_socket_gid environment_name git_dir image profile runtime
     local podman_runtime=false
     local worktree_git_file=""
     local -a git_mounts=()
@@ -222,7 +222,7 @@ container_run() {
     profile="$1"
     shift
     case "${profile}" in
-        none|engine|sandbox|interactive) ;;
+        none|engine|sandbox|interactive|check|android) ;;
         *) run_usage ;;
     esac
 
@@ -237,13 +237,15 @@ container_run() {
     for environment_name in \
         RUFIN_RPM_FEDORA_VERSION \
         RUFIN_RPM_TAG \
+        ANDROID_SERIAL \
         NEXTEST_JOBS; do
         if [[ -n "${!environment_name:-}" ]]; then
             runtime_args+=(--env "${environment_name}=${!environment_name}")
         fi
     done
 
-    if [[ "${profile}" == "interactive" ]]; then
+    # sdkmanager asks to accept the SDK licenses during Android commands.
+    if [[ "${profile}" == "interactive" || "${profile}" == "android" ]]; then
         runtime_args+=(--interactive)
         if [[ -t 0 && -t 1 ]]; then
             runtime_args+=(--tty)
@@ -290,6 +292,28 @@ container_run() {
             runtime_args+=(--volume "${engine_socket}:/run/rufin-engine.sock")
         fi
         runtime_args+=(--group-add "${engine_socket_gid}")
+    fi
+    # Checks reach local servers and serve the API on the host's loopback.
+    if [[ "${profile}" == "check" ]]; then
+        runtime_args+=(--network host)
+    fi
+    # Android builds use the host's Android SDK at its own path and reach the host's adb server. The
+    # host's ~/.android signs them with the same debug key and gives adb the key devices trust.
+    if [[ "${profile}" == "android" ]]; then
+        android_sdk="${ANDROID_HOME:-${HOME}/Android/Sdk}"
+        if [[ ! -d "${android_sdk}" ]]; then
+            echo "No Android SDK at ${android_sdk}. Set ANDROID_HOME to your SDK directory." >&2
+            exit 1
+        fi
+        mkdir -p "${HOME}/.android"
+        runtime_args+=(
+            --network host
+            --env "ANDROID_HOME=${android_sdk}"
+            --env RUSTUP_HOME=/opt/rustup
+            --env "PATH=/opt/rustup/bin:${android_sdk}/platform-tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin"
+            --volume "$(host_volume "${android_sdk}" "${android_sdk}" rw)"
+            --volume "$(host_volume "${HOME}/.android" /home/rufin/.android rw)"
+        )
     fi
     if [[ "${profile}" == "sandbox" ]]; then
         runtime_args+=(

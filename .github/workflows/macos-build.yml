@@ -221,7 +221,7 @@ jobs:
           export PATH="${gettext_prefix}/bin:$PATH"
           RUFIN_ARTIFACT_ROOT="$PWD/dist" \
             RUFIN_DMG_ARTIFACT="$PWD/dist/Rufin-macos-${{ matrix.architecture }}.dmg" \
-            just _build-native-package stable
+            just build release
 
       - name: Verify packaged executable startup
         if: matrix.architecture == 'arm64'

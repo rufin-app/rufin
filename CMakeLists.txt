@@ -302,9 +302,27 @@ if(UNIX AND NOT APPLE)
     "${RUFIN_DESKTOP_FILE}"
     DESTINATION "${RUFIN_INSTALL_DATADIR}/applications"
     RENAME "${RUFIN_APP_ID}.desktop")
+  set(RUFIN_METAINFO resources/app.rufin.rufin.metainfo.xml)
+  if(RUFIN_BUILD_IDENTITY STREQUAL "development")
+    # The development app installs next to a released Rufin under its own ID.
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${RUFIN_METAINFO}")
+    file(READ "${RUFIN_METAINFO}" RUFIN_METAINFO_TEXT)
+    string(REPLACE "<id>app.rufin.rufin</id>" "<id>${RUFIN_APP_ID}</id>"
+      RUFIN_METAINFO_TEXT "${RUFIN_METAINFO_TEXT}")
+    string(REPLACE ">app.rufin.rufin.desktop<" ">${RUFIN_APP_ID}.desktop<"
+      RUFIN_METAINFO_TEXT "${RUFIN_METAINFO_TEXT}")
+    string(REPLACE "<name>Rufin</name>" "<name>Rufin (Development)</name>"
+      RUFIN_METAINFO_TEXT "${RUFIN_METAINFO_TEXT}")
+    set(RUFIN_METAINFO "${CMAKE_CURRENT_BINARY_DIR}/${RUFIN_APP_ID}.metainfo.xml")
+    file(WRITE "${RUFIN_METAINFO}" "${RUFIN_METAINFO_TEXT}")
+    install(FILES resources/icons/hicolor/scalable/apps/app.rufin.rufin.svg
+      DESTINATION "${RUFIN_INSTALL_DATADIR}/icons/hicolor/scalable/apps"
+      RENAME "${RUFIN_APP_ID}.svg")
+  endif()
   install(FILES
-    resources/app.rufin.rufin.metainfo.xml
-    DESTINATION "${RUFIN_INSTALL_DATADIR}/metainfo")
+    "${RUFIN_METAINFO}"
+    DESTINATION "${RUFIN_INSTALL_DATADIR}/metainfo"
+    RENAME "${RUFIN_APP_ID}.metainfo.xml")
   install(DIRECTORY resources/icons/hicolor/
     DESTINATION "${RUFIN_INSTALL_DATADIR}/icons/hicolor")
 endif()

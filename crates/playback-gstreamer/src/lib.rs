@@ -1,3 +1,8 @@
+//! The GStreamer engine every client plays through, Android included: `start_backend` gives a
+//! `playback::PlaybackBackend` that turns backend commands into pipelines and reports their
+//! state as backend events. It owns how a stream is decoded, processed and sent to an output;
+//! what plays next, and why, is decided in `rufin-core`.
+
 use audio_processing::ResolvedStream;
 use audio_processing::{
     ContentFailure, configure_sources, content_failure, ensure_gstreamer_initialized,

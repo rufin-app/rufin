@@ -1,3 +1,8 @@
+//! Lyrics as documents: parsing synced, TTML and subtitle formats, the lookup providers, the
+//! settings that pick between them, line and karaoke timing against the playback position, and
+//! romanization. Which lyrics a track shows and when they are fetched or saved is decided in
+//! `rufin-core`.
+
 #[cfg(feature = "bindings")]
 uniffi::setup_scaffolding!();
 
