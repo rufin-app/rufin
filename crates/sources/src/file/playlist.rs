@@ -341,10 +341,14 @@ async fn import(
             };
             let access =
                 local::local_file_location(&roots, &host).map_or(host, |(_, access)| access);
-            let Some(metadata) = access.metadata().ok().filter(|file| file.is_file()) else {
+            let Ok(metadata) = access.metadata() else {
                 document.entries.push(entry);
                 continue;
             };
+            if !metadata.is_file() {
+                document.entries.push(entry);
+                continue;
+            }
             match local::media::read_media(&mut worker, access.clone(), None) {
                 media::MediaRead::Accepted(track) => {
                     let canonical = track.track.media_uri.expect("local media identity");

@@ -1302,7 +1302,7 @@ mod tests {
             PlaylistFormat::M3u,
         )
         .unwrap();
-        assert_eq!(parsed.entries[0].locator, song.to_str().unwrap());
+        assert_eq!(Path::new(&parsed.entries[0].locator), song);
         let local_document = "content://documents.example/document/22";
         for (origin, access_uri) in [("import", local_document)] {
             catalog
