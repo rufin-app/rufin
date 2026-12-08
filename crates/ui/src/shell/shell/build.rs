@@ -144,11 +144,11 @@ pub async fn build(
     let RuntimeInputs {
         temporary_store,
         secret_storage_fallbacks,
-        diagnostics,
         products,
         receivers,
         release_history,
     } = inputs;
+    products.diagnostics.describe_platform(crate::platform());
     temporary_storage_banner.set_revealed(temporary_store);
     let settings_handle = std::sync::Arc::clone(&products.settings);
     let settings = settings_handle.load();
@@ -382,7 +382,6 @@ pub async fn build(
             web_controller,
             quitting,
             storage_reset,
-            diagnostics,
             appearance,
             settings: Rc::clone(&settings_state),
             navigation,

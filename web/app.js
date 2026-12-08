@@ -11,6 +11,7 @@ import { init as connect } from "./connect.js";
 import { init as rooms } from "./rooms.js";
 
 import { init as equalizer } from "./equalizer.js";
+import { init as logs } from "./logs.js";
 import { init as bitPerfect } from "./bit-perfect.js";
 import { init as preferences } from "./preferences.js";
 import { init as metadata } from "./metadata.js";
@@ -32,6 +33,7 @@ connect();
 rooms();
 
 equalizer();
+logs();
 bitPerfect();
 preferences();
 metadata();

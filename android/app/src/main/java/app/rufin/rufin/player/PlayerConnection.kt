@@ -6,7 +6,7 @@ import app.rufin.rufin.app.RufinConnection
 import android.app.Application
 import android.net.Uri
 import android.os.SystemClock
-import android.util.Log
+import app.rufin.rufin.diagnostics.AppLog
 import androidx.compose.runtime.*
 import app.rufin.rufin.core.AndroidLyricsState
 import app.rufin.rufin.core.AndroidPlayer
@@ -373,7 +373,7 @@ internal class PlayerConnection(private val connection: RufinConnection) {
 
     fun togglePlayback() = action { service?.let { if (playback?.transport?.desiredPlaying == true) it.pause() else it.play() } }
     fun next() {
-        if (connection.debugLogging) Log.d("Rufin", "Player next clicked run=${currentId?.run}")
+        if (connection.debugLogging) AppLog.debug("player", "Player next clicked run=${currentId?.run}")
         action { service?.next() }
     }
     fun previous() = action { service?.previous() }
@@ -389,7 +389,7 @@ internal class PlayerConnection(private val connection: RufinConnection) {
         val current = playback ?: return
         val uri = current.transport.current?.id?.mediaUri ?: return
         val favorite = !this.favorite
-        if (connection.debugLogging) Log.d("Rufin", "Player favorite clicked run=${currentId?.run} requested=$favorite")
+        if (connection.debugLogging) AppLog.debug("player", "Player favorite clicked run=${currentId?.run} requested=$favorite")
         action { sourceOwner?.setFavoriteWithResult(FavoriteTarget.Track(uri), favorite) }
     }
     fun shuffle() = action {

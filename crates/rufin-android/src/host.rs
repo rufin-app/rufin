@@ -5,13 +5,45 @@ use gstreamer::{self as gst, prelude::*};
 use jni::{Env, JavaVM, objects::JObject};
 use rufin_core::{
     app,
-    diagnostics::{Diagnostics, StderrGuard},
+    diagnostics::{
+        Build, Client, DiagnosticLevel, DiagnosticUpdate, Diagnostics, LogGuard, Platform,
+    },
     paths::Paths,
     runtime::{DiagnosticsHandle, ProductHandles},
 };
 
-// Diagnostics installs process-wide tracing and GLib handlers. A service may restart.
-static DIAGNOSTICS: OnceLock<(DiagnosticsHandle, Mutex<Option<StderrGuard>>)> = OnceLock::new();
+// Diagnostics installs process-wide tracing and GLib handlers. A service may restart, and
+// Android ends the process without notice, so the log's guard is never dropped.
+static DIAGNOSTICS: OnceLock<(DiagnosticsHandle, LogGuard)> = OnceLock::new();
+
+/// What Android tells the app about the device and how the app came onto it.
+#[derive(uniffi::Record)]
+pub struct AndroidSystem {
+    /// The Android release and its API level.
+    pub os: String,
+    /// The device's maker and model.
+    pub device: String,
+    /// The package and what installed it: `APK (F-Droid)`.
+    pub package: String,
+}
+
+/// Records what the app's Kotlin code logs. `false` when the log does not keep it, before it
+/// has started or a detailed message while detailed logging is off: the caller then writes to
+/// Android's log itself.
+#[uniffi::export]
+pub fn log(level: DiagnosticLevel, origin: String, message: String) -> bool {
+    DIAGNOSTICS.get().is_some_and(|(diagnostics, _)| {
+        diagnostics.record(level, &format!("android::{origin}"), &message)
+    })
+}
+
+/// Records an exception nothing caught, before it ends the process.
+#[uniffi::export]
+pub fn crash(report: String) {
+    if let Some((diagnostics, _)) = DIAGNOSTICS.get() {
+        diagnostics.crash("android::crash", &report);
+    }
+}
 
 #[derive(Debug, thiserror::Error, uniffi::Error)]
 pub enum AndroidError {
@@ -173,7 +205,6 @@ fn android_paths(files_dir: String, cache_dir: String) -> Paths {
 #[derive(uniffi::Object)]
 pub struct AndroidRuntime {
     pub(crate) products: ProductHandles,
-    diagnostics: DiagnosticsHandle,
     player: Arc<crate::player::AndroidPlayer>,
     preferences: Arc<crate::preferences::AndroidPreferences>,
     more: Arc<crate::more::AndroidMore>,
@@ -187,13 +218,26 @@ pub struct AndroidRuntime {
 #[uniffi::export]
 impl AndroidRuntime {
     #[uniffi::constructor]
-    pub fn new(files_dir: String, cache_dir: String) -> Result<Arc<Self>, AndroidError> {
+    pub fn new(
+        files_dir: String,
+        cache_dir: String,
+        system: AndroidSystem,
+    ) -> Result<Arc<Self>, AndroidError> {
         let paths = android_paths(files_dir, cache_dir);
         let settings = app::startup_settings(&paths);
         let theme_directory = paths.config_dir().join("themes");
         let (diagnostics, _) = DIAGNOSTICS.get_or_init(|| {
-            let (diagnostics, guard) = Diagnostics::install(paths.state_dir());
-            (diagnostics, Mutex::new(Some(guard)))
+            let installed = Diagnostics::install(
+                paths.state_dir(),
+                Build::new(build_info::DESCRIBE, &system.package, Client::Android),
+                settings.load().ui.debug_logging,
+            );
+            installed.0.describe_platform(Platform {
+                os: Some(system.os),
+                device: Some(system.device),
+                ..Platform::default()
+            });
+            installed
         });
         let runtime = tokio::runtime::Builder::new_multi_thread()
             .enable_all()
@@ -230,7 +274,6 @@ impl AndroidRuntime {
         ));
         Ok(Arc::new(Self {
             products: inputs.products,
-            diagnostics: Arc::clone(diagnostics),
             player,
             preferences,
             more,
@@ -243,18 +286,36 @@ impl AndroidRuntime {
     }
 
     pub fn debug_logging(&self) -> bool {
-        self.diagnostics.debug_enabled()
+        self.products.diagnostics.debug_enabled()
     }
 
     pub fn set_debug_logging(&self, enabled: bool) -> Result<(), AndroidError> {
-        self.diagnostics.set_debug_enabled(enabled).map_err(error)
+        (self.products.diagnostics)
+            .set_debug_logging(&self.products.settings, enabled)
+            .map_err(error)
     }
 
-    pub fn diagnostic_log(&self) -> String {
-        self.diagnostics.snapshot()
+    /// The version as the About page shows it: the release, and the commit of a build past it.
+    pub fn build_version(&self) -> String {
+        self.products.diagnostics.build().version_line()
     }
-    pub fn diagnostic_updates(&self, cursor: u64) -> rufin_core::diagnostics::DiagnosticUpdate {
-        self.diagnostics.updates(cursor)
+
+    /// What a shared log starts with when it has the system information.
+    pub fn system_information(&self) -> String {
+        Diagnostics::system_text(&self.products)
+    }
+
+    /// The log as text to share, with the system information when `system` asks for it.
+    /// `newest_bytes` keeps it to the newest entries of that size, for the clipboard.
+    pub fn diagnostic_log(&self, system: bool, newest_bytes: Option<u64>) -> String {
+        let system =
+            system.then(|| rufin_core::diagnostics::system::system_information(&self.products));
+        (self.products.diagnostics)
+            .export(system.as_ref(), newest_bytes.map(|bytes| bytes as usize))
+    }
+
+    pub fn diagnostic_updates(&self, cursor: u64) -> DiagnosticUpdate {
+        self.products.diagnostics.updates(cursor)
     }
     pub fn more(&self) -> Arc<crate::more::AndroidMore> {
         self.more.clone()
@@ -417,9 +478,6 @@ impl AndroidRuntime {
         // File workers must finish before the reset can remove their output.
         drop(runtime);
         closed.map_err(error)?;
-        if let Some((_, guard)) = DIAGNOSTICS.get() {
-            guard.lock().unwrap_or_else(|p| p.into_inner()).take();
-        }
         request.apply(&self.paths).map_err(error)
     }
 }

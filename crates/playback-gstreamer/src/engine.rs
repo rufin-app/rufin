@@ -3743,7 +3743,7 @@ fn audio_output_change_requires_restart() -> bool {
 fn audio_output_change_requires_restart() -> bool {
     false
 }
-#[instrument(skip(events, picture))]
+#[instrument(skip_all)]
 fn run_gstreamer_thread(
     events: Arc<Mutex<EventMailbox>>,
     ready: SyncSender<Result<Sender<WorkerInput>, String>>,

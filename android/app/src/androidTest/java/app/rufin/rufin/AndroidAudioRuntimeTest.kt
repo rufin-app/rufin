@@ -7,6 +7,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import app.rufin.rufin.core.AndroidPlaybackUpdate
 import app.rufin.rufin.core.AndroidRuntime
+import app.rufin.rufin.core.AndroidSystem
 import app.rufin.rufin.shared.library.QueueRepeatMode
 import app.rufin.rufin.shared.playback.PlaybackNotice
 import app.rufin.rufin.shared.playback.PlaybackOutput
@@ -54,7 +55,7 @@ class AndroidAudioRuntimeTest {
         }
         try {
             NativeHost.start(context)
-            val runtime = AndroidRuntime(files.absolutePath, cache.absolutePath)
+            val runtime = AndroidRuntime(files.absolutePath, cache.absolutePath, AndroidSystem("Android", "Instrumentation", "APK"))
             try {
                 runtime.setDebugLogging(true)
                 val transport = runtime.playbackOwner()
@@ -125,11 +126,11 @@ class AndroidAudioRuntimeTest {
                                 }
                             }
                         }
-                        val before = runtime.diagnosticLog().lineSequence()
+                        val before = runtime.diagnosticLog(false, null).lineSequence()
                             .count { "GStreamer output timing" in it }
                         withTimeout(15_000) {
                             while (true) {
-                                val samples = runtime.diagnosticLog().lineSequence()
+                                val samples = runtime.diagnosticLog(false, null).lineSequence()
                                     .filter { "GStreamer output timing" in it }
                                     .drop(before)
                                     .mapNotNull { clock.find(it)?.groupValues?.get(1)?.toLong() }
@@ -138,12 +139,12 @@ class AndroidAudioRuntimeTest {
                                 delay(100)
                             }
                         }
-                        val selectedClock = runtime.diagnosticLog().lineSequence()
+                        val selectedClock = runtime.diagnosticLog(false, null).lineSequence()
                             .lastOrNull { "GStreamer playback clock selected" in it }
                         assertTrue("Device clock selected after $phase",
                             selectedClock?.contains("GstAudioSinkClock") == true)
                         // The sink drops audio the device already played past and resyncs.
-                        val resync = runtime.diagnosticLog().lineSequence()
+                        val resync = runtime.diagnosticLog(false, null).lineSequence()
                             .firstOrNull { "Unexpected discontinuity" in it }
                         assertEquals("Audio dropped after $phase", null, resync)
                     }

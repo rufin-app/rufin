@@ -39,7 +39,7 @@ pulldown-cmark = { workspace = true, features = ["html"] }
 directories.workspace = true
 getrandom.workspace = true
 httpdate.workspace = true
-glib.workspace = true
+glib = { workspace = true, features = ["v2_64"] }
 gio.workspace = true
 playback.workspace = true
 playback-cast.workspace = true
@@ -61,6 +61,9 @@ tokio-util = { workspace = true, features = ["rt"] }
 tracing.workspace = true
 tracing-subscriber = { workspace = true, features = ["env-filter", "fmt"] }
 url.workspace = true
+
+[target.'cfg(target_os = "android")'.dependencies]
+libc = "0.2"
 
 [target.'cfg(target_os = "windows")'.dependencies]
 windows-updater.workspace = true

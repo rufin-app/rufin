@@ -35,6 +35,11 @@ pub use visualizer::{
     visualizer_frequency, visualizer_position,
 };
 
+/// The GStreamer in use, as it names itself: `GStreamer 1.28.6`.
+pub fn gstreamer_version() -> String {
+    gst::version_string().to_string()
+}
+
 /// Initialize GStreamer once before playback or waveform work starts.
 pub fn ensure_gstreamer_initialized() -> Result<(), String> {
     static INITIALIZED: OnceLock<Result<(), String>> = OnceLock::new();

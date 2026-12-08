@@ -29,7 +29,56 @@
                 <child>
                   <object class="AdwSwitchRow" id="debug">
                     <property name="title" translatable="yes">Debug logging</property>
-                    <property name="subtitle" translatable="yes">Include detailed Rufin diagnostics in this session</property>
+                    <property name="subtitle" translatable="yes">Include detailed Rufin diagnostics</property>
+                  </object>
+                </child>
+                <child>
+                  <object class="AdwActionRow">
+                    <property name="title" translatable="yes">Include system information</property>
+                    <property name="subtitle" translatable="yes">Copied and saved logs start with Rufin’s version, the system, playback settings and library size</property>
+                    <property name="activatable-widget">system</property>
+                    <child type="suffix">
+                      <object class="GtkMenuButton" id="system_details">
+                        <property name="icon-name">rufin-help-about-symbolic</property>
+                        <property name="tooltip-text" translatable="yes">Show System Information</property>
+                        <property name="valign">center</property>
+                        <style>
+                          <class name="flat"/>
+                        </style>
+                        <property name="popover">
+                          <object class="GtkPopover">
+                            <property name="child">
+                              <object class="GtkScrolledWindow">
+                                <property name="hscrollbar-policy">never</property>
+                                <property name="propagate-natural-width">true</property>
+                                <property name="propagate-natural-height">true</property>
+                                <property name="max-content-height">420</property>
+                                <property name="child">
+                                  <object class="GtkLabel" id="system_text">
+                                    <property name="selectable">true</property>
+                                    <property name="xalign">0</property>
+                                    <property name="yalign">0</property>
+                                    <property name="margin-top">6</property>
+                                    <property name="margin-bottom">6</property>
+                                    <property name="margin-start">6</property>
+                                    <property name="margin-end">6</property>
+                                    <style>
+                                      <class name="log-system"/>
+                                    </style>
+                                  </object>
+                                </property>
+                              </object>
+                            </property>
+                          </object>
+                        </property>
+                      </object>
+                    </child>
+                    <child type="suffix">
+                      <object class="GtkSwitch" id="system">
+                        <property name="active">true</property>
+                        <property name="valign">center</property>
+                      </object>
+                    </child>
                   </object>
                 </child>
               </object>

@@ -21,6 +21,42 @@ pub use shell::{
     ApplicationExit, run_application, run_application_after_update, run_startup_error_application,
 };
 
+/// What the desktop client knows of the system for a shared log: the desktop it runs on and the
+/// versions of its own libraries.
+pub(crate) fn platform() -> rufin_core::diagnostics::Platform {
+    let session =
+        std::env::var("XDG_SESSION_TYPE")
+            .ok()
+            .and_then(|session| match session.as_str() {
+                "wayland" => Some("Wayland".to_string()),
+                "x11" => Some("X11".to_string()),
+                _ => None,
+            });
+    let desktop: Vec<_> = [std::env::var("XDG_CURRENT_DESKTOP").ok(), session]
+        .into_iter()
+        .flatten()
+        .filter(|part| !part.is_empty())
+        .collect();
+    rufin_core::diagnostics::Platform {
+        desktop: (!desktop.is_empty()).then(|| desktop.join(", ")),
+        libraries: vec![
+            format!(
+                "GTK {}.{}.{}",
+                gtk::major_version(),
+                gtk::minor_version(),
+                gtk::micro_version()
+            ),
+            format!(
+                "libadwaita {}.{}.{}",
+                adw::major_version(),
+                adw::minor_version(),
+                adw::micro_version()
+            ),
+        ],
+        ..Default::default()
+    }
+}
+
 /// Registers the interface definitions, styles and icons compiled into the binary.
 pub fn register_resources() -> Result<(), String> {
     use gtk::glib::types::StaticType;

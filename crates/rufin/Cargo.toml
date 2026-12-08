@@ -24,6 +24,7 @@ path = "src/main.rs"
 rufin-controller.workspace = true
 rufin-core.workspace = true
 app-identity.workspace = true
+build-info.workspace = true
 cli.workspace = true
 desktop-integration.workspace = true
 gst-plugin-gtk4 = { workspace = true, features = ["gtk_v4_20"] }

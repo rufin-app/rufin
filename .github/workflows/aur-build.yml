@@ -191,6 +191,7 @@ jobs:
                 -DCMAKE_BUILD_TYPE=Release \
                 -DCMAKE_INSTALL_PREFIX=/usr \
                 -DRUFIN_BUILD_IDENTITY=stable \
+                -DRUFIN_PACKAGE='AUR rufin-bin' \
                 -DRUFIN_CARGO_FROZEN=ON
             CARGO_TARGET_DIR='$target_dir' cmake --build build-cmake --target rufin
             DESTDIR='$staging' cmake --install build-cmake

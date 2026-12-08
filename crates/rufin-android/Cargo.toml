@@ -24,6 +24,7 @@ uniffi.workspace = true
 [target.'cfg(target_os = "android")'.dependencies]
 async-channel.workspace = true
 audio-processing.workspace = true
+build-info.workspace = true
 glib.workspace = true
 gstreamer.workspace = true
 gstreamer-audio.workspace = true

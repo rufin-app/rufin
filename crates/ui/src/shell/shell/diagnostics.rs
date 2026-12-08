@@ -7,7 +7,9 @@ use gtk::gio::prelude::FileExtManual;
 use gtk::subclass::prelude::ObjectSubclassIsExt;
 use gtk::{gio, glib};
 use localization::tr;
-use rufin_core::diagnostics::{DiagnosticEntry, DiagnosticLevel};
+use rufin_core::diagnostics::{
+    DiagnosticEntry, DiagnosticLevel, Diagnostics, system::system_information,
+};
 use tracing::warn;
 
 use crate::widgets::layout::{large_popup_content_height, large_popup_content_width};
@@ -42,7 +44,11 @@ pub(super) fn present_diagnostics(shell: &Rc<Shell>) {
         DIAGNOSTICS_DIALOG_HEIGHT,
     ));
     let debug: adw::SwitchRow = crate::ui_resource::object(&builder, resource, "debug");
-    debug.set_active(shell.diagnostics.debug_enabled());
+    debug.set_active(shell.products.diagnostics.debug_enabled());
+    let system: gtk::Switch = crate::ui_resource::object(&builder, resource, "system");
+    let system_details: gtk::MenuButton =
+        crate::ui_resource::object(&builder, resource, "system_details");
+    let system_text: gtk::Label = crate::ui_resource::object(&builder, resource, "system_text");
 
     let log: gtk::ListView = crate::ui_resource::object(&builder, resource, "log");
     log.update_property(&[gtk::accessible::Property::Label(&tr("Diagnostic log"))]);
@@ -54,8 +60,20 @@ pub(super) fn present_diagnostics(shell: &Rc<Shell>) {
     let status: gtk::Label = crate::ui_resource::object(&builder, resource, "status");
     drop(builder);
 
+    // The details show what the switch adds to a copied or saved log, as it is now.
+    system
+        .bind_property("active", &system_details, "sensitive")
+        .sync_create()
+        .build();
+    let products = shell.products.clone();
+    system_details.connect_active_notify(move |button| {
+        if button.is_active() {
+            system_text.set_label(&Diagnostics::system_text(&products));
+        }
+    });
+
     let changing_debug = Rc::new(Cell::new(false));
-    let diagnostics = shell.diagnostics.clone();
+    let products = shell.products.clone();
     let debug_status = status.clone();
     let changing_debug_for_notify = Rc::clone(&changing_debug);
     debug.connect_active_notify(move |row| {
@@ -63,7 +81,7 @@ pub(super) fn present_diagnostics(shell: &Rc<Shell>) {
             return;
         }
         let enabled = row.is_active();
-        if let Err(error) = diagnostics.set_debug_enabled(enabled) {
+        if let Err(error) = (products.diagnostics).set_debug_logging(&products.settings, enabled) {
             changing_debug_for_notify.set(true);
             row.set_active(!enabled);
             changing_debug_for_notify.set(false);
@@ -112,7 +130,7 @@ pub(super) fn present_diagnostics(shell: &Rc<Shell>) {
     log.set_factory(Some(&factory));
     let cursor = Rc::new(Cell::new(0));
     let refresh = Rc::new({
-        let diagnostics = shell.diagnostics.clone();
+        let diagnostics = shell.products.diagnostics.clone();
         let (log, scroller, entries) = (log.clone(), scroller.clone(), entries.clone());
         let cursor = Rc::clone(&cursor);
         let levels = levels.clone();
@@ -135,15 +153,20 @@ pub(super) fn present_diagnostics(shell: &Rc<Shell>) {
                         })
                 })
                 .count() as u32;
-            let picked = match levels.active_name().as_deref() {
-                Some("warnings") => Some(DiagnosticLevel::Warning),
-                Some("errors") => Some(DiagnosticLevel::Error),
-                _ => None,
+            // A level keeps what is at least as serious; a session's heading stays over its entries.
+            let serious: &[DiagnosticLevel] = match levels.active_name().as_deref() {
+                Some("warnings") => &[DiagnosticLevel::Warning, DiagnosticLevel::Error],
+                Some("errors") => &[DiagnosticLevel::Error],
+                _ => &[],
             };
             let added: Vec<_> = update
                 .entries
                 .into_iter()
-                .filter(|entry| picked.is_none() || entry.level == picked)
+                .filter(|entry| {
+                    entry.session.is_some()
+                        || serious.is_empty()
+                        || entry.level.is_some_and(|level| serious.contains(&level))
+                })
                 .map(|entry| {
                     glib::BoxedAnyObject::new(LogItem {
                         entry,
@@ -160,15 +183,15 @@ pub(super) fn present_diagnostics(shell: &Rc<Shell>) {
         }
     });
     refresh();
-    {
+    levels.connect_active_name_notify({
         let (entries, cursor) = (entries.clone(), Rc::clone(&cursor));
         let refresh = Rc::clone(&refresh);
-        levels.connect_active_name_notify(move |_| {
+        move |_| {
             entries.remove_all();
             cursor.set(0);
             refresh();
-        });
-    }
+        }
+    });
     let timer = glib::timeout_add_local(LOG_REFRESH_INTERVAL, move || {
         refresh();
         glib::ControlFlow::Continue
@@ -180,23 +203,27 @@ pub(super) fn present_diagnostics(shell: &Rc<Shell>) {
         }
     });
 
-    let copy_diagnostics = shell.diagnostics.clone();
+    // The log as it is shared: with the system information unless its switch is off.
+    let export = Rc::new({
+        let products = shell.products.clone();
+        move || {
+            let information = system.is_active().then(|| system_information(&products));
+            products.diagnostics.export(information.as_ref(), None)
+        }
+    });
+    let copy_export = Rc::clone(&export);
     let copy_status = status.clone();
     copy.connect_clicked(move |button| {
-        button
-            .display()
-            .clipboard()
-            .set_text(&copy_diagnostics.snapshot());
+        button.display().clipboard().set_text(&copy_export());
         copy_status.remove_css_class("error");
         copy_status.set_text(&tr("Logs are copied"));
     });
 
     let save_window = shell.chrome.window.clone();
-    let save_diagnostics = shell.diagnostics.clone();
     let save_status = status.clone();
     save.connect_clicked(move |_| {
         let window = save_window.clone();
-        let diagnostics = save_diagnostics.clone();
+        let export = Rc::clone(&export);
         let status = save_status.clone();
         glib::spawn_future_local(async move {
             let chooser = gtk::FileDialog::builder()
@@ -206,7 +233,7 @@ pub(super) fn present_diagnostics(shell: &Rc<Shell>) {
             let Ok(file) = chooser.save_future(Some(&window)).await else {
                 return;
             };
-            let contents = diagnostics.snapshot().into_bytes();
+            let contents = export().into_bytes();
             match file
                 .replace_contents_future(
                     contents,
@@ -237,9 +264,37 @@ pub(super) fn present_diagnostics(shell: &Rc<Shell>) {
 impl LogRow {
     /// An entry as a row: when and how serious on its left, then where from, the message and its
     /// values, cut short until the row is opened. Text that is not an entry of Rufin's own fills the
-    /// row in monospace.
+    /// row in monospace, and the entry that starts a session is the heading of those after it: when
+    /// it started, the build that ran, and whether it ended without shutting down.
     fn show(&self, entry: &DiagnosticEntry, open: bool) {
         let row = self.imp();
+        for known in [
+            "log-error",
+            "log-warning",
+            "log-quiet",
+            "log-raw",
+            "log-session",
+        ] {
+            self.remove_css_class(known);
+        }
+        if let Some(session) = &entry.session {
+            let started = glib::DateTime::from_unix_local((entry.time_millis / 1000) as i64)
+                .and_then(|time| time.format("%x %H:%M"))
+                .unwrap_or_default();
+            self.add_css_class("log-session");
+            row.time.set_visible(false);
+            row.level.set_visible(false);
+            row.fields.set_visible(false);
+            row.origin.set_label(&session.build);
+            row.origin.set_visible(!session.build.is_empty());
+            row.message.set_label(&if session.cut_short {
+                format!("{started} · {}", tr("Ended without shutdown"))
+            } else {
+                started.to_string()
+            });
+            row.message.set_visible(true);
+            return;
+        }
         // A closed row stops at the lines its labels are given; the list lays out a few hundred rows
         // around the ones in view, and whole entries of a debug log made that take seconds.
         let cut = if open {
@@ -266,9 +321,6 @@ impl LogRow {
         };
         row.level.set_label(name);
         row.level.set_visible(!name.is_empty());
-        for known in ["log-error", "log-warning", "log-quiet", "log-raw"] {
-            self.remove_css_class(known);
-        }
         if let Some(class) = class.or((!logged).then_some("log-raw")) {
             self.add_css_class(class);
         }

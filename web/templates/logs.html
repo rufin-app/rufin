@@ -1,0 +1,17 @@
+{% import "macros.html" as m %}
+<dialog id="logs-dialog" class="pref-dialog" aria-labelledby="logs-title">
+  <header class="pref-header"><span></span><h3 id="logs-title">{{ localization::tr("Logs") }}</h3><button type="button" class="icon-button" data-close="logs-dialog" title="{{ localization::tr("Close") }}" aria-label="{{ localization::tr("Close") }}">{% call m::icon("rufin-window-close-symbolic") %}{% endcall %}</button></header>
+  <div class="pref-group">
+    <label class="pref-row"><span class="pref-label"><span>{{ localization::tr("Debug logging") }}</span><small>{{ localization::tr("Include detailed Rufin diagnostics") }}</small></span><input id="logs-debug" type="checkbox" role="switch" /></label>
+    <div class="pref-row"><label class="pref-label" for="logs-system"><span>{{ localization::tr("Include system information") }}</span><small>{{ localization::tr("Copied and saved logs start with Rufin’s version, the system, playback settings and library size") }}</small></label><button type="button" id="logs-system-details" class="icon-button" title="{{ localization::tr("Show System Information") }}" aria-label="{{ localization::tr("Show System Information") }}" aria-haspopup="dialog">{% call m::icon("rufin-help-about-symbolic") %}{% endcall %}</button><input id="logs-system" type="checkbox" role="switch" checked /></div>
+  </div>
+  <p class="pref-note">{{ localization::tr("Logs have secrets and absolute folder paths redacted, but you may still want to review the logs before sharing them") }}</p>
+  <div id="logs-levels" class="segmented" role="radiogroup" aria-label="{{ localization::tr("Filter") }}">
+    <label><input type="radio" name="logs-level" value="all" checked />{{ localization::tr("All") }}</label>
+    <label><input type="radio" name="logs-level" value="warning" />{{ localization::tr("Warnings") }}</label>
+    <label><input type="radio" name="logs-level" value="error" />{{ localization::tr("Errors") }}</label>
+  </div>
+  <div id="logs-list" class="pref-group" role="log" aria-label="{{ localization::tr("Logs") }}" tabindex="0"></div>
+  <div class="dialog-actions"><span id="logs-status" role="status"></span><button type="button" id="logs-copy">{{ localization::tr("Copy") }}</button><button type="button" id="logs-save" class="primary">{{ localization::tr("Save") }}</button></div>
+  <div id="logs-system-text" popover="auto" role="dialog" aria-label="{{ localization::tr("Show System Information") }}"><pre></pre></div>
+</dialog>

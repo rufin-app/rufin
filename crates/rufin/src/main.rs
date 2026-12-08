@@ -12,7 +12,6 @@ use std::{
     fs,
     path::{Path, PathBuf},
 };
-use tracing::info;
 
 mod video;
 
@@ -69,9 +68,16 @@ fn main() -> ExitCode {
     if let Err(error) = localization::initialize() {
         let _ = writeln!(io::stderr().lock(), "Could not initialize gettext: {error}");
     }
-    let (diagnostics, _stderr_guard) = diagnostics::Diagnostics::install(paths::state_dir());
+    let (diagnostics, _stderr_guard) = diagnostics::Diagnostics::install(
+        paths::state_dir(),
+        diagnostics::Build::new(
+            build_info::DESCRIBE,
+            build_info::PACKAGE,
+            diagnostics::Client::Gtk,
+        ),
+        settings.load().ui.debug_logging,
+    );
     let _desktop_platform = desktop_integration::Platform::initialize();
-    info!("starting Rufin native shell");
 
     let initial_settings = settings.load().ui.clone();
     let picture = video::picture_host();

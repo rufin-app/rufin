@@ -11,7 +11,7 @@ import android.content.ServiceConnection
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
-import android.util.Log
+import app.rufin.rufin.diagnostics.AppLog
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
@@ -48,7 +48,7 @@ class BackgroundService : Service() {
             ServiceCompat.startForeground(this, NOTIFICATION, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
         } catch (refused: IllegalStateException) {
             // Android restarts a stopped service in the background, where it may refuse the foreground.
-            Log.w("Rufin", "Android did not let Rufin keep running in the background", refused)
+            AppLog.warn("background", "Android did not let Rufin keep running in the background", refused)
             stopSelf()
             return START_NOT_STICKY
         }
@@ -72,7 +72,7 @@ class BackgroundService : Service() {
             val intent = Intent(context, BackgroundService::class.java)
             if (!running) { context.stopService(intent); return false }
             return try { ContextCompat.startForegroundService(context, intent); true }
-            catch (refused: IllegalStateException) { Log.w("Rufin", "Android did not let Rufin keep running in the background", refused); false }
+            catch (refused: IllegalStateException) { AppLog.warn("background", "Android did not let Rufin keep running in the background", refused); false }
         }
     }
 }

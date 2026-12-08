@@ -17,7 +17,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import app.rufin.rufin.BuildConfig
 import app.rufin.rufin.R
 import app.rufin.rufin.core.about
 import app.rufin.rufin.core.translate
@@ -30,7 +29,7 @@ import app.rufin.rufin.settings.SettingsRow
 /** About Rufin: the app and its version, its version history, the project's links, and who made it and
  *  under which licence. A wide page puts the app beside the lists. */
 @Composable
-internal fun AboutPage(navigate: (MoreDestination) -> Unit) {
+internal fun AboutPage(version: String, navigate: (MoreDestination) -> Unit) {
     val facts = remember { about() }
     val context = LocalContext.current
     val scheme = MaterialTheme.colorScheme
@@ -39,7 +38,7 @@ internal fun AboutPage(navigate: (MoreDestination) -> Unit) {
         Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
             Image(painterResource(R.drawable.app_icon), null, Modifier.padding(bottom = 12.dp).size(88.dp))
             Text("Rufin", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
-            Text("v${BuildConfig.VERSION_NAME}", Modifier.padding(top = 2.dp), style = MaterialTheme.typography.bodyMedium,
+            Text("v$version", Modifier.padding(top = 2.dp), style = MaterialTheme.typography.bodyMedium,
                 color = scheme.onSurfaceVariant)
             Text(translate("Thank you for trying out Rufin! If you have problems or suggestions, please open an issue in Github."),
                 Modifier.padding(top = 12.dp).widthIn(max = 300.dp), style = MaterialTheme.typography.bodyMedium,

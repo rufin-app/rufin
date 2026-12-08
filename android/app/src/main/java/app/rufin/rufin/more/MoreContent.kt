@@ -234,7 +234,7 @@ internal fun MoreContent(model: RufinConnection, preferences: PreferencesConnect
         MoreDestination.Connect -> ConnectPage(model, preferences, { openIntegration(relayPage()) })
         MoreDestination.Overview -> ListeningOverviewPage(model, more, player)
         MoreDestination.Versions -> VersionHistoryPage(more)
-        MoreDestination.About -> AboutPage(navigate)
+        MoreDestination.About -> AboutPage(model.buildVersion ?: BuildConfig.VERSION_NAME, navigate)
         MoreDestination.Logs -> LogsPage(model)
     }
     }

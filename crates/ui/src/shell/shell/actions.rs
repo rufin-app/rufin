@@ -867,7 +867,13 @@ fn show_about_dialog(shell: &Shell) {
         Some(&tr("Avatars")),
         &avatars.iter().map(String::as_str).collect::<Vec<_>>(),
     );
-    dialog.set_version(env!("CARGO_PKG_VERSION"));
+    // The version says which commit a build after a release is from; Troubleshooting has what
+    // a shared log starts with.
+    dialog.set_version(&shell.products.diagnostics.build().version_line());
+    dialog.set_debug_info(&rufin_core::diagnostics::Diagnostics::system_text(
+        &shell.products,
+    ));
+    dialog.set_debug_info_filename("rufin-system.txt");
     present_light_dismiss_dialog(&dialog, &shell.chrome.window);
 }
 

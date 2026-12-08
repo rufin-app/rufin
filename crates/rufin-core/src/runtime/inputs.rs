@@ -1,7 +1,7 @@
 use library::{FolderChoice, FolderKey, SourceKey};
 use std::sync::Arc;
 
-use super::{DiagnosticsHandle, ProductHandles, ProductReceivers};
+use super::{ProductHandles, ProductReceivers};
 
 #[derive(Clone, PartialEq)]
 pub struct SelectedLibrary {
@@ -43,7 +43,6 @@ pub struct VisualizerPublication {
 pub struct RuntimeInputs {
     pub temporary_store: bool,
     pub secret_storage_fallbacks: async_channel::Receiver<crate::settings::KeyringSecretStore>,
-    pub diagnostics: DiagnosticsHandle,
     pub products: ProductHandles,
     pub receivers: ProductReceivers,
     pub release_history: super::ReleaseHistory,

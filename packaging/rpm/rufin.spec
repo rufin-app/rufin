@@ -62,6 +62,7 @@ LDFLAGS="%{build_ldflags} -fPIE" \
     -DCMAKE_BUILD_TYPE=Release \
     -DCMAKE_INSTALL_PREFIX=/usr \
     -DRUFIN_BUILD_IDENTITY=stable \
+    -DRUFIN_PACKAGE=RPM \
     -DRUFIN_CARGO_FROZEN=ON \
     -DRUFIN_CARGO_PROFILE=rpm
 LDFLAGS="%{build_ldflags} -fPIE" %cmake_build --target rufin

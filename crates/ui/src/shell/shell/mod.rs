@@ -20,7 +20,7 @@ use crate::widgets::settings::SettingsState;
 use chrome::WindowChrome;
 use layout::ShellLayoutState;
 use navigation::{NavigationState, NavigationWidgets};
-use rufin_core::runtime::{DiagnosticsHandle, ProductHandles};
+use rufin_core::runtime::ProductHandles;
 use startup::StartupState;
 
 pub(crate) mod actions;
@@ -46,7 +46,6 @@ pub(crate) struct Shell {
     activity: std::cell::RefCell<Option<Rc<activity::ActivityView>>>,
     pub(crate) quitting: Rc<Cell<bool>>,
     pub(crate) storage_reset: crate::shell::application::StorageResetResult,
-    pub(crate) diagnostics: DiagnosticsHandle,
     pub(crate) appearance: Rc<crate::preferences::appearance::ApplicationAppearance>,
     pub(crate) settings: Rc<SettingsState>,
     pub(crate) navigation: NavigationState,

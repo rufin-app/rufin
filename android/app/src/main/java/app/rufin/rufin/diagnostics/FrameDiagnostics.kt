@@ -3,7 +3,6 @@ package app.rufin.rufin.diagnostics
 import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
-import android.util.Log
 import android.view.FrameMetrics
 import android.view.Window
 
@@ -35,7 +34,7 @@ internal class FrameDiagnostics(private val window: Window, private val budgetNa
         dropped += lost
         if (totals.size == 120) {
             totals.sort()
-            Log.d("Rufin", "UI frames=120 slow=$slow dropped=$dropped " +
+            AppLog.debug("frames", "UI frames=120 slow=$slow dropped=$dropped " +
                 "p50_us=${totals[60] / 1000} p95_us=${totals[114] / 1000} max_us=${totals.last() / 1000} " +
                 "layout_avg_us=${layout / 120000} draw_avg_us=${draw / 120000} " +
                 "input_avg_us=${input / 120000} animation_avg_us=${animation / 120000} " +

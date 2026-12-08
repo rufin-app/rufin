@@ -360,6 +360,10 @@
       "mode": "replace | next | append",
       "note": "Saves the selection as the app's Mix settings. Without count, as in {mode}, the Mix plays as it was last set and nothing is saved. Returns {empty}: true when nothing matched."
     },
+    "GET /api/logs?cursor=N": "Rufin's log after position N (0 or omitted for everything kept), as {start,end,entries,debug}: end is the cursor for the next request, start the oldest position still kept, debug whether detailed logging is on. An entry is {position,time_millis,level,origin,message,fields,session}; level is error, warning, info, debug or trace, and null for a line that is not a record. An entry with session {build,cut_short} starts a session: build is that session's Rufin, cut_short whether it ended without shutting down. The previous session is kept with this one.",
+    "POST /api/logs": "{debug:true|false} turns detailed logging on or off, for this session and the ones after it.",
+    "GET /api/logs/system": "The system information a shared log starts with, as text: the build, the system, playback settings and library size.",
+    "GET /api/logs/export": "The log as text to share, as the file rufin-debug.log: this session and the one before it. system=false leaves the system information out.",
     "GET /api/equalizer": "Current equalizer editor. Optional output selects an existing output identity; omitted follows the selected output.",
     "POST /api/equalizer": "Shared EQ operations: preview {output,edit}, commit {output}, select {output,preset:null or ID}, save {output,name:null or text}, duplicate {output,name}, rename {id,name}, delete {id}, import {output,text,format:Json|Apo}, export {output,format}, assign {output,assigned}, apply {output}. Edits use enum objects such as {BandGain:{index:0,value:6}} and {Enabled:{value:true}}. Preview does not write settings; commit persists the final editor. Cast previews await apply except discrete bypass/format changes.",
     "GET /api/equalizer/presets": "Built-in and named custom preset identities and names. Custom is the retained draft, selected with preset:null.",

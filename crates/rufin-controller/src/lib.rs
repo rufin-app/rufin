@@ -7,7 +7,11 @@ use std::net::SocketAddr;
 use std::process::ExitCode;
 use std::sync::Arc;
 
-use rufin_core::{app, diagnostics::Diagnostics, paths};
+use rufin_core::{
+    app,
+    diagnostics::{Build, Client, Diagnostics},
+    paths,
+};
 
 pub fn discovery_worker_argument() -> Option<ExitCode> {
     let mut arguments = std::env::args_os().skip(1);
@@ -91,7 +95,11 @@ fn run_inner(arguments: impl Iterator<Item = std::ffi::OsString>) -> Result<(), 
     };
     let paths = paths::roots();
     let settings = app::startup_settings(&paths);
-    let (diagnostics, _stderr) = Diagnostics::install(paths.state_dir());
+    let (diagnostics, _stderr) = Diagnostics::install(
+        paths.state_dir(),
+        Build::new(build_info::DESCRIBE, build_info::PACKAGE, Client::Headless),
+        settings.load().ui.debug_logging,
+    );
     app::with_runtime(|runtime| {
         let inputs = runtime.block_on(app::runtime_inputs(
             diagnostics,

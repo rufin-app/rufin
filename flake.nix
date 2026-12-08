@@ -121,6 +121,9 @@
 
               cmakeFlags = [
                 (lib.cmakeFeature "RUFIN_BUILD_IDENTITY" "stable")
+                (lib.cmakeFeature "RUFIN_PACKAGE" "Nix flake")
+                # The build has no repository to ask which commit it is from.
+                (lib.cmakeFeature "RUFIN_COMMIT" (self.shortRev or self.dirtyShortRev or ""))
                 (lib.cmakeBool "RUFIN_CARGO_FROZEN" true)
               ];
 

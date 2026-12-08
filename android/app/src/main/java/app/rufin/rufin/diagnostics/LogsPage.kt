@@ -2,11 +2,16 @@ package app.rufin.rufin.diagnostics
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -14,7 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -23,30 +28,38 @@ import app.rufin.rufin.app.RufinConnection
 import app.rufin.rufin.core.translate
 import app.rufin.rufin.settings.SettingsGroup
 import app.rufin.rufin.settings.SettingsRow
+import app.rufin.rufin.settings.SettingsSwitch
 import app.rufin.rufin.shared.rufin_core.DiagnosticEntry
 import app.rufin.rufin.shared.rufin_core.DiagnosticLevel
+import app.rufin.rufin.shared.rufin_core.DiagnosticSession
 import app.rufin.rufin.ui.ChoiceChip
 import app.rufin.rufin.ui.LocalPlayerBottomPadding
 import app.rufin.rufin.ui.RufinIcon
 import kotlinx.coroutines.*
+import java.text.DateFormat
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/** The app's log as entries: when, from where, the message, and its values under it. Warnings and errors are
- *  named and tinted, and their chips keep only them. The bar copies and saves the log as text. */
+/** The app's log as entries under their session's heading: when, from where, the message, and its values
+ *  under it. Warnings and errors are named and tinted; a level keeps what is at least as serious.
+ *  The bar copies, saves and shares the log as text, which starts with the
+ *  system information while its switch is on. */
 @Composable
 internal fun LogsPage(model: RufinConnection) {
     val state = rememberLazyListState()
     var entries by remember { mutableStateOf<List<DiagnosticEntry>>(emptyList()) }
-    var warnings by rememberSaveable { mutableStateOf(false) }
-    var errors by rememberSaveable { mutableStateOf(false) }
+    var level by rememberSaveable { mutableStateOf<DiagnosticLevel?>(null) }
+    var system by remember { mutableStateOf<String?>(null) }
+    // Where the log ended when entries last reached a reader who was at its end.
+    var followed by remember { mutableStateOf(0uL) }
     val shows by rememberUpdatedState { entry: DiagnosticEntry ->
-        (!warnings && !errors) || (warnings && entry.level == DiagnosticLevel.WARNING) || (errors && entry.level == DiagnosticLevel.ERROR)
+        entry.session != null || when (level) {
+            DiagnosticLevel.WARNING -> entry.level == DiagnosticLevel.WARNING || entry.level == DiagnosticLevel.ERROR
+            DiagnosticLevel.ERROR -> entry.level == DiagnosticLevel.ERROR
+            else -> true
+        }
     }
-    // A short screen has no room to keep the switch and the chips over the log: they scroll with it.
-    val pinned = LocalWindowInfo.current.containerDpSize.height >= 480.dp
-    val lead = if (pinned) 0 else 1
     LaunchedEffect(model.service, model.ready) {
         val runtime = model.service?.runtime?.value?.getOrNull() ?: return@LaunchedEffect
         entries = emptyList()
@@ -54,54 +67,90 @@ internal fun LogsPage(model: RufinConnection) {
         while (isActive) {
             val update = withContext(Dispatchers.IO) { runtime.diagnosticUpdates(cursor) }
             if (update.end != cursor) {
-                val tail = state.layoutInfo.totalItemsCount - 1
-                val follow = tail <= lead || state.layoutInfo.visibleItemsInfo.lastOrNull()?.index == tail
+                // New entries keep the end in view once the reader has scrolled to it; the page opens on
+                // its switches.
+                val follow = state.canScrollBackward &&
+                    state.layoutInfo.visibleItemsInfo.lastOrNull()?.index == state.layoutInfo.totalItemsCount - 1
                 val kept = entries
                 entries = withContext(Dispatchers.Default) { kept.dropWhile { it.position < update.start } + update.entries }
                 cursor = update.end
-                val count = entries.count(shows)
-                if (follow && count > 0) state.scrollToItem(count - 1 + lead)
+                if (follow) followed = update.end
             }
             delay(250)
         }
     }
-    val shown = remember(entries, warnings, errors) { entries.filter(shows) }
+    val shown = remember(entries, level) { entries.filter(shows) }
+    // A scroll the reader is making cancels this one, which is why it is not part of the reading above.
+    LaunchedEffect(followed) { if (followed != 0uL) state.scrollToItem(shown.size) }
     val clock = remember { SimpleDateFormat("HH:mm:ss", Locale.ROOT) }
+    val day = remember { DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT) }
     val head: @Composable () -> Unit = {
         Column(Modifier.padding(bottom = 12.dp)) {
             SettingsGroup {
-                SettingsRow(translate("Debug logging"), trailing = { Switch(model.debugLogging, model::changeDebugLogging, enabled = model.ready) })
+                SettingsSwitch(translate("Debug logging"), model.debugLogging, translate("Include detailed Rufin diagnostics"),
+                    enabled = model.ready, change = model::changeDebugLogging)
+                SettingsRow(translate("Include system information"),
+                    Modifier.toggleable(model.logSystemInformation, role = Role.Switch) { model.logSystemInformation = it },
+                    summary = translate("Copied and saved logs start with Rufin’s version, the system, playback settings and library size"),
+                    trailing = {
+                        IconButton({ model.runAction { system = model.systemInformation() } },
+                            enabled = model.ready && model.logSystemInformation) {
+                            RufinIcon("rufin-help-about-symbolic", translate("Show System Information"), Modifier.size(22.dp))
+                        }
+                        Switch(model.logSystemInformation, null)
+                    })
             }
             Text(translate("Logs have secrets and absolute folder paths redacted, but you may still want to review the logs before sharing them"),
                 Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 6.dp), style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(Triple(translate("Warnings"), DiagnosticLevel.WARNING, warnings),
-                    Triple(translate("Errors"), DiagnosticLevel.ERROR, errors)).forEach { (title, level, picked) ->
-                    val count = entries.count { it.level == level }
-                    ChoiceChip(picked, { if (level == DiagnosticLevel.WARNING) warnings = !warnings else errors = !errors },
-                        { Text(if (count > 0) "$title $count" else title) },
-                        leadingIcon = if (picked) { { RufinIcon("rufin-object-select-symbolic", null, Modifier.size(18.dp)) } } else null)
+                val errors = entries.count { it.level == DiagnosticLevel.ERROR }
+                val warnings = errors + entries.count { it.level == DiagnosticLevel.WARNING }
+                listOf(Triple(translate("All"), null, 0), Triple(translate("Warnings"), DiagnosticLevel.WARNING, warnings),
+                    Triple(translate("Errors"), DiagnosticLevel.ERROR, errors)).forEach { (title, choice, count) ->
+                    ChoiceChip(level == choice, { level = choice }, { Text(if (count > 0) "$title $count" else title) },
+                        leadingIcon = if (level == choice) { { RufinIcon("rufin-object-select-symbolic", null, Modifier.size(18.dp)) } } else null)
                 }
             }
         }
     }
-    Column(Modifier.fillMaxSize().padding(start = 16.dp, end = 16.dp, top = 8.dp)) {
-        if (pinned) head()
-        Box(Modifier.weight(1f)) {
-            LazyColumn(Modifier.fillMaxSize(), state = state, contentPadding = PaddingValues(bottom = 16.dp + LocalPlayerBottomPadding.current)) {
-                if (!pinned) item { head() }
-                itemsIndexed(shown, key = { _, entry -> entry.position.toLong() }) { index, entry ->
-                    val corner = { edge: Boolean -> if (edge) 18.dp else 0.dp }
-                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(topStart = corner(index == 0), topEnd = corner(index == 0),
-                        bottomStart = corner(index == shown.lastIndex), bottomEnd = corner(index == shown.lastIndex)))
-                        .background(MaterialTheme.colorScheme.surfaceContainer)) {
-                        if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = .09f))
-                        LogEntry(entry, clock)
-                    }
-                }
+    // The switches and the chips lead the list and scroll with it: kept over the log they
+    // leave a phone two entries.
+    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), state = state,
+        contentPadding = PaddingValues(top = 8.dp, bottom = 16.dp + LocalPlayerBottomPadding.current)) {
+        item { head() }
+        itemsIndexed(shown, key = { _, entry -> entry.position.toLong() }) { index, entry ->
+            val corner = { edge: Boolean -> if (edge) 18.dp else 0.dp }
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(topStart = corner(index == 0), topEnd = corner(index == 0),
+                bottomStart = corner(index == shown.lastIndex), bottomEnd = corner(index == shown.lastIndex)))
+                .background(MaterialTheme.colorScheme.surfaceContainer)) {
+                if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = .09f))
+                val session = entry.session
+                if (session == null) LogEntry(entry, clock) else LogSession(day.format(Date(entry.timeMillis.toLong())), session)
             }
         }
+    }
+    system?.let { text ->
+        AlertDialog(onDismissRequest = { system = null },
+            text = {
+                SelectionContainer {
+                    Text(text, Modifier.verticalScroll(rememberScrollState()).horizontalScroll(rememberScrollState()),
+                        style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
+                }
+            },
+            confirmButton = { TextButton({ system = null }) { Text(translate("Close")) } })
+    }
+}
+
+/** A session's heading over its entries: when it started, how it ended if it did not shut down, and the
+ *  build that ran when that is still known. */
+@Composable
+private fun LogSession(started: String, session: DiagnosticSession) {
+    val scheme = MaterialTheme.colorScheme
+    Column(Modifier.fillMaxWidth().background(scheme.onSurface.copy(alpha = .07f)).padding(horizontal = 12.dp, vertical = 9.dp)) {
+        Text(if (session.cutShort) "$started · ${translate("Ended without shutdown")}" else started,
+            style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
+        if (session.build.isNotEmpty()) Text(session.build, style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
     }
 }
 

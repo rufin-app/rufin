@@ -27,6 +27,7 @@ pub use waveform::WaveformProjection;
 
 #[derive(Clone)]
 pub struct ProductHandles {
+    pub diagnostics: DiagnosticsHandle,
     pub settings: crate::SettingsHandle,
     pub appearance: tokio::sync::watch::Sender<std::collections::BTreeMap<String, String>>,
     pub backup: Arc<crate::backup::BackupOwner>,

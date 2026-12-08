@@ -1,7 +1,11 @@
 use std::time::Duration;
 
 use playback::{BackendCommand, BackendError, BackendEvent, PlaybackBackend};
-use rufin_core::{app, diagnostics::Diagnostics, paths::Paths};
+use rufin_core::{
+    app,
+    diagnostics::{Build, Client, Diagnostics},
+    paths::Paths,
+};
 
 struct IdleBackend;
 
@@ -24,7 +28,11 @@ fn application_starts_on_a_worker_and_reopens_saved_settings_without_a_ui() {
         data: directory.path().join("data"),
         state: directory.path().join("state"),
     };
-    let (diagnostics, _stderr) = Diagnostics::install(paths.state_dir());
+    let (diagnostics, _stderr) = Diagnostics::install(
+        paths.state_dir(),
+        Build::new("", "", Client::Headless),
+        false,
+    );
     let legacy_device = paths.connect_dir().join("device.json");
     std::fs::create_dir_all(paths.connect_dir()).unwrap();
     std::fs::write(

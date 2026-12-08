@@ -32,6 +32,12 @@ pub const PROJECT_NAME: &str = "Rufin.Devel";
 #[cfg(not(feature = "development"))]
 pub const PROJECT_NAME: &str = STABLE_PROJECT_NAME;
 
+/// Which releases the build follows.
+#[cfg(feature = "development")]
+pub const CHANNEL: &str = "Development";
+#[cfg(not(feature = "development"))]
+pub const CHANNEL: &str = "Stable";
+
 /// Rufin's configuration, data and cache folders.
 pub struct Folders {
     pub config: PathBuf,

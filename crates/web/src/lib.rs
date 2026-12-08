@@ -11,6 +11,7 @@ mod connect;
 mod controller;
 mod equalizer;
 mod local;
+mod logs;
 mod media;
 mod metadata;
 mod page;
@@ -232,6 +233,7 @@ fn routes() -> Router<ProductHandles> {
         .merge(catalog::routes())
         .merge(connect::routes())
         .merge(equalizer::routes())
+        .merge(logs::routes())
         .merge(preferences::routes())
         .merge(scrobbling::routes())
         .merge(activity::routes())

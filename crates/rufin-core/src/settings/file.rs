@@ -41,6 +41,7 @@ pub(super) const CHOICES: &[(&str, &str)] = &[
         "general.control_notifications",
         "/control_notifications_enabled",
     ),
+    ("general.debug_logging", "/debug_logging"),
     ("updates.automatic", "/automatic_updates_enabled"),
     (
         "updates.check_interval_hours",

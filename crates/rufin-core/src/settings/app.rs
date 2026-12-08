@@ -467,6 +467,9 @@ pub struct Settings {
     pub release_notification_seen_version: Option<String>,
     #[serde(default)]
     pub automatic_updates_enabled: bool,
+    /// The log records every detail of Rufin's own work, from the start of each session.
+    #[serde(default)]
+    pub debug_logging: bool,
     #[serde(flatten)]
     pub lyrics: LyricsSettings,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -534,6 +537,7 @@ impl Default for Settings {
             cast_network_interface: None,
             release_notification_seen_version: None,
             automatic_updates_enabled: false,
+            debug_logging: false,
             lyrics: LyricsSettings::default(),
             downloads: Vec::new(),
             show_bottom_bar_rating: false,

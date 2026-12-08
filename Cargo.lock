@@ -973,6 +973,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "build-info"
+version = "0.21.0"
+
+[[package]]
 name = "bumpalo"
 version = "3.20.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -7554,6 +7558,7 @@ name = "rufin"
 version = "0.21.0"
 dependencies = [
  "app-identity",
+ "build-info",
  "cli",
  "desktop-integration",
  "gst-plugin-gtk4",
@@ -7575,6 +7580,7 @@ version = "0.21.0"
 dependencies = [
  "async-channel",
  "audio-processing",
+ "build-info",
  "glib",
  "gstreamer",
  "gstreamer-audio",
@@ -7630,6 +7636,7 @@ name = "rufin-controller"
 version = "0.21.0"
 dependencies = [
  "app-identity",
+ "build-info",
  "cli",
  "localization",
  "playback-gstreamer",
@@ -7659,6 +7666,7 @@ dependencies = [
  "glib",
  "httpdate",
  "image",
+ "libc",
  "library",
  "localization",
  "lyrics",

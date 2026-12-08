@@ -1,7 +1,11 @@
 use std::time::Duration;
 
 use playback::{BackendCommand, BackendError, BackendEvent, PlaybackBackend};
-use rufin_core::{app, diagnostics::Diagnostics, paths::Paths};
+use rufin_core::{
+    app,
+    diagnostics::{Build, Client, Diagnostics},
+    paths::Paths,
+};
 
 struct IdleBackend;
 
@@ -24,7 +28,11 @@ fn controller_http_api_and_browser_share_application_operations() {
         data: directory.path().join("data"),
         state: directory.path().join("state"),
     };
-    let (diagnostics, _stderr) = Diagnostics::install(paths.state_dir());
+    let (diagnostics, _stderr) = Diagnostics::install(
+        paths.state_dir(),
+        Build::new("", "", Client::Headless),
+        false,
+    );
     app::with_runtime(|runtime| {
         let inputs = runtime
             .block_on(runtime.spawn(app::runtime_inputs(

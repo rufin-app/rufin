@@ -1,8 +1,6 @@
-use std::io::{self, Write};
+use std::io::Write;
 use std::sync::mpsc;
 use std::time::Duration;
-
-use tracing_subscriber::fmt::MakeWriter;
 
 #[derive(Clone)]
 pub(super) struct Writer {
@@ -51,41 +49,6 @@ impl Drop for Guard {
         // may be stuck in an OS write. None follows all previously queued records.
         if self.sender.try_send(None).is_ok() {
             let _ = self.finished.recv_timeout(Duration::from_millis(100));
-        }
-    }
-}
-
-pub(super) struct Record<'a> {
-    writer: &'a Writer,
-    bytes: Vec<u8>,
-}
-
-impl<'a> MakeWriter<'a> for Writer {
-    type Writer = Record<'a>;
-
-    fn make_writer(&'a self) -> Self::Writer {
-        Record {
-            writer: self,
-            bytes: Vec::new(),
-        }
-    }
-}
-
-impl Write for Record<'_> {
-    fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
-        self.bytes.extend_from_slice(bytes);
-        Ok(bytes.len())
-    }
-
-    fn flush(&mut self) -> io::Result<()> {
-        Ok(())
-    }
-}
-
-impl Drop for Record<'_> {
-    fn drop(&mut self) {
-        if !self.bytes.is_empty() {
-            self.writer.enqueue(std::mem::take(&mut self.bytes));
         }
     }
 }

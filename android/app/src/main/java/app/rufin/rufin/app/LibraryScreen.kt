@@ -637,6 +637,7 @@ internal fun LibraryScreen(model: RufinConnection, preferences: PreferencesConne
                 if (browse.section == AppSection.More && page == MoreDestination.Logs) {
                     PlayerIconButton("rufin-edit-copy-symbolic", "Copy", { model.copyDiagnosticLog() }, enabled = model.ready)
                     if (picker) PlayerIconButton("rufin-document-save-symbolic", "Save", onSaveLog, enabled = model.ready)
+                    PlayerIconButton("rufin-share-symbolic", "Share", { model.shareDiagnosticLog() }, enabled = model.ready)
                 }
                 if (browse.section == AppSection.More && page == MoreDestination.Theme && picker) {
                     IconButton({ importTheme.launch(arrayOf("*/*")) }, enabled = preferences.state != null) {

@@ -24,6 +24,7 @@ import android.content.ServiceConnection
 import android.os.IBinder
 import android.net.Uri
 import androidx.compose.runtime.*
+import androidx.core.content.FileProvider
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.media3.common.util.UnstableApi
@@ -38,6 +39,7 @@ import app.rufin.rufin.core.translate
 import app.rufin.rufin.ui.userMessage
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
+import java.io.File
 
 /** Keeps library paging, service binding and user actions across Activity recreation. */
 @androidx.annotation.OptIn(UnstableApi::class)
@@ -151,6 +153,11 @@ class RufinConnection(application: Application) : AndroidViewModel(application) 
         private set
     var debugLogging by mutableStateOf(false)
         private set
+    /** The running build's version with the commit of a build past its release, once the runtime gives it. */
+    var buildVersion by mutableStateOf<String?>(null)
+        private set
+    /** Whether a copied, saved or shared log starts with the system information. */
+    var logSystemInformation by mutableStateOf(true)
     /** The committed preferences, followed once for every connection that shows them. */
     var preferences by mutableStateOf<app.rufin.rufin.shared.rufin_core.CommittedPreferences?>(null)
         private set
@@ -219,6 +226,7 @@ class RufinConnection(application: Application) : AndroidViewModel(application) 
                 val settings = core.settings()
                 val preferenceChanges = settings.subscribePreferences()
                 debugLogging = core.debugLogging()
+                buildVersion = core.buildVersion()
                 try {
                     sources = withContext(Dispatchers.Default) { sourceChanges.next() }
                     sourceOperation = withContext(Dispatchers.Default) { operations.next() }
@@ -365,21 +373,50 @@ class RufinConnection(application: Application) : AndroidViewModel(application) 
         finally { debugLogging = core.debugLogging() }
     }
 
-    fun copyDiagnosticLog() = runAction {
+    /** The log as it is copied, saved and shared: with the system information while its switch is on, and
+     *  for the clipboard only the newest entries of `newestBytes`. */
+    private suspend fun diagnosticLog(newestBytes: ULong? = null): String {
         val core = connectedService().runtime.value!!.getOrThrow()
-        val contents = withContext(Dispatchers.IO) { core.diagnosticLog() }
+        val system = logSystemInformation
+        return withContext(Dispatchers.IO) { core.diagnosticLog(system, newestBytes) }
+    }
+
+    /** What a shared log starts with, for the Logs page to show before it is shared. */
+    suspend fun systemInformation(): String {
+        val core = connectedService().runtime.value!!.getOrThrow()
+        return withContext(Dispatchers.IO) { core.systemInformation() }
+    }
+
+    fun copyDiagnosticLog() = runAction {
+        // Android hands a clip over in one transaction of at most 1 MB, and its text takes two bytes a
+        // character there: the whole log, which Save and Share give, does not fit.
+        val contents = diagnosticLog(256uL * 1024uL)
         getApplication<Application>().getSystemService(ClipboardManager::class.java)
             .setPrimaryClip(ClipData.newPlainText("Rufin", contents))
     }
 
     fun saveDiagnosticLog(uri: Uri) = runAction {
-        val core = connectedService().runtime.value!!.getOrThrow()
+        val contents = diagnosticLog()
         withContext(Dispatchers.IO) {
-            val contents = core.diagnosticLog()
             val output = getApplication<Application>().contentResolver.openOutputStream(uri, "wt")
                 ?: error(translate("Could not save diagnostic log"))
             output.bufferedWriter().use { it.write(contents) }
         }
+    }
+
+    /** Opens Android's share sheet with the log as a file: it is too long for a message's text. */
+    fun shareDiagnosticLog() = runAction {
+        val contents = diagnosticLog()
+        val context = getApplication<Application>()
+        val uri = withContext(Dispatchers.IO) {
+            val file = File(File(context.cacheDir, "shared").apply { mkdirs() }, "rufin-debug.log")
+            file.writeText(contents)
+            FileProvider.getUriForFile(context, "${context.packageName}.share", file)
+        }
+        val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_STREAM, uri)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        send.clipData = ClipData.newRawUri(null, uri)
+        context.startActivity(Intent.createChooser(send, translate("Share")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 
     fun refresh() = runAction {

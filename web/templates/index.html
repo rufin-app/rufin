@@ -18,6 +18,7 @@
   <body>
     {% include "connect.html" %}
     {% include "equalizer.html" %}
+    {% include "logs.html" %}
     {% include "preferences.html" %}
     {% include "metadata.html" %}
     {% include "smart_playlist.html" %}
@@ -201,6 +202,7 @@
         <button class="menu-item" role="menuitem" type="button" id="toggle-fullscreen">{% call m::icon("rufin-view-fullscreen-symbolic") %}{% endcall %}{{ localization::tr("Toggle Fullscreen") }}</button>
         <button class="menu-item" role="menuitem" type="button" id="menu-sidebar">{% call m::icon("rufin-sidebar-show-symbolic") %}{% endcall %}<span>{{ localization::tr("Collapse sidebar") }}</span></button>
         <hr />
+        <button class="menu-item" role="menuitem" type="button" id="open-logs">{% call m::icon("rufin-rich-text-symbolic") %}{% endcall %}{{ localization::tr("Logs") }}</button>
         <button class="menu-item" role="menuitem" type="button" id="open-about">{% call m::icon("rufin-help-about-symbolic") %}{% endcall %}{{ localization::tr("About Rufin") }}</button>
         <form id="logout-form" data-enhanced-form method="post" action="/session/logout"><input type="hidden" name="csrf" value="{{ page.csrf }}" /></form>
         <button class="menu-item" role="menuitem" form="logout-form" id="disconnect">{% call m::icon("rufin-application-exit-symbolic") %}{% endcall %}{{ localization::tr("Disconnect") }}</button>

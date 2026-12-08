@@ -29,7 +29,7 @@ import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
 import android.os.Bundle
-import android.util.Log
+import app.rufin.rufin.diagnostics.AppLog
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
@@ -59,6 +59,7 @@ import app.rufin.rufin.shared.rufin_core.StorageReset
 import app.rufin.rufin.platform.AndroidKeyring
 import app.rufin.rufin.platform.AndroidDocuments
 import app.rufin.rufin.core.AndroidRuntime
+import app.rufin.rufin.core.AndroidSystem
 import app.rufin.rufin.core.installCatalogs
 import app.rufin.rufin.core.installTranslations
 import kotlinx.coroutines.*
@@ -175,7 +176,7 @@ class RufinService : MediaLibraryService() {
                         try { source.setFavoriteWithResult(FavoriteTarget.Track(uri), !state.favorite) } finally { source.destroy() }
                     }
                 } catch (cancelled: CancellationException) { throw cancelled }
-                catch (error: Exception) { Log.w("Rufin", "Media control failed", error) }
+                catch (error: Exception) { AppLog.warn("service", "Media control failed", error) }
             }
             return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
         }
@@ -227,6 +228,22 @@ class RufinService : MediaLibraryService() {
         runtimeJob = scope.launch { runRuntime() }
     }
 
+    /** The device and how the app came onto it, for the log's system information. */
+    private fun androidSystem(): AndroidSystem {
+        val installer = try {
+            if (Build.VERSION.SDK_INT >= 30) packageManager.getInstallSourceInfo(packageName).installingPackageName
+            else @Suppress("DEPRECATION") packageManager.getInstallerPackageName(packageName)
+        } catch (_: Exception) { null }
+        val store = when (installer) {
+            null, "com.google.android.packageinstaller", "com.android.packageinstaller" -> null
+            "org.fdroid.fdroid", "org.fdroid.basic" -> "F-Droid"
+            "com.android.vending" -> "Google Play"
+            else -> installer
+        }
+        return AndroidSystem("Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})",
+            "${Build.MANUFACTURER} ${Build.MODEL}", if (store == null) "APK" else "APK ($store)")
+    }
+
     // Playback holds the wake lock for as long as it plays and releases it when it stops.
     @SuppressLint("WakelockTimeout")
     private suspend fun runRuntime() = coroutineScope {
@@ -243,7 +260,8 @@ class RufinService : MediaLibraryService() {
                     listOf(locale.toLanguageTag().replace('-', '_'), locale.language)
                 }.distinct().map { "$it.po" }.filter { it in packaged }
                 installTranslations(installCatalogs(catalogs.map { assets.open(it).bufferedReader().use { reader -> reader.readText() } }))
-                core = AndroidRuntime(filesDir.absolutePath, cacheDir.absolutePath)
+                core = AndroidRuntime(filesDir.absolutePath, cacheDir.absolutePath, androidSystem())
+                AppLog.started = true
             }
             val started = checkNotNull(core)
             playbackOwner = started.playbackOwner()
@@ -256,7 +274,7 @@ class RufinService : MediaLibraryService() {
                         if (position == null) return@collectLatest
                         try { nativePlayer.updateQueue(transport().queuePage(position, QUEUE_WINDOW, "")) }
                         catch (cancelled: CancellationException) { throw cancelled }
-                        catch (error: Exception) { Log.w("Rufin", "Could not read the queue", error) }
+                        catch (error: Exception) { AppLog.warn("service", "Could not read the queue", error) }
                     }
             }
             launch {
@@ -289,7 +307,7 @@ class RufinService : MediaLibraryService() {
                         val dropped = folder?.takeIf { it != document }
                         folder = document
                         if (dropped != null) try { releaseGrant(started, dropped) }
-                        catch (error: Exception) { Log.w("Rufin", "Could not release the old sync folder", error) }
+                        catch (error: Exception) { AppLog.warn("service", "Could not release the old sync folder", error) }
                     }
                 } finally { status.destroy(); connect.destroy() }
             }
@@ -360,7 +378,7 @@ class RufinService : MediaLibraryService() {
                             val local = documentSource ?: continue
                             try { source.refreshSource(local, true) }
                             catch (cancelled: CancellationException) { throw cancelled }
-                            catch (error: Exception) { Log.w("Rufin", "Could not refresh changed documents", error) }
+                            catch (error: Exception) { AppLog.warn("service", "Could not refresh changed documents", error) }
                         }
                     }
                     while (isActive) {
@@ -370,7 +388,7 @@ class RufinService : MediaLibraryService() {
                     }
                 } finally { sources.destroy(); source.destroy() }
             }
-            Log.i("Rufin", "Shared runtime started")
+            AppLog.info("service", "Shared runtime started")
             val subscription = started.subscribePlayback()
             try {
                 while (isActive) {
@@ -462,7 +480,7 @@ class RufinService : MediaLibraryService() {
     }
 
     private fun runtimeFailed(error: Exception) {
-        Log.e("Rufin", "Could not run the shared runtime", error)
+        AppLog.error("service", "Could not run the shared runtime", error)
         mutableRuntime.value = Result.failure(error)
         nativePlayer.update(null)
         mutablePlayback.value = null

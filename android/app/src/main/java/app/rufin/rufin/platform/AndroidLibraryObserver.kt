@@ -5,7 +5,7 @@ import android.database.ContentObserver
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
-import android.util.Log
+import app.rufin.rufin.diagnostics.AppLog
 
 internal class AndroidLibraryObserver(context: Context, private val changed: () -> Unit) : AutoCloseable {
     private val resolver = context.contentResolver
@@ -22,7 +22,7 @@ internal class AndroidLibraryObserver(context: Context, private val changed: () 
             try { resolver.registerContentObserver(Uri.parse(uri), true, observer) }
             catch (error: SecurityException) {
                 // Some document grants permit reads without permitting a change subscription.
-                Log.d("Rufin", "Document provider did not allow change observation", error)
+                AppLog.debug("library", "Document provider did not allow change observation", error)
             }
         }
     }

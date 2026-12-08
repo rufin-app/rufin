@@ -53,6 +53,8 @@ where
         + Sync
         + 'static,
 {
+    // Only the process that runs the profile gets here, so the log file is its to write.
+    diagnostics.own_profile();
     let runtime = tokio::runtime::Handle::current();
     let secret_storage_fallbacks = settings.secret_storage_fallbacks.1.clone();
     // A first run goes online only once its setup ends: `SourceOwner::finish_setup`.
@@ -297,8 +299,8 @@ where
     Ok(RuntimeInputs {
         temporary_store,
         secret_storage_fallbacks,
-        diagnostics,
         products: ProductHandles {
+            diagnostics,
             settings: Arc::clone(&settings_handle),
             appearance: tokio::sync::watch::channel(crate::themes::controller_colors(
                 &stored.ui,

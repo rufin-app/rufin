@@ -786,6 +786,7 @@ fn preserve_destination_settings(
     incoming.secret_scope_id = previous.secret_scope_id.clone();
     incoming.ui.application.secret_storage_mode = previous.ui.application.secret_storage_mode;
     incoming.jellyfin_device_id = previous.jellyfin_device_id.clone();
+    incoming.ui.debug_logging = previous.ui.debug_logging;
     incoming.room_identity = previous.room_identity.clone();
     incoming.kept_room = previous.kept_room.clone();
     incoming.ui.downloads = previous.ui.downloads.clone();

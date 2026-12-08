@@ -3,7 +3,7 @@ package app.rufin.rufin.ui
 import app.rufin.rufin.player.PlayerConnection
 
 import android.graphics.Bitmap
-import android.util.Log
+import app.rufin.rufin.diagnostics.AppLog
 import android.util.LruCache
 import androidx.compose.foundation.Image
 import androidx.compose.animation.core.animateFloatAsState
@@ -68,7 +68,7 @@ internal fun rememberArtwork(identityBytes: ByteArray?, player: PlayerConnection
                     value = Cover(image ?: value.image, image == null)
                 }
                 catch (cancelled: CancellationException) { throw cancelled }
-                catch (_: Exception) { value = Cover(value.image, true); Log.d("Rufin", "Could not load artwork") }
+                catch (_: Exception) { value = Cover(value.image, true); AppLog.debug("artwork", "Could not load artwork") }
             }
         }
         val plays = if (animated && bridge != null && pixels > 0) remember(bridge, pixels) { CoverAnimation(bridge, binding.toByteArray(), pixels) } else null
@@ -105,7 +105,7 @@ private fun rememberCoverFrame(plays: CoverAnimation?): ImageBitmap? {
                 }
             }
             catch (cancelled: CancellationException) { throw cancelled }
-            catch (_: Exception) { Log.d("Rufin", "Could not play artwork") }
+            catch (_: Exception) { AppLog.debug("artwork", "Could not play artwork") }
         }
     }.value
 }

@@ -4455,6 +4455,9 @@ listview.log-list > row { padding: 0; }
 .log-row.log-quiet .log-message { opacity: 0.62; }
 .log-row .log-code,
 .log-row.log-raw .log-message { font-family: monospace; font-size: 0.8em; }
+.log-row.log-session { background: color-mix(in srgb, currentColor 7%, transparent); }
+.log-row.log-session .log-message { font-weight: bold; }
+.log-system { font-family: monospace; font-size: 0.85em; }
 
 /* A popover of the top bar is no title of it: the names of its entry rows stand where their
    text does, in their own weight. */

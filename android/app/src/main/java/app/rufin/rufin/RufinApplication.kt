@@ -3,6 +3,7 @@ package app.rufin.rufin
 import android.app.Application
 import android.os.Process
 import android.system.Os
+import app.rufin.rufin.diagnostics.AppLog
 
 internal class RufinApplication : Application() {
     init {
@@ -11,5 +12,10 @@ internal class RufinApplication : Application() {
         // AES crashes HTTPS. Its CPU probe runs when any Rufin library first loads; keep it to
         // NEON.
         if (!Process.is64Bit()) Os.setenv("OPENSSL_armcap", "1", true)
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        AppLog.recordCrashes()
     }
 }

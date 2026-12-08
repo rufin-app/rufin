@@ -8,6 +8,8 @@ include(GNUInstallDirs)
 
 set(RUFIN_BUILD_IDENTITY "stable" CACHE STRING "Rufin application identity")
 set_property(CACHE RUFIN_BUILD_IDENTITY PROPERTY STRINGS stable development)
+set(RUFIN_PACKAGE "" CACHE STRING "How the build is packaged, as the app's log names it")
+set(RUFIN_COMMIT "" CACHE STRING "The source's git describe, for a build outside a repository")
 set(RUFIN_CARGO_PROFILE "auto" CACHE STRING "Cargo profile selected by CMake")
 option(RUFIN_CARGO_FROZEN "Require Cargo's lockfile and cache to remain unchanged" OFF)
 option(RUFIN_ENABLE_PACKAGING "Configure native package targets" OFF)
@@ -22,6 +24,18 @@ option(
   "Require the GStreamer elements needed to run Rufin in this environment"
   OFF
 )
+
+# The Windows installer and the macOS disk image are packages this build makes itself. A Nix
+# derivation's build, such as nixpkgs', is known by its sandbox; a Nix shell is a source build.
+if(RUFIN_PACKAGE STREQUAL "")
+  if(RUFIN_ENABLE_PACKAGING AND WIN32)
+    set(RUFIN_PACKAGE "Windows installer")
+  elseif(RUFIN_ENABLE_PACKAGING AND APPLE)
+    set(RUFIN_PACKAGE "macOS disk image")
+  elseif(DEFINED ENV{NIX_BUILD_TOP} AND NOT DEFINED ENV{IN_NIX_SHELL})
+    set(RUFIN_PACKAGE "Nix")
+  endif()
+endif()
 
 if(NOT RUFIN_BUILD_IDENTITY STREQUAL "stable"
    AND NOT RUFIN_BUILD_IDENTITY STREQUAL "development")
