@@ -14,6 +14,7 @@ import {
   icon,
   setIcon,
   notice,
+  openPopup,
   run,
   showFavorite,
   showNotice,
@@ -320,8 +321,14 @@ function showPage(data) {
   $("new-playlist").hidden = $("import-playlist").hidden = data.playlists !== "true";
   $("new-smart-playlist").hidden = !(opened.route === "SmartPlaylists" || opened.route.PlaylistFolder?.smart);
   if (data.sorts) {
-    $("sort").replaceChildren(
-      ...JSON.parse(data.sorts).map(([name, title]) => new Option(title, name)),
+    $("sort-options").replaceChildren(
+      ...JSON.parse(data.sorts).map(([name, title]) => {
+        const option = el("label", "menu-item"), input = el("input");
+        Object.assign(input, { type: "radio", name: "sort", value: name });
+        input.setAttribute("form", "library-toolbar");
+        option.append(input, el("span", "", title), icon("rufin-object-select-symbolic"));
+        return option;
+      }),
     );
     showOrder(data.sort, data.descending === "true");
   }
@@ -361,7 +368,7 @@ function navigate(target, record = true) {
     : target;
   shown = {};
   $("search").value = opened.options?.filter || "";
-  showOrder($("sort").value, false);
+  showOrder(sortName(), false);
   $("navigation").classList.remove("open");
   showHistory();
   return run(() => loadView());
@@ -373,12 +380,20 @@ function reopen() {
   navigate({ ...opened, source: state.source || undefined, folder: state.selectedLibrary || undefined }, false);
 }
 
+// The name of the field the sort menu has picked, none where the list is in its own order.
+function sortName() {
+  return document.querySelector("#sort-options :checked")?.value ?? "";
+}
+
 function showOrder(sort, descending) {
-  $("sort").value = sort;
-  document.querySelector(`input[name="filter-descending"][value="${descending}"]`).checked = true;
-  $("filter-order").hidden = $("descending").hidden = sort === "definition";
-  $("descending").setAttribute("aria-pressed", String(descending));
-  setIcon($("descending").firstElementChild, descending ? "rufin-sort-name-descending-symbolic" : "rufin-sort-name-symbolic");
+  let title = "";
+  for (const input of document.querySelectorAll("#sort-options input")) {
+    input.checked = input.value === sort;
+    if (input.checked) title = input.nextElementSibling.textContent;
+  }
+  $("sort-title").textContent = title;
+  document.querySelector(`#sort-order input[value="${descending}"]`).checked = true;
+  $("sort-order").hidden = sort === "definition";
 }
 
 function empty(title, description, action) {
@@ -857,14 +872,28 @@ function init() {
   const order = () => {
     clearTimeout(searchTimer);
     opened.options = { ...opened.options, filter: $("search").value };
-    const sort = $("sort").value, descending = document.querySelector('input[name="filter-descending"]:checked').value;
+    const sort = sortName(), descending = document.querySelector("#sort-order :checked").value;
     run(() => loadView(false, sort ? { sort, descending } : {}));
   };
   $("search").addEventListener("input", () => {
     clearTimeout(searchTimer);
     searchTimer = setTimeout(order, 200);
   });
-  $("sort").addEventListener("change", order);
+  // The sort button opens its menu; a field picked there closes it, and the order turns round in it.
+  $("sort-button").removeAttribute("popovertarget");
+  $("sort-button").addEventListener("click", () => {
+    if ($("sort-menu").matches(":popover-open")) $("sort-menu").hidePopover();
+    else openPopup($("sort-menu"), $("sort-button"), "end");
+  });
+  $("sort-menu").addEventListener("toggle", (event) => $("sort-button").setAttribute("aria-expanded", String(event.newState === "open")));
+  $("sort-menu").addEventListener("change", () => {
+    showOrder(sortName(), document.querySelector("#sort-order :checked").value === "true");
+    order();
+  });
+  // A pointer lands on a field's row, never on its hidden input, which the keyboard moves between.
+  $("sort-options").addEventListener("click", (event) => {
+    if (!event.target.closest("input")) $("sort-menu").hidePopover();
+  });
   // A filter reads the page with the filters the popover and the chips now show.
   initFilters(
     (filters) => {
@@ -874,11 +903,6 @@ function init() {
     (info) => openSaved({ page: opened, title: $("title").textContent, chips: info.chips }),
   );
   initSaved();
-  $("filter-descending").addEventListener("change", order);
-  $("descending").addEventListener("click", () => {
-    showOrder($("sort").value, $("descending").getAttribute("aria-pressed") !== "true");
-    order();
-  });
   // A column header sorts the list by its column, or the other way round when it already does.
   document.addEventListener("click", (event) => {
     const header = event.target.closest?.(".track-list th[data-sort]");

@@ -1659,7 +1659,7 @@ button.detail-genre-chip:hover {
   color: var(--muted);
   font-weight: 600;
 }
-.tracks-editing :is(#sort, #descending) {
+.tracks-editing #sort-button {
   display: none;
 }
 

@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <interface domain="rufin">
   <requires lib="gtk" version="4.20"/>
+  <requires lib="libadwaita" version="1.9"/>
 
   <template class="RufinLibraryToolbarView" parent="GtkBox">
     <property name="orientation">horizontal</property>
@@ -38,16 +39,72 @@
               </object>
             </child>
             <child>
-              <object class="GtkDropDown" id="sort_dropdown">
+              <object class="GtkMenuButton" id="sort">
                 <property name="halign">end</property>
-              </object>
-            </child>
-            <child>
-              <object class="GtkButton" id="direction">
-                <property name="visible">false</property>
-                <style>
-                  <class name="library-toolbar-icon-button"/>
-                </style>
+                <property name="always-show-arrow">true</property>
+                <property name="child">
+                  <object class="GtkLabel" id="sort_label">
+                    <property name="xalign">0</property>
+                    <property name="hexpand">true</property>
+                    <property name="wrap">true</property>
+                    <property name="wrap-mode">word-char</property>
+                    <property name="lines">2</property>
+                    <property name="ellipsize">end</property>
+                  </object>
+                </property>
+                <property name="popover">
+                  <object class="GtkPopover" id="sort_popover">
+                    <property name="has-arrow">false</property>
+                    <property name="halign">end</property>
+                    <style><class name="menu"/></style>
+                    <property name="child">
+                      <object class="GtkBox">
+                        <property name="orientation">vertical</property>
+                        <child>
+                          <object class="GtkScrolledWindow">
+                            <property name="hscrollbar-policy">never</property>
+                            <property name="propagate-natural-height">true</property>
+                            <property name="max-content-height">400</property>
+                            <property name="child">
+                              <object class="GtkViewport">
+                                <property name="child">
+                                  <object class="GtkListBox" id="sort_options">
+                                    <property name="selection-mode">none</property>
+                                  </object>
+                                </property>
+                              </object>
+                            </property>
+                          </object>
+                        </child>
+                        <child>
+                          <object class="GtkSeparator"/>
+                        </child>
+                        <child>
+                          <object class="AdwToggleGroup" id="sort_order">
+                            <property name="homogeneous">true</property>
+                            <property name="margin-top">6</property>
+                            <property name="margin-bottom">6</property>
+                            <property name="margin-start">6</property>
+                            <property name="margin-end">6</property>
+                            <accessibility><property name="label" translatable="yes">Sort order</property></accessibility>
+                            <child>
+                              <object class="AdwToggle">
+                                <property name="name">ascending</property>
+                                <property name="label" translatable="yes">Ascending</property>
+                              </object>
+                            </child>
+                            <child>
+                              <object class="AdwToggle">
+                                <property name="name">descending</property>
+                                <property name="label" translatable="yes">Descending</property>
+                              </object>
+                            </child>
+                          </object>
+                        </child>
+                      </object>
+                    </property>
+                  </object>
+                </property>
               </object>
             </child>
             <child>

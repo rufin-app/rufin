@@ -250,22 +250,11 @@
           </label>
           <!-- The form's first submit button, so Enter searches rather than reversing the order. -->
           <button class="without-js" type="submit">{{ localization::tr("Search") }}</button>
-          <select id="sort" name="sort" aria-label="{{ localization::tr("Sort by") }}">
-            {% for (name, title, selected) in page.sorts %}<option value="{{ name }}" {% if selected %}selected{% endif %}>{{ title }}</option>{% endfor %}
-          </select>
+          <button type="button" id="sort-button" popovertarget="sort-menu" title="{{ localization::tr("Sort by") }}" aria-haspopup="dialog" aria-expanded="false">
+            <span id="sort-title">{% for (name, title, selected) in page.sorts %}{% if selected %}{{ title }}{% endif %}{% endfor %}</span>{% call m::icon("rufin-pan-down-symbolic") %}{% endcall %}
+          </button>
           <button class="icon-button" type="button" id="filter-button" title="{{ localization::tr("Filter") }}" aria-label="{{ localization::tr("Filter") }}" aria-haspopup="dialog" aria-expanded="false">
             {% call m::icon("rufin-filter-symbolic") %}{% endcall %}
-          </button>
-          <!-- The order's own button stands in for Filter where the page offers no filter. -->
-          <button
-            class="icon-button"
-            type="button" id="descending"
-            title="{{ localization::tr("Change sort order") }}"
-            aria-label="{{ localization::tr("Change sort order") }}"
-            aria-pressed="{{ page.descending }}"
-            {% if page.sort == "definition" %}hidden{% endif %}
-          >
-            {% call m::icon("rufin-sort-name-symbolic") %}{% endcall %}
           </button>
           <span id="playlist-order" class="toolbar-note" hidden>{{ localization::tr("Playlist order") }}</span>
           <button type="button" class="primary" id="play-collection" {% if !page.play %}hidden{% endif %}>
@@ -278,13 +267,14 @@
         </form>
         <!-- The filters that are on, each a chip that opens or removes it. -->
         <div id="filter-chips" role="group" aria-label="{{ localization::tr("Active filters") }}"><div id="filter-chip-list"></div></div>
-        <div id="filter-popover" popover="auto" role="dialog" aria-label="{{ localization::tr("Filter") }}">
-          <div class="pref-group" id="filter-order">
-            <div class="pref-row">
-              <span class="pref-label"><span>{{ localization::tr("Sort order") }}</span></span>
-              <div id="filter-descending" class="segmented filter-order" role="radiogroup" aria-label="{{ localization::tr("Sort order") }}"><label title="{{ localization::tr("Ascending") }}"><input type="radio" name="filter-descending" value="false" aria-label="{{ localization::tr("Ascending") }}" {% if !page.descending %}checked{% endif %} />{% call m::icon("rufin-sort-name-symbolic") %}{% endcall %}</label><label title="{{ localization::tr("Descending") }}"><input type="radio" name="filter-descending" value="true" aria-label="{{ localization::tr("Descending") }}" {% if page.descending %}checked{% endif %} />{% call m::icon("rufin-sort-name-descending-symbolic") %}{% endcall %}</label></div>
-            </div>
+        <!-- What the list sorts by, with the order in a row of its own under the fields. -->
+        <div id="sort-menu" class="media-menu" popover="auto" role="dialog" aria-label="{{ localization::tr("Sort by") }}">
+          <div id="sort-options" role="radiogroup" aria-label="{{ localization::tr("Sort by") }}">
+            {% for (name, title, selected) in page.sorts %}<label class="menu-item"><input type="radio" form="library-toolbar" name="sort" value="{{ name }}" {% if selected %}checked{% endif %} /><span>{{ title }}</span>{% call m::icon("rufin-object-select-symbolic") %}{% endcall %}</label>{% endfor %}
           </div>
+          <div id="sort-order" class="segmented" role="radiogroup" aria-label="{{ localization::tr("Sort order") }}" {% if page.sort == "definition" %}hidden{% endif %}><label><input type="radio" form="library-toolbar" name="descending" value="false" {% if !page.descending %}checked{% endif %} />{{ localization::tr("Ascending") }}</label><label><input type="radio" form="library-toolbar" name="descending" value="true" {% if page.descending %}checked{% endif %} />{{ localization::tr("Descending") }}</label></div>
+        </div>
+        <div id="filter-popover" popover="auto" role="dialog" aria-label="{{ localization::tr("Filter") }}">
           <div class="pref-group" id="filter-switches">
             <label class="pref-row" data-filter="Favorites">
               <span class="pref-label"><span>{{ localization::tr("Favorites") }}</span></span>

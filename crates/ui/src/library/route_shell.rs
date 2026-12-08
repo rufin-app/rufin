@@ -16,14 +16,11 @@ use crate::library::{
     LibraryField, LibraryLayout, LibraryListKey, LibraryListSettings, available_sort_fields,
     presentation::library_sort_title,
 };
-use crate::widgets::controls::sort_order_icon;
 use crate::widgets::layout::{
     configure_fill_width_clip, large_popup_content_height, large_popup_content_width,
     width_allocation_owner,
 };
-use crate::widgets::localization::{
-    bind_drop_down_options_with, bind_widget_tooltip, bind_widget_tooltip_with,
-};
+use crate::widgets::localization::{bind_widget_tooltip, bind_widget_tooltip_with};
 use crate::widgets::mounted_route::{MountedRoute, MountedRouteCommand, MountedRouteResume};
 use crate::widgets::popup::present_light_dismiss_dialog;
 use localization::{msgid, tr};
@@ -68,8 +65,11 @@ crate::composite_box!(
         filter: gtk::Button,
         command_button: gtk::MenuButton,
         import_button: gtk::Button,
-        sort_dropdown: gtk::DropDown,
-        direction: gtk::Button,
+        sort: gtk::MenuButton,
+        sort_label: gtk::Label,
+        sort_popover: gtk::Popover,
+        sort_options: gtk::ListBox,
+        sort_order: adw::ToggleGroup,
         layout: gtk::Button,
         configure: gtk::Button,
     }
@@ -137,15 +137,12 @@ impl LibraryPageShell {
         current_source_name: Option<String>,
         changed: impl Fn(bool) + 'static,
     ) {
-        let dropdown = &self.toolbar.sort_dropdown;
-        let labels = gtk::StringList::new(&[&tr("All")]);
-        if let Some(name) = current_source_name.as_deref() {
-            labels.append(name);
-        }
-        dropdown.set_model(Some(&labels));
-        dropdown.set_selected(0);
-        dropdown.set_sensitive(current_source_name.is_some());
-        dropdown.connect_selected_notify(move |dropdown| changed(dropdown.selected() == 1));
+        let sort = &self.toolbar.sort;
+        let mut titles = vec![tr("All")];
+        titles.extend(current_source_name);
+        sort.set_options(&titles);
+        sort.set_selected(0);
+        sort.connect_selected(move |selected| changed(selected == 1));
     }
 }
 
@@ -155,8 +152,7 @@ pub struct LibraryToolbarProjection {
     widget: gtk::Widget,
     end_area: gtk::Box,
     controls: gtk::Box,
-    sort_dropdown: gtk::DropDown,
-    direction: gtk::Button,
+    sort: super::sort_menu::SortMenu,
     layout: gtk::Button,
     layout_mode: Rc<Cell<LibraryLayout>>,
     syncing: Rc<Cell<bool>>,
@@ -213,7 +209,7 @@ impl LibraryToolbarProjection {
         }
         self.syncing.set(true);
         if key != LibraryListKey::History {
-            self.sort_dropdown.set_selected(
+            self.sort.set_selected(
                 state
                     .sort_fields
                     .iter()
@@ -221,8 +217,7 @@ impl LibraryToolbarProjection {
                     .unwrap_or(0) as u32,
             );
         }
-        self.direction
-            .set_icon_name(sort_order_icon(settings.descending));
+        self.sort.set_descending(settings.descending);
         let layout = toolbar_layout(settings.layout, state.include_detail);
         self.layout.set_icon_name(layout_icon(layout));
         self.layout_mode.set(layout);
@@ -355,60 +350,42 @@ impl CatalogUi {
         );
         command_button.set_menu_model(Some(&menu));
         let settings = self.settings.current.borrow().library_list(key);
-        let sort_options = gtk::StringList::new(&[]);
-        let sort_dropdown = toolbar.imp().sort_dropdown.get();
-        sort_dropdown.set_model(Some(&sort_options));
-        let preferred_sort_width = Rc::new(Cell::new(LIBRARY_TOOLBAR_SORT_MIN_WIDTH));
-        let preferred_sort_width_for_locale = Rc::clone(&preferred_sort_width);
-        let locale_toolbar_state = Rc::clone(&toolbar_state);
-        bind_drop_down_options_with(
-            &sort_dropdown,
-            move || {
-                let state = locale_toolbar_state.borrow();
-                state
-                    .sort_fields
-                    .iter()
-                    .map(|field| library_sort_title(state.key, *field))
-                    .collect()
-            },
-            move |labels| {
-                let width =
-                    library_toolbar_sort_width_for_labels(labels.iter().map(String::as_str));
-                preferred_sort_width_for_locale.set(width);
-                width
-            },
-        );
-        configure_sort_dropdown_factory(&sort_dropdown);
-        sort_dropdown.set_sensitive(sort_fields.len() > 1);
-        sort_dropdown.set_visible(!sort_fields.is_empty());
-        sort_dropdown.set_hexpand(!has_search);
-        sort_dropdown.set_halign(if has_search {
-            gtk::Align::End
-        } else {
-            gtk::Align::Fill
-        });
-        let syncing = Rc::new(Cell::new(false));
-        sort_dropdown.set_selected(
+        let sort = super::sort_menu::SortMenu::new(&toolbar);
+        let titles = sort_fields
+            .iter()
+            .map(|field| tr(library_sort_title(key, *field)))
+            .collect::<Vec<_>>();
+        let preferred_sort_width =
+            library_toolbar_sort_width_for_labels(titles.iter().map(String::as_str));
+        sort.set_options(&titles);
+        sort.set_selected(
             sort_fields
                 .iter()
                 .position(|field| *field == settings.sort_key)
                 .unwrap_or(0) as u32,
         );
+        sort.set_descending(settings.descending);
+        let sort_button = sort.button().clone();
+        sort_button.set_width_request(preferred_sort_width);
+        sort_button.set_visible(!sort_fields.is_empty());
+        sort_button.set_hexpand(!has_search);
+        sort_button.set_halign(if has_search {
+            gtk::Align::End
+        } else {
+            gtk::Align::Fill
+        });
+        let syncing = Rc::new(Cell::new(false));
         {
             let shell = Rc::clone(self);
-            let syncing = Rc::clone(&syncing);
             let state = Rc::clone(&toolbar_state);
-            sort_dropdown.connect_selected_notify(move |dropdown| {
-                if syncing.get() {
-                    return;
-                }
+            sort.connect_selected(move |selected| {
                 let state = *state.borrow();
                 if state.key == LibraryListKey::History {
                     return;
                 }
                 let sort_key = state
                     .sort_fields
-                    .get(dropdown.selected() as usize)
+                    .get(selected as usize)
                     .copied()
                     .unwrap_or(LibraryField::Title);
                 shell.update_library_list_settings(state.key, |settings| {
@@ -416,24 +393,17 @@ impl CatalogUi {
                 });
             });
         }
-        // The order's own button, which a page that offers no filter shows in place of Filter.
-        let direction = toolbar.imp().direction.get();
-        direction.set_icon_name(sort_order_icon(settings.descending));
-        configure_library_toolbar_icon_button(&direction, "Change sort order");
         {
             let shell = Rc::clone(self);
             let syncing = Rc::clone(&syncing);
             let state = Rc::clone(&toolbar_state);
-            direction.connect_clicked(move |direction| {
+            sort.connect_descending(move |descending| {
                 if syncing.get() {
                     return;
                 }
-                let mut descending = false;
                 shell.update_library_list_settings(state.borrow().key, |settings| {
-                    settings.descending = !settings.descending;
-                    descending = settings.descending;
+                    settings.descending = descending;
                 });
-                direction.set_icon_name(sort_order_icon(descending));
             });
         }
         let current_layout = toolbar_layout(settings.layout, include_detail);
@@ -479,46 +449,24 @@ impl CatalogUi {
                 shell.present_library_config_dialog_with_detail(state.key, state.include_detail);
             });
         }
-        let applied_sort_width = Cell::new(sort_dropdown.width_request());
-        let sort_dropdown_for_width = sort_dropdown.clone();
+        let applied_sort_width = Cell::new(preferred_sort_width);
         let toolbar_for_width = toolbar.downgrade();
-        let preferred_sort_width_for_allocation = Rc::clone(&preferred_sort_width);
         let owner = width_allocation_owner(&toolbar, move |width| {
             let Some(toolbar) = toolbar_for_width.upgrade() else {
                 return;
             };
             let toolbar_minimum = toolbar.measure(gtk::Orientation::Horizontal, -1).0;
-            let sort_minimum = sort_dropdown_for_width
-                .measure(gtk::Orientation::Horizontal, -1)
-                .0;
+            let sort_minimum = sort_button.measure(gtk::Orientation::Horizontal, -1).0;
             let available = (width - (toolbar_minimum - sort_minimum)).max(1);
             let sort_width =
-                responsive_toolbar_sort_width(width, preferred_sort_width_for_allocation.get())
-                    .min(available);
+                responsive_toolbar_sort_width(width, preferred_sort_width).min(available);
             if applied_sort_width.replace(sort_width) != sort_width {
-                sort_dropdown_for_width.set_width_request(sort_width);
+                sort_button.set_width_request(sort_width);
             }
         });
         let filter = toolbar.imp().filter.get();
         configure_library_toolbar_icon_button(&filter, "Filter");
-        // Where the page offers filters, their popover turns the order round too.
-        let order = (!sort_fields.is_empty()).then(|| {
-            let (shell, state) = (Rc::clone(self), Rc::clone(&toolbar_state));
-            let (set_shell, set_state) = (Rc::clone(self), Rc::clone(&toolbar_state));
-            super::filters::SortOrder {
-                descending: Box::new(move || {
-                    let key = state.borrow().key;
-                    shell.settings.current.borrow().library_list(key).descending
-                }),
-                set: Box::new(move |descending| {
-                    let key = set_state.borrow().key;
-                    set_shell.update_library_list_settings(key, |settings| {
-                        settings.descending = descending;
-                    });
-                }),
-            }
-        });
-        let filters = super::filters::ToolbarFilters::new(self, filter, direction.clone(), order);
+        let filters = super::filters::ToolbarFilters::new(self, filter);
         // The chips of the filters that are on take a row of their own under the toolbar's.
         let column = gtk::Box::new(gtk::Orientation::Vertical, 0);
         column.set_hexpand(true);
@@ -531,8 +479,7 @@ impl CatalogUi {
             widget,
             end_area: toolbar.imp().end_area.get(),
             controls: toolbar.imp().controls.get(),
-            sort_dropdown,
-            direction,
+            sort,
             layout,
             layout_mode,
             syncing,
@@ -828,41 +775,6 @@ pub fn responsive_toolbar_sort_width(toolbar_width: i32, preferred_width: i32) -
     (toolbar_width / LIBRARY_TOOLBAR_SORT_WIDTH_SHARE)
         .max(1)
         .min(preferred_width.max(1))
-}
-
-fn configure_sort_dropdown_factory(dropdown: &gtk::DropDown) {
-    let factory = gtk::SignalListItemFactory::new();
-    factory.connect_setup(|_, item| {
-        let Some(item) = item.downcast_ref::<gtk::ListItem>() else {
-            return;
-        };
-        let label = gtk::Label::new(None);
-        label.set_xalign(0.0);
-        label.set_wrap(true);
-        label.set_wrap_mode(gtk::pango::WrapMode::WordChar);
-        label.set_lines(2);
-        label.set_ellipsize(gtk::pango::EllipsizeMode::End);
-        item.set_child(Some(&label));
-    });
-    factory.connect_bind(|_, item| {
-        let Some(item) = item.downcast_ref::<gtk::ListItem>() else {
-            return;
-        };
-        let Some(label) = item
-            .child()
-            .and_then(|child| child.downcast::<gtk::Label>().ok())
-        else {
-            return;
-        };
-        let Some(value) = item
-            .item()
-            .and_then(|value| value.downcast::<gtk::StringObject>().ok())
-        else {
-            return;
-        };
-        label.set_text(&value.string());
-    });
-    dropdown.set_factory(Some(&factory));
 }
 
 fn configure_library_toolbar_icon_button(button: &gtk::Button, tooltip: &str) {

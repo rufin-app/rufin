@@ -1,8 +1,5 @@
 /* A list's filters: the toolbar button that is lit while any is on, its popover of GTK's
    rows, and the chips of the ones that are on. */
-#filter-button:not([hidden]) + #descending {
-  display: none;
-}
 #filter-button.on {
   color: var(--accent);
   background: color-mix(in srgb, var(--accent) 16%, transparent);
@@ -273,18 +270,6 @@ span.filter-chip-label {
 #filter-save {
   width: 100%;
   margin-bottom: 10px;
-}
-/* The order's two directions, side by side as the equalizer's two modes. */
-.filter-order {
-  margin: 0;
-  flex: none;
-}
-.filter-order label {
-  padding: 6px 10px;
-}
-.filter-order .icon {
-  width: 16px;
-  height: 16px;
 }
 #saved-dialog {
   width: min(620px, calc(100vw - 32px));

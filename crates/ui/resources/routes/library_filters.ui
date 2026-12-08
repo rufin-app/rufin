@@ -20,38 +20,6 @@
             <property name="margin-start">4</property>
             <property name="margin-end">4</property>
             <child>
-              <object class="GtkListBox" id="order">
-                <property name="selection-mode">none</property>
-                <style><class name="boxed-list"/></style>
-                <child>
-                  <object class="AdwActionRow">
-                    <property name="title" translatable="yes">Sort order</property>
-                    <child type="suffix">
-                      <object class="GtkBox">
-                        <property name="valign">center</property>
-                        <style><class name="linked"/></style>
-                        <child>
-                          <object class="GtkToggleButton" id="ascending">
-                            <property name="icon-name">rufin-sort-name-symbolic</property>
-                            <property name="tooltip-text" translatable="yes">Ascending</property>
-                            <accessibility><property name="label" translatable="yes">Ascending</property></accessibility>
-                          </object>
-                        </child>
-                        <child>
-                          <object class="GtkToggleButton" id="descending">
-                            <property name="icon-name">rufin-sort-name-descending-symbolic</property>
-                            <property name="tooltip-text" translatable="yes">Descending</property>
-                            <property name="group">ascending</property>
-                            <accessibility><property name="label" translatable="yes">Descending</property></accessibility>
-                          </object>
-                        </child>
-                      </object>
-                    </child>
-                  </object>
-                </child>
-              </object>
-            </child>
-            <child>
               <object class="GtkListBox" id="switches">
                 <property name="selection-mode">none</property>
                 <style><class name="boxed-list"/></style>

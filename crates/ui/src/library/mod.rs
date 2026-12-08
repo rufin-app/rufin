@@ -30,5 +30,6 @@ pub(crate) use radio::{play_station, station_cover};
 mod route_shell;
 pub(crate) mod routes;
 mod search;
+mod sort_menu;
 pub use search::session::{SEARCH_PREVIEW_LIMIT, SearchSession};
 mod table_links;

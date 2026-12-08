@@ -21,21 +21,12 @@ use crate::ui_resource::object;
 
 const RESOURCE: &str = "routes/library_filters.ui";
 
-/// The order a list is in, which the popover turns round.
-pub(crate) struct SortOrder {
-    pub descending: Box<dyn Fn() -> bool>,
-    pub set: Box<dyn Fn(bool)>,
-}
-
 /// Changes a popover's copy of the filters and reads the page with it.
 type Change = Rc<dyn Fn(&dyn Fn(&mut ListFilters))>;
 
 pub(crate) struct ToolbarFilters {
     shell: Weak<CatalogUi>,
     button: gtk::Button,
-    /// The order's own button, shown in place of Filter where the page offers no filter.
-    direction: gtk::Button,
-    order: Option<SortOrder>,
     /// The chips and Reset, in a row of their own that opens under the toolbar's.
     revealer: gtk::Revealer,
     row: gtk::Box,
@@ -52,16 +43,8 @@ pub(crate) struct ToolbarFilters {
 }
 
 impl ToolbarFilters {
-    /// `direction` is the order's own button, which stands in for `button` on a page that
-    /// offers no filter: Filter's popover would hold the order alone.
-    pub fn new(
-        shell: &Rc<CatalogUi>,
-        button: gtk::Button,
-        direction: gtk::Button,
-        order: Option<SortOrder>,
-    ) -> Rc<Self> {
+    pub fn new(shell: &Rc<CatalogUi>, button: gtk::Button) -> Rc<Self> {
         button.set_visible(false);
-        direction.set_visible(order.is_some());
         let row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
         row.set_margin_top(10);
         let revealer = gtk::Revealer::new();
@@ -80,8 +63,6 @@ impl ToolbarFilters {
         let filters = Rc::new(Self {
             shell: Rc::downgrade(shell),
             button,
-            direction,
-            order,
             revealer,
             row,
             chips,
@@ -183,8 +164,6 @@ impl ToolbarFilters {
         let (support, set) = self.shown().unwrap_or_default();
         let chips = set.chips();
         self.button.set_visible(support.any());
-        self.direction
-            .set_visible(!support.any() && self.order.is_some());
         if chips.is_empty() {
             self.button.remove_css_class("filter-on");
         } else {
@@ -429,32 +408,11 @@ impl ToolbarFilters {
         popup(&popover, parent, at);
     }
 
-    /// Opens the order and every filter the page offers over `parent`, the toolbar's button.
+    /// Opens every filter the page offers over `parent`, the toolbar's button.
     fn present(self: &Rc<Self>, parent: &gtk::Widget) {
         let (support, set) = self.shown().unwrap_or_default();
         let builder = crate::ui_resource::builder(RESOURCE);
         let stack: gtk::Stack = object(&builder, RESOURCE, "filters");
-        let order: gtk::ListBox = object(&builder, RESOURCE, "order");
-        let ascending: gtk::ToggleButton = object(&builder, RESOURCE, "ascending");
-        let descending: gtk::ToggleButton = object(&builder, RESOURCE, "descending");
-        order.set_visible(self.order.is_some());
-        if let Some(order) = &self.order {
-            if (order.descending)() {
-                descending.set_active(true);
-            } else {
-                ascending.set_active(true);
-            }
-            let weak = Rc::downgrade(self);
-            descending.connect_toggled(move |descending| {
-                if let Some(order) = weak
-                    .upgrade()
-                    .as_ref()
-                    .and_then(|filters| filters.order.as_ref())
-                {
-                    (order.set)(descending.is_active());
-                }
-            });
-        }
         let favorites: adw::SwitchRow = object(&builder, RESOURCE, "favorites");
         let downloaded: adw::SwitchRow = object(&builder, RESOURCE, "downloaded");
         let videos: adw::SwitchRow = object(&builder, RESOURCE, "videos");

@@ -549,8 +549,65 @@ main {
   width: 80px;
 }
 
-.toolbar select {
-  max-width: 140px;
+/* The sort button names the list's order as GTK's does, and its menu lists the fields with a
+   mark on the picked one and the order under them. */
+#sort-button {
+  width: 140px;
+  justify-content: space-between;
+  height: 34px;
+  padding: 0 8px 0 11px;
+  gap: 6px;
+}
+#sort-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#sort-button .icon {
+  flex: 0 0 16px;
+  width: 16px;
+  height: 16px;
+}
+#sort-menu {
+  min-width: 220px;
+  background: var(--popover, var(--sidebar));
+}
+/* The fields scroll in the room the window leaves, and the order stays under them. */
+#sort-menu:popover-open {
+  display: flex;
+  flex-direction: column;
+}
+#sort-options {
+  flex: 0 1 auto;
+  min-height: 0;
+  max-height: 400px;
+  overflow-y: auto;
+}
+#sort-options:has(+ #sort-order:not([hidden])) {
+  padding-bottom: 5px;
+  border-bottom: 1px solid var(--line);
+}
+#sort-options input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+#sort-options .menu-item {
+  position: relative;
+  border-radius: 6px;
+  cursor: pointer;
+}
+#sort-options .menu-item:has(:focus-visible) {
+  background: var(--hover);
+}
+#sort-options .menu-item .icon {
+  margin-left: auto;
+}
+#sort-options .menu-item:not(:has(:checked)) .icon {
+  visibility: hidden;
+}
+#sort-order {
+  flex: none;
+  margin: 6px 1px 1px;
 }
 
 .toolbar .primary {
@@ -570,8 +627,8 @@ main {
   padding: 10px 10px 12px;
   gap: 5px;
 }
-#app[data-narrow] .toolbar select {
-  max-width: 100px;
+#app[data-narrow] #sort-button {
+  width: 100px;
   font-size: 12px;
 }
 #app[data-narrow] .toolbar .primary .icon {

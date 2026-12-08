@@ -45,23 +45,3 @@ pub fn localized_column(
     bind_column_title(&column, message);
     column
 }
-
-pub fn bind_drop_down_options_with(
-    drop_down: &gtk::DropDown,
-    messages: impl Fn() -> Vec<&'static str> + 'static,
-    width: impl Fn(&[String]) -> i32 + 'static,
-) {
-    let translated = messages()
-        .iter()
-        .map(|message| tr(message))
-        .collect::<Vec<_>>();
-    let Some(model) = drop_down
-        .model()
-        .and_then(|model| model.downcast::<gtk::StringList>().ok())
-    else {
-        return;
-    };
-    let translated_refs = translated.iter().map(String::as_str).collect::<Vec<_>>();
-    model.splice(0, model.n_items(), &translated_refs);
-    drop_down.set_width_request(width(&translated));
-}
