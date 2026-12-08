@@ -118,12 +118,8 @@ rufin --headless --listen
 ## Android
 
 <p>
-  <a href="https://f-droid.org/packages/app.rufin.rufin/">
-    <img width="240" alt="Get it on F-Droid" src="https://f-droid.org/badge/get-it-on.png">
-  </a>
-  <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22app.rufin.rufin%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Frufin-app%2Frufin%22%2C%22author%22%3A%22screwys%22%2C%22name%22%3A%22Rufin%22%7D">
-    <img width="240" alt="Get it on Obtainium" src="https://raw.githubusercontent.com/ImranR98/Obtainium/main/assets/graphics/badge_obtainium.png">
-  </a>
+   <a href="https://f-droid.org/packages/app.rufin.rufin/"><img width="240" alt="Get it on F-Droid" src="https://f-droid.org/badge/get-it-on.png"></a>
+  <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22app.rufin.rufin%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Frufin-app%2Frufin%22%2C%22author%22%3A%22screwys%22%2C%22name%22%3A%22Rufin%22%7D"><img width="240" alt="Get it on Obtainium" src="https://raw.githubusercontent.com/ImranR98/Obtainium/main/assets/graphics/badge_obtainium.png"></a>
 </p>
 
 Rufin for Android is on [F-Droid](https://f-droid.org/packages/app.rufin.rufin/), or installed and kept up to date with [Obtainium](https://obtainium.imranr.dev/): open the badge on your
@@ -239,11 +235,11 @@ You can also download `.dmg` files directly from
 [GitHub Releases](https://github.com/rufin-app/rufin/releases/latest), but then you have to update manually.
 
 
-## Nightly builds
+# Nightly builds
 
 If you want to get the latest changes first, and help the development by testing them, you can try the our Nightly package. It is automatically built from `master` every day and uses a different application ID, so it separate app from the stable package you have.
 
-### Android
+## Android
 
 <p>
   <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22app.rufin.rufin%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Frufin-app%2Frufin%22%2C%22author%22%3A%22screwys%22%2C%22name%22%3A%22Rufin%22%7D">
@@ -253,7 +249,7 @@ If you want to get the latest changes first, and help the development by testing
 
 or add `https://github.com/rufin-app/rufin-nightly` in Obtainium.
 
-### Flatpak 
+## Flatpak 
 
 It updates automatically like your other flatpaks:
 
@@ -261,13 +257,13 @@ It updates automatically like your other flatpaks:
 flatpak install --user https://nightly.rufin.app/app.rufin.rufin.Nightly.flatpakref
 ```
 
-### AUR
+## AUR
 
 ```bash
 yay -S rufin-nightly-bin
 ```
 
-### Nix 
+## Nix 
 
 ```bash
 nix run github:rufin-app/rufin-nightly
@@ -279,18 +275,18 @@ or
 nix profile install github:rufin-app/rufin-nightly
 ```
 
-### Windows: 
+## Windows: 
 
 Download the installer from [Nightly releases](https://github.com/rufin-app/rufin-nightly/releases/latest). It updates the same way the release does.
 
-### macOS (Apple Silicon)
+## macOS (Apple Silicon)
 
 ```bash
 brew install --cask screwys/tap/rufin@nightly
 xattr -dr com.apple.quarantine "/Applications/Rufin.Nightly.app"
 ```
 
-## Building locally
+### Building locally
 
 <p>
   <a href="Cargo.toml"><img alt="Rust 1.96+" src="https://img.shields.io/badge/rust-1.96%2B-f74c00?logo=rust"></a>
