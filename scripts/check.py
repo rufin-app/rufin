@@ -581,6 +581,10 @@ class Run:
 
     def handle(self, request):
         command = request["command"]
+        if command == "running":
+            if self.app.poll() is not None:
+                raise RuntimeError(f"the app exited with {self.app.returncode}; see {self.folder / 'app.log'}")
+            return True
         if self.options["headless"] and command not in ("restart", "stop"):
             raise RuntimeError("a headless run has no screen; send it commands with `check.py rufin`")
         if self.options["broadway"] and command not in ("restart", "stop"):
@@ -752,9 +756,9 @@ def profile_env(profile):
 
 
 def rufin(folder, arguments):
-    """Runs the app's command line with the run's folders, so it reaches the run's app."""
-    if not (folder / "options.json").exists():
-        sys.exit(f"no run in {folder}; start one")
+    """Runs the app's command line with the run's folders, so it reaches the run's app. A run whose app
+    is gone refuses: the command line would then reach the app on the desktop."""
+    request(folder, command="running")
     options = json.loads((folder / "options.json").read_text())
     env = profile_env(folder / "profile") | {"XDG_RUNTIME_DIR": (folder / "runtime").read_text()}
     command = [options["run"][0], *arguments]
