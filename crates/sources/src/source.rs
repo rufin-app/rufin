@@ -3099,19 +3099,26 @@ impl Source {
     }
 
     /// Fetches the album or artist `media_uri` whole when a live search admitted only part of
-    /// it; anything else the Catalog already holds whole.
+    /// it, or an album no listing described, known only through tracks that name it; anything
+    /// else the Catalog already holds whole.
     pub async fn complete_collection(
         &self,
         catalog: &Catalog,
         media_uri: &str,
     ) -> SourceResult<()> {
         self.reach(async {
-            if !self.partial.lock().contains(media_uri) {
-                return Ok(());
-            }
             let Some((_, kind, object_id)) = library::source_entity_parts(media_uri) else {
                 return Err(SourceError::InvalidRequest("collection URI is unavailable"));
             };
+            let partial = self.partial.lock().contains(media_uri);
+            if !partial
+                && !(kind == "album"
+                    && catalog
+                        .unresolved_source_album(self.source_id.as_str(), &object_id)
+                        .await?)
+            {
+                return Ok(());
+            }
             let collection = match kind.as_str() {
                 "album" => SourceCollection::Album(object_id),
                 "artist" => SourceCollection::Artist(object_id),

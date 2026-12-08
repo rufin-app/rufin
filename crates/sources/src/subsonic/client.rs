@@ -2080,13 +2080,17 @@ mod tests {
 
     async fn short_album_search(
         server: &MockServer,
-        album_songs: i64,
+        album_songs: Option<i64>,
     ) -> (crate::Source, library::Catalog, String, tempfile::TempDir) {
+        // Without a count the search finds only the song, so the album is known through it.
+        let albums = album_songs.map_or_else(Vec::new, |songs| vec![serde_json::json!(
+            {"id":"album-one", "name":"Album", "artist":"Artist", "artistId":"artist-one", "songCount": songs}
+        )]);
         Mock::given(method("GET"))
             .and(path("/rest/search3.view"))
             .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
                 "subsonic-response": { "status": "ok", "version": "1.16.1", "searchResult3": {
-                    "album": [{"id":"album-one", "name":"Album", "artist":"Artist", "artistId":"artist-one", "songCount": album_songs}],
+                    "album": albums,
                     "song": [{"id":"track-one", "title":"One", "artist":"Artist", "artistId":"artist-one", "album":"Album", "albumId":"album-one"}]
                 }}
             }))).mount(server).await;
@@ -2140,12 +2144,8 @@ mod tests {
         )
     }
 
-    #[tokio::test]
-    async fn opening_a_searched_album_held_short_reads_it_whole() {
-        let server = MockServer::start().await;
-        Mock::given(method("GET"))
-            .and(path("/rest/getAlbum.view"))
-            .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+    fn whole_album() -> ResponseTemplate {
+        ResponseTemplate::new(200).set_body_json(serde_json::json!({
                 "subsonic-response": { "status": "ok", "version": "1.16.1", "album": {
                     "id":"album-one", "name":"Album", "artist":"Artist", "artistId":"artist-one", "songCount": 3,
                     "song": [
@@ -2154,18 +2154,43 @@ mod tests {
                         {"id":"track-three", "title":"Three", "artist":"Artist", "artistId":"artist-one", "album":"Album", "albumId":"album-one", "track": 3}
                     ]
                 }}
-            })))
+        }))
+    }
+
+    #[tokio::test]
+    async fn opening_a_searched_album_held_short_reads_it_whole() {
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/rest/getAlbum.view"))
+            .respond_with(whole_album())
             .mount(&server)
             .await;
-        let (source, catalog, album, _directory) = short_album_search(&server, 3).await;
+        let (source, catalog, album, _directory) = short_album_search(&server, Some(3)).await;
         source.complete_collection(&catalog, &album).await.unwrap();
         assert_eq!(album_songs(&catalog, &album), 3);
     }
 
     #[tokio::test]
+    async fn opening_an_album_known_only_through_a_song_reads_it_whole_once() {
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/rest/getAlbum.view"))
+            .respond_with(whole_album())
+            .expect(1)
+            .mount(&server)
+            .await;
+        let (source, catalog, album, _directory) = short_album_search(&server, None).await;
+        assert_eq!(album_songs(&catalog, &album), 1);
+        source.complete_collection(&catalog, &album).await.unwrap();
+        assert_eq!(album_songs(&catalog, &album), 3);
+        // The read described the album: opening it again asks nothing.
+        source.complete_collection(&catalog, &album).await.unwrap();
+    }
+
+    #[tokio::test]
     async fn opening_a_searched_album_held_whole_reads_nothing() {
         let server = MockServer::start().await;
-        let (source, catalog, album, _directory) = short_album_search(&server, 1).await;
+        let (source, catalog, album, _directory) = short_album_search(&server, Some(1)).await;
         Mock::given(method("GET"))
             .and(path("/rest/getAlbum.view"))
             .respond_with(ResponseTemplate::new(500))

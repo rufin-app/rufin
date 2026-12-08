@@ -78,6 +78,17 @@ impl Catalog {
         let mut connection = self.acquire_reader().await?;
         Ok(sqlx::query_scalar("SELECT artist.object_id FROM artists artist JOIN sources USING(source_key) WHERE sources.object_id=?1 AND artist.native_metadata=0 ORDER BY artist.object_id LIMIT 100").bind(source_id).fetch_all(&mut *connection).await?)
     }
+
+    /// Whether the source's album is known only through tracks that name it: no listing of
+    /// the source described it, so it may hold only those tracks.
+    pub async fn unresolved_source_album(
+        &self,
+        source_id: &str,
+        object_id: &str,
+    ) -> LibraryResult<bool> {
+        let mut connection = self.acquire_reader().await?;
+        Ok(sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM albums album JOIN sources USING(source_key) WHERE sources.object_id=?1 AND album.object_id=?2 AND album.native_metadata=0)").bind(source_id).bind(object_id).fetch_one(&mut *connection).await?)
+    }
 }
 
 impl super::Observation<'_> {
