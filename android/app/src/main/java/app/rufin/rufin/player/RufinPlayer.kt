@@ -107,7 +107,9 @@ internal class RufinPlayer(private val service: RufinService) : SimpleBasePlayer
 
     override fun getState(): State {
         val current = playback
-        val remote = current?.controls?.playbackOutput is PlaybackOutput.Remote
+        val stream = current?.transport?.current?.stream
+        // A USB output Rufin holds plays nothing through Android, so Android's volume doesn't reach it: Rufin's does.
+        val remote = current?.controls?.playbackOutput is PlaybackOutput.Remote || stream?.heldFormat != null
         val commands = Player.Commands.Builder().add(Player.COMMAND_RELEASE)
         if (current != null) {
             commands.addAll(
@@ -122,8 +124,9 @@ internal class RufinPlayer(private val service: RufinService) : SimpleBasePlayer
                 Player.COMMAND_SET_REPEAT_MODE,
                 Player.COMMAND_SET_SHUFFLE_MODE,
             )
-            // A speaker's volume is Rufin's own, which the system's volume keys and panel change.
-            if (remote) commands.addAll(
+            // A speaker's or a held output's volume is Rufin's own, which the system's volume keys and panel change; a
+            // held output with no level of its own shows as fixed.
+            if (remote && stream?.fixedVolume != true) commands.addAll(
                 Player.COMMAND_GET_DEVICE_VOLUME,
                 Player.COMMAND_SET_DEVICE_VOLUME_WITH_FLAGS,
                 Player.COMMAND_ADJUST_DEVICE_VOLUME_WITH_FLAGS,

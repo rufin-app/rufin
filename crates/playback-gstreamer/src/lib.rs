@@ -34,6 +34,8 @@ mod visualizer;
 #[cfg(target_os = "windows")]
 mod windows;
 
+#[cfg(target_os = "android")]
+pub use android::set_usb_media_level;
 pub use audio::{audio_output_device_id, available_audio_outputs};
 pub use engine::GStreamerPlaybackBackend;
 

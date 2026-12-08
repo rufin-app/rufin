@@ -1290,12 +1290,18 @@ impl PlayerPipeline {
 
     /// Watches streams entering the output path: the audio graph for decoded sessions,
     /// the output for passed-through ones.
-    /// The pipeline waits `delay` more each time it starts playing, while the output plays
-    /// silence: a held device locks to the stream meanwhile, and positions keep to the audio.
+    /// The pipeline waits `delay` more when it first plays, while the output plays silence: a
+    /// held device locks to the stream meanwhile, and positions keep to the audio.
     fn set_lock_delay(&self, delay: Duration) -> Result<(), BackendFailure> {
         let nanos = u64::try_from(delay.as_nanos()).unwrap_or(u64::MAX);
         self.native()?.0.set_property("delay", nanos);
         Ok(())
+    }
+
+    /// The output locked as the pipeline first played. A pause leaves it the audio it had, which
+    /// a resume plays on at once, so waiting again there only splits it from what follows.
+    pub(super) fn end_lock_delay(&self) {
+        let _ = self.set_lock_delay(Duration::ZERO);
     }
 
     /// `direct` is a held output and the tuples it may play, which decide whether a queued

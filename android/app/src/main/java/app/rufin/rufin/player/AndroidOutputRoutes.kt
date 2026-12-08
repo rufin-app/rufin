@@ -7,15 +7,19 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
+import android.database.ContentObserver
 import android.hardware.usb.UsbConstants
 import android.hardware.usb.UsbDevice
 import android.hardware.usb.UsbDeviceConnection
 import android.hardware.usb.UsbManager
 import android.media.AudioAttributes
+import android.media.AudioDeviceInfo
 import android.media.AudioFormat
 import android.media.AudioManager
 import android.media.AudioTrack
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import androidx.annotation.RequiresApi
 import androidx.core.content.ContextCompat
@@ -23,6 +27,7 @@ import app.rufin.rufin.core.AndroidBurstFormat
 import app.rufin.rufin.core.AndroidUsbOutput
 import app.rufin.rufin.core.setAudioOutputs
 import app.rufin.rufin.core.setBurstFormats
+import app.rufin.rufin.core.setUsbMediaLevel
 import app.rufin.rufin.core.usbOutputFor
 import app.rufin.rufin.shared.playback.ReceiverCodec
 import androidx.mediarouter.app.SystemOutputSwitcherDialogController
@@ -71,6 +76,10 @@ class AndroidOutputRoutes(private val context: Context) : AutoCloseable {
         override fun onRouteSelected(router: MediaRouter, route: MediaRouter.RouteInfo, reason: Int) = refresh()
         override fun onRouteUnselected(router: MediaRouter, route: MediaRouter.RouteInfo, reason: Int) = refresh()
     }
+    /** Android keeps its volumes in its settings. */
+    private val volumes = object : ContentObserver(Handler(Looper.getMainLooper())) {
+        override fun onChange(selfChange: Boolean) = publishMediaLevel()
+    }
     private val devices = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             val device = if (Build.VERSION.SDK_INT >= 33) intent.getParcelableExtra(UsbManager.EXTRA_DEVICE, UsbDevice::class.java)
@@ -92,6 +101,7 @@ class AndroidOutputRoutes(private val context: Context) : AutoCloseable {
             addAction(UsbManager.ACTION_USB_DEVICE_DETACHED)
             addAction(PERMISSION)
         }, ContextCompat.RECEIVER_NOT_EXPORTED)
+        context.contentResolver.registerContentObserver(Settings.System.CONTENT_URI, true, volumes)
         publish()
     }
 
@@ -148,6 +158,25 @@ class AndroidOutputRoutes(private val context: Context) : AutoCloseable {
             AndroidOutputRoute(it.id, it.name, it.isDefault, it.isSelected, it.isEnabled)
         }
         if (Build.VERSION.SDK_INT >= 29) setBurstFormats(burstFormats())
+        publishMediaLevel()
+    }
+
+    /**
+     * Tells the engine how far Android's media volume turns down the output media takes, as a USB output plugged in
+     * is: one the engine holds starts that far below its own level, as loud as Android played it.
+     */
+    private fun publishMediaLevel() {
+        val index = audio.getStreamVolume(AudioManager.STREAM_MUSIC)
+        val max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+        setUsbMediaLevel(when {
+            index <= 0 || max <= 0 -> Double.NEGATIVE_INFINITY
+            Build.VERSION.SDK_INT >= 28 -> {
+                val usb = audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
+                    .firstOrNull { it.type == AudioDeviceInfo.TYPE_USB_HEADSET || it.type == AudioDeviceInfo.TYPE_USB_DEVICE }
+                audio.getStreamVolumeDb(AudioManager.STREAM_MUSIC, index, usb?.type ?: AudioDeviceInfo.TYPE_USB_DEVICE).toDouble()
+            }
+            else -> defaultMediaDb(index.toDouble() / max)
+        })
     }
 
     /**
@@ -202,6 +231,7 @@ class AndroidOutputRoutes(private val context: Context) : AutoCloseable {
     override fun close() {
         router.removeCallback(callback)
         context.unregisterReceiver(devices)
+        context.contentResolver.unregisterContentObserver(volumes)
         connections.values.forEach(UsbDeviceConnection::close)
         connections.clear()
         answers.values.forEach { it.complete(Unit) }
@@ -211,6 +241,16 @@ class AndroidOutputRoutes(private val context: Context) : AutoCloseable {
     private companion object {
         const val PERMISSION = "app.rufin.rufin.USB_PERMISSION"
     }
+}
+
+/**
+ * The dB of Android's default media volume curve at [share] of its steps, as Android before 9, which doesn't say, plays
+ * it (frameworks/av audiopolicy, sDefaultMediaVolumeCurve).
+ */
+private fun defaultMediaDb(share: Double): Double {
+    val curve = listOf(0.01 to -58.0, 0.20 to -40.0, 0.60 to -17.0, 1.0 to 0.0)
+    val (low, high) = curve.zipWithNext().firstOrNull { (_, high) -> share <= high.first } ?: return 0.0
+    return low.second + (high.second - low.second) * ((share - low.first) / (high.first - low.first)).coerceIn(0.0, 1.0)
 }
 
 /** An output's identity: Android names the device anew each time it connects, while its IDs stay. */

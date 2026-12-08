@@ -38,10 +38,15 @@ impl HeldCard {
             ?bursts,
             "Probed the held card"
         );
-        let volume = alsa::HardwareVolume::open(&device).unwrap_or_else(|error| {
-            tracing::warn!(%error, "The held card's volume can't be read");
+        // HDMI has no level of its own: a card's level beside it is its analog outputs'.
+        let volume = if bursts.as_ref().is_some_and(|bursts| bursts.hdmi) {
             None
-        });
+        } else {
+            alsa::HardwareVolume::open(&device).unwrap_or_else(|error| {
+                tracing::warn!(%error, "The held card's volume can't be read");
+                None
+            })
+        };
         Ok(Self {
             device,
             tuples,

@@ -14,7 +14,7 @@ use gstreamer::prelude::*;
 use playback::{BackendFailure, OutputTuple};
 use std::io;
 use std::os::fd::{BorrowedFd, OwnedFd};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use uac::{Entity, Function, Stream, Version};
@@ -167,11 +167,24 @@ struct Playable {
     rates: Vec<u32>,
 }
 
-/// A feature unit's volume, held at the level the device had: Rufin's volume scales down
-/// from there, and the level and mute go back when Rufin gives the device back.
+/// How far Android's media volume turns down what it plays to a USB output, in dB, as the app
+/// last read it. The device's own level is its power-on one, often its loudest, so an output
+/// Rufin holds starts that far below it: as loud as Android played it.
+static MEDIA_LEVEL: AtomicU64 = AtomicU64::new(0);
+
+/// Android's media volume for a USB output, in dB; never above 0.
+pub fn set_usb_media_level(db: f64) {
+    MEDIA_LEVEL.store(db.min(0.0).to_bits(), Ordering::Relaxed);
+}
+
+/// A feature unit's volume, held at the level the device had less Android's media volume then:
+/// Rufin's volume scales down from there, and the level and mute go back when Rufin gives the
+/// device back.
 #[derive(Debug)]
 struct Volume {
     unit: u8,
+    /// Android's media volume when held, in dB.
+    media: f64,
     /// Each channel with a volume control: its number, its level when held, and its lowest,
     /// in 1/256 dB.
     channels: Vec<(u8, i16, i16)>,
@@ -718,6 +731,7 @@ impl UsbAudio {
             });
         (!channels.is_empty() || mute.is_some()).then_some(Volume {
             unit,
+            media: f64::from_bits(MEDIA_LEVEL.load(Ordering::Relaxed)),
             channels,
             mute,
         })
@@ -730,7 +744,7 @@ impl UsbAudio {
             return false;
         };
         let offset = if gain > 0.0 {
-            (20.0 * gain.min(1.0).log10() * 256.0).floor()
+            ((20.0 * gain.min(1.0).log10() + volume.media) * 256.0).floor()
         } else {
             f64::NEG_INFINITY
         };

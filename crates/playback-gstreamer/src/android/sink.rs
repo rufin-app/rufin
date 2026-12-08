@@ -539,7 +539,9 @@ impl Streamer {
         Ok(true)
     }
 
-    /// Cancels every queued transfer and waits for them to come back.
+    /// Cancels every queued transfer and reaps them all before their buffers go: the kernel
+    /// writes each one's result into its buffer as it's reaped, by a later stream on this
+    /// device if not here. A discarded transfer has completed when its discard returns.
     fn stop(&mut self) {
         for index in &self.queued {
             self.device.file.discard(&mut self.urbs[*index]);
@@ -549,16 +551,7 @@ impl Streamer {
                 self.device.file.discard(urb);
             }
         }
-        self.running = false;
-        for _ in 0..100 {
-            let feedback = self.feedback.as_ref().map_or(0, |feedback| feedback.queued);
-            if self.queued.is_empty() && feedback == 0 {
-                break;
-            }
-            if self.reap().is_err() || self.device.file.wait(10).is_err() {
-                break;
-            }
-        }
+        while let Ok(Some(_)) = self.device.file.reap() {}
     }
 }
 

@@ -45,6 +45,13 @@ pub fn set_audio_outputs(outputs: Vec<AndroidUsbOutput>) {
 }
 
 /// The outputs RufinService lists, by the engine's ids.
+/// How far Android's media volume turns down a USB output, in dB: an output Rufin holds starts
+/// that far below its own level.
+#[uniffi::export]
+pub fn set_usb_media_level(db: f64) {
+    playback_gstreamer::set_usb_media_level(db);
+}
+
 pub(crate) fn listed() -> Vec<playback::AudioOutput> {
     listing()
         .outputs

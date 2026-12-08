@@ -2294,6 +2294,12 @@ impl GstEngine {
                 }
             }
             MessageView::Latency(_) => self.pipeline_for_slot(slot).recalculate_latency(),
+            MessageView::StateChanged(state)
+                if state.current() == gst::State::Playing
+                    && self.message_source_is_pipeline(slot, message) =>
+            {
+                self.pipeline_for_slot(slot).end_lock_delay();
+            }
             // A held or passed-through output plays with no volume element, which playsink
             // says each time it builds its audio chain.
             MessageView::Warning(warning)
