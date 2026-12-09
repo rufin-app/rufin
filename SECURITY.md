@@ -8,7 +8,18 @@ Rust dependencies are checked with cargo-deny, including advisories, license pol
 
 Release tags are signed via maintainer GPG key.
 
-CI caches are only used to speed up builds. PRs can restore the Rust build cache, but cache writes are limited to pushes to `master`, and cached binaries are disabled. Nix/Cachix cache write is limited to `master` or releases, with releases verifying the signed release tag first.
+## Code signing policy
+
+Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).
+
+Releases sign the Windows installer and the programs it installs: `rufin.exe`, the `rufin` command and the uninstaller. CI builds them from the signed release tag, and a maintainer approves each signing request. The libraries the installer bundles, such as GTK and GStreamer, come from MSYS2 and are not signed by Rufin. Nightly builds are not signed.
+
+- Committers and reviewers: [screwy](https://github.com/screwys)
+- Approvers: [screwy](https://github.com/screwys)
+
+Privacy policy: Rufin collects no [telemetry](#telemetry), and [External Requests](#external-requests) lists every service it contacts and how to turn each off.
+
+CI caches are only used to speed up builds. PRs can restore the Rust build cache, but cache writes are limited to pushes to `master`. Nix/Cachix cache write is limited to `master` or releases, with releases verifying the signed release tag first.
 
 ## Stored Secrets
 

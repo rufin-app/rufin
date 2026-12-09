@@ -405,6 +405,9 @@ fn release_notes_from_generated_body(
     notes.push_str(&format!(
         "\n**Full Changelog:** [{base_tag}...{version}]({repo_url}/compare/{base_tag}...{version})\n"
     ));
+    notes.push_str(&format!(
+        "\nFree code signing for Windows provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org) ([code signing policy]({repo_url}/blob/master/SECURITY.md#code-signing-policy)).\n"
+    ));
     notes.push('\n');
     Ok(notes)
 }
