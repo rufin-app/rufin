@@ -29,7 +29,7 @@ impl DocumentRoot {
     }
 
     /// The library root the folder's files are listed under.
-    pub(crate) fn location(&self) -> String {
+    pub fn location(&self) -> String {
         format!("rufin-document://{}/", self.id)
     }
 }
@@ -213,6 +213,51 @@ pub(crate) fn document_folder_places(root: &str) -> SourceResult<Vec<FolderPlace
         places: Vec<FolderPlace>,
     }
     request::<Places>(serde_json::json!({"op":"places", "uri":root})).map(|places| places.places)
+}
+
+/// What leaves the folder at document `uri` out of the library folder among `roots` that
+/// holds it: the folder under that root's location, by its names. None when no root holds it
+/// or `uri` is a root itself. This asks the device.
+pub fn document_excluded_folder(roots: &[DocumentRoot], uri: &str) -> SourceResult<Option<String>> {
+    let uris = roots
+        .iter()
+        .map(|root| root.uri.as_str())
+        .collect::<Vec<_>>();
+    let (root, inside) = match document_place(uri, &uris)? {
+        DocumentPlace::Under { root, names } => {
+            let Some(root) = roots.iter().find(|candidate| candidate.uri == root) else {
+                return Ok(None);
+            };
+            (root, names.join("/"))
+        }
+        DocumentPlace::Storage(path) => {
+            let mut held = None;
+            for root in roots {
+                let Some(folder) = document_host_path(&root.uri)? else {
+                    continue;
+                };
+                if let Ok(inside) = Path::new(&path).strip_prefix(&folder) {
+                    held = Some((root, inside.to_string_lossy().into_owned()));
+                    break;
+                }
+            }
+            let Some(held) = held else {
+                return Ok(None);
+            };
+            held
+        }
+        DocumentPlace::Unknown => return Ok(None),
+    };
+    Ok((!inside.is_empty()).then(|| format!("{}{inside}", root.location())))
+}
+
+/// Where a document folder is, as the device names its storage: "SD card/Music".
+pub fn document_label(uri: &str) -> SourceResult<String> {
+    #[derive(Deserialize)]
+    struct Label {
+        label: String,
+    }
+    request::<Label>(serde_json::json!({"op":"label", "uri":uri})).map(|label| label.label)
 }
 
 pub fn document_root(uri: &str) -> SourceResult<DocumentRoot> {

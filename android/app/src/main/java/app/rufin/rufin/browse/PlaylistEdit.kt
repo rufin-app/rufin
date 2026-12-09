@@ -915,7 +915,7 @@ private fun PlaceHere(label: String, enabled: Boolean, onClick: () -> Unit) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun <T> PlaylistChoice(title: String, values: List<T>, selected: T, label: (T) -> String, enabled: Boolean, choose: (T) -> Unit) {
+internal fun <T> PlaylistChoice(title: String, values: List<T>, selected: T, label: (T) -> String, enabled: Boolean, choose: (T) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(title, style = MaterialTheme.typography.titleSmall)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

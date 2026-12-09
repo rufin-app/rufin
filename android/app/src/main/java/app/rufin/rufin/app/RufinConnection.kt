@@ -346,6 +346,20 @@ class RufinConnection(application: Application) : AndroidViewModel(application) 
         connectedService().addFolder(uri.toString())
     }
 
+    /** Finds the Local folder at [path] again where the person says it is: the same folder is read again,
+     *  another one takes its place. */
+    suspend fun locateFolder(path: String, uri: Uri) {
+        if (uri.toString() == path) {
+            getApplication<Application>().contentResolver.takePersistableUriPermission(uri,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+            val local = sources?.sources?.firstOrNull { it.kind == "local" } ?: return
+            connectedService().runtime.value!!.getOrThrow().source().use { it.refreshSource(local.id, true) }
+            return
+        }
+        addFolderForSetup(uri)
+        connectedService().removeFolder(path)
+    }
+
     private fun retainGrant(uri: Uri, flags: Int) {
         if (flags and Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION != 0) {
             getApplication<Application>().contentResolver.takePersistableUriPermission(uri,

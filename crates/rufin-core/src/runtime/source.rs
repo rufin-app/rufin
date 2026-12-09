@@ -85,15 +85,34 @@ pub fn rating_writes_texts(waiting: u64) -> RatingWritesTexts {
 #[derive(Clone, Debug, Eq, PartialEq)]
 #[cfg_attr(feature = "bindings", derive(uniffi::Record))]
 pub struct LocalFolder {
-    /// Where the folder is read: under a sandbox, the path of its folder grant.
+    /// Where the folder is read: under a sandbox, the path of its folder grant; a document
+    /// folder's tree.
     pub path: String,
-    /// The folder on the host, which is the one the user chose.
+    /// The folder's own name.
+    pub name: String,
+    /// The folder on the host, which is the one the user chose; a document folder as the
+    /// device names its storage ("SD card/Music").
     pub location: String,
+    /// What the folder's files are listed under: the Folders page's id of it.
+    pub root: String,
     /// It could not be read when it was last looked at.
     pub unavailable: bool,
     /// The system's file watch limit keeps it from being watched: its changes are found by
     /// the hourly walk.
     pub unwatched: bool,
+}
+
+/// An excluded folder as the clients name it: one under a document folder by where that
+/// folder is and its path in it, any other as it was entered.
+#[cfg_attr(feature = "bindings", uniffi::export)]
+pub fn excluded_folder_title(folders: Vec<LocalFolder>, excluded: String) -> String {
+    folders
+        .iter()
+        .find_map(|folder| {
+            let inside = excluded.strip_prefix(&folder.root)?;
+            (folder.root.contains("://")).then(|| format!("{}/{inside}", folder.location))
+        })
+        .unwrap_or(excluded)
 }
 
 #[derive(Clone, Debug, Eq, PartialEq, serde::Serialize, serde::Deserialize)]

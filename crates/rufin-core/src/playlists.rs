@@ -485,6 +485,8 @@ pub(crate) async fn export_source_playlist_on(
         })
 }
 
+/// A playlist's file contents for `path`, a file or a document: its name gives the format,
+/// and tracks in documents are written as where they are on the device's storage.
 pub(crate) async fn export_contents(
     owner: &SourceOwner,
     path: &std::path::Path,
@@ -492,6 +494,19 @@ pub(crate) async fn export_contents(
     mode: library::PlaylistPathMode,
 ) -> Result<tempfile::TempPath, String> {
     use std::io::Write;
+    let name = match path.to_str().filter(|path| path.starts_with("content:")) {
+        Some(uri) => {
+            std::path::PathBuf::from(crate::playlist_files::document_entry(uri).await?.name)
+        }
+        None => path.to_owned(),
+    };
+    let format = library::PlaylistFormat::from_path(&name).ok_or("Unsupported playlist format")?;
+    let place = |uri: &str| {
+        sources::document_host_path(uri)
+            .ok()
+            .flatten()
+            .map(PathBuf::from)
+    };
     let file = tempfile::NamedTempFile::new().map_err(string_error)?;
     let mut output = std::io::BufWriter::new(file.reopen().map_err(string_error)?);
     match target {
@@ -499,7 +514,7 @@ pub(crate) async fn export_contents(
             owner
                 .shared
                 .catalog
-                .export_playlist_file(key, path, mode, &mut output)
+                .export_playlist_file_as(key, path, format, mode, &mut output, place)
                 .await
         }
         PlaylistExport::Smart(key) => {
@@ -510,7 +525,7 @@ pub(crate) async fn export_contents(
             owner
                 .shared
                 .catalog
-                .export_smart_playlist_file(key, now, path, mode, &mut output)
+                .export_smart_playlist_file(key, now, path, format, mode, &mut output, place)
                 .await
         }
     }
@@ -518,6 +533,36 @@ pub(crate) async fn export_contents(
     output.flush().map_err(string_error)?;
     drop(output);
     Ok(file.into_temp_path())
+}
+
+/// Writes a playlist to the document at `uri`, a file the person just made, and with
+/// `linked` keeps the playlist linked to it.
+pub fn export_playlist_document(
+    owner: &SourceOwner,
+    uri: String,
+    target: PlaylistExport,
+    mode: library::PlaylistPathMode,
+    linked: bool,
+) -> Receiver<Result<(), String>> {
+    crate::playlist_files::run(owner, move |owner| async move {
+        let key = match &target {
+            PlaylistExport::Playlist(key) if linked => Some(*key),
+            _ => None,
+        };
+        if let Some(key) = key {
+            crate::playlist_files::check_link(&owner, key, None, &uri).await?;
+        }
+        let file = export_contents(&owner, std::path::Path::new(&uri), target, mode).await?;
+        let document = uri.clone();
+        tokio::task::spawn_blocking(move || sources::save_document(&document, &file, None))
+            .await
+            .map_err(string_error)?
+            .map_err(string_error)?;
+        if let Some(key) = key {
+            crate::playlist_files::remember(&owner, key, None, uri, Some(mode)).await?;
+        }
+        Ok(())
+    })
 }
 
 #[derive(Clone, Debug)]

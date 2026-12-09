@@ -1214,13 +1214,17 @@ pub(crate) async fn write_smart_playlist(
 }
 
 impl Catalog {
+    /// Writes a smart playlist's tracks to a file, or to a document: `place` tells where a
+    /// document is on the device's storage.
     pub async fn export_smart_playlist_file(
         &self,
         key: SmartPlaylistKey,
         now: i64,
         file: &std::path::Path,
+        format: crate::PlaylistFormat,
         mode: crate::PlaylistPathMode,
         output: impl std::io::Write,
+        place: impl Fn(&str) -> Option<std::path::PathBuf>,
     ) -> LibraryResult<u64> {
         let (_export, mut connection) = self.acquire_export().await?;
         let members = self
@@ -1229,21 +1233,35 @@ impl Catalog {
                 crate::MemberRead::new(crate::Collection::Smart { key, now }),
             )
             .await?;
-        let mut output =
-            crate::playlist_format::PlaylistWriter::new(output, file, mode, None, None)?;
+        let document = file
+            .to_str()
+            .is_some_and(|file| file.starts_with("content:"));
+        let placed = file.to_str().filter(|_| document).and_then(&place);
+        let mut output = crate::playlist_format::PlaylistWriter::new_as(
+            output,
+            placed.as_deref().unwrap_or(file),
+            format,
+            mode,
+            None,
+            None,
+        )?;
         let metadata = crate::metadata::track_metadata_sql("track", "details");
+        let located = crate::playlist_format::LOCATED;
+        let mapped = |source: &str, path: &str, size| self.mapped_file(source, path, size);
         for (page, keys) in members.chunks(512).enumerate() {
-            let entries = sqlx::query_as::<_, crate::PlaylistEntryWrite>(AssertSqlSafe(format!(
-                "SELECT 'm3u:'||(CAST(requested.key AS INTEGER)+?2+1) object_id,track.media_uri,{metadata} metadata,CAST(requested.key AS INTEGER)+?2 position
+            let entries = sqlx::query(AssertSqlSafe(format!(
+                "SELECT 'm3u:'||(CAST(requested.key AS INTEGER)+?3+1) object_id,track.media_uri,{metadata} metadata,CAST(requested.key AS INTEGER)+?3 position,{located}
                  FROM json_each(?1) requested JOIN tracks track ON track.track_key=requested.value LEFT JOIN track_details details ON details.track_key=track.track_key
+                 LEFT JOIN sources source ON source.source_key=track.source_key
                  ORDER BY CAST(requested.key AS INTEGER)"
             )))
             .bind(serde_json::to_string(keys)?)
+            .bind(document)
             .bind((page * 512) as i64)
             .fetch_all(&mut *connection)
             .await?;
             for entry in &entries {
-                output.entry(entry)?;
+                output.located_entry(entry, &mapped, &place).await?;
             }
         }
         output.finish()

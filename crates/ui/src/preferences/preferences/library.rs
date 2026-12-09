@@ -616,7 +616,7 @@ pub fn local_sources_page(shell: &Rc<Shell>, dialog: &adw::Dialog) -> adw::Prefe
     local_group.add(&local_actions_row);
     local_page.add(&local_group);
 
-    if let Some(source_id) = local_source_id {
+    if local_source_id.is_some() {
         let initial = configured
             .local_excluded_folders
             .iter()
@@ -634,23 +634,13 @@ pub fn local_sources_page(shell: &Rc<Shell>, dialog: &adw::Dialog) -> adw::Prefe
         let source = shell.products.source.clone();
         let dialog = dialog.downgrade();
         save.connect_clicked(move |button| {
-            let Some(configuration) = source.configuration(&source_id) else {
-                return;
-            };
-            let Ok(sources::EditableSource::Local { roots, .. }) = configuration.editable() else {
-                return;
-            };
-            let pending = source.update_source(sources::SourceSettingsChange::Local {
-                source_id: source_id.clone(),
-                roots,
-                excluded_folders: Some(
-                    paths
-                        .borrow()
-                        .iter()
-                        .map(std::path::PathBuf::from)
-                        .collect(),
-                ),
-            });
+            let pending = source.set_local_excluded_folders(
+                paths
+                    .borrow()
+                    .iter()
+                    .map(std::path::PathBuf::from)
+                    .collect(),
+            );
             button.set_sensitive(false);
             status.set_visible(false);
             let button = button.downgrade();

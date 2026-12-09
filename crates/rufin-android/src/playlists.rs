@@ -286,6 +286,29 @@ impl AndroidLibrary {
         result.recv().await.map_err(error)?.map_err(error)
     }
 
+    /// Writes a playlist, or the tracks of a smart playlist, to the document at `uri`, a file
+    /// the person just made. With `linked` the playlist stays linked to it.
+    pub async fn export_playlist_document(
+        &self,
+        uri: String,
+        playlist: Option<PlaylistKey>,
+        smart: Option<library::SmartPlaylistKey>,
+        path_mode: PlaylistPathMode,
+        linked: bool,
+    ) -> Result<(), AndroidError> {
+        use rufin_core::runtime::source::PlaylistExport;
+        let target = match (playlist, smart) {
+            (Some(playlist), _) => PlaylistExport::Playlist(playlist),
+            (None, Some(smart)) => PlaylistExport::Smart(smart),
+            (None, None) => return Err(error("No playlist to export")),
+        };
+        playlists::export_playlist_document(&self.source, uri, target, path_mode, linked)
+            .recv()
+            .await
+            .map_err(error)?
+            .map_err(error)
+    }
+
     pub async fn unlink_playlist_file(&self, playlist: PlaylistKey) -> Result<(), AndroidError> {
         playlist_files::unlink(&self.source, playlist)
             .recv()

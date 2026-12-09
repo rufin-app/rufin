@@ -80,6 +80,7 @@ pub async fn resolve_folder(
     // The live page lists what the source holds now; member reads show the resident tracks.
     match live {
         Ok(mut page) => {
+            owner.tell_folders_apart(&mut page.folders);
             page.folders
                 .sort_by_cached_key(|folder| folder.name.to_lowercase());
             return Ok(FolderProjection::Live {
@@ -98,6 +99,37 @@ pub async fn resolve_folder(
         selected.music_folder_key,
     )
     .map(FolderProjection::Cached)
+}
+
+impl super::SourceOwner {
+    /// Names the Local folders among `folders` that share a name by where they are, as the
+    /// Folders page lists the library's folders side by side.
+    pub(crate) fn tell_folders_apart(&self, folders: &mut [sources::LiveFolder]) {
+        let local = self.list_sources().local_folders;
+        let place = |folder: &sources::LiveFolder| {
+            local
+                .iter()
+                .find(|local| local.root == folder.object_id)
+                .map(|local| local.location.clone())
+        };
+        let shared = |folder: &sources::LiveFolder| {
+            let name = names::folded(&folder.name);
+            folders
+                .iter()
+                .filter(|other| names::folded(&other.name) == name)
+                .count()
+                > 1
+        };
+        let places = folders
+            .iter()
+            .map(|folder| shared(folder).then(|| place(folder)).flatten())
+            .collect::<Vec<_>>();
+        for (folder, place) in folders.iter_mut().zip(places) {
+            if let Some(place) = place {
+                folder.name = place;
+            }
+        }
+    }
 }
 
 /// The key of a source's cached folder by object id: None for no folder, and while the Store

@@ -64,6 +64,33 @@ impl SourceOwner {
             );
             found.insert(path, (location, unavailable));
         }
+        let documents = self.document_roots().unwrap_or_default();
+        if !documents.is_empty() {
+            let known = self
+                .shared
+                .local_folders
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner())
+                .clone();
+            let looked = tokio::task::spawn_blocking(move || {
+                documents
+                    .into_iter()
+                    .map(|root| {
+                        let unavailable = sources::stat_document(&root.uri).is_err();
+                        // An ejected card's volume has no name; the folder keeps the one it had.
+                        let location = sources::document_label(&root.uri)
+                            .ok()
+                            .filter(|_| !unavailable)
+                            .or_else(|| known.get(&root.uri).map(|(location, _)| location.clone()))
+                            .unwrap_or_else(|| root.name.clone());
+                        (root.uri, (location, unavailable))
+                    })
+                    .collect::<Vec<_>>()
+            })
+            .await
+            .unwrap_or_default();
+            found.extend(looked);
+        }
         {
             let mut folders = self
                 .shared

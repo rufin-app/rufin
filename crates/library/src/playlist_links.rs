@@ -570,6 +570,40 @@ impl Catalog {
         Ok(())
     }
 
+    /// Unlinks the playlists whose files are in removed document folders, which this device
+    /// can read no more, and keeps the other file locations attached to their folders.
+    pub async fn remove_playlist_document_roots(
+        &self,
+        source: &SourceId,
+        removed: &[usize],
+    ) -> LibraryResult<()> {
+        let mut write = self.write().await?;
+        let mut removed = removed.to_vec();
+        removed.sort_by_key(|index| std::cmp::Reverse(*index));
+        // The folder's ordinal starts after "@document:" and ends at the first slash.
+        const ORDINAL: &str = "CAST(substr(path,11,instr(path,'/')-11) AS INTEGER)";
+        for index in removed {
+            let prefix = format!("@document:{index}/");
+            let unlinked: Vec<i64> = sqlx::query_scalar("DELETE FROM playlist_file_links WHERE source_id=?1 AND substr(path,1,length(?2))=?2 RETURNING playlist_key")
+                .bind(source.as_str()).bind(&prefix).fetch_all(write.connection().await?).await?;
+            for playlist in unlinked {
+                write.link_playlist(playlist, false);
+            }
+            let connection = write.connection().await?;
+            sqlx::query("DELETE FROM playlist_file_ignored WHERE source_id=?1 AND substr(path,1,length(?2))=?2")
+                .bind(source.as_str()).bind(&prefix).execute(&mut *connection).await?;
+            // Move higher ordinals out of their occupied namespace before compacting them.
+            for table in ["playlist_file_links", "playlist_file_ignored"] {
+                sqlx::query(sqlx::AssertSqlSafe(format!("UPDATE {table} SET path='@document:-'||substr(path,11) WHERE source_id=?1 AND substr(path,1,10)='@document:' AND {ORDINAL}>?2")))
+                    .bind(source.as_str()).bind(index as i64).execute(&mut *connection).await?;
+                sqlx::query(sqlx::AssertSqlSafe(format!("UPDATE {table} SET path='@document:'||(-{ORDINAL}-1)||substr(path,instr(path,'/')) WHERE source_id=?1 AND substr(path,1,11)='@document:-'")))
+                    .bind(source.as_str()).execute(&mut *connection).await?;
+            }
+        }
+        write.commit().await?;
+        Ok(())
+    }
+
     pub async fn playlist_file_linkable(&self, playlist: PlaylistKey) -> LibraryResult<bool> {
         let mut reader = self.acquire_reader().await?;
         linkable_on(&mut reader, playlist).await

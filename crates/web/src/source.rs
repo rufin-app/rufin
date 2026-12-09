@@ -14,6 +14,10 @@ pub(super) fn routes() -> Router<ProductHandles> {
         .route("/api/sources/progress", get(progress))
         .route("/api/sources/events", get(events))
         .route("/api/sources/local", post(add))
+        .route(
+            "/api/sources/local/folders",
+            axum::routing::delete(remove_folder),
+        )
         .route("/api/sources/found", get(found))
         .route("/api/sources/select", post(select))
         .route("/api/sources/library", post(select_library))
@@ -318,9 +322,26 @@ async fn editable(
         ..
     } = configuration.editable().map_err(bad_request)?
     {
+        // The folders chosen on the device itself list beside the paths; an excluded folder
+        // in one of them is named by where that folder is.
+        let folders = products.source.list_sources().local_folders;
+        let titles = excluded_folders
+            .iter()
+            .map(|folder| {
+                rufin_core::runtime::source::excluded_folder_title(
+                    folders.clone(),
+                    folder.to_string_lossy().into_owned(),
+                )
+            })
+            .collect::<Vec<_>>();
+        let device = folders
+            .iter()
+            .filter(|folder| folder.root.contains("://"))
+            .map(|folder| json!({"path":folder.path,"name":folder.name,"location":folder.location,"unavailable":folder.unavailable}))
+            .collect::<Vec<_>>();
         return Ok(json_response(
             StatusCode::OK,
-            json!({"id":id,"kind":"local","roots":roots,"excluded_folders":excluded_folders}),
+            json!({"id":id,"kind":"local","roots":roots,"excluded_folders":excluded_folders,"excluded_titles":titles,"device_folders":device}),
         ));
     }
     let preset = products
@@ -388,6 +409,20 @@ async fn add(
         StatusCode::OK,
         json!({"id":selected.source_id}),
     ))
+}
+
+/// Takes one folder out of the Local source.
+async fn remove_folder(
+    State(products): State<ProductHandles>,
+    request: Request<Body>,
+) -> Result<Response<Body>, Error> {
+    #[derive(Deserialize)]
+    struct Input {
+        path: String,
+    }
+    let input: Input = body(request).await?;
+    completion(products.source.remove_local_folder(input.path)).await?;
+    Ok(accepted())
 }
 
 async fn update(

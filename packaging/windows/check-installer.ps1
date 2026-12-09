@@ -21,6 +21,9 @@ function Build-Fixture([string]$Version) {
         New-Item -ItemType Directory (Join-Path $stage 'z-conflict') | Out-Null
         [IO.File]::WriteAllText((Join-Path $stage 'z-conflict/child.txt'), 'new payload')
     }
+    cargo run --locked -p xtask -- generate windows-uninstaller $stage $LocaleDir $Compiler `
+        $Version $name $name "app.rufin.$name" rufin
+    if ($LASTEXITCODE -ne 0) { throw 'Could not build uninstaller fixture' }
     cargo run --locked -p xtask -- generate windows-installer $stage $LocaleDir $Compiler $work `
         $Version $name $name "app.rufin.$name" rufin
     if ($LASTEXITCODE -ne 0) { throw 'Could not build installer fixture' }

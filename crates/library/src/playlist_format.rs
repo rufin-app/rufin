@@ -559,57 +559,27 @@ async fn export_playlist_as_on(
     )?;
     let mut entries = sqlx::query(sqlx::AssertSqlSafe(format!(
         "SELECT entry.object_id,track.media_uri,{} metadata,row_number() OVER(ORDER BY entry.rank,entry.playlist_entry_key)-1 position,
-                CASE WHEN ?2 THEN coalesce((
-                    SELECT access_uri FROM local_locators
-                    WHERE media_uri=track.media_uri AND access_uri LIKE 'content:%'
-                    ORDER BY local_access_file_key LIMIT 1
-                ),details.source_path) END document_locator,
-                source.object_id mapping_source,details.source_path mapping_path,
-                json_extract(details.metadata,'$.audio_properties.size_bytes') mapping_size
+                {LOCATED}
          FROM playlist_entries entry JOIN tracks track USING(track_key)
          LEFT JOIN track_details details USING(track_key) LEFT JOIN sources source ON source.source_key=track.source_key
          WHERE entry.playlist_key=?1 ORDER BY entry.rank,entry.playlist_entry_key",
         crate::track_metadata_sql("track", "details")
     ))).bind(playlist).bind(document).fetch(&mut *connection);
     while let Some(row) = entries.try_next().await? {
-        let entry = PlaylistEntryWrite::from_row(&row)?;
-        let locator: Option<String> = row.try_get("document_locator")?;
-        let locator = locator.filter(|_| crate::cue_media_parts(&entry.track.media_uri).is_none());
-        let direct = locator.as_deref().and_then(|locator| {
-            crate::document_access_uri(locator)
-                .or_else(|| locator.starts_with("content:").then(|| locator.to_owned()))
-        });
-        // A mapped document: the server's path under the mapped document tree.
-        let mapped = locator.filter(|_| direct.is_none()).and_then(|path| {
-            let source: Option<String> = row.try_get("mapping_source").ok()?;
-            let size: Option<i64> = row.try_get("mapping_size").ok()?;
-            mapped(
-                &source?,
-                &path,
-                size.and_then(|size| u64::try_from(size).ok()),
-            )
-        });
-        let locator = match mapped {
-            Some(mapped) => tokio::task::spawn_blocking(move || mapped.locate())
-                .await
-                .map_err(|error| invalid(error.to_string()))?
-                .and_then(|location| match location {
-                    LocalMediaLocation::Document(uri) => Some(uri),
-                    LocalMediaLocation::File(_) => None,
-                }),
-            None => direct,
-        };
-        // A document a provider places on storage is written as that place; any other can
-        // only be named by its own address.
-        let locator = locator.map(|uri| {
-            place(&uri)
-                .and_then(|path| url::Url::from_file_path(path).ok())
-                .map_or(uri, String::from)
-        });
-        writer.entry_with_locator(&entry, locator.as_deref().unwrap_or(&entry.track.media_uri))?;
+        writer.located_entry(&row, &mapped, &place).await?;
     }
     writer.finish()
 }
+
+/// What an exported entry is located by, of its `track`, `details` and `source`: with ?2, a
+/// playlist document, the track's own document or its path at its source.
+pub(crate) const LOCATED: &str = "CASE WHEN ?2 THEN coalesce((
+        SELECT access_uri FROM local_locators
+        WHERE media_uri=track.media_uri AND access_uri LIKE 'content:%'
+        ORDER BY local_access_file_key LIMIT 1
+    ),details.source_path) END document_locator,
+    source.object_id mapping_source,details.source_path mapping_path,
+    json_extract(details.metadata,'$.audio_properties.size_bytes') mapping_size";
 
 pub(crate) struct PlaylistWriter<'a, W: Write> {
     output: W,
@@ -632,7 +602,7 @@ impl<'a, W: Write> PlaylistWriter<'a, W> {
         Self::new_as(output, file, format, mode, name, identity)
     }
 
-    fn new_as(
+    pub(crate) fn new_as(
         mut output: W,
         file: &'a Path,
         format: PlaylistFormat,
@@ -694,8 +664,49 @@ impl<'a, W: Write> PlaylistWriter<'a, W> {
         })
     }
 
-    pub(crate) fn entry(&mut self, entry: &PlaylistEntryWrite) -> LibraryResult<()> {
-        self.entry_with_locator(entry, &entry.track.media_uri)
+    /// Writes the entry of a row read with [`LOCATED`]: in a playlist document, by where the
+    /// track's document is.
+    pub(crate) async fn located_entry(
+        &mut self,
+        row: &sqlx::sqlite::SqliteRow,
+        mapped: &impl Fn(&str, &str, Option<u64>) -> Option<crate::MappedFile>,
+        place: &impl Fn(&str) -> Option<std::path::PathBuf>,
+    ) -> LibraryResult<()> {
+        let entry = PlaylistEntryWrite::from_row(row)?;
+        let locator: Option<String> = row.try_get("document_locator")?;
+        let locator = locator.filter(|_| crate::cue_media_parts(&entry.track.media_uri).is_none());
+        let direct = locator.as_deref().and_then(|locator| {
+            crate::document_access_uri(locator)
+                .or_else(|| locator.starts_with("content:").then(|| locator.to_owned()))
+        });
+        // A mapped document: the server's path under the mapped document tree.
+        let mapped = locator.filter(|_| direct.is_none()).and_then(|path| {
+            let source: Option<String> = row.try_get("mapping_source").ok()?;
+            let size: Option<i64> = row.try_get("mapping_size").ok()?;
+            mapped(
+                &source?,
+                &path,
+                size.and_then(|size| u64::try_from(size).ok()),
+            )
+        });
+        let locator = match mapped {
+            Some(mapped) => tokio::task::spawn_blocking(move || mapped.locate())
+                .await
+                .map_err(|error| invalid(error.to_string()))?
+                .and_then(|location| match location {
+                    LocalMediaLocation::Document(uri) => Some(uri),
+                    LocalMediaLocation::File(_) => None,
+                }),
+            None => direct,
+        };
+        // A document a provider places on storage is written as that place; any other can
+        // only be named by its own address.
+        let locator = locator.map(|uri| {
+            place(&uri)
+                .and_then(|path| url::Url::from_file_path(path).ok())
+                .map_or(uri, String::from)
+        });
+        self.entry_with_locator(&entry, locator.as_deref().unwrap_or(&entry.track.media_uri))
     }
 
     fn entry_with_locator(
@@ -1732,7 +1743,15 @@ mod tests {
         let mut output = tempfile::tempfile().unwrap();
         assert_eq!(
             catalog
-                .export_smart_playlist_file(key, 0, &file, PlaylistPathMode::Automatic, &mut output)
+                .export_smart_playlist_file(
+                    key,
+                    0,
+                    &file,
+                    PlaylistFormat::from_path(&file).unwrap(),
+                    PlaylistPathMode::Automatic,
+                    &mut output,
+                    |_| None,
+                )
                 .await
                 .unwrap(),
             10001

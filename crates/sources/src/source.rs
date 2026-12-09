@@ -2033,22 +2033,45 @@ impl Source {
                             &roots,
                         )
                         .await?;
-                    Ok(LiveFolderPage {
-                        folders: folders
-                            .into_iter()
-                            .map(|(object_id, name)| {
-                                let name = match &self.implementation {
-                                    Implementation::Local(local) => local
-                                        .document_root_name(&object_id)
-                                        .map(str::to_owned)
-                                        .unwrap_or(name),
-                                    _ => name,
-                                };
-                                LiveFolder { object_id, name }
+                    let mut folders = folders
+                        .into_iter()
+                        .map(|(object_id, name)| {
+                            let name = match &self.implementation {
+                                Implementation::Local(local) => local
+                                    .document_root_name(&object_id)
+                                    .map(str::to_owned)
+                                    .unwrap_or(name),
+                                _ => name,
+                            };
+                            LiveFolder { object_id, name }
+                        })
+                        .collect::<Vec<_>>();
+                    // The media collection's first folders are the device's storage volumes.
+                    if let Implementation::Local(local) = &self.implementation {
+                        let volumes = folders
+                            .iter()
+                            .enumerate()
+                            .filter_map(|(index, folder)| {
+                                Some((index, local.collection_volume(&folder.object_id)?))
                             })
-                            .collect(),
-                        tracks,
-                    })
+                            .collect::<Vec<_>>();
+                        if !volumes.is_empty() {
+                            let labels = tokio::task::spawn_blocking(move || {
+                                volumes
+                                    .into_iter()
+                                    .filter_map(|(index, volume)| {
+                                        Some((index, crate::document_label(&volume).ok()?))
+                                    })
+                                    .collect::<Vec<_>>()
+                            })
+                            .await
+                            .unwrap_or_default();
+                            for (index, label) in labels {
+                                folders[index].name = label;
+                            }
+                        }
+                    }
+                    Ok(LiveFolderPage { folders, tracks })
                 }
                 Implementation::JellyfinEmby(source) => {
                     source

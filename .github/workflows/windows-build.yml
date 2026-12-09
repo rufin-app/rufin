@@ -28,6 +28,14 @@ on:
         default: ""
         required: false
         type: string
+      sign:
+        description: Sign the programs and the installer through SignPath
+        default: false
+        required: false
+        type: boolean
+    secrets:
+      SIGNPATH_API_TOKEN:
+        required: false
 
 permissions:
   contents: read
@@ -47,7 +55,7 @@ jobs:
     env:
       # A Nightly build is told its version and installs beside a release under its own names.
       RUFIN_VERSION: ${{ inputs.nightly_version }}
-      BUILD_TARGET: ${{ inputs.nightly_version != '' && 'nightly' || 'release' }}
+      PRESET: ${{ inputs.nightly_version != '' && 'nightly-package' || 'release-package' }}
       PROJECT_NAME: ${{ inputs.nightly_version != '' && 'Rufin.Nightly' || 'Rufin' }}
       DISPLAY_NAME: ${{ inputs.nightly_version != '' && 'Rufin (Nightly)' || 'Rufin' }}
       COMMAND_NAME: ${{ inputs.nightly_version != '' && 'rufin-nightly' || 'rufin' }}
@@ -86,7 +94,6 @@ jobs:
             mingw-w64-ucrt-x86_64-gstreamer
             mingw-w64-ucrt-x86_64-gtk4
             mingw-w64-ucrt-x86_64-hicolor-icon-theme
-            mingw-w64-ucrt-x86_64-just
             mingw-w64-ucrt-x86_64-libadwaita
             mingw-w64-ucrt-x86_64-libgfortran
             mingw-w64-ucrt-x86_64-ninja
@@ -130,14 +137,80 @@ jobs:
           RELEASE_TAG: ${{ inputs.release_tag }}
         run: cargo run --locked -p xtask -- verify release-metadata "$RELEASE_TAG"
 
-      - name: Build Windows installer
+      # `just build` runs these two targets as one; signing goes between them.
+      - name: Stage Windows programs
         shell: msys2 {0}
+        env:
+          RELEASE_TAG: ${{ inputs.release_tag }}
         run: |
           set -euo pipefail
-          RUFIN_ARTIFACT_ROOT="$PWD/dist" just build "$BUILD_TARGET"
+          RUFIN_ARTIFACT_ROOT="$PWD/dist" cmake --preset "$PRESET"
+          cmake --build --preset "$PRESET" --target rufin-stage
+          echo "STAGE_DIR=$(cygpath -m "$PWD/.local/build/cmake/$PRESET/$PROJECT_NAME")" >> "$GITHUB_ENV"
+          echo "SIGNED_VERSION=${RELEASE_TAG#v}" >> "$GITHUB_ENV"
+
+      - name: Upload programs for signing
+        id: unsigned-programs
+        if: inputs.sign
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: Rufin-windows-programs-unsigned
+          path: |
+            ${{ env.STAGE_DIR }}/bin/rufin.exe
+            ${{ env.STAGE_DIR }}/cli/${{ env.COMMAND_NAME }}.exe
+            ${{ env.STAGE_DIR }}/Uninstall.exe
+          if-no-files-found: error
+          retention-days: 1
+
+      # Each signing request waits until a maintainer approves it on SignPath.
+      - name: Sign programs
+        if: inputs.sign
+        uses: signpath/github-action-submit-signing-request@a2c5b60d9c75f073142b653c354b632eedce097b # v3.2
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: 66583f0e-d018-40aa-bdf1-7c30d97f98a3
+          project-slug: rufin
+          signing-policy-slug: release-signing
+          artifact-configuration-slug: binaries
+          github-artifact-id: ${{ steps.unsigned-programs.outputs.artifact-id }}
+          parameters: |
+            version: ${{ toJSON(env.SIGNED_VERSION) }}
+          wait-for-completion-timeout-in-seconds: 7200
+          output-artifact-directory: ${{ env.STAGE_DIR }}
+
+      - name: Build Windows installer
+        shell: msys2 {0}
+        run: cmake --build --preset "$PRESET" --target rufin-installer
+
+      - name: Upload installer for signing
+        id: unsigned-installer
+        if: inputs.sign
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: Rufin-setup-unsigned.exe
+          path: dist/${{ env.PROJECT_NAME }}-*-setup.exe
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Sign installer
+        if: inputs.sign
+        uses: signpath/github-action-submit-signing-request@a2c5b60d9c75f073142b653c354b632eedce097b # v3.2
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: 66583f0e-d018-40aa-bdf1-7c30d97f98a3
+          project-slug: rufin
+          signing-policy-slug: release-signing
+          artifact-configuration-slug: installer
+          github-artifact-id: ${{ steps.unsigned-installer.outputs.artifact-id }}
+          parameters: |
+            version: ${{ toJSON(env.SIGNED_VERSION) }}
+          wait-for-completion-timeout-in-seconds: 7200
+          output-artifact-directory: dist
 
       - name: Verify installation, upgrade, and executable startup
         shell: pwsh
+        env:
+          SIGNED: ${{ inputs.sign }}
         run: |
           $stage = Join-Path $env:LOCALAPPDATA "Programs/${env:PROJECT_NAME}"
           if (Test-Path $stage) {
@@ -156,6 +229,16 @@ jobs:
             foreach ($name in @('LICENSE', 'rufin.ico', 'bin/rufin.exe', "cli/${env:COMMAND_NAME}.exe", 'Uninstall.exe')) {
               if (-not (Test-Path (Join-Path $stage $name))) {
                 throw "Installed file is missing: $name"
+              }
+            }
+          }
+          if ($env:SIGNED -eq 'true') {
+            $signed = @($installer) + @('bin/rufin.exe', "cli/${env:COMMAND_NAME}.exe", 'Uninstall.exe' |
+              ForEach-Object { Join-Path $stage $_ })
+            foreach ($path in $signed) {
+              $signature = Get-AuthenticodeSignature -LiteralPath $path
+              if ($signature.Status -ne 'Valid') {
+                throw "$path is not signed: $($signature.Status) $($signature.StatusMessage)"
               }
             }
           }
@@ -280,7 +363,7 @@ jobs:
           # UCRT64 PATH that the script's cargo and makensis need. Folder 38 is Program Files.
           "$(cygpath -u -F 38)/PowerShell/7/pwsh.exe" -NoProfile -File packaging/windows/check-installer.ps1 \
             -Compiler "$(cygpath -m "$(command -v makensis)")" \
-            -LocaleDir "$(cygpath -m "$PWD/.local/build/cmake/$BUILD_TARGET-package/locale")"
+            -LocaleDir "$(cygpath -m "$PWD/.local/build/cmake/$PRESET/locale")"
 
       - name: Retain executable symbols
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7

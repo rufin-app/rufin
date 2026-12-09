@@ -266,7 +266,8 @@ async function openSource(item = null, integration = null, first = null) {
   if (fileSource) $("source-playlist-save").checked = (await api(`/playlists/source-settings?source=${encodeURIComponent(item.id)}`)).auto_save;
   if (editingSource?.kind === "local")
     $("source-paths").value = editingSource.roots.join("\n");
-  $("excluded-folders").value = (editingSource?.excluded_folders || editingSource?.preset?.file_settings?.excluded_folders || []).join("\n");
+  deviceFolders(item);
+  $("excluded-folders").value = (editingSource?.excluded_titles || editingSource?.excluded_folders || editingSource?.preset?.file_settings?.excluded_folders || []).join("\n");
   if (editingSource?.preset) {
     const preset = editingSource.preset;
     $("source-label").value = preset.credentials.source_name;
@@ -297,13 +298,47 @@ export async function chooseFileIntegration(kind, saved) {
   dialog.showModal();
 }
 
+// The folders chosen on the device itself: each with where it is, and Remove. Adding one
+// takes the device's own folder picker.
+function deviceFolders(item) {
+  const list = $("source-device-folders");
+  const folders = editingSource?.device_folders || [];
+  list.hidden = !folders.length;
+  list.replaceChildren(...folders.map((folder) => {
+    const row = document.createElement("li");
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.textContent = tr("Remove");
+    remove.addEventListener("click", async () => {
+      await api("/sources/local/folders", "DELETE", { path: folder.path });
+      editingSource = await api(`/sources/edit?${new URLSearchParams({ id: item.id })}`);
+      deviceFolders(item);
+      sourceFields();
+    });
+    row.append(`${folder.name} (${folder.unavailable ? tr("Unavailable") : folder.location}) `, remove);
+    return row;
+  }));
+}
+
+// An excluded folder the form shows by its title is saved as the folder it stands for.
+function excludedFolders() {
+  const titles = [...(editingSource?.excluded_titles || [])];
+  const values = [...(editingSource?.excluded_folders || [])];
+  return $("excluded-folders").value.split("\n").filter((path) => path.length).map((path) => {
+    const known = titles.indexOf(path);
+    if (known < 0) return path;
+    titles.splice(known, 1);
+    return values.splice(known, 1)[0];
+  });
+}
+
 function sourceFields() {
   const kind = $("source-kind").value;
   const local = kind === "local";
   const peer = kind === "peer";
   $("local-fields").hidden = !local;
   $("remote-fields").hidden = local || peer;
-  $("source-paths").required = local;
+  $("source-paths").required = local && !editingSource?.device_folders?.length;
   $("server-url").required = !local && !peer && kind !== "plex";
   for (const id of ["username", "password"]) {
     $(id).hidden = kind === "plex";
@@ -500,12 +535,12 @@ function sourceInput() {
     secret = $("password").value,
     trust = $("trust-certificate").checked;
   let input;
-  const excludedFolders = $("excluded-folders").value.split("\n").filter((path) => path.length);
+  const excluded = excludedFolders();
   if (kind === "local")
     input = {
       type: "local",
       data: {
-        ...(editingSource ? { excluded_folders: excludedFolders } : {}),
+        ...(editingSource ? { excluded_folders: excluded } : {}),
         roots: $("source-paths")
           .value.split("\n")
           .map((path) => path.trim())
@@ -520,7 +555,7 @@ function sourceInput() {
         settings: {
           ...(editingSource?.preset?.file_settings || { alternate_urls: [], folders: [], domain: "", certificate_pem: null, require_smb_encryption: false }),
           url,
-          excluded_folders: excludedFolders,
+          excluded_folders: excluded,
           username,
           authentication: $("authentication").value,
           trust_invalid_certificate: trust,
@@ -573,7 +608,7 @@ function sourceInput() {
           name,
           settings: {
             ...preset.file_settings,
-            excluded_folders: excludedFolders,
+            excluded_folders: excluded,
             url,
             username,
             authentication: $("authentication").value,

@@ -258,11 +258,11 @@ impl LocalSource {
         Ok(Self {
             roots,
             excluded_folders,
-            documents: config
-                .document_roots
-                .into_iter()
-                .map(|root| crate::file::remote::FileSource::documents(configuration, root))
-                .collect(),
+            documents: document_sources(
+                configuration,
+                config.document_roots,
+                &config.excluded_folders,
+            ),
             artwork: walk::ArtworkState::default(),
             links: Arc::default(),
             walked: walk::Walked::default(),
@@ -324,6 +324,22 @@ impl LocalSource {
         })
     }
 
+    /// The storage volume a folder of the device's media collection stands for, as the
+    /// collection of that volume alone: the collection lists every volume under its name.
+    pub(crate) fn collection_volume(&self, locator: &str) -> Option<String> {
+        self.documents.iter().find_map(|source| {
+            let root = &source.document_access()?.root;
+            let collection = root.uri.strip_prefix("content://media/")?;
+            let volume = locator.strip_prefix(&source.location("").ok()?)?;
+            (!volume.is_empty() && !volume.contains('/')).then(|| {
+                format!(
+                    "content://media/{volume}/{}",
+                    collection.split_once('/').map_or("", |(_, rest)| rest)
+                )
+            })
+        })
+    }
+
     pub(crate) fn document_playlist(
         &self,
         path: &str,
@@ -369,6 +385,54 @@ impl LocalSource {
         Ok(roots)
     }
 
+    /// Has each document folder leave what another one lists to that one, so no file is
+    /// listed twice: the device's media collection is on every volume, and a chosen folder
+    /// there also reads the pictures, lyrics and playlists beside its music. A folder whose
+    /// place the device does not tell leaves nothing.
+    async fn leave_held_folders(&self) {
+        let roots = self
+            .document_roots()
+            .into_iter()
+            .map(|root| root.uri)
+            .collect::<Vec<_>>();
+        if roots.len() < 2 {
+            return;
+        }
+        let places = tokio::task::spawn_blocking(move || {
+            roots
+                .iter()
+                .map(|root| {
+                    crate::file::documents::document_folder_places(root).unwrap_or_default()
+                })
+                .collect::<Vec<_>>()
+        })
+        .await
+        .unwrap_or_default();
+        for (index, source) in self.documents.iter().enumerate() {
+            let Some(own) = places.get(index) else {
+                return;
+            };
+            let held = places
+                .iter()
+                .enumerate()
+                .filter(|(other, _)| *other != index)
+                .flat_map(|(_, other)| other)
+                .flat_map(|other| {
+                    own.iter().filter_map(|own| {
+                        let inside = Path::new(&other.path).strip_prefix(&own.path).ok()?;
+                        let inside = inside.to_str().filter(|inside| !inside.is_empty())?;
+                        Some(
+                            format!("{}/{inside}", own.prefix)
+                                .trim_matches('/')
+                                .to_owned(),
+                        )
+                    })
+                })
+                .collect();
+            source.leave(held);
+        }
+    }
+
     /// Walks the folders, then each document folder. One that could not be listed fails the
     /// walk once the others are walked.
     pub(crate) async fn walk(
@@ -408,6 +472,7 @@ impl LocalSource {
         )
         .await
         .err();
+        self.leave_held_folders().await;
         for source in &self.documents {
             if matches!(failure, Some(SourceError::Cancelled)) {
                 break;
@@ -665,11 +730,7 @@ pub(crate) fn edit(
     };
     let mut source = LocalSource::from_roots(roots)?;
     let document_roots = LocalSourceConfig::from_configuration(&current)?.document_roots;
-    source.documents = document_roots
-        .iter()
-        .cloned()
-        .map(|root| crate::file::remote::FileSource::documents(&current, root))
-        .collect();
+    source.documents = document_sources(&current, document_roots.clone(), &excluded_folders);
     source.excluded_folders = excluded_paths(source.roots(), &excluded_folders);
     let configuration = crate::config::encode_provider_payload(
         current.source_id.clone(),
@@ -688,6 +749,33 @@ pub(crate) fn edit(
     Ok(SourceEditResult::Connected(Box::new(
         ConnectedSource::local(configuration, source),
     )))
+}
+
+/// The document folders' sources, each without the folders `excluded` names in it: a folder
+/// under its location, or a relative path, which names a folder in every library folder.
+fn document_sources(
+    configuration: &SourceConfiguration,
+    roots: Vec<crate::DocumentRoot>,
+    excluded: &[PathBuf],
+) -> Vec<crate::file::remote::FileSource> {
+    roots
+        .into_iter()
+        .map(|root| {
+            let location = root.location();
+            let excluded = excluded
+                .iter()
+                .filter_map(|folder| folder.to_str())
+                .filter_map(|folder| match folder.strip_prefix(&location) {
+                    Some(inside) => Some(inside),
+                    None => (!folder.contains("://") && !Path::new(folder).is_absolute())
+                        .then_some(folder),
+                })
+                .map(|folder| folder.trim_matches('/').to_owned())
+                .filter(|folder| !folder.is_empty())
+                .collect();
+            crate::file::remote::FileSource::documents(configuration, root, excluded)
+        })
+        .collect()
 }
 
 pub(crate) fn configured_roots(roots: Vec<PathBuf>) -> SourceResult<Vec<PathBuf>> {

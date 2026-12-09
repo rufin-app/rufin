@@ -412,6 +412,42 @@ impl AndroidRuntime {
             .map_err(error)
     }
 
+    /// Takes the folder `path`, as the Local folder list names it, out of the Local source.
+    pub async fn remove_local_folder(&self, path: String) -> Result<(), AndroidError> {
+        self.products
+            .source
+            .remove_local_folder(path)
+            .recv()
+            .await
+            .map_err(error)?
+            .map_err(error)
+    }
+
+    /// Leaves the folder at document `uri`, inside a library folder, out of the Local source.
+    pub async fn exclude_document_folder(&self, uri: String) -> Result<(), AndroidError> {
+        self.products
+            .source
+            .exclude_document_folder(uri)
+            .recv()
+            .await
+            .map_err(error)?
+            .map_err(error)
+    }
+
+    /// Saves the folders the Local source leaves out.
+    pub async fn set_local_excluded_folders(
+        &self,
+        folders: Vec<String>,
+    ) -> Result<(), AndroidError> {
+        self.products
+            .source
+            .set_local_excluded_folders(folders.into_iter().map(Into::into).collect())
+            .recv()
+            .await
+            .map_err(error)?
+            .map_err(error)
+    }
+
     pub fn subscribe_playback(&self) -> Arc<AndroidPlaybackSubscription> {
         Arc::new(AndroidPlaybackSubscription::new(&self.products))
     }

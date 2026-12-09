@@ -4,13 +4,14 @@ use std::path::{self, MAIN_SEPARATOR, Path};
 use crate::Result;
 use crate::process::{repo_root, run_command, temp_path, write_string};
 
-const USAGE: &str = "Usage: cargo run --locked -p xtask -- generate windows-installer STAGE_DIR LOCALE_DIR MAKENSIS OUTPUT_DIR VERSION PROJECT_NAME DISPLAY_NAME APP_ID COMMAND_NAME";
+const INSTALLER_USAGE: &str = "Usage: cargo run --locked -p xtask -- generate windows-installer STAGE_DIR LOCALE_DIR MAKENSIS OUTPUT_DIR VERSION PROJECT_NAME DISPLAY_NAME APP_ID COMMAND_NAME";
+const UNINSTALLER_USAGE: &str = "Usage: cargo run --locked -p xtask -- generate windows-uninstaller STAGE_DIR LOCALE_DIR MAKENSIS VERSION PROJECT_NAME DISPLAY_NAME APP_ID COMMAND_NAME";
+const UNINSTALLER: &str = "Uninstall.exe";
 
 struct Installer<'a> {
     stage: &'a Path,
     locale_dir: &'a Path,
     compiler: &'a str,
-    output_dir: &'a Path,
     version: &'a str,
     project_name: &'a str,
     display_name: &'a str,
@@ -18,38 +19,21 @@ struct Installer<'a> {
     command_name: &'a str,
 }
 
-pub(crate) fn command(args: Vec<String>) -> Result<()> {
-    let [
-        stage,
-        locale_dir,
-        compiler,
-        output_dir,
-        version,
-        project_name,
-        display_name,
-        app_id,
-        command_name,
-    ] = args.as_slice()
-    else {
-        return Err(USAGE.into());
+/// Packs the stage, which holds the Uninstall.exe of `windows-uninstaller`, into OUTPUT_DIR.
+pub(crate) fn installer_command(args: Vec<String>) -> Result<()> {
+    let [stage, locale_dir, compiler, output_dir, identity @ ..] = args.as_slice() else {
+        return Err(INSTALLER_USAGE.into());
     };
-    let installer = Installer {
-        stage: Path::new(stage),
-        locale_dir: Path::new(locale_dir),
-        compiler,
-        output_dir: Path::new(output_dir),
-        version,
-        project_name,
-        display_name,
-        app_id,
-        command_name,
+    Installer::new(stage, locale_dir, compiler, identity, INSTALLER_USAGE)?
+        .run(Some(Path::new(output_dir)))
+}
+
+/// Writes the stage's Uninstall.exe, so it can be signed before the installer packs it.
+pub(crate) fn uninstaller_command(args: Vec<String>) -> Result<()> {
+    let [stage, locale_dir, compiler, identity @ ..] = args.as_slice() else {
+        return Err(UNINSTALLER_USAGE.into());
     };
-    let work = temp_path("windows-installer");
-    fs::create_dir_all(&work)?;
-    let built = installer.build(&work);
-    let removed = fs::remove_dir_all(&work);
-    built?;
-    Ok(removed?)
+    Installer::new(stage, locale_dir, compiler, identity, UNINSTALLER_USAGE)?.run(None)
 }
 
 /// Prefixes a makensis option the way the host's makensis parses it.
@@ -58,8 +42,40 @@ pub(crate) fn makensis_option(name: &str) -> String {
     format!("{prefix}{name}")
 }
 
-impl Installer<'_> {
-    fn build(&self, work: &Path) -> Result<()> {
+impl<'a> Installer<'a> {
+    fn new(
+        stage: &'a str,
+        locale_dir: &'a str,
+        compiler: &'a str,
+        identity: &'a [String],
+        usage: &str,
+    ) -> Result<Self> {
+        let [version, project_name, display_name, app_id, command_name] = identity else {
+            return Err(usage.into());
+        };
+        Ok(Self {
+            stage: Path::new(stage),
+            locale_dir: Path::new(locale_dir),
+            compiler,
+            version,
+            project_name,
+            display_name,
+            app_id,
+            command_name,
+        })
+    }
+
+    /// Builds the installer into `output`, or without one only the stage's Uninstall.exe.
+    fn run(&self, output: Option<&Path>) -> Result<()> {
+        let work = temp_path("windows-installer");
+        fs::create_dir_all(&work)?;
+        let built = self.build(&work, output);
+        let removed = fs::remove_dir_all(&work);
+        built?;
+        Ok(removed?)
+    }
+
+    fn build(&self, work: &Path, output: Option<&Path>) -> Result<()> {
         let root = repo_root()?;
         let languages = work.join("languages.nsh");
         let inventory = work.join("install-files.txt");
@@ -68,12 +84,32 @@ impl Installer<'_> {
             &crate::windows_i18n::languages(self.locale_dir, self.compiler)?,
         )?;
         write_inventory(self.stage, &inventory)?;
-        fs::create_dir_all(self.output_dir)?;
         let stage = native(self.stage)?;
-        let defines = [
-            ("RUFIN_STAGE_FILES", format!("{stage}{MAIN_SEPARATOR}*")),
+        let uninstaller = self.stage.join(UNINSTALLER);
+        let pass = match output {
+            Some(output) => {
+                if !uninstaller.is_file() {
+                    return Err(format!(
+                        "{} is missing; generate windows-uninstaller writes it",
+                        uninstaller.display()
+                    )
+                    .into());
+                }
+                fs::create_dir_all(output)?;
+                vec![
+                    ("RUFIN_STAGE_FILES", format!("{stage}{MAIN_SEPARATOR}*")),
+                    ("RUFIN_OUTPUT_DIR", native(output)?),
+                ]
+            }
+            // The uninstaller is all this pass keeps, so its installer packs only the license.
+            None => vec![
+                ("RUFIN_STAGE_FILES", native(&self.stage.join("LICENSE"))?),
+                ("RUFIN_OUTPUT_DIR", native(work)?),
+                ("RUFIN_UNINSTALLER", native(&uninstaller)?),
+            ],
+        };
+        let defines = pass.into_iter().chain([
             ("RUFIN_STAGE_DIR", stage),
-            ("RUFIN_OUTPUT_DIR", native(self.output_dir)?),
             (
                 "RUFIN_ASSET_DIR",
                 native(&root.join("packaging/windows/assets"))?,
@@ -86,14 +122,10 @@ impl Installer<'_> {
             ("RUFIN_PROJECT_NAME", self.project_name.to_owned()),
             ("RUFIN_VERSION", self.version.to_owned()),
             ("RUFIN_VERSION_QUAD", version_quad(self.version)?),
-        ];
+        ]);
         // Warnings are errors: an unknown define stays literal text in the installer.
         let mut args = vec![makensis_option("WX")];
-        args.extend(
-            defines
-                .into_iter()
-                .map(|(name, value)| makensis_option(&format!("D{name}={value}"))),
-        );
+        args.extend(defines.map(|(name, value)| makensis_option(&format!("D{name}={value}"))));
         args.push(native(&root.join("packaging/windows/rufin.nsi"))?);
         run_command(self.compiler, args)
     }
@@ -145,6 +177,10 @@ fn write_inventory(root: &Path, output: &Path) -> Result<()> {
             let path = entry.path();
             let relative =
                 crate::process::path_to_slash(path.strip_prefix(root)?).replace('/', "\\");
+            if relative == UNINSTALLER {
+                // The installer backs up and deletes Uninstall.exe by name, as one it wrote itself.
+                continue;
+            }
             if entry.file_type()?.is_dir() {
                 directories.push(relative);
                 pending.push(path);

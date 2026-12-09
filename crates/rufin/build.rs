@@ -12,8 +12,8 @@ fn main() -> BuildResult<()> {
     let manifest_dir = cargo_env_path("CARGO_MANIFEST_DIR")?;
     let icon_path = manifest_dir.join("../../packaging/windows/assets/rufin.ico");
 
+    // The app and its command (`crates/cli`) share this script; Cargo reruns it when it changes.
     println!("cargo:rerun-if-changed={}", icon_path.display());
-    println!("cargo:rerun-if-changed=build.rs");
     println!("cargo:rerun-if-env-changed=CARGO_FEATURE_DEVELOPMENT");
     println!("cargo:rerun-if-env-changed=CARGO_FEATURE_NIGHTLY");
     println!("cargo:rerun-if-env-changed=RUFIN_VERSION");
@@ -51,7 +51,7 @@ fn compile_windows_resource(icon_path: &Path) -> BuildResult<()> {
     }
 
     println!(
-        "cargo:rustc-link-arg-bin=rufin={}",
+        "cargo:rustc-link-arg-bins={}",
         compiled_resource_path.display()
     );
     Ok(())
@@ -71,6 +71,11 @@ fn windows_resource_script() -> BuildResult<String> {
         "Rufin"
     };
     let [major, minor, patch, build] = windows_version_numbers(&package_version);
+    // Signing requires every signed program to name the product and its version.
+    let (program, description) = match env::var("CARGO_PKG_NAME")?.as_str() {
+        "cli" => ("rufin-cli", format!("{display_name} command")),
+        _ => ("rufin", display_name.to_owned()),
+    };
 
     Ok(format!(
         r#"#define APP_ICON 1
@@ -92,10 +97,10 @@ BEGIN
     BEGIN
         BLOCK "040904B0"
         BEGIN
-            VALUE "FileDescription", "{display_name}\0"
+            VALUE "FileDescription", "{description}\0"
             VALUE "FileVersion", VER_FILEVERSION_STR
-            VALUE "InternalName", "rufin\0"
-            VALUE "OriginalFilename", "rufin.exe\0"
+            VALUE "InternalName", "{program}\0"
+            VALUE "OriginalFilename", "{program}.exe\0"
             VALUE "ProductName", "{display_name}\0"
             VALUE "ProductVersion", VER_FILEVERSION_STR
         END

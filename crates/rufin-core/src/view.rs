@@ -1942,8 +1942,9 @@ impl View {
         }
     }
 
-    /// Reads the page again with `options` and current settings. A folder keeps the folder it
-    /// opened, so new child folders show when the route opens again. Album, artist track, genre
+    /// Reads the page again with `options` and current settings. A server's folder keeps the
+    /// folders it opened with, so new child folders show when the route opens again; a file
+    /// source's folder lists them again. Album, artist track, genre
     /// and mood pages read their rows and header again, so a collection that is gone reads as
     /// missing; Discography keeps its header.
     pub async fn reread(
@@ -1960,11 +1961,27 @@ impl View {
         let settings = self.owner.shared.settings.committed();
         match (&self.body, &self.selected) {
             (Body::Folders { projection, .. }, Some(selected)) => {
-                let tracks = folder_tracks(&self.route, selected, projection, &options, &settings);
-                let plan = Plan::Folders {
-                    projection: projection.clone(),
-                    tracks,
+                // A file source's folders are listed from the Store, where a folder added
+                // to the library or found by a scan since shows; a server is asked once.
+                let listed = self
+                    .owner
+                    .configuration(&selected.source_id)
+                    .is_some_and(|source| source.is(library::SourceKind::file_library));
+                let projection = match &self.route {
+                    Route::Folders { path } if listed => {
+                        crate::source::folders::resolve_folder(
+                            &self.owner,
+                            self.catalog(),
+                            selected,
+                            path.last().map(|item| item.id.as_str()),
+                            cancel,
+                        )
+                        .await?
+                    }
+                    _ => projection.clone(),
                 };
+                let tracks = folder_tracks(&self.route, selected, &projection, &options, &settings);
+                let plan = Plan::Folders { projection, tracks };
                 read(self.again(options, settings), plan, None, seed, cancel).await
             }
             (
