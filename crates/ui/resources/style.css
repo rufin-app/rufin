@@ -3955,12 +3955,6 @@ modelbutton.rufin-menu-destructive {
   }
 }
 
-@keyframes placeholder-filled {
-  from {
-    opacity: 0;
-  }
-}
-
 .track-skeleton:not(.album-detail-row):not(.row-favorite-button),
 .collection-grid-text-skeleton,
 .collection-grid-cover-skeleton,
@@ -3972,8 +3966,13 @@ modelbutton.rufin-menu-destructive {
     placeholder-shimmer 1600ms ease-in-out 220ms infinite;
 }
 
-.placeholder-filled {
-  animation: placeholder-filled 120ms ease-out;
+.placeholder-fills {
+  transition: opacity 120ms ease-out;
+}
+
+.placeholder-fills.placeholder-filled {
+  opacity: 0;
+  transition: none;
 }
 
 .track-skeleton {

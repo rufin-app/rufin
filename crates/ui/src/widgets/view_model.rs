@@ -241,15 +241,17 @@ pub fn connect_row_bind(
 }
 
 /// Marks `widget` as holding the place of text still being read, or as filled: text that
-/// replaces a placeholder fades in.
+/// replaces a placeholder fades in. The fade is a transition, which runs only when the text
+/// arrives; an animation would play again each time the widget is restyled.
 pub fn set_text_placeholder(widget: &impl IsA<gtk::Widget>, class: &str, placeholder: bool) {
     let widget = widget.as_ref();
     if placeholder {
         widget.remove_css_class("placeholder-filled");
+        widget.add_css_class("placeholder-fills");
         widget.add_css_class(class);
     } else if widget.has_css_class(class) {
         widget.remove_css_class(class);
-        widget.add_css_class("placeholder-filled");
+        crate::player::fullscreen::arrive(widget, "placeholder-filled");
     }
 }
 

@@ -36,6 +36,8 @@ pub struct QueueState {
     pub playing: TrackRowPlayingIndicator,
     pub render_queued: Cell<bool>,
     reveal_current: [Cell<bool>; 2],
+    /// The row the user played from the queue, until it plays.
+    activated: Cell<Option<usize>>,
 }
 
 impl QueueState {
@@ -51,6 +53,7 @@ impl QueueState {
             playing: TrackRowPlayingIndicator::new(),
             render_queued: Cell::new(false),
             reveal_current: Default::default(),
+            activated: Cell::new(None),
         }
     }
 
@@ -880,30 +883,21 @@ fn build_queue_table(
 
     let activate = Rc::downgrade(shell);
     let activate_model = model.clone();
-    table.connect_activate(move |table, position| {
+    table.connect_activate(move |_, position| {
         let Some(object) = activate_model
             .item(position)
             .and_then(|item| item.downcast::<RowItem>().ok())
         else {
             return;
         };
-        table.scroll_to(position, None, gtk::ListScrollFlags::FOCUS, None);
-        if let Some(focus) = table.root().and_then(|root| root.focus())
-            && focus.is_ancestor(table)
-            && let Some(bounds) = focus.compute_bounds(table)
-            && let Some(adjustment) = table.vadjustment()
-        {
-            let page = adjustment.page_size();
-            let viewport_top = f64::from(table.height()) - page;
-            let center = f64::from(bounds.y() + bounds.height() / 2.0);
-            let maximum = (adjustment.upper() - page).max(adjustment.lower());
-            adjustment.set_value(
-                (adjustment.value() + center - viewport_top - page / 2.0)
-                    .clamp(adjustment.lower(), maximum),
-            );
-        }
         let row = object.value::<Arc<QueueRow>>().expect("Queue row");
-        let Some(window) = activate.upgrade().and_then(|shell| shell.shell()) else {
+        let Some(player) = activate.upgrade() else {
+            return;
+        };
+        if let Some(queue) = player.selected_queue() {
+            queue.activated.set(Some(row.position));
+        }
+        let Some(window) = player.shell() else {
             return;
         };
         let activate = window.products.playback.clone();
@@ -1321,7 +1315,34 @@ impl crate::player::PlayerUi {
             .as_deref()
             .map(|player| player.queue_window.clone())
             .unwrap_or_default();
+        // The rows on screen stay where they are while rows come or go around them, and when
+        // a row the user played starts. When playback moves on by itself, or by Next or
+        // Previous, the view keeps its offset, so the playing row takes the place of the one
+        // before it.
+        let current = self
+            .selected_playback()
+            .and_then(|player| player.queue.current_index);
+        let previous = *queue.current.borrow();
+        let follow = current != previous && queue.activated.get() != current;
+        if current != previous {
+            queue.activated.set(None);
+        }
+        let held = [
+            &self.right_panel.queue_panel,
+            &self.views.fullscreen_player.queue_panel,
+        ]
+        .map(|panel| {
+            queue_panel_scroller(panel)
+                .filter(|scroller| !follow && scroller.is_mapped())
+                .and_then(|scroller| {
+                    let top = queue_view_top(&scroller, &queue.rows.borrow())?;
+                    Some((scroller, top))
+                })
+        });
         queue.install(window);
+        for (scroller, top) in held.into_iter().flatten() {
+            hold_queue_view_top(&scroller, &queue.rows.borrow(), top);
+        }
         drop(queue);
         self.render_queue_panel();
     }
@@ -1555,6 +1576,30 @@ fn queue_scroller_in(widget: &gtk::Widget) -> Option<gtk::ScrolledWindow> {
         child = widget.next_sibling();
     }
     None
+}
+
+/// The queue position of the first row `scroller` shows whole.
+fn queue_view_top(scroller: &gtk::ScrolledWindow, rows: &[Arc<QueueRow>]) -> Option<usize> {
+    let adjustment = scroller.vadjustment();
+    if rows.is_empty() || adjustment.upper() <= 0.0 {
+        return None;
+    }
+    // Queue rows share one height.
+    let height = adjustment.upper() / rows.len() as f64;
+    let index = ((adjustment.value() / height).ceil() as usize).min(rows.len() - 1);
+    Some(rows[index].position)
+}
+
+/// Anchors the row at queue position `top` where it shows, after rows came or went around it.
+/// GtkColumnView keeps the scroll offset instead, which slides every row on screen; until its
+/// next layout the row is still drawn where it was, so scrolling to it pins it there.
+fn hold_queue_view_top(scroller: &gtk::ScrolledWindow, rows: &[Arc<QueueRow>], top: usize) {
+    let Some(table) = scroller.child().and_downcast::<gtk::ColumnView>() else {
+        return;
+    };
+    if let Some(index) = rows.iter().position(|row| row.position == top) {
+        table.scroll_to(index as u32, None, gtk::ListScrollFlags::NONE, None);
+    }
 }
 
 fn reveal_queue_current_row(scroller: &gtk::ScrolledWindow, position: usize, top: bool) -> bool {
