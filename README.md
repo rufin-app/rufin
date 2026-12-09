@@ -9,7 +9,7 @@
 
 Rufin is a fast, native music player for local folders, network shares and music servers, on Linux, Windows, macOS and Android. It offers deep customization for its appearance and behavior, rich library browsing and management experience with in-app lyrics/metadata/artwork searching & editing, and a careful playback engine powered by GStreamer.
 
-Rufin Connect securely syncs your devices and moves playback between them, and Rooms let you listen together with friends; Rufin can also run headless, be scripted, or be controlled from its Web UI.
+Rufin Connect securely syncs your devices and moves playback between them, and Rooms let you listen together with friends; all of them P2P, without a server. Rufin can also run headless, be scripted, be controlled from CLI or its Web UI.
 
 <p align="center">
   <a href="https://flathub.org/apps/app.rufin.rufin"><img height="40" align="middle" alt="Get it on Flathub" src="https://flathub.org/api/badge?svg&locale=en"></a>&nbsp;&nbsp;
@@ -23,7 +23,7 @@ Rufin Connect securely syncs your devices and moves playback between them, and R
 
 ## Features
 
-| | |
+| Area | Description |
 |---|---|
 | [**Sources**](https://rufin.app/docs/sources) | Local folders, WebDAV / Nextcloud and SMB shares with no mount needed, Jellyfin, Emby, Plex, Navidrome and OpenSubsonic servers, and internet radio. Rufin stores most values servers don't support itself. |
 | [**Playback**](https://rufin.app/docs/playback/sound) | True gapless playback or equal-power crossfade, ReplayGain and EBU R128 normalization, graphic and parametric equalizer with AutoEQ/APO import, crossfeed, playback speed and pitch. Auto DJ keeps the queue filled with ListenBrainz recommendations. Past queues, including queues from other devices and clients are shown. Broad codec support, and CUE sheets as separate playable tracks. |
