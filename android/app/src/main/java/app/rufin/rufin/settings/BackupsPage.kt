@@ -132,10 +132,9 @@ internal fun BackupContentsControls(contents: BackupContents, change: (BackupCon
         SettingsSwitch(translate("Saved logins"), contents.savedLogins) { change(contents.copy(savedLogins = it)) }
         SettingsSwitch(translate("Playlists"), contents.playlists) { change(contents.copy(playlists = it)) }
         SettingsSwitch(translate("Favorites and ratings"), contents.favorites) { change(contents.copy(favorites = it)) }
-        SettingsSwitch(translate("Local imports and access"), contents.localImports) { change(contents.copy(localImports = it)) }
         SettingsSwitch(translate("Activity"), contents.activity) { change(contents.copy(activity = it)) }
         SettingsSwitch(translate("Queue"), contents.queue) { change(contents.copy(queue = it)) }
     }
 }
 
-internal fun defaultBackupContents() = BackupContents(true, true, true, true, true, true, true)
+internal fun defaultBackupContents() = BackupContents(true, true, true, true, true, true)

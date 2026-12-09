@@ -6,23 +6,21 @@ use rufin_core::backup::format::{BackupContents, BackupFrequency};
 use std::cell::Cell;
 use std::rc::Rc;
 
-const CONTENT_FIELDS: [fn(&mut BackupContents) -> &mut bool; 7] = [
+const CONTENT_FIELDS: [fn(&mut BackupContents) -> &mut bool; 6] = [
     |v| &mut v.settings,
     |v| &mut v.saved_logins,
     |v| &mut v.playlists,
     |v| &mut v.favorites,
-    |v| &mut v.local_imports,
     |v| &mut v.activity,
     |v| &mut v.queue,
 ];
-fn content_rows(builder: &gtk::Builder, mut selected: BackupContents) -> [adw::SwitchRow; 7] {
+fn content_rows(builder: &gtk::Builder, mut selected: BackupContents) -> [adw::SwitchRow; 6] {
     let resource = "preferences/dialogs/backup.ui";
     let ids = [
         "settings",
         "saved_logins",
         "playlists",
         "favorites",
-        "local_imports",
         "activity",
         "queue",
     ];
@@ -33,7 +31,7 @@ fn content_rows(builder: &gtk::Builder, mut selected: BackupContents) -> [adw::S
         row
     })
 }
-fn selected_contents(rows: &[adw::SwitchRow; 7]) -> BackupContents {
+fn selected_contents(rows: &[adw::SwitchRow; 6]) -> BackupContents {
     let mut contents = BackupContents::default();
     for (index, row) in rows.iter().enumerate() {
         *CONTENT_FIELDS[index](&mut contents) = row.is_active();

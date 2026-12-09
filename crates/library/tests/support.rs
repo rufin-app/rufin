@@ -462,7 +462,6 @@ fn group(name: &str) -> library::StateGroups {
     library::StateGroups {
         playlists: false,
         favorites: name == "user-state.jsonl",
-        local_imports: name == "local-locators.jsonl",
         activity: name == "activity.jsonl",
         queue: name == "queue.jsonl",
     }
@@ -476,7 +475,6 @@ pub async fn restore(catalog: &Catalog, files: &[(&str, &[u8])]) -> library::Bac
         std::fs::write(directory.path().join(name), contents).unwrap();
         let file = group(name);
         groups.favorites |= file.favorites;
-        groups.local_imports |= file.local_imports;
         groups.activity |= file.activity;
         groups.queue |= file.queue;
     }

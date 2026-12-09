@@ -360,7 +360,6 @@ mod tests {
         let groups = crate::StateGroups {
             playlists: true,
             favorites: false,
-            local_imports: false,
             activity: false,
             queue: false,
         };

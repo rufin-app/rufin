@@ -1054,7 +1054,6 @@ impl ConnectOwner {
                         .clear_state(library::StateGroups {
                             playlists: true,
                             favorites: true,
-                            local_imports: true,
                             activity: true,
                             queue: true,
                         })

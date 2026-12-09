@@ -7,8 +7,7 @@ use crate::catalog::snapshot::Packed;
 use crate::catalog::views::Downloaded;
 use crate::catalog::write::Write;
 use crate::{
-    Catalog, CatalogKind, LibraryError, LibraryResult, LocalAccessFileKey, ReadCancellation,
-    SourceKey, TrackKey,
+    Catalog, CatalogKind, LibraryResult, LocalAccessFileKey, ReadCancellation, SourceKey, TrackKey,
 };
 
 pub(crate) fn whole_file_cue_sql(track: &str, details: &str) -> String {
@@ -97,7 +96,7 @@ pub struct FileAt {
     pub track: Option<String>,
 }
 
-#[derive(Clone, Debug, serde::Serialize, serde::Deserialize, FromRow)]
+#[derive(Clone, Debug)]
 pub struct LocalLocatorWrite {
     pub source_id: Option<String>,
     pub media_uri: String,
@@ -711,54 +710,6 @@ pub(crate) async fn write_local_locator(
         .bind(source).bind(&locator.media_uri).bind(&locator.origin).bind(&locator.path).bind(&locator.root).bind(&locator.relative_path).bind(&locator.access_uri).fetch_one(write.connection().await?).await?;
     write.read_downloads(&[&locator.media_uri]).await?;
     Ok(key)
-}
-
-pub(crate) async fn export_local_locators_jsonl_on(
-    connection: &mut sqlx::SqliteConnection,
-    mut output: impl std::io::Write,
-) -> LibraryResult<u64> {
-    use futures_util::TryStreamExt;
-    output.write_all(b"{\"version\":1}\n")?;
-    let mut rows = sqlx::query_as::<_, LocalLocatorWrite>("SELECT source.object_id source_id,locator.media_uri,locator.origin,locator.path,locator.root,locator.relative_path,locator.access_uri FROM main.local_locators locator LEFT JOIN main.sources source USING(source_key) ORDER BY locator.local_access_file_key").fetch(&mut *connection);
-    let mut count = 0;
-    while let Some(row) = rows.try_next().await? {
-        serde_json::to_writer(&mut output, &row)?;
-        output.write_all(b"\n")?;
-        count += 1;
-    }
-    Ok(count)
-}
-/// Restores imported and mapped locators. Downloads are not part of a backup; lines of
-/// released backups that name a download are skipped.
-pub(crate) async fn import_local_locators_jsonl_on(
-    write: &mut Write<'_>,
-    input: impl std::io::BufRead,
-) -> LibraryResult<u64> {
-    let mut lines = input.lines();
-    let header = lines
-        .next()
-        .transpose()?
-        .ok_or_else(|| LibraryError::InvalidRequest("missing locator format version".into()))?;
-    if serde_json::from_str::<serde_json::Value>(&header)?
-        .get("version")
-        .and_then(serde_json::Value::as_u64)
-        != Some(1)
-    {
-        return Err(LibraryError::InvalidRequest(
-            "unsupported locator format version".into(),
-        ));
-    }
-    let mut count = 0;
-    for line in lines {
-        let locator = serde_json::from_str::<LocalLocatorWrite>(&line?)?;
-        // Downloads and folder mappings are not locators any more.
-        if matches!(locator.origin.as_str(), "download" | "mapping") {
-            continue;
-        }
-        write_local_locator(write, &locator).await?;
-        count += 1;
-    }
-    Ok(count)
 }
 
 impl Catalog {

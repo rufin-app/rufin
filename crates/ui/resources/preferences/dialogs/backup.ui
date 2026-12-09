@@ -40,7 +40,6 @@
     <child><object class="AdwSwitchRow" id="content_saved_logins"><property name="title" translatable="yes">Saved logins</property></object></child>
     <child><object class="AdwSwitchRow" id="content_playlists"><property name="title" translatable="yes">Playlists</property></object></child>
     <child><object class="AdwSwitchRow" id="content_favorites"><property name="title" translatable="yes">Favorites and ratings</property></object></child>
-    <child><object class="AdwSwitchRow" id="content_local_imports"><property name="title" translatable="yes">Local imports and access</property></object></child>
     <child><object class="AdwSwitchRow" id="content_activity"><property name="title" translatable="yes">Activity</property></object></child>
     <child><object class="AdwSwitchRow" id="content_queue"><property name="title" translatable="yes">Queue</property></object></child>
   </object>

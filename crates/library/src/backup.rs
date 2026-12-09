@@ -9,7 +9,6 @@ use std::path::Path;
 pub struct StateGroups {
     pub playlists: bool,
     pub favorites: bool,
-    pub local_imports: bool,
     pub activity: bool,
     pub queue: bool,
 }
@@ -23,7 +22,6 @@ impl StateGroups {
             ("stations.jsonl", self.playlists),
             ("user-state.jsonl", self.favorites),
             ("video-pairs.jsonl", self.favorites),
-            ("local-locators.jsonl", self.local_imports),
             ("activity.jsonl", self.activity),
             ("play-counts.jsonl", self.activity),
             ("queue.jsonl", self.queue),
@@ -43,7 +41,6 @@ pub struct BackupRestoreReport {
     pub user_states: u64,
     pub listens: u64,
     pub skipped_listens: u64,
-    pub local_locators: u64,
     /// Store groups are committed even if explicitly selected external writes fail.
     pub warnings: Vec<String>,
 }
@@ -114,11 +111,6 @@ impl Catalog {
             output.flush()?;
             let mut output = private_file(&directory.join("play-counts.jsonl"))?;
             crate::activity::export_play_counts_jsonl_on(&mut transaction, &mut output).await?;
-            output.flush()?;
-        }
-        if contents.local_imports {
-            let mut output = private_file(&directory.join("local-locators.jsonl"))?;
-            crate::local::export_local_locators_jsonl_on(&mut transaction, &mut output).await?;
             output.flush()?;
         }
         transaction.commit().await?;
@@ -217,21 +209,18 @@ impl Catalog {
                 .await?;
             }
         }
-        if contents.local_imports {
-            report.local_locators = crate::local::import_local_locators_jsonl_on(
-                &mut write,
-                open("local-locators.jsonl")?,
-            )
-            .await?;
-        }
         write.commit().await?;
         Ok(report)
     }
 
-    /// Empties selected groups in one transaction, as restoring them from nothing would.
+    /// Empties selected groups in one transaction, as restoring them from nothing would, and
+    /// forgets where this device opens files from.
     pub async fn clear_state(&self, contents: StateGroups) -> LibraryResult<()> {
         let mut write = self.write().await?;
         clear_groups(&mut write, contents).await?;
+        sqlx::query("DELETE FROM main.local_locators")
+            .execute(write.connection().await?)
+            .await?;
         if contents.favorites {
             sqlx::query("DELETE FROM video_pairs")
                 .execute(write.connection().await?)
@@ -268,11 +257,6 @@ async fn clear_groups(
             .execute(&mut *connection)
             .await?;
     }
-    if contents.local_imports {
-        sqlx::query("DELETE FROM main.local_locators")
-            .execute(&mut *connection)
-            .await?;
-    }
     Ok(())
 }
 
@@ -298,7 +282,6 @@ mod tests {
         StateGroups {
             playlists: true,
             favorites: true,
-            local_imports: true,
             activity: true,
             queue: true,
         }
@@ -559,7 +542,6 @@ mod tests {
         let favorites = StateGroups {
             playlists: false,
             favorites: true,
-            local_imports: false,
             activity: false,
             queue: false,
         };
