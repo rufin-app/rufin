@@ -75,7 +75,7 @@ out, so it never reaches the desktop, a Rufin already running or your accounts.
   serves its browser controller.
 - Android: `scripts/emu.py install` builds Rufin and opens it on an emulator without a window,
   then `tree`, `tap`, `type`, `key`, `shot` and `log`. `scripts/emu.py controller` lets
-  `scripts/check.py --run emulator api ...` drive it.
+  `scripts/check.py --run emulator api ...` drive it. Sometimes you can produce weird behavior on emulator that is not possible on real devices, since emulator is slow, and you drive it fast; so a delay/crash might not represent a real issue.
 - Bit-perfect output: `scripts/loopback-capture.py FILE` compares what a run plays to the kernel's
   loopback card with the file.
 
