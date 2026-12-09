@@ -195,4 +195,4 @@ Broader native checks additionally need rustfmt, clippy, cargo-deny, and `msgfmt
 from gettext.
 `cargo-nextest` and `ast-grep` (which CI runs by default) are used when available.
 
-To enable the debug logging, refer to [Debug logging](https://rufin.app/docs/integrations/command-line#debug-logging).
+To enable the debug logging, refer to [Debug logging](https://rufin.app/docs/getting-started/troubleshooting#debug-logging).
