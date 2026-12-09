@@ -14,7 +14,7 @@ Free code signing provided by [SignPath.io](https://about.signpath.io), certific
 
 Releases sign the Windows installer and the programs it installs: `rufin.exe`, the `rufin` command and the uninstaller. CI builds them from the signed release tag, and a maintainer approves each signing request. The libraries the installer bundles, such as GTK and GStreamer, come from MSYS2 and are not signed by Rufin. Nightly builds are not signed.
 
-- Committers and reviewers: [screwy](https://github.com/screwys). 
+- Committers and reviewers: [screwy](https://github.com/screwys)
 - Approvers: [screwy](https://github.com/screwys)
 
 Privacy policy: Rufin collects no [telemetry](#telemetry), and [External Requests](#external-requests) lists every service it contacts and how to turn each off.
