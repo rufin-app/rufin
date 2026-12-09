@@ -296,23 +296,48 @@ jobs:
           set -euo pipefail
           test -n "$GH_TOKEN"
           tag="v$VERSION"
-          credentials="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 --wrap=0)"
-          echo "::add-mask::$credentials"
-          repository="$RUNNER_TEMP/nightly-repository"
-          git clone --quiet --depth 1 "$GITHUB_SERVER_URL/$NIGHTLY_REPOSITORY.git" "$repository"
-          cp "$RUNNER_TEMP/nightly-flake/flake.nix" "$RUNNER_TEMP/nightly-flake/flake.lock" "$repository/"
-          git -C "$repository" add flake.nix flake.lock
-          if ! git -C "$repository" diff --cached --quiet; then
-            git -C "$repository" \
-              -c user.name='Rufin Nightly' -c user.email='nightly@rufin.app' \
-              commit --quiet --message="Rufin Nightly $VERSION"
-            git -C "$repository" -c "http.extraheader=Authorization: Basic $credentials" \
-              push origin HEAD
+          flake="$RUNNER_TEMP/nightly-flake"
+          commit="$(gh api "repos/$NIGHTLY_REPOSITORY/commits/main" --jq .sha)"
+          changed=false
+          for file in flake.nix flake.lock; do
+            published="$(gh api "repos/$NIGHTLY_REPOSITORY/contents/$file?ref=$commit" --jq .sha 2>/dev/null || true)"
+            if [[ "$published" != "$(git hash-object "$flake/$file")" ]]; then
+              changed=true
+            fi
+          done
+          if [[ "$changed" == true ]]; then
+            # GitHub makes the commit, and so signs it.
+            commit="$(
+              jq --null-input \
+                --arg repository "$NIGHTLY_REPOSITORY" \
+                --arg head "$commit" \
+                --arg headline "Rufin Nightly $VERSION" \
+                --arg nix "$(base64 --wrap=0 "$flake/flake.nix")" \
+                --arg lock "$(base64 --wrap=0 "$flake/flake.lock")" \
+                '{
+                  query: "mutation($input: CreateCommitOnBranchInput!) { createCommitOnBranch(input: $input) { commit { oid } } }",
+                  variables: {
+                    input: {
+                      branch: { repositoryNameWithOwner: $repository, branchName: "main" },
+                      expectedHeadOid: $head,
+                      message: { headline: $headline },
+                      fileChanges: {
+                        additions: [
+                          { path: "flake.nix", contents: $nix },
+                          { path: "flake.lock", contents: $lock }
+                        ]
+                      }
+                    }
+                  }
+                }' |
+                gh api graphql --input - --jq .data.createCommitOnBranch.commit.oid
+            )"
           fi
+          [[ "$commit" =~ ^[0-9a-f]{40}$ ]]
           # A run that failed here left a draft, which this one continues.
           if ! gh release view "$tag" --repo "$NIGHTLY_REPOSITORY" >/dev/null 2>&1; then
             gh release create "$tag" --repo "$NIGHTLY_REPOSITORY" --draft \
-              --target "$(git -C "$repository" rev-parse HEAD)" \
+              --target "$commit" \
               --title "Rufin Nightly $VERSION" --notes-file notes.md
           fi
           gh release upload "$tag" dist/* --clobber --repo "$NIGHTLY_REPOSITORY"
