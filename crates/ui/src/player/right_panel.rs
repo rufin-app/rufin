@@ -54,6 +54,8 @@ pub struct RightPanelWidgets {
     pub(crate) queue_room_undo: gtk::Button,
     /// In a room, its chat beside the queue.
     pub(crate) room_chat: crate::player::room_chat::RoomChat,
+    /// The queue's history, in the queue's place.
+    pub(crate) history: crate::player::queue_history::QueueHistoryPage,
     pub(crate) queue_width_fit: RefCell<Option<crate::widgets::table_sizing::ColumnViewWidthFit>>,
     pub lyrics_host: gtk::Box,
     pub visualizer_settings: gtk::Button,
@@ -81,6 +83,7 @@ pub(crate) fn build_right_panel(
     right_resize_handle: gtk::Box,
 ) -> RightPanelWidgets {
     let resource = "player/right_panel.ui";
+    crate::widgets::layout::AllocationOwner::static_type();
     let builder = crate::ui_resource::builder(resource);
     crate::objects!(builder, resource, {
         queue_loading: adw::Spinner,
@@ -97,7 +100,6 @@ pub(crate) fn build_right_panel(
         queue_room_undo: gtk::Button,
         queue_views: adw::ToggleGroup,
         queue_chat_toggle: adw::Toggle,
-        queue_toolbar: gtk::Box,
         queue_chat: gtk::Box,
         chat_scroller: gtk::ScrolledWindow,
         chat_lines: gtk::ListBox,
@@ -143,10 +145,11 @@ pub(crate) fn build_right_panel(
             root.set_focus(gtk::Widget::NONE);
         }
     });
+    let history = crate::player::queue_history::QueueHistoryPage::new(&builder, resource);
     let room_chat = crate::player::room_chat::RoomChat::new(
         queue_views,
         queue_chat_toggle,
-        [queue_toolbar.upcast(), queue_panel.clone().upcast()],
+        history.pages.clone(),
         queue_chat,
         chat_scroller,
         chat_lines,
@@ -171,6 +174,7 @@ pub(crate) fn build_right_panel(
         queue_room_songs,
         queue_room_undo,
         room_chat,
+        history,
         queue_width_fit: RefCell::new(None),
         lyrics_host,
         visualizer_settings,

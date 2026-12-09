@@ -66,6 +66,9 @@ pub(crate) async fn upgrade(path: &Path) -> LibraryResult<Option<bool>> {
         if version < 72 {
             to_72(&mut *transaction).await?;
         }
+        if version < 73 {
+            to_73(&mut *transaction).await?;
+        }
         sqlx::query(sqlx::AssertSqlSafe(format!(
             "PRAGMA user_version={STORE_VERSION}"
         )))
@@ -371,6 +374,46 @@ async fn to_72(connection: &mut SqliteConnection) -> LibraryResult<()> {
             WHERE lower(relative_path) LIKE '%.m3u' OR lower(relative_path) LIKE '%.m3u8' OR lower(relative_path) LIKE '%.pls' OR lower(relative_path) LIKE '%.xspf';
         DELETE FROM files WHERE root LIKE 'rufin-document:%' AND kind<>'directory'
             AND (lower(relative_path) LIKE '%.m3u' OR lower(relative_path) LIKE '%.m3u8' OR lower(relative_path) LIKE '%.pls' OR lower(relative_path) LIKE '%.xspf');",
+    )
+    .execute(connection)
+    .await?;
+    Ok(())
+}
+
+/// The saved queue becomes the first of the queues the Store keeps.
+async fn to_73(connection: &mut SqliteConnection) -> LibraryResult<()> {
+    sqlx::raw_sql(
+        "CREATE TABLE queues (
+            queue_key INTEGER PRIMARY KEY,
+            current_index INTEGER,
+            progress_millis INTEGER NOT NULL DEFAULT 0 CHECK (progress_millis >= 0),
+            repeat_mode TEXT NOT NULL DEFAULT 'none' CHECK (repeat_mode IN ('none', 'one', 'all')),
+            shuffled INTEGER NOT NULL DEFAULT 0 CHECK (shuffled IN (0, 1)),
+            played INTEGER NOT NULL DEFAULT 0 CHECK (played IN (0, 1)),
+            stopped_at INTEGER,
+            context_key INTEGER
+        ) STRICT;
+        INSERT INTO queues(queue_key,current_index,progress_millis,repeat_mode,shuffled,played)
+            SELECT 1,current_index,progress_millis,repeat_mode,shuffled,current_index IS NOT NULL FROM queue_state;
+        INSERT OR IGNORE INTO queues(queue_key) SELECT 1 FROM queue_entries LIMIT 1;
+        DROP TABLE queue_state;
+        ALTER TABLE queue_entries RENAME TO queue_entries_old;
+        CREATE TABLE queue_entries (
+            queue_key INTEGER NOT NULL REFERENCES queues,
+            entry_id INTEGER NOT NULL,
+            track_key INTEGER NOT NULL REFERENCES tracks,
+            rank BLOB NOT NULL,
+            shuffle_rank BLOB,
+            provenance TEXT,
+            context_key INTEGER REFERENCES queue_contexts,
+            source_rank INTEGER,
+            PRIMARY KEY (queue_key, entry_id)
+        ) STRICT;
+        INSERT INTO queue_entries(queue_key,entry_id,track_key,rank,shuffle_rank,provenance,context_key,source_rank)
+            SELECT 1,entry_id,track_key,rank,shuffle_rank,provenance,context_key,source_rank FROM queue_entries_old;
+        DROP TABLE queue_entries_old;
+        CREATE INDEX queue_entries_track_idx ON queue_entries(track_key);
+        CREATE INDEX queue_entries_context_idx ON queue_entries(context_key) WHERE context_key IS NOT NULL;",
     )
     .execute(connection)
     .await?;

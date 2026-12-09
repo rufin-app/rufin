@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<interface domain="rufin">
+  <requires lib="gtk" version="4.20" />
+  <requires lib="libadwaita" version="1.9" />
+  <!-- A past queue: its cover as a pile, what it was, where it stopped, and when. -->
+  <object class="AdwActionRow" id="row">
+    <property name="activatable">true</property>
+    <property name="use-markup">false</property>
+    <property name="title-lines">1</property>
+    <property name="subtitle-lines">1</property>
+    <child type="prefix">
+      <!-- Room above and beside the cover for the pile behind it. -->
+      <object class="GtkBox" id="cover">
+        <property name="valign">center</property>
+        <property name="margin-top">4</property>
+        <property name="margin-end">6</property>
+      </object>
+    </child>
+    <child type="suffix">
+      <object class="GtkLabel" id="when">
+        <property name="valign">center</property>
+        <style><class name="dim-label"/><class name="caption"/></style>
+      </object>
+    </child>
+  </object>
+</interface>

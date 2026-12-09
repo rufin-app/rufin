@@ -477,7 +477,7 @@ struct HeadLink {
 }
 
 /// The address of the picture core names `icon`: a site's or a source's.
-fn link_image(icon: &str) -> Option<String> {
+pub(super) fn link_image(icon: &str) -> Option<String> {
     match icon.strip_prefix("app.rufin.rufin.")?.split_once('.')? {
         ("external", site) => Some(format!("/site-icons/{site}")),
         ("source", "opensubsonic") => Some("/source-icons/subsonic".to_owned()),

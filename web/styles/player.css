@@ -23,13 +23,32 @@
   margin-right: auto;
 }
 
-#queue {
+/* The queue and its history take the same room: one shows, and both while they change places. */
+#queue-pages {
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  flex: var(--queue-share, 1) 1 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+#queue-page,
+#queue-history {
+  grid-area: 1 / 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+#queue,
+#queue-history-list {
   list-style: none;
   margin: 0;
   padding: 0 9px 8px;
   overflow: auto;
   min-height: 0;
-  flex: var(--queue-share, 1) 1 0;
+  flex: 1;
   scrollbar-width: thin;
   scrollbar-color: #666 transparent;
 }
@@ -184,6 +203,104 @@
 
 .queue-row.drag-over {
   box-shadow: inset 0 2px var(--accent);
+}
+
+/* The queue's history: each section's rows in one filled group under its caption. */
+.history-caption {
+  margin: 12px 6px 6px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+.history-caption:first-child {
+  margin-top: 0;
+}
+.history-group {
+  border-radius: 12px;
+  background: var(--card-bg-color, var(--surface));
+  overflow: hidden;
+}
+.history-row {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 12px;
+  width: 100%;
+  padding: 9px 12px 9px 14px;
+  border-radius: 0;
+  background: transparent;
+  text-align: left;
+}
+.history-row + .history-row {
+  border-top: 1px solid color-mix(in srgb, currentColor 9%, transparent);
+}
+button.history-row:hover {
+  background: color-mix(in srgb, currentColor 7%, transparent);
+}
+button.history-row:active {
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}
+/* A past queue is a small pile behind the cover of the song it stopped at. */
+.history-pile {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  margin: 4px 6px 0 0;
+  border-radius: 6px;
+  box-shadow:
+    3px -3px 0 -1px color-mix(in srgb, var(--text) 26%, var(--pane)),
+    6px -6px 0 -2px color-mix(in srgb, var(--text) 13%, var(--pane));
+}
+.history-pile > .cover {
+  width: 100%;
+  border-radius: inherit;
+}
+.history-server {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  margin-right: 6px;
+  border-radius: 6px;
+  background: color-mix(in srgb, currentColor 9%, transparent);
+}
+.history-server > .source-icon {
+  width: 24px;
+  height: 24px;
+}
+.history-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.3;
+}
+.history-text > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.history-text small,
+.history-when {
+  color: var(--muted);
+  font-size: 12px;
+}
+.history-when {
+  flex: none;
+}
+.history-row.server {
+  padding-right: 6px;
+}
+.history-row.server .icon-button + .icon-button {
+  margin-left: -8px;
+}
+#queue-history-list > .empty {
+  min-height: 100%;
+}
+#queue-history-list > .empty .icon {
+  width: 42px;
+  height: 42px;
 }
 
 #lyrics-panel {

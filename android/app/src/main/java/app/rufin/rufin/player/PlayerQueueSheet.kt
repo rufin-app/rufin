@@ -1,5 +1,6 @@
 package app.rufin.rufin.player
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -40,6 +41,7 @@ import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import app.rufin.rufin.ui.ToolButton
+import app.rufin.rufin.ui.pageMotion
 import app.rufin.rufin.ui.clockText
 import androidx.compose.ui.zIndex
 import app.rufin.rufin.shared.rufin_core.PreparedQueuePage
@@ -82,6 +84,8 @@ internal fun PlayerQueue(player: PlayerConnection, modifier: Modifier = Modifier
     listScroll: NestedScrollConnection? = null,
     /** The room's chat was picked: the phone's sheet rises for it. */
     onChat: () -> Unit = {},
+    /** Whether the queue is in view. The phone's sheet stays composed while it is closed. */
+    shown: Boolean = true,
     onAutoDjSettings: () -> Unit = {},
     onNavigate: (Route, String, String?) -> Unit = { route, title, _ -> player.model.browse.openRoute(route, title) },
 ) {
@@ -99,6 +103,9 @@ internal fun PlayerQueue(player: PlayerConnection, modifier: Modifier = Modifier
     var searchVisible by remember { mutableStateOf(false) }
     // A room's chat, in the queue's place.
     var chat by remember { mutableStateOf(false) }
+    // The queue's history, in the queue's place. A sheet that closed opens on the queue again.
+    var history by remember { mutableStateOf(false) }
+    LaunchedEffect(shown) { if (!shown) history = false }
     // Select: rows a tap picks, which then move up or down together or leave; dragging still works.
     var selecting by remember { mutableStateOf(false) }
     var picked by remember { mutableStateOf(setOf<ULong>()) }
@@ -237,7 +244,15 @@ internal fun PlayerQueue(player: PlayerConnection, modifier: Modifier = Modifier
             if (releasedIndex == index) releasedIndex = null
         }
     }
+    // Chat asked for from the Rooms sheet or Actions.
+    LaunchedEffect(rooms.chatAsked, room != null) {
+        if (rooms.chatAsked && room != null) { selecting = false; history = false; chat = true; onChat(); rooms.chatAsked = false }
+    }
     Column(modifier) {
+    AnimatedContent(history, Modifier.fillMaxWidth().weight(1f), transitionSpec = { pageMotion(targetState, reduceMotion) },
+        label = "queueHistory") { open ->
+    if (open) QueueHistoryPage(player, sheet, bottomSpace, listScroll) { history = false }
+    else Column(Modifier.fillMaxSize()) {
         val total = player.playback?.queue?.total ?: 0UL
         if (selecting) Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 4.dp),
             verticalAlignment = Alignment.CenterVertically) {
@@ -282,6 +297,7 @@ internal fun PlayerQueue(player: PlayerConnection, modifier: Modifier = Modifier
                 // What the listener just played in the room can be taken back while the room still can.
                 if (room?.undo == true) ToolButton("rufin-edit-undo-symbolic", "Undo") { rooms.action(RoomAction.Undo) }
                 ToolButton("rufin-search-symbolic", "Search", selected = searchVisible, action = toggleSearch)
+                ToolButton("rufin-history-symbolic", "Queue history") { history = true }
                 ToolButton("rufin-playlists-symbolic", "Create a playlist from queue", enabled = filled) { create = true }
                 ToolButton("rufin-selection-mode-symbolic", "Select", enabled = filled) { selecting = true }
                 ToolButton("rufin-user-trash-symbolic", "Clear queue", enabled = clearable) { clear = true }
@@ -289,6 +305,7 @@ internal fun PlayerQueue(player: PlayerConnection, modifier: Modifier = Modifier
                 val tool = Modifier.size(40.dp)
                 PlayerIconButton("rufin-playlists-symbolic", "Create a playlist from queue", { create = true }, tool, enabled = filled)
                 PlayerIconButton("rufin-user-trash-symbolic", "Clear queue", { clear = true }, tool, enabled = clearable)
+                PlayerIconButton("rufin-history-symbolic", "Queue history", { history = true }, tool)
                 PlayerIconButton("rufin-search-symbolic", "Search", toggleSearch, tool, selected = searchVisible)
                 if (room?.undo == true) PlayerIconButton("rufin-edit-undo-symbolic", "Undo", { rooms.action(RoomAction.Undo) }, tool)
                 Spacer(Modifier.weight(1f))
@@ -296,10 +313,6 @@ internal fun PlayerQueue(player: PlayerConnection, modifier: Modifier = Modifier
             }
         }
         val chatting = chat && room != null && !selecting
-        // Chat asked for from the Rooms sheet or Actions.
-        LaunchedEffect(rooms.chatAsked, room != null) {
-            if (rooms.chatAsked && room != null) { selecting = false; chat = true; onChat(); rooms.chatAsked = false }
-        }
         if (room != null && !selecting) {
             val unread = rooms.unread
             val last = room.feed.lastOrNull()?.serial ?: 0UL
@@ -419,6 +432,8 @@ internal fun PlayerQueue(player: PlayerConnection, modifier: Modifier = Modifier
                 }
             }
         }
+    }
+    }
         if (modes) QueueModes(player, Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(top = 6.dp, bottom = 10.dp),
             onAutoDjSettings = onAutoDjSettings)
     }

@@ -513,7 +513,8 @@ function hostViewSwitcher(open, desktop) {
 // one every client shares.
 const pane = { view: "queue", view_only: false, lyrics_under_shown: false, ...(appLayout.fullscreen_pane || {}) };
 let lastView = pane.view || "queue";
-const queueHeader = document.querySelector("#right-panel > .panel-header");
+// The queue and its history, which move together.
+const queuePages = $("queue-pages");
 const lyricsUnder = () => appLayout.fullscreen_lyrics_under === true;
 const hasLyrics = () => appLayout.fullscreen_lyrics !== false;
 
@@ -628,7 +629,7 @@ function openFullscreen() {
   if (!section.hidden) return;
   // Only the cover moves: it leaves the bar and grows into the stage while the rest fades in.
   const bar = $("mini-cover").getBoundingClientRect();
-  $("fullscreen-queue").append(queueHeader, $("queue"));
+  $("fullscreen-queue").append(queuePages);
   $("right-panel").classList.remove("open");
   section.hidden = false;
   $("fullscreen-views").hidden = false;
@@ -660,7 +661,7 @@ function closeFullscreen() {
     delete section.dataset.closing;
     section.hidden = true;
     $("mini-cover").style.visibility = "";
-    $("right-panel").prepend(queueHeader, $("queue"));
+    $("room-chat").before(queuePages);
     $("right-panel").append($("lyrics-panel"));
     showEqualizer(false);
     applyLayout();
@@ -773,7 +774,7 @@ function initLayout() {
   });
   divider.addEventListener("pointermove", (event) => {
     if (!divider.hasPointerCapture(event.pointerId)) return;
-    const top = $(panel.hasAttribute("data-chat") ? "room-chat" : "queue").getBoundingClientRect().top;
+    const top = $(panel.hasAttribute("data-chat") ? "room-chat" : "queue-pages").getBoundingClientRect().top;
     const height =
       panel.getBoundingClientRect().bottom - top - divider.offsetHeight;
     resize(((event.clientY - top) / height) * 100);

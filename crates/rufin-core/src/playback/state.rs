@@ -803,9 +803,12 @@ impl Player {
     }
 
     fn adopt_sequence(&mut self, sequence: Sequence, stream: PreparedStream, playing: bool) {
+        // Nothing is to save of a queue another device or a room held.
+        let before = Some(self.sequence.stopped())
+            .filter(|_| self.external.is_none() && self.following.is_none());
         self.external = None;
         self.sequence = sequence;
-        self.sequence.persist_membership();
+        self.sequence.persist_membership(before);
         self.playback_output = PlaybackOutput::Local;
         self.output_volume = self.settings.volume;
         self.output_muted = self.settings.muted;
@@ -1189,7 +1192,13 @@ impl Player {
             Command::ResolveCurrentAgain(media_uri) => Ok(self.resolve_current_again(&media_uri)),
             Command::SetSleepTimer(request) => Ok(self.set_sleep_timer(request, sample)),
             Command::Follow(following) => Ok({
+                let left = self.following.is_some() && following.is_none();
                 self.following = following;
+                // What this player holds of the room's queue is its own from here on, in
+                // the place of the queue saved before the room.
+                if left {
+                    self.sequence.persist_membership(None);
+                }
             }),
         }
     }
@@ -2758,6 +2767,9 @@ impl Player {
         // A crash loses at most ten seconds of the place in the track.
         if self.sequence.progress_millis() / 10_000 != playhead_millis / 10_000 {
             self.sequence.persist_state();
+        }
+        if current.audible_millis > 0 {
+            self.sequence.mark_played();
         }
         self.sequence.set_progress_millis(playhead_millis);
         self.dirty |= changed || clock_changed;

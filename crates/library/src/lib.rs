@@ -151,9 +151,9 @@ pub use playlists::{
     PlaylistMovePlan, PlaylistRow, SourceEntryEdit, moved_order,
 };
 pub use queue::{
-    QUEUE_CONTEXT_LEAD, QUEUE_CONTEXT_LIMIT, QueueContextTitle, QueueEntries, QueueEntry,
-    QueueLoad, QueuePlacement, QueueProvenance, QueueRank, QueueReorderTarget, QueueRepeatMode,
-    QueueRestore, QueueRow, QueueUpdate, shuffle_order,
+    PastQueue, QUEUE_CONTEXT_LEAD, QUEUE_CONTEXT_LIMIT, QueueContextTitle, QueueEntries,
+    QueueEntry, QueueLoad, QueuePlacement, QueueProvenance, QueueRank, QueueReorderTarget,
+    QueueRepeatMode, QueueRestore, QueueRow, QueueUpdate, shuffle_order,
 };
 pub use radio::{RadioSeed, RadioTaste, SameArtist, SimilarArtist};
 pub use search::{

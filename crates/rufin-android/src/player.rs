@@ -691,6 +691,60 @@ impl AndroidPlayer {
             updates: self.products.playback.updates.clone(),
         })
     }
+
+    /// The rows of the queue's history. A server's row says what the server keeps once
+    /// `queue_history_servers` asked it.
+    pub async fn queue_history(
+        &self,
+    ) -> Result<rufin_core::queue_history::QueueHistory, AndroidError> {
+        let products = self.products.clone();
+        self.on_runtime(async move { rufin_core::queue_history::list(&products).await })
+            .await?
+            .map_err(error)
+    }
+
+    /// The servers' rows of the queue's history once each server said what it keeps.
+    pub async fn queue_history_servers(
+        &self,
+        rows: Vec<rufin_core::queue_history::ServerRow>,
+    ) -> Result<Vec<rufin_core::queue_history::ServerRow>, AndroidError> {
+        let products = self.products.clone();
+        self.on_runtime(
+            async move { rufin_core::queue_history::server_rows(&products, rows).await },
+        )
+        .await
+    }
+
+    /// Brings a queue of the history back and plays it.
+    pub async fn restore_queue(
+        &self,
+        id: rufin_core::queue_history::HistoryId,
+    ) -> Result<(), AndroidError> {
+        let products = self.products.clone();
+        self.on_runtime(async move { rufin_core::queue_history::restore(&products, id).await })
+            .await?
+            .map_err(error)
+    }
+
+    /// Saves this player's queue as the one the server `source` keeps.
+    pub async fn save_queue_to_server(&self, source: String) -> Result<(), AndroidError> {
+        let products = self.products.clone();
+        self.on_runtime(async move {
+            rufin_core::queue_history::save_to_server(&products, source).await
+        })
+        .await?
+        .map_err(error)
+    }
+}
+
+impl AndroidPlayer {
+    /// Runs `work` on the products' runtime, which the queue's history needs for its timeouts.
+    async fn on_runtime<T: Send + 'static>(
+        &self,
+        work: impl Future<Output = T> + Send + 'static,
+    ) -> Result<T, AndroidError> {
+        self.products.runtime.spawn(work).await.map_err(error)
+    }
 }
 
 #[derive(uniffi::Record)]

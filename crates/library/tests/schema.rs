@@ -282,7 +282,7 @@ async fn newer_store_keeps_its_compatible_columns() {
     sqlx::raw_sql("PRAGMA foreign_keys=OFF;
         INSERT INTO playlist_entries(playlist_key,object_id,track_key,rank) VALUES(1,'dangling',99,X'8001');
         INSERT INTO tracks(track_key,source_key,object_id,media_uri,album_key) VALUES(2,1,'two','file:///two.flac',77);
-        INSERT INTO queue_entries(entry_id,track_key,rank) VALUES(1,98,X'8000');
+        INSERT INTO queue_entries(queue_key,entry_id,track_key,rank) VALUES(1,1,98,X'8000');
         ALTER TABLE playlists ADD COLUMN irrelevant TEXT; ALTER TABLE playlists DROP COLUMN artwork_mime;
         CREATE TABLE extra(value TEXT); INSERT INTO extra VALUES('keep in the original');
         PRAGMA user_version=999;")
@@ -657,7 +657,7 @@ async fn released_stores_upgrade_with_their_user_data() {
             "{version}"
         );
         assert_eq!(
-            values(&mut raw, "SELECT json_array(current_index IS NOT NULL,progress_millis,repeat_mode) FROM queue_state").await,
+            values(&mut raw, "SELECT json_array(current_index IS NOT NULL,progress_millis,repeat_mode) FROM queues").await,
             [r#"[1,5000,"all"]"#],
             "{version}"
         );

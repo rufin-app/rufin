@@ -13,7 +13,7 @@ pub(crate) async fn pragma(
             .await?,
     )
 }
-pub const STORE_VERSION: i64 = 72;
+pub const STORE_VERSION: i64 = 73;
 
 /// Bits of the `flags` column of tracks, albums, artists, tags and folders, copied from the
 /// artwork binding and the details row so the Catalog load reads neither.
@@ -35,7 +35,7 @@ pub(crate) const LINK_GENRE: i64 = 2;
 pub(crate) const LINK_MOOD: i64 = 3;
 pub(crate) const LINK_FOLDER: i64 = 4;
 
-pub(crate) const STORE_SCHEMA: &str = r#"PRAGMA user_version = 72;
+pub(crate) const STORE_SCHEMA: &str = r#"PRAGMA user_version = 73;
 
 CREATE TABLE sources (
     source_key INTEGER PRIMARY KEY,
@@ -468,26 +468,36 @@ CREATE TABLE queue_contexts (
     context TEXT NOT NULL UNIQUE
 ) STRICT;
 
--- The queue in its order by rank, and in its play order by shuffle_rank while shuffle is on.
+-- The queues this device keeps. The newest is the one the player holds; the others are past
+-- ones, each as it stopped.
+CREATE TABLE queues (
+    queue_key INTEGER PRIMARY KEY,
+    current_index INTEGER,
+    progress_millis INTEGER NOT NULL DEFAULT 0 CHECK (progress_millis >= 0),
+    repeat_mode TEXT NOT NULL DEFAULT 'none' CHECK (repeat_mode IN ('none', 'one', 'all')),
+    shuffled INTEGER NOT NULL DEFAULT 0 CHECK (shuffled IN (0, 1)),
+    -- Something of it sounded: only such a queue is kept once another takes its place.
+    played INTEGER NOT NULL DEFAULT 0 CHECK (played IN (0, 1)),
+    -- When another queue took its place, in unix milliseconds.
+    stopped_at INTEGER,
+    -- The context most of its entries came from, set as it stops.
+    context_key INTEGER
+) STRICT;
+
+-- A queue in its order by rank, and in its play order by shuffle_rank while shuffle is on.
 CREATE TABLE queue_entries (
-    entry_id INTEGER PRIMARY KEY,
+    queue_key INTEGER NOT NULL REFERENCES queues,
+    entry_id INTEGER NOT NULL,
     track_key INTEGER NOT NULL REFERENCES tracks,
     rank BLOB NOT NULL,
     shuffle_rank BLOB,
     provenance TEXT,
     context_key INTEGER REFERENCES queue_contexts,
-    source_rank INTEGER
+    source_rank INTEGER,
+    PRIMARY KEY (queue_key, entry_id)
 ) STRICT;
 CREATE INDEX queue_entries_track_idx ON queue_entries(track_key);
 CREATE INDEX queue_entries_context_idx ON queue_entries(context_key) WHERE context_key IS NOT NULL;
-
-CREATE TABLE queue_state (
-    singleton INTEGER PRIMARY KEY CHECK (singleton = 1),
-    current_index INTEGER,
-    progress_millis INTEGER NOT NULL DEFAULT 0 CHECK (progress_millis >= 0),
-    repeat_mode TEXT NOT NULL DEFAULT 'none' CHECK (repeat_mode IN ('none', 'one', 'all')),
-    shuffled INTEGER NOT NULL DEFAULT 0 CHECK (shuffled IN (0, 1))
-) STRICT;
 
 -- A track's downloaded copy, written after its file lands, at the quality it was downloaded
 -- with; a later quality setting applies only to new downloads. The reason names the requests and rules that

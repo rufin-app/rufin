@@ -310,6 +310,10 @@ label.pref-label {
 #right-panel.without-lyrics :is(#lyrics-panel, #queue-lyrics-divider) {
   display: none;
 }
+/* Without the queue its header stays, and its history takes the queue's room while it shows. */
+#right-panel.without-queue #queue-pages:not([data-history]) {
+  flex: none;
+}
 
 @media (max-width: 640px) {
   .preferences {

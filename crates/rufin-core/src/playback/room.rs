@@ -72,6 +72,14 @@ impl PlaybackOwner {
         *self.output.lock().unwrap_or_else(|p| p.into_inner()) != playback::PlaybackOutput::Local
     }
 
+    /// Whether the queue this player holds is its own: no room leads it and no other device
+    /// plays for it.
+    pub(crate) fn holds_own_queue(&self) -> bool {
+        self.room().is_none()
+            && !self.casting()
+            && (self.rufin.lock().unwrap_or_else(|p| p.into_inner())).is_none()
+    }
+
     pub(super) fn room(&self) -> Option<Arc<Session>> {
         self.room.lock().unwrap_or_else(|p| p.into_inner()).clone()
     }
@@ -255,13 +263,14 @@ impl PlaybackOwner {
     /// This device joins a room: its own queue stays saved and leaves the player.
     pub(crate) fn join_room(&self, room: Arc<Session>) {
         *self.room.lock().unwrap_or_else(|p| p.into_inner()) = Some(room);
+        self.room_modes(Modes::default());
         self.own(Command::Clear {
             include_current: true,
         });
-        self.room_modes(Modes::default());
     }
 
-    /// The room is over for this device: its saved queue comes back, paused.
+    /// The room is over for this device: the songs of its queue this library has stay as
+    /// this player's own queue, paused, and the queue saved before the room is a past one.
     pub(crate) async fn leave_room(&self) {
         if self
             .room
@@ -281,35 +290,35 @@ impl PlaybackOwner {
             .unwrap_or_else(|p| p.into_inner())
             .clear();
         self.own(Command::Pause);
-        self.own(Command::Follow(None));
-        let saved = self.catalog.restore_queue(false).await.unwrap_or_default();
-        let stored = self.settings.load();
-        let entries = saved
-            .order
-            .iter()
-            .filter_map(|member| saved.entries.get(*member as usize).cloned())
-            .collect::<Vec<_>>();
-        let (repeat, shuffled) = (saved.repeat_mode, saved.shuffled);
-        let resumed =
-            saved.current_index.is_some() && self.continue_queue(saved, false, None).await.is_ok();
-        if !resumed {
-            self.own(Command::Clear {
-                include_current: true,
-            });
-            if !entries.is_empty() {
-                self.own(Command::Insert {
-                    input: QueueLoad::Captured(entries.into()),
-                    target: QueueReorderTarget::End,
-                });
-            }
-            self.own(Command::SetRepeat(repeat));
-            if shuffled {
-                self.own(Command::SetShuffle {
-                    enabled: true,
-                    seed: random_u64(),
-                });
+        // What stood for a song this library lacks leaves with the room.
+        if let Some(active) = self.active() {
+            let held = tokio::task::spawn_blocking(move || active.page_entries(0, usize::MAX))
+                .await
+                .ok()
+                .and_then(Result::ok)
+                .map_or_else(Vec::new, |(entries, _)| entries);
+            let keys = held
+                .iter()
+                .map(|(.., entry)| entry.track_key)
+                .collect::<Vec<_>>();
+            let own = (self.catalog.track_media_uris(&keys).await)
+                .unwrap_or_default()
+                .into_iter()
+                .filter(|(_, uri)| !uri.starts_with("rufin-room:"))
+                .map(|(key, _)| key)
+                .collect::<std::collections::HashSet<_>>();
+            let lacking = held
+                .iter()
+                .filter(|(.., entry)| !own.contains(&entry.track_key))
+                .map(|(position, ..)| *position)
+                .collect::<Vec<_>>();
+            if !lacking.is_empty() {
+                self.own(Command::RemoveMany(QueueSelection::Positions(lacking)));
             }
         }
+        self.own(Command::Follow(None));
+        let stored = self.settings.load();
+        self.own(Command::SetRepeat(stored.ui.repeat_mode));
         self.own(Command::SetAutoDj {
             enabled: stored.ui.auto_dj_enabled,
             refill_threshold: usize::from(stored.ui.application.auto_dj_refill_threshold),

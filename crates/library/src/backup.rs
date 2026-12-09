@@ -259,11 +259,9 @@ async fn clear_groups(
             .await?;
     }
     if contents.queue {
-        sqlx::raw_sql(
-            "DELETE FROM queue_state;DELETE FROM queue_entries;DELETE FROM queue_contexts;",
-        )
-        .execute(&mut *connection)
-        .await?;
+        sqlx::raw_sql("DELETE FROM queue_entries;DELETE FROM queues;DELETE FROM queue_contexts;")
+            .execute(&mut *connection)
+            .await?;
     }
     if contents.activity {
         sqlx::raw_sql("DELETE FROM listens;DELETE FROM play_counts;")

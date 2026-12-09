@@ -4480,6 +4480,38 @@ headerbar popover row.entry .subtitle {
   margin-bottom: -6px;
 }
 
+/* The queue's history: a past queue's cover is the top of a small pile, two faint layers
+   behind its top right. GTK draws a later shadow over an earlier one, so the far layer is first. */
+list.queue-history row label.title {
+  font-weight: 700;
+}
+.cover-tile.queue-history-pile {
+  --pile-far: color-mix(in srgb, var(--window-fg-color) 13%, var(--shell-panel-bg-color));
+  --pile-near: color-mix(in srgb, var(--window-fg-color) 26%, var(--shell-panel-bg-color));
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 8%, transparent),
+    6px -6px 0 -2px var(--pile-far), 3px -3px 0 -1px var(--pile-near);
+}
+@media (prefers-color-scheme: light) {
+  .cover-tile.queue-history-pile {
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 14%, transparent),
+      6px -6px 0 -2px var(--pile-far), 3px -3px 0 -1px var(--pile-near);
+  }
+}
+image.queue-history-source {
+  min-width: 40px;
+  min-height: 40px;
+  border-radius: 6px;
+  background: color-mix(in srgb, currentColor 9%, transparent);
+}
+/* A server's two buttons sit close to each other and to the row's end. */
+row.queue-history-server > box.header {
+  margin-right: 6px;
+}
+row.queue-history-server button + button {
+  margin-left: -8px;
+}
+
 /* A room's chat: lines without the list's own rows, messages in bubbles, a few emoji alone
    large. */
 .room-chat,

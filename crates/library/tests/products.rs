@@ -54,7 +54,11 @@ async fn radio_fills_short_album_and_track_seeds_from_the_selected_source() {
             assert_eq!(candidates, expected, "{seed:?}, variation {variation}");
         }
     }
-    sqlx::query("INSERT INTO queue_entries(track_key,rank,provenance) SELECT track_key,X'8000','\"Manual\"' FROM tracks WHERE media_uri=?1")
+    sqlx::query("INSERT OR IGNORE INTO queues(queue_key) VALUES(1)")
+        .execute(&mut raw)
+        .await
+        .unwrap();
+    sqlx::query("INSERT INTO queue_entries(queue_key,entry_id,track_key,rank,provenance) SELECT 1,1,track_key,X'8000','\"Manual\"' FROM tracks WHERE media_uri=?1")
         .bind(&fixture.track_uris[1])
         .execute(&mut raw)
         .await
@@ -133,7 +137,11 @@ async fn radio_resolves_playlist_ownership_and_filters_native_recommendations() 
         .await
         .unwrap()
         .unwrap();
-    sqlx::query("INSERT INTO queue_entries(track_key,rank,provenance) SELECT track_key,X'8000','\"Manual\"' FROM tracks WHERE media_uri=?1")
+    sqlx::query("INSERT OR IGNORE INTO queues(queue_key) VALUES(1)")
+        .execute(&mut raw)
+        .await
+        .unwrap();
+    sqlx::query("INSERT INTO queue_entries(queue_key,entry_id,track_key,rank,provenance) SELECT 1,1,track_key,X'8000','\"Manual\"' FROM tracks WHERE media_uri=?1")
         .bind(&fixture.track_uris[1])
         .execute(&mut raw)
         .await
@@ -269,7 +277,11 @@ async fn smart_playlists_exclude_known_media_until_it_is_indexed() {
     let mut raw = connection(&fixture.path).await;
     sqlx::query("INSERT INTO tracks(media_uri,indexed,title,display_artist,display_album,duration_millis) VALUES (?1,0,COALESCE('Direct Signal',''),COALESCE('Outside Artist',''),COALESCE('Outside Album',''),COALESCE(42000,0))")
         .bind(&direct).execute(&mut raw).await.unwrap();
-    sqlx::query("INSERT INTO queue_entries(track_key,rank,provenance) SELECT track_key,X'8000','\"Manual\"' FROM tracks WHERE media_uri=?1")
+    sqlx::query("INSERT OR IGNORE INTO queues(queue_key) VALUES(1)")
+        .execute(&mut raw)
+        .await
+        .unwrap();
+    sqlx::query("INSERT INTO queue_entries(queue_key,entry_id,track_key,rank,provenance) SELECT 1,1,track_key,X'8000','\"Manual\"' FROM tracks WHERE media_uri=?1")
         .bind(&direct).execute(&mut raw).await.unwrap();
     drop(raw);
     fixture.catalog = super::support::reopen(fixture.catalog, &fixture.path).await;
@@ -716,7 +728,11 @@ async fn smart_membership_excludes_retained_queue_and_activity() {
     .execute(&mut raw)
     .await
     .unwrap();
-    sqlx::query("INSERT INTO queue_entries(track_key,rank,provenance) SELECT track_key,X'8000','\"Manual\"' FROM tracks WHERE media_uri=?1")
+    sqlx::query("INSERT OR IGNORE INTO queues(queue_key) VALUES(1)")
+        .execute(&mut raw)
+        .await
+        .unwrap();
+    sqlx::query("INSERT INTO queue_entries(queue_key,entry_id,track_key,rank,provenance) SELECT 1,1,track_key,X'8000','\"Manual\"' FROM tracks WHERE media_uri=?1")
         .bind(&queue_uri).execute(&mut raw).await.unwrap();
     sqlx::query("INSERT INTO listens(external_id,source_id,media_uri,track_title,artist_name,album_title,started_at,local_period,duration_millis,listened_millis) VALUES('retained','absent',?1,'Listened','Artist','Album',1,'1970-01',1000,1000)")
         .bind(&listen_uri).execute(&mut raw).await.unwrap();
@@ -2077,7 +2093,11 @@ async fn uri_artwork_is_identical_across_owner_projections_and_current_scopes() 
     ).bind(other).fetch_one(&mut raw).await.unwrap();
     sqlx::query("INSERT INTO listens(source_id,media_uri,track_title,artist_name,album_title,started_at,local_period,duration_millis,listened_millis,skipped) VALUES('source',?1,'Historical title','Artist','Album',100,'1970-01',42000,42000,0)")
         .bind(uri).execute(&mut raw).await.unwrap();
-    sqlx::query("INSERT INTO queue_entries(track_key,rank,provenance) SELECT track_key,X'8000','\"Manual\"' FROM tracks WHERE media_uri=?1")
+    sqlx::query("INSERT OR IGNORE INTO queues(queue_key) VALUES(1)")
+        .execute(&mut raw)
+        .await
+        .unwrap();
+    sqlx::query("INSERT INTO queue_entries(queue_key,entry_id,track_key,rank,provenance) SELECT 1,1,track_key,X'8000','\"Manual\"' FROM tracks WHERE media_uri=?1")
         .bind(uri)
         .execute(&mut raw)
         .await
@@ -3722,7 +3742,11 @@ async fn home_search_and_radio_results_stay_bounded() {
         .await
         .expect("bounded Radio candidates");
     assert_eq!(radio.len(), 3);
-    sqlx::query("INSERT INTO queue_entries(track_key,rank,provenance) SELECT track_key,X'8000','\"Manual\"' FROM tracks WHERE media_uri=?1")
+    sqlx::query("INSERT OR IGNORE INTO queues(queue_key) VALUES(1)")
+        .execute(&mut raw)
+        .await
+        .unwrap();
+    sqlx::query("INSERT INTO queue_entries(queue_key,entry_id,track_key,rank,provenance) SELECT 1,1,track_key,X'8000','\"Manual\"' FROM tracks WHERE media_uri=?1")
         .bind(&fixture.track_uris[0])
         .execute(&mut raw)
         .await

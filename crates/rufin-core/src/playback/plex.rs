@@ -471,6 +471,7 @@ impl PlexPlayback {
             progress_millis: timeline.time.unwrap_or_default().min(i64::MAX as u64) as i64,
             repeat_mode: repeat(timeline),
             shuffled: timeline.shuffle.unwrap_or(false),
+            played: false,
         })
     }
 

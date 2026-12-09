@@ -431,7 +431,7 @@ async fn saved_membership_keeps_provenance_metadata_and_source_identity_across_f
         let exported = export(&fixture.catalog, "queue.jsonl").await;
         let header: serde_json::Value =
             serde_json::from_slice(exported.split(|byte| *byte == b'\n').next().unwrap()).unwrap();
-        assert_eq!(header["version"], 4);
+        assert_eq!(header["version"], 5);
         assert_eq!(
             header["queue"]["entries"].as_array().unwrap().len(),
             state.entries.len()

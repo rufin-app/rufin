@@ -114,7 +114,7 @@ internal fun BoxScope.PlayerQueueLift(player: PlayerConnection, lift: QueueLift,
                 Box(Modifier.padding(top = 10.dp, bottom = 2.dp).size(32.dp, 4.dp).align(Alignment.CenterHorizontally)
                     .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = .5f), CircleShape))
                 PlayerQueue(player, Modifier.fillMaxSize().navigationBarsPadding(), sheet = true, modes = false, bottomSpace = 86.dp,
-                    listScroll = lift.scroll, onChat = lift::expand, onNavigate = onNavigate)
+                    listScroll = lift.scroll, onChat = lift::expand, shown = lift.shown, onNavigate = onNavigate)
             }
         }
         // The bar stands at the screen's end at either stop, on a fade of the sheet's colour, so it cuts no row.

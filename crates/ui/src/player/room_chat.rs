@@ -9,7 +9,7 @@ pub(crate) struct RoomChat {
     views: adw::ToggleGroup,
     chat_toggle: adw::Toggle,
     /// What the queue view shows, which the chat takes the place of.
-    queue: [gtk::Widget; 2],
+    queue: gtk::Overlay,
     chat: gtk::Box,
     scroller: gtk::ScrolledWindow,
     lines: gtk::ListBox,
@@ -25,7 +25,7 @@ impl RoomChat {
     pub(crate) fn new(
         views: adw::ToggleGroup,
         chat_toggle: adw::Toggle,
-        queue: [gtk::Widget; 2],
+        queue: gtk::Overlay,
         chat: gtk::Box,
         scroller: gtk::ScrolledWindow,
         lines: gtk::ListBox,
@@ -101,9 +101,7 @@ impl RoomChat {
     /// Shows the queue or the chat, as the switch says.
     fn toggled(&self) {
         let chatting = self.chatting();
-        for widget in &self.queue {
-            widget.set_visible(!chatting);
-        }
+        self.queue.set_visible(!chatting);
         self.chat.set_visible(chatting);
         if chatting {
             self.seen.set(self.shown.get());

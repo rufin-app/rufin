@@ -384,7 +384,68 @@ impl Records {
     }
 }
 
+/// What another device of this profile last played, as its session and queue records say.
+pub(crate) struct DeviceQueue {
+    pub device: String,
+    pub name: String,
+    /// The song it stopped at, its place in play order and how many songs the queue holds.
+    pub title: String,
+    pub current: usize,
+    pub total: usize,
+    pub provenances: Vec<QueueProvenance>,
+    /// This library's copy of that song.
+    pub track: Option<library::TrackKey>,
+    /// When its session last changed, in unix milliseconds.
+    pub at: i64,
+}
+
 impl ConnectOwner {
+    /// What each other device of this profile last played, newest first: nothing while
+    /// Connect is off.
+    pub(crate) async fn device_queues(&self) -> Vec<DeviceQueue> {
+        let Some(session) = self.session() else {
+            return Vec::new();
+        };
+        let records = Arc::clone(&session.records);
+        let sessions = (records.sessions.borrow().iter())
+            .map(|(device, session)| (device.clone(), session.at))
+            .collect::<Vec<_>>();
+        let mut queues = Vec::new();
+        for (device, at) in sessions {
+            let Some(name) = records.devices().remove(&device) else {
+                continue;
+            };
+            let Ok(Some(cast)) = records.queue_of(&device).await else {
+                continue;
+            };
+            let Some(item) = (cast.order.get(cast.current))
+                .and_then(|member| cast.items.get(*member as usize))
+                .cloned()
+            else {
+                continue;
+            };
+            let title = item.copy.title.clone();
+            let total = cast.items.len();
+            let provenances = (cast.items.iter())
+                .map(|item| item.provenance.clone())
+                .collect();
+            let track = (records.entries(vec![item]).await.ok())
+                .and_then(|entries| entries.first().map(|entry| entry.track_key));
+            queues.push(DeviceQueue {
+                device,
+                name,
+                title,
+                current: cast.current,
+                total,
+                provenances,
+                track,
+                at,
+            });
+        }
+        queues.sort_by_key(|queue| std::cmp::Reverse(queue.at));
+        queues
+    }
+
     /// Follows the session records and whether this device plays, for the Continue offer.
     pub(super) fn follow_sessions(self: &Arc<Self>, session: &Session) {
         let mut sessions = session.records.sessions.subscribe();
@@ -416,9 +477,8 @@ impl ConnectOwner {
         self.offer();
     }
 
-    /// Marks each paired device whose session holds something to continue, and offers the
-    /// newest session of another trusted device that is newer than this device's own, while
-    /// this device does not play.
+    /// Offers the newest session of another trusted device that is newer than this device's
+    /// own, while this device does not play.
     pub(super) fn offer(&self) {
         let playing = self
             .playback
@@ -426,7 +486,6 @@ impl ConnectOwner {
             .is_some_and(|projection| {
                 projection.view.transport.effective_state() == playback::TransportStatus::Playing
             });
-        let mut continuable = std::collections::BTreeSet::new();
         let mut continuation: Option<Continuation> = None;
         if let Some(session) = self.session() {
             let devices = session.records.devices();
@@ -438,7 +497,6 @@ impl ConnectOwner {
                 let Some((_, item)) = value.current.as_ref() else {
                     continue;
                 };
-                continuable.insert(device.clone());
                 let Some(name) = devices.get(device) else {
                     continue;
                 };
@@ -461,12 +519,8 @@ impl ConnectOwner {
             }
         }
         self.status.send_if_modified(|status| {
-            let mut changed = status.continuation != continuation;
+            let changed = status.continuation != continuation;
             status.continuation = continuation;
-            for device in &mut status.devices {
-                let next = device.enrolled && continuable.contains(&device.id);
-                changed |= std::mem::replace(&mut device.continuable, next) != next;
-            }
             changed
         });
     }
@@ -476,7 +530,17 @@ impl ConnectOwner {
     /// when that device has nothing to continue.
     pub(crate) async fn continue_from(&self, peer: &str, playing: bool) -> Result<bool, String> {
         let records = Arc::clone(&self.active()?.records);
-        let cast = match self.request(peer, Request::Handoff).await {
+        // A device not known to be reachable gets a moment to answer, not the half minute a
+        // connection may take: one that is away is continued from its records at once.
+        let reachable = (self.status.borrow().devices.iter())
+            .any(|device| device.id == peer && device.reachable);
+        let asked = self.request(peer, Request::Handoff);
+        let handed = match reachable {
+            true => asked.await,
+            false => (tokio::time::timeout(std::time::Duration::from_secs(3), asked).await)
+                .unwrap_or_else(|_| Err(String::new())),
+        };
+        let cast = match handed {
             Ok(answer) => serde_json::from_value::<Option<Cast>>(answer).map_err(string_error)?,
             Err(_) => records.queue_of(peer).await?,
         };

@@ -45,6 +45,7 @@ pub mod metadata;
 pub mod open;
 pub mod playlist_files;
 pub mod playlists;
+pub mod queue_history;
 pub mod quick_mix;
 pub mod sharing;
 

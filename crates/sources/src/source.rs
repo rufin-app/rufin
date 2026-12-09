@@ -2409,6 +2409,31 @@ impl Source {
         }
     }
 
+    /// The queue the server keeps for its user, on a server that keeps one.
+    pub async fn server_queue(&self) -> SourceResult<Option<crate::subsonic::ServerQueue>> {
+        match &self.implementation {
+            Implementation::OpenSubsonic(provider) => provider.server_queue().await,
+            _ => Err(SourceError::InvalidRequest("This source keeps no queue")),
+        }
+    }
+
+    /// Saves these tracks, by their object ids, as the queue the server keeps for its user.
+    pub async fn save_server_queue(
+        &self,
+        tracks: &[String],
+        current: usize,
+        position_millis: u64,
+    ) -> SourceResult<()> {
+        match &self.implementation {
+            Implementation::OpenSubsonic(provider) => {
+                provider
+                    .save_server_queue(tracks, current, position_millis)
+                    .await
+            }
+            _ => Err(SourceError::InvalidRequest("This source keeps no queue")),
+        }
+    }
+
     pub async fn delete_playlist(&self, playlist: &str) -> SourceResult<()> {
         match &self.implementation {
             Implementation::Plex(provider) => provider.delete_playlist(playlist).await,

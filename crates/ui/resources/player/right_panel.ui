@@ -93,111 +93,303 @@
                 </child>
               </object>
             </child>
-            <child>
-              <object class="GtkBox" id="queue_toolbar">
-                <property name="orientation">horizontal</property>
-                <property name="spacing">2</property>
-                <property name="valign">center</property>
-                <property name="margin-start">10</property>
-                <property name="margin-end">8</property>
-                <style>
-                  <class name="queue-toolbar" />
-                </style>
-                <child>
-                  <object class="GtkButton" id="queue_playlist_button">
-                    <property name="icon-name">rufin-playlists-symbolic</property>
-                    <property name="tooltip-text" translatable="yes">Create a playlist from queue</property>
-                    <accessibility>
-                      <property name="label" translatable="yes">Create a playlist from queue</property>
-                    </accessibility>
-                    <style><class name="icon-button"/><class name="flat"/><class name="circular"/></style>
-                  </object>
-                </child>
-                <child>
-                  <object class="GtkButton" id="queue_clear_button">
-                    <property name="icon-name">rufin-user-trash-symbolic</property>
-                    <property name="tooltip-text" translatable="yes">Clear queue</property>
-                    <accessibility>
-                      <property name="label" translatable="yes">Clear queue</property>
-                    </accessibility>
-                    <property name="valign">center</property>
-                    <style>
-                      <class name="icon-button" />
-                      <class name="flat" />
-                      <class name="circular" />
-                    </style>
-                  </object>
-                </child>
-                <child>
-                  <object class="GtkSeparator">
-                    <property name="orientation">vertical</property>
-                    <property name="margin-top">8</property><property name="margin-bottom">8</property>
-                    <property name="margin-start">4</property><property name="margin-end">4</property>
-                  </object>
-                </child>
-                <child>
-                  <object class="GtkSearchEntry" id="queue_search">
-                    <accessibility><property name="label" translatable="yes">Search queue</property></accessibility>
-                    <property name="hexpand">true</property>
-                    <property name="width-chars">1</property><property name="max-width-chars">1</property>
-                    <property name="height-request">32</property>
-                    <style><class name="queue-search"/></style>
-                  </object>
-                </child>
-                <child>
-                  <object class="GtkSeparator">
-                    <property name="orientation">vertical</property>
-                    <property name="margin-top">8</property><property name="margin-bottom">8</property>
-                    <property name="margin-start">4</property><property name="margin-end">4</property>
-                  </object>
-                </child>
-                <child>
-                  <object class="GtkButton" id="queue_customize_button">
-                    <property name="icon-name">rufin-sliders-2-symbolic</property>
-                    <property name="tooltip-text" translatable="yes">Customize display</property>
-                    <style><class name="icon-button"/><class name="flat"/><class name="circular"/></style>
-                  </object>
-                </child>
-              </object>
-            </child>
           </object>
         </child>
         <child>
-          <object class="GtkBox" id="queue_panel">
-            <property name="orientation">vertical</property>
-            <property name="overflow">hidden</property>
-            <property name="margin-start">10</property>
-            <style>
-              <class name="queue-panel" />
-            </style>
-            <child>
-              <object class="GtkOverlay">
+          <!-- The queue, and its history in the queue's place. -->
+          <object class="GtkOverlay" id="queue_pages">
+            <property name="vexpand">true</property>
+            <property name="child">
+              <object class="RufinAllocationOwner" id="queue_page">
                 <property name="hexpand">true</property>
                 <property name="vexpand">true</property>
-                <property name="child">
-                  <object class="GtkScrolledWindow" id="queue_scroller">
-                    <property name="hscrollbar-policy">never</property>
-                    <property name="vscrollbar-policy">automatic</property>
-                    <property name="vexpand">true</property>
-                    <style>
-                      <class name="queue-scroller" />
-                      <class name="right-panel-scroller" />
-                    </style>
+                <child>
+                  <object class="GtkBox">
+                    <property name="orientation">vertical</property>
+                    <child>
+                      <object class="GtkBox" id="queue_toolbar">
+                        <property name="orientation">horizontal</property>
+                        <property name="spacing">2</property>
+                        <property name="valign">center</property>
+                        <property name="margin-start">10</property>
+                        <property name="margin-end">8</property>
+                        <style>
+                          <class name="queue-toolbar" />
+                        </style>
+                        <child>
+                          <object class="GtkButton" id="queue_playlist_button">
+                            <property name="icon-name">rufin-playlists-symbolic</property>
+                            <property name="tooltip-text" translatable="yes">Create a playlist from queue</property>
+                            <accessibility>
+                              <property name="label" translatable="yes">Create a playlist from queue</property>
+                            </accessibility>
+                            <style><class name="icon-button"/><class name="flat"/><class name="circular"/></style>
+                          </object>
+                        </child>
+                        <child>
+                          <object class="GtkButton" id="queue_clear_button">
+                            <property name="icon-name">rufin-user-trash-symbolic</property>
+                            <property name="tooltip-text" translatable="yes">Clear queue</property>
+                            <accessibility>
+                              <property name="label" translatable="yes">Clear queue</property>
+                            </accessibility>
+                            <property name="valign">center</property>
+                            <style>
+                              <class name="icon-button" />
+                              <class name="flat" />
+                              <class name="circular" />
+                            </style>
+                          </object>
+                        </child>
+                        <child>
+                          <object class="GtkButton" id="queue_history_button">
+                            <property name="icon-name">rufin-history-symbolic</property>
+                            <property name="tooltip-text" translatable="yes">Queue history</property>
+                            <accessibility>
+                              <property name="label" translatable="yes">Queue history</property>
+                            </accessibility>
+                            <property name="valign">center</property>
+                            <style><class name="icon-button"/><class name="flat"/><class name="circular"/></style>
+                          </object>
+                        </child>
+                        <child>
+                          <object class="GtkSeparator">
+                            <property name="orientation">vertical</property>
+                            <property name="margin-top">8</property><property name="margin-bottom">8</property>
+                            <property name="margin-start">4</property><property name="margin-end">4</property>
+                          </object>
+                        </child>
+                        <child>
+                          <object class="GtkSearchEntry" id="queue_search">
+                            <accessibility><property name="label" translatable="yes">Search queue</property></accessibility>
+                            <property name="hexpand">true</property>
+                            <property name="width-chars">1</property><property name="max-width-chars">1</property>
+                            <property name="height-request">32</property>
+                            <style><class name="queue-search"/></style>
+                          </object>
+                        </child>
+                        <child>
+                          <object class="GtkSeparator">
+                            <property name="orientation">vertical</property>
+                            <property name="margin-top">8</property><property name="margin-bottom">8</property>
+                            <property name="margin-start">4</property><property name="margin-end">4</property>
+                          </object>
+                        </child>
+                        <child>
+                          <object class="GtkButton" id="queue_customize_button">
+                            <property name="icon-name">rufin-sliders-2-symbolic</property>
+                            <property name="tooltip-text" translatable="yes">Customize display</property>
+                            <style><class name="icon-button"/><class name="flat"/><class name="circular"/></style>
+                          </object>
+                        </child>
+                      </object>
+                    </child>
+                    <child>
+                      <object class="GtkBox" id="queue_panel">
+                        <property name="orientation">vertical</property>
+                        <property name="overflow">hidden</property>
+                        <property name="margin-start">10</property>
+                        <style>
+                          <class name="queue-panel" />
+                        </style>
+                        <child>
+                          <object class="GtkOverlay">
+                            <property name="hexpand">true</property>
+                            <property name="vexpand">true</property>
+                            <property name="child">
+                              <object class="GtkScrolledWindow" id="queue_scroller">
+                                <property name="hscrollbar-policy">never</property>
+                                <property name="vscrollbar-policy">automatic</property>
+                                <property name="vexpand">true</property>
+                                <style>
+                                  <class name="queue-scroller" />
+                                  <class name="right-panel-scroller" />
+                                </style>
+                              </object>
+                            </property>
+                            <child type="overlay">
+                              <object class="AdwSpinner" id="queue_loading">
+                                <property name="can-target">false</property>
+                                <property name="visible">false</property>
+                                <property name="halign">center</property>
+                                <property name="valign">center</property>
+                                <property name="width-request">32</property>
+                                <property name="height-request">32</property>
+                              </object>
+                            </child>
+                          </object>
+                        </child>
+                        <property name="vexpand">true</property>
+                      </object>
+                    </child>
                   </object>
-                </property>
-                <child type="overlay">
-                  <object class="AdwSpinner" id="queue_loading">
-                    <property name="can-target">false</property>
-                    <property name="visible">false</property>
-                    <property name="halign">center</property>
-                    <property name="valign">center</property>
-                    <property name="width-request">32</property>
-                    <property name="height-request">32</property>
+                </child>
+              </object>
+            </property>
+            <child type="overlay">
+              <object class="RufinAllocationOwner" id="queue_history_page">
+                <property name="visible">false</property>
+                <property name="hexpand">true</property>
+                <property name="vexpand">true</property>
+                <child>
+                  <object class="GtkBox">
+                    <property name="orientation">vertical</property>
+                    <child>
+                      <object class="GtkBox">
+                        <property name="spacing">2</property>
+                        <property name="margin-start">10</property>
+                        <property name="margin-end">8</property>
+                        <style><class name="queue-toolbar"/></style>
+                        <child>
+                          <object class="GtkButton" id="queue_history_back">
+                            <property name="icon-name">rufin-go-previous-symbolic</property>
+                            <property name="tooltip-text" translatable="yes">Back</property>
+                            <accessibility><property name="label" translatable="yes">Back</property></accessibility>
+                            <property name="valign">center</property>
+                            <style><class name="icon-button"/><class name="flat"/><class name="circular"/></style>
+                          </object>
+                        </child>
+                        <child>
+                          <object class="GtkLabel">
+                            <property name="label" translatable="yes">Queue history</property>
+                            <property name="xalign">0</property>
+                            <property name="hexpand">true</property>
+                            <property name="ellipsize">end</property>
+                            <property name="margin-start">4</property>
+                            <style><class name="heading"/></style>
+                          </object>
+                        </child>
+                      </object>
+                    </child>
+                    <child>
+                      <object class="GtkScrolledWindow" id="queue_history_scroller">
+                        <property name="visible">false</property>
+                        <property name="hscrollbar-policy">never</property>
+                        <property name="vexpand">true</property>
+                        <style><class name="right-panel-scroller"/></style>
+                        <property name="child">
+                          <object class="GtkBox">
+                            <property name="orientation">vertical</property>
+                            <property name="margin-start">10</property>
+                            <property name="margin-end">8</property>
+                            <property name="margin-bottom">10</property>
+                            <child>
+                              <object class="GtkBox" id="queue_history_devices_section">
+                                <property name="visible">false</property>
+                                <property name="orientation">vertical</property>
+                                <child>
+                                  <object class="GtkLabel" id="queue_history_devices_label">
+                                    <property name="label" translatable="yes">On other devices</property>
+                                    <property name="xalign">0</property>
+                                    <property name="ellipsize">end</property>
+                                    <property name="margin-top">12</property>
+                                    <property name="margin-bottom">6</property>
+                                    <property name="margin-start">6</property>
+                                    <style><class name="caption-heading"/><class name="dim-label"/></style>
+                                  </object>
+                                </child>
+                                <child>
+                                  <object class="GtkListBox" id="queue_history_devices">
+                                    <property name="selection-mode">none</property>
+                                    <accessibility><relation name="labelled-by">queue_history_devices_label</relation></accessibility>
+                                    <style><class name="boxed-list"/><class name="queue-history"/></style>
+                                  </object>
+                                </child>
+                              </object>
+                            </child>
+                            <child>
+                              <object class="GtkBox" id="queue_history_servers_section">
+                                <property name="visible">false</property>
+                                <property name="orientation">vertical</property>
+                                <child>
+                                  <object class="GtkLabel" id="queue_history_servers_label">
+                                    <property name="label" translatable="yes">On servers</property>
+                                    <property name="xalign">0</property>
+                                    <property name="ellipsize">end</property>
+                                    <property name="margin-top">12</property>
+                                    <property name="margin-bottom">6</property>
+                                    <property name="margin-start">6</property>
+                                    <style><class name="caption-heading"/><class name="dim-label"/></style>
+                                  </object>
+                                </child>
+                                <child>
+                                  <object class="GtkListBox" id="queue_history_servers">
+                                    <property name="selection-mode">none</property>
+                                    <accessibility><relation name="labelled-by">queue_history_servers_label</relation></accessibility>
+                                    <style><class name="boxed-list"/><class name="queue-history"/></style>
+                                  </object>
+                                </child>
+                              </object>
+                            </child>
+                            <child>
+                              <object class="GtkBox" id="queue_history_queues_section">
+                                <property name="visible">false</property>
+                                <property name="orientation">vertical</property>
+                                <child>
+                                  <object class="GtkLabel" id="queue_history_queues_label">
+                                    <property name="label" translatable="yes">This device</property>
+                                    <property name="xalign">0</property>
+                                    <property name="ellipsize">end</property>
+                                    <property name="margin-top">12</property>
+                                    <property name="margin-bottom">6</property>
+                                    <property name="margin-start">6</property>
+                                    <style><class name="caption-heading"/><class name="dim-label"/></style>
+                                  </object>
+                                </child>
+                                <child>
+                                  <object class="GtkListBox" id="queue_history_queues">
+                                    <property name="selection-mode">none</property>
+                                    <accessibility><relation name="labelled-by">queue_history_queues_label</relation></accessibility>
+                                    <style><class name="boxed-list"/><class name="queue-history"/></style>
+                                  </object>
+                                </child>
+                              </object>
+                            </child>
+                          </object>
+                        </property>
+                      </object>
+                    </child>
+                    <child>
+                      <object class="GtkBox" id="queue_history_empty">
+                        <property name="visible">false</property>
+                        <property name="orientation">vertical</property>
+                        <property name="spacing">10</property>
+                        <property name="vexpand">true</property>
+                        <property name="valign">center</property>
+                        <property name="margin-start">28</property>
+                        <property name="margin-end">28</property>
+                        <property name="margin-bottom">32</property>
+                        <child>
+                          <object class="GtkImage">
+                            <property name="icon-name">rufin-history-symbolic</property>
+                            <property name="pixel-size">42</property>
+                            <property name="margin-bottom">8</property>
+                            <property name="accessible-role">presentation</property>
+                            <style><class name="dim-label"/></style>
+                          </object>
+                        </child>
+                        <child>
+                          <object class="GtkLabel">
+                            <property name="label" translatable="yes">No earlier queues</property>
+                            <property name="wrap">true</property>
+                            <property name="justify">center</property>
+                            <style><class name="title-4"/></style>
+                          </object>
+                        </child>
+                        <child>
+                          <object class="GtkLabel">
+                            <property name="label" translatable="yes">A queue you replace or clear is kept here.</property>
+                            <property name="wrap">true</property>
+                            <property name="justify">center</property>
+                            <style><class name="dim-label"/></style>
+                          </object>
+                        </child>
+                      </object>
+                    </child>
                   </object>
                 </child>
               </object>
             </child>
-            <property name="vexpand">true</property>
           </object>
         </child>
         <child>

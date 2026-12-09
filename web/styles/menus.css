@@ -238,6 +238,10 @@ input[role="switch"]:disabled {
 #right-panel.open #close-right {
   display: inline-flex;
 }
+/* Over the page the queue's header is too narrow for all its buttons and the limit's word. */
+#right-panel.open .queue-limit > span {
+  display: none;
+}
 
 /* A track, album or artist menu starts with its cover, title and subtitle, as GTK's. */
 #track-menu {

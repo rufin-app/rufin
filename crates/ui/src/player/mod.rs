@@ -291,6 +291,7 @@ pub struct PlayerDesktopWidgets {
     pub video: video_fullscreen::VideoParts,
 }
 
+pub(crate) mod queue_history;
 pub mod right_panel;
 pub(crate) mod room_chat;
 impl PlayerUi {

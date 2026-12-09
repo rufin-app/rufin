@@ -225,6 +225,10 @@ fn routes() -> Router<ProductHandles> {
         .route("/api/queue/activate", post(queue_activate))
         .route("/api/queue/item", delete(queue_remove).post(queue_remove))
         .route("/api/queue/clear", post(queue_clear))
+        .route("/api/queue/history", get(queue_history))
+        .route("/api/queue/history/servers", get(queue_history_servers))
+        .route("/api/queue/history/restore", post(queue_history_restore))
+        .route("/api/queue/history/save", post(queue_history_save))
         .route("/api/playback/{action}", post(playback_command))
         .merge(source::routes())
         .merge(playlists::routes())
@@ -543,6 +547,77 @@ async fn queue_clear(State(products): State<ProductHandles>) -> Result<Response<
     tokio::task::spawn_blocking(move || queue.clear(include_current))
         .await
         .map_err(internal)?;
+    Ok(accepted())
+}
+
+/// The queue's history as core lists it. A row's track is the song its cover is read by.
+async fn queue_history(State(products): State<ProductHandles>) -> Result<Response<Body>, Error> {
+    let history = rufin_core::queue_history::list(&products)
+        .await
+        .map_err(internal)?;
+    let rows = |rows: &[rufin_core::queue_history::HistoryRow]| {
+        rows.iter()
+            .map(|row| {
+                let track = row.track.as_ref().map(|track| {
+                    json!({"uri":track.media_uri,
+                        "artwork_previews":artwork_previews(&products, track.artwork_binding.iter())})
+                });
+                json!({"id":row.id,"title":row.title,"subtitle":row.subtitle,"when":row.when,"track":track})
+            })
+            .collect::<Vec<_>>()
+    };
+    Ok(json_response(
+        StatusCode::OK,
+        json!({"devices":rows(&history.devices),"servers":history_servers(history.servers),"queues":rows(&history.queues)}),
+    ))
+}
+
+/// The history's server rows, each with the address of its icon's picture where it has one.
+fn history_servers(rows: Vec<rufin_core::queue_history::ServerRow>) -> Value {
+    rows.into_iter()
+        .map(|row| {
+            let image = browser::link_image(&row.icon);
+            let mut row = json!(row);
+            row["image"] = json!(image);
+            row
+        })
+        .collect()
+}
+
+/// The history's servers once each said what it keeps.
+async fn queue_history_servers(
+    State(products): State<ProductHandles>,
+) -> Result<Response<Body>, Error> {
+    let history = rufin_core::queue_history::list(&products)
+        .await
+        .map_err(internal)?;
+    let rows = rufin_core::queue_history::server_rows(&products, history.servers).await;
+    Ok(json_response(StatusCode::OK, history_servers(rows)))
+}
+
+async fn queue_history_restore(
+    State(products): State<ProductHandles>,
+    request: Request<Body>,
+) -> Result<Response<Body>, Error> {
+    let id = body(request).await?;
+    rufin_core::queue_history::restore(&products, id)
+        .await
+        .map_err(bad_request)?;
+    Ok(accepted())
+}
+
+async fn queue_history_save(
+    State(products): State<ProductHandles>,
+    request: Request<Body>,
+) -> Result<Response<Body>, Error> {
+    #[derive(Deserialize)]
+    struct Input {
+        source: String,
+    }
+    let input: Input = body(request).await?;
+    rufin_core::queue_history::save_to_server(&products, input.source)
+        .await
+        .map_err(bad_request)?;
     Ok(accepted())
 }
 

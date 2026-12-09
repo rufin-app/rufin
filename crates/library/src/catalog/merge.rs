@@ -1686,14 +1686,14 @@ impl Catalog {
         };
         self.close_walks(source);
         let connection = write.connection().await?;
-        // The queue loses the source's tracks; the saved position follows the entry it named.
+        // Every queue loses the source's tracks; its saved position follows the entry it named.
         let queued = "track_key IN(SELECT track_key FROM tracks WHERE source_key=?1)";
         sqlx::query(sqlx::AssertSqlSafe(format!(
-            "WITH play AS(SELECT row_number() OVER(ORDER BY CASE WHEN (SELECT shuffled FROM queue_state WHERE singleton=1) THEN coalesce(shuffle_rank,rank) ELSE rank END,entry_id)-1 position,{queued} gone FROM queue_entries)
-            UPDATE queue_state SET
-                current_index=(SELECT CASE WHEN count(*) FILTER(WHERE NOT gone AND position<queue_state.current_index)<count(*) FILTER(WHERE NOT gone) THEN count(*) FILTER(WHERE NOT gone AND position<queue_state.current_index) END FROM play),
-                progress_millis=CASE WHEN EXISTS(SELECT 1 FROM play WHERE gone AND position=queue_state.current_index) THEN 0 ELSE progress_millis END
-            WHERE singleton=1 AND current_index IS NOT NULL AND EXISTS(SELECT 1 FROM play WHERE gone)"
+            "WITH play AS(SELECT entry.queue_key,row_number() OVER(PARTITION BY entry.queue_key ORDER BY CASE WHEN queue.shuffled THEN coalesce(entry.shuffle_rank,entry.rank) ELSE entry.rank END,entry.entry_id)-1 position,entry.{queued} gone FROM queue_entries entry JOIN queues queue USING(queue_key))
+            UPDATE queues SET
+                current_index=(SELECT CASE WHEN count(*) FILTER(WHERE NOT gone AND position<queues.current_index)<count(*) FILTER(WHERE NOT gone) THEN count(*) FILTER(WHERE NOT gone AND position<queues.current_index) END FROM play WHERE play.queue_key=queues.queue_key),
+                progress_millis=CASE WHEN EXISTS(SELECT 1 FROM play WHERE play.queue_key=queues.queue_key AND gone AND position=queues.current_index) THEN 0 ELSE progress_millis END
+            WHERE current_index IS NOT NULL AND EXISTS(SELECT 1 FROM play WHERE play.queue_key=queues.queue_key AND gone)"
         )))
         .bind(source)
         .execute(&mut *connection)
@@ -1705,6 +1705,10 @@ impl Catalog {
         .fetch_all(&mut *connection)
         .await?;
         if !contexts.is_empty() {
+            // A past queue that held nothing else is gone with them.
+            sqlx::query("DELETE FROM queues WHERE queue_key<(SELECT max(queue_key) FROM queues) AND NOT EXISTS(SELECT 1 FROM queue_entries entry WHERE entry.queue_key=queues.queue_key)")
+                .execute(&mut *connection)
+                .await?;
             sqlx::query("DELETE FROM queue_contexts WHERE context_key IN(SELECT value FROM json_each(?1)) AND NOT EXISTS(SELECT 1 FROM queue_entries WHERE context_key=queue_contexts.context_key)")
                 .bind(serde_json::to_string(&contexts)?)
                 .execute(&mut *connection)

@@ -381,10 +381,12 @@
           <button id="queue-room-queue" type="button" aria-pressed="true">{{ localization::tr("Queue") }}</button>
           <button id="queue-room-chat" type="button" aria-pressed="false"><span>{{ localization::tr("Chat") }}<span id="queue-room-unread" hidden></span></span></button>
         </div>
+        <div id="queue-pages">
+        <div id="queue-page">
         <div class="panel-header">
           <h2>{% call m::icon("rufin-music-queue-symbolic") %}{% endcall %}{{ localization::tr("Queue") }} <span class="queue-total"><span id="queue-count" class="count">{{ page.queue_total }}</span><span id="queue-loading" class="loading" role="status" aria-label="{{ localization::tr("Loading...") }}" hidden><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" pathLength="100"/><circle cx="8" cy="8" pathLength="100"/></svg></span></span></h2>
           <label class="queue-limit" for="queue-limit"
-            >{{ localization::tr("Show") }}<select id="queue-limit" aria-label="{{ localization::tr("Queue tracks to show") }}">
+            ><span>{{ localization::tr("Show") }}</span><select id="queue-limit" aria-label="{{ localization::tr("Queue tracks to show") }}">
               <option selected>5</option>
               <option>10</option>
               <option>25</option>
@@ -392,6 +394,7 @@
               <option>100</option>
             </select></label
           >
+          <button id="queue-history-open" type="button" class="icon-button" title="{{ localization::tr("Queue history") }}" aria-label="{{ localization::tr("Queue history") }}">{% call m::icon("rufin-history-symbolic") %}{% endcall %}</button>
           <button id="clear-queue" form="transport-form" formaction="/api/queue/clear" class="icon-button" title="{{ localization::tr("Clear queue") }}" aria-label="{{ localization::tr("Clear queue") }}">{% call m::icon("rufin-edit-clear-symbolic") %}{% endcall %}</button>
           <a
             id="close-right"
@@ -415,6 +418,15 @@
           </li>
           {% endfor %}
         </ol>
+        </div>
+        <section id="queue-history" aria-labelledby="queue-history-heading" hidden>
+          <div class="panel-header">
+            <button id="queue-history-back" type="button" class="icon-button" title="{{ localization::tr("Back") }}" aria-label="{{ localization::tr("Back") }}">{% call m::icon("rufin-go-previous-symbolic") %}{% endcall %}</button>
+            <h2 id="queue-history-heading">{{ localization::tr("Queue history") }}</h2>
+          </div>
+          <div id="queue-history-list"></div>
+        </section>
+        </div>
         <section id="room-chat" aria-label="{{ localization::tr("Chat") }}" hidden>
           <ol id="room-feed"></ol>
           <form id="room-composer">

@@ -351,6 +351,9 @@ msgstr ""
 msgid "A new update is available, restart to apply"
 msgstr ""
 
+msgid "A queue you replace or clear is kept here."
+msgstr ""
+
 msgid "A server reached at its local address is not cached"
 msgstr ""
 
@@ -3280,6 +3283,9 @@ msgstr ""
 msgid "No downloads queued"
 msgstr ""
 
+msgid "No earlier queues"
+msgstr ""
+
 msgid "No favorite albums yet"
 msgstr ""
 
@@ -3438,6 +3444,9 @@ msgstr ""
 msgid "Nothing queued"
 msgstr ""
 
+msgid "Nothing saved"
+msgstr ""
+
 msgid "Nothing to play here"
 msgstr ""
 
@@ -3482,7 +3491,13 @@ msgstr ""
 msgid "Offline"
 msgstr ""
 
+msgid "On other devices"
+msgstr ""
+
 msgid "On repeat"
+msgstr ""
+
+msgid "On servers"
 msgstr ""
 
 msgid "On this network only"
@@ -3969,6 +3984,9 @@ msgstr ""
 msgid "Quality"
 msgstr ""
 
+msgid "Queue history"
+msgstr ""
+
 msgid "Queue tracks to show"
 msgstr ""
 
@@ -4315,6 +4333,9 @@ msgstr ""
 msgid "Restore player layout"
 msgstr ""
 
+msgid "Restore queue from server"
+msgstr ""
+
 msgid "Restore readings, karaoke, fonts and layout; storage stays"
 msgstr ""
 
@@ -4460,6 +4481,9 @@ msgstr ""
 msgid "Save preset"
 msgstr ""
 
+msgid "Save queue to server"
+msgstr ""
+
 msgid "Save"
 msgstr ""
 
@@ -4479,6 +4503,21 @@ msgid "Saved preset"
 msgstr ""
 
 msgid "Saved to"
+msgstr ""
+
+#, rust-format
+msgid "Saved today from {client}"
+msgstr ""
+
+msgid "Saved today"
+msgstr ""
+
+#, rust-format
+msgid "Saved {date} from {client}"
+msgstr ""
+
+#, rust-format
+msgid "Saved {date}"
 msgstr ""
 
 msgid "Saved"
@@ -5257,6 +5296,10 @@ msgstr ""
 msgid "The old invite no longer lets anyone in"
 msgstr ""
 
+#, rust-format
+msgid "The queue has songs that are not on {server}"
+msgstr ""
+
 msgid "The room ended"
 msgstr ""
 
@@ -5288,6 +5331,9 @@ msgid "TheAudioDB artist ID"
 msgstr ""
 
 msgid "Theme"
+msgstr ""
+
+msgid "There is no playback to continue"
 msgstr ""
 
 msgid "These emoji match"
@@ -5341,6 +5387,9 @@ msgstr ""
 
 #, rust-format
 msgid "This playlist only accepts {source} tracks"
+msgstr ""
+
+msgid "This queue is no longer kept"
 msgstr ""
 
 msgid "This replaces the room's queue."
@@ -5941,6 +5990,9 @@ msgstr ""
 msgid "not in the last"
 msgstr ""
 
+msgid "now"
+msgstr ""
+
 msgid "of these rules"
 msgstr ""
 
@@ -6022,6 +6074,10 @@ msgstr[0] ""
 msgstr[1] ""
 
 #, rust-format
+msgid "{count} h"
+msgstr ""
+
+#, rust-format
 msgid "{count} line could not be read."
 msgid_plural "{count} lines could not be read."
 msgstr[0] ""
@@ -6035,6 +6091,10 @@ msgstr[1] ""
 
 #, rust-format
 msgid "{count} listening"
+msgstr ""
+
+#, rust-format
+msgid "{count} min"
 msgstr ""
 
 #, rust-format
@@ -6170,6 +6230,10 @@ msgid "{n} lines have no time yet"
 msgstr ""
 
 #, rust-format
+msgid "{position} of {total}"
+msgstr ""
+
+#, rust-format
 msgid "{room} can't be reached right now"
 msgstr ""
 
@@ -6188,6 +6252,12 @@ msgstr ""
 #, rust-format
 msgid "{stage}: {completed}"
 msgstr ""
+
+#, rust-format
+msgid "{title} and {count} more song"
+msgid_plural "{title} and {count} more songs"
+msgstr[0] ""
+msgstr[1] ""
 
 #, rust-format
 msgid "{title} and {count} more"

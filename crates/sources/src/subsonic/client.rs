@@ -734,6 +734,102 @@ impl SubsonicSource {
     }
 }
 
+/// The queue a server keeps for its user.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ServerQueue {
+    /// Its songs in order, by the object ids this library gives the server's tracks.
+    pub tracks: Vec<String>,
+    /// The song it stopped at, and where in it.
+    pub current: usize,
+    pub position_millis: u64,
+    /// When it was saved, in unix seconds, and the client that saved it.
+    pub saved_at: Option<i64>,
+    pub saved_by: String,
+}
+
+impl SubsonicSource {
+    /// Whether the server names the queue's current song by its place, which also tells two
+    /// entries of one song apart.
+    async fn queue_by_index(&self) -> bool {
+        self.extension_version("indexBasedQueue")
+            .await
+            .unwrap_or_default()
+            > 0
+    }
+
+    /// The queue the server keeps for this user, if it keeps one.
+    pub async fn server_queue(&self) -> SourceResult<Option<ServerQueue>> {
+        let indexed = self.queue_by_index().await;
+        let (method, field) = match indexed {
+            true => ("getPlayQueueByIndex", "playQueueByIndex"),
+            false => ("getPlayQueue", "playQueue"),
+        };
+        let body = self.get_json(method, &[]).await?;
+        let queue = &body[field];
+        let id = |value: &Value| match value {
+            Value::String(id) => Some(id.clone()),
+            Value::Number(id) => Some(id.to_string()),
+            _ => None,
+        };
+        let songs = json::items(&queue["entry"])
+            .iter()
+            .filter_map(|song| id(&song["id"]))
+            .collect::<Vec<_>>();
+        if songs.is_empty() {
+            return Ok(None);
+        }
+        let current = match indexed {
+            true => queue["currentIndex"].as_u64().map(|index| index as usize),
+            false => id(&queue["current"])
+                .and_then(|current| songs.iter().position(|song| *song == current)),
+        };
+        let tracks = songs
+            .iter()
+            .map(|song| self.id("track", song))
+            .collect::<Vec<_>>();
+        Ok(Some(ServerQueue {
+            current: current.unwrap_or(0).min(tracks.len() - 1),
+            tracks,
+            position_millis: queue["position"].as_u64().unwrap_or(0),
+            saved_at: (queue["changed"].as_str())
+                .and_then(|changed| {
+                    time::OffsetDateTime::parse(
+                        changed,
+                        &time::format_description::well_known::Rfc3339,
+                    )
+                    .ok()
+                })
+                .map(time::OffsetDateTime::unix_timestamp),
+            saved_by: (queue["changedBy"].as_str()).unwrap_or_default().to_owned(),
+        }))
+    }
+
+    /// Saves these tracks, by their object ids, as the queue the server keeps for this user,
+    /// stopped at `current`.
+    pub async fn save_server_queue(
+        &self,
+        tracks: &[String],
+        current: usize,
+        position_millis: u64,
+    ) -> SourceResult<()> {
+        let mut fields = tracks
+            .iter()
+            .map(|track| ("id", raw_item_id(track).to_owned()))
+            .collect::<Vec<_>>();
+        fields.push(("position", position_millis.to_string()));
+        let method = if self.queue_by_index().await {
+            fields.push(("currentIndex", current.to_string()));
+            "savePlayQueueByIndex"
+        } else {
+            if let Some(track) = tracks.get(current) {
+                fields.push(("current", raw_item_id(track).to_owned()));
+            }
+            "savePlayQueue"
+        };
+        self.change(method, &fields).await.map(drop)
+    }
+}
+
 impl SubsonicSource {
     async fn extension_version(&self, name: &str) -> SourceResult<u64> {
         let extensions = self

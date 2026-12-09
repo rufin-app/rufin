@@ -509,6 +509,7 @@ pub async fn build(
     install_desktop_lifecycle(&shell);
     connect_queue_panel_controls(&shell.player_ui);
     crate::player::queue::connect_queue_playlist_button(&shell);
+    crate::player::queue_history::connect(&shell);
     connect_sidebar_controls(&shell.player_ui);
     shell.connect_route_keyboard();
     connect_transient_entry_focus_dismissal(&shell);

@@ -178,7 +178,7 @@ impl Catalog {
             row.push_bind(id).push_bind(position as i64);
         });
         query.push(") SELECT track.track_key FROM requested JOIN tracks track ON track.object_id=requested.object_id WHERE track.source_key=").push_bind(source)
-            .push(" AND track.track_key NOT IN (SELECT track_key FROM queue_entries)");
+            .push(" AND track.track_key NOT IN (SELECT track_key FROM queue_entries WHERE queue_key=(SELECT max(queue_key) FROM queues))");
         if skip_low_rated {
             query.push(" AND coalesce((SELECT state.rating FROM user_state state WHERE state.media_uri=track.media_uri),track.native_rating,0) NOT BETWEEN 1 AND ").push_bind(i64::from(LOW_RATING));
         }
@@ -601,7 +601,7 @@ pub(crate) async fn queued_tracks(
     connection: &mut sqlx::SqliteConnection,
 ) -> LibraryResult<Vec<i64>> {
     Ok(
-        sqlx::query_scalar("SELECT DISTINCT track_key FROM queue_entries")
+        sqlx::query_scalar("SELECT DISTINCT track_key FROM queue_entries WHERE queue_key=(SELECT max(queue_key) FROM queues)")
             .fetch_all(connection)
             .await?,
     )

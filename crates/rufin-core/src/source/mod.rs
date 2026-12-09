@@ -3639,7 +3639,7 @@ pub(crate) fn source_error_allows_cache(error: &SourceError) -> bool {
     )
 }
 
-fn source_refresh_error_text(error: &SourceError) -> String {
+pub(crate) fn source_refresh_error_text(error: &SourceError) -> String {
     if source_error_allows_cache(error) {
         localization::tr("Server is unreachable")
     } else {

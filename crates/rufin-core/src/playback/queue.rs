@@ -39,6 +39,8 @@ pub(super) struct Sequence {
     /// The current index, repeat and shuffle last saved.
     saved: Option<(Option<usize>, QueueRepeatMode, bool)>,
     metadata_read: Option<MetadataRead>,
+    /// Something of this queue sounded.
+    played: bool,
 }
 
 impl Sequence {
@@ -57,6 +59,7 @@ impl Sequence {
             dirty: None,
             saved: None,
             metadata_read: Some(MetadataRead::Missing),
+            played: false,
         }
     }
     pub(super) fn from_window(
@@ -107,6 +110,7 @@ impl Sequence {
             dirty: None,
             saved: Some((window.current_index, window.repeat_mode, window.shuffled)),
             metadata_read: Some(MetadataRead::Missing),
+            played: window.played,
         };
         if sequence
             .selected_index
@@ -173,6 +177,7 @@ impl Sequence {
             progress_millis: self.progress_millis as i64,
             repeat_mode: self.repeat_mode,
             shuffled: self.shuffle_enabled,
+            played: self.played,
         }
     }
     fn changed(&mut self, contents: bool) {
@@ -238,7 +243,20 @@ impl Sequence {
         update.progress_millis = self.progress_millis as i64;
         update.repeat_mode = self.repeat_mode;
         update.shuffled = self.shuffle_enabled;
+        update.played = self.played;
         Some(update)
+    }
+    /// What is still to save of this queue as another takes its place, with where it stopped.
+    pub(super) fn stopped(&mut self) -> Box<library::QueueUpdate> {
+        self.persist_state();
+        Box::new(self.take_persistence().unwrap_or_default())
+    }
+    /// Something of this queue sounded, so it stays as a past queue once another replaces it.
+    pub(super) fn mark_played(&mut self) {
+        if !self.played {
+            self.played = true;
+            self.persist_state();
+        }
     }
     pub(super) fn id_at(&self, index: usize) -> Option<OccurrenceId> {
         self.order.get(index).copied()
@@ -318,9 +336,11 @@ impl Sequence {
     pub(super) fn observe_shuffle(&mut self, enabled: bool) {
         self.shuffle_enabled = enabled;
     }
-    pub(super) fn persist_membership(&mut self) {
+    /// Saves this queue in the place of the saved one, after `before` of that one.
+    pub(super) fn persist_membership(&mut self, before: Option<Box<library::QueueUpdate>>) {
         self.dirty = Some(library::QueueUpdate {
             replace: true,
+            before,
             entries: self
                 .members
                 .iter()
@@ -472,12 +492,15 @@ impl Sequence {
             return;
         }
         if replacing {
+            let before = Some(self.stopped());
+            self.played = false;
             self.members = HashMap::with_capacity(page.entries.len());
             self.ordinary = Vec::with_capacity(page.entries.len());
             self.order = Vec::with_capacity(page.entries.len());
             self.rows.clear();
             self.dirty = Some(library::QueueUpdate {
                 replace: true,
+                before,
                 ..Default::default()
             });
             self.selected_index = None;
@@ -640,6 +663,9 @@ impl Sequence {
         if self.total() == usize::from(selected.is_some()) {
             return;
         }
+        // The cleared queue stays as a past one; what is left starts anew.
+        let before = Some(self.stopped());
+        self.played = false;
         self.members = selected
             .and_then(|id| self.members.remove(&id).map(|entry| (id, entry)))
             .into_iter()
@@ -648,7 +674,7 @@ impl Sequence {
         self.order = self.ordinary.clone();
         self.selected_index = selected.map(|_| 0);
         self.trim_rows();
-        self.persist_membership();
+        self.persist_membership(before);
     }
     fn window_range(&self) -> Range<usize> {
         let start = self

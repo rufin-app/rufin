@@ -354,7 +354,7 @@ pub use plex::{
     PlexQueuePlacement, PlexQueueWindow, plex_queue_write_batches,
 };
 pub use plex::{PlexBrowserLogin, PlexConnection, PlexLogin, PlexProfile, PlexServer};
-pub use subsonic::{SubsonicAuthentication, SubsonicFlavor};
+pub use subsonic::{ServerQueue, SubsonicAuthentication, SubsonicFlavor};
 
 /// What a server-made share link holds besides its item.
 #[derive(Clone, Debug, Default)]
