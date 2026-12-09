@@ -96,15 +96,20 @@ impl Playable {
         (downmix || !fits).then_some(encoding)
     }
 
-    /// The file a local locator or a Local source's file row names, as a URI GStreamer opens.
+    /// The file a Local source's file row names, else the one its local locator names, as a URI
+    /// GStreamer opens. The row is where the walk last found the file; a locator a restore or a
+    /// rename left naming another place does not hide it.
     pub fn local_uri(&self) -> Option<String> {
-        if let Some(locator) = &self.locator {
-            return Some(locator.access_uri.clone());
-        }
-        let file = self
+        let Some(file) = self
             .file
             .as_ref()
-            .filter(|_| self.source_kind.as_deref() == Some("local"))?;
+            .filter(|_| self.source_kind.as_deref() == Some("local"))
+        else {
+            return self
+                .locator
+                .as_ref()
+                .map(|locator| locator.access_uri.clone());
+        };
         crate::document_access_uri(&file.path)
             .or_else(|| file.path.starts_with("content:").then(|| file.path.clone()))
             .or_else(|| url::Url::from_file_path(&file.path).ok().map(String::from))
