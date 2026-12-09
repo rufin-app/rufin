@@ -22,7 +22,7 @@ Rufin runs on several platforms and has its own design, so looking different fro
 
 ## LLM Policy
 
-AI-assisted development is welcome in this repository. This does not apply to autonomous agents. If I can tell that a PR was created without much human supervision, I will likely not want to engage with it. 
+AI-assisted development is welcome in this repository. This does not apply to autonomous agents. If I can tell that a PR was created without much human supervision, I will likely not want to engage with it. I expect the work to be checked with tools under `scripts/` in running apps.
 
 In general, respect humans. Conversation must be done between humans, I absolutely do not like reading any issue/comment and such written by an LLM. There is no requirement for perfect English, I would prefer reading broken English over verbose hallucinated text. If your English is not at the level you can describe the issue, you can use [a direct translation tool](https://libretranslate.com/) or at least tell your LLM to directly translate what you want to say, instead of sending an overly verbose wall of text.
 
@@ -51,7 +51,7 @@ Try to attach screenshots or examples if applicable. Talk about your motivation 
 
 Native development uses CMake 3.25 or newer and Ninja. For the complete host
 package requirements, see
-[README.md#building-locally](README.md#building-locally).
+[BUILDING.md](BUILDING.md).
 
 If you have nix available, it is easier to:
 
@@ -195,5 +195,4 @@ Broader native checks additionally need rustfmt, clippy, cargo-deny, and `msgfmt
 from gettext.
 `cargo-nextest` and `ast-grep` (which CI runs by default) are used when available.
 
-To enable the debug logging, refer to [README.md#troubleshooting](README.md#troubleshooting).
-
+To enable the debug logging, refer to [Debug logging](https://rufin.app/docs/integrations/command-line#debug-logging).
