@@ -280,8 +280,17 @@ impl FullscreenBackground {
                 + (color[1] - target[1]).abs()
                 + (color[2] - target[2]).abs();
 
-            if imp.current_texture.borrow().is_none() || color_distance < 0.03 {
-                // Initial appearance or identical track: apply immediately without transition
+            let fading = imp
+                .start_time
+                .get()
+                .is_some_and(|start| start.elapsed() < TRANSITION);
+            if fading {
+                // A cover that comes during a crossfade, such as the full one after its
+                // preview, is what it fades to; the one leaving goes on leaving.
+                imp.target_color.set(color);
+                *imp.current_texture.borrow_mut() = bg_texture;
+            } else if imp.current_texture.borrow().is_none() || color_distance < 0.03 {
+                // The first cover, or the same one again, shows at once.
                 imp.previous_color.set(color);
                 imp.current_color.set(color);
                 imp.target_color.set(color);
@@ -289,7 +298,6 @@ impl FullscreenBackground {
                 imp.previous_texture.borrow_mut().take();
                 imp.start_time.set(None);
             } else {
-                // Transition smoothly between songs
                 imp.previous_color.set(imp.current_color.get());
                 *imp.previous_texture.borrow_mut() = imp.current_texture.borrow().clone();
                 imp.target_color.set(color);

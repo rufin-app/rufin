@@ -1357,6 +1357,7 @@ impl crate::player::PlayerUi {
         }
         parts.apply_mode();
         self.apply_fullscreen_responsive_layout();
+        self.apply_pane_boxes();
         self.refresh_fullscreen_background();
         self.sync_fullscreen_surfaces();
     }
@@ -1369,7 +1370,8 @@ impl crate::player::PlayerUi {
     }
 
     /// The views' box: a shade away from the text, darker under the dark style's light text and
-    /// lighter under the light style's dark text.
+    /// lighter under the light style's dark text. Its provider is the display's, so loading it
+    /// restyles every widget: only a setting or the style changes it, never a cover.
     fn apply_pane_boxes(&self) {
         let Some(shell) = self.shell() else {
             return;
@@ -1407,7 +1409,6 @@ impl crate::player::PlayerUi {
             display.fullscreen_background_blur,
         );
         drop(settings);
-        self.apply_pane_boxes();
         if dynamic {
             parts.root.add_css_class("artwork-background");
         } else {

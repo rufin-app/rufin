@@ -57,6 +57,8 @@ const SHAPE_LIMIT: f32 = 2.0;
 struct CoverReveal {
     animation: adw::TimedAnimation,
     softened: gtk::Picture,
+    /// The track before's cover is leaving.
+    leaving: bool,
 }
 
 #[derive(Clone)]
@@ -569,11 +571,12 @@ impl ArtworkTile {
             }
             return;
         }
+        // A new request for the same cover, as the track's details fill in, lets its fade go on.
         if !same_artwork {
             self.image_is_preview.set(false);
+            self.finish_transition();
+            self.transition_pending.set(playback);
         }
-        self.finish_transition();
-        self.transition_pending.set(!same_artwork && playback);
         self.advance_generation();
         self.request_complete.set(false);
         self.cancel_artwork_request();
@@ -782,7 +785,12 @@ impl ArtworkTile {
         // Under a held picture it loads unseen, and shows whole when that leaves.
         let holding = self.held.borrow().is_some();
         let reveal = self.transition_pending.replace(false) && !holding;
-        let before = (!holding && (reveal || complete && self.image_is_preview.get()))
+        // The cover that replaces its preview while the track before's is still leaving goes
+        // in under it, and the leaving runs to its end.
+        let leaving = self.transition.borrow().as_ref().is_some_and(|transition| {
+            transition.leaving && transition.animation.state() == adw::AnimationState::Playing
+        });
+        let before = (!holding && (reveal || complete && self.image_is_preview.get() && !leaving))
             .then(|| self.image.paintable())
             .flatten();
         self.image.set_paintable(Some(&texture));
@@ -796,8 +804,8 @@ impl ArtworkTile {
             }
         }
         match before {
-            Some(before) if reveal => self.fade_from(&before, TRACK_FADE_MS),
-            Some(preview) => self.fade_from(&preview, COVER_FADE_MS),
+            Some(before) if reveal => self.fade_from(&before, TRACK_FADE_MS, true),
+            Some(preview) => self.fade_from(&preview, COVER_FADE_MS, false),
             None if reveal => self.reveal(&texture),
             None => {}
         }
@@ -805,7 +813,7 @@ impl ArtworkTile {
     }
 
     /// Lays `preview` over the cover and fades it out.
-    fn fade_from(&self, preview: &gtk::gdk::Paintable, duration: u32) {
+    fn fade_from(&self, preview: &gtk::gdk::Paintable, duration: u32, leaving: bool) {
         self.finish_transition();
         if !self.area.is_mapped() || !self.area.settings().is_gtk_enable_animations() {
             return;
@@ -839,6 +847,7 @@ impl ArtworkTile {
         self.transition.replace(Some(CoverReveal {
             animation: fade.clone(),
             softened: over,
+            leaving,
         }));
         fade.play();
     }
@@ -927,6 +936,7 @@ impl ArtworkTile {
         self.transition.replace(Some(CoverReveal {
             animation: transition.clone(),
             softened,
+            leaving: false,
         }));
         transition.play();
     }
