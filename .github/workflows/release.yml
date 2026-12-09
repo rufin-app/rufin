@@ -85,6 +85,9 @@ jobs:
       ref: ${{ github.ref_name }}
       release_tag: ${{ github.ref_name }}
       verify_signed_tag: true
+      sign: true
+    secrets:
+      SIGNPATH_API_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}
 
   rpm:
     name: RPM

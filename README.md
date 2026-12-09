@@ -65,7 +65,7 @@ nix profile install nixpkgs#rufin
 
 **Gentoo:** Rufin is available in the [karioverlay](https://git.fumo.pet/kariga/karioverlay) repository; the steps are on [rufin.app/download](https://rufin.app/download).
 
-**Windows:** Download the .exe from [GitHub Releases](https://github.com/rufin-app/rufin/releases/latest).
+**Windows:** Download the .exe from [GitHub Releases](https://github.com/rufin-app/rufin/releases/latest). Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org); see the [code signing policy](SECURITY.md#code-signing-policy).
 
 **macOS:** You need to clear the quarantine flag once after installing.
 

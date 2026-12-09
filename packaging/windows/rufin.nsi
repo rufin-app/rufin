@@ -56,6 +56,19 @@ SetCompressor /SOLID lzma
 Icon "${RUFIN_ASSET_DIR}\rufin.ico"
 UninstallIcon "${RUFIN_ASSET_DIR}\rufin.ico"
 
+; Uninstall.exe is compiled in a pass of its own, which copies it to RUFIN_UNINSTALLER, so that it
+; can be signed before the installer packs it with the rest of the stage.
+!ifdef RUFIN_UNINSTALLER
+!ifdef NSIS_WIN32_MAKENSIS
+!uninstfinalize 'copy /y "%1" "${RUFIN_UNINSTALLER}"' = 0
+!else
+!uninstfinalize 'cp "%1" "${RUFIN_UNINSTALLER}"' = 0
+!endif
+!else
+; The installer's own uninstall code only built the staged Uninstall.exe.
+!pragma warning disable 6020
+!endif
+
 VIProductVersion "${RUFIN_VERSION_QUAD}"
 VIAddVersionKey /LANG=1033 "ProductName" "${RUFIN_DISPLAY_NAME}"
 VIAddVersionKey /LANG=1033 "CompanyName" "screwy"
@@ -656,7 +669,9 @@ installation_backed_up:
     SetOutPath "$INSTDIR"
     File /r "${RUFIN_STAGE_FILES}"
     File /oname=install-files.txt "${RUFIN_FILES_FILE}"
+!ifdef RUFIN_UNINSTALLER
     WriteUninstaller "$INSTDIR\Uninstall.exe"
+!endif
     IfErrors install_write_failed
     Goto install_written
 
