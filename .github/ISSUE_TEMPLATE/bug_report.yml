@@ -19,6 +19,7 @@ body:
       description: Shown in About Rufin, in the main menu
       options:
         - 0.21.0 (latest release)
+        - Nightly
         - master (development)
         - 0.20.0
         - 0.19.0
@@ -28,6 +29,13 @@ body:
       default: 0
     validations:
       required: true
+
+  - type: input
+    id: build-version
+    attributes:
+      label: Build version
+      description: Nightly and development builds only, as About Rufin shows it
+      placeholder: 0.21.0.209 (43aac22)
 
   - type: dropdown
     id: install-method

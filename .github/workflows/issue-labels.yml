@@ -31,6 +31,7 @@ jobs:
 
           # Form field | chosen option | labels
           table='
+          Rufin version|Nightly|nightly
           Platform|Linux|platform: linux
           Platform|Windows|platform: windows
           Platform|macOS|platform: macos

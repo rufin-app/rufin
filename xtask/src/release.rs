@@ -11,6 +11,7 @@ use crate::process::{
 
 const RPM_SPEC: &str = "packaging/rpm/rufin.spec";
 const LATEST_RELEASE_SUFFIX: &str = " (latest release)";
+const NIGHTLY_VERSION: &str = "Nightly";
 const DEVELOPMENT_VERSION: &str = "master (development)";
 
 pub(crate) fn run(mut args: Vec<String>) -> Result<()> {
@@ -1007,9 +1008,11 @@ fn update_issue_template_versions_in(input: &str, version: &str) -> Result<Strin
         }
         output.push('\n');
         if index == 0 {
-            output.push_str("        - ");
-            output.push_str(DEVELOPMENT_VERSION);
-            output.push('\n');
+            for build in [NIGHTLY_VERSION, DEVELOPMENT_VERSION] {
+                output.push_str("        - ");
+                output.push_str(build);
+                output.push('\n');
+            }
         }
     }
     for line in &lines[end..] {
