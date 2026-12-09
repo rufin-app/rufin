@@ -248,6 +248,7 @@ fn telemetry_key(event: &BackendEvent) -> Option<(RunId, TelemetryKind)> {
         | BackendEvent::DirectOutput { .. }
         | BackendEvent::StreamInfo { .. }
         | BackendEvent::NextNeeded { .. }
+        | BackendEvent::NextQueued { .. }
         | BackendEvent::StreamBuffered { .. }
         | BackendEvent::NextPreparationFailed { .. }
         | BackendEvent::AudioApplied { .. }
@@ -509,6 +510,8 @@ pub(super) struct GaplessPlayback {
     pub(super) pending: Option<PreparedNext>,
     pub(super) about_to_finish_pending: bool,
     pub(super) next_needed: Option<RunId>,
+    /// The run whose stream the player was just handed, until the host is told.
+    pub(super) queued: Option<RunId>,
     // The output takes one stream: crossfades play as gapless.
     pub(super) one_stream: bool,
     // Each item starts a session of its own: a held output passes this one's stream undecoded.
@@ -3047,14 +3050,28 @@ impl GstEngine {
                     })
             };
             if let Some(item) = deferred_preload {
-                info!(
-                    next_run = %item.run,
-                    uri = %item.stream.redacted_uri(),
-                    "preloading late gapless next stream"
-                );
-                if let Err(error) = self.active_pipeline_mut().set_stream(&item.stream) {
-                    self.cancel_gapless_pending();
-                    self.report_next_preparation_failure(item.run, error);
+                match self
+                    .active_pipeline_mut()
+                    .queue_following_stream(&item.stream)
+                {
+                    Ok(true) => {
+                        info!(
+                            next_run = %item.run,
+                            uri = %item.stream.redacted_uri(),
+                            "preloading late gapless next stream"
+                        );
+                        if let Some(gapless) = self.active_pipeline().gapless() {
+                            lock_recover(gapless).queued = Some(item.run);
+                        }
+                    }
+                    // What plays has ended: its end starts the next stream in a new session.
+                    Ok(false) => {
+                        self.cancel_gapless_pending();
+                    }
+                    Err(error) => {
+                        self.cancel_gapless_pending();
+                        self.report_next_preparation_failure(item.run, error);
+                    }
                 }
             }
         }
@@ -3064,6 +3081,13 @@ impl GstEngine {
             .and_then(|gapless| lock_recover(gapless).next_needed.take());
         if let Some(run) = next_needed {
             push_event(&self.events, BackendEvent::NextNeeded { run });
+        }
+        let queued = self
+            .active_pipeline()
+            .gapless()
+            .and_then(|gapless| lock_recover(gapless).queued.take());
+        if let Some(run) = queued {
+            push_event(&self.events, BackendEvent::NextQueued { run });
         }
         self.update_status_fade();
         if self.status_fade.is_some() {

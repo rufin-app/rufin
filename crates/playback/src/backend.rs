@@ -406,6 +406,11 @@ pub enum BackendEvent {
     NextNeeded {
         run: RunId,
     },
+    /// The player holds the stream of `run` behind the one it plays, and starts it by itself
+    /// where that one ends. Replacing it from here on ends the one that plays without that.
+    NextQueued {
+        run: RunId,
+    },
     /// The stream read from `uri` is whole in `file`, until that stream closes. Its last bytes
     /// can reach the file later than this, at the buffer's next read or when it closes; the
     /// file is whole once it holds `size` bytes.

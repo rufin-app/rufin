@@ -389,6 +389,8 @@ struct NextPlan {
     resolution: NextResolution,
     /// The local copy that failed to open or decode; the next run tries the next one only once.
     failed_local: Option<String>,
+    /// The player holds this plan's stream behind the one it plays.
+    held: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -1245,9 +1247,12 @@ impl Player {
     }
 
     /// The stream cache has a copy of a track now: when it is the next one, it resolves
-    /// again and plays from this device.
+    /// again and plays from this device. One the player already holds stays as it is: its
+    /// replacement would start in a new session, after a gap.
     pub(super) fn copy_kept(&mut self, media_uri: &str) {
-        let next = (self.next_plan.as_ref()).and_then(|plan| self.sequence.at_id(plan.occurrence));
+        let next = (self.next_plan.as_ref())
+            .filter(|plan| !plan.held)
+            .and_then(|plan| self.sequence.at_id(plan.occurrence));
         if next.is_some_and(|row| row.track.media_uri == media_uri) {
             self.replan_next(true);
         }
@@ -1540,6 +1545,11 @@ impl Player {
                     && self.next_plan.is_none()
                 {
                     self.replan_next_if_changed();
+                }
+            }
+            BackendEvent::NextQueued { run } => {
+                if let Some(plan) = (self.next_plan.as_mut()).filter(|plan| plan.next_run == run) {
+                    plan.held = true;
                 }
             }
             BackendEvent::StreamBuffered { uri, file, size } => {
@@ -3205,6 +3215,7 @@ impl Player {
             transition,
             resolution: NextResolution::Resolving,
             failed_local: None,
+            held: false,
         });
         let mut request = request;
         request.session_identifier = Some(self.play_id(next_run));
