@@ -84,7 +84,6 @@ brew install \
 **Building:** After you installed dependencies for your operating system, you can build and run:
 
 ```bash
-just build
 just debug
 ```
 
