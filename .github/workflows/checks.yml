@@ -2,6 +2,7 @@ name: Checks
 
 on:
   pull_request:
+  merge_group:
   push:
     branches:
       - master
@@ -55,7 +56,7 @@ jobs:
       - name: Classify changed paths
         id: select
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
           HEAD_BRANCH: ${{ github.head_ref }}
           HEAD_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name }}
@@ -87,6 +88,19 @@ jobs:
             esac
           }
 
+          # A merge queue group of release preparation pull requests only: each one's merge commit
+          # has the head of a release/v* branch as its second parent.
+          release_group() {
+            local merge merges=0
+            [[ "$GITHUB_EVENT_NAME" == "merge_group" ]] || return 1
+            while IFS= read -r merge; do
+              merges=$((merges + 1))
+              git for-each-ref --points-at "$(git rev-parse "$merge^2")" --format='%(refname)' \
+                'refs/remotes/origin/release/v*' | grep -q . || return 1
+            done < <(git rev-list --first-parent --merges "$BASE_SHA..$HEAD_SHA")
+            ((merges > 0))
+          }
+
           build_container_image=false
           check_workflows=false
 
@@ -116,7 +130,7 @@ jobs:
                   ;;
               esac
             done < <(git diff --name-only --no-renames -z "$BASE_SHA" "$HEAD_SHA")
-          elif [[ "$HEAD_REPOSITORY" == "$GITHUB_REPOSITORY" && "$HEAD_BRANCH" == release/v* ]]; then
+          elif [[ "$HEAD_REPOSITORY" == "$GITHUB_REPOSITORY" && "$HEAD_BRANCH" == release/v* ]] || release_group; then
             # The release helper builds and verifies every package in the draft.
             echo "Release preparation defers checks to the draft release builds."
           else

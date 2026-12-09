@@ -1,0 +1,26 @@
+name: Weblate
+
+on:
+  pull_request_target:
+    branches:
+      - master
+    types:
+      - opened
+      - reopened
+      - synchronize
+
+permissions: {}
+
+jobs:
+  queue:
+    name: Queue translation update
+    # Queued again on every push, since Weblate keeps adding to an open pull request.
+    if: github.event.pull_request.user.login == 'weblate' && github.event.pull_request.head.repo.full_name == 'weblate/Rufin'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Enable auto-merge
+        env:
+          GH_TOKEN: ${{ secrets.RENOVATE_TOKEN }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+        run: gh pr merge --auto "$PR_URL"

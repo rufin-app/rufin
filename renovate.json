@@ -23,6 +23,7 @@
   "semanticCommitType": "deps",
   "semanticCommitScope": null,
   "minimumReleaseAge": "7 days",
+  "automerge": true,
   "digest": {
     "description": "A digest update has no release date of its own and is aged against the tag it follows.",
     "minimumReleaseAgeBehaviour": "timestamp-optional"
