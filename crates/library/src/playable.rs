@@ -20,6 +20,8 @@ pub struct Playable {
     pub format: Option<String>,
     pub source_path: Option<String>,
     pub cue_path: Option<String>,
+    /// A music video rather than audio.
+    pub video: bool,
     pub download: Option<PlayableDownload>,
     /// Where the source's folder mapping puts the file, before anything looked at it.
     pub mapped: Option<MappedFile>,
@@ -213,6 +215,7 @@ impl Catalog {
         let member = gained("member_details");
         let members = crate::loudness::album_members_sql("track.album_key");
         let cached = crate::STREAM_CACHE_OWNERS;
+        let video = crate::schema::TRACK_VIDEO;
         let sql = format!(
             "SELECT track.source_key,track.object_id,track.media_uri,track.source_format,details.source_path,details.cue_path,details.cue_start_millis,
                 CASE WHEN {whole_file} THEN NULL ELSE details.cue_end_millis END,
@@ -230,7 +233,7 @@ impl Catalog {
                 measured.integrated_lufs,measured.true_peak,album.integrated_lufs,album.true_peak,details.audio_revision,track.track_key,
                 json_extract(details.metadata,'$.audio_properties.size_bytes'),
                 CASE WHEN track.title='' THEN track.media_uri ELSE track.title END,track.display_artist,track.display_album,track.disc_number,track.track_number,
-                track.bitrate_kbps,track.bit_depth,track.duration_millis
+                track.bitrate_kbps,track.bit_depth,track.duration_millis,track.flags&{video}!=0
              FROM tracks track LEFT JOIN track_details details USING(track_key)
              LEFT JOIN files file ON file.source_key=track.source_key AND file.path=details.source_path
              LEFT JOIN loudness measured ON measured.audio_hash=details.audio_hash
@@ -282,6 +285,7 @@ impl Catalog {
         let bitrate_kbps: Option<i64> = row.try_get(30)?;
         let bit_depth: Option<i64> = row.try_get(31)?;
         let duration_millis: i64 = row.try_get(32)?;
+        let video: bool = row.try_get(33)?;
         let source = source.map(SourceKey::from_raw);
         let (source_id, source_kind) = source
             .and_then(|source| {
@@ -361,6 +365,7 @@ impl Catalog {
             format,
             source_path,
             cue_path,
+            video,
             download,
             mapped,
             locator,

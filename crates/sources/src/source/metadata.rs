@@ -1262,7 +1262,8 @@ impl Source {
         if let Implementation::JellyfinEmby(provider) = &self.implementation
             && provider.kind == crate::ServerKind::Jellyfin
         {
-            return if playable.object_id.is_some() {
+            // Jellyfin keeps lyrics for audio alone; a video's are its subtitle streams.
+            return if playable.object_id.is_some() && !playable.video {
                 vec![crate::LyricsStorage::Server]
             } else {
                 Vec::new()
