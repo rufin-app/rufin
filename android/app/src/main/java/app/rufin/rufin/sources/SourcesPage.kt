@@ -111,6 +111,7 @@ private fun ActivityGroup(model: RufinConnection) {
 }
 
 /// What GTK's server actions do: use the source, read it again, or forget it after asking.
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 @Composable
 internal fun SourceActions(model: RufinConnection, sourceId: String, name: String, close: () -> Unit) {
     var forgetting by remember { mutableStateOf(false) }
@@ -130,7 +131,10 @@ internal fun SourceActions(model: RufinConnection, sourceId: String, name: Strin
         text = { Text(translate("Remove everything Rufin keeps about {name}, including its favorites, ratings and lyrics?").replace("{name}", name)) },
         confirmButton = { TextButton({
             forgetting = false
-            withSource { it.forgetSource(sourceId) }
+            // The Local source's document folders give their grants back.
+            val folders = model.sources?.takeIf { sources -> sources.sources.any { it.id == sourceId && it.kind == "local" } }
+                ?.documentRoots.orEmpty().map { it.uri }
+            model.runAction { model.connectedService().forgetSource(sourceId, folders) }
             close()
         }) { Text(translate("Forget Source")) } }, dismissButton = { TextButton({ forgetting = false }) { Text(translate("Cancel")) } })
 }

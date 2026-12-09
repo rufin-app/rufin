@@ -612,6 +612,8 @@ impl SourceOwner {
             // A setting changed while the app was closed, as an edit of the settings file is.
             owner.regroup_file_sources().await;
             owner.absorb_extra_local_sources().await;
+            // Where each Local folder is and whether it can be read shows before a scan does.
+            owner.check_local_folders().await;
             let selected = owner
                 .shared
                 .settings
@@ -1357,6 +1359,31 @@ impl SourceOwner {
                     return Err(string_error(error));
                 }
             }
+            let documents = |configuration: &SourceConfiguration| match configuration.editable() {
+                Ok(sources::EditableSource::Local { document_roots, .. }) => document_roots,
+                _ => Vec::new(),
+            };
+            let (old, new) = (
+                documents(&previous.configuration),
+                documents(&replacement.configuration),
+            );
+            if new.len() < old.len() && new.iter().all(|root| old.contains(root)) {
+                let removed = old
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, root)| !new.contains(root))
+                    .map(|(index, _)| index)
+                    .collect::<Vec<_>>();
+                if let Err(error) = self
+                    .shared
+                    .catalog
+                    .remove_playlist_document_roots(&replacement.configuration.source_id, &removed)
+                    .await
+                {
+                    self.persist_connected_source(&previous, None)?;
+                    return Err(string_error(error));
+                }
+            }
             self.bind_plex_login(&replacement, &mut source)?;
             let source = self.cache_connected(&replacement, Arc::new(source));
             let publication = self
@@ -1893,7 +1920,8 @@ impl SourceOwner {
         folder_object_id: Option<String>,
         music_folder_object_id: Option<String>,
     ) -> Result<LiveFolderPage, String> {
-        self.open_client(source_id)
+        let mut page = self
+            .open_client(source_id)
             .await?
             .browse_folder(
                 &self.shared.catalog,
@@ -1901,7 +1929,9 @@ impl SourceOwner {
                 music_folder_object_id.as_deref(),
             )
             .await
-            .map_err(string_error)
+            .map_err(string_error)?;
+        self.tell_folders_apart(&mut page.folders);
+        Ok(page)
     }
 
     pub fn selected_library(&self) -> Option<SelectedLibrary> {
@@ -2629,10 +2659,103 @@ impl SourceOwner {
         });
     }
 
-    pub fn remove_local_folder(&self, path: String) {
-        edit_local_roots(self, move |roots| {
-            roots.retain(|root| root.to_string_lossy() != path)
-        });
+    /// Saves the folders the Local source leaves out.
+    pub fn set_local_excluded_folders(
+        &self,
+        folders: Vec<PathBuf>,
+    ) -> Receiver<Result<(), String>> {
+        self.reply(move |owner, _| async move {
+            let local = owner
+                .shared
+                .settings
+                .local_configuration()
+                .ok_or_else(|| "Local is not configured".to_owned())?;
+            owner
+                .edit_configured_source(SourceSettingsChange::Local {
+                    roots: local_roots(&local)?,
+                    source_id: local.source_id,
+                    excluded_folders: Some(folders),
+                })
+                .await
+        })
+    }
+
+    /// Leaves the folder at document `uri`, one inside a library folder, out of the Local
+    /// source.
+    pub fn exclude_document_folder(&self, uri: String) -> Receiver<Result<(), String>> {
+        self.reply(move |owner, _| async move {
+            let roots = owner.document_roots()?;
+            let folder = tokio::task::spawn_blocking(move || {
+                sources::document_excluded_folder(&roots, &uri)
+            })
+            .await
+            .map_err(string_error)?
+            .map_err(string_error)?
+            .ok_or_else(|| localization::tr("Choose a folder inside a music folder"))?;
+            let mut excluded = owner.list_sources().local_excluded_folders;
+            let folder = PathBuf::from(folder);
+            if excluded.contains(&folder) {
+                return Ok(());
+            }
+            excluded.push(folder);
+            owner
+                .set_local_excluded_folders(excluded)
+                .recv()
+                .await
+                .map_err(string_error)?
+        })
+    }
+
+    /// Takes a folder out of the Local source: `path` as its [`LocalFolder`] names it.
+    pub fn remove_local_folder(&self, path: String) -> Receiver<Result<(), String>> {
+        self.reply(move |owner, _| async move {
+            let removed = async {
+                let local = owner
+                    .shared
+                    .settings
+                    .local_configuration()
+                    .ok_or_else(|| "Local is not configured".to_owned())?;
+                let documents = owner.document_roots()?;
+                let input = if let Some(removed) = documents.iter().find(|root| root.uri == path) {
+                    // The folders left out of it go with it.
+                    let location = removed.location();
+                    let excluded = owner.list_sources().local_excluded_folders;
+                    let kept = excluded
+                        .iter()
+                        .filter(|folder| !folder.to_string_lossy().starts_with(&location))
+                        .cloned()
+                        .collect::<Vec<_>>();
+                    if kept != excluded {
+                        owner
+                            .set_local_excluded_folders(kept)
+                            .recv()
+                            .await
+                            .map_err(string_error)??;
+                    }
+                    SourceSettingsChange::LocalDocuments {
+                        source_id: local.source_id,
+                        roots: documents
+                            .into_iter()
+                            .filter(|root| root.uri != path)
+                            .collect(),
+                    }
+                } else {
+                    let mut roots = local_roots(&local)?;
+                    roots.retain(|root| root.to_string_lossy() != path);
+                    SourceSettingsChange::Local {
+                        source_id: local.source_id,
+                        roots,
+                        excluded_folders: None,
+                    }
+                };
+                owner.edit_configured_source(input).await
+            }
+            .await;
+            if let Err(error) = &removed {
+                owner.shared.warn_nonfatal(error);
+            }
+            removed
+        })
     }
 }
 
@@ -3552,12 +3675,42 @@ fn configured_sources(
                 .cloned()
                 .unwrap_or_else(|| (path.clone(), false));
             LocalFolder {
+                name: std::path::Path::new(&location).file_name().map_or_else(
+                    || location.clone(),
+                    |name| name.to_string_lossy().into_owned(),
+                ),
+                root: path.clone(),
                 path,
                 location,
                 unavailable,
                 unwatched: unwatched.contains(&root),
             }
         })
+        .chain(
+            stored
+                .sources
+                .configured
+                .iter()
+                .filter_map(|configured| configured.configuration.editable().ok())
+                .flat_map(|editable| match editable {
+                    sources::EditableSource::Local { document_roots, .. } => document_roots,
+                    _ => Vec::new(),
+                })
+                .map(|root| {
+                    let (location, unavailable) = folders
+                        .get(&root.uri)
+                        .cloned()
+                        .unwrap_or_else(|| (root.name.clone(), false));
+                    LocalFolder {
+                        root: root.location(),
+                        path: root.uri,
+                        name: root.name,
+                        location,
+                        unavailable,
+                        unwatched: false,
+                    }
+                }),
+        )
         .collect::<Vec<_>>();
     let local_access = stored
         .sources

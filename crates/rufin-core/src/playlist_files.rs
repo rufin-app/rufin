@@ -599,7 +599,7 @@ fn local_path(owner: &SourceOwner, link: &PlaylistFileLink) -> Option<PathBuf> {
     }
 }
 
-async fn document_entry(uri: &str) -> Result<sources::DocumentEntry, String> {
+pub(crate) async fn document_entry(uri: &str) -> Result<sources::DocumentEntry, String> {
     let uri = uri.to_owned();
     tokio::task::spawn_blocking(move || sources::stat_document(&uri))
         .await
@@ -786,32 +786,14 @@ async fn save_on(
         )
         .await?;
     } else {
-        use std::io::Write;
         let entry = document_entry(&link.path).await?;
-        let format = library::PlaylistFormat::from_path(Path::new(&entry.name))
-            .ok_or("Unsupported playlist format")?;
-        let file = tempfile::NamedTempFile::new().map_err(string_error)?;
-        let mut output = std::io::BufWriter::new(file.reopen().map_err(string_error)?);
-        owner
-            .shared
-            .catalog
-            .export_playlist_file_as(
-                link.playlist,
-                Path::new(&link.path),
-                format,
-                link.path_mode,
-                &mut output,
-                |uri| {
-                    sources::document_host_path(uri)
-                        .ok()
-                        .flatten()
-                        .map(std::path::PathBuf::from)
-                },
-            )
-            .await
-            .map_err(string_error)?;
-        output.flush().map_err(string_error)?;
-        drop(output);
+        let file = crate::playlists::export_contents(
+            owner,
+            Path::new(&link.path),
+            crate::runtime::source::PlaylistExport::Playlist(link.playlist),
+            link.path_mode,
+        )
+        .await?;
         let uri = link.path.clone();
         let expected = if overwrite || entry.revision.is_none() {
             None
@@ -819,7 +801,7 @@ async fn save_on(
             link.revision.clone()
         };
         tokio::task::spawn_blocking(move || {
-            sources::save_document(&uri, file.path(), expected.as_deref())
+            sources::save_document(&uri, &file, expected.as_deref())
         })
         .await
         .map_err(string_error)?

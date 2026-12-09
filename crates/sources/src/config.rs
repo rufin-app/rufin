@@ -244,8 +244,8 @@ impl SourceConfiguration {
         if self.is_local() {
             let config = crate::file::local::LocalSourceConfig::from_configuration(self).ok()?;
             for (index, root) in config.document_roots.into_iter().enumerate() {
-                if let Ok(path) =
-                    crate::file::remote::FileSource::documents(self, root).relative(location)
+                if let Ok(path) = crate::file::remote::FileSource::documents(self, root, Vec::new())
+                    .relative(location)
                 {
                     // By its names: the file's identity changes when the file is replaced,
                     // and it is still the same playlist file.
@@ -279,7 +279,7 @@ impl SourceConfiguration {
                     .document_roots
                     .get(index.parse::<usize>().ok()?)?
                     .clone();
-                return crate::file::remote::FileSource::documents(self, root)
+                return crate::file::remote::FileSource::documents(self, root, Vec::new())
                     .location(relative)
                     .ok();
             }

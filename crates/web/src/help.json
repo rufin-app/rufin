@@ -52,7 +52,7 @@
     },
     "POST /api/open": "Only on the local socket the rufin command uses, which needs no token. Opens {files:[file or stream address]} in the running Rufin as the app opens files given on its command line: audio files, and M3U, PLS and XSPF playlists. activation is the desktop's token for raising the window, when the command was given one.",
     "GET /api/sources": "Your sources and the source currently in use",
-    "GET /api/sources/edit?id=...": "Saved source settings, without passwords or tokens.",
+    "GET /api/sources/edit?id=...": "Saved source settings, without passwords or tokens. Local answers {roots, excluded_folders, excluded_titles, device_folders}: device_folders are the folders chosen on the device itself (Android), as {path,name,location,unavailable}, and excluded_titles names each excluded folder as the app shows it.",
     "POST /api/sources/library": {
       "source": "source ID",
       "library": "library ID, or null for All Music"
@@ -137,6 +137,7 @@
     "POST /api/sources/plex/servers": "List Plex servers. Send {login,profile,pin:null,lan:[]}. Returns {login,servers} to use when adding the source.",
     "POST /api/sources/smb/shares": "List network shares. Send {settings: file_settings, credentials: {secret,headers}}.",
     "DELETE /api/sources": "Forget the source {id}.",
+    "DELETE /api/sources/local/folders": "Take one folder out of the Local source with {path}: one of roots, or the path of one of device_folders.",
     "GET /api/tracks?source=...&offset=0&limit=100&q=...": "Browse tracks from a source, up to 256 at a time. You can also set folder, sort, descending and favorites.",
     "GET /api/albums?source=...&offset=0&limit=100": "Browse albums, up to 128 at a time. You can also set folder, q, sort, descending and favorites.",
     "GET /api/albums/tracks?id=...&offset=0&limit=100": "Browse tracks in an album, up to 128 at a time. You can also set q, sort, descending and favorites. The album lists whole (see music_folders). The response includes album_tracks and disc_sections: pairs of zero-based track position and disc number in the filtered result. Sections are empty for a single known disc or a sort other than track_number; disc number 0 means unknown.",

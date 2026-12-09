@@ -486,6 +486,21 @@ class RufinService : MediaLibraryService() {
         replaced.forEach { runCatching { releaseGrant(started, it) } }
     }
 
+    /** Takes the folder [path], as the Local folder list names it, out of the Local source; a document
+     *  folder's grant goes with it. */
+    suspend fun removeFolder(path: String) {
+        val started = runtime.filterNotNull().first().getOrThrow()
+        started.removeLocalFolder(path)
+        runCatching { releaseGrant(started, path) }
+    }
+
+    /** Forgets the source [sourceId]; the grants of [folders], the document folders it read, go with it. */
+    suspend fun forgetSource(sourceId: String, folders: List<String>) {
+        val started = runtime.filterNotNull().first().getOrThrow()
+        started.source().use { it.forgetSource(sourceId) }
+        folders.forEach { runCatching { releaseGrant(started, it) } }
+    }
+
     /** Gives the grant of the document tree [document] back once no setting uses it. */
     private fun releaseGrant(started: AndroidRuntime, document: String) {
         val uri = android.net.Uri.parse(document)

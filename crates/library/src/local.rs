@@ -115,7 +115,9 @@ pub struct MappingTrackRow {
 }
 
 impl Catalog {
-    /// Uses the saved file inventory for the shared source folder browser.
+    /// Uses the saved file inventory for the shared source folder browser. A folder is one
+    /// the walk listed, or one a file's path names: the device's media collection lists its
+    /// files flat, each under the path of its folder.
     pub async fn local_folder_contents(
         &self,
         source: SourceKey,
@@ -164,7 +166,7 @@ impl Catalog {
         let tail = format!("substr(path,length({prefix})+1)");
         let folders: Vec<(String, Option<String>)> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
             "WITH folders(path) AS (SELECT DISTINCT {prefix}||CASE WHEN instr({tail},{separator})>0 THEN substr({tail},1,instr({tail},{separator})-1) ELSE {tail} END
-                FROM files WHERE source_key=?1 AND kind='directory' AND root IN(SELECT value FROM json_each(?2))
+                FROM files WHERE source_key=?1 AND (kind='directory' OR instr({tail},{separator})>0) AND root IN(SELECT value FROM json_each(?2))
                   AND path>={prefix} AND path<{prefix}||char(1114111) AND {tail}<>'')
               SELECT folders.path,file.relative_path FROM folders LEFT JOIN files file ON file.source_key=?1 AND file.path=folders.path"
         ))).bind(source).bind(&roots_json).fetch_all(&mut *transaction).await?;

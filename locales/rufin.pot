@@ -1043,6 +1043,9 @@ msgstr ""
 msgid "Choose a device for bit-perfect playback"
 msgstr ""
 
+msgid "Choose a folder inside a music folder"
+msgstr ""
+
 msgid "Choose a local music folder"
 msgstr ""
 

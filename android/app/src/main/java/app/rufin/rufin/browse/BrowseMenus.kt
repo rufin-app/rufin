@@ -125,6 +125,7 @@ import androidx.paging.compose.collectAsLazyPagingItems
 import androidx.paging.compose.itemKey
 import app.rufin.rufin.core.AndroidBrowseRow
 import app.rufin.rufin.core.AndroidLibrary
+import app.rufin.rufin.sources.hasDocumentPicker
 import app.rufin.rufin.core.AndroidOpened
 import app.rufin.rufin.core.translate
 import kotlinx.coroutines.CancellationException
@@ -252,8 +253,11 @@ internal fun BrowseMenuSheet(
     var folderPicker by remember { mutableStateOf(false) }
     var pairing by remember { mutableStateOf<VideoEntry?>(null) }
     var creating by remember { mutableStateOf(false) }
+    var exporting by remember { mutableStateOf(false) }
     val quickMix = listed.quickMix
     val homeContext = androidx.compose.ui.platform.LocalContext.current
+    // A playlist exports to a document the person makes.
+    val documents = remember(homeContext) { homeContext.hasDocumentPicker() }
     val homeScreenPins = remember(homeContext) { app.rufin.rufin.home.HomeShortcuts.pins(homeContext) }
     val homeColors = app.rufin.rufin.home.WidgetColors.of(MaterialTheme.colorScheme)
     val playlistFolder = item.row.playlistFolder
@@ -377,6 +381,7 @@ internal fun BrowseMenuSheet(
                 if (offered.createPlaylist) BrowseMenuAction("rufin-playlists-compact-symbolic", "Create a playlist") { creating = true }
                 if (offered.favorite) BrowseMenuAction(if (item.row.favorite) "rufin-heart-filled-symbolic" else "rufin-heart-outline-symbolic",
                     if (item.row.favorite) "Remove from Favorites" else "Add to Favorites") { browse.favorite(item); onDismiss() }
+                if (offered.export && documents) BrowseMenuAction("rufin-document-send-symbolic", "Export playlist") { exporting = true }
                 offered.folder?.let { inFolder ->
                     BrowseMenuAction("rufin-folders-symbolic", "Add to folder") { folderPicker = true }
                     if (inFolder && folderMember != null) BrowseMenuAction("rufin-list-remove-symbolic", "Remove from folder") { model.runAction {
@@ -467,6 +472,8 @@ internal fun BrowseMenuSheet(
         else if (smartPlaylist != null) SmartPlaylistEditor(model, browse, { rename = false; onDismiss() }, smartPlaylist)
     }
     sharing?.let { share -> BrowseShareSheet(player, item, share) { sharing = null; onDismiss() } }
+    if (exporting) PlaylistExportDialog(model, browse.library, item.row.title, item.row.playlist?.playlistKey,
+        smartPlaylist?.smartPlaylistKey) { exporting = false; onDismiss() }
     if (delete) AlertDialog(onDismissRequest = { delete = false },
         title = { Text(translate("Delete \"{name}\"?").replace("{name}", item.row.title)) },
         confirmButton = { TextButton({ model.runAction {

@@ -119,6 +119,7 @@ class AndroidDocuments(
                     JSONObject().put("id", id).put("uri", uri.toString()).put("name", entry.getString("name"))
                 }
                 "holds" -> JSONObject().put("holds", holds(uri, Uri.parse(request.getString("inner"))))
+                "label" -> JSONObject().put("label", label(uri))
                 "list" -> list(uri, request.optLong("offset"))
                 "child" -> JSONObject().put("entry", child(uri, request.getString("name")) ?: JSONObject.NULL)
                 "media_version" -> JSONObject().put("version",
@@ -633,8 +634,8 @@ class AndroidDocuments(
             DocumentsContract.isDocumentUri(context, second) &&
             DocumentsContract.getDocumentId(first) == DocumentsContract.getDocumentId(second)
 
-    /** A mounted storage volume: its folder, and its name to the external storage provider and to the media collection. */
-    private class Volume(val directory: File, val root: String?, val media: String?)
+    /** A mounted storage volume: its folder, its name to the external storage provider and to the media collection, and what the device calls it. */
+    private class Volume(val directory: File, val root: String?, val media: String?, val description: String)
 
     private fun volumes(): List<Volume> = context.getSystemService(StorageManager::class.java).storageVolumes.mapNotNull { volume ->
         val emulated = volume.isPrimary && volume.isEmulated
@@ -642,7 +643,19 @@ class AndroidDocuments(
             else if (emulated) @Suppress("DEPRECATION") Environment.getExternalStorageDirectory()
             else volume.uuid?.let { File("/storage/$it") })?.canonicalFile ?: return@mapNotNull null
         Volume(directory, if (emulated) "primary" else volume.uuid,
-            if (Build.VERSION.SDK_INT < 29) "external" else if (volume.isPrimary) MediaStore.VOLUME_EXTERNAL_PRIMARY else volume.uuid?.lowercase())
+            if (Build.VERSION.SDK_INT < 29) "external" else if (volume.isPrimary) MediaStore.VOLUME_EXTERNAL_PRIMARY else volume.uuid?.lowercase(),
+            volume.getDescription(context))
+    }
+
+    /** Where a library folder is, as the device names its storage: the volume and the folder's path on it. The media
+     *  collection of one volume is that volume, and the whole collection the device. */
+    private fun label(uri: Uri): String {
+        if (isMedia(uri)) return volumes().firstOrNull { it.media == uri.pathSegments.firstOrNull() }?.description
+            ?: app.rufin.rufin.core.translate("This device")
+        val path = hostPath(uri) ?: return stat(uri).getString("name")
+        val volume = volumes().filter { path.startsWith(it.directory) }.maxByOrNull { it.directory.path.length }
+            ?: return path.path
+        return listOf(volume.description, path.relativeTo(volume.directory).path).filter(String::isNotEmpty).joinToString("/")
     }
 
     /** Where a document is on storage, when its provider tells. */
