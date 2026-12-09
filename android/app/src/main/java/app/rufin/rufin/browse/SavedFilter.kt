@@ -90,6 +90,13 @@ internal fun SavedFilterSheet(browse: BrowseConnection, saved: SavedView?, pin: 
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 chips.forEach { chip -> ChoiceChip(false, {}, label = { Text(chip.label, maxLines = 1) }) }
             }
+            // A saved list can sit on the launcher's home screen and play from there.
+            val context = androidx.compose.ui.platform.LocalContext.current
+            val colors = app.rufin.rufin.home.WidgetColors.of(MaterialTheme.colorScheme)
+            if (saved != null && pin != null && remember(context) { app.rufin.rufin.home.HomeShortcuts.pins(context) })
+                TextButton({ act { app.rufin.rufin.home.HomeShortcuts.pinSaved(context, library, saved, colors); onDismiss() } }) {
+                    Text(translate("Add to Home screen"))
+                }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 if (pin != null) TextButton({ browse.pin(pin, false); onDismiss() }) { Text(translate("Remove from Saved")) }
                 Spacer(Modifier.weight(1f))

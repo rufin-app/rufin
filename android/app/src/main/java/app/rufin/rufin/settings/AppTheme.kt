@@ -52,16 +52,8 @@ internal fun AppTheme(preferences: PreferencesConnection, content: @Composable (
     LaunchedEffect(localeTags) { preferences.refreshSystemLanguage() }
     val state = preferences.state
     val systemDark = isSystemInDarkTheme()
-    val selected = (state?.theme as? ThemePreference.Named)?.let { named -> state.themes.find { it.id == named.v1 } }
-    val dark = selected?.dark ?: when (state?.theme) { ThemePreference.Light -> false; ThemePreference.Dark -> true; else -> systemDark }
-    val theme = selected ?: state?.themes?.find { it.id == if (dark) "builtin:dark" else "builtin:light" }
-    val systemAccent = selected == null && (state == null || state.accent == AccentPreference.SYSTEM)
-    val defaults = themeDefaults(dark, systemAccent)
-    val colors = theme?.colors.orEmpty()
-    val resolver = remember(colors) { ThemeColors(colors) }
-    val scheme = remember(resolver, defaults, systemAccent) {
-        resolveThemeScheme(resolver, defaults, systemAccent)
-    }
+    val context = LocalContext.current
+    val (scheme, resolver) = remember(state, systemDark, context, configuration) { themeScheme(state, systemDark, context) }
     SideEffect { preferences.showThemeErrors(resolver.errors.toList()) }
     CompositionLocalProvider(LocalTranslationRevision provides preferences.translationRevision,
         LocalShowDownloadedBadges provides preferences.showDownloadedBadges,
@@ -102,11 +94,25 @@ private val RufinTypography = Typography().run {
 internal fun themeDefaults(dark: Boolean, systemAccent: Boolean): ColorScheme {
     val configuration = LocalConfiguration.current
     val context = LocalContext.current
-    return remember(dark, systemAccent, context, configuration) {
-        if (systemAccent && android.os.Build.VERSION.SDK_INT >= 31) {
+    return remember(dark, systemAccent, context, configuration) { defaultScheme(dark, systemAccent, context) }
+}
+
+/** Material's colors a theme starts from: Android's own, from the wallpaper, where the accent is the system's. */
+internal fun defaultScheme(dark: Boolean, systemAccent: Boolean, context: android.content.Context): ColorScheme =
+    if (systemAccent && android.os.Build.VERSION.SDK_INT >= 31) {
         if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        } else if (dark) darkColorScheme() else lightColorScheme()
-    }
+    } else if (dark) darkColorScheme() else lightColorScheme()
+
+/** The colors of the theme the preferences choose, which the app's screens and its home screen widgets take, with
+ *  what read them. */
+internal fun themeScheme(state: app.rufin.rufin.core.AndroidPreferencesState?, systemDark: Boolean,
+    context: android.content.Context): Pair<ColorScheme, ThemeColors> {
+    val selected = (state?.theme as? ThemePreference.Named)?.let { named -> state.themes.find { it.id == named.v1 } }
+    val dark = selected?.dark ?: when (state?.theme) { ThemePreference.Light -> false; ThemePreference.Dark -> true; else -> systemDark }
+    val theme = selected ?: state?.themes?.find { it.id == if (dark) "builtin:dark" else "builtin:light" }
+    val systemAccent = selected == null && (state == null || state.accent == AccentPreference.SYSTEM)
+    val resolver = ThemeColors(theme?.colors.orEmpty())
+    return resolveThemeScheme(resolver, defaultScheme(dark, systemAccent, context), systemAccent) to resolver
 }
 
 internal fun resolveThemeScheme(resolver: ThemeColors, defaults: ColorScheme, systemAccent: Boolean): ColorScheme {

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools" android:id="@+id/widget_chip" android:layout_width="0dp" android:layout_height="40dp" android:layout_weight="1"
+    android:layout_marginStart="4dp" android:layout_marginEnd="4dp">
+    <ImageView android:id="@+id/widget_chip_fill" android:layout_width="match_parent" android:layout_height="match_parent"
+        android:src="@drawable/widget_pill" android:scaleType="fitXY" android:importantForAccessibility="no" />
+    <!-- The glyph is a view of its own: it is tinted, or hidden, as the chip is drawn. -->
+    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" tools:ignore="UseCompoundDrawables" android:gravity="center_vertical"
+        android:orientation="horizontal" android:paddingStart="12dp" android:paddingEnd="12dp">
+        <ImageView android:id="@+id/widget_chip_icon" android:layout_width="20dp" android:layout_height="20dp" android:layout_marginEnd="6dp"
+            android:importantForAccessibility="no" />
+        <TextView android:id="@+id/widget_chip_text" style="@style/WidgetText.Strong" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:textSize="13sp" />
+    </LinearLayout>
+</FrameLayout>

@@ -65,15 +65,33 @@ class RufinActivity : ComponentActivity() {
         connection.runAction { connection.connectedService().playFromSearch(query) }
     }
 
+    /** A tap on the home screen opened the app at a place: a widget's cover, a launcher shortcut, a hold on a Quick
+     *  Settings tile, which opens where the tile's setting is. */
+    private fun openPlace(intent: Intent?) {
+        val address = intent?.takeIf { it.action == app.rufin.rufin.home.HomeIntents.OPEN }?.data
+        if (address != null) {
+            app.rufin.rufin.home.HomeShortcuts.used(this, intent)
+            connection.place = app.rufin.rufin.home.HomeIntents.place(address)
+        }
+        else if (intent?.action == android.service.quicksettings.TileService.ACTION_QS_TILE_PREFERENCES) {
+            @Suppress("DEPRECATION")
+            val tile = intent.getParcelableExtra<android.content.ComponentName>(Intent.EXTRA_COMPONENT_NAME)?.className
+            connection.place = app.rufin.rufin.home.HomePlace(
+                if (tile == app.rufin.rufin.home.SleepTimerTile::class.java.name) app.rufin.rufin.home.HomeIntents.SLEEP_TIMER_SHEET
+                else app.rufin.rufin.home.HomeIntents.PLAYER, null, "")
+        }
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         offerRoom(intent)
         playFromSearch(intent)
+        openPlace(intent)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (savedInstanceState == null) { offerRoom(intent); playFromSearch(intent) }
+        if (savedInstanceState == null) { offerRoom(intent); playFromSearch(intent); openPlace(intent) }
         val model = connection
         setContent {
             val measureFrames = BuildConfig.DEBUG || model.debugLogging

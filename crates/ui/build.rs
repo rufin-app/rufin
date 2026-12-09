@@ -2,12 +2,13 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 /// Icons only Android draws, and the notes beside the icons.
-const NOT_DESKTOP_ICONS: [&str; 9] = [
+const NOT_DESKTOP_ICONS: [&str; 10] = [
     "source-icons.md",
     "hicolor/scalable/actions/rufin-chat-bubble-symbolic.svg",
     "hicolor/scalable/actions/rufin-coffee-mug-symbolic.svg",
     "hicolor/scalable/actions/rufin-copyright-symbolic.svg",
     "hicolor/scalable/actions/rufin-dots-horizontal-symbolic.svg",
+    "hicolor/scalable/actions/rufin-insert-object-symbolic.svg",
     "hicolor/scalable/actions/rufin-issue-symbolic.svg",
     "hicolor/scalable/actions/rufin-shortcut-symbolic.svg",
     "hicolor/scalable/actions/rufin-translate-symbolic.svg",

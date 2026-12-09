@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/widget_root" android:layout_width="match_parent" android:layout_height="match_parent">
+    <ImageView android:id="@+id/widget_fill" android:layout_width="match_parent" android:layout_height="match_parent"
+        android:src="@drawable/widget_fill" android:scaleType="fitXY" android:importantForAccessibility="no" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center_vertical"
+        android:orientation="horizontal" android:padding="12dp">
+        <ImageView android:id="@+id/widget_cover" android:layout_width="wrap_content" android:layout_height="match_parent"
+            android:maxWidth="160dp" android:maxHeight="160dp" android:adjustViewBounds="true" android:scaleType="fitCenter"
+            android:importantForAccessibility="no" />
+        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="12dp"
+            android:orientation="vertical">
+            <TextView android:id="@+id/widget_title" style="@style/WidgetText.Strong" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="17sp" />
+            <TextView android:id="@+id/widget_subtitle" style="@style/WidgetText" android:layout_width="match_parent" android:layout_height="wrap_content" />
+            <TextView android:id="@+id/widget_info" style="@style/WidgetText.Small" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginTop="4dp" />
+            <!-- A button's glyph sits 10 dp inside it: the row reaches that far out, and the outer glyphs keep the words' edges. -->
+            <LinearLayout android:id="@+id/widget_buttons" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginTop="12dp" android:layout_marginStart="-10dp" android:layout_marginEnd="-10dp" android:gravity="center_vertical"
+                android:orientation="horizontal" />
+        </LinearLayout>
+    </LinearLayout>
+</FrameLayout>

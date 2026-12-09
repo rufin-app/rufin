@@ -253,6 +253,9 @@ internal fun BrowseMenuSheet(
     var pairing by remember { mutableStateOf<VideoEntry?>(null) }
     var creating by remember { mutableStateOf(false) }
     val quickMix = listed.quickMix
+    val homeContext = androidx.compose.ui.platform.LocalContext.current
+    val homeScreenPins = remember(homeContext) { app.rufin.rufin.home.HomeShortcuts.pins(homeContext) }
+    val homeColors = app.rufin.rufin.home.WidgetColors.of(MaterialTheme.colorScheme)
     val playlistFolder = item.row.playlistFolder
     val smartPlaylist = item.row.smartPlaylist
     val folderMember = item.row.playlistFolderMember
@@ -428,6 +431,15 @@ internal fun BrowseMenuSheet(
                 if (item.row.target != null) BrowseMenuAction("rufin-info-symbolic", "Details") { details = true }
                 if (offered.pin != null) BrowseMenuAction("rufin-bookmark-symbolic",
                     if (offered.pinned) "Remove from Saved" else "Add to Saved") { browse.pin(item, !offered.pinned); onDismiss() }
+                // What can be saved, and a Quick mix entry, can sit on the launcher's home screen and play from there.
+                if ((offered.pin != null || quickMix != null) && homeScreenPins) BrowseMenuAction("rufin-insert-object-symbolic", app.rufin.rufin.core.msgid("Add to Home screen")) {
+                    val row = item.row
+                    model.runAction {
+                        app.rufin.rufin.home.HomeShortcuts.pin(homeContext, player.bridge, browse.library, row,
+                            row.station?.name ?: row.saved?.name ?: row.title, homeColors)
+                    }
+                    onDismiss()
+                }
                 if (offered.rating) {
                     MediaMenuDivider()
                     MenuRating(rating, halfStars) { value -> model.runAction {

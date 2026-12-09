@@ -2,6 +2,7 @@
 
 package app.rufin.rufin.app
 
+import app.rufin.rufin.home.HomeIntents
 import app.rufin.rufin.ui.PageLoading
 
 import app.rufin.rufin.ui.ChoiceChip
@@ -430,6 +431,36 @@ internal fun LibraryScreen(model: RufinConnection, preferences: PreferencesConne
         leaveInput()
         panel.open = false
         browse.section = AppSection.Pins
+    }
+    // A tap on the home screen opened the app at a place. A page waits for the library's routes.
+    LaunchedEffect(model.place, browse.routes.isEmpty()) {
+        val place = model.place ?: return@LaunchedEffect
+        val page = place.name == HomeIntents.PAGE || place.name == HomeIntents.SAVED_LIST || place.name == HomeIntents.SAVED
+        if (page && browse.routes.isEmpty()) return@LaunchedEffect
+        model.place = null
+        if (place.name != HomeIntents.PLAYER) fullPlayer = false
+        when (place.name) {
+            HomeIntents.PLAYER -> fullPlayer = true
+            // The shortcut is a search about to be typed: the field takes the keyboard, as it does not for the tab.
+            HomeIntents.SEARCH -> { selectTab(ShellTab.Search); focusSearch++ }
+            HomeIntents.SLEEP_TIMER_SHEET -> sleepTimer = true
+            HomeIntents.ROOMS -> model.room.sheet = true
+            HomeIntents.OVERVIEW -> openMore(MoreDestination.Overview)
+            HomeIntents.SAVED -> openSaved()
+            HomeIntents.PAGE -> place.argument?.let { app.rufin.rufin.core.mediaIdRoute(it) }?.let { route ->
+                val root = browse.routes.firstOrNull { it.route == route }
+                if (root != null) selectRoute(root.id) else { leaveInput(); panel.open = false; browse.openRoute(route, place.title) }
+            }
+            HomeIntents.SAVED_LIST -> browse.library?.let { library ->
+                var offset: ULong? = 0UL
+                while (offset != null) {
+                    val pins = library.pins(offset, 256u)
+                    val saved = pins.rows.firstNotNullOfOrNull { row -> row.saved?.takeIf { it.id == place.argument } }
+                    if (saved != null) { leaveInput(); panel.open = false; browse.openSaved(saved.list); break }
+                    offset = pins.nextOffset
+                }
+            }
+        }
     }
     // A route under the tabs was opened from the Library page, or could have been, and so was the Saved page:
     // Back shows that page.

@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools" android:id="@+id/widget_root" android:layout_width="match_parent" android:layout_height="match_parent">
+    <ImageView android:id="@+id/widget_fill" android:layout_width="match_parent" android:layout_height="match_parent"
+        android:src="@drawable/widget_fill" android:scaleType="fitXY" android:importantForAccessibility="no" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:baselineAligned="false" android:orientation="horizontal">
+        <!-- The period over the first artist, who stands at the foot. -->
+        <FrameLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:padding="12dp">
+            <LinearLayout android:id="@+id/widget_head" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical"
+                android:orientation="horizontal" tools:ignore="UseCompoundDrawables">
+                <ImageView android:id="@+id/widget_head_icon" android:layout_width="16dp" android:layout_height="16dp" android:importantForAccessibility="no" />
+                <TextView android:id="@+id/widget_head_title" style="@style/WidgetText.Strong" android:layout_width="0dp" android:layout_height="wrap_content"
+                    android:layout_weight="1" android:layout_marginStart="8dp" android:textSize="13sp" />
+            </LinearLayout>
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_gravity="bottom" android:orientation="vertical">
+                <ImageView android:id="@+id/widget_cover" android:layout_width="64dp" android:layout_height="64dp" android:scaleType="fitCenter"
+                    android:importantForAccessibility="no" />
+                <TextView android:id="@+id/widget_subtitle" style="@style/WidgetText.Small" android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp" />
+                <TextView android:id="@+id/widget_title" style="@style/WidgetText.Strong" android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:textSize="16sp" />
+            </LinearLayout>
+        </FrameLayout>
+        <!-- The first tracks beside the artist; their rows share the height under their head. -->
+        <LinearLayout android:id="@+id/widget_side" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"
+            android:orientation="vertical" android:paddingTop="12dp" android:visibility="gone" tools:ignore="NestedWeights">
+            <!-- The glyph is a view of its own: it is tinted as the widget is drawn. -->
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical"
+                android:orientation="horizontal" android:paddingStart="12dp" android:paddingEnd="12dp" tools:ignore="UseCompoundDrawables">
+                <ImageView android:id="@+id/widget_side_icon" android:layout_width="16dp" android:layout_height="16dp" android:importantForAccessibility="no" />
+                <TextView android:id="@+id/widget_side_title" style="@style/WidgetText.Strong" android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp" android:textSize="13sp" />
+            </LinearLayout>
+            <LinearLayout android:id="@+id/widget_rows" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+                android:layout_marginTop="8dp" android:orientation="vertical" />
+        </LinearLayout>
+    </LinearLayout>
+</FrameLayout>

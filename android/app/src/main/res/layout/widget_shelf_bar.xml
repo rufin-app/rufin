@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/widget_root" android:layout_width="match_parent" android:layout_height="match_parent">
+    <ImageView android:id="@+id/widget_fill" android:layout_width="match_parent" android:layout_height="match_parent"
+        android:src="@drawable/widget_fill" android:scaleType="fitXY" android:importantForAccessibility="no" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:baselineAligned="false" android:gravity="center_vertical"
+        android:orientation="horizontal" android:paddingStart="12dp" android:paddingEnd="12dp" android:paddingTop="10dp" android:paddingBottom="10dp">
+        <FrameLayout android:id="@+id/widget_head" android:layout_width="40dp" android:layout_height="40dp">
+            <ImageView android:id="@+id/widget_head_fill" android:layout_width="match_parent" android:layout_height="match_parent"
+                android:src="@drawable/widget_circle" android:importantForAccessibility="no" />
+            <ImageView android:id="@+id/widget_head_icon" android:layout_width="24dp" android:layout_height="24dp" android:layout_gravity="center"
+                android:importantForAccessibility="no" />
+        </FrameLayout>
+        <LinearLayout android:id="@+id/widget_tiles" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"
+            android:orientation="horizontal" />
+    </LinearLayout>
+</FrameLayout>

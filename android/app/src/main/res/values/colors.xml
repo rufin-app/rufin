@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- A widget's preview in the launcher's list: the app's dark theme, which a placed widget takes from the app. -->
+    <color name="widget_preview_fill">#FF2E2E32</color>
+    <color name="widget_preview_text">#FFFFFFFF</color>
+    <color name="widget_preview_muted">#B3FFFFFF</color>
+    <color name="widget_preview_accent">#FF3584E4</color>
+    <color name="widget_preview_control">#1FFFFFFF</color>
+</resources>

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/widget_root" android:layout_width="match_parent" android:layout_height="match_parent">
+    <ImageView android:id="@+id/widget_fill" android:layout_width="match_parent" android:layout_height="match_parent"
+        android:src="@drawable/widget_fill" android:scaleType="fitXY" android:importantForAccessibility="no" />
+    <ImageView android:id="@+id/widget_cover" android:layout_width="match_parent" android:layout_height="match_parent"
+        android:scaleType="centerCrop"
+            android:importantForAccessibility="no" />
+    <ImageView android:id="@+id/widget_scrim" android:layout_width="match_parent" android:layout_height="96dp" android:layout_gravity="bottom"
+        android:src="@drawable/widget_scrim" android:scaleType="fitXY" android:importantForAccessibility="no" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_gravity="bottom" android:baselineAligned="false"
+        android:gravity="bottom" android:orientation="horizontal" android:padding="12dp">
+        <LinearLayout android:id="@+id/widget_texts" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+            android:orientation="vertical">
+            <TextView android:id="@+id/widget_title" style="@style/WidgetText.Strong" android:layout_width="match_parent" android:layout_height="wrap_content" />
+            <TextView android:id="@+id/widget_subtitle" style="@style/WidgetText.Small" android:layout_width="match_parent" android:layout_height="wrap_content" />
+        </LinearLayout>
+        <LinearLayout android:id="@+id/widget_buttons" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:layout_marginStart="8dp" android:orientation="horizontal" />
+    </LinearLayout>
+</FrameLayout>

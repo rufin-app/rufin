@@ -60,6 +60,8 @@ class RufinConnection(application: Application) : AndroidViewModel(application) 
     /** Which toast shows: a new one opens its own window, over sheets and dialogs opened before it. */
     internal val toastKey: Any? get() = if (transient != null) transientSerial else sticky.lastOrNull { !it.hidden }?.key
     internal var controlNotifications = true
+    /** Where a tap on the home screen asked the app to open, until the screen has gone there. */
+    internal var place by mutableStateOf<app.rufin.rufin.home.HomePlace?>(null)
     private var feedbackTimeout: Job? = null
     private fun showTransient(notice: Notice) {
         feedbackTimeout?.cancel()

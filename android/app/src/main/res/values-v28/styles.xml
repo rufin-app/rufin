@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="WidgetText.Strong">
+        <item name="android:fontVariationSettings">"'wght' 600"</item>
+        <item name="android:textFontWeight">600</item>
+    </style>
+</resources>

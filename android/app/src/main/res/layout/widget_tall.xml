@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/widget_root" android:layout_width="match_parent" android:layout_height="match_parent">
+    <ImageView android:id="@+id/widget_fill" android:layout_width="match_parent" android:layout_height="match_parent"
+        android:src="@drawable/widget_fill" android:scaleType="fitXY" android:importantForAccessibility="no" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical"
+            android:orientation="horizontal" android:paddingStart="12dp" android:paddingEnd="12dp" android:paddingTop="12dp">
+            <ImageView android:id="@+id/widget_cover" android:layout_width="72dp" android:layout_height="72dp" android:scaleType="fitCenter"
+                android:importantForAccessibility="no" />
+        <LinearLayout android:id="@+id/widget_texts" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+            android:layout_marginStart="12dp" android:orientation="vertical">
+            <TextView android:id="@+id/widget_title" style="@style/WidgetText.Strong" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="16sp" />
+            <TextView android:id="@+id/widget_subtitle" style="@style/WidgetText" android:layout_width="match_parent" android:layout_height="wrap_content" />
+            <TextView android:id="@+id/widget_info" style="@style/WidgetText.Small" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginTop="4dp" />
+        </LinearLayout>
+        </LinearLayout>
+        <!-- A button's glyph sits 10 dp inside it: 2 dp from the edge puts the outer glyphs on the cover's and the chips' edges. -->
+        <LinearLayout android:id="@+id/widget_buttons" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp"
+            android:gravity="center_vertical" android:orientation="horizontal" android:paddingStart="2dp" android:paddingEnd="2dp" />
+        <LinearLayout android:id="@+id/widget_modes" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp"
+            android:orientation="horizontal" android:paddingStart="8dp" android:paddingEnd="8dp" />
+        <ImageView android:id="@+id/widget_divider" android:layout_width="match_parent" android:layout_height="1dp" android:layout_marginTop="12dp"
+            android:src="@drawable/widget_rect" android:scaleType="fitXY" android:importantForAccessibility="no" />
+        <!-- The queue's rows share what is left, so none of it is empty under the last one. -->
+        <LinearLayout android:id="@+id/widget_rows" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+            android:orientation="vertical" />
+    </LinearLayout>
+</FrameLayout>

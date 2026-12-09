@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/widget_button" android:layout_width="44dp" android:layout_height="44dp">
+    <ImageView android:id="@+id/widget_button_fill" android:layout_width="44dp" android:layout_height="44dp" android:layout_gravity="center"
+        android:src="@drawable/widget_circle" android:visibility="gone" android:importantForAccessibility="no" />
+    <ImageView android:id="@+id/widget_button_icon" android:layout_width="24dp" android:layout_height="24dp" android:layout_gravity="center"
+        android:importantForAccessibility="no" />
+</FrameLayout>

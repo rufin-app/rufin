@@ -210,6 +210,16 @@ internal fun AppSettingsPage(destination: MoreDestination, model: RufinConnectio
                         translate("Store calculated loudness in supported music files")) { on -> player.editPreferences { setWriteEbuR128Tags(on) } }
                     SettingsSwitch(translate("Allow permanently deleting tracks"), state.allowPermanentDelete) { preferences.changePreference { setAllowPermanentDelete(it) } }
                 }
+                // Other apps reach Rufin's commands through two entries Android keeps off until this turns them on.
+                SettingsGroup(translate("Automation")) {
+                    val context = androidx.compose.ui.platform.LocalContext.current
+                    var automation by remember { mutableStateOf(app.rufin.rufin.home.Automation.enabled(context)) }
+                    SettingsSwitch(translate("Let other apps control Rufin"), automation,
+                        translate("Automation apps can play, pause and start what you pick for them")) {
+                        app.rufin.rufin.home.Automation.enable(context, it)
+                        automation = it
+                    }
+                }
                 SettingsGroup(translate("Security")) {
                     PreferenceChoice(translate("Secret storage"), state.secretStorageMode, listOf(SecretStorageMode.SYSTEM_KEYRING to translate("System keyring"), SecretStorageMode.CONFIG_FILE to translate("Legacy")), select = preferences::changeSecretStorage)
                 }

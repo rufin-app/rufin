@@ -114,7 +114,7 @@ internal class MediaLibraryTree(private val service: RufinService, private val c
 
     private suspend fun stations(): List<MediaItem> {
         val page = radio.page()
-        fun item(station: Station, group: String?) = playable(STATION + (station.key?.let { "k:$it" } ?: "l:${station.listed}"),
+        fun item(station: Station, group: String?) = playable(stationId(station),
             station.name, station.description.ifEmpty { null }, station.artworkBinding?.let(::artwork), group)
         return page.stations.map { item(it, null) } + page.suggested.map { item(it, translate("Suggested")) }
     }
@@ -166,10 +166,23 @@ internal class MediaLibraryTree(private val service: RufinService, private val c
     }
 
     /** Plays the item `id` names, as a tap on it plays in the app; a spoken request plays what a search for it finds
-     *  first. False when the id names nothing that plays. */
-    suspend fun play(id: String, query: String?): Boolean = withContext(Dispatchers.IO) {
+     *  first. A page, a saved list and a track or album by its address keep their ids for as long as they exist, so
+     *  the home screen's widgets and shortcuts name what they play by them; a page and a saved list play [shuffled]
+     *  when asked. False when the id names nothing that plays. */
+    suspend fun play(id: String, query: String?, shuffled: Boolean = false): Boolean = withContext(Dispatchers.IO) {
         val placement = QueuePlacement.Replace(0UL)
         when {
+            id.startsWith(PAGE) -> {
+                val route = mediaIdRoute(id.removePrefix(PAGE)) ?: return@withContext false
+                library.open(route, if (route.showsReleases) CollectionCategory.ALBUMS else CollectionCategory.TRACKS,
+                    "", null, false, app.rufin.rufin.browse.noFilters, null, null, true).view.playAll(placement, shuffled, null)
+            }
+            id.startsWith(SAVED) -> {
+                val saved = pinned { it.saved?.id == id.removePrefix(SAVED) }?.saved ?: return@withContext false
+                library.open(saved.list.route, saved.list.category, "", null, false, saved.list.filters, null, null, true)
+                    .view.playAll(placement, shuffled, saved.name)
+            }
+            id.startsWith(ADDRESS) -> library.playUri(id.removePrefix(ADDRESS), null)
             id.isEmpty() && !query.isNullOrBlank() -> {
                 val found = library.search(query, SearchMode.TITLE)
                 val row = found.kinds.firstOrNull { it.rows.isNotEmpty() }?.rows?.first() ?: return@withContext false
@@ -177,8 +190,9 @@ internal class MediaLibraryTree(private val service: RufinService, private val c
             }
             id.startsWith(QUICK_MIX) -> if (library.playQuickMix(id.removePrefix(QUICK_MIX).toUInt(), placement))
                 throw IllegalStateException(translate("No matching tracks found"))
+            // A station Rufin keeps, with the channel of it a Saved entry pins, or one of the suggested.
             id.startsWith(STATION) -> id.removePrefix(STATION).let { station ->
-                if (station.startsWith("k:")) radio.play(station.removePrefix("k:").toLong(), null, null)
+                if (station.startsWith("k:")) station.removePrefix("k:").split('/', limit = 2).let { radio.play(it[0].toLong(), null, it.getOrNull(1)) }
                 else radio.play(null, station.removePrefix("l:"), null)
             }
             id.startsWith(HOME) -> {
@@ -204,6 +218,17 @@ internal class MediaLibraryTree(private val service: RufinService, private val c
             else -> return@withContext false
         }
         true
+    }
+
+    /** The Saved entry `match` finds, among all of them. */
+    private suspend fun pinned(match: (AndroidBrowseRow) -> Boolean): AndroidBrowseRow? {
+        var offset: ULong? = 0UL
+        while (offset != null) {
+            val page = library.pins(offset, 256u)
+            page.rows.firstOrNull(match)?.let { return it }
+            offset = page.nextOffset
+        }
+        return null
     }
 
     /** The page `route` as the browser read it last, or read again. */
@@ -237,6 +262,22 @@ internal class MediaLibraryTree(private val service: RufinService, private val c
         private const val SEARCH = "search:"
         private const val STATION = "station:"
         private const val QUICK_MIX = "quick-mix:"
+        private const val PAGE = "page:"
+        private const val SAVED = "saved:"
+        private const val ADDRESS = "address:"
+
+        /** The id that plays `row` from the home screen, which lasts as long as the row's item does; None for a row
+         *  that names nothing of its own to play. */
+        fun playId(row: AndroidBrowseRow): String? = row.station?.let(::stationId) ?: row.saved?.let { SAVED + it.id }
+            ?: row.route?.let { route -> if (route is Route.QuickMix) QUICK_MIX + route.v1 else PAGE + routeMediaId(route) }
+            ?: row.track?.let { ADDRESS + it.mediaUri }
+
+        fun playId(route: Route): String = PAGE + routeMediaId(route)
+        fun addressId(mediaUri: String): String = ADDRESS + mediaUri
+        fun savedId(id: String): String = SAVED + id
+        fun quickMixId(entry: UInt): String = "$QUICK_MIX$entry"
+        fun stationId(station: Station): String = STATION + (station.key?.let { key -> "k:$key" + station.channel?.let { "/$it" }.orEmpty() }
+            ?: "l:${station.listed}")
         /** The rows a page lists at most in the car, past which its search finds them. */
         private const val LIMIT = 500
 

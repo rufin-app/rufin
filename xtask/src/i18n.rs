@@ -119,6 +119,7 @@ pub(crate) fn template(root: &Path) -> Result<String> {
             &read_to_string(&file)?,
             &[
                 "translate(",
+                "msgid(",
                 "label(",
                 "PreferenceSwitch(",
                 "PreferenceSlider(",
@@ -136,6 +137,10 @@ pub(crate) fn template(root: &Path) -> Result<String> {
                 formatted.then_some("rust-format"),
             )?;
         }
+    }
+    // What Android reads from the app's resources, which no call in its code names.
+    for (_, message) in crate::android::RESOURCE_STRINGS {
+        catalog.insert(None, message.to_owned(), None, None, None)?;
     }
     let mut web_files = Vec::new();
     for extension in ["js", "html"] {

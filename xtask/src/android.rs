@@ -644,7 +644,415 @@ fn native(root: &Path, variant: &str, distribution: &str, abis: &str) -> Result<
         )?;
     }
     launcher_icons(root, &generated)?;
-    icons(root, &generated)
+    icons(root, &generated)?;
+    widget_previews(root, &generated)?;
+    strings(root, &generated)
+}
+
+/// A widget's preview as a picture, drawn at build time from the shapes, colors and glyphs its
+/// preview layout is made of, with lines where a placed widget has words. Launchers that draw no
+/// preview layout show it, and so does Android before 12. Sizes are in dp.
+struct Preview<'a> {
+    root: &'a Path,
+    colors: &'a std::collections::HashMap<String, String>,
+    width: f32,
+    height: f32,
+    body: String,
+    glyphs: usize,
+}
+
+impl<'a> Preview<'a> {
+    /// Pixels to a dp: the picture is scaled down to the list's cell.
+    const SCALE: f32 = 3.0;
+
+    fn new(
+        root: &'a Path,
+        colors: &'a std::collections::HashMap<String, String>,
+        width: f32,
+        height: f32,
+    ) -> Self {
+        let mut preview = Self {
+            root,
+            colors,
+            width,
+            height,
+            body: String::new(),
+            glyphs: 0,
+        };
+        preview.rect(0.0, 0.0, width, height, 22.0, "fill");
+        preview
+    }
+
+    /// A color of the preview palette as SVG paints it: `#AARRGGBB` is a color and an opacity.
+    fn paint(&self, color: &str) -> String {
+        let value = self.colors[color].trim_start_matches('#');
+        let (alpha, rgb) = if value.len() == 8 {
+            (
+                u8::from_str_radix(&value[..2], 16).unwrap_or(255),
+                &value[2..],
+            )
+        } else {
+            (255, value)
+        };
+        format!(
+            "fill=\"#{rgb}\" fill-opacity=\"{:.3}\"",
+            f32::from(alpha) / 255.0
+        )
+    }
+
+    fn rect(&mut self, x: f32, y: f32, width: f32, height: f32, radius: f32, color: &str) {
+        let paint = self.paint(color);
+        self.body.push_str(&format!(
+            "<rect x=\"{x}\" y=\"{y}\" width=\"{width}\" height=\"{height}\" rx=\"{radius}\" {paint}/>"
+        ));
+    }
+
+    /// A line of words: the strong one a title's, the other what stands under it.
+    fn line(&mut self, x: f32, y: f32, width: f32, strong: bool) {
+        let (height, color) = if strong {
+            (10.0, "text")
+        } else {
+            (8.0, "muted")
+        };
+        self.rect(x, y, width, height, height / 2.0, color);
+    }
+
+    fn chip(&mut self, x: f32, y: f32, width: f32, height: f32) {
+        self.rect(x, y, width, height, height / 2.0, "control");
+    }
+
+    /// A glyph of the icon set in one color: the icon is the shape the color shows through.
+    fn glyph(&mut self, x: f32, y: f32, size: f32, icon: &str, color: &str) -> Result<()> {
+        let path = if icon == "cover-fallback" {
+            self.root
+                .join("resources/icons/hicolor/symbolic/apps/app.rufin.rufin-symbolic.svg")
+        } else {
+            self.root.join(format!(
+                "resources/icons/hicolor/scalable/actions/rufin-{icon}-symbolic.svg"
+            ))
+        };
+        let source = fs::read_to_string(&path)?;
+        let drawing = source
+            .find("<svg")
+            .map(|start| &source[start..])
+            .ok_or("Icon has no drawing")?;
+        let scale = size / svg_width(&source);
+        let paint = self.paint(color);
+        self.glyphs += 1;
+        let id = self.glyphs;
+        self.body.push_str(&format!(
+            "<mask id=\"glyph{id}\" style=\"mask-type:alpha\" maskUnits=\"userSpaceOnUse\" x=\"{x}\" y=\"{y}\" width=\"{size}\" height=\"{size}\"><g transform=\"translate({x} {y}) scale({scale})\">{drawing}</g></mask><rect x=\"{x}\" y=\"{y}\" width=\"{size}\" height=\"{size}\" {paint} mask=\"url(#glyph{id})\"/>"
+        ));
+        Ok(())
+    }
+
+    /// A cover's place: the fallback cover the app shows.
+    fn cover(&mut self, x: f32, y: f32, size: f32) -> Result<()> {
+        self.rect(x, y, size, size, 8.0, "control");
+        let glyph = (size * 0.75).round();
+        let inset = (size - glyph) / 2.0;
+        self.glyph(x + inset, y + inset, glyph, "cover-fallback", "muted")
+    }
+
+    /// The primary button: Pause on the accent.
+    fn play(&mut self, x: f32, y: f32, size: f32) -> Result<()> {
+        self.rect(x, y, size, size, size / 2.0, "accent");
+        let glyph = if size >= 44.0 { 24.0 } else { 20.0 };
+        let inset = (size - glyph) / 2.0;
+        self.glyph(x + inset, y + inset, glyph, "media-playback-pause", "text")
+    }
+
+    /// A titled widget's head: its glyph, its name and, where it opens a page, the arrow.
+    fn head(&mut self, icon: &str, name: f32, more: bool) -> Result<()> {
+        self.glyph(12.0, 12.0, 16.0, icon, "text")?;
+        self.line(36.0, 15.0, name, true);
+        if more {
+            self.glyph(self.width - 28.0, 12.0, 16.0, "go-next", "muted")?;
+        }
+        Ok(())
+    }
+
+    fn write(self, generated: &Path, name: &str) -> Result<()> {
+        let svg = format!(
+            "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{}\" height=\"{}\" viewBox=\"0 0 {} {}\">{}</svg>",
+            self.width * Self::SCALE,
+            self.height * Self::SCALE,
+            self.width,
+            self.height,
+            self.body
+        );
+        let tree = resvg::usvg::Tree::from_data(svg.as_bytes(), &resvg::usvg::Options::default())?;
+        let size = tree.size();
+        let mut image =
+            resvg::tiny_skia::Pixmap::new(size.width().ceil() as u32, size.height().ceil() as u32)
+                .ok_or("Could not allocate a widget preview")?;
+        resvg::render(
+            &tree,
+            resvg::tiny_skia::Transform::identity(),
+            &mut image.as_mut(),
+        );
+        let picture = image.encode_png()?;
+        let output = generated
+            .join("res/drawable-nodpi")
+            .join(format!("widget_preview_{name}_image.png"));
+        fs::create_dir_all(output.parent().ok_or("Preview directory is missing")?)?;
+        if fs::read(&output).ok().as_deref() != Some(picture.as_slice()) {
+            fs::write(output, picture)?;
+        }
+        Ok(())
+    }
+}
+
+/// The widgets' preview pictures, in the palette their preview layouts take from the app's
+/// resources.
+fn widget_previews(root: &Path, generated: &Path) -> Result<()> {
+    let resources = fs::read_to_string(root.join("android/app/src/main/res/values/colors.xml"))?;
+    let document = roxmltree::Document::parse(&resources)?;
+    let colors = document
+        .descendants()
+        .filter(|node| node.has_tag_name("color"))
+        .filter_map(|node| {
+            let name = node.attribute("name")?.strip_prefix("widget_preview_")?;
+            Some((name.to_owned(), node.text()?.trim().to_owned()))
+        })
+        .collect::<std::collections::HashMap<_, _>>();
+    let new = |width, height| Preview::new(root, &colors, width, height);
+
+    let mut bar = new(320.0, 72.0);
+    bar.cover(12.0, 10.0, 52.0)?;
+    bar.line(76.0, 22.0, 96.0, true);
+    bar.line(76.0, 40.0, 72.0, false);
+    bar.glyph(184.0, 24.0, 24.0, "media-skip-backward", "text")?;
+    bar.play(220.0, 14.0, 44.0)?;
+    bar.glyph(276.0, 24.0, 24.0, "media-skip-forward", "text")?;
+    bar.write(generated, "now_playing")?;
+
+    let mut queue = new(320.0, 330.0);
+    queue.cover(12.0, 12.0, 72.0)?;
+    queue.line(96.0, 32.0, 120.0, true);
+    queue.line(96.0, 50.0, 90.0, false);
+    queue.glyph(12.0, 106.0, 24.0, "heart-filled", "accent")?;
+    queue.glyph(80.0, 106.0, 24.0, "media-skip-backward", "text")?;
+    queue.play(138.0, 96.0, 44.0)?;
+    queue.glyph(216.0, 106.0, 24.0, "media-skip-forward", "text")?;
+    queue.glyph(284.0, 106.0, 24.0, "shuffle", "text")?;
+    for chip in 0..3 {
+        let x = 12.0 + chip as f32 * 102.0;
+        queue.chip(x, 152.0, 92.0, 36.0);
+        queue.line(x + 22.0, 166.0, 48.0, chip == 0);
+    }
+    queue.rect(0.0, 200.0, 320.0, 1.0, 0.0, "control");
+    for row in 0..3 {
+        let top = 201.0 + row as f32 * 43.0;
+        if row == 0 {
+            queue.rect(0.0, top, 320.0, 43.0, 0.0, "control");
+        }
+        queue.cover(12.0, top + 5.0, 32.0)?;
+        queue.line(56.0, top + 11.0, 110.0, true);
+        queue.line(56.0, top + 26.0, 76.0, false);
+        queue.line(284.0, top + 18.0, 24.0, false);
+    }
+    queue.write(generated, "queue")?;
+
+    let mut shelf = new(320.0, 146.0);
+    shelf.head("bookmark-filled", 60.0, true)?;
+    for tile in 0..4 {
+        let x = 12.0 + tile as f32 * 76.0;
+        shelf.cover(x, 40.0, 68.0)?;
+        shelf.line(x + 12.0, 118.0, 44.0, false);
+    }
+    shelf.write(generated, "shelf")?;
+
+    let mut mixes = new(320.0, 188.0);
+    mixes.head("dice", 76.0, true)?;
+    for (index, (icon, name)) in [
+        ("dice", 56.0),
+        ("clock-plus", 84.0),
+        ("leaf", 74.0),
+        ("fire", 60.0),
+        ("heart-filled", 62.0),
+        ("magic-wand", 88.0),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let x = 12.0 + (index % 2) as f32 * 152.0;
+        let y = 40.0 + (index / 2) as f32 * 48.0;
+        mixes.chip(x, y, 144.0, 40.0);
+        mixes.glyph(x + 12.0, y + 10.0, 20.0, icon, "accent")?;
+        mixes.line(x + 38.0, y + 15.0, name, true);
+    }
+    mixes.write(generated, "quick_mix")?;
+
+    let mut lyrics = new(320.0, 180.0);
+    lyrics.cover(12.0, 12.0, 32.0)?;
+    lyrics.line(56.0, 24.0, 120.0, false);
+    lyrics.play(272.0, 10.0, 36.0)?;
+    lyrics.line(12.0, 86.0, 150.0, false);
+    lyrics.rect(12.0, 104.0, 230.0, 12.0, 6.0, "text");
+    lyrics.line(12.0, 128.0, 120.0, false);
+    lyrics.write(generated, "lyrics")?;
+
+    let mut listening = new(160.0, 180.0);
+    listening.head("activity-overview", 76.0, false)?;
+    listening.cover(12.0, 74.0, 64.0)?;
+    listening.line(12.0, 146.0, 56.0, false);
+    listening.line(12.0, 160.0, 96.0, true);
+    listening.write(generated, "listening")
+}
+
+/// The texts Android reads from the app's resources, where the app's own catalogs do not reach:
+/// the names and descriptions a launcher's widget picker shows, a Quick Settings tile's name,
+/// and what a widget or a tile says while Rufin does not run. Each is a message of the
+/// catalogs, by its resource's name.
+pub(crate) const RESOURCE_STRINGS: [(&str, &str); 27] = [
+    ("widget_now_playing", "Now Playing"),
+    (
+        "widget_now_playing_description",
+        "Resizes from a bar to the queue",
+    ),
+    ("widget_queue", "Queue"),
+    ("widget_queue_description", "What plays and what comes next"),
+    ("widget_shelf", "Shelf"),
+    (
+        "widget_shelf_description",
+        "Saved, a Home section or stations",
+    ),
+    ("widget_quick_mix", "Quick Mix"),
+    ("widget_quick_mix_description", "Home's mixes, one tap each"),
+    ("widget_lyrics", "Lyrics"),
+    ("widget_lyrics_description", "The line being sung"),
+    ("widget_listening", "Listening"),
+    ("widget_listening_description", "Your tops of the month"),
+    ("tile_sleep_timer", "Sleep timer"),
+    ("tile_auto_dj", "Auto DJ"),
+    // What a widget and a tile say before Rufin runs, when its catalogs are not read yet.
+    ("widget_play", "Play"),
+    ("tile_on", "On"),
+    ("tile_off", "Off"),
+    ("tile_nothing", "Nothing playing"),
+    // What a widget's preview in the launcher's list shows in a real one's place.
+    ("preview_saved", "Saved"),
+    ("preview_random", "Random"),
+    ("preview_recently_added", "Recently added"),
+    ("preview_never_played", "Never played"),
+    ("preview_on_repeat", "On repeat"),
+    ("preview_favorites", "Favorites"),
+    ("preview_new_unplayed", "New and unplayed"),
+    ("preview_top_artist", "Top artist"),
+    ("preview_room", "Room"),
+];
+
+/// A catalog's translated messages: singular ones with a translation that is not fuzzy.
+fn catalog_messages(catalog: &str) -> std::collections::HashMap<String, String> {
+    fn quoted(line: &str) -> String {
+        let text = line.trim();
+        let text = text.strip_prefix('"').unwrap_or(text);
+        let text = text.strip_suffix('"').unwrap_or(text);
+        let mut plain = String::new();
+        let mut characters = text.chars();
+        while let Some(character) = characters.next() {
+            match character {
+                '\\' => match characters.next() {
+                    Some('n') => plain.push('\n'),
+                    Some('t') => plain.push('\t'),
+                    Some(other) => plain.push(other),
+                    None => {}
+                },
+                other => plain.push(other),
+            }
+        }
+        plain
+    }
+    let mut messages = std::collections::HashMap::new();
+    for entry in catalog.split("\n\n") {
+        if entry.contains("#, fuzzy") || entry.contains("msgid_plural") {
+            continue;
+        }
+        let (mut id, mut text, mut field) = (String::new(), String::new(), 0);
+        for line in entry.lines() {
+            if let Some(rest) = line.strip_prefix("msgid ") {
+                field = 1;
+                id = quoted(rest);
+            } else if let Some(rest) = line.strip_prefix("msgstr ") {
+                field = 2;
+                text = quoted(rest);
+            } else if line.starts_with('"') {
+                match field {
+                    1 => id.push_str(&quoted(line)),
+                    2 => text.push_str(&quoted(line)),
+                    _ => {}
+                }
+            } else if !line.starts_with('#') {
+                field = 0;
+            }
+        }
+        if !id.is_empty() && !text.is_empty() {
+            messages.insert(id, text);
+        }
+    }
+    messages
+}
+
+/// A catalog's language as Android names a resource directory: `pt_BR` is `values-pt-rBR`, and
+/// `zh_Hans`, a script, is `values-b+zh+Hans`. Android keeps the codes Java had for Indonesian,
+/// Hebrew and Yiddish.
+fn values_directory(language: &str) -> String {
+    match language.split_once('_') {
+        None => format!(
+            "values-{}",
+            match language {
+                "id" => "in",
+                "he" => "iw",
+                "yi" => "ji",
+                other => other,
+            }
+        ),
+        Some((language, region)) if region.len() == 2 => format!("values-{language}-r{region}"),
+        Some((language, script)) => format!("values-b+{language}+{script}"),
+    }
+}
+
+fn strings(root: &Path, generated: &Path) -> Result<()> {
+    let write = |directory: &str, text: &dyn Fn(&str) -> String| -> Result<()> {
+        let mut resources = String::from("<resources>\n");
+        for (name, message) in RESOURCE_STRINGS {
+            let escaped = text(message)
+                .replace('&', "&amp;")
+                .replace('<', "&lt;")
+                .replace('\\', "\\\\")
+                .replace('\'', "\\'")
+                .replace('"', "\\\"");
+            resources.push_str(&format!("    <string name=\"{name}\">{escaped}</string>\n"));
+        }
+        resources.push_str("</resources>\n");
+        let output = generated.join("res").join(directory).join("strings.xml");
+        fs::create_dir_all(output.parent().ok_or("String directory is missing")?)?;
+        if fs::read_to_string(&output).ok().as_deref() != Some(resources.as_str()) {
+            fs::write(output, resources)?;
+        }
+        Ok(())
+    };
+    write("values", &|message| message.to_owned())?;
+    for entry in fs::read_dir(root.join("locales"))? {
+        let path = entry?.path();
+        if path.extension().is_none_or(|extension| extension != "po") {
+            continue;
+        }
+        let language = path
+            .file_stem()
+            .and_then(OsStr::to_str)
+            .ok_or("Invalid catalog filename")?;
+        let messages = catalog_messages(&fs::read_to_string(&path)?);
+        // A message the catalog has not translated yet shows as it is written.
+        write(&values_directory(language), &|message| {
+            messages
+                .get(message)
+                .cloned()
+                .unwrap_or_else(|| message.to_owned())
+        })?;
+    }
+    Ok(())
 }
 
 /// Layers for the adaptive launcher icons, on the 108 dp canvas at 4x: the colored icon and the

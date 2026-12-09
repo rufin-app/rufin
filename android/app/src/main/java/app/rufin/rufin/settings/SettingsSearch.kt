@@ -141,6 +141,11 @@ internal fun settingsSearchItems(model: RufinConnection, preferences: Preference
         group("Item menus")
         (menuPlays.map { it.first } + menuActions.map { it.second } + "Rating").forEach { row(translate(it), group, target = group) }
     }
+    page(MoreDestination.Widgets) {
+        rows("Widgets", "Now Playing", "Queue", "Shelf", "Quick Mix", "Lyrics", "Listening")
+        rows("Widget style", "Colors", "Transparent background")
+        group("App icon shortcuts")
+    }
     page(MoreDestination.Theme) {
         row(translate("Accent color"), target = null)
     }
@@ -238,6 +243,7 @@ internal fun settingsSearchItems(model: RufinConnection, preferences: Preference
         rows("Ratings", "Enable partial star ratings", "Write ratings to files")
         rows("Files", "Write EBU R128 tags to files", "Allow permanently deleting tracks")
         rows("Security", "Secret storage")
+        rows("Automation", "Let other apps control Rufin")
     }
     return items
 }

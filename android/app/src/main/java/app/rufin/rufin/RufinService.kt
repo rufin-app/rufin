@@ -9,6 +9,10 @@ import app.rufin.rufin.platform.AndroidPermissions
 import app.rufin.rufin.player.RufinPlayer
 import app.rufin.rufin.player.ArtworkProvider
 import app.rufin.rufin.player.MediaLibraryTree
+import app.rufin.rufin.home.HomeIntents
+import app.rufin.rufin.home.HomeScreen
+import app.rufin.rufin.home.HomeSettings
+import app.rufin.rufin.shared.rufin_core.SleepTimerRequest
 
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -70,6 +74,7 @@ import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.collectLatest
@@ -96,6 +101,9 @@ class RufinService : MediaLibraryService() {
     private lateinit var session: MediaLibrarySession
     /** What media browsers list and play; there once the runtime started. */
     private var tree: MediaLibraryTree? = null
+    /** What keeps the home screen's widgets, shortcuts and tiles current; there while the runtime runs. */
+    internal var home: HomeScreen? = null
+        private set
     private lateinit var audioFocus: AndroidAudioFocus
     private lateinit var wakeLock: PowerManager.WakeLock
     private var multicastLock: WifiManager.MulticastLock? = null
@@ -165,21 +173,25 @@ class RufinService : MediaLibraryService() {
         }
         override fun onCustomCommand(session: MediaSession, controller: MediaSession.ControllerInfo, command: SessionCommand,
             args: Bundle): ListenableFuture<SessionResult> {
-            val state = playback.value
-            val uri = state?.transport?.current?.id?.mediaUri
             scope.launch(Dispatchers.IO) {
                 try {
                     if (command == shuffleCommand) transport().toggleShuffle()
                     else if (command == repeatCommand) transport().cycleRepeat()
                     else if (command == autoDjCommand) transport().toggleAutoDj()
-                    else if (command == favoriteCommand && uri != null) core().source().let { source ->
-                        try { source.setFavoriteWithResult(FavoriteTarget.Track(uri), !state.favorite) } finally { source.destroy() }
-                    }
+                    else if (command == favoriteCommand) toggleFavorite()
                 } catch (cancelled: CancellationException) { throw cancelled }
                 catch (error: Exception) { AppLog.warn("service", "Media control failed", error) }
             }
             return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
         }
+    }
+
+    /** Favorites the playing track, or takes it out of the favorites. */
+    private suspend fun toggleFavorite() {
+        val state = playback.value
+        val uri = state?.transport?.current?.id?.mediaUri ?: return
+        val source = core().source()
+        try { source.setFavoriteWithResult(FavoriteTarget.Track(uri), !state.favorite) } finally { source.destroy() }
     }
 
     private val noisyReceiver = object : BroadcastReceiver() {
@@ -267,6 +279,11 @@ class RufinService : MediaLibraryService() {
             playbackOwner = started.playbackOwner()
             tree = MediaLibraryTree(this@RufinService, started)
             mutableRuntime.value = Result.success(started)
+            launch {
+                val screen = HomeScreen(this@RufinService, started)
+                home = screen
+                try { screen.run() } finally { home = null }
+            }
             launch {
                 // The queue from the current track on, which the browsers list; read again as it changes.
                 playback.filterNotNull().map { it.queue.revision to it.queue.currentIndex }.distinctUntilChanged()
@@ -578,6 +595,105 @@ class RufinService : MediaLibraryService() {
 
     private fun playingLocally(): Boolean = playback.value?.let { it.controls.playbackOutput is PlaybackOutput.Local && it.transport.desiredPlaying } == true
 
+    /** Enters the foreground under what plays, before the media controls show their own notification in its place. */
+    private fun enterForeground() {
+        val notification = NotificationCompat.Builder(this, CHANNEL_PLAYBACK)
+            .setSmallIcon(R.drawable.rufin_cover_fallback_symbolic)
+            .setContentTitle(nativePlayer.mediaMetadata.title?.takeIf { it.isNotEmpty() } ?: getString(R.string.app_name))
+            .setContentText(nativePlayer.mediaMetadata.artist)
+            .setContentIntent(activityIntent)
+            .setOngoing(true)
+            .setStyle(MediaStyleNotificationHelper.MediaStyle(session))
+            .build()
+        ServiceCompat.startForeground(this, NOTIFICATION_PLAYBACK, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
+    }
+
+    /** A tap on the home screen: a widget's button, a launcher shortcut, a Quick Settings tile. Android starts the
+     *  service for it in the foreground, where it must show at once; a command that leaves nothing playing takes it
+     *  out again, and ends a service that started only for it. */
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        val first = !startedOnce
+        startedOnce = true
+        val address = intent?.takeIf { it.action == HomeIntents.COMMAND }?.data?.takeIf { HomeIntents.trusted(this, it) }
+        if (address != null) {
+            val ongoing = isPlaybackOngoing
+            if (!ongoing) try { enterForeground() }
+                catch (error: IllegalStateException) { AppLog.warn("service", "Could not enter the foreground for the home screen", error) }
+            scope.launch {
+                try { homeCommand(address) }
+                catch (cancelled: CancellationException) { throw cancelled }
+                catch (error: Exception) { AppLog.warn("service", "Home screen command failed", error) }
+                if (ongoing || playback.value?.transport?.desiredPlaying == true) return@launch
+                // What the command changed shows on the widgets before the service that drew it may go.
+                withTimeoutOrNull(1_500) { playback.drop(1).first() }
+                if (playback.value?.transport?.desiredPlaying == true) return@launch
+                home?.drawPlayer()
+                ServiceCompat.stopForeground(this@RufinService, ServiceCompat.STOP_FOREGROUND_REMOVE)
+                onUpdateNotification(session, false)
+                if (first) stopSelf(startId)
+            }
+        } else if (intent != null && !answered(intent)) leaveForeground(first, startId)
+        return super.onStartCommand(intent, flags, startId)
+    }
+
+    /** Whether Android started the service before: a start that leaves nothing playing ends a service started only for it. */
+    private var startedOnce = false
+
+    /** Whether something answers the start `intent`. Rufin and the media session start the service from inside,
+     *  with the service in the foreground before the start arrives; a media button's press and a button of the
+     *  media notification are the media session's to take. Anything else is nobody's. */
+    private fun answered(intent: Intent): Boolean {
+        @Suppress("DEPRECATION")
+        val foreground = getSystemService(android.app.ActivityManager::class.java).getRunningServices(Int.MAX_VALUE)
+            .any { it.foreground && it.service.className == RufinService::class.java.name }
+        if (foreground || intent.action?.startsWith("androidx.media3.session.") == true) return true
+        @Suppress("DEPRECATION")
+        return intent.action == Intent.ACTION_MEDIA_BUTTON && intent.getParcelableExtra<android.view.KeyEvent>(Intent.EXTRA_KEY_EVENT) != null
+    }
+
+    /** A start nothing answers, which any app can send: the service is open to them, as media browsers need it.
+     *  Android may have started it in the foreground, where it must show at once or the app counts as not
+     *  responding. So it shows, leaves again with the media controls' own notification as it was, and ends
+     *  when it was started only for this. */
+    private fun leaveForeground(first: Boolean, startId: Int) {
+        if (Build.VERSION.SDK_INT < 26) return
+        // Android refuses where it did not start the service in the foreground: there is nothing to answer then.
+        try { enterForeground() } catch (_: IllegalStateException) {}
+        ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_DETACH)
+        onUpdateNotification(session, false)
+        if (first) stopSelf(startId)
+    }
+
+    private suspend fun homeCommand(address: android.net.Uri) {
+        runtime.filterNotNull().first().getOrThrow()
+        // The queue as it was left, which the runtime restores as it starts.
+        withTimeoutOrNull(5_000) { playback.filterNotNull().first() }
+        when (HomeIntents.name(address)) {
+            HomeIntents.PLAY -> play()
+            HomeIntents.PAUSE -> pause()
+            HomeIntents.PLAY_PAUSE -> if (playback.value?.transport?.desiredPlaying == true) pause() else play()
+            HomeIntents.NEXT -> next()
+            HomeIntents.PREVIOUS -> previous()
+            HomeIntents.FAVORITE -> withContext(Dispatchers.IO) { toggleFavorite() }
+            HomeIntents.SHUFFLE -> transport().toggleShuffle()
+            HomeIntents.AUTO_DJ -> transport().toggleAutoDj()
+            HomeIntents.SLEEP_TIMER -> transport().setSleepTimer(if (playback.value?.controls?.sleepTimer != null) SleepTimerRequest.Off
+                else HomeSettings(this).sleepTimer.let { (choice, finish) -> SleepTimerRequest.Start(choice, finish) })
+            HomeIntents.TARGET -> {
+                val id = HomeIntents.argument(address) ?: return
+                val tree = tree()
+                playRequest { check(tree.play(id, null, HomeIntents.shuffled(address))) { translate("Nothing to play here") } }
+            }
+            HomeIntents.QUEUE -> HomeIntents.argument(address)?.toULongOrNull()?.let(::activateQueue)
+        }
+    }
+
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        // Light or dark, and the wallpaper's colors.
+        home?.redraw()
+    }
+
     internal fun preparePlayback() {
         core()
         val alreadyOngoing = isPlaybackOngoing
@@ -585,16 +701,8 @@ class RufinService : MediaLibraryService() {
             // Android 15 requires a foreground service before a background media control requests focus.
             val current = playback.value
             if (!alreadyOngoing) {
-                val notification = NotificationCompat.Builder(this, CHANNEL_PLAYBACK)
-                    .setSmallIcon(R.drawable.rufin_cover_fallback_symbolic)
-                    .setContentTitle(nativePlayer.mediaMetadata.title?.takeIf { it.isNotEmpty() } ?: getString(R.string.app_name))
-                    .setContentText(nativePlayer.mediaMetadata.artist)
-                    .setContentIntent(activityIntent)
-                    .setOngoing(true)
-                    .setStyle(MediaStyleNotificationHelper.MediaStyle(session))
-                    .build()
                 ContextCompat.startForegroundService(this, Intent(this, RufinService::class.java))
-                ServiceCompat.startForeground(this, NOTIFICATION_PLAYBACK, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
+                enterForeground()
             }
             check(current?.controls?.playbackOutput is PlaybackOutput.Remote || audioFocus.acquire()) { "Android did not grant audio focus" }
             nativePlayer.clearCommandError()

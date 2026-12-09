@@ -64,7 +64,10 @@ import app.rufin.rufin.core.translate
 internal enum class MoreDestination(val title: String) {
     Root("Settings"), About("About Rufin"), Overview("Listening overview"), OverviewSettings("Listening overview"),
     Versions("Version History"), Logs("Logs"),
-    General("General"), Customization("Customization"), Theme("Theme"), Integrations("Integrations"), Integration("Integrations"),
+    General("General"), Customization("Customization"), Theme("Theme"),
+    /** The launcher's home screen: widgets and the app icon's shortcuts. */
+    Widgets(app.rufin.rufin.core.msgid("Widgets & Shortcuts")),
+    Integrations("Integrations"), Integration("Integrations"),
     Playback("Playback"), Equalizer("Equalizer"), Library("Library"), Downloads("Downloads"),
     Connect("Connect"), Controller("Controller"), Storage("Storage"), Backups("Backups"), Privacy("Privacy & Security"),
     Advanced("Advanced"),
@@ -93,6 +96,7 @@ internal enum class MoreDestination(val title: String) {
         General -> "rufin-preferences-system-symbolic"
         Customization -> "rufin-sliders-2-symbolic"
         Theme -> "rufin-preferences-desktop-appearance-symbolic"
+        Widgets -> "rufin-widget-banner-symbolic"
         Integrations -> "rufin-application-x-addon-symbolic"
         Playback -> "rufin-music-queue-symbolic"
         Equalizer -> "rufin-sliders-vertical-symbolic"
@@ -169,6 +173,7 @@ internal fun MoreContent(model: RufinConnection, preferences: PreferencesConnect
                 SettingsCategory(MoreDestination.General, navigate, open, listOfNotNull(language, start))
                 SettingsCategory(MoreDestination.Customization, navigate, open)
                 SettingsCategory(MoreDestination.Theme, navigate, open)
+                SettingsCategory(MoreDestination.Widgets, navigate, open)
             }
             SettingsGroup {
                 SettingsCategory(MoreDestination.Integrations, navigate, open)
@@ -228,6 +233,7 @@ internal fun MoreContent(model: RufinConnection, preferences: PreferencesConnect
         MoreDestination.OverviewSettings -> OverviewSettingsPage(preferences)
         MoreDestination.Customization -> CustomizationSettingsPage(preferences, browse, player)
         MoreDestination.Theme -> ThemeSettingsPage(preferences)
+        MoreDestination.Widgets -> app.rufin.rufin.settings.WidgetSettingsPage()
         MoreDestination.Storage -> StorageSettingsPage(model, preferences)
         MoreDestination.Equalizer -> PlayerSettingsContent(player, PlayerSettingsPage.EQUALIZER)
         MoreDestination.Controller -> ControllerPage(model)

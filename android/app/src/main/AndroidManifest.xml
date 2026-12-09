@@ -98,6 +98,76 @@
             <meta-data android:name="android.hardware.usb.action.USB_DEVICE_ATTACHED"
                 android:resource="@xml/usb_audio_outputs" />
         </activity>
+        <!-- The home screen's widgets. Rufin draws them while it runs; Android asks each one after the device
+             restarted, the app was updated or the widget was placed. -->
+        <receiver android:name=".home.NowPlayingWidget" android:exported="false" android:label="@string/widget_now_playing">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_now_playing" />
+        </receiver>
+        <receiver android:name=".home.QueueWidget" android:exported="false" android:label="@string/widget_queue">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_queue" />
+        </receiver>
+        <receiver android:name=".home.ShelfWidget" android:exported="false" android:label="@string/widget_shelf">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_shelf" />
+        </receiver>
+        <receiver android:name=".home.QuickMixWidget" android:exported="false" android:label="@string/widget_quick_mix">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_quick_mix" />
+        </receiver>
+        <receiver android:name=".home.LyricsWidget" android:exported="false" android:label="@string/widget_lyrics">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_lyrics" />
+        </receiver>
+        <receiver android:name=".home.ListeningWidget" android:exported="false" android:label="@string/widget_listening">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_listening" />
+        </receiver>
+        <!-- What a Shelf lists, asked when it is placed and from its Reconfigure button. -->
+        <activity android:name=".home.ShelfSetupActivity" android:exported="false" android:excludeFromRecents="true"
+            android:taskAffinity="" android:theme="@style/SheetTheme">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" /></intent-filter>
+        </activity>
+        <!-- A launcher shortcut that plays passes its command on and never shows. -->
+        <activity android:name=".home.HomeShortcutActivity" android:exported="false" android:excludeFromRecents="true"
+            android:noHistory="true" android:taskAffinity="" android:theme="@android:style/Theme.NoDisplay" />
+        <!-- Automation: another app, such as one that acts when the car's Bluetooth connects, sends a command
+             here, and picks a shortcut for one from the list. Both are off until Preferences turn them on. -->
+        <activity-alias android:name=".AutomationActivity" android:targetActivity=".home.HomeShortcutActivity"
+            android:exported="true" android:enabled="false">
+            <intent-filter>
+                <action android:name="app.rufin.rufin.action.COMMAND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="rufin-home" android:host="command" />
+            </intent-filter>
+        </activity-alias>
+        <activity android:name=".home.AutomationPickerActivity" android:exported="true" android:enabled="false"
+            android:excludeFromRecents="true" android:taskAffinity="" android:theme="@style/SheetTheme">
+            <intent-filter>
+                <action android:name="android.intent.action.CREATE_SHORTCUT" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+        <!-- Quick Settings tiles. A hold on one opens the app where its setting is. -->
+        <service android:name=".home.PlayTile" android:exported="true" android:label="@string/app_name" android:icon="@drawable/rufin_media_playback_start_symbolic"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
+            <meta-data android:name="android.service.quicksettings.TOGGLEABLE_TILE" android:value="true" />
+        </service>
+        <service android:name=".home.SleepTimerTile" android:exported="true" android:label="@string/tile_sleep_timer" android:icon="@drawable/rufin_sleep_timer_symbolic"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
+            <meta-data android:name="android.service.quicksettings.TOGGLEABLE_TILE" android:value="true" />
+        </service>
+        <service android:name=".home.AutoDjTile" android:exported="true" android:label="@string/tile_auto_dj" android:icon="@drawable/rufin_auto_dj_symbolic"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
+            <meta-data android:name="android.service.quicksettings.TOGGLEABLE_TILE" android:value="true" />
+        </service>
+        <activity-alias android:name=".TilePreferencesActivity" android:targetActivity=".RufinActivity" android:exported="true">
+            <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE_PREFERENCES" /></intent-filter>
+        </activity-alias>
         <activity android:name=".StorageRestartActivity" android:exported="false"
             android:process=":restart" android:excludeFromRecents="true"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
@@ -107,6 +177,9 @@
                 <action android:name="androidx.media3.session.MediaLibraryService" />
                 <action android:name="android.media.browse.MediaBrowserService" />
             </intent-filter>
+            <!-- A car's launcher opens the library this service browses in its own media screen, which works while
+                 driving, instead of the app's activity, which a car only shows when parked. -->
+            <meta-data android:name="androidx.car.app.launchable" android:value="true" />
         </service>
         <service android:name=".BackgroundService" android:exported="false"
             android:foregroundServiceType="connectedDevice" />

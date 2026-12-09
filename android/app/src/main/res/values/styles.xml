@@ -3,4 +3,25 @@
         <item name="android:fontFamily">sans</item>
         <item name="android:windowLightStatusBar">false</item>
     </style>
+    <!-- A sheet over the launcher: a widget's setup. -->
+    <style name="SheetTheme" parent="AppTheme">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowAnimationStyle">@null</item>
+    </style>
+    <!-- Widget text: Adwaita Sans as the app sets it, one line. -->
+    <style name="WidgetText">
+        <item name="android:fontFamily">@font/adwaita_sans</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:ellipsize">end</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:textSize">14sp</item>
+    </style>
+    <!-- Semibold: the font's own weight from Android 9, a drawn bold before it. -->
+    <style name="WidgetText.Strong">
+        <item name="android:textStyle">bold</item>
+    </style>
+    <style name="WidgetText.Small">
+        <item name="android:textSize">12sp</item>
+    </style>
 </resources>

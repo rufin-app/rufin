@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A row of a list that shares its list's height with the other rows: the queue's, a listening overview's. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/widget_row" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
+    <ImageView android:id="@+id/widget_row_fill" android:layout_width="match_parent" android:layout_height="match_parent"
+        android:src="@drawable/widget_rect" android:scaleType="fitXY" android:visibility="gone" android:importantForAccessibility="no" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center_vertical"
+        android:orientation="horizontal" android:paddingStart="12dp" android:paddingEnd="12dp">
+        <TextView android:id="@+id/widget_row_rank" style="@style/WidgetText.Small" android:layout_width="16dp" android:layout_height="wrap_content"
+            android:visibility="gone" />
+        <ImageView android:id="@+id/widget_row_cover" android:layout_width="32dp" android:layout_height="32dp" android:scaleType="fitCenter"
+            android:importantForAccessibility="no" />
+        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="12dp"
+            android:orientation="vertical">
+            <TextView android:id="@+id/widget_row_title" style="@style/WidgetText.Strong" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="13sp" />
+            <TextView android:id="@+id/widget_row_subtitle" style="@style/WidgetText.Small" android:layout_width="match_parent" android:layout_height="wrap_content" />
+        </LinearLayout>
+        <TextView android:id="@+id/widget_row_end" style="@style/WidgetText.Small" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:layout_marginStart="8dp" />
+    </LinearLayout>
+</FrameLayout>
