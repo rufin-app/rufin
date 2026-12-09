@@ -1,0 +1,5 @@
+# `just lint` rejects trailing whitespace in every file.
+root = true
+
+[*]
+trim_trailing_whitespace = true
