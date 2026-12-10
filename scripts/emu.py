@@ -3,8 +3,8 @@
 boots it when it is down, and it shuts itself down after 15 idle minutes. It only ever talks to the
 emulator, never to a phone. Rufin's app data there is kept between checks.
 
-It boots the AVD RufinAOSP35, which the first start creates with the SDK's command-line tools; your
-only AVD when that one is not there; or the one RUFIN_AVD names. On Linux its GPU runs on the desktop's display, which is taken from the systemd user session
+It boots the AVD RufinAOSP35, which the first start creates with the SDK's command-line tools, or
+the one RUFIN_AVD names. On Linux its GPU runs on the desktop's display, which is taken from the systemd user session
 when DISPLAY is unset; no window opens. --crop needs Pillow.
 
 emu.py start            boot it (or find it running); returns once Android is up
@@ -41,17 +41,14 @@ IDLE = 15 * 60
 
 
 def avd():
-    """The AVD to boot: RUFIN_AVD's, else Rufin's own, else the only one there is. With none of
-    those, Rufin's own is created."""
+    """The AVD to boot: RUFIN_AVD's, else Rufin's own, created when it is not there yet."""
     if name := os.environ.get("RUFIN_AVD"):
         return name
     names = subprocess.run([str(SDK / "emulator/emulator"), "-list-avds"], capture_output=True,
                            text=True).stdout.split()
-    if AVD in names or len(names) != 1:
-        if AVD not in names:
-            create_avd()
-        return AVD
-    return names[0]
+    if AVD not in names:
+        create_avd()
+    return AVD
 
 
 def create_avd():
