@@ -117,14 +117,8 @@ Run `just test android` for JVM unit tests, Android lint and Clippy, without an 
 Run `just build apk` to build the development APK.
 
 `scripts/emu.py` runs an emulator without a window and drives Rufin on it; `scripts/emu.py --help`
-lists its commands. It boots your only AVD, or the one `RUFIN_AVD` names. Android Studio's Device
-Manager creates one, and so do the command-line tools (use `arm64-v8a` on an ARM host):
-
-```bash
-"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" emulator "system-images;android-35;default;x86_64"
-"$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd --name Rufin --package "system-images;android-35;default;x86_64"
-printf 'hw.gpu.enabled=yes\nhw.gpu.mode=host\n' >> ~/.android/avd/Rufin.avd/config.ini
-```
+lists its commands. It needs the Android SDK with its command-line tools: the first start downloads
+the Android 35 image and creates the emulator `RufinAOSP35`. Set `RUFIN_AVD` to use another AVD.
 
 ## Project structure
 
