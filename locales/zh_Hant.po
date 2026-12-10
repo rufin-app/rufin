@@ -7,7 +7,7 @@ msgstr ""
 "Project-Id-Version: Rufin\n"
 "Report-Msgid-Bugs-To: https://github.com/rufin-app/rufin/issues\n"
 "POT-Creation-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"PO-Revision-Date: 2026-12-10 13:58+0000\n"
+"PO-Revision-Date: 2026-12-11 00:30+0000\n"
 "Last-Translator: ByronJY <byronjy@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Chinese (Traditional Han script) <https://hosted.weblate.org/"
 "projects/rufin/app/zh_Hant/>\n"
@@ -3626,10 +3626,8 @@ msgstr ""
 msgid "Other releases"
 msgstr "其他版本"
 
-#, fuzzy
-#| msgid "Genre tracks"
 msgid "Other tracks"
-msgstr "曲風曲目"
+msgstr "其他曲目"
 
 msgid "Otherwise automatic downloads wait for Wi-Fi"
 msgstr ""
@@ -4733,10 +4731,8 @@ msgstr ""
 msgid "Server prefix doesn't match"
 msgstr ""
 
-#, fuzzy
-#| msgid "Server Actions"
 msgid "Server recommendations"
-msgstr "伺服器操作"
+msgstr "伺服器推薦"
 
 msgid "Server"
 msgstr ""
