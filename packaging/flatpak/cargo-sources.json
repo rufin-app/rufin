@@ -8738,14 +8738,14 @@
     {
         "type": "archive",
         "archive-type": "tar-gzip",
-        "url": "https://static.crates.io/crates/rustls/rustls-0.23.46.crate",
-        "sha256": "48e13bd8c0e9365c43cfa5c9e8f9ad49d3c8444926c9aac819e0e4dc503c8fdf",
-        "dest": "cargo/vendor/rustls-0.23.46"
+        "url": "https://static.crates.io/crates/rustls/rustls-0.23.47.crate",
+        "sha256": "4ac0e747c10d93d873fd4c50b26ef47ad92d1bfb48f6922003bb514070f6e88c",
+        "dest": "cargo/vendor/rustls-0.23.47"
     },
     {
         "type": "inline",
-        "contents": "{\"package\": \"48e13bd8c0e9365c43cfa5c9e8f9ad49d3c8444926c9aac819e0e4dc503c8fdf\", \"files\": {}}",
-        "dest": "cargo/vendor/rustls-0.23.46",
+        "contents": "{\"package\": \"4ac0e747c10d93d873fd4c50b26ef47ad92d1bfb48f6922003bb514070f6e88c\", \"files\": {}}",
+        "dest": "cargo/vendor/rustls-0.23.47",
         "dest-filename": ".cargo-checksum.json"
     },
     {
