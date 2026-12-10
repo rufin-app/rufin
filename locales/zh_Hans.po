@@ -7,7 +7,7 @@ msgstr ""
 "Project-Id-Version: Rufin\n"
 "Report-Msgid-Bugs-To: https://github.com/rufin-app/rufin/issues\n"
 "POT-Creation-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"PO-Revision-Date: 2026-12-02 20:44+0000\n"
+"PO-Revision-Date: 2026-12-11 00:30+0000\n"
 "Last-Translator: Jiahao Li <42709836+TheJiahao@users.noreply.github.com>\n"
 "Language-Team: Chinese (Simplified Han script) <https://hosted.weblate.org/"
 "projects/rufin/app/zh_Hans/>\n"
@@ -16,7 +16,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=1; plural=0;\n"
-"X-Generator: Weblate 2026.12.1.dev0\n"
+"X-Generator: Weblate 2026.12.2.dev0\n"
 
 msgid ""
 "A Japanese dictionary is downloaded for furigana and romaji readings. This "
@@ -35,7 +35,7 @@ msgstr "使用令牌保护的中继需要在地址末尾附上令牌：?token=�
 msgid ""
 "A video plays its subtitles in this language, as its file names it: en, eng, "
 "ja"
-msgstr ""
+msgstr "视频以此语言显示字幕，‎写法与文件名一致：en、eng、ja"
 
 msgid ""
 "Albums and artists are grouped again from your files' tags, which can take a "
@@ -63,7 +63,7 @@ msgstr "连接现有配置文件后将清除本设备上的全部数据，是否
 msgid ""
 "Copied and saved logs start with Rufin’s version, the system, playback "
 "settings and library size"
-msgstr ""
+msgstr "复制和保存的日志开头会列出 Rufin 版本、系统、播放设置和媒体库大小"
 
 msgid ""
 "Devices using Rufin Connect are no longer compatible. Please update Rufin."
@@ -367,7 +367,7 @@ msgid "A server reached at its local address is not cached"
 msgstr "不缓存本地服务器"
 
 msgid "A track's synced lyrics show as the subtitle on its video"
-msgstr ""
+msgstr "曲目的滚动歌词显示为视频字幕"
 
 msgid "A"
 msgstr "A"
@@ -1175,6 +1175,7 @@ msgstr "清除歌词缓存"
 msgid "Clear queue"
 msgstr "清空播放队列"
 
+#, fuzzy
 msgid "Clear selection"
 msgstr "选择"
 
@@ -2588,15 +2589,11 @@ msgstr "播放列表"
 msgid "Inactive at this sample rate"
 msgstr "此采样率下未激活"
 
-#, fuzzy
-#| msgid "Include detailed Rufin diagnostics in this session"
 msgid "Include detailed Rufin diagnostics"
-msgstr "记录本次会话的详细诊断信息"
+msgstr "记录 Rufin 的详细诊断信息"
 
-#, fuzzy
-#| msgid "Loudness normalization"
 msgid "Include system information"
-msgstr "响度标准化"
+msgstr "记录系统信息"
 
 msgid "Increase"
 msgstr "调高"
@@ -3002,7 +2999,7 @@ msgid "Lyrics offset (ms)"
 msgstr "歌词偏移 (ms)"
 
 msgid "Lyrics on the picture"
-msgstr ""
+msgstr "画面显示歌词"
 
 msgid "Lyrics storage"
 msgstr "歌词存储"
@@ -3597,7 +3594,7 @@ msgid "Off only for a server you control"
 msgstr "请仅对自建服务器关闭"
 
 msgid "Off plays videos as audio and hides the pairing entries"
-msgstr ""
+msgstr "禁用时视频仅播放音频，⁠并隐藏配对条目"
 
 msgid "Off"
 msgstr "禁用"
@@ -4023,7 +4020,7 @@ msgid "Preferences"
 msgstr "首选项"
 
 msgid "Preferred subtitle language"
-msgstr ""
+msgstr "首选字幕语言"
 
 msgid "Preparing library..."
 msgstr "正在准备媒体库…"
@@ -4419,10 +4416,8 @@ msgstr "覆盖文件内容"
 msgid "Replace saved custom headers"
 msgstr "替换已保存的自定义标头"
 
-#, fuzzy
-#| msgid "Lyrics and visualizer"
 msgid "Replaces the visualizer"
-msgstr "歌词和频谱"
+msgstr "取代频谱"
 
 msgid "ReplayGain tags"
 msgstr "回放增益标签"
@@ -4993,10 +4988,8 @@ msgstr "显示外部链接"
 msgid "Show header"
 msgstr "显示表头"
 
-#, fuzzy
-#| msgid "Show/hide right sidebar"
 msgid "Show in right sidebar"
-msgstr "显示/隐藏右侧栏"
+msgstr "显示在右侧栏"
 
 msgid "Show lyrics in the right panel"
 msgstr "在右侧栏中显示歌词"
@@ -5030,10 +5023,8 @@ msgstr "显示托盘图标"
 msgid "Show video in sidebar"
 msgstr "显示/隐藏右侧栏"
 
-#, fuzzy
-#| msgid "Show sidebar"
 msgid "Show video"
-msgstr "显示侧栏"
+msgstr "显示视频"
 
 msgid "Show visualizer and lyrics in the right panel"
 msgstr "在右侧栏中显示频谱和歌词"
@@ -5934,10 +5925,10 @@ msgid "Video previews"
 msgstr "需要检查"
 
 msgid "Video"
-msgstr ""
+msgstr "视频"
 
 msgid "Videos"
-msgstr ""
+msgstr "视频"
 
 msgid "View all"
 msgstr "查看全部"
