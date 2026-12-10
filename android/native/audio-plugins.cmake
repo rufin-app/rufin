@@ -26,29 +26,7 @@ add_library(RufinBs2b STATIC
 target_include_directories(RufinBs2b PRIVATE "${bs2b_include}")
 target_link_libraries(RufinBs2b PRIVATE GStreamer::api_audio m)
 
-FetchContent_Declare(rufin_chromaprint
-    URL https://github.com/acoustid/chromaprint/archive/refs/tags/v1.6.0.tar.gz
-    URL_HASH SHA256=65bfce4a35b2e673dbcda917b6aa577e2f145cf805243d19e6a50fea2a520c2a
-    DOWNLOAD_DIR "${rufin_downloads}"
-    DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
-block()
-    set(CMAKE_POLICY_DEFAULT_CMP0077 NEW)
-    set(CMAKE_POLICY_DEFAULT_CMP0126 NEW)
-    set(BUILD_SHARED_LIBS OFF)
-    set(BUILD_TESTS OFF)
-    set(BUILD_TOOLS OFF)
-    set(CMAKE_POSITION_INDEPENDENT_CODE ON)
-    set(FFT_LIB avtx)
-    list(APPEND CMAKE_FIND_ROOT_PATH "${GStreamer_ROOT_DIR}")
-    set(FFMPEG_ROOT "${GStreamer_ROOT_DIR}")
-    FetchContent_MakeAvailable(rufin_chromaprint)
-endblock()
-FetchContent_GetProperties(rufin_chromaprint)
-add_library(RufinChromaprint STATIC
-    "${rufin_gst_bad_SOURCE_DIR}/ext/chromaprint/gstchromaprint.c")
-target_include_directories(RufinChromaprint PRIVATE "${rufin_chromaprint_SOURCE_DIR}/src")
-target_link_libraries(RufinChromaprint PRIVATE GStreamer::api_audio chromaprint)
-foreach(plugin RufinBs2b RufinChromaprint)
+foreach(plugin RufinBs2b)
     set_target_properties(${plugin} PROPERTIES POSITION_INDEPENDENT_CODE TRUE)
     target_compile_definitions(${plugin} PRIVATE
         GST_PLUGIN_BUILD_STATIC
@@ -61,12 +39,8 @@ endforeach()
 # FindGStreamer accepts supplied component targets and generates their static registration.
 add_library(GStreamer::bs2b ALIAS RufinBs2b)
 set(GStreamer_bs2b_FOUND TRUE)
-add_library(GStreamer::chromaprint ALIAS RufinChromaprint)
-set(GStreamer_chromaprint_FOUND TRUE)
 
 configure_file("${rufin_libbs2b_SOURCE_DIR}/COPYING"
     "${GSTREAMER_ASSETS_DIR}/licenses/libbs2b-3.1.0.txt" COPYONLY)
 configure_file("${rufin_gst_bad_SOURCE_DIR}/COPYING"
     "${GSTREAMER_ASSETS_DIR}/licenses/gst-plugins-bad-1.28.9.txt" COPYONLY)
-configure_file("${rufin_chromaprint_SOURCE_DIR}/LICENSE.md"
-    "${GSTREAMER_ASSETS_DIR}/licenses/chromaprint-1.6.0.txt" COPYONLY)

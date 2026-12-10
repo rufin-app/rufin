@@ -4,16 +4,18 @@ use gst::prelude::*;
 use gstreamer as gst;
 use std::sync::OnceLock;
 
+mod analysis;
+pub use analysis::{
+    ANALYSIS_PASS, AnalyzedLoudness, AudioAnalysis, AudioFingerprint, FINGERPRINT_VERSION,
+    GatingBlocks, Measure, WAVEFORM_POINTS, analyze_audio, integrated_loudness,
+};
 mod decode;
 pub use decode::{ContentFailure, DecodeError, content_failure};
 mod dop;
 pub use dop::{DSD_SILENCE, DopPacker};
 pub mod effects;
-mod fingerprint;
-pub use fingerprint::{AudioFingerprint, FINGERPRINT_VERSION, fingerprint_audio};
 mod iec61937;
 pub use iec61937::{IEC61937_CODEC, IEC61937_CORE, Iec61937Framer, iec61937_caps};
-mod loudness;
 mod media_input;
 mod payload_hash;
 pub use media_input::{ResolvedStream, StreamWindow, TimeSeek};
@@ -24,15 +26,10 @@ mod transcode;
 mod video_frames;
 mod video_track;
 mod visualizer;
-mod waveform;
 
-pub use loudness::{
-    AnalyzedLoudness, LoudnessAnalysis, album_loudness, analyze_loudness_cancellable,
-};
 pub use transcode::{TranscodeOptions, TranscodedAudioReader, VisualizerFrame, transcode_audio};
 pub use video_frames::{video_cover, video_frames};
 pub use video_track::holds_video_track;
-pub use waveform::generate_waveform_peaks_cancellable;
 
 pub use visualizer::{
     VISUALIZER_BAND_COUNT, VisualizerFft, copy_audio_samples, copy_visualizer_samples,

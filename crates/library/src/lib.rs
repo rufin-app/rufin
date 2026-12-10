@@ -17,6 +17,7 @@ pub use audio::*;
 mod activity;
 mod activity_import;
 mod activity_overview;
+mod analysis;
 pub use activity_overview::{ActivityOverview, ActivityTotals, GenreActivity};
 mod artwork;
 mod backup;
@@ -38,7 +39,6 @@ pub use read::{
 mod db;
 mod downloads;
 mod favorites;
-mod fingerprint;
 mod home;
 mod keys;
 mod local;
@@ -70,7 +70,6 @@ mod queue;
 mod room;
 pub use room::{OwnSongs, RoomServers, RoomSong};
 pub mod rank;
-mod waveform;
 pub use downloads::{DownloadFile, STREAM_CACHE_OWNERS, media_encoding_key};
 mod catalog;
 mod mix;
@@ -101,6 +100,10 @@ pub use activity::{
     ListenWrite, PendingListenDelivery, PendingServerPlay, PlayCount, PlayCountKey, SERVER_PLAY,
 };
 pub use activity_import::ActivityImportReport;
+pub use analysis::{
+    AlbumMember, AlbumOf, AnalysisCopy, DecodeOutcome, Decoded, FingerprintRow, Measured,
+    MeasuredLoudness,
+};
 pub use artwork::{
     AlbumCover, ArtworkCacheRetention, ArtworkCandidate, ArtworkImage, RepresentativeArtworkScope,
     VIDEO_FRAME, authored_playlist_artwork, automatic_playlist_artwork, normalize_artwork_binding,
@@ -119,7 +122,6 @@ pub use collections::{
 };
 pub use db::{Catalog, ReadCancellation};
 pub use favorites::{Delivery, DeliveryKind, FavoriteTarget, NativeUserState, UserMediaStateWrite};
-pub use fingerprint::FingerprintRow;
 pub use home::{
     HomeAlbumRow, HomeBlockKind, HomeEntryInput, HomeEntryKind, HomePage, HomeProviderSection,
     HomeSectionKind, HomeSectionRows, HomeShowcase, HomeTrackRow,
@@ -135,7 +137,7 @@ pub use local::{
     Downloads, FileAt, FileEditRow, LocalFileKind, LocalFileState, LocalFileWrite,
     LocalLocatorWrite, LocalMediaLocation, MappingTrackRow,
 };
-pub use loudness::{AnalysisCopy, LoudnessMeasurement, R128TagWrite};
+pub use loudness::{LoudnessMeasurement, MeasuredTags};
 pub use lyrics::LyricsCacheRow;
 pub use mix::{MixCriteria, MixKind, MixPick};
 pub use mosaics::MosaicOwner;

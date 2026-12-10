@@ -1343,24 +1343,25 @@ impl Source {
         .await
     }
 
-    pub async fn write_file_r128_tags(
+    /// Writes measured values into the tracks' files: each value its file's tags take.
+    pub async fn write_measured_tags(
         self: &Arc<Self>,
         catalog: &Catalog,
         source: library::SourceKey,
-        measurements: &[(library::TrackKey, Option<f64>, Option<f64>)],
+        measured: &[library::MeasuredTags],
     ) -> Result<(), Error> {
         self.catalog_operation(catalog, async |observation| {
-            self.write_r128_values(observation, source, measurements)
+            self.write_measured_values(observation, source, measured)
                 .await
         })
         .await
     }
 
-    async fn write_r128_values(
+    async fn write_measured_values(
         self: &Arc<Self>,
         observation: &mut library::Observation<'_>,
         source: library::SourceKey,
-        measurements: &[(library::TrackKey, Option<f64>, Option<f64>)],
+        measured: &[library::MeasuredTags],
     ) -> Result<(), Error> {
         let catalog = observation.catalog;
         if !matches!(
@@ -1369,9 +1370,9 @@ impl Source {
         ) {
             return Err(Error::Unavailable);
         }
-        for page in measurements.chunks(64) {
+        for page in measured.chunks(64) {
             let playables = catalog
-                .playables(&page.iter().map(|row| row.0).collect::<Vec<_>>())
+                .playables(&page.iter().map(|row| row.track_key).collect::<Vec<_>>())
                 .await
                 .map_err(failure)?;
             let owner = Arc::clone(self);
@@ -1390,28 +1391,16 @@ impl Source {
             .map_err(failure)?;
             for file in files {
                 let (key, file) = file?;
-                let Some((_, track, album)) = page.iter().find(|value| value.0 == key) else {
+                let Some(row) = page.iter().find(|row| row.track_key == key) else {
                     continue;
                 };
-                if let Some(writer) = file
-                    .format
-                    .as_deref()
-                    .and_then(crate::file::lofty::MetadataWriter::for_source_format)
-                {
-                    if track.is_some()
-                        && !writer.metadata_key_is_writable(lofty::tag::ItemKey::R128TrackGain)
-                        || album.is_some()
-                            && !writer.metadata_key_is_writable(lofty::tag::ItemKey::R128AlbumGain)
-                    {
-                        continue;
-                    }
-                }
                 let prepared = file.prepare(None).await?;
                 let prepared = match prepared
                     .mutate(
-                        TagUpdate::R128 {
-                            track: *track,
-                            album: *album,
+                        TagUpdate::Measured {
+                            track_lufs: row.track_lufs,
+                            album_lufs: row.album_lufs,
+                            bpm: row.bpm,
                         },
                         None,
                     )
@@ -1428,7 +1417,8 @@ impl Source {
         Ok(())
     }
 
-    pub async fn backfill_file_r128_tags(
+    /// Writes every measured value the Store holds that the source's files lack.
+    pub async fn write_stored_measured_tags(
         self: &Arc<Self>,
         catalog: &Catalog,
         source: library::SourceKey,
@@ -1443,18 +1433,15 @@ impl Source {
             let mut after = None;
             loop {
                 let page = catalog
-                    .r128_tag_write_page(source, after, 64, &ReadCancellation::new())
+                    .measured_tags_page(source, after, 64, &ReadCancellation::new())
                     .await
                     .map_err(failure)?;
                 if page.is_empty() {
                     return Ok(());
                 }
                 after = page.last().map(|row| row.track_key);
-                let values = page
-                    .into_iter()
-                    .map(|row| (row.track_key, row.track_lufs, row.album_lufs))
-                    .collect::<Vec<_>>();
-                self.write_r128_values(observation, source, &values).await?;
+                self.write_measured_values(observation, source, &page)
+                    .await?;
             }
         })
         .await

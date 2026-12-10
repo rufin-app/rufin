@@ -963,7 +963,7 @@ internal fun LibraryScreen(model: RufinConnection, preferences: PreferencesConne
     app.rufin.rufin.player.PictureShownState(player)
     app.rufin.rufin.player.PictureInPictureState(player)
     if (outputs) PlayerOutputSheet(player) { outputs = false }
-    if (sort) BrowseSortSheet(browse, { sort = false }, sortPage, beside = splitShown && sortPage != null && sortPage === rootPages[browse.rootId])
+    if (sort) BrowseSortSheet(browse, player, { sort = false }, sortPage, beside = splitShown && sortPage != null && sortPage === rootPages[browse.rootId])
     if (mix) MixSheet(model, browse) { mix = false }
     app.rufin.rufin.room.RoomInviteDialog(model.room)
     app.rufin.rufin.room.RoomRequestDialog(model.room)

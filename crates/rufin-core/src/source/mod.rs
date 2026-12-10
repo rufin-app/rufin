@@ -152,6 +152,7 @@ pub(crate) struct Shared {
         async_channel::Receiver<Vec<library::TrackKey>>,
     ),
     pub(crate) started: AtomicBool,
+    pub(crate) analysis: crate::analysis::Analysis,
 }
 
 impl Shared {
@@ -534,6 +535,7 @@ impl SourceOwner {
                 server_controls: async_channel::bounded(SERVER_CONTROL_LIMIT),
                 deleted: async_channel::unbounded(),
                 started: AtomicBool::new(false),
+                analysis: crate::analysis::Analysis::default(),
             });
             shared.runtime.spawn(feed::run(
                 Arc::downgrade(&shared),
@@ -558,6 +560,7 @@ impl SourceOwner {
         vec![
             Arc::new(mosaics::Mosaics::new(shared.clone())),
             Arc::new(crate::playlist_files::Links(shared.clone())),
+            Arc::new(crate::analysis::LibraryPass(shared.clone())),
             Arc::new(outbox::Outbox::new(shared.clone())),
             Arc::new(download::Assets(shared)),
             self.shared.downloads.rules(),
@@ -2333,40 +2336,71 @@ impl SourceOwner {
         });
     }
 
-    /// Sets whether file sources write ratings into their files' tags. Turning it on queues
-    /// every rating Rufin holds for their tracks; turning it off drops the queue and leaves
-    /// the tags that were written.
-    pub fn set_rating_writes(&self, enabled: bool) {
+    /// Sets whether a rating or a measured value is written into its file's tags when it
+    /// changes, on the sources that keep such values in files. What Rufin already holds is
+    /// left as it is (`write_stored_tags` writes that). Turning it off drops the ratings
+    /// still waiting and leaves the tags that were written.
+    pub fn set_tag_writes(&self, enabled: bool) {
         let owner = self.clone();
         self.shared.runtime.spawn(async move {
             let files = match owner.shared.settings.update(|stored| {
-                stored.ui.application.write_ratings = enabled;
-                Ok(stored
-                    .sources
-                    .configured
-                    .iter()
-                    .filter(|source| source.configuration.is(library::SourceKind::file_library))
-                    .map(|source| source.configuration.source_id.clone())
-                    .collect::<Vec<_>>())
+                stored.ui.application.write_tags = enabled;
+                Ok(file_sources(stored))
             }) {
                 Ok(files) => files,
-                Err(error) => return owner.shared.warn_nonfatal(&error),
+                Err(error) => return owner.shared.warn_nonfatal(&error.to_string()),
             };
-            let catalog = &owner.shared.catalog;
-            for source_id in files {
-                let queue = if enabled {
-                    catalog.queue_file_ratings(&source_id).await
-                } else {
-                    catalog.drop_file_deliveries(&source_id).await
-                };
-                if let Err(error) = queue {
-                    owner.shared.warn_nonfatal(&error.to_string());
+            if !enabled {
+                for source_id in files {
+                    if let Err(error) = owner.shared.catalog.drop_file_deliveries(&source_id).await
+                    {
+                        owner.shared.warn_nonfatal(&error.to_string());
+                    }
                 }
             }
             owner.shared.configured();
             owner.shared.count_waiting_ratings().await;
         });
     }
+
+    /// Writes what Rufin holds into the files of the sources that keep such values in files:
+    /// every rating that differs from its file's, and the loudness and tempo measured for
+    /// a track whose file states none.
+    pub fn write_stored_tags(&self) {
+        let owner = self.clone();
+        self.shared.runtime.spawn(async move {
+            let catalog = &owner.shared.catalog;
+            for source_id in file_sources(&owner.shared.settings.load()) {
+                if let Err(error) = catalog.queue_file_ratings(&source_id).await {
+                    owner.shared.warn_nonfatal(&error.to_string());
+                }
+            }
+            owner.shared.count_waiting_ratings().await;
+            for source_id in file_sources(&owner.shared.settings.load()) {
+                let Some(source_key) = catalog.source_key(&source_id) else {
+                    continue;
+                };
+                let written = async {
+                    let source = owner.open_client(source_id).await?;
+                    source
+                        .write_stored_measured_tags(catalog, source_key)
+                        .await
+                        .map_err(|error| error.to_string())
+                };
+                if let Err(error) = written.await {
+                    warn!(%error, "could not write stored measured tags");
+                }
+            }
+        });
+    }
+}
+
+/// The sources that keep ratings and measured values in their files' tags.
+fn file_sources(stored: &StoredSettings) -> Vec<SourceId> {
+    (stored.sources.configured.iter())
+        .filter(|source| tags_in_files(source))
+        .map(|source| source.configuration.source_id.clone())
+        .collect()
 }
 
 #[cfg_attr(feature = "bindings", uniffi::export)]
@@ -3378,7 +3412,7 @@ impl SourceOwner {
         let deliver = source_id
             .and_then(|source_id| configured_source(&settings.sources, &source_id).ok())
             .is_some_and(|configured| {
-                writes_ratings(&settings, &configured) && matches!(target, FavoriteTarget::Track(_))
+                writes_tags(&settings, &configured) && matches!(target, FavoriteTarget::Track(_))
                     || configured
                         .configuration
                         .is(|kind| kind.delivers(library::DeliveryKind::Rating))
@@ -3660,13 +3694,17 @@ fn configured_source(
         .ok_or_else(|| "the configured source no longer exists".to_string())
 }
 
-/// Whether a source writes each rating into its file's tags: file sources, while the app's
-/// setting is on.
-pub(crate) fn writes_ratings(stored: &StoredSettings, configured: &ConfiguredSource) -> bool {
-    stored.ui.application.write_ratings
-        && configured
-            .configuration
-            .is(library::SourceKind::file_library)
+/// Whether a source keeps ratings and measured values in its files' tags: a file source.
+pub(crate) fn tags_in_files(configured: &ConfiguredSource) -> bool {
+    configured
+        .configuration
+        .is(library::SourceKind::file_library)
+}
+
+/// Whether a source writes a rating or a measured value into its file's tags when it
+/// changes: a file source, while the app's setting is on.
+pub(crate) fn writes_tags(stored: &StoredSettings, configured: &ConfiguredSource) -> bool {
+    stored.ui.application.write_tags && tags_in_files(configured)
 }
 
 fn half_stars_enabled(application: &ApplicationPreferences, configured: &ConfiguredSource) -> bool {

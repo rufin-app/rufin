@@ -43,7 +43,7 @@ import app.rufin.rufin.shared.rufin_core.SettingsSection
 import app.rufin.rufin.shared.rufin_core.DisplaySize
 import app.rufin.rufin.shared.rufin_core.SecretStorageMode
 import app.rufin.rufin.shared.rufin_core.SidebarRouteItem
-import app.rufin.rufin.shared.rufin_core.ratingWritesTexts
+import app.rufin.rufin.shared.rufin_core.tagWritesTexts
 import app.rufin.rufin.more.MoreDestination
 import app.rufin.rufin.core.translate
 import app.rufin.rufin.core.AndroidCastNetwork
@@ -203,11 +203,9 @@ internal fun AppSettingsPage(destination: MoreDestination, model: RufinConnectio
                 }
                 SettingsGroup(translate("Ratings")) {
                     SettingsSwitch(translate("Enable partial star ratings"), state.halfStars, translate("Sources that keep only whole stars get the rating rounded up")) { preferences.setHalfStars(it) }
-                    RatingWritesSwitch(preferences, state.writeRatings, model.sources?.ratingsWaiting ?: 0UL)
                 }
                 SettingsGroup(translate("Files")) {
-                    SettingsSwitch(translate("Write EBU R128 tags to files"), player.settings?.playback?.writeEbuR128Tags == true,
-                        translate("Store calculated loudness in supported music files")) { on -> player.editPreferences { setWriteEbuR128Tags(on) } }
+                    TagWrites(preferences, state.writeTags, model.sources?.ratingsWaiting ?: 0UL)
                     SettingsSwitch(translate("Allow permanently deleting tracks"), state.allowPermanentDelete) { preferences.changePreference { setAllowPermanentDelete(it) } }
                 }
                 // Other apps reach Rufin's commands through two entries Android keeps off until this turns them on.
@@ -230,15 +228,17 @@ internal fun AppSettingsPage(destination: MoreDestination, model: RufinConnectio
 
 }
 
-/** Writing ratings into files changes them, so turning it on asks first; core words the switch, with
- *  the ratings still to write. */
+/** The switch writes ratings and measured values into files as they change; the row under it
+ *  writes what Rufin already holds, and asks first. Core words both, with the ratings still to
+ *  write. */
 @Composable
-private fun RatingWritesSwitch(preferences: PreferencesConnection, on: Boolean, waiting: ULong) {
+private fun TagWrites(preferences: PreferencesConnection, on: Boolean, waiting: ULong) {
     var asking by remember { mutableStateOf(false) }
-    val texts = remember(waiting) { ratingWritesTexts(waiting) }
-    SettingsSwitch(texts.title, on, texts.subtitle) { if (it) asking = true else preferences.setRatingWrites(false) }
+    val texts = remember(waiting) { tagWritesTexts(waiting) }
+    SettingsSwitch(texts.title, on, texts.subtitle) { preferences.setTagWrites(it) }
+    SettingsRow(texts.storedTitle, summary = texts.storedSubtitle, modifier = Modifier.clickable { asking = true })
     if (asking) AlertDialog(onDismissRequest = { asking = false }, title = { Text(texts.heading) }, text = { Text(texts.body) },
-        confirmButton = { TextButton({ asking = false; preferences.setRatingWrites(true) }) { Text(texts.confirm) } },
+        confirmButton = { TextButton({ asking = false; preferences.writeStoredTags() }) { Text(texts.confirm) } },
         dismissButton = { TextButton({ asking = false }) { Text(translate("Cancel")) } })
 }
 

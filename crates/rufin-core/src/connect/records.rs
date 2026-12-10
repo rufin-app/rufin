@@ -203,11 +203,24 @@ struct ArtworkValue {
     bytes: Option<String>,
 }
 
+/// What analysis holds for one audio. A device from before a kind was kept sends none of it,
+/// and reads none of it. Bytes travel as hex.
 #[derive(Serialize, Deserialize)]
 struct AnalysisValue {
+    /// Integrated loudness and true peak.
     loudness: Option<(Option<f64>, Option<f64>)>,
-    waveform: Option<Vec<(f64, f64)>>,
+    /// With `loudness`: its range and its gating blocks.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    loudness_range: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    loudness_blocks: Option<String>,
+    /// The seekbar outline. Devices before it sent `waveform`, pairs of numbers, which is
+    /// not read: those outlines are drawn again.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    outline: Option<String>,
     fingerprint: Option<FingerprintValue>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    decoded: Option<library::Decoded>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -1322,13 +1335,19 @@ impl Records {
                     format!("analysis:{}", hex(&copy.hash)),
                     None,
                     &AnalysisValue {
-                        loudness: copy.loudness,
-                        waveform: copy.waveform,
+                        loudness: (copy.loudness.as_ref())
+                            .map(|loudness| (loudness.integrated_lufs, loudness.true_peak)),
+                        loudness_range: (copy.loudness.as_ref())
+                            .and_then(|loudness| loudness.range),
+                        loudness_blocks: (copy.loudness.as_ref())
+                            .and_then(|loudness| loudness.blocks.as_deref().map(hex)),
+                        outline: copy.waveform.as_deref().map(hex),
                         fingerprint: copy.fingerprint.map(|row| FingerprintValue {
                             version: row.version,
                             value: row.fingerprint,
                             duration_s: row.duration_seconds,
                         }),
+                        decoded: copy.decoded,
                     },
                 )
             })
@@ -1932,13 +1951,26 @@ impl Records {
                             hash: unhex(&object(row, "analysis:")?)?
                                 .try_into()
                                 .map_err(|_| "Invalid audio hash")?,
-                            loudness: value.loudness,
-                            waveform: value.waveform,
+                            loudness: match value.loudness {
+                                Some((integrated_lufs, true_peak)) => {
+                                    Some(library::MeasuredLoudness {
+                                        integrated_lufs,
+                                        true_peak,
+                                        range: value.loudness_range,
+                                        blocks: (value.loudness_blocks.as_deref())
+                                            .map(unhex)
+                                            .transpose()?,
+                                    })
+                                }
+                                None => None,
+                            },
+                            waveform: value.outline.as_deref().map(unhex).transpose()?,
                             fingerprint: value.fingerprint.map(|row| library::FingerprintRow {
                                 version: row.version,
                                 fingerprint: row.value,
                                 duration_seconds: row.duration_s,
                             }),
+                            decoded: value.decoded,
                         })
                     })
                     .collect::<Result<Vec<_>, String>>()?;

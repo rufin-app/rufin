@@ -64,6 +64,8 @@ pub struct AndroidFieldChoice {
     pub title: String,
     pub shown: bool,
     pub can_toggle: bool,
+    /// Whether it shows what analysis measures: showing it while analysis is off asks first.
+    pub measured: bool,
 }
 
 #[derive(uniffi::Record)]

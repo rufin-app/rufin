@@ -13,7 +13,7 @@ pub(crate) async fn pragma(
             .await?,
     )
 }
-pub const STORE_VERSION: i64 = 74;
+pub const STORE_VERSION: i64 = 75;
 
 /// Bits of the `flags` column of tracks, albums, artists, tags and folders, copied from the
 /// artwork binding and the details row so the Catalog load reads neither.
@@ -35,7 +35,7 @@ pub(crate) const LINK_GENRE: i64 = 2;
 pub(crate) const LINK_MOOD: i64 = 3;
 pub(crate) const LINK_FOLDER: i64 = 4;
 
-pub(crate) const STORE_SCHEMA: &str = r#"PRAGMA user_version = 74;
+pub(crate) const STORE_SCHEMA: &str = r#"PRAGMA user_version = 75;
 
 CREATE TABLE sources (
     source_key INTEGER PRIMARY KEY,
@@ -148,6 +148,8 @@ CREATE TABLE track_details (
 CREATE INDEX track_details_path_idx ON track_details(source_path) WHERE source_path IS NOT NULL;
 CREATE INDEX track_details_cue_idx ON track_details(cue_path) WHERE cue_path IS NOT NULL;
 CREATE INDEX track_details_video_idx ON track_details(video_uri) WHERE video_uri IS NOT NULL;
+-- The tracks of some audio, and every track's audio hash without reading its details.
+CREATE INDEX track_details_hash_idx ON track_details(audio_hash) WHERE audio_hash IS NOT NULL;
 
 CREATE TABLE artists (
     artist_key INTEGER PRIMARY KEY,
@@ -553,14 +555,30 @@ CREATE INDEX lyrics_cache_updated_idx ON lyrics_cache(authority, updated_at);
 -- The few picked rows, in the order Connect reads them, without reading the cache.
 CREATE INDEX lyrics_cache_picked_idx ON lyrics_cache(media_uri, authority, role, language, script) WHERE picked;
 
--- Analysis results by audio hash. Expiry and Forget leave them.
-CREATE TABLE loudness (audio_hash BLOB PRIMARY KEY, integrated_lufs REAL, true_peak REAL) STRICT, WITHOUT ROWID;
+-- Analysis results by audio hash. Expiry and Forget leave them. Times are microseconds from the
+-- start of the audio.
+-- blocks: how many 400 ms gating blocks fell in each tenth of a LU, which an album's loudness
+-- is combined from. It and loudness_range are NULL in a row measured before they were kept.
+CREATE TABLE loudness (
+    audio_hash BLOB PRIMARY KEY, integrated_lufs REAL, true_peak REAL,
+    loudness_range REAL, blocks BLOB
+) STRICT, WITHOUT ROWID;
 -- members: the 16-hex-character prefixes of the album's indexed members' audio hashes, in hash order.
 CREATE TABLE album_loudness (members TEXT PRIMARY KEY, integrated_lufs REAL, true_peak REAL) STRICT, WITHOUT ROWID;
-CREATE TABLE waveform (audio_hash BLOB PRIMARY KEY, peaks TEXT NOT NULL) STRICT, WITHOUT ROWID;
+-- peaks: a version byte, then the loudest sample of each stretch of the track, 0 to 255.
+CREATE TABLE waveform (audio_hash BLOB PRIMARY KEY, peaks BLOB NOT NULL) STRICT, WITHOUT ROWID;
 CREATE TABLE fingerprint (
     audio_hash BLOB PRIMARY KEY, version TEXT NOT NULL, fingerprint TEXT NOT NULL,
     duration_seconds INTEGER NOT NULL, lookup_key TEXT NOT NULL DEFAULT ''
+) STRICT, WITHOUT ROWID;
+-- What one decode of the audio found, by the version of the pass that decoded it.
+-- outcome: 0 all of it decoded, 1 less than the track says it lasts, 2 it could not be decoded.
+-- The audible bounds are the first and last sound at or above -60 dBFS; NULL for silence.
+-- bpm is the tempo it found, NULL where it found none.
+CREATE TABLE analysis (
+    audio_hash BLOB PRIMARY KEY, pass INTEGER NOT NULL, outcome INTEGER NOT NULL,
+    length_micros INTEGER, audible_start_micros INTEGER, audible_end_micros INTEGER,
+    bpm REAL
 ) STRICT, WITHOUT ROWID;
 
 CREATE TABLE metadata_lookup_cache (

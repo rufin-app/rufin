@@ -120,6 +120,15 @@ pub(super) fn items(shell: &Shell) -> Vec<PreferencesSearchItem> {
     ] {
         add(&mut items, Page::Playback, tr(title), "", "", None);
     }
+    // Rows whose words every client takes from core.
+    let analysis = rufin_core::settings::analysis_texts();
+    for title in [analysis.title, analysis.waveforms_title] {
+        add(&mut items, Page::Playback, title, "", "", None);
+    }
+    let tags = rufin_core::runtime::source::tag_writes_texts(0);
+    for title in [tags.title, tags.stored_title] {
+        add(&mut items, Page::Advanced, title, "", "", None);
+    }
     for item in rufin_core::settings::SidebarRouteItem::all() {
         add(
             &mut items,

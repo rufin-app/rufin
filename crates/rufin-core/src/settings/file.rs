@@ -110,7 +110,16 @@ pub(super) const CHOICES: &[(&str, &str)] = &[
     ("library.fit_covers", "/fit_covers"),
     ("library.split_featured_artists", "/split_featured_artists"),
     ("library.half_stars", "/half_stars"),
+    ("library.write_tags", "/write_tags"),
+    // Read once from before one switch wrote every tag; the next save drops them.
     ("library.write_ratings", "/write_ratings"),
+    (
+        "playback.write_ebu_r128_tags",
+        "/playback/write_ebu_r128_tags",
+    ),
+    ("analysis.form", "/analysis_form"),
+    ("analysis.store_waveforms", "/store_library_waveforms"),
+    ("analysis.while_charging", "/analysis_while_charging"),
     (
         "library.prefer_distinct_track_covers",
         "/prefer_distinct_track_covers",
@@ -151,10 +160,6 @@ pub(super) const CHOICES: &[(&str, &str)] = &[
     (
         "playback.ebu_r128_target_lufs",
         "/playback/ebu_r128_target_lufs",
-    ),
-    (
-        "playback.write_ebu_r128_tags",
-        "/playback/write_ebu_r128_tags",
     ),
     ("playback.volume_scale", "/playback/volume_scale"),
     ("playback.volume_step", "/volume_step"),

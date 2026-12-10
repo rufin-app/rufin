@@ -105,19 +105,33 @@ pub fn library_field_config_row(
             let (Some(group), Some(rows)) = (group.upgrade(), rows.upgrade()) else {
                 return;
             };
-            if settings.update_library_list_settings(key, |settings| {
-                settings.show_field(key, layout, field, check.is_active());
-            }) {
-                changed();
+            let show = {
+                let (settings, changed) = (Rc::clone(&settings), Rc::clone(&changed));
+                let (shown, rows) = (group.clone(), Rc::clone(&rows));
+                move |visible: bool| {
+                    if settings.update_library_list_settings(key, |settings| {
+                        settings.show_field(key, layout, field, visible);
+                    }) {
+                        changed();
+                    }
+                    populate_library_field_rows_for_set(
+                        &settings,
+                        Rc::clone(&changed),
+                        key,
+                        layout,
+                        &shown,
+                        &rows,
+                    );
+                }
+            };
+            if check.is_active() && field.measured() && settings.analysis_off() {
+                // The rows are rebuilt from the saved fields, which unchecks this one until
+                // analysis is on.
+                show(false);
+                settings.with_analysis(&group, move || show(true));
+            } else {
+                show(check.is_active());
             }
-            populate_library_field_rows_for_set(
-                &settings,
-                Rc::clone(&changed),
-                key,
-                layout,
-                &group,
-                &rows,
-            );
         });
     }
     {

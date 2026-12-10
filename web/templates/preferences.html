@@ -343,6 +343,8 @@
           {% call m::loudness_normalization() %}{% endcall %}
           <label class="pref-row" data-playback-row="normalization_scope"><span class="pref-label"><span>{{ localization::tr("Normalization scope") }}</span><small>{{ localization::tr("Track evens out every song, while Album preserves the intended differences within each album") }}</small></span><select data-setting="/playback/loudness_normalization_scope"><option value='"Track"'>{{ localization::tr("Track") }}</option><option value='"Album"'>{{ localization::tr("Album") }}</option></select></label>
           <label class="pref-row" data-playback-row="target_loudness"><span class="pref-label"><span>{{ localization::tr("Target loudness") }}</span><small>{{ localization::tr("EBU R128 reference level") }}</small></span><span class="pref-range"><input type="range" step="1" data-setting="/playback/ebu_r128_target_lufs" /><output></output></span></label>
+          <label class="pref-row"><span class="pref-label"><span data-analysis-text="title"></span><small data-analysis-text="subtitle"></small></span><select data-setting="/analysis_form"><option value='"Off"' data-analysis-text="off"></option><option value='"AsYouPlay"' data-analysis-text="as_you_play"></option><option value='"WholeLibrary"' data-analysis-text="whole_library"></option></select></label>
+          <label class="pref-row" id="pref-store-waveforms"><span class="pref-label"><span data-analysis-text="waveforms_title"></span><small data-analysis-text="waveforms_subtitle"></small></span><input type="checkbox" role="switch" data-setting="/store_library_waveforms" /></label>
           <label class="pref-row"><span class="pref-label"><span>{{ localization::tr("Volume scale") }}</span><small>{{ localization::tr("Perceptual for a finer control at low volume; Linear for a direct scale") }}</small></span><select data-setting="/playback/volume_scale"><option value='"Perceptual"'>{{ localization::tr("Perceptual") }}</option><option value='"Linear"'>{{ localization::tr("Linear") }}</option></select></label>
           <label class="pref-row"><span class="pref-label"><span>{{ localization::tr("Volume step") }}</span><small>{{ localization::tr("Percent the volume changes per scroll or volume shortcut") }}</small></span><input type="number" min="1" max="20" step="1" data-setting="/volume_step" /></label>
           {% call m::switch("/playback/audio_fade_on_status_change", localization::tr("Audio fade on play/pause"), localization::tr("Fade audio when playback is paused or resumed")) %}{% endcall %}
@@ -451,24 +453,38 @@
         <h4>{{ localization::tr("Ratings") }}</h4>
         <div class="pref-group">
           <label class="pref-row"><span class="pref-label"><span>{{ localization::tr("Enable partial star ratings") }}</span><small>{{ localization::tr("Sources that keep only whole stars get the rating rounded up") }}</small></span><input type="checkbox" role="switch" id="pref-half-stars" /></label>
-          <label class="pref-row"><span class="pref-label"><span id="pref-rating-writes-title"></span><small id="pref-rating-writes-subtitle"></small></span><input type="checkbox" role="switch" id="pref-rating-writes" /></label>
         </div>
         <h4>{{ localization::tr("Files") }}</h4>
         <div class="pref-group">
-          {% call m::switch("/playback/write_ebu_r128_tags", localization::tr("Write EBU R128 tags to files"), localization::tr("Store calculated loudness in supported music files")) %}{% endcall %}
+          <label class="pref-row"><span class="pref-label"><span id="pref-tag-writes-title"></span><small id="pref-tag-writes-subtitle"></small></span><input type="checkbox" role="switch" id="pref-tag-writes" /></label>
+          <div class="pref-row"><span class="pref-label"><span id="pref-stored-tags-title"></span><small id="pref-stored-tags-subtitle"></small></span><button type="button" id="pref-stored-tags">{{ localization::tr("Write") }}</button></div>
           {% call m::switch("/allow_permanent_delete", localization::tr("Allow permanently deleting tracks"), "") %}{% endcall %}
         </div>
       </section>
     </div>
   </div>
 </dialog>
-<dialog id="rating-writes-dialog" aria-labelledby="rating-writes-heading" aria-describedby="rating-writes-body">
+<dialog id="stored-tags-dialog" aria-labelledby="stored-tags-heading" aria-describedby="stored-tags-body">
   <form method="dialog">
-    <h2 id="rating-writes-heading"></h2>
-    <p id="rating-writes-body"></p>
+    <h2 id="stored-tags-heading"></h2>
+    <p id="stored-tags-body"></p>
     <div class="dialog-actions">
       <button value="cancel">{{ localization::tr("Cancel") }}</button>
-      <button value="confirm" class="primary" id="rating-writes-confirm"></button>
+      <button value="confirm" class="primary" id="stored-tags-confirm"></button>
+    </div>
+  </form>
+</dialog>
+<dialog id="analysis-form-dialog" aria-labelledby="analysis-form-heading" aria-describedby="analysis-form-body">
+  <form method="dialog">
+    <h2 id="analysis-form-heading"></h2>
+    <p id="analysis-form-body"></p>
+    <div class="pref-group" role="radiogroup" aria-labelledby="analysis-form-heading">
+      <label class="pref-row"><input type="radio" name="analysis-form" value="AsYouPlay" checked /><span class="pref-label"><span data-analysis-text="as_you_play"></span><small data-analysis-text="as_you_play_subtitle"></small></span></label>
+      <label class="pref-row"><input type="radio" name="analysis-form" value="WholeLibrary" /><span class="pref-label"><span data-analysis-text="whole_library"></span><small data-analysis-text="whole_library_subtitle"></small></span></label>
+    </div>
+    <div class="dialog-actions">
+      <button value="cancel">{{ localization::tr("Cancel") }}</button>
+      <button value="confirm" class="primary" data-analysis-text="confirm"></button>
     </div>
   </form>
 </dialog>

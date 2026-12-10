@@ -1,6 +1,5 @@
 use library::{
-    ListenDeliveryTarget, ListenWrite, LoudnessMeasurement, QueueProvenance, QueueRepeatMode,
-    ReadCancellation,
+    ListenDeliveryTarget, ListenWrite, QueueProvenance, QueueRepeatMode, ReadCancellation,
 };
 
 use super::support::{PlaybackLoudness, connection, fixture, persist_queue};
@@ -39,18 +38,30 @@ async fn observe_track(
 }
 
 #[tokio::test]
-async fn loudness_is_keyed_by_audio_hash_and_source_facts_win() {
+async fn analysis_is_keyed_by_audio_hash_and_source_facts_win() {
     let fixture = fixture().await;
     let catalog = &fixture.catalog;
     let source = fixture.source;
     let tracks = &fixture.tracks;
     let uris = &fixture.track_uris;
     let cancel = ReadCancellation::new();
-    let measured = |lufs: Option<f64>, peak: f64| LoudnessMeasurement {
-        integrated_lufs: lufs,
-        true_peak: Some(peak),
-        replay_gain_db: None,
-        replay_gain_peak: None,
+    const PASS: u32 = 3;
+    let measured = |hash: u8, lufs: Option<f64>, peak: f64| library::AnalysisCopy {
+        hash: [hash; 32],
+        loudness: Some(library::MeasuredLoudness {
+            integrated_lufs: lufs,
+            true_peak: Some(peak),
+            range: lufs.map(|_| 6.5),
+            blocks: Some(vec![1, hash]),
+        }),
+        decoded: Some(library::Decoded {
+            pass: PASS,
+            outcome: library::DecodeOutcome::Complete,
+            length_micros: Some(180_000_000),
+            audible_micros: Some((20_000, 179_000_000)),
+            bpm: None,
+        }),
+        ..Default::default()
     };
     let lufs = async |uri: &str| {
         let (track, album) = catalog.playback_loudness(uri, &cancel).await.unwrap();
@@ -59,12 +70,10 @@ async fn loudness_is_keyed_by_audio_hash_and_source_facts_win() {
             album.and_then(|value| value.integrated_lufs),
         )
     };
+    let work = async || catalog.analysis_work(source, PASS, None, 64).await.unwrap();
 
     // No hash is known yet, so every track is work.
-    assert_eq!(
-        catalog.loudness_work(source, None, 64).await.unwrap(),
-        *tracks
-    );
+    assert_eq!(work().await, *tracks);
     // A hash is recorded only against the revision that was hashed.
     assert!(
         !catalog
@@ -86,33 +95,22 @@ async fn loudness_is_keyed_by_audio_hash_and_source_facts_win() {
     );
 
     // A measurement below the gate is stored; it is no tag to write.
-    assert!(
-        catalog
-            .put_loudness([50; 32], &measured(None, 1.04))
-            .await
-            .unwrap()
-    );
+    let put = async |copy: library::AnalysisCopy| catalog.put_analysis_copies(&[copy]).await;
+    assert!(put(measured(50, None, 1.04)).await.unwrap());
     let (track, _) = catalog.playback_loudness(&uris[0], &cancel).await.unwrap();
     assert_eq!(track.and_then(|value| value.true_peak), Some(1.04));
-    assert_eq!(
-        catalog.loudness_work(source, None, 64).await.unwrap(),
-        tracks[1..]
-    );
+    assert_eq!(work().await, tracks[1..]);
     assert!(
         catalog
-            .r128_tag_write_page(source, None, 64, &cancel)
+            .measured_tags_page(source, None, 64, &cancel)
             .await
             .unwrap()
             .is_empty()
     );
-    assert!(
-        catalog
-            .put_loudness([50; 32], &measured(Some(-14.0), 0.8))
-            .await
-            .unwrap()
-    );
+    assert!(put(measured(50, Some(-14.0), 0.8)).await.unwrap());
+    assert!(!put(measured(50, Some(-14.0), 0.8)).await.unwrap());
     let page = catalog
-        .r128_tag_write_page(source, None, 64, &cancel)
+        .measured_tags_page(source, None, 64, &cancel)
         .await
         .unwrap();
     assert_eq!(
@@ -121,6 +119,54 @@ async fn loudness_is_keyed_by_audio_hash_and_source_facts_win() {
             .collect::<Vec<_>>(),
         [(tracks[0], Some(-14.0))]
     );
+    // What an older pass decoded is decoded again, and a newer result is never replaced by
+    // an older one, nor a loudness with its gating blocks by one without.
+    assert!(
+        catalog
+            .analysis_work(source, PASS + 1, None, 64)
+            .await
+            .unwrap()
+            .contains(&tracks[0])
+    );
+    let mut older = measured(50, Some(-20.0), 0.5);
+    older.decoded.as_mut().unwrap().pass = PASS - 1;
+    older.decoded.as_mut().unwrap().outcome = library::DecodeOutcome::Damaged;
+    older.loudness.as_mut().unwrap().blocks = None;
+    assert!(!put(older).await.unwrap());
+    let stored = catalog.analysis(&[[50; 32]]).await.unwrap().remove(0);
+    assert_eq!(stored, measured(50, Some(-14.0), 0.8));
+    // Clearing the loudness makes the track work again; audio that could not be decoded is
+    // left alone until it changes.
+    catalog.clear_loudness_cache().await.unwrap();
+    assert!(work().await.contains(&tracks[0]));
+    let mut damaged = measured(50, None, 0.0);
+    damaged.loudness = None;
+    damaged.decoded.as_mut().unwrap().outcome = library::DecodeOutcome::Damaged;
+    assert!(put(damaged).await.unwrap());
+    assert!(!work().await.contains(&tracks[0]));
+    assert!(put(measured(50, Some(-14.0), 0.8)).await.unwrap());
+
+    // The outline, and the tempo a decode found, are stored and read back as they were given.
+    let mut kinds = measured(50, Some(-14.0), 0.8);
+    kinds.waveform = Some(vec![0, 128, 255]);
+    kinds.decoded.as_mut().unwrap().bpm = Some(120.5);
+    assert!(put(kinds.clone()).await.unwrap());
+    let stored = catalog.analysis(&[[50; 32]]).await.unwrap().remove(0);
+    assert_eq!(stored, kinds);
+    assert_eq!(
+        catalog.waveform([50; 32]).await.unwrap(),
+        Some(vec![0, 128, 255])
+    );
+    assert_eq!(catalog.analysis_hashes().await.unwrap(), [[50; 32]]);
+    // A file takes its measured gain as a tag, and keeps the tempo it states.
+    let tags = async || {
+        let tags = catalog.measured_tags(&tracks[..1]).await.unwrap();
+        (tags.iter())
+            .map(|row| (row.track_key, row.track_lufs, row.bpm))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(tags().await, [(tracks[0], Some(-14.0), None)]);
+
     // Another track of the same audio shares the result.
     assert!(
         catalog
@@ -134,27 +180,24 @@ async fn loudness_is_keyed_by_audio_hash_and_source_facts_win() {
     observe_track(catalog, 0, "album-a", [1; 32], Some(-11.0)).await;
     assert_eq!(lufs(&uris[0]).await.0, Some(-11.0));
     let page = catalog
-        .r128_tag_write_page(source, None, 64, &cancel)
+        .measured_tags_page(source, None, 64, &cancel)
         .await
         .unwrap();
-    assert!(page.iter().all(|row| row.track_key != tracks[0]));
+    let gains = |row: &library::MeasuredTags| (row.track_lufs, row.album_lufs);
+    assert!((page.iter()).all(|row| row.track_key != tracks[0] || gains(row) == (None, None)));
     observe_track(catalog, 0, "album-a", [1; 32], None).await;
     assert_eq!(lufs(&uris[0]).await.0, Some(-14.0));
+    // The file states no tempo now, so it takes the measured one too.
+    assert_eq!(tags().await, [(tracks[0], Some(-14.0), Some(120.5))]);
     // A new revision forgets the hash, so the audio is hashed again.
     observe_track(catalog, 0, "album-a", [99; 32], None).await;
     assert_eq!(lufs(&uris[0]).await.0, None);
-    assert!(
-        catalog
-            .loudness_work(source, None, 64)
-            .await
-            .unwrap()
-            .contains(&tracks[0])
-    );
+    assert!(work().await.contains(&tracks[0]));
 
-    // An album result needs every indexed member's hash.
-    let work = catalog.album_loudness_work(source, None, 16).await.unwrap();
-    let (album, members) = work[0].clone();
-    assert_eq!(members, tracks[..2]);
+    // An album's loudness can be combined once every indexed member's gating blocks are
+    // stored.
+    let albums = async || catalog.album_loudness_work(source, None, 16).await.unwrap();
+    assert!(albums().await.is_empty());
     assert!(
         catalog
             .put_audio_hash(tracks[0], [99; 32], [60; 32])
@@ -167,22 +210,195 @@ async fn loudness_is_keyed_by_audio_hash_and_source_facts_win() {
             .await
             .unwrap()
     );
+    assert!(put(measured(60, Some(-12.0), 0.7)).await.unwrap());
+    let of_track = library::AlbumOf::Track(tracks[1]);
+    assert_eq!(
+        catalog.album_loudness_members(of_track).await.unwrap(),
+        None
+    );
+    assert!(put(measured(61, Some(-15.0), 0.85)).await.unwrap());
+    let album = albums().await[0];
+    let members = catalog
+        .album_loudness_members(of_track)
+        .await
+        .unwrap()
+        .expect("every member is measured");
+    assert_eq!(
+        members
+            .iter()
+            .map(|member| (member.track, member.hash[0], member.track_lufs))
+            .collect::<Vec<_>>(),
+        [(tracks[0], 60, Some(-12.0)), (tracks[1], 61, Some(-15.0))]
+    );
+    assert_eq!(members[1].blocks, [1, 61]);
+    assert_eq!(
+        catalog
+            .album_loudness_members(library::AlbumOf::Album(album))
+            .await
+            .unwrap(),
+        Some(members)
+    );
     assert!(
         catalog
-            .put_album_loudness(&[[60; 32], [61; 32]], &measured(Some(-13.0), 0.85))
+            .put_album_loudness(&[[60; 32], [61; 32]], Some(-13.0), Some(0.85))
             .await
             .unwrap()
     );
     assert_eq!(lufs(&uris[1]).await.1, Some(-13.0));
-    let work = catalog.album_loudness_work(source, None, 16).await.unwrap();
-    assert!(work.iter().all(|(key, _)| *key != album));
+    assert!(!albums().await.contains(&album));
+    assert_eq!(
+        catalog.album_loudness_members(of_track).await.unwrap(),
+        None
+    );
 
     // A membership change misses the stored album result.
     observe_track(catalog, 2, "album-a", [3; 32], None).await;
     assert_eq!(lufs(&uris[1]).await.1, None);
     assert_eq!(lufs(&uris[2]).await.0, Some(-14.0));
-    let work = catalog.album_loudness_work(source, None, 16).await.unwrap();
-    assert_eq!(work[0], (album, vec![tracks[0], tracks[1], tracks[2]]));
+    assert!(albums().await.contains(&album));
+}
+
+#[tokio::test]
+async fn rows_show_sort_and_match_what_analysis_measured() {
+    use library::LibraryField as Field;
+    let fixture = fixture().await;
+    let catalog = &fixture.catalog;
+    let tracks = &fixture.tracks;
+    let copy = |hash: u8, outcome, length, range, bpm: f64| library::AnalysisCopy {
+        hash: [hash; 32],
+        loudness: Some(library::MeasuredLoudness {
+            integrated_lufs: Some(-14.0),
+            true_peak: Some(0.9),
+            range: Some(range),
+            blocks: None,
+        }),
+        decoded: Some(library::Decoded {
+            pass: 1,
+            outcome,
+            length_micros: Some(length),
+            audible_micros: None,
+            bpm: Some(bpm),
+        }),
+        ..Default::default()
+    };
+    let row = async |catalog: &library::Catalog, track: library::TrackKey| {
+        let read = library::MemberRead::new(library::Collection::Source(fixture.source));
+        let rows = super::support::tracks(catalog, read).await;
+        rows.into_iter().find(|row| row.track_key == track).unwrap()
+    };
+    let sorted = async |sort: Field, descending: bool| {
+        let read = library::MemberRead {
+            sort: Some(sort),
+            descending,
+            ..library::MemberRead::new(library::Collection::Source(fixture.source))
+        };
+        let rows = super::support::tracks(catalog, read).await;
+        rows.iter().map(|row| row.track_key).collect::<Vec<_>>()
+    };
+
+    // The fourth track's source gives no tempo.
+    observe_track(catalog, 3, "album-b", [4; 32], None).await;
+    for (track, hash) in [(0, 50), (3, 53)] {
+        let revision = [track as u8 + 1; 32];
+        assert!(
+            catalog
+                .put_audio_hash(tracks[track], revision, [hash; 32])
+                .await
+                .unwrap()
+        );
+    }
+    assert_eq!(row(catalog, tracks[0]).await.measured, Default::default());
+
+    // A result that lands tells clients the rows of its tracks changed.
+    let mut changes = catalog.changes();
+    let cut = library::DecodeOutcome::CutShort;
+    let complete = library::DecodeOutcome::Complete;
+    let copies = [
+        copy(50, cut, 170_000_000, 9.5, 127.6),
+        copy(53, complete, 183_000_000, 3.0, 89.5),
+    ];
+    assert!(catalog.put_analysis_copies(&copies).await.unwrap());
+    let change = changes.try_recv().unwrap();
+    assert!(change.scopes.iter().any(|scope| matches!(scope,
+        library::Scope::Tracks { keys, added, .. }
+            if keys.contains(&tracks[0]) && keys.contains(&tracks[3]) && added.is_empty())));
+    assert!(!catalog.put_analysis_copies(&copies).await.unwrap());
+    assert!(changes.try_recv().is_err());
+
+    let first = row(catalog, tracks[0]).await;
+    assert_eq!(
+        first.measured,
+        library::Measured {
+            integrity: Some(cut),
+            decoded_micros: Some(170_000_000),
+            loudness_range: Some(9.5),
+            bpm: Some(127.6),
+        }
+    );
+    // The source's tempo shows where it gives one, else the measured one to the nearest beat.
+    assert_eq!(first.bpm, Some(100));
+    assert_eq!(row(catalog, tracks[3]).await.bpm, Some(90));
+    assert_eq!(row(catalog, tracks[1]).await.measured, Default::default());
+
+    // Lists sort by each measured value, tracks without one last in either direction.
+    let rest = [tracks[1], tracks[2]];
+    let ordered = |first: usize, second: usize| [tracks[first], tracks[second], rest[0], rest[1]];
+    assert_eq!(sorted(Field::LoudnessRange, false).await, ordered(3, 0));
+    assert_eq!(sorted(Field::LoudnessRange, true).await, ordered(0, 3));
+    assert_eq!(sorted(Field::Integrity, true).await, ordered(0, 3));
+    assert_eq!(sorted(Field::DecodedLength, false).await, ordered(0, 3));
+    assert_eq!(
+        sorted(Field::Bpm, false).await,
+        [tracks[3], tracks[0], tracks[1], tracks[2]]
+    );
+
+    // Smart playlists match and sort by the same tempo.
+    let slow = library::SmartPlaylistDefinition {
+        conditions: vec![library::SmartPlaylistCondition::Rule(
+            library::SmartPlaylistRule {
+                field: library::SmartPlaylistRuleField::Bpm,
+                operator: library::SmartPlaylistRuleOperator::Below,
+                value: Some(library::SmartPlaylistRuleValue::Number(101)),
+            },
+        )],
+        sort_field: library::SmartPlaylistSort::Bpm,
+        ..Default::default()
+    };
+    let key = (catalog.create_smart_playlist("Slow", &slow, None))
+        .await
+        .unwrap();
+    let read = library::MemberRead::new(library::Collection::Smart { key, now: 0 });
+    let slow = super::support::tracks(catalog, read).await;
+    assert_eq!(
+        slow.iter().map(|row| row.track_key).collect::<Vec<_>>(),
+        [tracks[3], tracks[0]]
+    );
+
+    // A track whose audio changed shows nothing until it is hashed again, then what analysis
+    // holds for that audio.
+    observe_track(catalog, 0, "album-a", [99; 32], None).await;
+    let changed = row(catalog, tracks[0]).await;
+    assert_eq!((changed.measured, changed.bpm), (Default::default(), None));
+    assert!(
+        catalog
+            .put_audio_hash(tracks[0], [99; 32], [53; 32])
+            .await
+            .unwrap()
+    );
+    let shared = row(catalog, tracks[0]).await;
+    assert_eq!((shared.measured.bpm, shared.bpm), (Some(89.5), Some(90)));
+
+    // Clearing the loudness clears the range rows show, and a load reads what memory holds.
+    catalog.clear_loudness_cache().await.unwrap();
+    let cleared = row(catalog, tracks[3]).await;
+    assert_eq!(
+        (cleared.measured.loudness_range, cleared.measured.bpm),
+        (None, Some(89.5))
+    );
+    let held = row(catalog, tracks[0]).await;
+    let loaded = super::support::reopen(fixture.catalog.clone(), &fixture.path).await;
+    assert_eq!(row(&loaded, tracks[3]).await, cleared);
+    assert_eq!(row(&loaded, tracks[0]).await, held);
 }
 
 #[tokio::test]

@@ -993,7 +993,7 @@ async fn read(
             let mut section_orders = None;
             if let Some(sections) = &sections {
                 let mut orders = Vec::with_capacity(sections.len());
-                for read in sections {
+                for read in sections.iter() {
                     orders.push(catalog.order(&Read::Members(read.clone()), cancel).await?);
                 }
                 section_orders = Some(orders);

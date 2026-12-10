@@ -645,6 +645,8 @@ version = "0.21.0"
 dependencies = [
  "base64 0.23.1",
  "blake3",
+ "bpm-key",
+ "chromaprint-next",
  "ebur128",
  "gio",
  "gstreamer",
@@ -963,6 +965,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e79769241dcd44edf79a732545e8b5cec84c247ac060f5252cd51885d093a8fc"
 
 [[package]]
+name = "bpm-key"
+version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b5a2c949429de5681f5ad1f41a6cd5b7315171ed2ceba0fd8d931535957fd70f"
+dependencies = [
+ "ebur128",
+ "realfft",
+]
+
+[[package]]
 name = "bstr"
 version = "1.13.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1202,6 +1214,17 @@ dependencies = [
  "cipher 0.4.4",
  "poly1305",
  "zeroize",
+]
+
+[[package]]
+name = "chromaprint-next"
+version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7771e0c40a406beee6f6e1104448c8d4d87c83e59808c689c19b0db6d14ed201"
+dependencies = [
+ "base64 0.22.1",
+ "realfft",
+ "thiserror 2.0.21",
 ]
 
 [[package]]
@@ -7340,6 +7363,15 @@ dependencies = [
  "bytemuck",
  "font-types",
  "once_cell",
+]
+
+[[package]]
+name = "realfft"
+version = "3.5.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "538895ccf2006b473aafbe8d72770e21038961ab67aae34f3c577485fc703a7d"
+dependencies = [
+ "rustfft",
 ]
 
 [[package]]

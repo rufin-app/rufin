@@ -294,8 +294,12 @@ internal fun PlayerDisplaySettings(player: PlayerConnection) {
     val display = state.display
     val defaults = player.preferenceOptions?.defaultDisplay
     fun change(edit: SettingsOwner.() -> Unit) { player.editPreferences(edit) }
+    val withAnalysis = analysisFirst(player)
     SettingsGroup(translate("Seekbar")) {
-        SettingsSwitch(translate("Waveform seekbar"), display.seekbarWaveformEnabled) { change { setSeekbarWaveformEnabled(it) } }
+        // The waveform is measured: while analysis is off, the dialog that turns it on comes first.
+        SettingsSwitch(translate("Waveform seekbar"), display.seekbarWaveformEnabled) { on ->
+            if (on) withAnalysis { change { setSeekbarWaveformEnabled(true) } } else change { setSeekbarWaveformEnabled(false) }
+        }
     }
     SettingsGroup(translate("Fullscreen player"), reset = SettingsSection.FULLSCREEN_LAYOUT) {
         SettingsSwitch(translate("Show lyrics"), display.fullscreenLyricsVisible) { change { setFullscreenLyricsVisible(it) } }

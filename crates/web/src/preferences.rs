@@ -112,7 +112,8 @@ const SETTINGS: &[&str] = &[
     "/playback/loudness_normalization",
     "/playback/loudness_normalization_scope",
     "/playback/ebu_r128_target_lufs",
-    "/playback/write_ebu_r128_tags",
+    "/analysis_form",
+    "/store_library_waveforms",
     "/playback/volume_scale",
     "/volume_step",
     "/playback/stream_quality",
@@ -268,7 +269,7 @@ async fn values(products: &ProductHandles) -> Result<Value, Error> {
         "playlists": quick_mix.playlists.into_iter().map(quick_mix_choice).collect::<Vec<_>>(),
     });
     Ok(
-        json!({"values": values, "defaults": defaults, "sections": sections, "iroh_relay": products.settings.iroh_relay(), "stream_quality": stream_quality, "routes": routes, "home_blocks": blocks, "quick_mix": quick_mix, "providers": providers, "themes": themes, "theme_preview": rufin_core::themes::preview(), "pane_styles": rufin_core::settings::PaneStyle::ALL.map(|style| json!({"style": style, "title": localization::tr(style.title())})), "theme_errors": theme_errors, "server_recommendations_shown": server_recommendations_shown, "playback_rows": playback_rows, "ranges": ranges, "page_size": page_size, "queue_size": queue_size, "lyrics": lyrics}),
+        json!({"values": values, "defaults": defaults, "sections": sections, "iroh_relay": products.settings.iroh_relay(), "stream_quality": stream_quality, "routes": routes, "home_blocks": blocks, "quick_mix": quick_mix, "providers": providers, "themes": themes, "theme_preview": rufin_core::themes::preview(), "pane_styles": rufin_core::settings::PaneStyle::ALL.map(|style| json!({"style": style, "title": localization::tr(style.title())})), "theme_errors": theme_errors, "server_recommendations_shown": server_recommendations_shown, "playback_rows": playback_rows, "analysis": rufin_core::settings::analysis_texts(), "ranges": ranges, "page_size": page_size, "queue_size": queue_size, "lyrics": lyrics}),
     )
 }
 

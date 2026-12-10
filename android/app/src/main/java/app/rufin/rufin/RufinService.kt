@@ -317,6 +317,21 @@ class RufinService : MediaLibraryService() {
                 } finally { status.destroy(); connect.destroy() }
             }
             launch {
+                // The whole-library analysis may wait for the charger: Android says when it is
+                // plugged in, and the battery's sticky broadcast says so now.
+                callbackFlow {
+                    val receiver = object : BroadcastReceiver() {
+                        override fun onReceive(context: Context, intent: Intent) { trySend(intent.action == Intent.ACTION_POWER_DISCONNECTED) }
+                    }
+                    val plugged = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+                        ?.getIntExtra(android.os.BatteryManager.EXTRA_PLUGGED, 0) ?: 0
+                    trySend(plugged == 0)
+                    val power = IntentFilter(Intent.ACTION_POWER_CONNECTED).apply { addAction(Intent.ACTION_POWER_DISCONNECTED) }
+                    ContextCompat.registerReceiver(this@RufinService, receiver, power, ContextCompat.RECEIVER_NOT_EXPORTED)
+                    awaitClose { unregisterReceiver(receiver) }
+                }.distinctUntilChanged().collect { onBattery -> playbackOwner?.setOnBattery(onBattery) }
+            }
+            launch {
                 // Each server checks its local address again on another network, and none answers
                 // with no network, nor while Android blocks this app's use of it, as it does for a
                 // moment after a car or a media button starts it in the background. While the

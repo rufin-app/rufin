@@ -13,6 +13,7 @@ use crate::widgets::forms::{controlled_selection_row, selection_row};
 use crate::widgets::scale::{
     install_scale_scroll_forwarding, install_sliding_value_bubble, install_value_reset,
 };
+use rufin_core::settings::AnalysisForm;
 use rufin_core::settings::app::{
     MAX_VOLUME_STEP, MIN_VOLUME_STEP, SERVER_RECOMMENDATION_SHARE_MARKS,
     SERVER_RECOMMENDATION_SHARE_STEP,
@@ -368,6 +369,9 @@ pub fn playback_page(shell: &Rc<Shell>) -> gtk::Box {
     audio_group.add(&loudness_normalization_row);
     audio_group.add(&loudness_scope_row);
     audio_group.add(&ebu_target_row);
+    let (analysis_row, store_waveforms_row) = analysis_rows(shell);
+    audio_group.add(&analysis_row);
+    audio_group.add(&store_waveforms_row);
 
     let volume_scale_shell = Rc::clone(shell);
     let volume_scale_row = selection_row(
@@ -535,51 +539,96 @@ pub fn loudness_normalization_row(
                 .borrow()
                 .playback
                 .loudness_normalization;
+            // EBU R128 needs analysis: while it is off, the dialog that turns it on comes first.
+            let analyzing =
+                (shell.settings.current.borrow().application).analysis_form != AnalysisForm::Off;
             if next != LoudnessNormalization::EbuR128
                 || previous == LoudnessNormalization::EbuR128
+                || analyzing
             {
                 apply(next);
                 return;
             }
             guard.set(true);
-            if let Some(button) =
-                buttons[loudness_normalization_index(previous) as usize].upgrade()
+            if let Some(button) = buttons[loudness_normalization_index(previous) as usize].upgrade()
             {
                 button.set_active(true);
             }
             guard.set(false);
-            let confirm = adw::AlertDialog::builder()
-                .heading(tr("Enable EBU R128 Analysis?"))
-                .body(tr("Rufin will calculate the missing EBU R128 metadata for the whole library. This can use significant CPU, battery, and network bandwidth for a long time."))
-                .build();
-            confirm.add_response("cancel", &tr("Cancel"));
-            confirm.add_response("enable", &tr("Enable"));
-            confirm.set_default_response(Some("cancel"));
-            confirm.set_close_response("cancel");
-            let buttons = Rc::clone(&buttons);
-            let guard = Rc::clone(&guard);
-            let apply = Rc::clone(&apply);
-            confirm.choose(
-                Some(&shell.chrome.window),
-                None::<&gtk::gio::Cancellable>,
-                move |response| {
-                    if response.as_str() != "enable" {
-                        return;
-                    }
-                    apply(LoudnessNormalization::EbuR128);
-                    guard.set(true);
-                    if let Some(button) = buttons
-                        [loudness_normalization_index(LoudnessNormalization::EbuR128) as usize]
-                        .upgrade()
-                    {
-                        button.set_active(true);
-                    }
-                    guard.set(false);
-                },
-            );
+            let (buttons, guard, apply) =
+                (Rc::clone(&buttons), Rc::clone(&guard), Rc::clone(&apply));
+            shell.settings.with_analysis(&shell.chrome.window, move || {
+                apply(LoudnessNormalization::EbuR128);
+                guard.set(true);
+                if let Some(button) = buttons
+                    [loudness_normalization_index(LoudnessNormalization::EbuR128) as usize]
+                    .upgrade()
+                {
+                    button.set_active(true);
+                }
+                guard.set(false);
+            });
         });
     }
     row
+}
+
+/// The analysis form choice and, under the whole-library form, the switch that keeps every
+/// track's waveform.
+fn analysis_rows(shell: &Rc<Shell>) -> (adw::ActionRow, adw::SwitchRow) {
+    const FORMS: [AnalysisForm; 3] = [
+        AnalysisForm::Off,
+        AnalysisForm::AsYouPlay,
+        AnalysisForm::WholeLibrary,
+    ];
+    let index = |form: AnalysisForm| FORMS.iter().position(|shown| *shown == form).unwrap_or(0);
+    let texts = rufin_core::settings::analysis_texts();
+    let form = shell.settings.current.borrow().application.analysis_form;
+    let (row, buttons) = controlled_selection_row(
+        &texts.title,
+        &[texts.off, texts.as_you_play, texts.whole_library],
+        index(form) as u32,
+    );
+    row.set_subtitle(&texts.subtitle);
+    let waveforms = adw::SwitchRow::builder()
+        .title(texts.waveforms_title)
+        .subtitle(texts.waveforms_subtitle)
+        .visible(form == AnalysisForm::WholeLibrary)
+        .build();
+    shell.settings.bind_switch(
+        &waveforms,
+        "waveform storage setting",
+        |settings| &mut settings.application.store_library_waveforms,
+        |_| {},
+    );
+    // Set while the buttons take the committed form, which is no choice of the user's.
+    let following = Rc::new(Cell::new(false));
+    let shown = (buttons.iter())
+        .map(gtk::prelude::ObjectExt::downgrade)
+        .collect::<Vec<_>>();
+    let (follows, shown_waveforms) = (Rc::clone(&following), waveforms.downgrade());
+    shell.settings.refresh_while_mapped(&row, move |settings| {
+        let form = settings.application.analysis_form;
+        follows.set(true);
+        if let Some(button) = shown[index(form)].upgrade() {
+            button.set_active(true);
+        }
+        follows.set(false);
+        if let Some(waveforms) = shown_waveforms.upgrade() {
+            waveforms.set_visible(form == AnalysisForm::WholeLibrary);
+        }
+    });
+    for (form, button) in FORMS.into_iter().zip(&buttons) {
+        let (settings, follows) = (Rc::clone(&shell.settings), Rc::clone(&following));
+        button.connect_toggled(move |button| {
+            if button.is_active() && !follows.get() {
+                settings.set_app_setting("analysis form setting", form, |settings| {
+                    &mut settings.application.analysis_form
+                });
+            }
+        });
+    }
+    (row, waveforms)
 }
 
 pub fn equalizer_page(shell: &Rc<Shell>) -> adw::PreferencesPage {

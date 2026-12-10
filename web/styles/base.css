@@ -287,6 +287,7 @@ dialog::backdrop {
 #connect-intro-dialog { width: min(480px, calc(100% - 24px)); }
 #connect-intro-dialog h4 { margin: 24px 0 8px; font-size: 14px; }
 #connect-intro-dialog .pref-row > .icon { width: 16px; height: 16px; }
+#analysis-form-dialog .pref-row > input[type="radio"],
 #connect-intro-dialog .pref-row > input[type="radio"] { flex: none; width: auto; margin: 0; accent-color: var(--blue); }
 #connect-intro-dialog .pref-row > input[type="url"] { width: 60%; }
 #connect-intro-dialog .dialog-actions { justify-content: center; }

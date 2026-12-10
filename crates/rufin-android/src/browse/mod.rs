@@ -91,6 +91,7 @@ fn browse_display(key: LibraryListKey, settings: &LibraryListSettings) -> Androi
                 title: localization::tr(library_field_title(*field)),
                 shown: shown.contains(field),
                 can_toggle: settings.can_toggle_field(layout, *field),
+                measured: field.measured(),
             })
             .collect(),
         at_defaults: settings.display_is_default(key),

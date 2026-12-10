@@ -345,6 +345,7 @@ pub struct TrackRow {
     pub disc_number: i64,
     pub track_number: i64,
     pub year: Option<i64>,
+    /// The source's tempo, else the measured one to the nearest beat.
     pub bpm: Option<i64>,
     /// Unix seconds; shown as its UTC date.
     pub date_added: Option<i64>,
@@ -364,6 +365,8 @@ pub struct TrackRow {
     pub source_path: Option<String>,
     pub audio: AudioProperties,
     pub groupings: Vec<String>,
+    /// What analysis found for the track's audio.
+    pub measured: crate::Measured,
     pub artwork_binding: Option<Vec<u8>>,
 }
 
@@ -815,7 +818,7 @@ impl<'a> Builder<'a> {
             disc_number: i64::from(record.disc),
             track_number: i64::from(record.number),
             year: year_of(record.year).map(i64::from),
-            bpm: (record.bpm != u16::MAX).then_some(i64::from(record.bpm)),
+            bpm: snapshot.bpm(slot, record).map(i64::from),
             date_added: known(record.added).map(i64::from),
             date_modified: known(record.modified).map(i64::from),
             source_format: optional(snapshot, record.format),
@@ -860,6 +863,7 @@ impl<'a> Builder<'a> {
             source_path: stored.source_path,
             audio: stored.audio,
             groupings: stored.groupings,
+            measured: snapshot.measured(slot),
             artwork_binding: got.binding(self.context.track_art(&self.covers, record))?,
         }))
     }
@@ -893,7 +897,8 @@ impl<'a> Builder<'a> {
                 audio_properties: row.audio,
                 video: row.has_video && !row.paired_video,
                 comment: optional(self.snapshot, record.comment),
-                bpm: row.bpm,
+                // The source's own, which the row shows a measured tempo in place of.
+                bpm: (record.bpm != u16::MAX).then_some(i64::from(record.bpm)),
                 groupings: row.groupings,
                 ..metadata.clone()
             },
@@ -1271,6 +1276,7 @@ impl<'a> Builder<'a> {
                     source_path: None,
                     audio: AudioProperties::default(),
                     groupings: Vec::new(),
+                    measured: crate::Measured::default(),
                     artwork_binding: None,
                 });
                 let listened = self

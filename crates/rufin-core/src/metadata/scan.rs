@@ -1,8 +1,7 @@
 use super::review::LookupProgress;
 use super::{EditSession, MetadataCandidate, MetadataEditor};
-use audio_processing::{AudioFingerprint, FINGERPRINT_VERSION, fingerprint_audio};
+use audio_processing::{AudioFingerprint, FINGERPRINT_VERSION};
 use library::ReadCancellation;
-use playback::{AudioQuality, StreamRequest};
 use sources::SourceMetadataError as Error;
 use std::sync::{
     Arc,
@@ -86,68 +85,34 @@ impl MetadataEditor {
             .map_err(scan_error)?
             .pop()
             .ok_or(Error::Unavailable)?;
-        let playable = crate::loudness::hashed_playable(catalog, key)
+        let playable = crate::analysis::hashed_playable(catalog, key)
             .await
             .map_err(scan_error)?
             .ok_or(Error::Unavailable)?;
+        let print = |row: Option<library::FingerprintRow>| {
+            row.filter(|row| row.version == FINGERPRINT_VERSION)
+                .map(|row| AudioFingerprint {
+                    encoded: row.fingerprint,
+                    duration_seconds: row.duration_seconds,
+                })
+        };
         let cached = match playable.audio_hash {
-            Some(hash) => catalog
-                .fingerprint(hash)
-                .await
-                .map_err(scan_error)?
-                .filter(|row| row.version == FINGERPRINT_VERSION),
+            Some(hash) => print(catalog.fingerprint(hash).await.map_err(scan_error)?),
             None => None,
         };
-        if let Some(row) = cached {
-            return Ok(Some(AudioFingerprint {
-                encoded: row.fingerprint,
-                duration_seconds: row.duration_seconds,
-            }));
-        }
-        if cached_only {
-            return Ok(None);
+        if cached.is_some() || cached_only {
+            return Ok(cached);
         }
         report(&localization::tr("Calculating fingerprint..."));
-        let local = self.source.shared.settings.local_configuration();
-        let owner = self.source.clone();
-        let stream = crate::playback::prepare_stream(
-            &playable,
-            StreamRequest::new(uri, AudioQuality::Original),
-            local.as_ref(),
-            Some(self.source.downloads()),
-            move |id| async move { owner.open_client(id).await },
-        )
-        .await
-        .map_err(scan_error)?;
-        let duration = catalog
-            .track(uri, &ReadCancellation::new())
-            .await
-            .map_err(scan_error)?
-            .map_or(0, |row| row.metadata.duration_millis.max(0) as u64);
-        let fingerprint = self
+        // The decode that finds the fingerprint measures the rest of the track with it.
+        let analysed = self
             .source
-            .shared
-            .runtime
-            .spawn_blocking(move || {
-                fingerprint_audio(&stream, duration, || cancelled.load(Ordering::Acquire))
-            })
+            .analyze(key, crate::analysis::Ask::Fingerprint, cancelled)
             .await
-            .map_err(scan_error)?
             .map_err(scan_error)?;
-        if let Some(hash) = playable.audio_hash {
-            catalog
-                .put_fingerprint(
-                    hash,
-                    &library::FingerprintRow {
-                        version: FINGERPRINT_VERSION.to_owned(),
-                        fingerprint: fingerprint.encoded.clone(),
-                        duration_seconds: fingerprint.duration_seconds,
-                    },
-                )
-                .await
-                .map_err(scan_error)?;
-        }
-        Ok(Some(fingerprint))
+        print(analysed.and_then(|stored| stored.fingerprint))
+            .map(Some)
+            .ok_or_else(|| scan_error("audio is too short to fingerprint"))
     }
 
     async fn scan_matches(

@@ -140,6 +140,7 @@ impl From<TrackView> for crate::TrackRow {
             source_path: track.access.source_path,
             audio: track.metadata.audio_properties,
             groupings: track.metadata.groupings,
+            measured: crate::Measured::default(),
             artwork_binding: track.artwork_binding,
         }
     }

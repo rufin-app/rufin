@@ -114,7 +114,7 @@ impl TrackPresentation for std::sync::Arc<QueueRow> {
 }
 
 pub fn add_field_skeleton_class(widget: &impl IsA<gtk::Widget>, field: LibraryField) {
-    if field == LibraryField::Duration {
+    if matches!(field, LibraryField::Duration | LibraryField::DecodedLength) {
         widget.add_css_class("tabular-numeric");
     }
     let class = match field {

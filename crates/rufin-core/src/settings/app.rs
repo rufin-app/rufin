@@ -193,6 +193,21 @@ impl MixSettings {
 
 pub use library::{HomeBlockKind, HomeSectionKind};
 
+/// Whether, and how much of the library, Rufin measures from its audio: loudness, tempo,
+/// seekbar outlines and the rest of what one decode finds. A feature that uses a measurement
+/// asks for a form when it turns on while this is off.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "bindings", derive(uniffi::Enum))]
+pub enum AnalysisForm {
+    /// Nothing is measured; what is stored stays in use.
+    #[default]
+    Off,
+    /// The playing track and the next few of the queue.
+    AsYouPlay,
+    /// Every track of the selected library, in the background.
+    WholeLibrary,
+}
+
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
 #[cfg_attr(feature = "bindings", derive(uniffi::Enum))]
@@ -282,10 +297,20 @@ preference_group!(#[cfg_attr(feature = "bindings", derive(uniffi::Record))] Appl
     /// with `SourceOwner::set_half_stars`, which publishes the sources again.
     #[serde(default)]
     half_stars: bool = false;
-    /// File sources write each rating into its file's tags. Set with
-    /// `SourceOwner::set_rating_writes`, which queues or drops the ratings to write.
+    /// A rating or a measured loudness or tempo is written into its file's tags when it
+    /// changes, on the sources that keep such values in files. Set with
+    /// `SourceOwner::set_tag_writes`, which drops the ratings still waiting when it turns off.
     #[serde(default)]
-    write_ratings: bool = false;
+    write_tags: bool = false;
+    #[serde(default)]
+    analysis_form: AnalysisForm = AnalysisForm::Off => set_analysis_form;
+    /// Whether the whole-library analysis keeps each track's seekbar outline. Off, only
+    /// tracks that play get one.
+    #[serde(default = "default_true")]
+    store_library_waveforms: bool = true => set_store_library_waveforms;
+    /// Android: whether the whole-library analysis waits until the device charges.
+    #[serde(default = "default_true")]
+    analysis_while_charging: bool = true => set_analysis_while_charging;
     #[serde(default = "default_true")]
     show_downloaded_badges: bool = true => set_show_downloaded_badges;
     /// Grids: a red corner on the covers of favorites.

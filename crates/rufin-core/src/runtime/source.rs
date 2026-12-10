@@ -44,26 +44,28 @@ pub struct SourceSummary {
     pub unreachable: bool,
 }
 
-/// The words of the setting that writes ratings into files, and of the question a client asks
-/// before it turns the setting on.
+/// The words of the setting that writes tags into files as they change, and of the button
+/// that writes what Rufin already holds, with the question a client asks before that.
 #[derive(Clone, Debug, Eq, PartialEq, serde::Serialize)]
 #[cfg_attr(feature = "bindings", derive(uniffi::Record))]
-pub struct RatingWritesTexts {
+pub struct TagWritesTexts {
     pub title: String,
     /// Names how many ratings still wait to be written, while any do.
     pub subtitle: String,
+    pub stored_title: String,
+    pub stored_subtitle: String,
     pub heading: String,
     pub body: String,
     pub confirm: String,
 }
 
 /// The setting's words with `waiting` ratings still to write. Every client asks before it
-/// turns the setting on.
+/// writes the stored values.
 #[cfg_attr(feature = "bindings", uniffi::export)]
-pub fn rating_writes_texts(waiting: u64) -> RatingWritesTexts {
+pub fn tag_writes_texts(waiting: u64) -> TagWritesTexts {
     use localization::{tr, trn_with};
-    RatingWritesTexts {
-        title: tr("Write ratings to files"),
+    TagWritesTexts {
+        title: tr("Automatically write tags to files"),
         subtitle: if waiting > 0 {
             trn_with(
                 "{count} rating is waiting to be written",
@@ -72,11 +74,17 @@ pub fn rating_writes_texts(waiting: u64) -> RatingWritesTexts {
                 &[("count", &waiting.to_string())],
             )
         } else {
-            tr("Each rating you change is also written to its file's tags")
+            tr(
+                "Ratings you change and the loudness and tempo Rufin measures are written to their files. Only values a source supports are written",
+            )
         },
-        heading: tr("Write Ratings to Files?"),
+        stored_title: tr("Write stored values"),
+        stored_subtitle: tr(
+            "Write the ratings and the measured loudness and tempo Rufin already holds",
+        ),
+        heading: tr("Write Stored Values to Files?"),
         body: tr(
-            "This will write the stored ratings to your files, and also modify them every time you change a rating.",
+            "This will write the ratings and the measured loudness and tempo Rufin holds into your files. A tempo a file already states is kept. Only values a source supports are written.",
         ),
         confirm: tr("Write to Files"),
     }

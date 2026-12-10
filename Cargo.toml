@@ -64,6 +64,7 @@ blake3 = "1.8.2"
 block2 = "0.6.2"
 blurhash = { version = "0.2.3", default-features = false }
 bytes = "1"
+chromaprint-next = "0.1.0"
 digest_auth = "0.3.1"
 http-body-util = "0.1"
 hyper = { version = "1", features = ["server", "http1"] }
@@ -144,6 +145,7 @@ pulldown-cmark = { version = "0.13.0", default-features = false }
 smb = { version = "=0.12.1", default-features = false, features = ["multi_threaded", "sign", "encrypt"] }
 smb-fscc = "=0.12.1"
 smb-msg = "=0.12.1"
+bpm-key = { version = "0.1.0", default-features = false }
 tokio-util = { version = "0.7", features = ["io"] }
 reqwest = { version = "0.13.3", default-features = false, features = ["gzip", "http2", "rustls", "system-proxy"] }
 roxmltree = "0.21.0"
