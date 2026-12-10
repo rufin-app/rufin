@@ -11,9 +11,11 @@ uniffi::custom_type!(PathBuf, String, {
     try_lift: |path| Ok(PathBuf::from(path)),
 });
 
-const DICTIONARY_DIRECTORY: &str = "ipadic-6.0.0";
+/// The dictionary matches the lindera release it comes from: lindera reads only the dictionary
+/// format of its own major version.
+const DICTIONARY_DIRECTORY: &str = "ipadic-7.4.0";
 const DICTIONARY_URL: &str =
-    "https://github.com/lindera/lindera/releases/download/v6.0.0/lindera-ipadic-6.0.0.zip";
+    "https://github.com/lindera/lindera/releases/download/v7.4.0/lindera-ipadic-7.4.0.zip";
 
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 #[cfg_attr(feature = "bindings", derive(uniffi::Enum))]
@@ -65,6 +67,13 @@ fn install_dictionary(
     // Validate and close the memory mappings before moving files (also on Windows).
     load_fs_dictionary(&extracted)?;
     fs::rename(extracted, &destination)?;
+    // A dictionary an earlier release installed is not read again.
+    for entry in fs::read_dir(directory)? {
+        let path = entry?.path();
+        if path != destination && path != staging.path() {
+            fs::remove_dir_all(&path)?;
+        }
+    }
     Ok(destination)
 }
 

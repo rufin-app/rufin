@@ -4616,6 +4616,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "kanaria"
+version = "0.2.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c0f9d9652540055ac4fded998a73aca97d965899077ab1212587437da44196ff"
+dependencies = [
+ "bitflags 1.3.2",
+]
+
+[[package]]
 name = "kbkdf"
 version = "0.1.0-rc.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4829,26 +4838,50 @@ dependencies = [
 
 [[package]]
 name = "lindera"
-version = "6.2.0"
+version = "7.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "acdfde95c0360c7214c7f97cbd52f293c41da5c7f215979b065b2b41772d199f"
+checksum = "c145a80003b5380a77bf4272d63863942754640ff30763f654c50639d7e8ca9d"
+dependencies = [
+ "lindera-analysis",
+ "lindera-segmenter",
+]
+
+[[package]]
+name = "lindera-analysis"
+version = "7.4.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "beaea6f70fc98744dfd6bd5d1c01de87ce671f77659c3b4366864051bed16308"
 dependencies = [
  "anyhow",
- "lindera-dictionary",
+ "daachorse",
+ "kanaria",
+ "lindera-crf",
+ "lindera-segmenter",
  "log",
- "percent-encoding",
+ "regex",
  "serde",
  "serde_json",
- "strum",
- "strum_macros",
- "url",
+ "serde_yaml_ng",
+ "unicode-blocks",
+ "unicode-normalization",
+ "unicode-segmentation",
+]
+
+[[package]]
+name = "lindera-crf"
+version = "7.4.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e8550b98ef2e1cc22fb6da28d76eea935f976561ffdb05606488f0611cd29dae"
+dependencies = [
+ "hashbrown 0.17.1",
+ "rkyv",
 ]
 
 [[package]]
 name = "lindera-dictionary"
-version = "6.2.0"
+version = "7.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e68a62cebe5344df42b4458f603c973a4b2ad997af4a0d55d72a9def1ac47701"
+checksum = "e8a5023a9d43dd44aab7d35bb8191c219164ccfa3ffab771cabae087bf608636"
 dependencies = [
  "anyhow",
  "byteorder",
@@ -4869,6 +4902,23 @@ dependencies = [
  "strum",
  "strum_macros",
  "thiserror 2.0.21",
+]
+
+[[package]]
+name = "lindera-segmenter"
+version = "7.4.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a2cc17b370d1e82ee0b6e3a91b26d14a46ff9752b75d233d5fab99c1a0a3c4f7"
+dependencies = [
+ "anyhow",
+ "lindera-dictionary",
+ "log",
+ "percent-encoding",
+ "serde",
+ "serde_json",
+ "strum",
+ "strum_macros",
+ "url",
 ]
 
 [[package]]
@@ -8233,6 +8283,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "serde_yaml_ng"
+version = "0.10.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7b4db627b98b36d4203a7b458cf3573730f2bb591b28871d916dfa9efabfd41f"
+dependencies = [
+ "indexmap",
+ "itoa",
+ "ryu",
+ "serde",
+ "unsafe-libyaml",
+]
+
+[[package]]
 name = "serdect"
 version = "0.4.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -9761,6 +9824,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5c1cb5db39152898a79168971543b1cb5020dff7fe43c8dc468b0885f5e29df5"
 
 [[package]]
+name = "unicode-blocks"
+version = "0.1.11"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "904aa6a57e7381e4294341de0d9f405161e445f16acfe5469eed3a9becf2a482"
+
+[[package]]
 name = "unicode-ident"
 version = "1.0.24"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -9957,6 +10026,12 @@ dependencies = [
  "crypto-common 0.2.2",
  "ctutils",
 ]
+
+[[package]]
+name = "unsafe-libyaml"
+version = "0.2.11"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "673aac59facbab8a9007c7f6108d11f63b603f7cabff99fabf650fea5c32b861"
 
 [[package]]
 name = "untrusted"

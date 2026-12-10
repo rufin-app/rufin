@@ -1123,7 +1123,7 @@ impl LyricsService {
                     .is_some_and(LyricsDocument::is_japanese_for_readings)
                     && (preferences.show_furigana || preferences.show_romanization);
                 let dictionary = if readings {
-                    service.handle().japanese_dictionary(false)
+                    service.handle().japanese_dictionary()
                 } else {
                     ::lyrics::JapaneseDictionaryStatus::Idle
                 };
@@ -1836,28 +1836,31 @@ impl LyricsHandle {
 
 #[cfg_attr(feature = "bindings", uniffi::export)]
 impl LyricsHandle {
-    pub fn japanese_dictionary(&self, retry: bool) -> ::lyrics::JapaneseDictionaryStatus {
+    /// The Japanese dictionary's status, starting its download or load when it is not there:
+    /// lyrics that need it after a failed attempt try again.
+    pub fn japanese_dictionary(&self) -> ::lyrics::JapaneseDictionaryStatus {
         use ::lyrics::JapaneseDictionaryStatus;
 
         let service = &self.service;
         let mut started = false;
         service.dictionary_changed(|status| {
-            (matches!(
+            matches!(
                 status,
-                JapaneseDictionaryStatus::Idle | JapaneseDictionaryStatus::Private
-            ) || retry && *status == JapaneseDictionaryStatus::Failed)
-                .then(|| {
-                    // Private mode keeps the download offline; an installed dictionary still loads.
-                    if service.settings().ui.private()
-                        && !::lyrics::japanese_dictionary_path(&service.dictionary_directory)
-                            .is_dir()
-                    {
-                        JapaneseDictionaryStatus::Private
-                    } else {
-                        started = true;
-                        JapaneseDictionaryStatus::Loading
-                    }
-                })
+                JapaneseDictionaryStatus::Idle
+                    | JapaneseDictionaryStatus::Private
+                    | JapaneseDictionaryStatus::Failed
+            )
+            .then(|| {
+                // Private mode keeps the download offline; an installed dictionary still loads.
+                if service.settings().ui.private()
+                    && !::lyrics::japanese_dictionary_path(&service.dictionary_directory).is_dir()
+                {
+                    JapaneseDictionaryStatus::Private
+                } else {
+                    started = true;
+                    JapaneseDictionaryStatus::Loading
+                }
+            })
         });
         if started {
             let service = Arc::clone(service);
@@ -1865,18 +1868,18 @@ impl LyricsHandle {
                 let result = ::lyrics::prepare_dictionary(&service.dictionary_directory, || {
                     service.dictionary_changed(|_| Some(JapaneseDictionaryStatus::Downloading));
                 });
-                let status = match result {
+                match result {
                     Ok(path) => {
                         ::lyrics::release_japanese_reader();
-                        JapaneseDictionaryStatus::Ready(path)
+                        service.dictionary_changed(|_| Some(JapaneseDictionaryStatus::Ready(path)));
+                        service.refresh_current();
                     }
+                    // The lyrics shown stay as they are; the next ones that need it try again.
                     Err(error) => {
                         warn!(%error, "could not prepare Japanese dictionary");
-                        JapaneseDictionaryStatus::Failed
+                        service.dictionary_changed(|_| Some(JapaneseDictionaryStatus::Failed));
                     }
-                };
-                service.dictionary_changed(|_| Some(status));
-                service.refresh_current();
+                }
             });
         }
         self.service.dictionary_status.borrow().clone()
@@ -1892,7 +1895,7 @@ impl LyricsHandle {
     }
 
     pub(crate) async fn dictionary_cache_usage(&self) -> Result<library::CacheUsage, String> {
-        let directory = ::lyrics::japanese_dictionary_path(&self.service.dictionary_directory);
+        let directory = self.service.dictionary_directory.clone();
         self.service
             .runtime
             .spawn_blocking(move || {
@@ -1904,7 +1907,6 @@ impl LyricsHandle {
                         Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,
                         Err(error) => return Err(error),
                     };
-                    usage.entries = 1;
                     for entry in entries {
                         let entry = entry?;
                         let kind = entry.file_type()?;
@@ -1913,6 +1915,7 @@ impl LyricsHandle {
                         } else if kind.is_file() {
                             match entry.metadata() {
                                 Ok(metadata) => {
+                                    usage.entries = 1;
                                     usage.bytes += metadata.len();
                                 }
                                 Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
@@ -1930,7 +1933,7 @@ impl LyricsHandle {
 
     pub(crate) async fn clear_dictionary_cache(&self) -> Result<(), String> {
         use ::lyrics::JapaneseDictionaryStatus;
-        let directory = ::lyrics::japanese_dictionary_path(&self.service.dictionary_directory);
+        let directory = self.service.dictionary_directory.clone();
         let result = self
             .service
             .runtime

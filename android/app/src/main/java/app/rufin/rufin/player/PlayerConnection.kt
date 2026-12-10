@@ -350,7 +350,7 @@ internal class PlayerConnection(private val connection: RufinConnection) {
         }
         lyricsToken?.let { lyricsOwner?.chooseSubtitle(it, label) }
     }
-    fun prepareDictionary() = action { lyricsOwner?.japaneseDictionary(true) }
+    fun prepareDictionary() = action { lyricsOwner?.japaneseDictionary() }
     suspend fun lyricsText(token: CurrentMediaId, offset: Long = lyricsOffset): String = withContext(readings) {
         check(currentId == token) { translate("This isn't available") }
         sourceLyrics?.takeIf { it.mediaId() == token }?.text(offset) ?: error(translate("No lyrics available."))

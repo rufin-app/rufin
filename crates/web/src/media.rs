@@ -710,7 +710,7 @@ pub(super) fn dictionary_json(status: &rufin_core::lyrics::JapaneseDictionarySta
 }
 
 async fn retry_dictionary(State(products): State<ProductHandles>) -> StatusCode {
-    products.lyrics.japanese_dictionary(true);
+    products.lyrics.japanese_dictionary();
     StatusCode::NO_CONTENT
 }
 

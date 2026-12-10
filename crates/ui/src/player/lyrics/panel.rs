@@ -49,7 +49,7 @@ impl PlayerUi {
                     KEY,
                     Notice::message(localization::tr("Couldn’t download Japanese dictionary"))
                         .action(localization::tr("Retry"), move || {
-                            lyrics.japanese_dictionary(true);
+                            lyrics.japanese_dictionary();
                         }),
                 );
             }
