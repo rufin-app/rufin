@@ -191,11 +191,10 @@ jobs:
                 Cargo.lock|Cargo.toml|*/Cargo.toml)
                   add_jobs "${workspace_jobs[@]}" cargo-deny
                   ;;
-                crates/ui/*)
-                  # Other pull requests' workspace runs cover the UI tests.
-                  ;;
-                crates/rufin/*)
+                crates/rufin/*|crates/ui/*.rs)
                   add_jobs workspace
+                  ;;
+                crates/ui/*)
                   ;;
                 CMakeLists.txt|CMakePresets.json|cmake/*)
                   # Package builds otherwise run manually or for a draft release.
