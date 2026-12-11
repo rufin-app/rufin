@@ -68,6 +68,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.text.style.TextOverflow
 import app.rufin.rufin.shared.library.QueueRepeatMode
 import app.rufin.rufin.shared.playback.TransportStatus
+import app.rufin.rufin.shared.rufin_core.waveformBars
 import app.rufin.rufin.core.AndroidPlaybackUpdate
 import app.rufin.rufin.core.seekPreviewMatchesPosition
 import app.rufin.rufin.core.translate
@@ -926,6 +927,10 @@ private fun PlayerProgress(player: PlayerConnection) {
     }
     val displayedPosition = seeking?.toLong()?.toULong() ?: if (interpolate) position else current.transport.positionMillis
     val waveform = player.waveform?.takeIf { it.first == current.transport.current?.id }?.second.orEmpty()
+    // Core says how tall each bar is, for as many bars as the track's width holds.
+    var barCount by remember { mutableIntStateOf(0) }
+    val bars = remember(waveform, barCount) { if (waveform.isEmpty()) emptyList() else waveformBars(waveform, barCount.toUInt()) }
+    val barStep = with(LocalDensity.current) { 4.dp.toPx() }
     val activeWaveform = MaterialTheme.colorScheme.primary
     val inactiveWaveform = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)
     val thumbWidth = if (waveform.isEmpty()) 14.dp else 2.dp
@@ -953,9 +958,9 @@ private fun PlayerProgress(player: PlayerConnection) {
                 }
             },
             track = { state ->
-                Canvas(Modifier.fillMaxWidth().height(24.dp)) {
+                Canvas(Modifier.fillMaxWidth().height(24.dp).onSizeChanged { barCount = (it.width / barStep).toInt().coerceAtLeast(1) }) {
                     val fraction = (state.value / duration.coerceAtLeast(1f)).coerceIn(0f, 1f)
-                    if (waveform.isEmpty()) {
+                    if (bars.isEmpty()) {
                         val start = Offset(if (rtl) size.width else 0f, center.y)
                         val end = Offset(if (rtl) 0f else size.width, center.y)
                         drawLine(inactiveWaveform, start, end, strokeWidth = 3.5.dp.toPx(), cap = StrokeCap.Round)
@@ -963,9 +968,9 @@ private fun PlayerProgress(player: PlayerConnection) {
                             Offset(size.width * if (rtl) 1f - fraction else fraction, center.y),
                             strokeWidth = 5.5.dp.toPx(), cap = StrokeCap.Round)
                     } else {
-                        val count = (size.width / 4.dp.toPx()).toInt().coerceAtLeast(1)
+                        val count = bars.size
                         for (i in 0 until count) {
-                            val amplitude = waveform[(i.toLong() * waveform.size / count).toInt()].toFloat().coerceIn(0f, 1f)
+                            val amplitude = bars[i].toFloat()
                             val x = (if (rtl) count - i - 0.5f else i + 0.5f) * size.width / count
                             val height = (amplitude * size.height / 2).coerceAtLeast(1.dp.toPx())
                             drawLine(if (i.toDouble() / count < fraction) activeWaveform else inactiveWaveform,

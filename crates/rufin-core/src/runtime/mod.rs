@@ -23,7 +23,7 @@ pub use scrobbling::{
 };
 pub use source::SourceHandle;
 pub use storage::{CacheKind, CacheSummary, CacheUsage, StorageSummary};
-pub use waveform::WaveformProjection;
+pub use waveform::{WaveformProjection, waveform_bars};
 
 #[derive(Clone)]
 pub struct ProductHandles {
