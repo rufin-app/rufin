@@ -117,6 +117,22 @@ msgid ""
 msgstr "日志中敏感信息和绝对路径已脱敏，但分享前仍建议自行检查"
 
 msgid ""
+"Loudness, tempo and the seekbar waveform are measured from each track's audio"
+msgstr ""
+
+#, fuzzy
+#| msgid ""
+#| "Rufin will calculate the missing EBU R128 metadata for the whole library. "
+#| "This can use significant CPU, battery, and network bandwidth for a long "
+#| "time."
+msgid ""
+"Measures every track in the background. This can use significant CPU, "
+"battery, and network bandwidth for a long time"
+msgstr ""
+"Rufin 将计算整个媒体库中缺失的 EBU R128 元数据。可能长时间重度占用 CPU、带宽"
+"并耗电。"
+
+msgid ""
 "Music never passes through a public relay. A relay of your own may carry it."
 msgstr "音乐不会通过公共中继，但可能通过自建中继。"
 
@@ -160,6 +176,11 @@ msgstr ""
 msgid ""
 "Profiles come from AutoEQ, which picks the best measurement of each "
 "headphone. The one you choose becomes this output's equalizer."
+msgstr ""
+
+msgid ""
+"Ratings you change and the loudness and tempo Rufin measures are written to "
+"their files. Only values a source supports are written"
 msgstr ""
 
 msgid ""
@@ -224,13 +245,6 @@ msgid ""
 msgstr "Rufin 会从这些服务获取你的音乐。稍后可在设置中更改。"
 
 msgid ""
-"Rufin will calculate the missing EBU R128 metadata for the whole library. "
-"This can use significant CPU, battery, and network bandwidth for a long time."
-msgstr ""
-"Rufin 将计算整个媒体库中缺失的 EBU R128 元数据。可能长时间重度占用 CPU、带宽"
-"并耗电。"
-
-msgid ""
 "Run by the Iroh project. They see who connects to whom, never what is sent."
 msgstr "由 Iroh 项目运营。它们仅看得到连接方，而非传输内容。"
 
@@ -259,6 +273,11 @@ msgid ""
 msgstr "此播放列表由 Rufin 创建。可包含任何数据源的条目，但不会同步到远端。"
 
 msgid ""
+"This uses what Rufin measures from each track's audio: loudness, tempo, the "
+"seekbar waveform and whether the file decodes whole."
+msgstr ""
+
+msgid ""
 "This will log you out and clear your secrets including API ones. Your app "
 "cache is not touched."
 msgstr "将退出登录并清除包括 API 凭据在内的敏感信息，但保留应用缓存。"
@@ -270,9 +289,10 @@ msgid ""
 msgstr "将用 Rufin 抓取的内容覆盖歌词文件，建议改用专门的歌词软件或插件抓取。"
 
 msgid ""
-"This will write the stored ratings to your files, and also modify them every "
-"time you change a rating."
-msgstr "将现有评分写入文件，后续更改评分也会修改文件。"
+"This will write the ratings and the measured loudness and tempo Rufin holds "
+"into your files. A tempo a file already states is kept. Only values a source "
+"supports are written."
+msgstr ""
 
 msgid ""
 "Through public relays, which help devices find each other. They see who "
@@ -624,6 +644,9 @@ msgstr "备用地址"
 msgid "Alternate row colors"
 msgstr "隔行变色"
 
+msgid "Analyze only while charging"
+msgstr ""
+
 msgid "Anonymous (WebDAV / SMB)"
 msgstr "匿名 (WebDAV / SMB)"
 
@@ -732,11 +755,20 @@ msgstr "封面存储"
 msgid "Artwork"
 msgstr "封面"
 
+#, fuzzy
+#| msgid "{count} play"
+#| msgid_plural "{count} plays"
+msgid "As you play"
+msgstr "{count} 次播放"
+
 msgid "Ascending"
 msgstr "升序"
 
 msgid "Asked in this order."
 msgstr "按此顺序查询。"
+
+msgid "Audio analysis"
+msgstr ""
 
 msgid "Audio effects"
 msgstr "音频效果"
@@ -803,6 +835,11 @@ msgstr "自动更新"
 
 msgid "Automatic"
 msgstr "自动"
+
+#, fuzzy
+#| msgid "Write ratings to files"
+msgid "Automatically write tags to files"
+msgstr "将评分写入文件"
 
 msgid "Automation apps can play, pause and start what you pick for them"
 msgstr ""
@@ -1584,6 +1621,9 @@ msgstr "自定义显示"
 msgid "Customize"
 msgstr "自定义"
 
+msgid "Cut short"
+msgstr ""
+
 msgid "Cut"
 msgstr "剪切"
 
@@ -1595,6 +1635,11 @@ msgstr ""
 
 msgid "Daily"
 msgstr "每日"
+
+#, fuzzy
+#| msgid "Image"
+msgid "Damaged"
+msgstr "图片"
 
 msgid "Dance"
 msgstr "舞曲"
@@ -1641,6 +1686,9 @@ msgstr "{year} 年 12 月"
 #| msgid "Spectrum line"
 msgid "Decline"
 msgstr "频谱线"
+
+msgid "Decoded length"
+msgstr ""
 
 msgid "Decrease"
 msgstr "调低"
@@ -1907,9 +1955,6 @@ msgstr "ERB"
 msgid "Each plays whole"
 msgstr "整张播放"
 
-msgid "Each rating you change is also written to its file's tags"
-msgstr "每次更改评分都会写入文件标签"
-
 msgid "Earlier"
 msgstr "提前"
 
@@ -1957,9 +2002,6 @@ msgstr "Emby"
 msgid "Enable Controller"
 msgstr "启用控制端"
 
-msgid "Enable EBU R128 Analysis?"
-msgstr "启用 EBU R128 分析？"
-
 msgid "Enable Rufin Connect"
 msgstr "启用 Rufin Connect"
 
@@ -1977,9 +2019,6 @@ msgstr "启用半星评分"
 
 msgid "Enable private mode"
 msgstr "启用无痕模式"
-
-msgid "Enable"
-msgstr "启用"
 
 msgid "Encoding peak"
 msgstr "编码峰值"
@@ -2613,6 +2652,11 @@ msgstr "纯音乐"
 msgid "Integrations"
 msgstr "集成"
 
+#, fuzzy
+#| msgid "Integrations"
+msgid "Integrity"
+msgstr "集成"
+
 msgid "Invite link"
 msgstr "邀请链接"
 
@@ -2690,6 +2734,9 @@ msgstr ""
 
 msgid "Keep running in the background"
 msgstr "允许后台运行"
+
+msgid "Keep the seekbar waveform of every track the analysis reads"
+msgstr ""
 
 msgid "Keeps your devices in sync"
 msgstr "在设备间同步数据"
@@ -2974,6 +3021,11 @@ msgstr "房间连接中断。正在重新连接…"
 msgid "Loudness normalization"
 msgstr "响度标准化"
 
+#, fuzzy
+#| msgid "Loudness normalization"
+msgid "Loudness range"
+msgstr "响度标准化"
+
 msgid "Low pass"
 msgstr ""
 
@@ -3062,6 +3114,9 @@ msgstr "最大值"
 
 msgid "May {year}"
 msgstr "{year} 年 5 月"
+
+msgid "Measures the playing track and the next few"
+msgstr ""
 
 msgid "Members can control playback"
 msgstr ""
@@ -3586,6 +3641,9 @@ msgstr "备份数量"
 
 msgid "Number of songs"
 msgstr "曲目数量"
+
+msgid "OK"
+msgstr ""
 
 msgid "October {year}"
 msgstr "{year} 年 10 月"
@@ -5316,9 +5374,9 @@ msgid "Storage"
 msgstr "存储"
 
 #, fuzzy
-#| msgid "Store calculated loudness in supported Local music files"
-msgid "Store calculated loudness in supported music files"
-msgstr "将计算出的响度写入兼容的本地音乐文件"
+#| msgid "Waveforms"
+msgid "Store waveforms"
+msgstr "波形图"
 
 msgid "Stream address"
 msgstr "串流地址"
@@ -5498,6 +5556,9 @@ msgid "The sheet a long press opens. Tap an entry to show or hide it."
 msgstr "长按打开的菜单。点击条目可显示或隐藏。"
 
 msgid "The system's limit on watched folders is reached"
+msgstr ""
+
+msgid "The whole-library analysis waits while the device runs on battery"
 msgstr ""
 
 msgid "TheAudioDB album ID"
@@ -5738,6 +5799,14 @@ msgstr "信任自签名证书"
 
 msgid "Tuesday"
 msgstr "周二"
+
+msgid "Turn On Audio Analysis?"
+msgstr ""
+
+#, fuzzy
+#| msgid "Turn off"
+msgid "Turn On"
+msgstr "禁用"
 
 msgid "Turn off only for a server you control"
 msgstr "请仅对自建服务器关闭"
@@ -6032,6 +6101,11 @@ msgstr "设备位于何处？"
 msgid "While Rufin plays, other apps aren't heard on this output."
 msgstr ""
 
+#, fuzzy
+#| msgid "Local library"
+msgid "Whole library"
+msgstr "本地媒体库"
+
 msgid "Wide"
 msgstr "较宽"
 
@@ -6059,17 +6133,27 @@ msgstr "隐藏流派和描述"
 msgid "Words"
 msgstr ""
 
-msgid "Write EBU R128 tags to files"
-msgstr "将 EBU R128 标签写入文件"
-
-msgid "Write Ratings to Files?"
+#, fuzzy
+#| msgid "Write Ratings to Files?"
+msgid "Write Stored Values to Files?"
 msgstr "将评分写入文件?"
 
-msgid "Write ratings to files"
-msgstr "将评分写入文件"
+#, fuzzy
+#| msgid "Write to Files"
+msgid "Write stored values"
+msgstr "写入文件"
+
+msgid ""
+"Write the ratings and the measured loudness and tempo Rufin already holds"
+msgstr ""
 
 msgid "Write to Files"
 msgstr "写入文件"
+
+#, fuzzy
+#| msgid "Favorite"
+msgid "Write"
+msgstr "收藏"
 
 msgid "Year"
 msgstr "年份"
@@ -6550,6 +6634,28 @@ msgstr "{app_name} 的自动更新选项不可用。"
 msgctxt "Windows installer"
 msgid "Welcome to Rufin Setup"
 msgstr "欢迎使用 Rufin 安装程序"
+
+#~ msgid ""
+#~ "This will write the stored ratings to your files, and also modify them "
+#~ "every time you change a rating."
+#~ msgstr "将现有评分写入文件，后续更改评分也会修改文件。"
+
+#~ msgid "Each rating you change is also written to its file's tags"
+#~ msgstr "每次更改评分都会写入文件标签"
+
+#~ msgid "Enable EBU R128 Analysis?"
+#~ msgstr "启用 EBU R128 分析？"
+
+#~ msgid "Enable"
+#~ msgstr "启用"
+
+#, fuzzy
+#~| msgid "Store calculated loudness in supported Local music files"
+#~ msgid "Store calculated loudness in supported music files"
+#~ msgstr "将计算出的响度写入兼容的本地音乐文件"
+
+#~ msgid "Write EBU R128 tags to files"
+#~ msgstr "将 EBU R128 标签写入文件"
 
 #~ msgid "Play Rufin's picks instead of the server's own"
 #~ msgstr "播放 Rufin 的推荐，而非服务器的"

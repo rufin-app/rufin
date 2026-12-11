@@ -153,6 +153,22 @@ msgstr ""
 "granska dem innan du delar dem"
 
 msgid ""
+"Loudness, tempo and the seekbar waveform are measured from each track's audio"
+msgstr ""
+
+#, fuzzy
+#| msgid ""
+#| "Rufin will calculate the missing EBU R128 metadata for the whole library. "
+#| "This can use significant CPU, battery, and network bandwidth for a long "
+#| "time."
+msgid ""
+"Measures every track in the background. This can use significant CPU, "
+"battery, and network bandwidth for a long time"
+msgstr ""
+"Rufin beräknar saknade EBU R128-metadata för hela biblioteket. Det kan "
+"använda mycket processorkraft, batteri och nätverksbandbredd under lång tid."
+
+msgid ""
 "Music never passes through a public relay. A relay of your own may carry it."
 msgstr ""
 "Musik skickas aldrig via en offentlig reläserver. Den kan skickas via en "
@@ -211,6 +227,11 @@ msgid ""
 msgstr ""
 "Profilerna kommer från AutoEQ, som väljer den bästa mätningen för varje "
 "hörlur. Den profil du väljer blir equalizern för den här ljudutgången."
+
+msgid ""
+"Ratings you change and the loudness and tempo Rufin measures are written to "
+"their files. Only values a source supports are written"
+msgstr ""
 
 msgid ""
 "Relative paths start at the music folder or source URL. Local paths can also "
@@ -293,13 +314,6 @@ msgstr ""
 "senare i Inställningar."
 
 msgid ""
-"Rufin will calculate the missing EBU R128 metadata for the whole library. "
-"This can use significant CPU, battery, and network bandwidth for a long time."
-msgstr ""
-"Rufin beräknar saknade EBU R128-metadata för hela biblioteket. Det kan "
-"använda mycket processorkraft, batteri och nätverksbandbredd under lång tid."
-
-msgid ""
 "Run by the Iroh project. They see who connects to whom, never what is sent."
 msgstr ""
 "Drivs av Iroh-projektet. De kan se vem som ansluter till vem, men aldrig vad "
@@ -339,6 +353,11 @@ msgstr ""
 "källor, men synkroniseras inte med fjärrservrar."
 
 msgid ""
+"This uses what Rufin measures from each track's audio: loudness, tempo, the "
+"seekbar waveform and whether the file decodes whole."
+msgstr ""
+
+msgid ""
 "This will log you out and clear your secrets including API ones. Your app "
 "cache is not touched."
 msgstr ""
@@ -355,11 +374,10 @@ msgstr ""
 "hämta låttexter."
 
 msgid ""
-"This will write the stored ratings to your files, and also modify them every "
-"time you change a rating."
+"This will write the ratings and the measured loudness and tempo Rufin holds "
+"into your files. A tempo a file already states is kept. Only values a source "
+"supports are written."
 msgstr ""
-"Det här skriver de sparade betygen till dina filer och ändrar dem varje gång "
-"du ändrar ett betyg."
 
 msgid ""
 "Through public relays, which help devices find each other. They see who "
@@ -714,6 +732,9 @@ msgstr "Alternativa adresser"
 msgid "Alternate row colors"
 msgstr "Varannan rad i annan färg"
 
+msgid "Analyze only while charging"
+msgstr ""
+
 msgid "Anonymous (WebDAV / SMB)"
 msgstr "Anonym (WebDAV/SMB)"
 
@@ -816,11 +837,20 @@ msgstr "Lagring av bildmaterial"
 msgid "Artwork"
 msgstr "Bildmaterial"
 
+#, fuzzy
+#| msgid "{count} play"
+#| msgid_plural "{count} plays"
+msgid "As you play"
+msgstr "{count} uppspelning"
+
 msgid "Ascending"
 msgstr "Stigande"
 
 msgid "Asked in this order."
 msgstr "Frågades i den här ordningen."
+
+msgid "Audio analysis"
+msgstr ""
 
 msgid "Audio effects"
 msgstr "Ljudeffekter"
@@ -887,6 +917,11 @@ msgstr "Automatiska uppdateringar"
 
 msgid "Automatic"
 msgstr "Automatisk"
+
+#, fuzzy
+#| msgid "Write ratings to files"
+msgid "Automatically write tags to files"
+msgstr "Skriv betyg till filer"
 
 msgid "Automation apps can play, pause and start what you pick for them"
 msgstr ""
@@ -1648,6 +1683,9 @@ msgstr "Anpassa visningen"
 msgid "Customize"
 msgstr "Anpassa"
 
+msgid "Cut short"
+msgstr ""
+
 msgid "Cut"
 msgstr "Klipp ut"
 
@@ -1659,6 +1697,11 @@ msgstr "DTS"
 
 msgid "Daily"
 msgstr "Dagligen"
+
+#, fuzzy
+#| msgid "Image"
+msgid "Damaged"
+msgstr "Bild"
 
 msgid "Dance"
 msgstr "Dans"
@@ -1702,6 +1745,9 @@ msgstr "December {year}"
 
 msgid "Decline"
 msgstr "Avböj"
+
+msgid "Decoded length"
+msgstr ""
 
 msgid "Decrease"
 msgstr "Minska"
@@ -1966,9 +2012,6 @@ msgstr "ERB"
 msgid "Each plays whole"
 msgstr "Varje spår spelas upp i sin helhet"
 
-msgid "Each rating you change is also written to its file's tags"
-msgstr "Varje ändrat betyg skrivs också till taggarna i filen"
-
 msgid "Earlier"
 msgstr "Tidigare"
 
@@ -2014,9 +2057,6 @@ msgstr "Emby"
 msgid "Enable Controller"
 msgstr "Aktivera styrenhet"
 
-msgid "Enable EBU R128 Analysis?"
-msgstr "Aktivera EBU R128-analys?"
-
 msgid "Enable Rufin Connect"
 msgstr "Aktivera Rufin Connect"
 
@@ -2034,9 +2074,6 @@ msgstr "Aktivera delvisa stjärnbetyg"
 
 msgid "Enable private mode"
 msgstr "Aktivera privat läge"
-
-msgid "Enable"
-msgstr "Aktivera"
 
 msgid "Encoding peak"
 msgstr "Kodningstoppnivå"
@@ -2656,6 +2693,11 @@ msgstr "Instrumental"
 msgid "Integrations"
 msgstr "Integrationer"
 
+#, fuzzy
+#| msgid "Integrations"
+msgid "Integrity"
+msgstr "Integrationer"
+
 msgid "Invite link"
 msgstr "Inbjudningslänk"
 
@@ -2735,6 +2777,9 @@ msgstr "Behåll rumslänken permanent"
 
 msgid "Keep running in the background"
 msgstr "Fortsätt köra i bakgrunden"
+
+msgid "Keep the seekbar waveform of every track the analysis reads"
+msgstr ""
 
 msgid "Keeps your devices in sync"
 msgstr "Håller dina enheter synkroniserade"
@@ -3008,6 +3053,11 @@ msgstr "Anslutningen till rummet bröts. Ansluter igen …"
 msgid "Loudness normalization"
 msgstr "Ljudstyrkenormalisering"
 
+#, fuzzy
+#| msgid "Loudness normalization"
+msgid "Loudness range"
+msgstr "Ljudstyrkenormalisering"
+
 msgid "Low pass"
 msgstr "Lågpassfilter"
 
@@ -3096,6 +3146,9 @@ msgstr "Högsta"
 
 msgid "May {year}"
 msgstr "Maj {year}"
+
+msgid "Measures the playing track and the next few"
+msgstr ""
 
 msgid "Members can control playback"
 msgstr "Medlemmar kan styra uppspelningen"
@@ -3604,6 +3657,9 @@ msgstr "Antal säkerhetskopior"
 
 msgid "Number of songs"
 msgstr "Antal låtar"
+
+msgid "OK"
+msgstr ""
 
 msgid "October {year}"
 msgstr "Oktober {year}"
@@ -5291,8 +5347,10 @@ msgstr "Stoppa"
 msgid "Storage"
 msgstr "Lagring"
 
-msgid "Store calculated loudness in supported music files"
-msgstr "Spara beräknad ljudstyrka i musikfiler som stöds"
+#, fuzzy
+#| msgid "Waveforms"
+msgid "Store waveforms"
+msgstr "Vågformer"
 
 msgid "Stream address"
 msgstr "Strömningsadress"
@@ -5471,6 +5529,9 @@ msgstr ""
 
 msgid "The system's limit on watched folders is reached"
 msgstr "Systemets gräns för bevakade mappar har nåtts"
+
+msgid "The whole-library analysis waits while the device runs on battery"
+msgstr ""
 
 msgid "TheAudioDB album ID"
 msgstr "TheAudioDB-album-ID"
@@ -5690,6 +5751,14 @@ msgstr "Lita på självsignerat certifikat"
 
 msgid "Tuesday"
 msgstr "Tisdag"
+
+msgid "Turn On Audio Analysis?"
+msgstr ""
+
+#, fuzzy
+#| msgid "Turn off"
+msgid "Turn On"
+msgstr "Stäng av"
 
 msgid "Turn off only for a server you control"
 msgstr "Stäng endast av för en server som du styr"
@@ -5974,6 +6043,11 @@ msgstr "Var finns dina enheter?"
 msgid "While Rufin plays, other apps aren't heard on this output."
 msgstr "När Rufin spelar upp ljud hörs inga andra appar via den här utgången."
 
+#, fuzzy
+#| msgid "Local library"
+msgid "Whole library"
+msgstr "Lokalt bibliotek"
+
 msgid "Wide"
 msgstr "Bred"
 
@@ -6001,17 +6075,27 @@ msgstr "Utan genrer och beskrivningar"
 msgid "Words"
 msgstr "Ord"
 
-msgid "Write EBU R128 tags to files"
-msgstr "Skriv EBU R128-taggar till filer"
-
-msgid "Write Ratings to Files?"
+#, fuzzy
+#| msgid "Write Ratings to Files?"
+msgid "Write Stored Values to Files?"
 msgstr "Skriva betyg till filer?"
 
-msgid "Write ratings to files"
-msgstr "Skriv betyg till filer"
+#, fuzzy
+#| msgid "Write to Files"
+msgid "Write stored values"
+msgstr "Skriv till filer"
+
+msgid ""
+"Write the ratings and the measured loudness and tempo Rufin already holds"
+msgstr ""
 
 msgid "Write to Files"
 msgstr "Skriv till filer"
+
+#, fuzzy
+#| msgid "Favorite"
+msgid "Write"
+msgstr "Favorit"
 
 msgid "Year"
 msgstr "År"
@@ -6464,6 +6548,28 @@ msgstr "Det automatiska uppdateringsalternativet för {app_name} är ogiltigt."
 msgctxt "Windows installer"
 msgid "Welcome to Rufin Setup"
 msgstr "Välkommen till Rufin-installationen"
+
+#~ msgid ""
+#~ "This will write the stored ratings to your files, and also modify them "
+#~ "every time you change a rating."
+#~ msgstr ""
+#~ "Det här skriver de sparade betygen till dina filer och ändrar dem varje "
+#~ "gång du ändrar ett betyg."
+
+#~ msgid "Each rating you change is also written to its file's tags"
+#~ msgstr "Varje ändrat betyg skrivs också till taggarna i filen"
+
+#~ msgid "Enable EBU R128 Analysis?"
+#~ msgstr "Aktivera EBU R128-analys?"
+
+#~ msgid "Enable"
+#~ msgstr "Aktivera"
+
+#~ msgid "Store calculated loudness in supported music files"
+#~ msgstr "Spara beräknad ljudstyrka i musikfiler som stöds"
+
+#~ msgid "Write EBU R128 tags to files"
+#~ msgstr "Skriv EBU R128-taggar till filer"
 
 #~ msgid "Play Rufin's picks instead of the server's own"
 #~ msgstr "Spela upp Rufins urval i stället för serverns eget"

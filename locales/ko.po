@@ -113,6 +113,15 @@ msgid ""
 msgstr ""
 
 msgid ""
+"Loudness, tempo and the seekbar waveform are measured from each track's audio"
+msgstr ""
+
+msgid ""
+"Measures every track in the background. This can use significant CPU, "
+"battery, and network bandwidth for a long time"
+msgstr ""
+
+msgid ""
 "Music never passes through a public relay. A relay of your own may carry it."
 msgstr ""
 
@@ -153,6 +162,11 @@ msgstr ""
 msgid ""
 "Profiles come from AutoEQ, which picks the best measurement of each "
 "headphone. The one you choose becomes this output's equalizer."
+msgstr ""
+
+msgid ""
+"Ratings you change and the loudness and tempo Rufin measures are written to "
+"their files. Only values a source supports are written"
 msgstr ""
 
 msgid ""
@@ -212,11 +226,6 @@ msgid ""
 msgstr ""
 
 msgid ""
-"Rufin will calculate the missing EBU R128 metadata for the whole library. "
-"This can use significant CPU, battery, and network bandwidth for a long time."
-msgstr ""
-
-msgid ""
 "Run by the Iroh project. They see who connects to whom, never what is sent."
 msgstr ""
 
@@ -245,6 +254,11 @@ msgid ""
 msgstr ""
 
 msgid ""
+"This uses what Rufin measures from each track's audio: loudness, tempo, the "
+"seekbar waveform and whether the file decodes whole."
+msgstr ""
+
+msgid ""
 "This will log you out and clear your secrets including API ones. Your app "
 "cache is not touched."
 msgstr ""
@@ -256,8 +270,9 @@ msgid ""
 msgstr ""
 
 msgid ""
-"This will write the stored ratings to your files, and also modify them every "
-"time you change a rating."
+"This will write the ratings and the measured loudness and tempo Rufin holds "
+"into your files. A tempo a file already states is kept. Only values a source "
+"supports are written."
 msgstr ""
 
 msgid ""
@@ -598,6 +613,9 @@ msgstr ""
 msgid "Alternate row colors"
 msgstr ""
 
+msgid "Analyze only while charging"
+msgstr ""
+
 msgid "Anonymous (WebDAV / SMB)"
 msgstr ""
 
@@ -700,10 +718,16 @@ msgstr ""
 msgid "Artwork"
 msgstr ""
 
+msgid "As you play"
+msgstr ""
+
 msgid "Ascending"
 msgstr ""
 
 msgid "Asked in this order."
+msgstr ""
+
+msgid "Audio analysis"
 msgstr ""
 
 msgid "Audio effects"
@@ -770,6 +794,9 @@ msgid "Automatic updates"
 msgstr ""
 
 msgid "Automatic"
+msgstr ""
+
+msgid "Automatically write tags to files"
 msgstr ""
 
 msgid "Automation apps can play, pause and start what you pick for them"
@@ -1515,6 +1542,9 @@ msgstr ""
 msgid "Customize"
 msgstr ""
 
+msgid "Cut short"
+msgstr ""
+
 msgid "Cut"
 msgstr ""
 
@@ -1525,6 +1555,9 @@ msgid "DTS"
 msgstr ""
 
 msgid "Daily"
+msgstr ""
+
+msgid "Damaged"
 msgstr ""
 
 msgid "Dance"
@@ -1567,6 +1600,9 @@ msgid "December {year}"
 msgstr ""
 
 msgid "Decline"
+msgstr ""
+
+msgid "Decoded length"
 msgstr ""
 
 msgid "Decrease"
@@ -1832,9 +1868,6 @@ msgstr ""
 msgid "Each plays whole"
 msgstr ""
 
-msgid "Each rating you change is also written to its file's tags"
-msgstr ""
-
 msgid "Earlier"
 msgstr ""
 
@@ -1880,9 +1913,6 @@ msgstr ""
 msgid "Enable Controller"
 msgstr ""
 
-msgid "Enable EBU R128 Analysis?"
-msgstr ""
-
 msgid "Enable Rufin Connect"
 msgstr ""
 
@@ -1899,9 +1929,6 @@ msgid "Enable partial star ratings"
 msgstr ""
 
 msgid "Enable private mode"
-msgstr ""
-
-msgid "Enable"
 msgstr ""
 
 msgid "Encoding peak"
@@ -2514,6 +2541,9 @@ msgstr ""
 msgid "Integrations"
 msgstr ""
 
+msgid "Integrity"
+msgstr ""
+
 msgid "Invite link"
 msgstr ""
 
@@ -2590,6 +2620,9 @@ msgid "Keep room link persistent"
 msgstr ""
 
 msgid "Keep running in the background"
+msgstr ""
+
+msgid "Keep the seekbar waveform of every track the analysis reads"
 msgstr ""
 
 msgid "Keeps your devices in sync"
@@ -2859,6 +2892,9 @@ msgstr ""
 msgid "Loudness normalization"
 msgstr ""
 
+msgid "Loudness range"
+msgstr ""
+
 msgid "Low pass"
 msgstr ""
 
@@ -2944,6 +2980,9 @@ msgid "Maximum"
 msgstr ""
 
 msgid "May {year}"
+msgstr ""
+
+msgid "Measures the playing track and the next few"
 msgstr ""
 
 msgid "Members can control playback"
@@ -3446,6 +3485,9 @@ msgid "Number of backups"
 msgstr ""
 
 msgid "Number of songs"
+msgstr ""
+
+msgid "OK"
 msgstr ""
 
 msgid "October {year}"
@@ -5123,7 +5165,7 @@ msgstr ""
 msgid "Storage"
 msgstr ""
 
-msgid "Store calculated loudness in supported music files"
+msgid "Store waveforms"
 msgstr ""
 
 msgid "Stream address"
@@ -5298,6 +5340,9 @@ msgid "The sheet a long press opens. Tap an entry to show or hide it."
 msgstr ""
 
 msgid "The system's limit on watched folders is reached"
+msgstr ""
+
+msgid "The whole-library analysis waits while the device runs on battery"
 msgstr ""
 
 msgid "TheAudioDB album ID"
@@ -5517,6 +5562,12 @@ msgid "Trust self-signed certificate"
 msgstr ""
 
 msgid "Tuesday"
+msgstr ""
+
+msgid "Turn On Audio Analysis?"
+msgstr ""
+
+msgid "Turn On"
 msgstr ""
 
 msgid "Turn off only for a server you control"
@@ -5798,6 +5849,9 @@ msgstr ""
 msgid "While Rufin plays, other apps aren't heard on this output."
 msgstr ""
 
+msgid "Whole library"
+msgstr ""
+
 msgid "Wide"
 msgstr ""
 
@@ -5825,16 +5879,20 @@ msgstr ""
 msgid "Words"
 msgstr ""
 
-msgid "Write EBU R128 tags to files"
+msgid "Write Stored Values to Files?"
 msgstr ""
 
-msgid "Write Ratings to Files?"
+msgid "Write stored values"
 msgstr ""
 
-msgid "Write ratings to files"
+msgid ""
+"Write the ratings and the measured loudness and tempo Rufin already holds"
 msgstr ""
 
 msgid "Write to Files"
+msgstr ""
+
+msgid "Write"
 msgstr ""
 
 msgid "Year"

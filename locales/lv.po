@@ -129,6 +129,23 @@ msgstr ""
 "taču pirms žurnālu koplietošanas varat vēlēties tos pārskatīt"
 
 msgid ""
+"Loudness, tempo and the seekbar waveform are measured from each track's audio"
+msgstr ""
+
+#, fuzzy
+#| msgid ""
+#| "Rufin will calculate the missing EBU R128 metadata for the whole library. "
+#| "This can use significant CPU, battery, and network bandwidth for a long "
+#| "time."
+msgid ""
+"Measures every track in the background. This can use significant CPU, "
+"battery, and network bandwidth for a long time"
+msgstr ""
+"Rufin aprēķinās trūkstošos EBU R128 metadatus visai mūzikas bibliotēkai. Tas "
+"var ievērojami noslogot procesoru, patērēt akumulatora enerģiju un izmantot "
+"lielu daudzumu tīkla resursu ilgā laika periodā."
+
+msgid ""
 "Music never passes through a public relay. A relay of your own may carry it."
 msgstr ""
 
@@ -178,6 +195,11 @@ msgstr ""
 msgid ""
 "Profiles come from AutoEQ, which picks the best measurement of each "
 "headphone. The one you choose becomes this output's equalizer."
+msgstr ""
+
+msgid ""
+"Ratings you change and the loudness and tempo Rufin measures are written to "
+"their files. Only values a source supports are written"
 msgstr ""
 
 msgid ""
@@ -251,14 +273,6 @@ msgid ""
 msgstr ""
 
 msgid ""
-"Rufin will calculate the missing EBU R128 metadata for the whole library. "
-"This can use significant CPU, battery, and network bandwidth for a long time."
-msgstr ""
-"Rufin aprēķinās trūkstošos EBU R128 metadatus visai mūzikas bibliotēkai. Tas "
-"var ievērojami noslogot procesoru, patērēt akumulatora enerģiju un izmantot "
-"lielu daudzumu tīkla resursu ilgā laika periodā."
-
-msgid ""
 "Run by the Iroh project. They see who connects to whom, never what is sent."
 msgstr ""
 
@@ -293,6 +307,11 @@ msgstr ""
 "avotiem, taču tā netiek sinhronizēta ar attālajām ierīcēm."
 
 msgid ""
+"This uses what Rufin measures from each track's audio: loudness, tempo, the "
+"seekbar waveform and whether the file decodes whole."
+msgstr ""
+
+msgid ""
 "This will log you out and clear your secrets including API ones. Your app "
 "cache is not touched."
 msgstr ""
@@ -309,8 +328,9 @@ msgstr ""
 "lejupielādei."
 
 msgid ""
-"This will write the stored ratings to your files, and also modify them every "
-"time you change a rating."
+"This will write the ratings and the measured loudness and tempo Rufin holds "
+"into your files. A tempo a file already states is kept. Only values a source "
+"supports are written."
 msgstr ""
 
 msgid ""
@@ -725,6 +745,9 @@ msgstr "Alternatīvas adreses"
 msgid "Alternate row colors"
 msgstr "Akcenta krāsa"
 
+msgid "Analyze only while charging"
+msgstr ""
+
 msgid "Anonymous (WebDAV / SMB)"
 msgstr "Anonīms (WebDAV / SMB)"
 
@@ -850,6 +873,12 @@ msgid "Artwork"
 msgstr "Attēls"
 
 #, fuzzy
+#| msgid "{count} day ago"
+#| msgid_plural "{count} days ago"
+msgid "As you play"
+msgstr "pirms {count} dienām"
+
+#, fuzzy
 #| msgid "Descending"
 msgid "Ascending"
 msgstr "Dilstošā secībā"
@@ -858,6 +887,9 @@ msgstr "Dilstošā secībā"
 #| msgid "Nothing in this folder"
 msgid "Asked in this order."
 msgstr "Šajā mapē nekas nav"
+
+msgid "Audio analysis"
+msgstr ""
 
 msgid "Audio effects"
 msgstr ""
@@ -930,6 +962,11 @@ msgstr "Automātiskie atjauninājumi"
 
 msgid "Automatic"
 msgstr "Automātisks"
+
+#, fuzzy
+#| msgid "Write EBU R128 tags to files"
+msgid "Automatically write tags to files"
+msgstr "Ierakstīt EBU R128 tagus failos"
 
 msgid "Automation apps can play, pause and start what you pick for them"
 msgstr ""
@@ -1880,6 +1917,9 @@ msgstr "Pielāgot displeju"
 msgid "Customize"
 msgstr "Pielāgots"
 
+msgid "Cut short"
+msgstr ""
+
 msgid "Cut"
 msgstr "Izgriezt"
 
@@ -1891,6 +1931,11 @@ msgstr ""
 
 msgid "Daily"
 msgstr "Katru dienu"
+
+#, fuzzy
+#| msgid "Image"
+msgid "Damaged"
+msgstr "Attēls"
 
 msgid "Dance"
 msgstr "Dejas"
@@ -1943,6 +1988,9 @@ msgstr ""
 #| msgid "Spectrum line"
 msgid "Decline"
 msgstr "Spektra līnija"
+
+msgid "Decoded length"
+msgstr ""
 
 msgid "Decrease"
 msgstr "Samazināt"
@@ -2263,9 +2311,6 @@ msgstr ""
 msgid "Each plays whole"
 msgstr ""
 
-msgid "Each rating you change is also written to its file's tags"
-msgstr ""
-
 msgid "Earlier"
 msgstr ""
 
@@ -2317,9 +2362,6 @@ msgstr "Emby"
 msgid "Enable Controller"
 msgstr "Ieslēgt kontrolieri"
 
-msgid "Enable EBU R128 Analysis?"
-msgstr "Ieslēgt EBU R128 analīzi?"
-
 #, fuzzy
 #| msgid "Emby Connect"
 msgid "Enable Rufin Connect"
@@ -2341,9 +2383,6 @@ msgstr "Iespējot daļēju zvaigžņu vērtējumu"
 
 msgid "Enable private mode"
 msgstr "Ieslēgt privāto režīmu"
-
-msgid "Enable"
-msgstr "Ieslēgt"
 
 msgid "Encoding peak"
 msgstr ""
@@ -3083,6 +3122,11 @@ msgid "Integrations"
 msgstr "Integrācijas"
 
 #, fuzzy
+#| msgid "Integrations"
+msgid "Integrity"
+msgstr "Integrācijas"
+
+#, fuzzy
 #| msgid "External site links"
 msgid "Invite link"
 msgstr "Ārējās saites"
@@ -3177,6 +3221,9 @@ msgstr ""
 #| msgid "Keep Rufin running after closing the window"
 msgid "Keep running in the background"
 msgstr "Turpināt Rufin darbību pēc loga aizvēršanas"
+
+msgid "Keep the seekbar waveform of every track the analysis reads"
+msgstr ""
 
 msgid "Keeps your devices in sync"
 msgstr ""
@@ -3511,6 +3558,11 @@ msgstr "Savienojums pārtraukts. Atjaunojam savienojumu..."
 msgid "Loudness normalization"
 msgstr "Skaļuma normalizācija"
 
+#, fuzzy
+#| msgid "Loudness normalization"
+msgid "Loudness range"
+msgstr "Skaļuma normalizācija"
+
 msgid "Low pass"
 msgstr ""
 
@@ -3617,6 +3669,9 @@ msgstr "Maksimālais gads"
 #| msgid "Maximum year"
 msgid "May {year}"
 msgstr "Maksimālais gads"
+
+msgid "Measures the playing track and the next few"
+msgstr ""
 
 msgid "Members can control playback"
 msgstr ""
@@ -4219,6 +4274,9 @@ msgstr "Dublējumu skaits"
 
 msgid "Number of songs"
 msgstr "Dziesmu skaits"
+
+msgid "OK"
+msgstr ""
 
 msgid "October {year}"
 msgstr ""
@@ -6237,9 +6295,9 @@ msgid "Storage"
 msgstr "Slēptā krātuve"
 
 #, fuzzy
-#| msgid "Store calculated loudness in supported Local music files"
-msgid "Store calculated loudness in supported music files"
-msgstr "Saglabāt aprēķināto skaļumu atbalstītajos lokālajos mūzikas failos"
+#| msgid "Waveform seekbar"
+msgid "Store waveforms"
+msgstr "Viļņa formas meklēšanas josla"
 
 #, fuzzy
 #| msgid "Choose an address"
@@ -6447,6 +6505,9 @@ msgid "The sheet a long press opens. Tap an entry to show or hide it."
 msgstr ""
 
 msgid "The system's limit on watched folders is reached"
+msgstr ""
+
+msgid "The whole-library analysis waits while the device runs on battery"
 msgstr ""
 
 msgid "TheAudioDB album ID"
@@ -6732,6 +6793,12 @@ msgstr "Uzticēties pašparakstītam sertifikātam"
 
 msgid "Tuesday"
 msgstr "Otrdiena"
+
+msgid "Turn On Audio Analysis?"
+msgstr ""
+
+msgid "Turn On"
+msgstr ""
 
 msgid "Turn off only for a server you control"
 msgstr "Izslēdziet tikai serverim, ko pārvaldāt"
@@ -7065,6 +7132,11 @@ msgstr "Nākamā skaņas ierīce"
 msgid "While Rufin plays, other apps aren't heard on this output."
 msgstr ""
 
+#, fuzzy
+#| msgid "Local library"
+msgid "Whole library"
+msgstr "Lokālā mūzikas bibliotēka"
+
 msgid "Wide"
 msgstr ""
 
@@ -7092,23 +7164,29 @@ msgstr ""
 msgid "Words"
 msgstr ""
 
-msgid "Write EBU R128 tags to files"
+#, fuzzy
+#| msgid "Write EBU R128 tags to files"
+msgid "Write Stored Values to Files?"
 msgstr "Ierakstīt EBU R128 tagus failos"
 
 #, fuzzy
 #| msgid "Write EBU R128 tags to files"
-msgid "Write Ratings to Files?"
+msgid "Write stored values"
 msgstr "Ierakstīt EBU R128 tagus failos"
 
-#, fuzzy
-#| msgid "Write EBU R128 tags to files"
-msgid "Write ratings to files"
-msgstr "Ierakstīt EBU R128 tagus failos"
+msgid ""
+"Write the ratings and the measured loudness and tempo Rufin already holds"
+msgstr ""
 
 #, fuzzy
 #| msgid "Write EBU R128 tags to files"
 msgid "Write to Files"
 msgstr "Ierakstīt EBU R128 tagus failos"
+
+#, fuzzy
+#| msgid "Favorite"
+msgid "Write"
+msgstr "Izlase"
 
 msgid "Year"
 msgstr "Gads"
@@ -7667,6 +7745,20 @@ msgstr "Lietotnes {app_name} automātiskās atjaunināšanas opcija ir nederīga
 msgctxt "Windows installer"
 msgid "Welcome to Rufin Setup"
 msgstr "Laipni lūdzam Rufin instalācijas programmā"
+
+#~ msgid "Enable EBU R128 Analysis?"
+#~ msgstr "Ieslēgt EBU R128 analīzi?"
+
+#~ msgid "Enable"
+#~ msgstr "Ieslēgt"
+
+#, fuzzy
+#~| msgid "Store calculated loudness in supported Local music files"
+#~ msgid "Store calculated loudness in supported music files"
+#~ msgstr "Saglabāt aprēķināto skaļumu atbalstītajos lokālajos mūzikas failos"
+
+#~ msgid "Write EBU R128 tags to files"
+#~ msgstr "Ierakstīt EBU R128 tagus failos"
 
 #~ msgid "Local imports and access"
 #~ msgstr "Lokālie importi un piekļuve"

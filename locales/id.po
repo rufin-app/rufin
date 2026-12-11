@@ -140,6 +140,23 @@ msgstr ""
 "Anda sebaiknya tetap memeriksa log sebelum membagikannya"
 
 msgid ""
+"Loudness, tempo and the seekbar waveform are measured from each track's audio"
+msgstr ""
+
+#, fuzzy
+#| msgid ""
+#| "Rufin will calculate the missing EBU R128 metadata for the whole library. "
+#| "This can use significant CPU, battery, and network bandwidth for a long "
+#| "time."
+msgid ""
+"Measures every track in the background. This can use significant CPU, "
+"battery, and network bandwidth for a long time"
+msgstr ""
+"Rufin akan menghitung metadata EBU R128 yang belum ada untuk seluruh "
+"pustaka. Proses ini bisa memakai CPU, baterai, dan data internet dalam "
+"jangka waktu lama."
+
+msgid ""
 "Music never passes through a public relay. A relay of your own may carry it."
 msgstr ""
 
@@ -194,6 +211,11 @@ msgstr ""
 msgid ""
 "Profiles come from AutoEQ, which picks the best measurement of each "
 "headphone. The one you choose becomes this output's equalizer."
+msgstr ""
+
+msgid ""
+"Ratings you change and the loudness and tempo Rufin measures are written to "
+"their files. Only values a source supports are written"
 msgstr ""
 
 msgid ""
@@ -275,14 +297,6 @@ msgstr ""
 "bisa diubah nanti di Pengaturan."
 
 msgid ""
-"Rufin will calculate the missing EBU R128 metadata for the whole library. "
-"This can use significant CPU, battery, and network bandwidth for a long time."
-msgstr ""
-"Rufin akan menghitung metadata EBU R128 yang belum ada untuk seluruh "
-"pustaka. Proses ini bisa memakai CPU, baterai, dan data internet dalam "
-"jangka waktu lama."
-
-msgid ""
 "Run by the Iroh project. They see who connects to whom, never what is sent."
 msgstr ""
 
@@ -321,6 +335,11 @@ msgstr ""
 "telang diatur tetapi tidak disinkronkan ke layanan online."
 
 msgid ""
+"This uses what Rufin measures from each track's audio: loudness, tempo, the "
+"seekbar waveform and whether the file decodes whole."
+msgstr ""
+
+msgid ""
 "This will log you out and clear your secrets including API ones. Your app "
 "cache is not touched."
 msgstr ""
@@ -337,8 +356,9 @@ msgstr ""
 "plugin khusus untuk mengambil lirik."
 
 msgid ""
-"This will write the stored ratings to your files, and also modify them every "
-"time you change a rating."
+"This will write the ratings and the measured loudness and tempo Rufin holds "
+"into your files. A tempo a file already states is kept. Only values a source "
+"supports are written."
 msgstr ""
 
 msgid ""
@@ -724,6 +744,9 @@ msgstr "Alamat alternatif"
 msgid "Alternate row colors"
 msgstr "Warna baris selang-seling"
 
+msgid "Analyze only while charging"
+msgstr ""
+
 msgid "Anonymous (WebDAV / SMB)"
 msgstr "Anonim (WebDAV / SMB)"
 
@@ -838,6 +861,9 @@ msgstr "Penyimpanan sampul"
 msgid "Artwork"
 msgstr "Sampul"
 
+msgid "As you play"
+msgstr ""
+
 #, fuzzy
 #| msgid "Descending"
 msgid "Ascending"
@@ -845,6 +871,9 @@ msgstr "Menurun"
 
 msgid "Asked in this order."
 msgstr "Ditanyakan sesuai urutan ini."
+
+msgid "Audio analysis"
+msgstr ""
 
 msgid "Audio effects"
 msgstr "Efek audio"
@@ -914,6 +943,9 @@ msgstr "Pembaruan otomatis"
 
 msgid "Automatic"
 msgstr "Otomatis"
+
+msgid "Automatically write tags to files"
+msgstr ""
 
 msgid "Automation apps can play, pause and start what you pick for them"
 msgstr ""
@@ -1743,6 +1775,9 @@ msgstr "Sesuaikan tampilan"
 msgid "Customize"
 msgstr "Kustomisasi"
 
+msgid "Cut short"
+msgstr ""
+
 msgid "Cut"
 msgstr "Potong"
 
@@ -1754,6 +1789,11 @@ msgstr ""
 
 msgid "Daily"
 msgstr "Harian"
+
+#, fuzzy
+#| msgid "Image"
+msgid "Damaged"
+msgstr "Gambar"
 
 #, fuzzy
 msgid "Dance"
@@ -1810,6 +1850,9 @@ msgid "December {year}"
 msgstr "Desember {year}"
 
 msgid "Decline"
+msgstr ""
+
+msgid "Decoded length"
 msgstr ""
 
 msgid "Decrease"
@@ -2096,9 +2139,6 @@ msgstr "ERB"
 msgid "Each plays whole"
 msgstr "Masing-masing diputar sampai tuntas"
 
-msgid "Each rating you change is also written to its file's tags"
-msgstr ""
-
 msgid "Earlier"
 msgstr ""
 
@@ -2150,9 +2190,6 @@ msgstr "Emby"
 msgid "Enable Controller"
 msgstr "Aktifkan Pengendali"
 
-msgid "Enable EBU R128 Analysis?"
-msgstr "Aktifkan Analisis EBU R128?"
-
 msgid "Enable Rufin Connect"
 msgstr "Aktifkan Rufin Connect"
 
@@ -2170,9 +2207,6 @@ msgstr "Aktifkan penilaian setengah bintang"
 
 msgid "Enable private mode"
 msgstr "Aktifkan mode privat"
-
-msgid "Enable"
-msgstr "Aktifkan"
 
 msgid "Encoding peak"
 msgstr "Puncak encoding"
@@ -2864,6 +2898,11 @@ msgid "Integrations"
 msgstr "Integrasi"
 
 #, fuzzy
+#| msgid "Integrations"
+msgid "Integrity"
+msgstr "Integrasi"
+
+#, fuzzy
 #| msgid "Invite"
 msgid "Invite link"
 msgstr "Undang"
@@ -2953,6 +2992,9 @@ msgstr ""
 #| msgid "Keep Rufin running after closing the window"
 msgid "Keep running in the background"
 msgstr "Biarkan Rufin berjalan setelah jendela ditutup"
+
+msgid "Keep the seekbar waveform of every track the analysis reads"
+msgstr ""
 
 msgid "Keeps your devices in sync"
 msgstr ""
@@ -3262,6 +3304,11 @@ msgstr "Koneksi terputus. Menyambungkan ulang..."
 msgid "Loudness normalization"
 msgstr "Penyamaan volume"
 
+#, fuzzy
+#| msgid "Loudness normalization"
+msgid "Loudness range"
+msgstr "Penyamaan volume"
+
 msgid "Low pass"
 msgstr ""
 
@@ -3360,6 +3407,9 @@ msgstr "Maksimum"
 
 msgid "May {year}"
 msgstr "Mei {year}"
+
+msgid "Measures the playing track and the next few"
+msgstr ""
 
 msgid "Members can control playback"
 msgstr ""
@@ -3910,6 +3960,9 @@ msgstr "Jumlah cadangan"
 
 msgid "Number of songs"
 msgstr "Jumlah lagu"
+
+msgid "OK"
+msgstr ""
 
 msgid "October {year}"
 msgstr "Oktober {year}"
@@ -5753,7 +5806,7 @@ msgstr ""
 msgid "Storage"
 msgstr ""
 
-msgid "Store calculated loudness in supported music files"
+msgid "Store waveforms"
 msgstr ""
 
 #, fuzzy
@@ -5942,6 +5995,9 @@ msgid "The sheet a long press opens. Tap an entry to show or hide it."
 msgstr ""
 
 msgid "The system's limit on watched folders is reached"
+msgstr ""
+
+msgid "The whole-library analysis waits while the device runs on battery"
 msgstr ""
 
 msgid "TheAudioDB album ID"
@@ -6186,6 +6242,12 @@ msgid "Trust self-signed certificate"
 msgstr ""
 
 msgid "Tuesday"
+msgstr ""
+
+msgid "Turn On Audio Analysis?"
+msgstr ""
+
+msgid "Turn On"
 msgstr ""
 
 msgid "Turn off only for a server you control"
@@ -6481,6 +6543,11 @@ msgstr "Perangkat di sekitar"
 msgid "While Rufin plays, other apps aren't heard on this output."
 msgstr ""
 
+#, fuzzy
+#| msgid "Local library"
+msgid "Whole library"
+msgstr "Pustaka lokal"
+
 msgid "Wide"
 msgstr ""
 
@@ -6508,17 +6575,23 @@ msgstr ""
 msgid "Words"
 msgstr ""
 
-msgid "Write EBU R128 tags to files"
+msgid "Write Stored Values to Files?"
 msgstr ""
 
-msgid "Write Ratings to Files?"
+msgid "Write stored values"
 msgstr ""
 
-msgid "Write ratings to files"
+msgid ""
+"Write the ratings and the measured loudness and tempo Rufin already holds"
 msgstr ""
 
 msgid "Write to Files"
 msgstr ""
+
+#, fuzzy
+#| msgid "Favorite"
+msgid "Write"
+msgstr "Favorit"
 
 msgid "Year"
 msgstr ""
@@ -7009,6 +7082,12 @@ msgstr ""
 msgctxt "Windows installer"
 msgid "Welcome to Rufin Setup"
 msgstr ""
+
+#~ msgid "Enable EBU R128 Analysis?"
+#~ msgstr "Aktifkan Analisis EBU R128?"
+
+#~ msgid "Enable"
+#~ msgstr "Aktifkan"
 
 #~ msgid "Play Rufin's picks instead of the server's own"
 #~ msgstr "Putar pilihan Rufin daripada pilihan server"
