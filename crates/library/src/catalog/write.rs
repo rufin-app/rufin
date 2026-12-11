@@ -595,6 +595,9 @@ pub(crate) type StateRow = (
     Option<i64>,
 );
 
+/// A row of `analysis::MEASURED`.
+type MeasuredRow = (i64, Option<i64>, Option<i64>, Option<f64>, Option<f64>);
+
 /// A playlist's header and entries as operations wrote them.
 #[derive(Default)]
 struct PlaylistEdit {
@@ -605,22 +608,24 @@ struct PlaylistEdit {
     put: Vec<Entry<TrackKey>>,
 }
 
-/// User data operations wrote, as the Store holds it now.
+/// User data and measured values operations wrote, as the Store holds them now.
 #[derive(Default)]
 struct UserEdits {
     states: BTreeMap<UserItem, (UserState, String)>,
     listened: BTreeMap<TrackKey, Stats>,
+    measured: BTreeMap<TrackKey, crate::Measured>,
     downloads: BTreeMap<TrackKey, (bool, String)>,
     playlists: BTreeMap<i64, PlaylistEdit>,
     smart: BTreeMap<i64, Option<SmartPlaylist>>,
     folders: BTreeMap<i64, Option<PlaylistFolder>>,
 }
 
-/// The resident user data a commit applies: what differs from the Catalog.
+/// The resident user data and measured values a commit applies: what differs from the Catalog.
 #[derive(Default)]
 struct UserChanges {
     states: Vec<(UserItem, UserState, String)>,
     listened: Vec<(TrackKey, Stats)>,
+    measured: Vec<(TrackKey, crate::Measured)>,
     downloads: Vec<(TrackKey, bool, String)>,
     /// Playlists, and whether more than the link changed, and whether their entries did.
     playlists: Vec<(i64, Option<Playlist>, bool, bool)>,
@@ -632,6 +637,7 @@ impl UserChanges {
     fn is_empty(&self) -> bool {
         self.states.is_empty()
             && self.listened.is_empty()
+            && self.measured.is_empty()
             && self.downloads.is_empty()
             && self.playlists.is_empty()
             && self.smart.is_empty()
@@ -1200,6 +1206,54 @@ impl<'a> Write<'a> {
         Ok(())
     }
 
+    /// Reads what analysis holds for the audio of these tracks, after their audio hash changed.
+    pub(crate) async fn read_measured(&mut self, tracks: &[TrackKey]) -> LibraryResult<()> {
+        for page in tracks.chunks(READ_KEYS) {
+            let sql = format!(
+                "{} WHERE details.track_key IN({})",
+                crate::analysis::MEASURED,
+                families::placeholders(1, page.len())
+            );
+            let mut query = sqlx::query_as::<_, MeasuredRow>(sqlx::AssertSqlSafe(sql.as_str()));
+            for key in page {
+                query = query.bind(key.raw());
+                // A track without a details row has no audio hash.
+                self.edits.measured.insert(*key, crate::Measured::default());
+            }
+            let rows = query.fetch_all(self.connection().await?).await?;
+            self.set_measured(rows);
+        }
+        Ok(())
+    }
+
+    /// Reads what analysis holds for the tracks with these audio hashes, after plain SQL
+    /// changed it.
+    pub(crate) async fn read_measured_of(&mut self, hashes: &[Vec<u8>]) -> LibraryResult<()> {
+        for page in hashes.chunks(READ_KEYS) {
+            let sql = format!(
+                "{} WHERE details.audio_hash IN({})",
+                crate::analysis::MEASURED,
+                families::placeholders(1, page.len())
+            );
+            let mut query = sqlx::query_as::<_, MeasuredRow>(sqlx::AssertSqlSafe(sql.as_str()));
+            for hash in page {
+                query = query.bind(hash.as_slice());
+            }
+            let rows = query.fetch_all(self.connection().await?).await?;
+            self.set_measured(rows);
+        }
+        Ok(())
+    }
+
+    fn set_measured(&mut self, rows: Vec<MeasuredRow>) {
+        for (key, outcome, length, range, bpm) in rows {
+            self.edits.measured.insert(
+                TrackKey::from_raw(key),
+                crate::Measured::stored(outcome, length, range, bpm),
+            );
+        }
+    }
+
     /// Reads whether the tracks with these URIs have a downloaded copy after plain SQL changed
     /// their download rows.
     pub(crate) async fn read_downloads(&mut self, uris: &[&str]) -> LibraryResult<()> {
@@ -1473,7 +1527,7 @@ impl<'a> Write<'a> {
 
     /// Rows this Write inserted or moved to another URI or identity take the user data the
     /// Store holds for them: favorites and ratings by URI, plays by URI and identity, and
-    /// downloads by URI.
+    /// downloads by URI. Rows it gave another audio hash take what analysis holds for it.
     async fn attached(&mut self) -> LibraryResult<()> {
         let mut states = BTreeSet::new();
         let mut tracks = BTreeSet::new();
@@ -1513,6 +1567,23 @@ impl<'a> Write<'a> {
             self.recount(&uris).await?;
             self.read_downloads(&uris).await?;
         }
+        // A row whose audio hash this Write set shows what analysis holds for that audio.
+        let rehashed = self
+            .tracks
+            .order
+            .iter()
+            .filter(|key| {
+                let staged = &self.tracks.rows[*key];
+                let before = staged
+                    .before
+                    .as_ref()
+                    .and_then(|track| track.audio_hash.as_ref());
+                (staged.current.as_ref())
+                    .is_some_and(|current| current.audio_hash.as_ref() != before)
+            })
+            .map(|key| TrackKey::from_raw(*key))
+            .collect::<Vec<_>>();
+        self.read_measured(&rehashed).await?;
         Ok(())
     }
 
@@ -1533,6 +1604,14 @@ impl<'a> Write<'a> {
                 .listened
                 .into_iter()
                 .filter(|(key, stats)| snapshot.listened(*key) != *stats)
+                .collect(),
+            measured: edits
+                .measured
+                .into_iter()
+                .filter(|(key, measured)| {
+                    let slot = snapshot.tracks.slot(key.raw());
+                    slot.map(|slot| snapshot.measured(slot)).unwrap_or_default() != *measured
+                })
                 .collect(),
             downloads: edits
                 .downloads
@@ -1665,6 +1744,14 @@ impl<'a> Write<'a> {
                 if added {
                     new.push(TrackKey::from_raw(*key));
                 }
+            }
+        }
+        // What analysis measured shows on a track's row, as its facts do.
+        for (key, _) in &user.measured {
+            let listed = (self.tracks.rows.get(&key.raw()))
+                .is_some_and(|staged| staged.changed() && staged.native_only().is_none());
+            if !listed {
+                tracks.entry(source_of(key.raw())).or_default().0.push(*key);
             }
         }
         scopes.extend(
@@ -1806,7 +1893,7 @@ impl<'a> Write<'a> {
             || user.folders.is_some()
             || !self.forgotten.is_empty();
         let changed = [
-            facts || !self.forgotten.is_empty(),
+            facts || !self.forgotten.is_empty() || !user.measured.is_empty(),
             states,
             plays,
             downloads,
@@ -1830,6 +1917,9 @@ impl<'a> Write<'a> {
         }
         for (key, stats) in user.listened {
             applier.snapshot().set_listened(key, stats);
+        }
+        for (key, measured) in user.measured {
+            applier.snapshot().set_measured(key, measured);
         }
         for (key, downloaded, _) in &user.downloads {
             applier.snapshot().set_downloaded(*key, *downloaded);
@@ -2262,6 +2352,64 @@ mod tests {
         assert_eq!(applied, fresh.export());
         let image = crate::catalog::image::round_trip(&catalog.snapshot()).unwrap();
         assert_eq!(applied, image.export());
+    }
+
+    /// What analysis measured reaches memory with the Write that stores it or moves an audio
+    /// hash, as a load and an image hold it.
+    #[tokio::test]
+    async fn measured_values_equal_a_reload() {
+        let directory = tempfile::tempdir().unwrap();
+        let catalog = Catalog::open(directory.path().join("library.sqlite3"))
+            .await
+            .unwrap();
+        let mut write = catalog.write().await.unwrap();
+        let source = write.source_identity(SOURCE).await.unwrap();
+        let mut hashed = track(source, "t1", "One");
+        hashed.audio_hash = Some(vec![7; 32]);
+        let tracks = write
+            .insert(vec![hashed, track(source, "t2", "Two")])
+            .await
+            .unwrap();
+        write.commit().await.unwrap();
+        let tempos = || {
+            let snapshot = catalog.snapshot();
+            [0, 1].map(|track| {
+                let slot = snapshot.tracks.slot(tracks[track].key.raw())?;
+                snapshot.measured(slot).bpm
+            })
+        };
+
+        let copy = crate::AnalysisCopy {
+            hash: [7; 32],
+            decoded: Some(crate::Decoded {
+                pass: 1,
+                outcome: crate::DecodeOutcome::Complete,
+                length_micros: Some(180_000_000),
+                audible_micros: None,
+                bpm: Some(92.4),
+            }),
+            ..Default::default()
+        };
+        assert!(catalog.put_analysis_copies(&[copy]).await.unwrap());
+        assert_eq!(tempos(), [Some(92.4), None]);
+        assert_reloads(&catalog).await;
+
+        // The audio moves to the other track.
+        let mut write = catalog.write().await.unwrap();
+        for (track, hash) in tracks.iter().zip([None, Some(vec![7; 32])]) {
+            let mut track = write.get::<Track>(track.key.raw()).await.unwrap().unwrap();
+            track.audio_hash = hash;
+            write.put(track);
+        }
+        write.commit().await.unwrap();
+        assert_eq!(tempos(), [None, Some(92.4)]);
+        assert_reloads(&catalog).await;
+
+        let mut write = catalog.write().await.unwrap();
+        write.remove::<Track>(tracks[1].key.raw());
+        write.commit().await.unwrap();
+        assert!(catalog.snapshot().measured.is_empty());
+        assert_reloads(&catalog).await;
     }
 
     /// The critical flow: after a scripted sequence of writes, memory equals a fresh load and

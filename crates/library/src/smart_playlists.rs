@@ -24,6 +24,7 @@ pub enum SmartPlaylistRuleField {
     Mood,
     Comment,
     Year,
+    /// The source's tempo, else the measured one.
     Bpm,
     Compilation,
     Playlist,

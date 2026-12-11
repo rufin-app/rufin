@@ -209,7 +209,8 @@ def copy_devel(profile, store):
 
 
 def set_up(profile, args, size, web_port):
-    """What every start sets in the run's copy: silent, sending nothing out, and its controller."""
+    """What every start sets in the run's copy: silent, sending nothing out, writing no tags, and its
+    controller."""
     config = profile / "config" / DEVEL
     choices = tomllib.loads((config / "rufin.toml").read_text()) if (config / "rufin.toml").exists() else {}
     state = json.loads((config / "state.json").read_text()) if (config / "state.json").exists() else {}
@@ -221,6 +222,10 @@ def set_up(profile, args, size, web_port):
         "lyrics": {"external": False, "download_automatically": False},
         "privacy": {"secret_storage": "config-file"},
         "web_controller": {"enabled": web_port is not None, "address": "127.0.0.1", "port": web_port or 0},
+        # The copy's sources are the real music files: a run never writes tags into them, and
+        # analyses only what a check turns on.
+        "library": {"write_tags": False},
+        "analysis": {"form": "Off"},
     }.items():
         choices.setdefault(table, {}).update(values)
     state.setdefault("playback", {}).update(audio_output="fakeaudiosink", muted=True, volume=0.0)

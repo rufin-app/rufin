@@ -630,6 +630,9 @@ pub fn library_field_title(value: LibraryField) -> &'static str {
         LibraryField::AlbumCount => msgid("Albums"),
         LibraryField::Duration => msgid("Duration"),
         LibraryField::Favorite => msgid("Favorite"),
+        LibraryField::LoudnessRange => msgid("Loudness range"),
+        LibraryField::Integrity => msgid("Integrity"),
+        LibraryField::DecodedLength => msgid("Decoded length"),
         LibraryField::Tools => msgid("Tools"),
     }
 }
@@ -827,8 +830,40 @@ pub fn track_row_field(row: &TrackRow, field: LibraryField) -> String {
         LibraryField::Duration => format_duration((row.duration_millis.max(0) / 1_000) as u32),
         LibraryField::Favorite => favorite_text(row.state.favorite),
         LibraryField::DateFavorited => display_unix_date(row.state.favorited_at),
+        LibraryField::LoudnessRange => (row.measured.loudness_range)
+            .map(|range| format!("{range:.1} LU"))
+            .unwrap_or_default(),
+        LibraryField::Integrity => row
+            .measured
+            .integrity
+            .map(integrity_text)
+            .unwrap_or_default(),
+        LibraryField::DecodedLength => (row.measured.decoded_micros)
+            .map(format_exact_duration)
+            .unwrap_or_default(),
         _ => String::new(),
     }
+}
+
+/// How the decode of a track's audio ended, as its row says it.
+pub fn integrity_text(outcome: library::DecodeOutcome) -> String {
+    use library::DecodeOutcome as Outcome;
+    match outcome {
+        Outcome::Complete => localization::tr("OK"),
+        Outcome::CutShort => localization::tr("Cut short"),
+        Outcome::Damaged => localization::tr("Damaged"),
+    }
+}
+
+/// A length to the millisecond: `3:25.040`.
+pub fn format_exact_duration(micros: u64) -> String {
+    let millis = micros / 1_000;
+    format!(
+        "{}:{:02}.{:03}",
+        millis / 60_000,
+        millis / 1_000 % 60,
+        millis % 1_000
+    )
 }
 
 /// A list row's text for one field: what its card label or column shows.

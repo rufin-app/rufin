@@ -126,6 +126,12 @@ impl Rows<'_> {
         (!self.null(column)).then(|| self.int(column))
     }
 
+    pub(super) fn optional_real(&self, column: c_int) -> Option<f64> {
+        // SAFETY: the statement is on a row and SQLite checks the column.
+        (!self.null(column))
+            .then(|| unsafe { ffi::sqlite3_column_double(self.statement.as_ptr(), column) })
+    }
+
     pub(super) fn flag(&self, column: c_int) -> bool {
         self.int(column) != 0
     }

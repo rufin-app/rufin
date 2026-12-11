@@ -77,7 +77,7 @@ pacman -S --needed base-devel git \
 
 ```bash
 brew install \
-  rust cmake just pkgconf gettext gtk4 libadwaita gstreamer chromaprint \
+  rust cmake just pkgconf gettext gtk4 libadwaita gstreamer \
   librsvg game-music-emu libnice-gstreamer libopenmpt libsoup meson ninja openssl@3 wavpack
 ```
 

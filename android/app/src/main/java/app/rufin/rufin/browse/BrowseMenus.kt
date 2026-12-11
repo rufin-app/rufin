@@ -44,6 +44,7 @@ import app.rufin.rufin.settings.SettingsResetButton
 import app.rufin.rufin.settings.SettingsRow
 import app.rufin.rufin.settings.SettingsReorderRows
 import app.rufin.rufin.settings.SettingsReorderItem
+import app.rufin.rufin.settings.analysisFirst
 import app.rufin.rufin.ui.Artwork
 import app.rufin.rufin.ui.rememberArtwork
 import app.rufin.rufin.ui.MediaNavigationPills
@@ -143,7 +144,7 @@ import androidx.compose.ui.semantics.setProgress
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun BrowseSortSheet(browse: BrowseConnection, onDismiss: () -> Unit, page: BrowsePage? = browse.visiblePage,
+internal fun BrowseSortSheet(browse: BrowseConnection, player: PlayerConnection, onDismiss: () -> Unit, page: BrowsePage? = browse.visiblePage,
     /** The page shows as the rows beside an opened page: Rows is its layout until Grid is picked, and the
      *  rows carry no fields to size or arrange. */
     beside: Boolean = false) {
@@ -156,6 +157,7 @@ internal fun BrowseSortSheet(browse: BrowseConnection, onDismiss: () -> Unit, pa
     val pager = rememberPagerState { tabs.size }
     val fade = remember { Animatable(1f) }
     val reduceMotion = LocalReduceMotion.current
+    val withAnalysis = analysisFirst(player)
     RufinSheet(onDismissRequest = onDismiss,
         sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))) {
         // As Mihon's: the sheet is as tall as the tab it shows, up to most of the screen.
@@ -201,7 +203,12 @@ internal fun BrowseSortSheet(browse: BrowseConnection, onDismiss: () -> Unit, pa
                         if (display.fieldChoices.isNotEmpty() && !beside) SettingsGroup(display.fieldsTitle) {
                             SettingsReorderRows(display.fieldChoices.map { SettingsReorderItem(it.id.name, it.title, it.shown, it.shown, it.canToggle) },
                                 onReorder = { _, id, target, after -> page?.reorderField(LibraryField.valueOf(id), LibraryField.valueOf(target), after) },
-                                onToggle = { id, shown -> page?.showField(LibraryField.valueOf(id), shown) })
+                                // A measured field needs analysis: while it is off, the dialog that turns it on comes first.
+                                onToggle = { id, shown ->
+                                    val field = LibraryField.valueOf(id)
+                                    val show = { page?.showField(field, shown); Unit }
+                                    if (shown && display.fieldChoices.any { it.id == field && it.measured }) withAnalysis(show) else show()
+                                })
                         }
                     }
                 }

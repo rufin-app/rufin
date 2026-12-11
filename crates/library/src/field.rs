@@ -38,6 +38,11 @@ pub enum LibraryField {
     AlbumCount,
     Duration,
     Favorite,
+    /// What analysis measured from the track's audio: its loudness range, whether all of it
+    /// decodes, and how long the decoded audio is.
+    LoudnessRange,
+    Integrity,
+    DecodedLength,
     Tools,
 }
 
@@ -45,6 +50,15 @@ impl LibraryField {
     /// Whether plays move a list sorted by this field.
     pub fn activity_sensitive(self) -> bool {
         matches!(self, Self::PlayCount | Self::LastPlayed)
+    }
+
+    /// Whether the field shows what analysis measures from a track's audio, alone or where
+    /// its tags say nothing.
+    pub fn measured(self) -> bool {
+        matches!(
+            self,
+            Self::Bpm | Self::LoudnessRange | Self::Integrity | Self::DecodedLength
+        )
     }
 
     /// The sort this field orders by: a field no list sorts by orders by title.

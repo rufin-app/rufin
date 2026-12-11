@@ -50,9 +50,12 @@ pub(crate) enum TagUpdate {
     /// The rating in half stars; none clears it.
     Rating(Option<u8>),
     Lyrics(String),
-    R128 {
-        track: Option<f64>,
-        album: Option<f64>,
+    /// What analysis measured, each value where the file's tags take it: loudness as R128
+    /// gains, and a tempo only where the file states none.
+    Measured {
+        track_lufs: Option<f64>,
+        album_lufs: Option<f64>,
+        bpm: Option<f64>,
     },
 }
 
@@ -122,17 +125,33 @@ pub(crate) fn edit_copy(
                         .ok_or(SourceMetadataError::Unavailable)?;
                     set_embedded_lyrics(tag, key, lyrics);
                 }
-                TagUpdate::R128 { track, album } => {
-                    for (value, key) in [
-                        (track, ItemKey::R128TrackGain),
-                        (album, ItemKey::R128AlbumGain),
+                TagUpdate::Measured {
+                    track_lufs,
+                    album_lufs,
+                    bpm,
+                } => {
+                    let mut texts = Vec::new();
+                    for (value, item) in [
+                        (track_lufs, ItemKey::R128TrackGain),
+                        (album_lufs, ItemKey::R128AlbumGain),
                     ] {
-                        if let Some(value) = value {
-                            if !writer.metadata_key_is_writable(key) {
-                                return Err(SourceMetadataError::Unavailable);
-                            }
-                            set_text(tag, key, Some(&r128_gain_text(*value)));
+                        if let Some(value) = value
+                            && writer.metadata_key_is_writable(item)
+                        {
+                            texts.push((item, r128_gain_text(*value)));
                         }
+                    }
+                    if let Some(bpm) = bpm
+                        && let Some(item) = super::lofty::bpm_key(tag.tag_type())
+                        && tags.first("bpm").is_none()
+                    {
+                        texts.push((item, format!("{bpm:.0}")));
+                    }
+                    if texts.is_empty() {
+                        return Err(SourceMetadataError::Unavailable);
+                    }
+                    for (item, text) in texts {
+                        set_text(tag, item, Some(&text));
                     }
                 }
             }
@@ -1104,6 +1123,33 @@ mod tests {
     }
 
     #[test]
+    fn a_measured_tempo_fills_a_file_that_states_none() {
+        let directory = tempfile::tempdir().expect("metadata directory");
+        let path = directory.path().join("track.wav");
+        fs::write(&path, silent_wav()).expect("write WAV");
+        let measured = |bpm| TagUpdate::Measured {
+            track_lufs: None,
+            album_lufs: None,
+            bpm: Some(bpm),
+        };
+        let stated = || {
+            let fields = super::read_track_metadata(&path, Some("wav"))
+                .expect("read metadata")
+                .fields;
+            let field = fields.iter().find(|field| field.key == "bpm");
+            field.map(|field| field.value.clone()).unwrap_or_default()
+        };
+        edit_copy(&path, Some("wav"), &measured(127.6), &mut None).expect("write tags");
+        assert_eq!(stated(), "128");
+        // What the file states is its own: nothing is left to write.
+        assert_eq!(
+            edit_copy(&path, Some("wav"), &measured(90.0), &mut None),
+            Err(SourceMetadataError::Unavailable)
+        );
+        assert_eq!(stated(), "128");
+    }
+
+    #[test]
     fn r128_gain_uses_signed_q7_8_at_the_minus_23_lufs_reference() {
         assert_eq!(r128_gain_text(-23.0), "0");
         assert_eq!(r128_gain_text(-21.0), "-512");
@@ -1442,6 +1488,94 @@ mod tests {
             1
         );
         assert_eq!(fs::read(&path).unwrap(), audio);
+    }
+
+    #[tokio::test]
+    async fn a_measured_tempo_reaches_a_local_file_and_its_track() {
+        let directory = tempfile::tempdir().unwrap();
+        let music = directory.path().join("music");
+        fs::create_dir(&music).unwrap();
+        let music = music.canonicalize().unwrap();
+        let path = music.join("track.wav");
+        fs::write(&path, silent_wav()).unwrap();
+        let catalog = library::Catalog::open(directory.path().join("library.db"))
+            .await
+            .unwrap();
+        let connected = crate::Source::connect(
+            crate::SourceId::new("measured-tags"),
+            crate::SourceSetup::Local { roots: vec![music] },
+            "",
+        )
+        .await
+        .unwrap();
+        let (configuration, source, _) = connected.into_parts();
+        catalog
+            .reconcile_source(
+                &configuration.source_id,
+                &configuration.kind,
+                &configuration.name,
+            )
+            .await
+            .unwrap();
+        let source = std::sync::Arc::new(source);
+        source
+            .acquire_catalog(
+                &catalog,
+                &|_| {},
+                std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false)),
+                crate::Refresh::Changed,
+            )
+            .await
+            .unwrap();
+        let uri = url::Url::from_file_path(&path).unwrap();
+        let cancel = library::ReadCancellation::new();
+        let track = catalog.track(uri.as_str(), &cancel).await.unwrap().unwrap();
+        let playable = catalog.playable(track.track_key).await.unwrap().unwrap();
+        let hash = [7; 32];
+        catalog
+            .put_audio_hash(track.track_key, playable.audio_revision.unwrap(), hash)
+            .await
+            .unwrap();
+        catalog
+            .put_analysis_copies(&[library::AnalysisCopy {
+                hash,
+                decoded: Some(library::Decoded {
+                    pass: 1,
+                    outcome: library::DecodeOutcome::Complete,
+                    length_micros: Some(1_000_000),
+                    audible_micros: None,
+                    bpm: Some(127.6),
+                }),
+                ..Default::default()
+            }])
+            .await
+            .unwrap();
+        let measured = catalog.measured_tags(&[track.track_key]).await.unwrap();
+        assert_eq!(
+            measured.iter().map(|row| row.bpm).collect::<Vec<_>>(),
+            [Some(127.6)]
+        );
+        let source_key = catalog.source_key(&configuration.source_id).unwrap();
+        source
+            .write_measured_tags(&catalog, source_key, &measured)
+            .await
+            .unwrap();
+
+        let fields = super::read_track_metadata(&path, Some("wav"))
+            .expect("read metadata")
+            .fields;
+        let stated = fields.iter().find(|field| field.key == "bpm");
+        assert_eq!(stated.map(|field| field.value.as_str()), Some("128"));
+        // The track now has the tempo as its file's, and nothing is left to write.
+        let track = catalog.track(uri.as_str(), &cancel).await.unwrap().unwrap();
+        assert_eq!(track.metadata.bpm, Some(128));
+        assert!(
+            catalog
+                .measured_tags(&[track.track_key])
+                .await
+                .unwrap()
+                .is_empty()
+        );
     }
 
     #[tokio::test]

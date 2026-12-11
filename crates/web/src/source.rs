@@ -21,7 +21,8 @@ pub(super) fn routes() -> Router<ProductHandles> {
         .route("/api/sources/found", get(found))
         .route("/api/sources/select", post(select))
         .route("/api/sources/library", post(select_library))
-        .route("/api/sources/rating-writes", post(rating_writes))
+        .route("/api/sources/tag-writes", post(tag_writes))
+        .route("/api/sources/write-stored-tags", post(write_stored_tags))
         .route("/api/sources/half-stars", post(half_stars))
         .route("/api/sources/edit", get(editable))
         .route("/api/sources/refresh", post(select))
@@ -241,7 +242,7 @@ async fn list(State(products): State<ProductHandles>) -> Result<Response<Body>, 
             "libraries": selected.as_ref().map(|source|source.music_folders.iter().map(|folder|json!({"id":folder.object_id,"name":folder.name})).collect::<Vec<_>>()).unwrap_or_default(),
             "unavailable_folders": configured.local_folders.iter().filter(|folder|folder.unavailable).map(|folder|&folder.location).collect::<Vec<_>>(),
             "sources": configured.sources.iter().map(|s| json!({"id":s.id,"name":s.name,"kind":s.kind,"unreachable":s.unreachable,"owns_playlists":s.owns_playlists,"supports_playlist_public":s.supports_playlist_public,"quality":products.settings.download_settings(s.id.clone()).quality,"download_quality":quality_view(products.settings.download_settings(s.id.clone()).quality)})).collect::<Vec<_>>(),
-            "ratings": json!({"half_stars":application.half_stars,"rating_writes":{"enabled":application.write_ratings,"texts":rufin_core::runtime::source::rating_writes_texts(configured.ratings_waiting)}}),
+            "ratings": json!({"half_stars":application.half_stars,"tag_writes":{"enabled":application.write_tags,"texts":rufin_core::runtime::source::tag_writes_texts(configured.ratings_waiting)}}),
         }),
     ))
 }
@@ -285,15 +286,21 @@ struct Switch {
     enabled: bool,
 }
 
-/// Sets whether file sources write ratings into their files. The sources are published again
-/// once they do.
-async fn rating_writes(
+/// Sets whether ratings and measured loudness are written into their files as they change.
+/// The sources are published again once they are.
+async fn tag_writes(
     State(products): State<ProductHandles>,
     request: Request<Body>,
 ) -> Result<Response<Body>, Error> {
     let input: Switch = body(request).await?;
-    products.source.set_rating_writes(input.enabled);
+    products.source.set_tag_writes(input.enabled);
     Ok(accepted())
+}
+
+/// Writes the ratings and measured loudness Rufin holds into their files.
+async fn write_stored_tags(State(products): State<ProductHandles>) -> Response<Body> {
+    products.source.write_stored_tags();
+    accepted()
 }
 
 /// Sets whether sources that keep whole stars rate in half stars too. The sources are

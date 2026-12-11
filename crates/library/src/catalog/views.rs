@@ -892,6 +892,8 @@ struct Sorted<'a> {
     album: Option<AlbumSort<'a>>,
     /// The first artist's, the album artist's or the genre's sort text, for those sorts.
     text: Option<Cow<'a, str>>,
+    /// What a sort by a field analysis measures compares; none where the track has no value.
+    measured: Option<u64>,
 }
 
 impl Context<'_> {
@@ -940,6 +942,21 @@ impl Context<'_> {
                     .source_key(record.source)
                     .and_then(|key| snapshot.source(key))
                     .map(|source| Cow::Owned(source.name.to_lowercase())),
+                _ => None,
+            },
+            measured: match sort {
+                S::Bpm => snapshot.bpm(member.0, record).map(u64::from),
+                S::LoudnessRange | S::Integrity | S::DecodedLength => {
+                    let measured = snapshot.measured(member.0);
+                    match sort {
+                        // In thousandths of a LU.
+                        S::LoudnessRange => {
+                            (measured.loudness_range).map(|range| (range * 1000.0).round() as u64)
+                        }
+                        S::Integrity => measured.integrity.map(|outcome| outcome.stored() as u64),
+                        _ => measured.decoded_micros,
+                    }
+                }
                 _ => None,
             },
             album,
@@ -1041,11 +1058,9 @@ fn compare_tracks(
             measured(u32::from(right.channels)),
             descending,
         ),
-        S::Bpm => nulls_last(
-            (left.bpm != u16::MAX).then_some(left.bpm),
-            (right.bpm != u16::MAX).then_some(right.bpm),
-            descending,
-        ),
+        S::Bpm | S::LoudnessRange | S::Integrity | S::DecodedLength => {
+            nulls_last(a.measured, b.measured, descending)
+        }
         S::Duration => first(left.duration_ms.cmp(&right.duration_ms)),
         S::Favorite => first(favorite(left.flags).cmp(&favorite(right.flags))),
         S::DateFavorited => by_favorited(
@@ -2194,7 +2209,7 @@ impl Context<'_> {
                 (record.comment != StrId::NONE)
                     .then(|| Cow::Borrowed(snapshot.text(record.comment))),
             ),
-            F::Bpm => Fact::Number((record.bpm != u16::MAX).then_some(i64::from(record.bpm))),
+            F::Bpm => Fact::Number(snapshot.bpm(slot, record).map(i64::from)),
             F::Year => Fact::Number(year_of(record.year).map(i64::from)),
             F::DateAdded => Fact::Date(known(record.added).and_then(date_text)),
             F::Favorite => Fact::Number(Some(i64::from(favorite(record.flags)))),
@@ -2380,7 +2395,7 @@ impl Context<'_> {
             S::Album => text(record.album_title),
             S::Year => year_of(record.year).map(|year| SortValue::Number(i64::from(year))),
             S::DateAdded => known(record.added).map(|added| SortValue::Number(i64::from(added))),
-            S::Bpm => (record.bpm != u16::MAX).then_some(SortValue::Number(i64::from(record.bpm))),
+            S::Bpm => (snapshot.bpm(slot, record)).map(|bpm| SortValue::Number(i64::from(bpm))),
             S::Rating => rating(record.rating, record.native_rating)
                 .map(|rating| SortValue::Number(i64::from(rating))),
             S::LastPlayed => self

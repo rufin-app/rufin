@@ -921,6 +921,9 @@ pub fn available_row_fields(key: LibraryListKey) -> &'static [LibraryField] {
             LibraryField::TrackNumber,
             LibraryField::Duration,
             LibraryField::Favorite,
+            LibraryField::LoudnessRange,
+            LibraryField::Integrity,
+            LibraryField::DecodedLength,
             LibraryField::Tools,
         ],
     }
@@ -1017,6 +1020,9 @@ pub fn available_sort_fields(key: LibraryListKey) -> &'static [LibraryField] {
         LibraryField::DiscNumber,
         LibraryField::Duration,
         LibraryField::Favorite,
+        LibraryField::LoudnessRange,
+        LibraryField::Integrity,
+        LibraryField::DecodedLength,
     ];
     match key {
         LibraryListKey::Queue | LibraryListKey::FullscreenTracks => &[LibraryField::RowIndex],

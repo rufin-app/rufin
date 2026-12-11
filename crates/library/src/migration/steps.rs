@@ -72,6 +72,9 @@ pub(crate) async fn upgrade(path: &Path) -> LibraryResult<Option<bool>> {
         if version < 74 {
             to_74(&mut *transaction).await?;
         }
+        if version < 75 {
+            to_75(&mut *transaction).await?;
+        }
         sqlx::query(sqlx::AssertSqlSafe(format!(
             "PRAGMA user_version={STORE_VERSION}"
         )))
@@ -528,6 +531,28 @@ async fn to_74(connection: &mut SqliteConnection) -> LibraryResult<()> {
             }
         }
     }
+    Ok(())
+}
+
+/// One decode measures everything about a track's audio. Loudness gains its range and the
+/// gating blocks an album's loudness is combined from; outlines are stored anew, as a fixed
+/// number of bytes, so the old ones go and come back as tracks are decoded. Rows show what
+/// was measured, so tracks are found by their audio hash.
+async fn to_75(connection: &mut SqliteConnection) -> LibraryResult<()> {
+    sqlx::raw_sql(
+        "ALTER TABLE loudness ADD COLUMN loudness_range REAL;
+        ALTER TABLE loudness ADD COLUMN blocks BLOB;
+        DROP TABLE waveform;
+        CREATE TABLE waveform (audio_hash BLOB PRIMARY KEY, peaks BLOB NOT NULL) STRICT, WITHOUT ROWID;
+        CREATE TABLE analysis (
+            audio_hash BLOB PRIMARY KEY, pass INTEGER NOT NULL, outcome INTEGER NOT NULL,
+            length_micros INTEGER, audible_start_micros INTEGER, audible_end_micros INTEGER,
+            bpm REAL
+        ) STRICT, WITHOUT ROWID;
+        CREATE INDEX track_details_hash_idx ON track_details(audio_hash) WHERE audio_hash IS NOT NULL;",
+    )
+    .execute(connection)
+    .await?;
     Ok(())
 }
 

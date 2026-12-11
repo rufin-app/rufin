@@ -11,7 +11,7 @@ pub(crate) const SAMPLE_POLL: gst::ClockTime = gst::ClockTime::from_mseconds(100
 #[derive(Debug)]
 pub enum DecodeError {
     /// The audio itself cannot be decoded, so every read of the same audio fails this way.
-    Content(String),
+    Content(ContentFailure, String),
     /// Anything else: the source, network or pipeline failed, the stream ended before its
     /// window, or the job was cancelled or stopped making progress.
     Stopped(String),
@@ -24,7 +24,7 @@ impl DecodeError {
             .src()
             .and_then(|source| source.downcast_ref::<gst::Element>());
         match content_failure(&cause, element) {
-            Some(_) => Self::Content(cause.to_string()),
+            Some(failure) => Self::Content(failure, cause.to_string()),
             None => Self::Stopped(cause.to_string()),
         }
     }
@@ -32,7 +32,7 @@ impl DecodeError {
 
 impl fmt::Display for DecodeError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let (Self::Content(message) | Self::Stopped(message)) = self;
+        let (Self::Content(_, message) | Self::Stopped(message)) = self;
         formatter.write_str(message)
     }
 }
@@ -94,8 +94,10 @@ impl Drop for DecodePipeline {
 impl DecodePipeline {
     pub fn new(stream: &ResolvedStream, output: &str) -> Result<Self, DecodeError> {
         ensure_gstreamer_initialized().map_err(DecodeError::Stopped)?;
+        // Only audio is decoded: a video's picture is never plugged a decoder, which would
+        // run at full speed for the whole file beside whatever plays.
         let pipeline = gst::parse::launch(&format!(
-            "uridecodebin name=decoder ! audioconvert ! {output}"
+            "uridecodebin name=decoder caps=audio/x-raw expose-all-streams=false ! audioconvert ! {output}"
         ))
         .map_err(|error| DecodeError::Stopped(error.to_string()))?;
         let bin = pipeline
@@ -181,16 +183,5 @@ impl DecodePipeline {
                 return Ok(None);
             }
         }
-    }
-
-    pub fn duration_millis(&self) -> Option<u64> {
-        self.window
-            .as_ref()
-            .map(|window| window.end_millis - window.start_millis)
-            .or_else(|| {
-                self.pipeline
-                    .query_duration::<gst::ClockTime>()
-                    .map(|value| value.mseconds())
-            })
     }
 }

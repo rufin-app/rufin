@@ -3,7 +3,7 @@ use std::rc::Rc;
 
 use adw::prelude::*;
 use localization::tr;
-use rufin_core::runtime::source::rating_writes_texts;
+use rufin_core::runtime::source::tag_writes_texts;
 use rufin_core::settings::{SecretStorageMode, SettingsSection};
 
 use crate::shell::shell::Shell;
@@ -23,8 +23,9 @@ pub(super) fn page(
         folder_albums_row: adw::SwitchRow,
         split_featured_artists_row: adw::SwitchRow,
         half_stars_row: adw::SwitchRow,
-        rating_writes_row: adw::SwitchRow,
-        write_ebu_tags_row: adw::SwitchRow,
+        tag_writes_row: adw::SwitchRow,
+        stored_tags_row: adw::ActionRow,
+        stored_tags_write: gtk::Button,
         permanent_delete_row: adw::SwitchRow,
         secret_storage_row: adw::ComboRow,
         activity_overview_row: adw::ActionRow,
@@ -53,13 +54,8 @@ pub(super) fn page(
         SettingsSection::LibraryReading,
         || {},
     );
-    rating_rows(shell, &half_stars_row, &rating_writes_row);
-    shell.settings.bind_switch(
-        &write_ebu_tags_row,
-        "EBU R128 tag setting",
-        |settings| &mut settings.playback.write_ebu_r128_tags,
-        |_| {},
-    );
+    rating_rows(shell, &half_stars_row, &tag_writes_row);
+    stored_tags(shell, &stored_tags_row, &stored_tags_write);
     shell.settings.bind_switch(
         &permanent_delete_row,
         "permanent delete setting",
@@ -70,8 +66,8 @@ pub(super) fn page(
     super::activity::wrap(shell, &page, &activity_overview_row, navigation_controls)
 }
 
-/// The half star and rating write switches, which the sources' owner sets: it publishes the
-/// sources again, and queues or drops the ratings to write.
+/// The half star and tag write switches, which the sources' owner sets: it publishes the
+/// sources again, and drops the ratings still waiting when tag writes turn off.
 fn rating_rows(shell: &Rc<Shell>, half_stars: &adw::SwitchRow, writes: &adw::SwitchRow) {
     // Set while the rows take the committed state, which is no choice of the user's.
     let following = Rc::new(Cell::new(false));
@@ -85,7 +81,7 @@ fn rating_rows(shell: &Rc<Shell>, half_stars: &adw::SwitchRow, writes: &adw::Swi
                 row.set_active(settings.application.half_stars);
             }
             if let Some(row) = shown_writes.upgrade() {
-                row.set_active(settings.application.write_ratings);
+                row.set_active(settings.application.write_tags);
             }
             follows.set(false);
         });
@@ -97,37 +93,15 @@ fn rating_rows(shell: &Rc<Shell>, half_stars: &adw::SwitchRow, writes: &adw::Swi
         }
     });
 
-    let texts = rating_writes_texts(shell.source.configured.borrow().ratings_waiting);
+    let texts = tag_writes_texts(shell.source.configured.borrow().ratings_waiting);
     writes.set_title(&texts.title);
     writes.set_subtitle(&texts.subtitle);
     let source = shell.products.source.clone();
     let follows = Rc::clone(&following);
     writes.connect_active_notify(move |row| {
-        if follows.get() {
-            return;
+        if !follows.get() {
+            source.set_tag_writes(row.is_active());
         }
-        if !row.is_active() {
-            source.set_rating_writes(false);
-            return;
-        }
-        let resource = "preferences/dialogs/rating_writes.ui";
-        let builder = crate::ui_resource::builder(resource);
-        crate::objects!(builder, resource, { confirm: adw::AlertDialog });
-        let texts = rating_writes_texts(0);
-        confirm.set_heading(Some(&texts.heading));
-        confirm.set_body(&texts.body);
-        confirm.set_response_label("write", &texts.confirm);
-        let (weak, follows, source) = (row.downgrade(), Rc::clone(&follows), source.clone());
-        gtk::glib::spawn_future_local(async move {
-            let Some(row) = weak.upgrade() else { return };
-            if confirm.choose_future(Some(&row)).await == "write" {
-                source.set_rating_writes(true);
-            } else {
-                follows.set(true);
-                row.set_active(false);
-                follows.set(false);
-            }
-        });
     });
     // The subtitle counts the ratings still to write.
     let task = Rc::new(RefCell::new(None::<gtk::glib::JoinHandle<()>>));
@@ -140,7 +114,7 @@ fn rating_rows(shell: &Rc<Shell>, half_stars: &adw::SwitchRow, writes: &adw::Swi
             while changes.changed().await.is_ok() {
                 let Some(row) = weak.upgrade() else { return };
                 let waiting = source.list_sources().ratings_waiting;
-                row.set_subtitle(&rating_writes_texts(waiting).subtitle);
+                row.set_subtitle(&tag_writes_texts(waiting).subtitle);
             }
         });
         if let Some(previous) = running.replace(Some(next)) {
@@ -151,6 +125,30 @@ fn rating_rows(shell: &Rc<Shell>, half_stars: &adw::SwitchRow, writes: &adw::Swi
         if let Some(task) = task.borrow_mut().take() {
             task.abort();
         }
+    });
+}
+
+/// The row that writes what Rufin already holds into the files, after asking.
+fn stored_tags(shell: &Rc<Shell>, row: &adw::ActionRow, write: &gtk::Button) {
+    let texts = tag_writes_texts(0);
+    row.set_title(&texts.stored_title);
+    row.set_subtitle(&texts.stored_subtitle);
+    let source = shell.products.source.clone();
+    write.connect_clicked(move |button| {
+        let resource = "preferences/dialogs/stored_tags.ui";
+        let builder = crate::ui_resource::builder(resource);
+        crate::objects!(builder, resource, { confirm: adw::AlertDialog });
+        let texts = tag_writes_texts(0);
+        confirm.set_heading(Some(&texts.heading));
+        confirm.set_body(&texts.body);
+        confirm.set_response_label("write", &texts.confirm);
+        let (weak, source) = (button.downgrade(), source.clone());
+        gtk::glib::spawn_future_local(async move {
+            let Some(button) = weak.upgrade() else { return };
+            if confirm.choose_future(Some(&button)).await == "write" {
+                source.write_stored_tags();
+            }
+        });
     });
 }
 

@@ -188,8 +188,8 @@ internal fun settingsSearchItems(model: RufinConnection, preferences: Preference
         row(translate("Skip low-rated tracks"), summary = translate("Leave out tracks rated two stars or lower"))
     }
     page(MoreDestination.Playback, PlaybackTab.Audio) {
-        rows(null, "Audio output", "Loudness normalization", "Normalization scope", "Target loudness", "Volume scale",
-            "Audio fade on play/pause")
+        rows(null, "Audio output", "Loudness normalization", "Normalization scope", "Target loudness", "Audio analysis",
+            "Store waveforms", "Analyze only while charging", "Volume scale", "Audio fade on play/pause")
         group("Bit-perfect playback")
         rows("Speed", "Playback speed", "Preserve pitch")
     }
@@ -240,8 +240,8 @@ internal fun settingsSearchItems(model: RufinConnection, preferences: Preference
     }
     page(MoreDestination.Advanced) {
         rows("Library", "Use sort tags", "Group albums by folder", "Split featured artists", "Listening overview")
-        rows("Ratings", "Enable partial star ratings", "Write ratings to files")
-        rows("Files", "Write EBU R128 tags to files", "Allow permanently deleting tracks")
+        rows("Ratings", "Enable partial star ratings")
+        rows("Files", "Automatically write tags to files", "Write stored values", "Allow permanently deleting tracks")
         rows("Security", "Secret storage")
         rows("Automation", "Let other apps control Rufin")
     }

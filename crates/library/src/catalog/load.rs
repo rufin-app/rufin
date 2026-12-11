@@ -409,6 +409,27 @@ fn user_data(handle: &Handle<'_>, snapshot: &mut Snapshot) -> LibraryResult<()> 
     Ok(())
 }
 
+/// What analysis measured from each track's audio, once every track is resident. The audio
+/// hashes come from their index, so no details row is read.
+fn measured(handle: &Handle<'_>, snapshot: &mut Snapshot) -> LibraryResult<()> {
+    let mut rows = handle.prepare(&format!(
+        "{} WHERE details.audio_hash IS NOT NULL",
+        crate::analysis::MEASURED
+    ))?;
+    while rows.step()? {
+        snapshot.set_measured(
+            TrackKey::from_raw(rows.int(0)),
+            crate::Measured::stored(
+                rows.optional_int(1),
+                rows.optional_int(2),
+                rows.optional_real(3),
+                rows.optional_real(4),
+            ),
+        );
+    }
+    Ok(())
+}
+
 /// Loads a Snapshot. It blocks the calling thread and runs the range readers beside it.
 pub(crate) fn snapshot(path: &Path) -> LibraryResult<Snapshot> {
     let mut snapshot = Snapshot::default();
@@ -421,7 +442,8 @@ pub(crate) fn snapshot(path: &Path) -> LibraryResult<Snapshot> {
         if first <= last {
             tracks(path, &mut snapshot, first, last)?;
         }
-        user_data(&handle, &mut snapshot)
+        user_data(&handle, &mut snapshot)?;
+        measured(&handle, &mut snapshot)
     });
     futures_executor::block_on(connection.close())?;
     loaded?;

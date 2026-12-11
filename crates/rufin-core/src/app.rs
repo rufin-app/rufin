@@ -239,9 +239,6 @@ where
     });
 
     let mut features = source.features();
-    features.push(Arc::new(crate::loudness::Normalization(Arc::downgrade(
-        &playback,
-    ))));
     features.push(Arc::new(crate::scrobbling::Listens(Arc::downgrade(
         &scrobbler,
     ))));

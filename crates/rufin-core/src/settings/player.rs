@@ -119,6 +119,56 @@ pub fn playback_rows(playback: PlaybackSettings) -> PlaybackRows {
     }
 }
 
+/// The words of the audio analysis settings, and of the question a client asks when a setting
+/// that uses a measurement turns on while analysis is off.
+#[cfg_attr(feature = "bindings", derive(uniffi::Record))]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
+pub struct AnalysisTexts {
+    pub title: String,
+    pub subtitle: String,
+    pub off: String,
+    pub as_you_play: String,
+    pub as_you_play_subtitle: String,
+    pub whole_library: String,
+    pub whole_library_subtitle: String,
+    /// The switch under the whole-library form that keeps every track's seekbar waveform.
+    pub waveforms_title: String,
+    pub waveforms_subtitle: String,
+    /// Android: the switch under the whole-library form that waits for the charger.
+    pub charging_title: String,
+    pub charging_subtitle: String,
+    pub heading: String,
+    pub body: String,
+    pub confirm: String,
+}
+
+#[cfg_attr(feature = "bindings", uniffi::export)]
+pub fn analysis_texts() -> AnalysisTexts {
+    use localization::tr;
+    AnalysisTexts {
+        title: tr("Audio analysis"),
+        subtitle: tr(
+            "Loudness, tempo and the seekbar waveform are measured from each track's audio",
+        ),
+        off: tr("Off"),
+        as_you_play: tr("As you play"),
+        as_you_play_subtitle: tr("Measures the playing track and the next few"),
+        whole_library: tr("Whole library"),
+        whole_library_subtitle: tr(
+            "Measures every track in the background. This can use significant CPU, battery, and network bandwidth for a long time",
+        ),
+        waveforms_title: tr("Store waveforms"),
+        waveforms_subtitle: tr("Keep the seekbar waveform of every track the analysis reads"),
+        charging_title: tr("Analyze only while charging"),
+        charging_subtitle: tr("The whole-library analysis waits while the device runs on battery"),
+        heading: tr("Turn On Audio Analysis?"),
+        body: tr(
+            "This uses what Rufin measures from each track's audio: loudness, tempo, the seekbar waveform and whether the file decodes whole.",
+        ),
+        confirm: tr("Turn On"),
+    }
+}
+
 /// What the Bit-perfect row beside the output choice shows.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
 #[serde(rename_all = "snake_case")]

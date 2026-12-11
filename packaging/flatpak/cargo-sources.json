@@ -1081,6 +1081,19 @@
     {
         "type": "archive",
         "archive-type": "tar-gzip",
+        "url": "https://static.crates.io/crates/bpm-key/bpm-key-0.1.0.crate",
+        "sha256": "b5a2c949429de5681f5ad1f41a6cd5b7315171ed2ceba0fd8d931535957fd70f",
+        "dest": "cargo/vendor/bpm-key-0.1.0"
+    },
+    {
+        "type": "inline",
+        "contents": "{\"package\": \"b5a2c949429de5681f5ad1f41a6cd5b7315171ed2ceba0fd8d931535957fd70f\", \"files\": {}}",
+        "dest": "cargo/vendor/bpm-key-0.1.0",
+        "dest-filename": ".cargo-checksum.json"
+    },
+    {
+        "type": "archive",
+        "archive-type": "tar-gzip",
         "url": "https://static.crates.io/crates/bstr/bstr-1.13.1.crate",
         "sha256": "6bb31b46c14244e20ee9984b11bf5c992b91fb6939fea616e3512c8baecdbe5f",
         "dest": "cargo/vendor/bstr-1.13.1"
@@ -1401,6 +1414,19 @@
         "type": "inline",
         "contents": "{\"package\": \"10cd79432192d1c0f4e1a0fef9527696cc039165d729fb41b3f4f4f354c2dc35\", \"files\": {}}",
         "dest": "cargo/vendor/chacha20poly1305-0.10.1",
+        "dest-filename": ".cargo-checksum.json"
+    },
+    {
+        "type": "archive",
+        "archive-type": "tar-gzip",
+        "url": "https://static.crates.io/crates/chromaprint-next/chromaprint-next-0.1.0.crate",
+        "sha256": "7771e0c40a406beee6f6e1104448c8d4d87c83e59808c689c19b0db6d14ed201",
+        "dest": "cargo/vendor/chromaprint-next-0.1.0"
+    },
+    {
+        "type": "inline",
+        "contents": "{\"package\": \"7771e0c40a406beee6f6e1104448c8d4d87c83e59808c689c19b0db6d14ed201\", \"files\": {}}",
+        "dest": "cargo/vendor/chromaprint-next-0.1.0",
         "dest-filename": ".cargo-checksum.json"
     },
     {
@@ -8343,6 +8369,19 @@
         "type": "inline",
         "contents": "{\"package\": \"046a7d674daf459825b32f5062056d6882db0d2f5a479fbd76ccfc870ac18709\", \"files\": {}}",
         "dest": "cargo/vendor/read-fonts-0.41.0",
+        "dest-filename": ".cargo-checksum.json"
+    },
+    {
+        "type": "archive",
+        "archive-type": "tar-gzip",
+        "url": "https://static.crates.io/crates/realfft/realfft-3.5.1.crate",
+        "sha256": "538895ccf2006b473aafbe8d72770e21038961ab67aae34f3c577485fc703a7d",
+        "dest": "cargo/vendor/realfft-3.5.1"
+    },
+    {
+        "type": "inline",
+        "contents": "{\"package\": \"538895ccf2006b473aafbe8d72770e21038961ab67aae34f3c577485fc703a7d\", \"files\": {}}",
+        "dest": "cargo/vendor/realfft-3.5.1",
         "dest-filename": ".cargo-checksum.json"
     },
     {

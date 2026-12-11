@@ -59,7 +59,6 @@ use queue::Sequence;
 use state::{AutoDjRequest, ClockSample, Command};
 use tracing::{debug, warn};
 
-use crate::loudness::LoudnessAnalysisOwner;
 use crate::lyrics::LyricsService;
 use crate::settings::SettingsFile;
 use crate::source::SourceOwner;
@@ -78,7 +77,6 @@ pub struct PlaybackOwner {
     visualizer_drain: Receiver<VisualizerPublication>,
     waveform: Arc<WaveformOwner>,
     video_previews: Arc<VideoPreviewOwner>,
-    pub(crate) loudness: Arc<LoudnessAnalysisOwner>,
     pub(crate) lyrics: Arc<LyricsService>,
     audio_outputs: fn() -> Vec<playback::AudioOutput>,
     scrobbler: Arc<Scrobbler>,
@@ -174,9 +172,7 @@ async fn follow_source(
                 if !crate::runtime::SelectedLibrary::same(now.as_ref(), selected.as_ref(), true) {
                     selected = now;
                     owner.library_changed(None);
-                    if owner.ebu_r128() {
-                        owner.loudness.library_changed();
-                    }
+                    owner.source.library_analysis_changed();
                 }
                 let now = mappings(&owner);
                 if now != mapped {
@@ -195,7 +191,7 @@ async fn follow_source(
                     return;
                 };
                 if switching {
-                    owner.loudness.cancel();
+                    owner.source.cancel_library_analysis();
                 }
             }
         }
@@ -366,11 +362,6 @@ impl PlaybackOwner {
         let owner = Arc::new_cyclic(|this| Self {
             this: this.clone(),
             catalog,
-            loudness: LoudnessAnalysisOwner::new(
-                runtime.clone(),
-                settings.clone(),
-                Arc::clone(&source),
-            ),
             settings,
             runtime: runtime.clone(),
             updates: playback::PlaybackUpdates::default(),
@@ -425,7 +416,18 @@ impl PlaybackOwner {
         let (kept, heard) = (owner.source.downloads().stream_cache_copies(), weak.clone());
         owner.runtime.spawn(async move {
             while let (Ok(media_uri), Some(owner)) = (kept.recv().await, heard.upgrade()) {
+                // A track of the near queue can be analysed from its copy now.
+                owner.source.analyze_near_again();
                 if let Some(active) = owner.active() {
+                    (active.downgrade()).post(move |player, _| player.copy_kept(&media_uri));
+                }
+            }
+        });
+        let (measured, heard) = (owner.source.measured_tracks(), weak.clone());
+        owner.runtime.spawn(async move {
+            while let (Ok(media_uri), Some(owner)) = (measured.recv().await, heard.upgrade()) {
+                // The next track resolves again with the loudness that was just measured.
+                if let Some(active) = owner.active().filter(|_| owner.ebu_r128()) {
                     (active.downgrade()).post(move |player, _| player.copy_kept(&media_uri));
                 }
             }
@@ -587,7 +589,7 @@ impl PlaybackOwner {
 
     fn take_active(&self) -> Option<Playback> {
         let active = self.active.lock().unwrap_or_else(|p| p.into_inner()).take();
-        self.loudness.cancel();
+        self.source.cancel_library_analysis();
         self.publish_current_media(None);
         self.updates.clear();
         active
@@ -1023,6 +1025,9 @@ impl PlaybackOwner {
             self.waveform
                 .settings_changed(self.current_media().map(|media| self.waveform_media(media)));
         }
+        if !crate::analysis::near_wanted(previous) && crate::analysis::near_wanted(current) {
+            self.source.analyze_near_again();
+        }
         // The player saves its own volume and mute; only an edit of the rest, the output
         // included, concerns it.
         let edited = playback::PlaybackSettings {
@@ -1094,6 +1099,11 @@ impl PlaybackOwner {
     /// How many tracks after the playing one the stream cache fetches on this network.
     pub(crate) fn stream_cache_ahead(&self) -> usize {
         (self.settings.load().ui).stream_cache_ahead(self.settings.metered())
+    }
+
+    /// The playing track and the ones after it, for analysis.
+    pub(crate) fn analyze_near(&self, tracks: Vec<library::TrackKey>) {
+        self.source.analyze_near(tracks);
     }
 
     pub(crate) fn play_ahead(
@@ -1255,10 +1265,6 @@ impl PlaybackOwner {
 
     fn waveform_media(&self, media: Arc<playback::CurrentMedia>) -> WaveformMedia {
         WaveformMedia {
-            request: StreamRequest::new(
-                (&media.row.track).media_uri.clone(),
-                waveform_quality(self.settings.stream_quality()),
-            ),
             media,
             source: Arc::clone(&self.source),
             catalog: Arc::clone(&self.catalog),
@@ -1494,6 +1500,18 @@ impl PlaybackOwner {
         } else if settings.ui.stream_cache_ahead(was) != settings.ui.stream_cache_ahead(metered) {
             // The stream cache fetches another number of tracks ahead on this network.
             let _ = self.stream_inputs_changed();
+        }
+        if was != metered {
+            // The whole-library analysis streams only where the network is not metered.
+            self.source.library_analysis_changed();
+        }
+    }
+
+    /// Whether the device runs on battery, which the whole-library analysis may wait out.
+    pub fn set_on_battery(&self, on_battery: bool) {
+        if self.settings.on_battery() != on_battery {
+            self.settings.set_on_battery(on_battery);
+            self.source.library_analysis_changed();
         }
     }
     pub fn remove(&self, position: usize) {
@@ -1773,12 +1791,6 @@ impl PlaybackOwner {
         }
         self.take_active();
     }
-}
-
-/// The quality the seekbar's waveform reads a track in. Its peaks need no more than the lowest
-/// rate, so a track its server encodes is not sent a second time at the listening rate.
-fn waveform_quality(quality: library::AudioQuality) -> library::AudioQuality {
-    crate::downloads::audio_quality_with_bitrate(quality, crate::downloads::AUDIO_BITRATES[0])
 }
 
 /// Opens a playable from the first usable of its download, its mapped file and its own local

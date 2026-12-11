@@ -306,7 +306,7 @@ pub(super) fn page(shell: &Rc<Shell>) -> gtk::Widget {
         move |_| bottom_bar_shell.player_ui.update_bottom_player(),
     );
     let waveform_shell = Rc::clone(shell);
-    shell.settings.bind_switch(
+    shell.settings.bind_analysis_switch(
         &waveform_row,
         "seekbar waveform setting",
         |settings| &mut settings.player_display.seekbar_waveform_enabled,

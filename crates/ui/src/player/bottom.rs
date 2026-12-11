@@ -263,7 +263,7 @@ pub struct PlayerActionControls {
 #[derive(Clone)]
 pub struct WaveformSeekBar {
     pub area: gtk::DrawingArea,
-    pub peaks: Rc<RefCell<Vec<(f64, f64)>>>,
+    pub peaks: Rc<RefCell<Vec<f64>>>,
     pub position: Rc<Cell<f64>>,
 }
 
@@ -332,7 +332,7 @@ impl WaveformSeekBar {
         &self.area
     }
 
-    pub fn set_peaks(&self, peaks: Option<&[(f64, f64)]>) {
+    pub fn set_peaks(&self, peaks: Option<&[f64]>) {
         let next = peaks.map(normalize_waveform_peaks).unwrap_or_default();
         *self.peaks.borrow_mut() = next;
         self.area.queue_draw();
@@ -412,19 +412,15 @@ pub fn waveform_fraction_for_x(area: &gtk::DrawingArea, x: f64) -> f64 {
     }
 }
 
-pub fn normalize_waveform_peaks(peaks: &[(f64, f64)]) -> Vec<(f64, f64)> {
-    let max = peaks
-        .iter()
-        .flat_map(|(left, right)| [*left, *right])
-        .filter(|value| value.is_finite())
-        .fold(0.0_f64, f64::max);
+/// The outline scaled so that its loudest point is full height; empty for silence.
+pub fn normalize_waveform_peaks(peaks: &[f64]) -> Vec<f64> {
+    let max = peaks.iter().copied().fold(0.0_f64, f64::max);
     if max <= f64::EPSILON {
         return Vec::new();
     }
     peaks
         .iter()
-        .filter(|(left, right)| left.is_finite() && right.is_finite())
-        .map(|(left, right)| ((left / max).clamp(0.0, 1.0), (right / max).clamp(0.0, 1.0)))
+        .map(|peak| (peak / max).clamp(0.0, 1.0))
         .collect()
 }
 
@@ -433,7 +429,7 @@ pub fn draw_waveform_seekbar(
     context: &gtk::cairo::Context,
     width: i32,
     height: i32,
-    peaks: &[(f64, f64)],
+    peaks: &[f64],
     position: f64,
     hover_position: Option<f64>,
 ) {
@@ -467,11 +463,7 @@ pub fn draw_waveform_seekbar(
             .max(start + 1)
             .min(peaks.len());
         let samples = &peaks[start..end];
-        let amplitude = samples
-            .iter()
-            .map(|(left, right)| (left + right) / 2.0)
-            .sum::<f64>()
-            / samples.len() as f64;
+        let amplitude = samples.iter().sum::<f64>() / samples.len() as f64;
         let amplitude = amplitude.powf(0.72);
         let bar_height = (amplitude * height * 0.86).clamp(2.0, height);
         let x = index as f64 * block;

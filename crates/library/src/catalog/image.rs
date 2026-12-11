@@ -17,7 +17,7 @@ use crate::{LibraryResult, SourceKey};
 
 const MAGIC: &[u8; 8] = b"RUFINCAT";
 /// Raised when the meaning of a record's fields or flags changes, or its fields are reordered.
-const REVISION: u8 = 9;
+const REVISION: u8 = 10;
 /// Records are written as they are in memory, so their sizes are part of the format.
 const FORMAT: [u8; 8] = [
     REVISION,
@@ -27,7 +27,7 @@ const FORMAT: [u8; 8] = [
     size_of::<TagRec>() as u8,
     size_of::<FolderRec>() as u8,
     size_of::<Stats>() as u8,
-    0,
+    size_of::<MeasuredRec>() as u8,
 ];
 
 /// The Store's identity and commit counter.
@@ -274,6 +274,8 @@ fn encode<W: std::io::Write>(snapshot: &Snapshot, stamp: &Stamp, out: W) -> std:
     out.family(&snapshot.folders);
     out.slice(&snapshot.stats.keys().copied().collect::<Vec<_>>());
     out.slice(&snapshot.stats.values().copied().collect::<Vec<_>>());
+    out.slice(&snapshot.measured.keys().copied().collect::<Vec<_>>());
+    out.slice(&snapshot.measured.values().copied().collect::<Vec<_>>());
     let playlists = &snapshot.playlists;
     out.len(playlists.records.len());
     for playlist in &playlists.records {
@@ -386,6 +388,12 @@ fn decode(bytes: &[u8]) -> Option<Snapshot> {
         return None;
     }
     snapshot.stats = slots.into_iter().zip(stats).collect();
+    let slots: Vec<u32> = input.slice()?;
+    let measured: Vec<MeasuredRec> = input.slice()?;
+    if slots.len() != measured.len() {
+        return None;
+    }
+    snapshot.measured = slots.into_iter().zip(measured).collect();
     let playlists = input.len()?;
     let mut records = Vec::with_capacity(playlists.min(1 << 20));
     for _ in 0..playlists {

@@ -55,18 +55,27 @@
             <property name="subtitle" translatable="yes">Sources that keep only whole stars get the rating rounded up</property>
           </object>
         </child>
-        <child>
-          <object class="AdwSwitchRow" id="rating_writes_row" />
-        </child>
       </object>
     </child>
     <child>
       <object class="AdwPreferencesGroup">
         <property name="title" translatable="yes">Files</property>
         <child>
-          <object class="AdwSwitchRow" id="write_ebu_tags_row">
-            <property name="title" translatable="yes">Write EBU R128 tags to files</property>
-            <property name="subtitle" translatable="yes">Store calculated loudness in supported music files</property>
+          <object class="AdwSwitchRow" id="tag_writes_row">
+            <property name="title-lines">0</property>
+            <property name="subtitle-lines">0</property>
+          </object>
+        </child>
+        <child>
+          <object class="AdwActionRow" id="stored_tags_row">
+            <property name="title-lines">0</property>
+            <property name="subtitle-lines">0</property>
+            <child type="suffix">
+              <object class="GtkButton" id="stored_tags_write">
+                <property name="label" translatable="yes">Write</property>
+                <property name="valign">center</property>
+              </object>
+            </child>
           </object>
         </child>
         <child>

@@ -286,6 +286,8 @@ internal class PlayerConnection(private val connection: RufinConnection) {
         withContext(Dispatchers.IO) { change(current) }
     }
     fun editPreferences(edit: SettingsOwner.() -> Unit) = action { changeSettings(edit) }
+    /** Turns audio analysis on in [form], then runs [then]: what asked for it. */
+    fun turnOnAnalysis(form: AnalysisForm, then: () -> Unit) = action { changeSettings { it.setAnalysisForm(form) }; then() }
     /** The Video toggle: every track with a video plays it, or none does. */
     fun toggleVideo() {
         val on = videoToggle != true

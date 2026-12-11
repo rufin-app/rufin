@@ -2,11 +2,14 @@ package app.rufin.rufin.player
 
 
 import app.rufin.rufin.ui.PagerTabs
+import app.rufin.rufin.shared.rufin_core.AnalysisForm
 import app.rufin.rufin.shared.rufin_core.SettingsOwner
+import app.rufin.rufin.shared.rufin_core.analysisTexts
 import app.rufin.rufin.shared.rufin_core.SettingsSection
 import app.rufin.rufin.settings.LocalSettingsSections
 import app.rufin.rufin.settings.sectionChanged
 import app.rufin.rufin.settings.confirmedReset
+import app.rufin.rufin.settings.analysisFirst
 import app.rufin.rufin.shared.rufin_core.SourceSummary
 import app.rufin.rufin.shared.rufin_core.showsServerRecommendations
 import app.rufin.rufin.shared.library.SameArtist
@@ -295,6 +298,16 @@ internal fun PlaybackPreferences(player: PlayerConnection, preferences: Preferen
                         if (rows?.targetLoudness == true) SettingsSliderNumber(translate("Target loudness"), playback.ebuR128TargetLufs,
                             options.minEbuR128TargetLufs..options.maxEbuR128TargetLufs, .1, unit = "LUFS",
                             default = options.defaultEbuR128TargetLufs, marks = options.ebuR128TargetMarks, enabled = off == null) { change { setEbuR128TargetLufs(it) } }
+                        val analysis = remember { analysisTexts() }
+                        val form = state.application.analysisForm
+                        PreferenceChoice(analysis.title, form.name,
+                            listOf(AnalysisForm.OFF.name to analysis.off, AnalysisForm.AS_YOU_PLAY.name to analysis.asYouPlay,
+                                AnalysisForm.WHOLE_LIBRARY.name to analysis.wholeLibrary),
+                            summary = analysis.subtitle, select = { change { setAnalysisForm(AnalysisForm.valueOf(it)) } })
+                        if (form == AnalysisForm.WHOLE_LIBRARY) {
+                            SettingsSwitch(analysis.waveformsTitle, state.application.storeLibraryWaveforms, analysis.waveformsSubtitle) { change { setStoreLibraryWaveforms(it) } }
+                            SettingsSwitch(analysis.chargingTitle, state.application.analysisWhileCharging, analysis.chargingSubtitle) { change { setAnalysisWhileCharging(it) } }
+                        }
                         PreferenceChoice(translate("Volume scale"), playback.volumeScale.name,
                             listOf(VolumeScale.PERCEPTUAL.name to translate("Perceptual"), VolumeScale.LINEAR.name to translate("Linear")),
                             select = { change { setVolumeScale(VolumeScale.valueOf(it)) } })
@@ -327,23 +340,18 @@ internal fun SimilarArtistsSwitch(preferences: PreferencesConnection) {
         summary = translate("Look up the artists that listeners play alongside the current one")) { preferences.changePreference { setAutoDjSimilarArtists(it) } }
 }
 
-/** Loudness normalization; EBU R128 analyses the whole library, so it asks first. */
+/** Loudness normalization. EBU R128 needs analysis: while it is off, the dialog that turns it on comes first. */
 @Composable
 internal fun LoudnessNormalizationChoice(player: PlayerConnection, enabled: Boolean = true) {
     val playback = player.settings?.playback ?: return
-    var confirmEbu by remember { mutableStateOf(false) }
+    val withAnalysis = analysisFirst(player)
     PreferenceChoice(translate("Loudness normalization"), playback.loudnessNormalization.name,
         listOf(LoudnessNormalization.OFF.name to translate("Off"), LoudnessNormalization.REPLAY_GAIN.name to "ReplayGain", LoudnessNormalization.EBU_R128.name to "EBU R128"),
         enabled = { enabled }, select = {
             val mode = LoudnessNormalization.valueOf(it)
-            if (mode == LoudnessNormalization.EBU_R128 && playback.loudnessNormalization != mode) confirmEbu = true
-            else player.editPreferences { setLoudnessNormalization(mode) }
+            val apply = { player.editPreferences { setLoudnessNormalization(mode) } }
+            if (mode == LoudnessNormalization.EBU_R128 && playback.loudnessNormalization != mode) withAnalysis(apply) else apply()
         })
-    if (confirmEbu) AlertDialog(onDismissRequest = { confirmEbu = false },
-        title = { Text(translate("Enable EBU R128 Analysis?")) },
-        text = { Text(translate("Rufin will calculate the missing EBU R128 metadata for the whole library. This can use significant CPU, battery, and network bandwidth for a long time.")) },
-        confirmButton = { TextButton({ confirmEbu = false; player.editPreferences { setLoudnessNormalization(LoudnessNormalization.EBU_R128) } }) { Text(translate("Enable")) } },
-        dismissButton = { TextButton({ confirmEbu = false }) { Text(translate("Cancel")) } })
 }
 
 @Composable

@@ -428,6 +428,8 @@ pub(super) struct Player {
     /// The playing track, whether its stream is read whole, and the ones after it, as the
     /// stream cache last heard of them.
     ahead: Option<(Option<library::TrackKey>, bool, Vec<library::TrackKey>)>,
+    /// The playing track and the ones after it, as analysis last heard them.
+    near: Vec<library::TrackKey>,
     pending_queue: Option<(u64, QueueCompletion, JoinHandle<()>)>,
     pending_hydration: Option<JoinHandle<()>>,
     queue_loading: bool,
@@ -513,6 +515,7 @@ impl Player {
             external_clock_millis: 0,
             sequence,
             ahead: None,
+            near: Vec::new(),
             pending_queue: None,
             pending_hydration: None,
             queue_loading: false,
@@ -3147,6 +3150,17 @@ impl Player {
         if self.ahead.as_ref() != Some(&ahead) {
             self.owner().play_ahead(ahead.0, ahead.1, ahead.2.clone());
             self.ahead = Some(ahead);
+        }
+        // Analysis hears the playing track and the next few, whether or not a stream cache
+        // fetches them.
+        let near = playing.map_or_else(Vec::new, |playing| {
+            let mut near = self.sequence.upcoming(crate::analysis::NEAR_AHEAD);
+            near.insert(0, playing);
+            near
+        });
+        if self.near != near {
+            self.owner().analyze_near(near.clone());
+            self.near = near;
         }
     }
 

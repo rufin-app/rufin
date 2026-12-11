@@ -164,6 +164,45 @@ impl Stats {
     }
 }
 
+/// What analysis measured from a track's audio. A length of u64::MAX, a NaN and an outcome of
+/// u8::MAX are not known.
+#[derive(Clone, Copy, Debug, Pod, Zeroable)]
+#[repr(C)]
+pub(crate) struct MeasuredRec {
+    decoded_micros: u64,
+    loudness_range: f64,
+    bpm: f64,
+    /// How the decode ended, as `analysis.outcome` stores it.
+    integrity: u8,
+    padding: [u8; 7],
+}
+
+impl From<crate::Measured> for MeasuredRec {
+    fn from(measured: crate::Measured) -> Self {
+        Self {
+            decoded_micros: measured.decoded_micros.unwrap_or(u64::MAX),
+            loudness_range: measured.loudness_range.unwrap_or(f64::NAN),
+            bpm: measured.bpm.unwrap_or(f64::NAN),
+            integrity: measured
+                .integrity
+                .map_or(u8::MAX, |outcome| outcome.stored() as u8),
+            padding: [0; 7],
+        }
+    }
+}
+
+impl From<MeasuredRec> for crate::Measured {
+    fn from(record: MeasuredRec) -> Self {
+        let real = |value: f64| (!value.is_nan()).then_some(value);
+        Self {
+            integrity: crate::DecodeOutcome::from_stored(i64::from(record.integrity)),
+            decoded_micros: (record.decoded_micros != u64::MAX).then_some(record.decoded_micros),
+            loudness_range: real(record.loudness_range),
+            bpm: real(record.bpm),
+        }
+    }
+}
+
 /// Records are plain bytes, so the image stores them as they are in memory. Keys are SQLite
 /// rowids, allocated upward from 1, so they fit in 32 bits.
 #[derive(Clone, Copy, Debug, Pod, Zeroable)]
@@ -501,6 +540,8 @@ pub(crate) struct Snapshot {
     pub(crate) folders: Family<FolderRec>,
     /// By track slot, only for tracks with plays or source counts.
     pub(crate) stats: HashMap<u32, Stats>,
+    /// By track slot, only for tracks whose audio analysis measured.
+    pub(crate) measured: HashMap<u32, MeasuredRec>,
     pub(crate) playlists: Family<PlaylistRec>,
     pub(crate) smart_playlists: BTreeMap<i64, SmartPlaylist>,
     pub(crate) playlist_folders: BTreeMap<i64, PlaylistFolder>,
@@ -557,6 +598,7 @@ impl Default for Snapshot {
             tags: Family::default(),
             folders: Family::default(),
             stats: HashMap::new(),
+            measured: HashMap::new(),
             playlists: Family::default(),
             smart_playlists: BTreeMap::new(),
             playlist_folders: BTreeMap::new(),
@@ -884,9 +926,40 @@ impl Snapshot {
         )
     }
 
+    /// What analysis holds for a track's audio.
+    pub(crate) fn set_measured(&mut self, key: TrackKey, measured: crate::Measured) {
+        let Some(slot) = self.tracks.slot(key.raw()) else {
+            return;
+        };
+        if measured == crate::Measured::default() {
+            self.measured.remove(&slot);
+        } else {
+            self.measured.insert(slot, measured.into());
+        }
+    }
+
+    pub(crate) fn measured(&self, slot: u32) -> crate::Measured {
+        self.measured
+            .get(&slot)
+            .map(|record| (*record).into())
+            .unwrap_or_default()
+    }
+
+    /// The tempo a track shows, sorts and matches by: its source's, else the measured one to
+    /// the nearest beat. A source's zero is no tempo, and shows only where none was measured.
+    pub(crate) fn bpm(&self, slot: u32, record: &TrackRec) -> Option<u16> {
+        let own = (record.bpm != u16::MAX).then_some(record.bpm);
+        let measured = || {
+            let bpm = self.measured(slot).bpm?;
+            Some(bpm.round().clamp(0.0, f64::from(u16::MAX - 1)) as u16)
+        };
+        own.filter(|bpm| *bpm != 0).or_else(measured).or(own)
+    }
+
     pub(crate) fn remove_track(&mut self, key: TrackKey) {
         if let Some(slot) = self.tracks.tombstone(key.raw()) {
             self.stats.remove(&slot);
+            self.measured.remove(&slot);
         }
     }
 
@@ -1338,6 +1411,7 @@ impl Snapshot {
         self.tags.shrink();
         self.folders.shrink();
         self.stats.shrink_to_fit();
+        self.measured.shrink_to_fit();
         self.playlists.shrink();
     }
 
@@ -1351,6 +1425,7 @@ impl Snapshot {
             + self.tags.bytes()
             + self.folders.bytes()
             + map_bytes(&self.stats)
+            + map_bytes(&self.measured)
             + self.playlists.bytes()
             + self
                 .playlists
@@ -1408,7 +1483,7 @@ impl Snapshot {
                     .map(|(slot, record)| {
                         let links = self.track_links(record);
                         format!(
-                            "{} {:?} album={:?} {:?} {:?} {:?} sort={:?} {:?} {:?} {} {} {} {} {} {} {} {} {} {} {:?} {:?}",
+                            "{} {:?} album={:?} {:?} {:?} {:?} sort={:?} {:?} {:?} {} {} {} {} {} {} {} {} {} {} {:?} {:?} {:?}",
                             record.key,
                             source(record.source),
                             self.albums.key_of(record.album),
@@ -1430,6 +1505,7 @@ impl Snapshot {
                             record.rating,
                             links,
                             self.stats.get(&slot),
+                            self.measured(slot),
                         )
                     })
                     .collect(),

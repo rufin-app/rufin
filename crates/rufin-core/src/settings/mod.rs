@@ -3,13 +3,13 @@ pub(crate) mod file;
 mod player;
 mod preferences;
 pub use app::{
-    AppearancePreferences, ApplicationPreferences, ArtistImageProvider, CoverProvider,
-    PlayerDisplayPreferences,
+    AnalysisForm, AppearancePreferences, ApplicationPreferences, ArtistImageProvider,
+    CoverProvider, PlayerDisplayPreferences,
 };
 pub(crate) use player::BIT_PERFECT_PROCESSING_OFF;
 pub use player::{
-    BitPerfectChoice, ExternalLyricsProvider, PlaybackRows, PlayerPreferenceOptions,
-    PlayerPreferences, SettingsError, bit_perfect_choice, playback_rows,
+    AnalysisTexts, BitPerfectChoice, ExternalLyricsProvider, PlaybackRows, PlayerPreferenceOptions,
+    PlayerPreferences, SettingsError, analysis_texts, bit_perfect_choice, playback_rows,
 };
 pub use preferences::{CommittedPreferences, PreferenceSubscription};
 pub use rufin_connect::IrohRelay;
@@ -269,6 +269,21 @@ impl StoredSettings {
         self.settle_server_recommendations();
     }
 
+    /// EBU R128 and the seekbar waveform measured tracks before analysis had to be turned on:
+    /// a file from before then that has either goes on measuring as tracks play. Returns
+    /// whether that changed it.
+    fn upgrade_analysis_form(&mut self) -> bool {
+        let measured = self.ui.playback.loudness_normalization
+            == playback::LoudnessNormalization::EbuR128
+            || self.ui.player_display.seekbar_waveform_enabled;
+        let application = &mut self.ui.application;
+        let upgrade = measured && application.analysis_form == app::AnalysisForm::Off;
+        if upgrade {
+            application.analysis_form = app::AnalysisForm::AsYouPlay;
+        }
+        upgrade
+    }
+
     /// A Home block added since this file was saved shows, in its default place among the
     /// shown ones; one the user removed stays removed.
     fn add_new_home_blocks(&mut self) {
@@ -366,6 +381,7 @@ pub struct SettingsFile {
     edits: Arc<OnceLock<Result<mpsc::SyncSender<Self>, String>>>,
     persistence_error: tokio::sync::watch::Sender<Option<String>>,
     metered: Arc<std::sync::atomic::AtomicBool>,
+    on_battery: Arc<std::sync::atomic::AtomicBool>,
     pub(crate) secret_storage_fallbacks: (
         async_channel::Sender<KeyringSecretStore>,
         async_channel::Receiver<KeyringSecretStore>,
@@ -424,6 +440,7 @@ impl SettingsFile {
             edits: Arc::new(OnceLock::new()),
             persistence_error: tokio::sync::watch::channel(None).0,
             metered: Arc::default(),
+            on_battery: Arc::default(),
             secret_storage_fallbacks: async_channel::unbounded(),
         })
     }
@@ -446,6 +463,7 @@ impl SettingsFile {
             edits: Arc::new(OnceLock::new()),
             persistence_error: tokio::sync::watch::channel(None).0,
             metered: Arc::default(),
+            on_battery: Arc::default(),
             secret_storage_fallbacks: async_channel::unbounded(),
         }
     }
@@ -486,6 +504,16 @@ impl SettingsFile {
     pub(crate) fn set_metered(&self, metered: bool) {
         self.metered
             .store(metered, std::sync::atomic::Ordering::Relaxed);
+    }
+
+    /// Whether the device runs on battery; only Android says so.
+    pub(crate) fn on_battery(&self) -> bool {
+        self.on_battery.load(std::sync::atomic::Ordering::Relaxed)
+    }
+
+    pub(crate) fn set_on_battery(&self, on_battery: bool) {
+        self.on_battery
+            .store(on_battery, std::sync::atomic::Ordering::Relaxed);
     }
 
     pub(crate) fn local_configuration(&self) -> Option<SourceConfiguration> {
@@ -1338,6 +1366,9 @@ const LEGACY_MIX_KEY: &str = "random_play";
 const LEGACY_TRANSLATIONS_KEY: &str = "prefer_translations";
 /// The switch the server share replaced: on played Rufin's picks alone, off the server's first.
 const LEGACY_SERVER_RECOMMENDATIONS_KEY: &str = "override_server_recommendations";
+/// The switches that wrote ratings, and measured loudness, into files before one switch
+/// wrote every tag: the app's, and the one among the playback settings.
+const LEGACY_TAG_WRITES: [&str; 2] = ["write_ratings", "write_ebu_r128_tags"];
 /// The cover provider Last.fm was, before its API took a paid subscription. A saved list
 /// keeps it in the file and loses it on every read.
 const LEGACY_LASTFM_COVERS: &str = "lastfm";
@@ -1383,6 +1414,27 @@ fn lift_source_ratings(settings: &mut serde_json::Value) -> bool {
     lifted
 }
 
+/// Takes out the two switches that each wrote one kind of tag, and turns the one switch on
+/// when the one for ratings was; the one for loudness is not carried over, and a switch the
+/// file already has stays. Returns whether the file had one.
+fn lift_tag_writes(settings: &mut serde_json::Value) -> bool {
+    let Some(fields) = settings.as_object_mut() else {
+        return false;
+    };
+    let [ratings, loudness] = LEGACY_TAG_WRITES;
+    let ratings = fields.remove(ratings);
+    let loudness = fields
+        .get_mut("playback")
+        .and_then(serde_json::Value::as_object_mut)
+        .and_then(|playback| playback.remove(loudness));
+    if ratings.as_ref().and_then(serde_json::Value::as_bool) == Some(true)
+        && !fields.contains_key("write_tags")
+    {
+        fields.insert("write_tags".into(), true.into());
+    }
+    ratings.is_some() || loudness.is_some()
+}
+
 pub(crate) fn decode_settings(
     raw: &serde_json::Value,
 ) -> Result<(StoredSettings, Vec<Vec<String>>), String> {
@@ -1426,6 +1478,7 @@ pub(crate) fn decode_settings(
         let share = if overrides { 0 } else { 100 };
         fields.insert("server_recommendation_share".into(), share.into());
     }
+    lift_tag_writes(&mut migrated);
     if let Some(providers) = migrated
         .get_mut("cover_providers")
         .and_then(serde_json::Value::as_array_mut)
@@ -1453,15 +1506,19 @@ fn read_startup_settings(path: &Path) -> Result<(StoredSettings, bool), String> 
     let Some(raw) = file::read(path)? else {
         return Ok((StoredSettings::default(), false));
     };
-    let (stored, unsupported) = decode_settings(&raw)?;
+    let (mut stored, unsupported) = decode_settings(&raw)?;
     if !unsupported.is_empty() {
         warn!(?unsupported, path = %path.display(),
             "using defaults for incompatible preferences; saved values remain intact");
     }
-    let migrated = raw.get(LEGACY_MIX_KEY).is_some()
+    // Only a file that never held the form is from before it.
+    let chose_form = raw.get("analysis_form").is_none() && stored.upgrade_analysis_form();
+    let migrated = chose_form
+        || raw.get(LEGACY_MIX_KEY).is_some()
         || raw.get(LEGACY_TRANSLATIONS_KEY).is_some()
         || raw.get(LEGACY_SERVER_RECOMMENDATIONS_KEY).is_some()
         || lift_source_ratings(&mut raw.clone())
+        || lift_tag_writes(&mut raw.clone())
         || raw.get("equalizer").is_none()
             && raw
                 .get("playback")
@@ -1587,6 +1644,9 @@ pub(crate) fn write_settings(
         );
     }
     lift_source_ratings(&mut merged);
+    if lift_tag_writes(&mut merged) {
+        merged["write_tags"] = value.ui.application.write_tags.into();
+    }
     if merged.get("equalizer").is_none() {
         merged["equalizer"] = serde_json::to_value(&value.equalizer).map_err(|e| e.to_string())?;
     }
@@ -1804,14 +1864,53 @@ mod tests {
         )
         .unwrap();
         let opened = SettingsFile::open(path.clone()).unwrap().load();
-        assert!(opened.ui.application.write_ratings);
+        // The switch that wrote ratings is the one that writes every tag now.
+        assert!(opened.ui.application.write_tags);
         // A peer's switch was its owner's choice.
         assert!(!opened.ui.application.half_stars);
         let choices = fs::read_to_string(&path).unwrap();
-        assert!(choices.contains("write_ratings = true"));
+        assert!(choices.contains("write_tags = true") && !choices.contains("write_ratings"));
         let state = fs::read_to_string(directory.path().join("state.json")).unwrap();
         assert!(!state.contains("enable_half_stars") && !state.contains("write_ratings"));
         assert_eq!(*SettingsFile::open(path).unwrap().load(), *opened);
+    }
+
+    #[test]
+    fn the_loudness_tag_switch_goes_and_ebu_r128_goes_on_measuring_as_tracks_play() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("rufin.toml");
+        fs::write(
+            &path,
+            "[playback]\nloudness_normalization = \"EbuR128\"\nwrite_ebu_r128_tags = true\n",
+        )
+        .unwrap();
+        let opened = SettingsFile::open(path.clone()).unwrap().load();
+        // The switch that wrote loudness tags is not carried over.
+        assert!(!opened.ui.application.write_tags);
+        // EBU R128 measured tracks, and goes on doing so as they play.
+        assert_eq!(
+            opened.ui.application.analysis_form,
+            app::AnalysisForm::AsYouPlay
+        );
+        let choices = fs::read_to_string(&path).unwrap();
+        assert!(choices.contains("write_tags = false") && !choices.contains("write_ebu_r128_tags"));
+        assert!(choices.contains("form = \"AsYouPlay\""));
+        assert_eq!(*SettingsFile::open(path).unwrap().load(), *opened);
+
+        // Analysis stays off for whoever used nothing that measures, and a form turned off
+        // by hand is no upgrade.
+        let fresh = directory.path().join("fresh").join("rufin.toml");
+        fs::create_dir_all(fresh.parent().unwrap()).unwrap();
+        let opened = SettingsFile::open(fresh.clone()).unwrap().load();
+        assert_eq!(opened.ui.application.analysis_form, app::AnalysisForm::Off);
+        fs::write(
+            &fresh,
+            "[playback]\nloudness_normalization = \"EbuR128\"\n[analysis]\nform = \"Off\"\n",
+        )
+        .unwrap();
+        let opened = SettingsFile::open(fresh).unwrap().load();
+        assert_eq!(opened.ui.application.analysis_form, app::AnalysisForm::Off);
+        assert!(!opened.ui.application.write_tags);
     }
 
     #[test]
