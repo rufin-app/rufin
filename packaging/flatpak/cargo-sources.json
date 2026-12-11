@@ -2277,14 +2277,14 @@
     {
         "type": "archive",
         "archive-type": "tar-gzip",
-        "url": "https://static.crates.io/crates/digest_auth/digest_auth-0.3.1.crate",
-        "sha256": "3054f4e81d395e50822796c5e99ca522e6ba7be98947d6d4b0e5e61640bdb894",
-        "dest": "cargo/vendor/digest_auth-0.3.1"
+        "url": "https://static.crates.io/crates/digest_auth/digest_auth-0.4.0.crate",
+        "sha256": "2876f170832f2202830b796c115a0e6bf3bd84271c9ca69edb232eec9ffb0c67",
+        "dest": "cargo/vendor/digest_auth-0.4.0"
     },
     {
         "type": "inline",
-        "contents": "{\"package\": \"3054f4e81d395e50822796c5e99ca522e6ba7be98947d6d4b0e5e61640bdb894\", \"files\": {}}",
-        "dest": "cargo/vendor/digest_auth-0.3.1",
+        "contents": "{\"package\": \"2876f170832f2202830b796c115a0e6bf3bd84271c9ca69edb232eec9ffb0c67\", \"files\": {}}",
+        "dest": "cargo/vendor/digest_auth-0.4.0",
         "dest-filename": ".cargo-checksum.json"
     },
     {
