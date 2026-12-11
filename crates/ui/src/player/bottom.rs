@@ -333,7 +333,7 @@ impl WaveformSeekBar {
     }
 
     pub fn set_peaks(&self, peaks: Option<&[f64]>) {
-        let next = peaks.map(normalize_waveform_peaks).unwrap_or_default();
+        let next = peaks.map(<[f64]>::to_vec).unwrap_or_default();
         *self.peaks.borrow_mut() = next;
         self.area.queue_draw();
     }
@@ -412,18 +412,6 @@ pub fn waveform_fraction_for_x(area: &gtk::DrawingArea, x: f64) -> f64 {
     }
 }
 
-/// The outline scaled so that its loudest point is full height; empty for silence.
-pub fn normalize_waveform_peaks(peaks: &[f64]) -> Vec<f64> {
-    let max = peaks.iter().copied().fold(0.0_f64, f64::max);
-    if max <= f64::EPSILON {
-        return Vec::new();
-    }
-    peaks
-        .iter()
-        .map(|peak| (peak / max).clamp(0.0, 1.0))
-        .collect()
-}
-
 pub fn draw_waveform_seekbar(
     area: &gtk::DrawingArea,
     context: &gtk::cairo::Context,
@@ -450,21 +438,16 @@ pub fn draw_waveform_seekbar(
     let block = bar_width + gap;
     let bar_count = ((width + gap) / block).floor().max(1.0) as usize;
 
-    if peaks.is_empty() {
+    // Core says how tall each bar is; silence has none.
+    let bars = rufin_core::runtime::waveform_bars(peaks.to_vec(), bar_count as u32);
+    if bars.is_empty() {
         set_waveform_source(context, &color, 0.32);
         context.rectangle(0.0, center_y - 1.0, width, 2.0);
         let _ = context.fill();
         return;
     }
 
-    for index in 0..bar_count {
-        let start = index * peaks.len() / bar_count;
-        let end = ((index + 1) * peaks.len() / bar_count)
-            .max(start + 1)
-            .min(peaks.len());
-        let samples = &peaks[start..end];
-        let amplitude = samples.iter().sum::<f64>() / samples.len() as f64;
-        let amplitude = amplitude.powf(0.72);
+    for (index, amplitude) in bars.into_iter().enumerate() {
         let bar_height = (amplitude * height * 0.86).clamp(2.0, height);
         let x = index as f64 * block;
         let center_x = x + bar_width / 2.0;
