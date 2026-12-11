@@ -1042,53 +1042,138 @@ fn settings_encryption_key() -> SecretKey {
     )
 }
 
-fn settings_key(secrets: &dyn SecretStore, create: bool) -> Result<age::x25519::Identity, String> {
-    use age::secrecy::ExposeSecret as _;
-    let key = settings_encryption_key();
-    if let Some(value) = secrets
-        .load_secret(&key)
-        .map_err(|error| error.to_string())?
-    {
-        return value.parse().map_err(|error: &str| error.to_string());
+/// An age key Rufin keeps. New keys are post-quantum; an X25519 key made before age deprecated
+/// it still opens what was sealed to it.
+#[derive(Clone)]
+pub(crate) enum AgeKey {
+    PostQuantum(age::pq::Identity),
+    X25519(age::x25519::Identity),
+}
+
+impl AgeKey {
+    pub(crate) fn generate() -> Self {
+        Self::PostQuantum(age::pq::Identity::generate())
     }
-    if !create {
-        return Err("Saved credentials are locked or unavailable".into());
+
+    fn is_post_quantum(&self) -> bool {
+        matches!(self, Self::PostQuantum(_))
+    }
+
+    pub(crate) fn text(&self) -> String {
+        use age::secrecy::ExposeSecret as _;
+        match self {
+            Self::PostQuantum(key) => key.to_string().expose_secret().to_owned(),
+            Self::X25519(key) => key.to_string().expose_secret().to_owned(),
+        }
+    }
+
+    pub(crate) fn seal(&self, bytes: &[u8]) -> Result<Vec<u8>, String> {
+        let recipient: Box<dyn age::Recipient> = match self {
+            Self::PostQuantum(key) => Box::new(key.to_public()),
+            Self::X25519(key) => Box::new(key.to_public()),
+        };
+        let mut output = age::Encryptor::with_recipients(std::iter::once(recipient.as_ref()))
+            .map_err(|error| error.to_string())?
+            .wrap_output(Vec::new())
+            .map_err(|error| error.to_string())?;
+        output.write_all(bytes).map_err(|error| error.to_string())?;
+        output.finish().map_err(|error| error.to_string())
+    }
+
+    /// Opens what was sealed to any of `keys`.
+    pub(crate) fn open(keys: &[AgeKey], bytes: &[u8]) -> Result<Vec<u8>, String> {
+        use std::io::Read as _;
+        let mut input = age::Decryptor::new(bytes)
+            .map_err(|error| error.to_string())?
+            .decrypt(keys.iter().map(|key| match key {
+                Self::PostQuantum(key) => key as &dyn age::Identity,
+                Self::X25519(key) => key as &dyn age::Identity,
+            }))
+            .map_err(|error| error.to_string())?;
+        let mut plain = Vec::new();
+        input
+            .read_to_end(&mut plain)
+            .map_err(|error| error.to_string())?;
+        Ok(plain)
+    }
+}
+
+impl std::str::FromStr for AgeKey {
+    type Err = String;
+
+    fn from_str(text: &str) -> Result<Self, String> {
+        if text.starts_with("AGE-SECRET-KEY-PQ-") {
+            text.parse().map(Self::PostQuantum)
+        } else {
+            text.parse().map(Self::X25519)
+        }
+        .map_err(|error: &str| error.to_string())
+    }
+}
+
+/// Whether `encrypted` was sealed to an X25519 key.
+fn sealed_to_x25519(encrypted: &str) -> bool {
+    use base64::Engine as _;
+    base64::engine::general_purpose::STANDARD
+        .decode(encrypted)
+        .ok()
+        .and_then(|bytes| {
+            age::Decryptor::new(bytes.as_slice())
+                .ok()?
+                .has_recipient_stanza_tag("X25519")
+        })
+        .unwrap_or(false)
+}
+
+fn load_settings_key(secrets: &dyn SecretStore) -> Result<Option<Vec<AgeKey>>, String> {
+    secrets
+        .load_secret(&settings_encryption_key())
+        .map_err(|error| error.to_string())?
+        .map(|value| value.lines().map(str::parse).collect())
+        .transpose()
+}
+
+fn save_settings_key(secrets: &dyn SecretStore, keys: &[AgeKey]) -> Result<(), String> {
+    let text = keys.iter().map(AgeKey::text).collect::<Vec<_>>().join("\n");
+    secrets
+        .save_secret(&settings_encryption_key(), &text)
+        .map_err(|error| error.to_string())
+}
+
+/// The settings key: the post-quantum key credentials are sealed to first, then the X25519 key
+/// older credentials were sealed to, kept until they are resealed.
+fn settings_key(secrets: &dyn SecretStore, create: bool) -> Result<Vec<AgeKey>, String> {
+    match load_settings_key(secrets)? {
+        Some(keys) if !create || keys.first().is_some_and(AgeKey::is_post_quantum) => {
+            return Ok(keys);
+        }
+        None if !create => return Err("Saved credentials are locked or unavailable".into()),
+        _ => {}
     }
     static CREATION: Mutex<()> = Mutex::new(());
     let _creation = CREATION
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner());
-    if let Some(value) = secrets
-        .load_secret(&key)
-        .map_err(|error| error.to_string())?
-    {
-        return value.parse().map_err(|error: &str| error.to_string());
+    let mut keys = load_settings_key(secrets)?.unwrap_or_default();
+    if !keys.first().is_some_and(AgeKey::is_post_quantum) {
+        keys.insert(0, AgeKey::generate());
+        save_settings_key(secrets, &keys)?;
     }
-    let identity = age::x25519::Identity::generate();
-    secrets
-        .save_secret(&key, identity.to_string().expose_secret())
-        .map_err(|error| error.to_string())?;
-    Ok(identity)
+    Ok(keys)
+}
+
+fn seal_secret(secrets: &dyn SecretStore, value: &str) -> Result<String, String> {
+    use base64::Engine as _;
+    let keys = settings_key(secrets, true)?;
+    Ok(base64::engine::general_purpose::STANDARD.encode(keys[0].seal(value.as_bytes())?))
 }
 
 pub(crate) fn seal_credential(
     secrets: &dyn SecretStore,
     value: &str,
 ) -> Result<Credential, String> {
-    use base64::Engine as _;
-    let identity = settings_key(secrets, true)?;
-    let recipient = identity.to_public();
-    let mut output =
-        age::Encryptor::with_recipients(std::iter::once(&recipient as &dyn age::Recipient))
-            .map_err(|error| error.to_string())?
-            .wrap_output(Vec::new())
-            .map_err(|error| error.to_string())?;
-    output
-        .write_all(value.as_bytes())
-        .map_err(|error| error.to_string())?;
     Ok(Credential::Sealed {
-        encrypted: base64::engine::general_purpose::STANDARD
-            .encode(output.finish().map_err(|error| error.to_string())?),
+        encrypted: seal_secret(secrets, value)?,
         session: !secrets.is_persistent(),
     })
 }
@@ -1098,25 +1183,18 @@ pub(crate) fn load_provider_secret(
     credential: &Credential,
 ) -> Result<Option<String>, String> {
     use base64::Engine as _;
-    use std::io::Read as _;
     let Credential::Sealed { encrypted, .. } = credential else {
         return secrets
             .load_secret(&provider_secret_key(credential))
             .map_err(|error| error.to_string());
     };
-    let identity = settings_key(secrets, false)?;
+    let keys = settings_key(secrets, false)?;
     let bytes = base64::engine::general_purpose::STANDARD
         .decode(encrypted)
         .map_err(|error| error.to_string())?;
-    let mut input = age::Decryptor::new(bytes.as_slice())
-        .map_err(|error| error.to_string())?
-        .decrypt(std::iter::once(&identity as &dyn age::Identity))
-        .map_err(|error| error.to_string())?;
-    let mut value = String::new();
-    input
-        .read_to_string(&mut value)
-        .map_err(|error| error.to_string())?;
-    Ok(Some(value))
+    String::from_utf8(AgeKey::open(&keys, &bytes)?)
+        .map(Some)
+        .map_err(|error| error.to_string())
 }
 
 fn scrobbling_secrets_present(settings: &ScrobblingSettings) -> bool {
@@ -1267,11 +1345,77 @@ pub(crate) fn load_scrobbling_settings(
     }
 }
 
-/// Seals source credentials saved before they were sealed.
-pub(crate) fn migrate_source_credentials(
+/// Reseals credentials sealed to the settings key's X25519 key under its post-quantum key, then
+/// drops the X25519 key. Until then the saved key holds both, so every step can be interrupted.
+fn reseal_credentials(file: &SettingsFile, secrets: &dyn SecretStore) -> Result<(), String> {
+    let Some(keys) = load_settings_key(secrets)? else {
+        return Ok(());
+    };
+    if keys.iter().all(AgeKey::is_post_quantum) {
+        return Ok(());
+    }
+    let keys = settings_key(secrets, true)?;
+    let mut resealed = std::collections::BTreeMap::new();
+    let stored = file.load();
+    let sealed = stored
+        .sources
+        .connections()
+        .filter_map(|source| source.credential.as_ref())
+        .chain(stored.scrobbling_credentials.values());
+    for credential in sealed {
+        let Credential::Sealed { encrypted, .. } = credential else {
+            continue;
+        };
+        if !sealed_to_x25519(encrypted) || resealed.contains_key(encrypted) {
+            continue;
+        }
+        // A credential that no longer opens is asked for again, as before.
+        let next = match load_provider_secret(secrets, credential) {
+            Ok(value) => Some(seal_secret(secrets, &value.unwrap_or_default())?),
+            Err(error) => {
+                warn!(%error, "could not open a saved credential to reseal it");
+                None
+            }
+        };
+        resealed.insert(encrypted.clone(), next);
+    }
+    file.update(|stored| {
+        let sealed = stored
+            .sources
+            .connections_mut()
+            .filter_map(|source| source.credential.as_mut())
+            .chain(stored.scrobbling_credentials.values_mut());
+        for credential in sealed {
+            if let Credential::Sealed { encrypted, .. } = credential
+                && let Some(Some(next)) = resealed.get(encrypted.as_str())
+            {
+                *encrypted = next.clone();
+            }
+        }
+        Ok(())
+    })?;
+    let stored = file.load();
+    let pending = stored
+        .sources
+        .connections()
+        .filter_map(|source| source.credential.as_ref())
+        .chain(stored.scrobbling_credentials.values())
+        .any(|credential| {
+            matches!(credential, Credential::Sealed { encrypted, .. }
+                if sealed_to_x25519(encrypted) && !resealed.contains_key(encrypted))
+        });
+    if pending {
+        return Ok(());
+    }
+    save_settings_key(secrets, &keys[..1])
+}
+
+/// Seals credentials saved before they were sealed, and reseals those sealed to an X25519 key.
+pub(crate) fn migrate_credentials(
     file: &SettingsFile,
     secrets: &dyn SecretStore,
 ) -> Result<(), String> {
+    reseal_credentials(file, secrets)?;
     let mut replacements = std::collections::BTreeMap::new();
     for source in file.load().sources.connections() {
         if let Some(Credential::Legacy(reference)) = &source.credential {
@@ -2078,6 +2222,43 @@ mod tests {
                 .listenbrainz
                 .user_token,
             "new"
+        );
+    }
+
+    #[test]
+    fn credentials_sealed_to_an_x25519_key_are_resealed_post_quantum() {
+        use base64::Engine as _;
+        let file = SettingsFile::memory();
+        let secrets = secrets::MemorySecretStore::new();
+        let legacy: AgeKey =
+            "AGE-SECRET-KEY-1GQ9778VQXMMJVE8SK7J6VT8UJ4HDQAJUVSFCWCM02D8GEWQ72PVQ2Y5J33"
+                .parse()
+                .unwrap();
+        save_settings_key(&secrets, std::slice::from_ref(&legacy)).unwrap();
+        let sealed = Credential::Sealed {
+            encrypted: base64::engine::general_purpose::STANDARD
+                .encode(legacy.seal(b"token").unwrap()),
+            session: false,
+        };
+        file.update(|stored| {
+            stored
+                .scrobbling_credentials
+                .insert("listenbrainz".into(), sealed.clone());
+            Ok(())
+        })
+        .unwrap();
+
+        migrate_credentials(&file, &secrets).unwrap();
+
+        let keys = load_settings_key(&secrets).unwrap().unwrap();
+        assert!(keys.len() == 1 && keys[0].is_post_quantum());
+        let credential = file.load().scrobbling_credentials["listenbrainz"].clone();
+        assert!(!sealed_to_x25519(credential.as_str()));
+        assert_eq!(
+            load_provider_secret(&secrets, &credential)
+                .unwrap()
+                .as_deref(),
+            Some("token")
         );
     }
 

@@ -734,7 +734,7 @@ async fn released_stores_upgrade_with_their_user_data() {
         );
         // The file index keeps its rows and the inputs of its accepted CUE sheet.
         assert_eq!(
-            values(&mut raw, "SELECT json_array((SELECT json_group_array(json_array(file_key,kind,relative_path,state)) FROM files),(SELECT json_group_array(json_array(file_key,position,path)) FROM file_inputs))").await,
+            values(&mut raw, "SELECT json_array(json((SELECT json_group_array(json_array(file_key,kind,relative_path,state)) FROM files)),json((SELECT json_group_array(json_array(file_key,position,path)) FROM file_inputs)))").await,
             [r#"[[[1,"directory","Album","accepted"],[2,"media","Album/01.flac","accepted"],[3,"cue","Album/album.cue","accepted"],[4,"media","Album/album.flac","accepted"]],[[3,0,"/music/Album/album.flac"]]]"#],
             "{version}"
         );

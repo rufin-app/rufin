@@ -22,7 +22,7 @@
   "semanticCommits": "enabled",
   "semanticCommitType": "deps",
   "semanticCommitScope": null,
-  "minimumReleaseAge": "7 days",
+  "minimumReleaseAge": "2 days",
   "automerge": true,
   "digest": {
     "description": "A digest update has no release date of its own and is aged against the tag it follows.",
@@ -49,11 +49,6 @@
         ],
         "executionMode": "branch"
       }
-    },
-    {
-      "description": "vodozemac 0.11 needs curve25519-dalek 5.0.0, which smb 0.12.1 pins to 5.0.0-rc.1 through sspi. Remove when smb moves to an sspi without that pin.",
-      "matchPackageNames": ["vodozemac"],
-      "allowedVersions": "<0.11"
     }
   ]
 }

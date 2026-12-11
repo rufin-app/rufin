@@ -6,8 +6,11 @@ mod records;
 mod session;
 
 use crate::string_error;
-use crate::{playback::PlaybackOwner, settings::SettingsOwner, source::SourceOwner};
-use age::secrecy::ExposeSecret;
+use crate::{
+    playback::PlaybackOwner,
+    settings::{AgeKey, SettingsOwner},
+    source::SourceOwner,
+};
 use records::{DeviceValue, Receiving, Records};
 use rufin_connect::{
     ConnectNetwork, Credentials, IrohRelay, NetworkConfig, NetworkEvent, Store,
@@ -609,7 +612,7 @@ impl ConnectOwner {
         }
     }
 
-    async fn profile_key(&self, profile: &str) -> Result<Option<age::x25519::Identity>, String> {
+    async fn profile_key(&self, profile: &str) -> Result<Option<AgeKey>, String> {
         self.secret(profile_key(&self.identity_reference()?, profile))
             .await?
             .map(|key| key.parse().map_err(string_error))
@@ -674,7 +677,7 @@ impl ConnectOwner {
         self: &Arc<Self>,
         store: Store,
         profile: String,
-        key: age::x25519::Identity,
+        key: AgeKey,
         folder: Option<String>,
     ) -> Result<(), String> {
         let network = self.network().await?;
@@ -971,7 +974,7 @@ impl ConnectOwner {
         name: String,
     ) -> Result<(), String> {
         let _action = self.actions.lock().await;
-        let identity: age::x25519::Identity = key.parse().map_err(string_error)?;
+        let identity: AgeKey = key.parse()?;
         self.status.send_modify(|status| {
             status.pairing = None;
             status.connecting = true;
@@ -1203,10 +1206,10 @@ impl ConnectOwner {
         }
         let network = self.network().await?;
         let profile = rufin_connect::store::new_profile();
-        let key = age::x25519::Identity::generate();
+        let key = AgeKey::generate();
         self.save_secret(
             profile_key(&self.identity_reference()?, &profile),
-            key.to_string().expose_secret().to_owned(),
+            key.text(),
         )
         .await?;
         let store = Store::create(&self.store_path(), &network.identity())
