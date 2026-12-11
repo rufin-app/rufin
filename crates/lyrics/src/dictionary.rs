@@ -14,8 +14,8 @@ uniffi::custom_type!(PathBuf, String, {
 });
 
 // The IPADIC that lindera's own release publishes, for the lindera in Cargo.lock: lindera reads
-// only its own major version's dictionary format. `cargo run -p xtask -- generate
-// lindera-dictionary` writes both values after checking that lindera reads the archive.
+// only its own major version's dictionary format. `cargo run --locked -p japanese-dictionary`
+// writes both values after checking that lindera reads the archive.
 const LINDERA_VERSION: &str = "7.4.0";
 const DICTIONARY_SHA256: &str = "d8be5914eec88b9eb887a23f4084bb5f64c925ce809f828c9f1ecb2bf4a7aa1c";
 
