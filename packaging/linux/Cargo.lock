@@ -1843,15 +1843,15 @@ dependencies = [
 
 [[package]]
 name = "digest_auth"
-version = "0.3.1"
+version = "0.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3054f4e81d395e50822796c5e99ca522e6ba7be98947d6d4b0e5e61640bdb894"
+checksum = "2876f170832f2202830b796c115a0e6bf3bd84271c9ca69edb232eec9ffb0c67"
 dependencies = [
- "digest 0.10.7",
+ "digest 0.11.3",
  "hex",
- "md-5 0.10.6",
- "rand 0.8.8",
- "sha2 0.10.9",
+ "md-5 0.11.0",
+ "rand 0.10.5",
+ "sha2 0.11.3",
 ]
 
 [[package]]
