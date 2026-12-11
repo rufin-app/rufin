@@ -112,3 +112,21 @@ fn checked_archive(version: &str) -> Result<String> {
     }
     Ok(sha256)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // Renovate merges a lindera bump even when this tool failed on it.
+    #[test]
+    fn pin_follows_locked_lindera() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let locked = locked_version(&fs::read_to_string(root.join("Cargo.lock")).unwrap());
+        let source = fs::read_to_string(root.join(SOURCE)).unwrap();
+        assert_eq!(
+            constant(&source, "LINDERA_VERSION").unwrap(),
+            locked.unwrap(),
+            "run `cargo run --locked -p japanese-dictionary`"
+        );
+    }
+}
