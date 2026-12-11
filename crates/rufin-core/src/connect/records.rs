@@ -3,7 +3,6 @@
 //! for kinds that live nowhere else; the others are encoded again when a row leaves.
 use std::{
     collections::{BTreeMap, HashMap, HashSet},
-    io::{Read as _, Write as _},
     sync::{Arc, Mutex, Weak},
 };
 
@@ -16,7 +15,8 @@ use serde_json::{Value, json};
 
 use super::{ConnectOwner, session::SessionValue};
 use crate::settings::{
-    ConfiguredSource, load_provider_secret, read_scrobbling, seal_credential, store_scrobbling,
+    AgeKey, ConfiguredSource, load_provider_secret, read_scrobbling, seal_credential,
+    store_scrobbling,
 };
 use crate::string_error;
 
@@ -299,7 +299,7 @@ pub(super) struct Records {
     owner: Weak<ConnectOwner>,
     pub(super) store: Store,
     pub(super) device: String,
-    key: age::x25519::Identity,
+    key: AgeKey,
     pub(super) catalog: Arc<library::Catalog>,
     /// Diff passes and applies run one at a time, so the pass after an apply finds its rows.
     work: tokio::sync::Mutex<()>,
@@ -313,7 +313,7 @@ impl Records {
         owner: &Arc<ConnectOwner>,
         store: Store,
         device: String,
-        key: age::x25519::Identity,
+        key: AgeKey,
     ) -> Arc<Self> {
         Arc::new(Self {
             owner: Arc::downgrade(owner),
@@ -334,30 +334,16 @@ impl Records {
     }
 
     pub(super) fn key_text(&self) -> String {
-        use age::secrecy::ExposeSecret;
-        self.key.to_string().expose_secret().to_owned()
+        self.key.text()
     }
 
     /// Encrypts to the profile key.
     pub(super) fn encrypt(&self, bytes: &[u8]) -> Result<Vec<u8>, String> {
-        let recipient = self.key.to_public();
-        let mut output =
-            age::Encryptor::with_recipients(std::iter::once(&recipient as &dyn age::Recipient))
-                .map_err(string_error)?
-                .wrap_output(Vec::new())
-                .map_err(string_error)?;
-        output.write_all(bytes).map_err(string_error)?;
-        output.finish().map_err(string_error)
+        self.key.seal(bytes)
     }
 
     pub(super) fn decrypt(&self, bytes: &[u8]) -> Result<Vec<u8>, String> {
-        let mut input = age::Decryptor::new(bytes)
-            .map_err(string_error)?
-            .decrypt(std::iter::once(&self.key as &dyn age::Identity))
-            .map_err(string_error)?;
-        let mut plain = Vec::new();
-        input.read_to_end(&mut plain).map_err(string_error)?;
-        Ok(plain)
+        AgeKey::open(std::slice::from_ref(&self.key), bytes)
     }
 
     pub(super) async fn load_devices(&self) -> Result<(), String> {

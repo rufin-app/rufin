@@ -66,13 +66,14 @@ where
     }
     let stored = settings.load();
     let secrets = Arc::new(SwitchableSecretStore::new(platform_secret_store(&settings)));
-    // Source credentials saved before they were sealed are sealed once; the keyring may wait.
+    // Credentials saved before they were sealed, or sealed to an X25519 key, are sealed once; the
+    // keyring may wait.
     let (legacy_settings, legacy_secrets) = (settings.clone(), Arc::clone(&secrets));
     runtime.spawn_blocking(move || {
         if let Err(error) =
-            crate::settings::migrate_source_credentials(&legacy_settings, legacy_secrets.as_ref())
+            crate::settings::migrate_credentials(&legacy_settings, legacy_secrets.as_ref())
         {
-            warn!(%error, "could not migrate saved source credentials");
+            warn!(%error, "could not migrate saved credentials");
         }
     });
     let store_path = paths.store_file();

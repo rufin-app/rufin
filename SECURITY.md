@@ -4,7 +4,7 @@
 
 Rufin is officially supported as APK, Flatpak, Fedora RPM, nixpkgs/brew/AUR packages, and Windows/MacOS executables. Data security is taken seriously within the expectations of a music player. If you find a security or privacy issue, you can email to me@screwy.dev. You can also encrypt it with my [public key](https://screwy.dev/screwy.txt) if your mail client does not find the key automatically.
 
-Rust dependencies are checked with cargo-deny, including advisories, license policy and source policy. Dependency updates are held for 7 days before our own Renovate bot opens them.
+Rust dependencies are checked with cargo-deny, including advisories, license policy and source policy. Dependency updates are held for 2 days before our own Renovate bot opens them.
 
 Release tags are signed via maintainer GPG key.
 

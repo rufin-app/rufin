@@ -47,7 +47,7 @@ web = { path = "crates/web" }
 # External dependencies
 axum = "0.8.9"
 askama = "0.16.1"
-age = "0.12.1"
+age = "0.13.0"
 flate2 = "1.1.10"
 tar = "0.4.46"
 adw = { package = "libadwaita", version = "0.9.1" }
@@ -142,9 +142,9 @@ oo7 = "0.6.0"
 percent-encoding = "2.3.2"
 quick-xml = { version = "0.42", features = ["async-tokio"] }
 pulldown-cmark = { version = "0.13.0", default-features = false }
-smb = { version = "=0.12.1", default-features = false, features = ["multi_threaded", "sign", "encrypt"] }
-smb-fscc = "=0.12.1"
-smb-msg = "=0.12.1"
+smb = { version = "0.13.0", default-features = false, features = ["multi_threaded", "sign", "encrypt"] }
+smb-fscc = "0.13.0"
+smb-msg = "0.13.0"
 bpm-key = { version = "0.1.0", default-features = false }
 tokio-util = { version = "0.7", features = ["io"] }
 reqwest = { version = "0.13.3", default-features = false, features = ["gzip", "http2", "rustls", "system-proxy"] }
@@ -160,9 +160,9 @@ serde_json = "1.0.157"
 serde_path_to_error = "0.1.20"
 sha2 = "0.11"
 socket2 = { version = "0.6.5", features = ["all"] }
-sqlx = { version = "=0.9.0", default-features = false, features = ["derive", "runtime-tokio", "sqlite"] }
-sqlx-core = { version = "=0.9.0", default-features = false }
-libsqlite3-sys = "=0.37.0"
+sqlx = { version = "0.9.1", default-features = false, features = ["derive", "runtime-tokio", "sqlite"] }
+sqlx-core = { version = "0.9.1", default-features = false }
+libsqlite3-sys = "0.40.0"
 regex = "1.13.1"
 tempfile = "3.23.0"
 toml_edit = "0.25.13"
@@ -178,9 +178,9 @@ tokio-websockets = { version = "0.13.3", default-features = false, features = ["
 tracing = "0.1.41"
 tracing-subscriber = "0.3.23"
 url = "2.5.7"
-lindera = { version = "=7.4.0", default-features = false, features = ["mmap"] }
-pinyin = { version = "=0.11.0", default-features = false, features = ["with_tone"] }
-wana_kana = { version = "=5.0.0", default-features = false }
+lindera = { version = "7.4.0", default-features = false, features = ["mmap"] }
+pinyin = { version = "0.11.0", default-features = false, features = ["with_tone"] }
+wana_kana = { version = "5.0.0", default-features = false }
 windows-native-keyring-store = { version = "1.1.0", default-features = false }
 windows = "0.62.2"
 windows-registry = "0.100.0"
