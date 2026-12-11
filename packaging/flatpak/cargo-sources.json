@@ -145,14 +145,14 @@
     {
         "type": "archive",
         "archive-type": "tar-gzip",
-        "url": "https://static.crates.io/crates/alsa/alsa-0.12.1.crate",
-        "sha256": "d3f93573e7ddb15145d27c58c0fa0a452faad9f5452ac17ed4554ea035ea9b71",
-        "dest": "cargo/vendor/alsa-0.12.1"
+        "url": "https://static.crates.io/crates/alsa/alsa-0.12.2.crate",
+        "sha256": "a9ac1191fb06551d826553d32e4eed845bf1a1f94868925580256217364ce001",
+        "dest": "cargo/vendor/alsa-0.12.2"
     },
     {
         "type": "inline",
-        "contents": "{\"package\": \"d3f93573e7ddb15145d27c58c0fa0a452faad9f5452ac17ed4554ea035ea9b71\", \"files\": {}}",
-        "dest": "cargo/vendor/alsa-0.12.1",
+        "contents": "{\"package\": \"a9ac1191fb06551d826553d32e4eed845bf1a1f94868925580256217364ce001\", \"files\": {}}",
+        "dest": "cargo/vendor/alsa-0.12.2",
         "dest-filename": ".cargo-checksum.json"
     },
     {
