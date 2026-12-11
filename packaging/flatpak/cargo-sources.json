@@ -5813,14 +5813,14 @@
     {
         "type": "archive",
         "archive-type": "tar-gzip",
-        "url": "https://static.crates.io/crates/mdns-sd/mdns-sd-0.21.7.crate",
-        "sha256": "e6743ed743ff2bada2b8651ef298d3f98addb0b74844f19cdd57137d8bd0219e",
-        "dest": "cargo/vendor/mdns-sd-0.21.7"
+        "url": "https://static.crates.io/crates/mdns-sd/mdns-sd-0.22.1.crate",
+        "sha256": "ce8fbcff05ecc0559801370d5813fb22a1ea673631c8198b6d9eee45216303d1",
+        "dest": "cargo/vendor/mdns-sd-0.22.1"
     },
     {
         "type": "inline",
-        "contents": "{\"package\": \"e6743ed743ff2bada2b8651ef298d3f98addb0b74844f19cdd57137d8bd0219e\", \"files\": {}}",
-        "dest": "cargo/vendor/mdns-sd-0.21.7",
+        "contents": "{\"package\": \"ce8fbcff05ecc0559801370d5813fb22a1ea673631c8198b6d9eee45216303d1\", \"files\": {}}",
+        "dest": "cargo/vendor/mdns-sd-0.22.1",
         "dest-filename": ".cargo-checksum.json"
     },
     {
