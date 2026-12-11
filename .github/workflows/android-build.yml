@@ -171,7 +171,7 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-      # Only master saves caches: copies saved by pull requests fill the repository's 10 GB and
+      # Only master saves caches: copies saved by pull requests fill the repository's cache and
       # evict master's, so later runs download the SDK again. Saved even when a check fails.
       - name: Save GStreamer SDK
         if: always() && github.event_name == 'push' && github.ref == 'refs/heads/master' && steps.gstreamer.outputs.cache-hit != 'true' && hashFiles('android/.toolchains/gstreamer-1.28.9/arm64/lib/pkgconfig/gstreamer-1.0.pc') != ''

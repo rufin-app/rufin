@@ -538,7 +538,7 @@ jobs:
           msystem: UCRT64
           update: true
           # No package cache: downloading the packages is as fast as restoring them, and each
-          # copy takes 530 MB of the repository's 10 GB.
+          # copy takes 530 MB of the repository's cache.
           cache: false
           install: >-
             base-devel
@@ -681,28 +681,3 @@ jobs:
           id="$(gh api "repos/$GITHUB_REPOSITORY/pulls/$number" --jq .node_id)"
           gh api graphql --silent -f query="mutation { dequeuePullRequest(input: { id: \"$id\" }) { clientMutationId } }"
           gh pr merge --auto --repo "$GITHUB_REPOSITORY" "$number"
-
-  # A saved cache does not replace the entry it was restored from, so each lockfile or toolchain
-  # change leaves stale copies that push the repository past its 10 GB. Eviction then drops
-  # Android's GStreamer SDK, Gradle and Robolectric entries, and every run downloads them again.
-  prune_caches:
-    name: Prune caches
-    needs: required
-    if: always() && github.event_name == 'push' && github.ref == 'refs/heads/master'
-    runs-on: ubuntu-latest
-    permissions:
-      actions: write
-
-    steps:
-      - name: Keep the newest master entry of each cache
-        env:
-          GH_REPO: ${{ github.repository }}
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          # Keys end in content hashes; the part before them names the cache.
-          gh cache list --ref refs/heads/master --limit 1000 --json id,key,createdAt |
-            jq -r 'group_by(.key | sub("(-[0-9a-f]{8,})+$"; "")) | .[] | sort_by(.createdAt) | .[:-1][] | .id' |
-            while read -r id; do
-              gh cache delete "$id"
-            done
