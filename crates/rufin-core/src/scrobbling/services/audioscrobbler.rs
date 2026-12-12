@@ -507,6 +507,8 @@ mod tests {
             artist: "Artist".to_string(),
             album: "Album".to_string(),
             duration_millis: 180_000,
+            musicbrainz_recording_id: None,
+            musicbrainz_release_track_id: None,
         };
         let params = submission_params(
             &settings,
@@ -539,6 +541,8 @@ mod tests {
             artist: "Artist".to_string(),
             album: String::new(),
             duration_millis: 180_000,
+            musicbrainz_recording_id: None,
+            musicbrainz_release_track_id: None,
         };
         let scrobble = Submission::Scrobbles(vec![Scrobble {
             track: track.clone(),

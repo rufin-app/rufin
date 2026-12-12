@@ -146,6 +146,13 @@ fn listen(track: &SubmissionTrack) -> Value {
     if !track.album.is_empty() {
         listen["track_metadata"]["release_name"] = json!(track.album.as_str());
     }
+    let info = &mut listen["track_metadata"]["additional_info"];
+    if let Some(id) = &track.musicbrainz_recording_id {
+        info["recording_mbid"] = json!(id);
+    }
+    if let Some(id) = &track.musicbrainz_release_track_id {
+        info["track_mbid"] = json!(id);
+    }
     listen
 }
 
@@ -165,6 +172,8 @@ mod tests {
             artist: "Artist".to_string(),
             album: "Album".to_string(),
             duration_millis: 180_000,
+            musicbrainz_recording_id: Some("recording".to_string()),
+            musicbrainz_release_track_id: Some("release-track".to_string()),
         };
         let now = payload(&Submission::NowPlaying(track.clone()));
         assert_eq!(now["listen_type"], "playing_now");
@@ -176,10 +185,10 @@ mod tests {
         }]));
         assert_eq!(single["listen_type"], "single");
         assert_eq!(single["payload"][0]["listened_at"], 1_700_000_000_i64);
-        assert_eq!(
-            single["payload"][0]["track_metadata"]["additional_info"]["duration_ms"],
-            180_000_u64
-        );
+        let info = &single["payload"][0]["track_metadata"]["additional_info"];
+        assert_eq!(info["duration_ms"], 180_000_u64);
+        assert_eq!(info["recording_mbid"], "recording");
+        assert_eq!(info["track_mbid"], "release-track");
     }
 
     #[test]

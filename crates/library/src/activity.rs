@@ -97,6 +97,8 @@ pub struct PendingListenDelivery {
     pub track_title: String,
     pub artist_name: String,
     pub album_title: String,
+    pub musicbrainz_recording_id: Option<String>,
+    pub musicbrainz_release_track_id: Option<String>,
     pub started_at: i64,
     pub duration_millis: i64,
     pub listened_millis: i64,
@@ -329,6 +331,7 @@ impl Catalog {
             "SELECT outbox.outbox_key,outbox.listen_key,outbox.service,outbox.account_id,
                     outbox.attempts,outbox.next_attempt_at,outbox.last_error,
                     listen.external_id,listen.track_title,listen.artist_name,listen.album_title,
+                    listen.musicbrainz_recording_id,listen.musicbrainz_release_track_id,
                     listen.started_at,listen.duration_millis,listen.listened_millis,listen.skipped
              FROM listen_outbox outbox JOIN listens listen USING(listen_key)
              WHERE outbox.next_attempt_at IS NOT NULL AND outbox.next_attempt_at<=?1

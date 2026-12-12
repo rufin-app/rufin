@@ -39,6 +39,8 @@ pub(crate) struct SubmissionTrack {
     pub(crate) artist: String,
     pub(crate) album: String,
     pub(crate) duration_millis: u64,
+    pub(crate) musicbrainz_recording_id: Option<String>,
+    pub(crate) musicbrainz_release_track_id: Option<String>,
 }
 
 impl SubmissionTrack {
@@ -53,6 +55,8 @@ impl SubmissionTrack {
             artist: artist.to_string(),
             album: track.album.trim().to_string(),
             duration_millis: track.duration_millis.max(0) as u64,
+            musicbrainz_recording_id: musicbrainz_id(&track.musicbrainz_recording_id),
+            musicbrainz_release_track_id: musicbrainz_id(&track.musicbrainz_release_track_id),
         })
     }
 
@@ -62,8 +66,17 @@ impl SubmissionTrack {
             artist: pending.artist_name.clone(),
             album: pending.album_title.clone(),
             duration_millis: pending.duration_millis.max(0) as u64,
+            musicbrainz_recording_id: pending.musicbrainz_recording_id.clone(),
+            musicbrainz_release_track_id: pending.musicbrainz_release_track_id.clone(),
         }
     }
+}
+
+fn musicbrainz_id(id: &Option<String>) -> Option<String> {
+    id.as_deref()
+        .map(str::trim)
+        .filter(|id| !id.is_empty())
+        .map(str::to_string)
 }
 
 fn external_scrobble_threshold_millis(duration_millis: u64) -> Option<u64> {
@@ -1158,6 +1171,8 @@ mod tests {
             artist: "Artist".to_string(),
             album: "Album".to_string(),
             duration_millis: 180_000,
+            musicbrainz_recording_id: None,
+            musicbrainz_release_track_id: None,
         }
     }
 }
