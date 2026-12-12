@@ -101,6 +101,14 @@ msgid ""
 msgstr ""
 
 msgid ""
+"Each fade follows the music. The next track comes in where the current one "
+"drops under its usual loudness, and the current one fades out under it. An "
+"ending that runs longer than the longest crossfade is cut short. A sudden "
+"ending is not faded, and tracks that run into each other stay joined. Tracks "
+"that are not analyzed yet use the fixed fade."
+msgstr ""
+
+msgid ""
 "Files without an album artist tag form one album per folder instead of one "
 "per artist"
 msgstr ""
@@ -121,6 +129,11 @@ msgstr ""
 "Se o Discord não estiver instalado como um flatpak, você precisará dar "
 "acesso de soquete ao Rufin. Se estiver instalado como um flatpak, isso não é "
 "necessário."
+
+msgid ""
+"Leave out the silence before and after each track's sound; albums keep their "
+"own pauses"
+msgstr ""
 
 msgid ""
 "List shared folders on this server using the entered credentials or guest "
@@ -205,6 +218,11 @@ msgid ""
 msgstr ""
 "Abra o Rufin Connect em outro dispositivo, conecte-se pelo botão Entrar ou "
 "copiando o código de convite"
+
+msgid ""
+"Prefer tracks near the tempo of the one before; tracks without a tempo are "
+"unaffected"
+msgstr ""
 
 msgid ""
 "Press Time word as each word starts; a word ends where the next one starts"
@@ -390,6 +408,11 @@ msgid ""
 msgstr ""
 
 msgid ""
+"While crossfade is on, skipping to another track fades too. On a bit-perfect "
+"output, only tracks of the same format fade into each other."
+msgstr ""
+
+msgid ""
 "You have set Rufin to automatically download your entire library. This can "
 "use a lot of data. Do you confirm?"
 msgstr ""
@@ -478,6 +501,9 @@ msgstr "Sobre o Rufin"
 msgid "About bit-perfect playback"
 msgstr ""
 
+msgid "About crossfade behavior"
+msgstr ""
+
 #, fuzzy
 #| msgid "Use a public relay"
 msgid "About the public relays"
@@ -518,6 +544,11 @@ msgid "Active"
 msgstr "Atividade"
 
 msgid "Activity"
+msgstr "Atividade"
+
+#, fuzzy
+#| msgid "Active"
+msgid "Adaptive"
 msgstr "Atividade"
 
 msgid "Add Manually"
@@ -1333,9 +1364,6 @@ msgstr "Limpar título"
 msgid "Clear video previews"
 msgstr ""
 
-msgid "Clear waveform cache"
-msgstr "Limpar cache de formas de onda"
-
 msgid "Clear"
 msgstr "Limpar"
 
@@ -1696,14 +1724,13 @@ msgstr "Ordenar artistas e álbuns por suas tags de ordenação em vez dos nomes
 msgid "Credits"
 msgstr ""
 
-msgid "Crossfade duration"
+#, fuzzy
+#| msgid "Crossfade duration"
+msgid "Crossfade behavior"
 msgstr "Duração do crossfade"
 
-msgid "Crossfade mode"
-msgstr "Modo crossfade"
-
-msgid "Crossfade"
-msgstr "Crossfade"
+msgid "Crossfade duration"
+msgstr "Duração do crossfade"
 
 msgid "Crossfeed"
 msgstr "Crossfeed"
@@ -2084,6 +2111,12 @@ msgstr "ERB"
 msgid "Each plays whole"
 msgstr "Cada reprodução inteira"
 
+msgid "Each track fades into the next over the duration you set."
+msgstr ""
+
+msgid "Each track plays to its end, then the next one starts."
+msgstr ""
+
 msgid "Earlier"
 msgstr ""
 
@@ -2435,6 +2468,9 @@ msgstr ""
 msgid "Fixed position"
 msgstr "Posição fixa"
 
+msgid "Fixed"
+msgstr ""
+
 msgid "Flat"
 msgstr "Plano"
 
@@ -2549,12 +2585,6 @@ msgstr "Ganho · dB"
 
 msgid "Gain"
 msgstr "Ganho"
-
-msgid "Gapless mode"
-msgstr "Modo sem intervalos"
-
-msgid "Gapless"
-msgstr "Sem intervalos"
 
 msgid "General"
 msgstr "Geral"
@@ -2879,6 +2909,9 @@ msgstr ""
 msgid "Keep Rufin running after closing the window"
 msgstr "Manter o Rufin rodando após fechar a janela"
 
+msgid "Keep a steady tempo"
+msgstr ""
+
 msgid "Keep music available offline. Folder changes only affect new downloads"
 msgstr ""
 "Manter músicas disponíveis offline. As alterações de pastas afetam apenas "
@@ -2891,9 +2924,6 @@ msgstr ""
 #| msgid "Keep Rufin running after closing the window"
 msgid "Keep running in the background"
 msgstr "Manter o Rufin rodando após fechar a janela"
-
-msgid "Keep the seekbar waveform of every track the analysis reads"
-msgstr ""
 
 msgid "Keeps your devices in sync"
 msgstr ""
@@ -3174,6 +3204,11 @@ msgstr "Os registros foram copiados"
 msgid "Logs"
 msgstr ""
 
+#, fuzzy
+#| msgid "Crossfade"
+msgid "Longest crossfade"
+msgstr "Crossfade"
+
 msgid "Look up the artists that listeners play alongside the current one"
 msgstr "Pesquisar artistas que os ouvintes escutam junto com o artista atual"
 
@@ -3369,6 +3404,11 @@ msgstr "Mix"
 
 msgid "Mixed from {from} to {to} channels"
 msgstr ""
+
+#, fuzzy
+#| msgid "Finish the last track"
+msgid "Mixed with another track"
+msgstr "Terminar a última faixa"
 
 msgid "Mixes"
 msgstr "Mixes"
@@ -5443,6 +5483,11 @@ msgstr "Ignorar na rede local"
 msgid "Skip same-album crossfade"
 msgstr "Pular crossfade do mesmo álbum"
 
+#, fuzzy
+#| msgid "Skip low-rated tracks"
+msgid "Skip silence between tracks"
+msgstr "Pular faixas irreproduzíveis"
+
 msgid "Skip unplayable tracks"
 msgstr "Pular faixas irreproduzíveis"
 
@@ -5609,11 +5654,6 @@ msgstr "Parar"
 
 msgid "Storage"
 msgstr "Armazenamento"
-
-#, fuzzy
-#| msgid "Waveforms"
-msgid "Store waveforms"
-msgstr "Formas de onda"
 
 msgid "Stream address"
 msgstr "Endereço de relay"
@@ -6020,9 +6060,6 @@ msgstr "Faixas"
 msgid "Transcoded"
 msgstr "Transcodificado"
 
-msgid "Transition mode"
-msgstr "Modo de transição"
-
 #, fuzzy
 #| msgid "Transcoded"
 msgid "Translate"
@@ -6327,9 +6364,6 @@ msgstr "Barra de busca em forma de onda"
 #, fuzzy
 #| msgid "Waveforms"
 msgid "Waveform"
-msgstr "Formas de onda"
-
-msgid "Waveforms"
 msgstr "Formas de onda"
 
 msgid "WebDAV / Nextcloud"
@@ -6924,6 +6958,29 @@ msgstr "A opção de atualização automática do {app_name} é inválida."
 msgctxt "Windows installer"
 msgid "Welcome to Rufin Setup"
 msgstr "Bem-vindo à configuração do Rufin"
+
+#~ msgid "Clear waveform cache"
+#~ msgstr "Limpar cache de formas de onda"
+
+#~ msgid "Crossfade mode"
+#~ msgstr "Modo crossfade"
+
+#~ msgid "Gapless mode"
+#~ msgstr "Modo sem intervalos"
+
+#~ msgid "Gapless"
+#~ msgstr "Sem intervalos"
+
+#, fuzzy
+#~| msgid "Waveforms"
+#~ msgid "Store waveforms"
+#~ msgstr "Formas de onda"
+
+#~ msgid "Transition mode"
+#~ msgstr "Modo de transição"
+
+#~ msgid "Waveforms"
+#~ msgstr "Formas de onda"
 
 #~ msgid ""
 #~ "This will write the stored ratings to your files, and also modify them "

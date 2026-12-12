@@ -100,6 +100,14 @@ msgid ""
 msgstr ""
 
 msgid ""
+"Each fade follows the music. The next track comes in where the current one "
+"drops under its usual loudness, and the current one fades out under it. An "
+"ending that runs longer than the longest crossfade is cut short. A sudden "
+"ending is not faded, and tracks that run into each other stay joined. Tracks "
+"that are not analyzed yet use the fixed fade."
+msgstr ""
+
+msgid ""
 "Files without an album artist tag form one album per folder instead of one "
 "per artist"
 msgstr ""
@@ -117,6 +125,11 @@ msgid ""
 msgstr ""
 "Kui Discord pole paigaldatud flatpakina, siis pead Rufinile andma ligipääsu "
 "suhtlussoklile. Kui paigaldus on flatpakina, siis see pole vajalik."
+
+msgid ""
+"Leave out the silence before and after each track's sound; albums keep their "
+"own pauses"
+msgstr ""
 
 msgid ""
 "List shared folders on this server using the entered credentials or guest "
@@ -199,6 +212,11 @@ msgid ""
 msgstr ""
 "Ava Rufin Connect muus seadmes, ühenda klõpsides nuppu „Liitu“ või "
 "kopeerides kutsekoodi"
+
+msgid ""
+"Prefer tracks near the tempo of the one before; tracks without a tempo are "
+"unaffected"
+msgstr ""
 
 msgid ""
 "Press Time word as each word starts; a word ends where the next one starts"
@@ -382,6 +400,11 @@ msgid ""
 msgstr ""
 
 msgid ""
+"While crossfade is on, skipping to another track fades too. On a bit-perfect "
+"output, only tracks of the same format fade into each other."
+msgstr ""
+
+msgid ""
 "You have set Rufin to automatically download your entire library. This can "
 "use a lot of data. Do you confirm?"
 msgstr ""
@@ -467,6 +490,9 @@ msgstr "Rakenduse teave: Rufin"
 msgid "About bit-perfect playback"
 msgstr ""
 
+msgid "About crossfade behavior"
+msgstr ""
+
 msgid "About the public relays"
 msgstr "Teave avalike edastusserverite kohta"
 
@@ -502,6 +528,11 @@ msgstr "Aktiivne"
 
 msgid "Activity"
 msgstr "Tegevus"
+
+#, fuzzy
+#| msgid "Active"
+msgid "Adaptive"
+msgstr "Aktiivne"
 
 msgid "Add Manually"
 msgstr "Lisa käsitsi"
@@ -1296,9 +1327,6 @@ msgstr "Eemalda pealkiri"
 msgid "Clear video previews"
 msgstr ""
 
-msgid "Clear waveform cache"
-msgstr "Tühjenda helilainete puhver"
-
 msgid "Clear"
 msgstr "Tühjenda"
 
@@ -1661,14 +1689,13 @@ msgstr ""
 msgid "Credits"
 msgstr ""
 
-msgid "Crossfade duration"
+#, fuzzy
+#| msgid "Crossfade duration"
+msgid "Crossfade behavior"
 msgstr "Risthajumise kestus"
 
-msgid "Crossfade mode"
-msgstr "Risthajumise viis"
-
-msgid "Crossfade"
-msgstr "Risthajutamine"
+msgid "Crossfade duration"
+msgstr "Risthajumise kestus"
 
 msgid "Crossfeed"
 msgstr "Kanalite ristsegamine"
@@ -2051,6 +2078,12 @@ msgstr "ERB"
 msgid "Each plays whole"
 msgstr ""
 
+msgid "Each track fades into the next over the duration you set."
+msgstr ""
+
+msgid "Each track plays to its end, then the next one starts."
+msgstr ""
+
 msgid "Earlier"
 msgstr ""
 
@@ -2395,6 +2428,9 @@ msgstr ""
 msgid "Fixed position"
 msgstr "Fikseeritud asukoht"
 
+msgid "Fixed"
+msgstr ""
+
 msgid "Flat"
 msgstr "Ühetasane"
 
@@ -2507,12 +2543,6 @@ msgstr "Võimendustegur · dB"
 
 msgid "Gain"
 msgstr "Võimendustegur"
-
-msgid "Gapless mode"
-msgstr "Vahepausideta režiim"
-
-msgid "Gapless"
-msgstr "Vahepausideta"
 
 msgid "General"
 msgstr "Üldised"
@@ -2834,6 +2864,9 @@ msgstr "Jätka muutmist"
 msgid "Keep Rufin running after closing the window"
 msgstr "Jäta Rufin peale akna sulgemist tööle"
 
+msgid "Keep a steady tempo"
+msgstr ""
+
 msgid "Keep music available offline. Folder changes only affect new downloads"
 msgstr ""
 "Jäta muusika saadavaks ka ilma võrguühenduseta. Kasutade muudatused "
@@ -2846,9 +2879,6 @@ msgstr ""
 #| msgid "Keep Rufin running after closing the window"
 msgid "Keep running in the background"
 msgstr "Jäta Rufin peale akna sulgemist tööle"
-
-msgid "Keep the seekbar waveform of every track the analysis reads"
-msgstr ""
 
 msgid "Keeps your devices in sync"
 msgstr ""
@@ -3119,6 +3149,11 @@ msgstr "Logid on kopeeritud"
 msgid "Logs"
 msgstr "Logid"
 
+#, fuzzy
+#| msgid "Crossfade"
+msgid "Longest crossfade"
+msgstr "Risthajutamine"
+
 msgid "Look up the artists that listeners play alongside the current one"
 msgstr "Näita esitajaid, mida teised kuulajad selle esitajaga seoses kuulavad"
 
@@ -3317,6 +3352,11 @@ msgstr ""
 
 msgid "Mixed from {from} to {to} channels"
 msgstr ""
+
+#, fuzzy
+#| msgid "Finish the last track"
+msgid "Mixed with another track"
+msgstr "Lõpeta viimane lugu"
 
 msgid "Mixes"
 msgstr ""
@@ -5443,6 +5483,11 @@ msgstr "Kohtvõrk"
 msgid "Skip same-album crossfade"
 msgstr "Ära kasuta risthajutamist sama albumi lugude vahel"
 
+#, fuzzy
+#| msgid "Skip unplayable tracks"
+msgid "Skip silence between tracks"
+msgstr "Jäta esitamatud lood vahele"
+
 msgid "Skip unplayable tracks"
 msgstr "Jäta esitamatud lood vahele"
 
@@ -5628,11 +5673,6 @@ msgstr "Lõpeta"
 
 msgid "Storage"
 msgstr "Andmeruum"
-
-#, fuzzy
-#| msgid "Waveforms"
-msgid "Store waveforms"
-msgstr "Helilained"
 
 #, fuzzy
 #| msgid "Relay address"
@@ -6055,9 +6095,6 @@ msgstr "Lugusid"
 msgid "Transcoded"
 msgstr "Kodeeritud"
 
-msgid "Transition mode"
-msgstr "Lugudevahetuse viis"
-
 #, fuzzy
 #| msgid "Transcoded"
 msgid "Translate"
@@ -6371,9 +6408,6 @@ msgstr "Helilainega kerimisriba"
 #, fuzzy
 #| msgid "Waveforms"
 msgid "Waveform"
-msgstr "Helilained"
-
-msgid "Waveforms"
 msgstr "Helilained"
 
 msgid "WebDAV / Nextcloud"
@@ -6979,6 +7013,29 @@ msgstr "Rakenduse automaatse uuenduse seadistus on vigane: {app_name}."
 msgctxt "Windows installer"
 msgid "Welcome to Rufin Setup"
 msgstr "Tere tulemast, see on Rufini paigaldusprogramm"
+
+#~ msgid "Clear waveform cache"
+#~ msgstr "Tühjenda helilainete puhver"
+
+#~ msgid "Crossfade mode"
+#~ msgstr "Risthajumise viis"
+
+#~ msgid "Gapless mode"
+#~ msgstr "Vahepausideta režiim"
+
+#~ msgid "Gapless"
+#~ msgstr "Vahepausideta"
+
+#, fuzzy
+#~| msgid "Waveforms"
+#~ msgid "Store waveforms"
+#~ msgstr "Helilained"
+
+#~ msgid "Transition mode"
+#~ msgstr "Lugudevahetuse viis"
+
+#~ msgid "Waveforms"
+#~ msgstr "Helilained"
 
 #~ msgid "Enable EBU R128 Analysis?"
 #~ msgstr "Kas lülitad EBU R128 analüüsi sisse?"
