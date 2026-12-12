@@ -52,8 +52,10 @@ pub struct TagWritesTexts {
     pub title: String,
     /// Names how many ratings still wait to be written, while any do.
     pub subtitle: String,
+    /// Names the tip that says what the switch writes.
+    pub tip_label: String,
+    pub tip: String,
     pub stored_title: String,
-    pub stored_subtitle: String,
     pub heading: String,
     pub body: String,
     pub confirm: String,
@@ -74,19 +76,40 @@ pub fn tag_writes_texts(waiting: u64) -> TagWritesTexts {
                 &[("count", &waiting.to_string())],
             )
         } else {
+            tr("Values are written as they change")
+        },
+        tip_label: tr("About writing tags to files"),
+        tip: [
             tr(
                 "Ratings you change and the loudness and tempo Rufin measures are written to their files. Only values a source supports are written",
-            )
-        },
+            ),
+            tr(
+                "While this is on nothing else is needed: “Write stored values” is only for what Rufin held before",
+            ),
+        ]
+        .join("\n\n"),
         stored_title: tr("Write stored values"),
-        stored_subtitle: tr(
-            "Write the ratings and the measured loudness and tempo Rufin already holds",
-        ),
         heading: tr("Write Stored Values to Files?"),
         body: tr(
             "This will write the ratings and the measured loudness and tempo Rufin holds into your files. A tempo a file already states is kept. Only values a source supports are written.",
         ),
         confirm: tr("Write to Files"),
+    }
+}
+
+/// What the row that writes the stored values says under its title: what it writes, or how
+/// its last run on this device ended.
+#[cfg_attr(feature = "bindings", uniffi::export)]
+pub fn stored_tags_subtitle(last_run: Option<crate::settings::StoredTagsRun>) -> String {
+    use localization::{tr, tr_with};
+    let ended = last_run.and_then(|run| {
+        let at = glib::DateTime::from_unix_local(run.ended_unix_seconds).ok()?;
+        Some((run.completed, at.format("%-e %b, %R").ok()?.to_string()))
+    });
+    match ended {
+        Some((true, date)) => tr_with("Last run completed on {date}", &[("date", &date)]),
+        Some((false, date)) => tr_with("Last run on {date} did not finish", &[("date", &date)]),
+        None => tr("Write the ratings and the measured loudness and tempo Rufin already holds"),
     }
 }
 
@@ -150,6 +173,8 @@ pub struct ConfiguredSources {
     pub selected_source_id: Option<SourceId>,
     /// How many ratings still wait to be written to files.
     pub ratings_waiting: u64,
+    /// How the last run that wrote the stored values into the files ended.
+    pub stored_tags_run: Option<crate::settings::StoredTagsRun>,
     pub local_folders: Vec<LocalFolder>,
     pub local_excluded_folders: Vec<PathBuf>,
     pub local_access: Vec<SourceLocalAccessSummary>,

@@ -384,6 +384,11 @@ msgid ""
 msgstr ""
 
 msgid ""
+"While this is on nothing else is needed: “Write stored values” is only for "
+"what Rufin held before"
+msgstr ""
+
+msgid ""
 "You have set Rufin to automatically download your entire library. This can "
 "use a lot of data. Do you confirm?"
 msgstr ""
@@ -479,6 +484,11 @@ msgstr ""
 
 msgid "About the public relays"
 msgstr ""
+
+#, fuzzy
+#| msgid "Write EBU R128 tags to files"
+msgid "About writing tags to files"
+msgstr "Ierakstīt EBU R128 tagus failos"
 
 msgid "Absolute"
 msgstr "Absolūts"
@@ -3315,6 +3325,12 @@ msgstr "Pēdējoreiz atskaņots"
 
 msgid "Last played"
 msgstr "Pēdējoreiz atskaņots"
+
+msgid "Last run completed on {date}"
+msgstr ""
+
+msgid "Last run on {date} did not finish"
+msgstr ""
 
 #, fuzzy
 #| msgid "Last played"
@@ -7021,6 +7037,9 @@ msgstr "Lietotājvārds"
 
 msgid "Uses available karaoke lyrics or fetches them from the internet"
 msgstr "Izmanto pieejamos karaoke tekstus vai lejupielādē tos no interneta"
+
+msgid "Values are written as they change"
+msgstr ""
 
 #, fuzzy
 #| msgid "Verification Code (optional)"

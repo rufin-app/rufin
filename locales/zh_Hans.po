@@ -343,6 +343,11 @@ msgid ""
 msgstr ""
 
 msgid ""
+"While this is on nothing else is needed: “Write stored values” is only for "
+"what Rufin held before"
+msgstr ""
+
+msgid ""
 "You have set Rufin to automatically download your entire library. This can "
 "use a lot of data. Do you confirm?"
 msgstr "Rufin 已设为自动下载整个媒体库，这会消耗大量流量。是否确认？"
@@ -432,6 +437,11 @@ msgstr ""
 
 msgid "About the public relays"
 msgstr "关于公共中继"
+
+#, fuzzy
+#| msgid "Write ratings to files"
+msgid "About writing tags to files"
+msgstr "将评分写入文件"
 
 msgid "Absolute"
 msgstr "绝对"
@@ -2822,6 +2832,12 @@ msgstr "最近 7 天"
 
 msgid "Last played"
 msgstr "上次播放"
+
+msgid "Last run completed on {date}"
+msgstr ""
+
+msgid "Last run on {date} did not finish"
+msgstr ""
 
 #, fuzzy
 #| msgid "Last played"
@@ -6007,6 +6023,9 @@ msgstr "用户名"
 
 msgid "Uses available karaoke lyrics or fetches them from the internet"
 msgstr "使用现有卡拉 OK 歌词，或从网络抓取"
+
+msgid "Values are written as they change"
+msgstr ""
 
 msgid "Verification Code"
 msgstr "验证码"

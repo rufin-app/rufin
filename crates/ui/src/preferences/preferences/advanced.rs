@@ -3,7 +3,7 @@ use std::rc::Rc;
 
 use adw::prelude::*;
 use localization::tr;
-use rufin_core::runtime::source::tag_writes_texts;
+use rufin_core::runtime::source::{ConfiguredSources, stored_tags_subtitle, tag_writes_texts};
 use rufin_core::settings::{SecretStorageMode, SettingsSection};
 
 use crate::shell::shell::Shell;
@@ -23,7 +23,10 @@ pub(super) fn page(
         folder_albums_row: adw::SwitchRow,
         split_featured_artists_row: adw::SwitchRow,
         half_stars_row: adw::SwitchRow,
-        tag_writes_row: adw::SwitchRow,
+        tag_writes_row: adw::ActionRow,
+        tag_writes_tip: gtk::MenuButton,
+        tag_writes_tip_text: gtk::Label,
+        tag_writes_switch: gtk::Switch,
         stored_tags_row: adw::ActionRow,
         stored_tags_write: gtk::Button,
         permanent_delete_row: adw::SwitchRow,
@@ -54,7 +57,17 @@ pub(super) fn page(
         SettingsSection::LibraryReading,
         || {},
     );
-    rating_rows(shell, &half_stars_row, &tag_writes_row);
+    let texts = tag_writes_texts(0);
+    tag_writes_row.set_title(&texts.title);
+    tag_writes_switch.update_property(&[gtk::accessible::Property::Label(&texts.title)]);
+    tag_writes_tip.set_tooltip_text(Some(&texts.tip_label));
+    tag_writes_tip.update_property(&[gtk::accessible::Property::Label(&texts.tip_label)]);
+    tag_writes_tip_text.set_label(&texts.tip);
+    rating_rows(shell, &half_stars_row, &tag_writes_switch);
+    // The subtitle counts the ratings still to write.
+    follow_sources(shell, &tag_writes_row, |row, sources| {
+        row.set_subtitle(&tag_writes_texts(sources.ratings_waiting).subtitle);
+    });
     stored_tags(shell, &stored_tags_row, &stored_tags_write);
     shell.settings.bind_switch(
         &permanent_delete_row,
@@ -68,7 +81,7 @@ pub(super) fn page(
 
 /// The half star and tag write switches, which the sources' owner sets: it publishes the
 /// sources again, and drops the ratings still waiting when tag writes turn off.
-fn rating_rows(shell: &Rc<Shell>, half_stars: &adw::SwitchRow, writes: &adw::SwitchRow) {
+fn rating_rows(shell: &Rc<Shell>, half_stars: &adw::SwitchRow, writes: &gtk::Switch) {
     // Set while the rows take the committed state, which is no choice of the user's.
     let following = Rc::new(Cell::new(false));
     let (shown_half, shown_writes) = (half_stars.downgrade(), writes.downgrade());
@@ -93,9 +106,6 @@ fn rating_rows(shell: &Rc<Shell>, half_stars: &adw::SwitchRow, writes: &adw::Swi
         }
     });
 
-    let texts = tag_writes_texts(shell.source.configured.borrow().ratings_waiting);
-    writes.set_title(&texts.title);
-    writes.set_subtitle(&texts.subtitle);
     let source = shell.products.source.clone();
     let follows = Rc::clone(&following);
     writes.connect_active_notify(move |row| {
@@ -103,25 +113,33 @@ fn rating_rows(shell: &Rc<Shell>, half_stars: &adw::SwitchRow, writes: &adw::Swi
             source.set_tag_writes(row.is_active());
         }
     });
-    // The subtitle counts the ratings still to write.
+}
+
+/// Shows what the sources' owner publishes on `row` while it is mapped.
+fn follow_sources<W: IsA<gtk::Widget>>(
+    shell: &Rc<Shell>,
+    row: &W,
+    show: impl Fn(&W, &ConfiguredSources) + 'static,
+) {
+    let show = Rc::new(show);
     let task = Rc::new(RefCell::new(None::<gtk::glib::JoinHandle<()>>));
     let running = Rc::clone(&task);
     let source = shell.products.source.clone();
-    writes.connect_map(move |row| {
+    row.connect_map(move |row| {
+        show(row, &source.list_sources());
         let mut changes = source.configuration_changes();
-        let (weak, source) = (row.downgrade(), source.clone());
+        let (weak, source, show) = (row.downgrade(), source.clone(), Rc::clone(&show));
         let next = gtk::glib::spawn_future_local(async move {
             while changes.changed().await.is_ok() {
                 let Some(row) = weak.upgrade() else { return };
-                let waiting = source.list_sources().ratings_waiting;
-                row.set_subtitle(&tag_writes_texts(waiting).subtitle);
+                show(&row, &source.list_sources());
             }
         });
         if let Some(previous) = running.replace(Some(next)) {
             previous.abort();
         }
     });
-    writes.connect_unmap(move |_| {
+    row.connect_unmap(move |_| {
         if let Some(task) = task.borrow_mut().take() {
             task.abort();
         }
@@ -132,7 +150,10 @@ fn rating_rows(shell: &Rc<Shell>, half_stars: &adw::SwitchRow, writes: &adw::Swi
 fn stored_tags(shell: &Rc<Shell>, row: &adw::ActionRow, write: &gtk::Button) {
     let texts = tag_writes_texts(0);
     row.set_title(&texts.stored_title);
-    row.set_subtitle(&texts.stored_subtitle);
+    // The subtitle says how the last run ended.
+    follow_sources(shell, row, |row, sources| {
+        row.set_subtitle(&stored_tags_subtitle(sources.stored_tags_run));
+    });
     let source = shell.products.source.clone();
     write.connect_clicked(move |button| {
         let resource = "preferences/dialogs/stored_tags.ui";
