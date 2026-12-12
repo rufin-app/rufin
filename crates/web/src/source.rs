@@ -242,7 +242,7 @@ async fn list(State(products): State<ProductHandles>) -> Result<Response<Body>, 
             "libraries": selected.as_ref().map(|source|source.music_folders.iter().map(|folder|json!({"id":folder.object_id,"name":folder.name})).collect::<Vec<_>>()).unwrap_or_default(),
             "unavailable_folders": configured.local_folders.iter().filter(|folder|folder.unavailable).map(|folder|&folder.location).collect::<Vec<_>>(),
             "sources": configured.sources.iter().map(|s| json!({"id":s.id,"name":s.name,"kind":s.kind,"unreachable":s.unreachable,"owns_playlists":s.owns_playlists,"supports_playlist_public":s.supports_playlist_public,"quality":products.settings.download_settings(s.id.clone()).quality,"download_quality":quality_view(products.settings.download_settings(s.id.clone()).quality)})).collect::<Vec<_>>(),
-            "ratings": json!({"half_stars":application.half_stars,"tag_writes":{"enabled":application.write_tags,"texts":rufin_core::runtime::source::tag_writes_texts(configured.ratings_waiting)}}),
+            "ratings": json!({"half_stars":application.half_stars,"tag_writes":{"enabled":application.write_tags,"texts":rufin_core::runtime::source::tag_writes_texts(configured.ratings_waiting),"stored_subtitle":rufin_core::runtime::source::stored_tags_subtitle(configured.stored_tags_run)}}),
         }),
     ))
 }

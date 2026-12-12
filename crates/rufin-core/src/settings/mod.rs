@@ -140,6 +140,18 @@ pub(crate) struct SourceSettings {
     /// featured artists stand apart. None is the grouping of settings that never chose.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) file_grouping: Option<[bool; 2]>,
+    /// How the last run of "Write stored values" on this device ended.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) stored_tags_run: Option<StoredTagsRun>,
+}
+
+/// A run that wrote the values Rufin holds into the files: when it ended, and whether it got
+/// through all of them.
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[cfg_attr(feature = "bindings", derive(uniffi::Record))]
+pub struct StoredTagsRun {
+    pub ended_unix_seconds: i64,
+    pub completed: bool,
 }
 
 impl SourceSettings {
