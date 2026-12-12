@@ -637,11 +637,13 @@ private fun MainPlayerArtwork(player: PlayerConnection, artwork: Cover, picture:
     var held by remember { mutableStateOf(false) }
     LaunchedEffect(known) { if (known != null) held = known }
     val hasLyrics = showCurrentLine && (known ?: held)
+    // The preview's height: its tallest line, with the readings, translation and voices the track's lyrics have.
+    var preview by remember { mutableStateOf(0.dp) }
+    val density = LocalDensity.current
     BoxWithConstraints(modifier) {
-        // The line needs two rows (a long line wrapped, or a line and its reading or second voice) and, above
-        // them, the gap the title keeps above itself. A square cover on a tall screen already leaves room under
-        // itself: only what that room lacks is taken from the cover.
-        val room = 52.dp
+        // The line needs the preview's height and, above it, the gap the title keeps above itself. A square cover on a
+        // tall screen already leaves room under itself: only what that room lacks is taken from the cover.
+        val room = preview + 12.dp
         val space by animateDpAsState(if (hasLyrics) (room * 2 - (maxHeight - maxWidth)).coerceIn(0.dp, room) else 0.dp,
             tween(if (reduceMotion) 0 else 260), label = "lyricsPreviewSpace")
         val under = ((maxHeight - space - minOf(maxWidth, maxHeight - space)) / 2).coerceAtLeast(0.dp)
@@ -686,7 +688,8 @@ private fun MainPlayerArtwork(player: PlayerConnection, artwork: Cover, picture:
         Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(under + space).clickable(interactionSource = remember { MutableInteractionSource() },
             indication = null, enabled = hasLyrics && onCurrentLine != null) { onCurrentLine?.invoke() }.padding(top = 12.dp),
             contentAlignment = Alignment.CenterStart) {
-            if (showCurrentLine) CurrentLyricsPreview(player)
+            if (showCurrentLine) CurrentLyricsPreview(player, Modifier.fillMaxWidth().wrapContentHeight(unbounded = true)
+                .onSizeChanged { preview = with(density) { it.height.toDp() } })
         }
     }
 }
