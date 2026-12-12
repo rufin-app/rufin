@@ -7517,7 +7517,6 @@ dependencies = [
  "glib",
  "httpdate",
  "image",
- "libc",
  "library",
  "localization",
  "lyrics",

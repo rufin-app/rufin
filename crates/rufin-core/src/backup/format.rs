@@ -392,7 +392,8 @@ impl BackupSchedule {
     }
     pub fn due_at(&self, now: i64) -> Option<i64> {
         self.due_at_in(now, |time| {
-            UtcOffset::local_offset_at(time).unwrap_or(UtcOffset::UTC)
+            UtcOffset::from_whole_seconds(crate::local_time::offset_seconds(time.unix_timestamp()))
+                .unwrap_or(UtcOffset::UTC)
         })
     }
     /// `offset_at` is the zone: the UTC offset its clocks show at an instant.

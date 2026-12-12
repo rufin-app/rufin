@@ -2179,11 +2179,11 @@ fn unix_seconds(now: SystemTime) -> i64 {
         .unwrap_or_default()
 }
 fn local_calendar_period(unix_seconds: i64) -> String {
-    glib::DateTime::from_unix_local(unix_seconds)
-        .or_else(|_| glib::DateTime::from_unix_utc(unix_seconds))
-        .and_then(|date| date.format("%Y-%m"))
+    crate::local_time::at(unix_seconds)
+        .or_else(|| glib::DateTime::from_unix_utc(unix_seconds).ok())
+        .and_then(|date| date.format("%Y-%m").ok())
         .map(|period| period.to_string())
-        .unwrap_or_else(|_| "1970-01".to_string())
+        .unwrap_or_else(|| "1970-01".to_string())
 }
 fn empty_clock_sample() -> ClockSample {
     ClockSample {
