@@ -474,7 +474,7 @@ fn lyric_lines_from_text(line: &str) -> Vec<LyricLine> {
         text = rest;
     }
     if starts.is_empty() {
-        if trimmed.starts_with('[') && trimmed.contains(']') {
+        if lrc_markup_line(trimmed) {
             return Vec::new();
         }
         return vec![LyricLine {
@@ -496,6 +496,21 @@ fn lyric_lines_from_text(line: &str) -> Vec<LyricLine> {
             }
         })
         .collect()
+}
+
+/// Whether a line without a time is LRC markup rather than words: an ID tag such as
+/// `[ar:Artist]`, or a time this parser does not read, such as `[01:02:03:04]`. Other bracketed
+/// text, such as `[Chorus]` or `[Intro] la la`, is words.
+fn lrc_markup_line(line: &str) -> bool {
+    const ID_TAGS: &[&str] = &[
+        "ti", "ar", "al", "au", "by", "length", "offset", "re", "tool", "ve", "lang",
+    ];
+    line.strip_prefix('[')
+        .and_then(|rest| rest.split_once(':'))
+        .is_some_and(|(minutes, _)| {
+            !minutes.is_empty() && minutes.bytes().all(|byte| byte.is_ascii_digit())
+        })
+        || ID_TAGS.iter().any(|tag| lrc_tag_value(line, tag).is_some())
 }
 
 fn parse_lrc_timestamp(line: &str) -> Option<(u64, &str)> {
@@ -605,15 +620,20 @@ pub fn untimed_lyrics_lines(text: &str) -> u32 {
         .unwrap_or_default()
 }
 
-/// A lyrics time typed as `1:02.5`, `01:02.50` or `1:02`; none for other text.
+/// A lyrics time typed as `1:02.5`, `01:02.50`, `1:02` or with hours, `1:01:02.5`; none for
+/// other text.
 #[cfg_attr(feature = "bindings", uniffi::export)]
 pub fn parse_lyrics_time(text: &str) -> Option<u64> {
     parse_lrc_time(text.trim())
 }
 
+/// An LRC time, `mm:ss.xx` or with hours as Navidrome reads it, `hh:mm:ss.xx`.
 fn parse_lrc_time(timestamp: &str) -> Option<u64> {
-    let (minutes, seconds) = timestamp.split_once(':')?;
-    let minutes = minutes.parse::<u64>().ok()?;
+    let (minutes, seconds) = timestamp.rsplit_once(':')?;
+    let minutes = match minutes.split_once(':') {
+        Some((hours, minutes)) => hours.parse::<u64>().ok()? * 60 + minutes.parse::<u64>().ok()?,
+        None => minutes.parse::<u64>().ok()?,
+    };
     let (seconds, fraction) = seconds
         .split_once('.')
         .map(|(seconds, fraction)| (seconds, Some(fraction)))
@@ -2541,6 +2561,28 @@ mod tests {
             );
         }
         assert_eq!(lyrics_to_lrc_text(document, 0), content);
+    }
+
+    #[test]
+    fn bracketed_words_stay_and_lrc_markup_goes() {
+        let content = "[ar:Artist]\n[01:02:03:04]Unread time\n[Chorus]\n[Intro] la la\n[00:01.00]Sung\n[01:02:03.5]<01:02:04>Late";
+        let lyrics = lyrics_from_text_content(LyricsOrigin::Local, content);
+        let lines = &lyrics.documents()[0].lines;
+
+        assert_eq!(
+            lines
+                .iter()
+                .map(|line| (line.text.as_str(), line.start_millis))
+                .collect::<Vec<_>>(),
+            [
+                ("[Chorus]", None),
+                ("[Intro] la la", None),
+                ("Sung", Some(1_000)),
+                ("Late", Some(3_723_500)),
+            ]
+        );
+        assert_eq!(lines[3].cue_lines[0].cues[0].start_millis, 3_724_000);
+        assert_eq!(parse_lyrics_time("1:01:02.5"), Some(3_662_500));
     }
 
     #[test]
