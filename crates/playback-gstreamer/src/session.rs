@@ -1385,7 +1385,13 @@ impl Feed {
         let epoch = self.session.epoch.load(Ordering::Acquire);
         let arrived = self.session.arrived.load(Ordering::Acquire);
         let state = lock_recover(&self.state);
-        state.link.as_ref()?;
+        let mut marks = state.marks.iter().filter(|mark| mark.epoch == epoch);
+        // Until the output has a block of the stream, what it plays first is the block the
+        // sink holds; the player's own clock runs ahead of it.
+        let Some(first) = marks.next().filter(|_| state.link.is_some()) else {
+            drop(state);
+            return self.held();
+        };
         // An output's clock runs on while it waits for audio, and a stream that follows is
         // the player's once its start was said: what is heard lies between the two.
         let last = state
@@ -1396,8 +1402,6 @@ impl Feed {
             .min()
             .map_or(arrived, |next| arrived.min(next));
         let heard = heard.min(last).max(state.current_from);
-        let mut marks = state.marks.iter().filter(|mark| mark.epoch == epoch);
-        let first = marks.next()?;
         let mark = marks
             .take_while(|mark| mark.frame <= heard)
             .last()
@@ -1416,6 +1420,16 @@ impl Feed {
             let ahead = time(mark.frame - heard).min(gst::ClockTime::from_nseconds(silence));
             mark.stream.saturating_sub(ahead)
         })
+    }
+
+    /// The stream's time of the block the player's sink holds.
+    fn held(&self) -> Option<gst::ClockTime> {
+        let sample = self.sink.property::<Option<gst::Sample>>("last-sample")?;
+        let pts = sample.buffer()?.pts()?;
+        sample
+            .segment()?
+            .downcast_ref::<gst::ClockTime>()?
+            .to_stream_time(pts)
     }
 
     /// The player's running time of what is heard now, which its picture follows; in
