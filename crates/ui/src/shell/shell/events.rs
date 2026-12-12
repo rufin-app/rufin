@@ -550,7 +550,6 @@ fn finish_playback_projection(
     }
     if media_changed {
         if let Some(lyrics) = shell.player_ui.selected_lyrics() {
-            lyrics.offset_millis.set(0);
             lyrics.right_pane.clear_follow_scroll_pause();
             lyrics.fullscreen_pane.clear_follow_scroll_pause();
         }

@@ -349,6 +349,7 @@ fn lyrics_from_text_content(origin: LyricsOrigin, content: &str) -> Lyrics {
         offset_millis,
         length_millis,
         label: None,
+        subtitle_file: None,
         lines,
         agents: Vec::new(),
     };
@@ -1253,6 +1254,7 @@ fn lyrics_from_netease_response(response: Value) -> Option<Lyrics> {
             offset_millis: 0,
             length_millis: None,
             label: None,
+            subtitle_file: None,
             lines,
             agents: Vec::new(),
         });
@@ -1267,6 +1269,7 @@ fn lyrics_from_netease_response(response: Value) -> Option<Lyrics> {
             offset_millis: 0,
             length_millis: None,
             label: None,
+            subtitle_file: None,
             lines: netease_lrc_lines(content),
             agents: Vec::new(),
         });
@@ -1281,6 +1284,7 @@ fn lyrics_from_netease_response(response: Value) -> Option<Lyrics> {
             offset_millis: 0,
             length_millis: None,
             label: None,
+            subtitle_file: None,
             lines: netease_lrc_lines(content),
             agents: Vec::new(),
         });

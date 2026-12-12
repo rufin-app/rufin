@@ -5,6 +5,57 @@
 
 use crate::{LyricsCue, LyricsCueLine, LyricsDocument, LyricsLine, LyricsRole};
 
+/// The longest a line without an end shows when it is the last one.
+const LAST_LINE_MILLIS: u64 = 5_000;
+
+/// `document` as a SubRip file: each timed line with words shows until the next timed line
+/// starts, or its own end; none when no line is timed.
+pub fn subtitles_srt_text(document: &LyricsDocument) -> Option<String> {
+    let timed = document
+        .lines
+        .iter()
+        .filter_map(|line| Some((line.start_millis?, line)))
+        .collect::<Vec<_>>();
+    let cues = timed
+        .iter()
+        .enumerate()
+        .filter(|(_, (_, line))| crate::lyric_line_has_text(line))
+        .map(|(index, (start, line))| {
+            let next = timed.get(index + 1).map(|(start, _)| *start);
+            let end = line
+                .end_millis
+                .filter(|end| end > start)
+                .or(next.filter(|next| next > start))
+                .unwrap_or(start + LAST_LINE_MILLIS);
+            (*start, end, line.text.trim())
+        })
+        .collect::<Vec<_>>();
+    (!cues.is_empty()).then(|| {
+        cues.iter()
+            .enumerate()
+            .map(|(index, (start, end, text))| {
+                format!(
+                    "{}\n{} --> {}\n{text}\n",
+                    index + 1,
+                    srt_clock(*start),
+                    srt_clock(*end)
+                )
+            })
+            .collect::<Vec<_>>()
+            .join("\n")
+    })
+}
+
+fn srt_clock(millis: u64) -> String {
+    format!(
+        "{:02}:{:02}:{:02},{:03}",
+        millis / 3_600_000,
+        millis % 3_600_000 / 60_000,
+        millis % 60_000 / 1_000,
+        millis % 1_000
+    )
+}
+
 /// The kinds of subtitle file a video's own subtitles may be saved as beside it.
 pub const SUBTITLE_SIDECAR_EXTENSIONS: [&str; 4] = ["srt", "vtt", "ass", "ssa"];
 
@@ -61,6 +112,7 @@ fn parse(format: SubtitleFormat, content: &str, lines_only: bool) -> Option<Subt
             offset_millis: 0,
             length_millis: None,
             label: None,
+            subtitle_file: None,
             lines,
             agents: Vec::new(),
         })
@@ -354,6 +406,7 @@ fn ass(content: &str, lines_only: bool) -> Option<Subtitles> {
         offset_millis: 0,
         length_millis: None,
         label: None,
+        subtitle_file: None,
         lines,
         agents: Vec::new(),
     }))
@@ -490,5 +543,30 @@ fn ass_line(text: &str, start_millis: u64, end_millis: Option<u64>) -> LyricsLin
         text,
         start_millis: Some(start_millis),
         end_millis,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{SubtitleFormat, Subtitles, parse_subtitles, subtitles_srt_text};
+
+    #[test]
+    fn written_subrip_reads_back_as_the_same_timed_lines() {
+        let bundle = crate::lyrics_from_edited_text("[00:01.00]One\n[00:04.50]\n[00:05.25]Two")
+            .expect("timed lyrics");
+        let document = &bundle.documents()[0];
+        let text = subtitles_srt_text(document).expect("timed lines");
+        let Some(Subtitles::Text(read)) = parse_subtitles(SubtitleFormat::Srt, &text) else {
+            panic!("unreadable SubRip: {text}");
+        };
+        let lines = |lines: &[crate::LyricsLine]| {
+            lines
+                .iter()
+                .filter(|line| crate::lyric_line_has_text(line))
+                .map(|line| (line.start_millis, line.text.clone()))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(lines(&read.lines), lines(&document.lines));
+        assert_eq!(read.lines[0].end_millis, Some(4_500));
     }
 }

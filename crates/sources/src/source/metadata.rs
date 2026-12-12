@@ -557,13 +557,16 @@ pub async fn write_lyrics(
     uri: &str,
     lyrics: &str,
     sidecar: bool,
-) -> Result<(), Error> {
+    replaces: Option<&str>,
+) -> Result<Option<String>, Error> {
     let Some(source) = source else {
         let file = NativeFile::direct(uri)?;
         file.save_lyrics(lyrics, sidecar, || false).await?;
-        return file.publish_direct(catalog).await;
+        return file.publish_direct(catalog).await.map(|()| None);
     };
-    source.write_lyrics(catalog, uri, lyrics, sidecar).await
+    source
+        .write_lyrics(catalog, uri, lyrics, sidecar, replaces)
+        .await
 }
 
 #[derive(Clone, Default)]
@@ -596,6 +599,7 @@ impl FileEditSession {
             &self.media_uri,
             text,
             sidecar,
+            None,
         )
         .await?;
         if let Some(source) = &self.source {
@@ -1262,8 +1266,8 @@ impl Source {
         if let Implementation::JellyfinEmby(provider) = &self.implementation
             && provider.kind == crate::ServerKind::Jellyfin
         {
-            // Jellyfin keeps lyrics for audio alone; a video's are its subtitle streams.
-            return if playable.object_id.is_some() && !playable.video {
+            // A video's lyrics are saved as one of its subtitles.
+            return if playable.object_id.is_some() {
                 vec![crate::LyricsStorage::Server]
             } else {
                 Vec::new()
@@ -1275,14 +1279,18 @@ impl Source {
         file.lyrics_storage()
     }
 
+    /// Saves `lyrics` as the track's. A server video keeps them as a subtitle, in place of its
+    /// subtitle file `replaces`; the subtitle file written is returned.
     pub async fn write_lyrics(
         self: &Arc<Self>,
         catalog: &Catalog,
         uri: &str,
         lyrics: &str,
         sidecar: bool,
-    ) -> Result<(), Error> {
+        replaces: Option<&str>,
+    ) -> Result<Option<String>, Error> {
         self.catalog_operation(catalog, async |observation| {
+            let mut written = None;
             let playable = catalog
                 .playable_by_uri(uri)
                 .await
@@ -1297,13 +1305,26 @@ impl Source {
                 if self.is_retired() {
                     return Err(crate::SourceError::Cancelled.into());
                 }
-                provider
-                    .write_lyrics(
-                        playable.object_id.as_deref().ok_or(Error::Unavailable)?,
-                        lyrics,
-                    )
-                    .await
-                    .map_err(failure)?;
+                let id = playable.object_id.as_deref().ok_or(Error::Unavailable)?;
+                if playable.video {
+                    let document = ::lyrics::lyrics_from_edited_text(lyrics)
+                        .and_then(|bundle| bundle.documents().first().cloned());
+                    let subtitles = document
+                        .as_ref()
+                        .and_then(::lyrics::subtitles_srt_text)
+                        .ok_or_else(|| {
+                            Error::InvalidInput(localization::tr(localization::msgid(
+                                "Only timed lyrics can be saved as a video's subtitles",
+                            )))
+                        })?;
+                    let language = document.and_then(|document| document.language);
+                    written = provider
+                        .write_subtitle(id, &subtitles, language.as_deref(), replaces)
+                        .await
+                        .map_err(failure)?;
+                } else {
+                    provider.write_lyrics(id, lyrics).await.map_err(failure)?;
+                }
             } else {
                 let file = self.native_file(playable).await?.0;
                 if let Some(committed) = file
@@ -1315,7 +1336,7 @@ impl Source {
                         Implementation::Local(_) | Implementation::Files(_)
                     ) {
                         committed.write_catalog(self, observation).await?;
-                        return Ok(());
+                        return Ok(None);
                     }
                 }
             }
@@ -1338,7 +1359,7 @@ impl Source {
                     .await
                     .map_err(|error| Error::SavedRefreshFailed(error.to_string()))?;
             }
-            Ok(())
+            Ok(written)
         })
         .await
     }

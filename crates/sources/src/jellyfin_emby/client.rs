@@ -825,6 +825,9 @@ impl JellyfinEmbySource {
                         .as_deref()
                         .and_then(lyrics::normalize_language_tag);
                     document.label = field(stream, "DisplayTitle");
+                    document.subtitle_file = (stream["IsExternal"].as_bool() == Some(true))
+                        .then(|| field(stream, "Path"))
+                        .flatten();
                     Some(document)
                 }
             })
