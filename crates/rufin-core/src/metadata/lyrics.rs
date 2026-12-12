@@ -180,31 +180,37 @@ impl EditSession {
             .ok_or_else(|| {
                 Error::InvalidInput(localization::tr(localization::msgid("No lyrics")))
             })?;
-        let revision = match &self.destination {
-            EditDestination::Files(files) => {
+        let (revision, subtitle_file) = match &self.destination {
+            EditDestination::Files(files) => (
                 files
                     .save_lyrics(
                         &owner.shared.catalog,
                         &text,
                         edit.storage == LyricsStorage::Sidecar,
                     )
-                    .await?
-            }
+                    .await?,
+                None,
+            ),
             EditDestination::Server { .. } => {
                 let source = self.source.as_ref().ok_or(Error::Unavailable)?;
-                source
+                let written = source
                     .write_lyrics(
                         &owner.shared.catalog,
                         &self.media_uri,
                         &text,
                         edit.storage == LyricsStorage::Sidecar,
+                        None,
                     )
                     .await?;
                 source.refresh_written_lyrics(&owner.shared.catalog);
-                None
+                (None, written)
             }
         };
-        owner.lyrics_edited(&self.media_uri, &text);
+        owner.lyrics_edited(crate::source::EditedLyrics {
+            uri: self.media_uri.clone(),
+            text,
+            subtitle_file,
+        });
         Ok(revision)
     }
 }

@@ -32,7 +32,7 @@ mod subtitles;
 mod ttml;
 pub use subtitles::{
     SUBTITLE_SIDECAR_EXTENSIONS, SubtitleFormat, Subtitles, is_subtitle_sidecar, parse_subtitles,
-    subtitle_sidecar, subtitle_sidecar_language,
+    subtitle_sidecar, subtitle_sidecar_language, subtitles_srt_text,
 };
 
 pub use dictionary::{JapaneseDictionaryStatus, japanese_dictionary_path, prepare_dictionary};
@@ -437,6 +437,10 @@ pub struct LyricsDocument {
     /// subtitles have it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub label: Option<String>,
+    /// The server's path of the subtitle file these lines came from: a save over them
+    /// replaces that file. Only a server video's external subtitles have it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub subtitle_file: Option<String>,
     pub lines: Vec<LyricsLine>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub agents: Vec<LyricsAgent>,
@@ -1526,6 +1530,7 @@ mod tests {
             offset_millis: 0,
             length_millis: None,
             label: None,
+            subtitle_file: None,
             lines: lines
                 .iter()
                 .map(|(text, start)| LyricsLine {
@@ -1751,6 +1756,7 @@ mod tests {
             offset_millis: 0,
             length_millis: None,
             label: None,
+            subtitle_file: None,
             lines: vec![LyricsLine {
                 text: text.to_string(),
                 start_millis: None,

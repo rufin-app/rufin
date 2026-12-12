@@ -143,6 +143,71 @@ impl JellyfinEmbySource {
         .await
     }
 
+    /// Saves SubRip `subtitles` as a subtitle of video `video_id`, in place of its subtitle
+    /// file `replaces` while it has it. The path of the file written, once the server lists
+    /// it; none when it does not soon.
+    pub(crate) async fn write_subtitle(
+        &self,
+        video_id: &str,
+        subtitles: &str,
+        language: Option<&str>,
+        replaces: Option<&str>,
+    ) -> SourceResult<Option<String>> {
+        let raw = raw_item_id(video_id);
+        let mut before = self.external_subtitles(raw).await?;
+        if let Some((path, index)) = replaces
+            .and_then(|replaces| before.iter().find(|(path, _)| path == replaces))
+            .cloned()
+        {
+            let url = endpoint(&self.base_url(), &format!("Videos/{raw}/Subtitles/{index}"))?;
+            self.send_unit(self.client.delete(url)).await?;
+            before.retain(|(listed, _)| *listed != path);
+        }
+        use base64::Engine as _;
+        let body = UploadSubtitleDto {
+            language: language.unwrap_or("und"),
+            format: "srt",
+            is_forced: false,
+            is_hearing_impaired: false,
+            data: base64::engine::general_purpose::STANDARD.encode(subtitles),
+        };
+        let url = endpoint(&self.base_url(), &format!("Videos/{raw}/Subtitles"))?;
+        self.send_unit(self.client.post(url).json(&body)).await?;
+        // The server lists the file once the refresh it queued for the video has run.
+        for _ in 0..20 {
+            tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+            let written = self
+                .external_subtitles(raw)
+                .await?
+                .into_iter()
+                .find(|(path, _)| !before.iter().any(|(listed, _)| listed == path));
+            if let Some((path, _)) = written {
+                return Ok(Some(path));
+            }
+        }
+        Ok(None)
+    }
+
+    /// The subtitle files beside video `raw` the server lists, each with its stream's index.
+    async fn external_subtitles(&self, raw: &str) -> SourceResult<Vec<(String, u32)>> {
+        let mut url = self.item_url(raw)?;
+        url.query_pairs_mut().append_pair("Fields", "MediaSources");
+        let item = self.get_json::<Value>(url).await?;
+        Ok(items(&item["MediaSources"])
+            .first()
+            .map(|source| {
+                items(&source["MediaStreams"])
+                    .iter()
+                    .filter(|stream| {
+                        stream["Type"].as_str() == Some("Subtitle")
+                            && stream["IsExternal"].as_bool() == Some(true)
+                    })
+                    .filter_map(|stream| Some((field(stream, "Path")?, field(stream, "Index")?)))
+                    .collect()
+            })
+            .unwrap_or_default())
+    }
+
     pub(super) async fn jellyfin_lyrics(
         &self,
         track_id: &str,
@@ -177,6 +242,7 @@ fn lyrics_from_item(item: &Value) -> LyricsBundle {
             offset_millis: 0,
             length_millis: None,
             label: None,
+            subtitle_file: None,
             lines: items(&item["Lyrics"])
                 .iter()
                 .filter_map(|line| {
@@ -211,6 +277,16 @@ pub(super) struct UpdatePlaylistDto {
     pub(super) name: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(super) is_public: Option<bool>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "PascalCase")]
+struct UploadSubtitleDto<'a> {
+    language: &'a str,
+    format: &'a str,
+    is_forced: bool,
+    is_hearing_impaired: bool,
+    data: String,
 }
 
 #[cfg(test)]

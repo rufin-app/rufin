@@ -253,8 +253,8 @@ impl LyricsService {
                 let Some(service) = edited.upgrade() else {
                     return;
                 };
-                if let Some((uri, text)) = edit {
-                    service.accept_edited(&uri, &text).await;
+                if let Some(edit) = edit {
+                    service.accept_edited(edit).await;
                 }
             }
         });
@@ -1012,6 +1012,7 @@ impl LyricsService {
             uri,
             &target.content,
             sidecar,
+            None,
         )
         .await;
         if let Err(error) = result {
@@ -1528,19 +1529,20 @@ impl LyricsService {
         Some(LyricsRequest::new(current.request, context, plan))
     }
 
-    async fn accept_edited(self: &Arc<Self>, uri: &str, text: &str) {
+    async fn accept_edited(self: &Arc<Self>, edit: crate::source::EditedLyrics) {
         let media_id = self
             .state
             .lock()
             .unwrap_or_else(|error| error.into_inner())
             .current
             .as_ref()
-            .filter(|current| current.context.media.id.media_uri == uri)
+            .filter(|current| current.context.media.id.media_uri == edit.uri)
             .map(|current| current.context.media.id.clone());
         let Some(media_id) = media_id else { return };
-        let Some(bundle) = lyrics_from_edited_text(text) else {
+        let Some(mut bundle) = lyrics_from_edited_text(&edit.text) else {
             return;
         };
+        keep_subtitle_file(&mut bundle, edit.subtitle_file);
         let Some(request) = self.begin_edited(&media_id) else {
             return;
         };
@@ -1549,13 +1551,22 @@ impl LyricsService {
 
     /// Writes edited lyrics to the track the editor opened for, and shows them while it plays.
     fn update_lyrics_text(self: &Arc<Self>, media_id: CurrentMediaId, text: String) {
-        let Some(bundle) = lyrics_from_edited_text(&text) else {
+        let Some(mut bundle) = lyrics_from_edited_text(&text) else {
             return;
         };
         let Some(document) = bundle.documents().first() else {
             return;
         };
         let content = lyrics_to_lrc_text(document, 0);
+        // A save over a video's subtitle file takes its place.
+        let replaces = self
+            .state
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .current
+            .as_ref()
+            .filter(|current| current.context.media.id == media_id)
+            .and_then(|current| current.document()?.subtitle_file.clone());
         let current = self.begin_edited(&media_id);
         // The edited lyrics show while they are written, an editor's state gone.
         if let Some(request) = &current {
@@ -1570,13 +1581,21 @@ impl LyricsService {
             let Ok(_permit) = service.write_lane.acquire().await else {
                 return;
             };
-            match sources::write_lyrics(source.as_ref(), &service.catalog, uri, &content, sidecar)
-                .await
+            match sources::write_lyrics(
+                source.as_ref(),
+                &service.catalog,
+                uri,
+                &content,
+                sidecar,
+                replaces.as_deref(),
+            )
+            .await
             {
-                Ok(()) => {
+                Ok(written) => {
                     if let Some(source) = &source {
                         source.refresh_written_lyrics(&service.catalog);
                     }
+                    keep_subtitle_file(&mut bundle, written);
                     if let Some(request) = current {
                         service.cache_and_accept(&request, bundle, false).await;
                     }
@@ -2199,6 +2218,16 @@ pub fn lyrics_save_failure_text(error: &sources::SourceMetadataError) -> String 
     }
 }
 
+/// Saved lyrics kept as the video subtitle file `subtitle_file` they were saved as, so the next
+/// save takes its place.
+fn keep_subtitle_file(bundle: &mut LyricsBundle, subtitle_file: Option<String>) {
+    if let ::lyrics::LyricsContent::Documents(documents) = &mut bundle.content
+        && let Some(document) = documents.first_mut()
+    {
+        document.subtitle_file = subtitle_file;
+    }
+}
+
 fn current_lyrics(current: &CurrentDocument) -> CurrentLyrics {
     if current.loading && current.bundle.is_none() {
         CurrentLyrics::Loading {
@@ -2723,6 +2752,7 @@ mod tests {
                 offset_millis: 0,
                 length_millis: None,
                 label: None,
+                subtitle_file: None,
                 lines: vec![LyricsLine {
                     text,
                     start_millis: Some(1_000),

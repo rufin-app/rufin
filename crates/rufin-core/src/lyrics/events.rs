@@ -116,7 +116,7 @@ impl CurrentLyrics {
     }
 
     pub fn document_changed(&self, previous: Option<Arc<CurrentLyrics>>) -> bool {
-        self.document() != previous.as_deref().map(Self::document).unwrap_or_default()
+        self.shows_other_lyrics(previous.as_deref().unwrap_or(&Self::Cleared))
     }
 
     pub fn text(&self, offset: i64) -> Option<String> {
@@ -127,6 +127,12 @@ impl CurrentLyrics {
 }
 
 impl CurrentLyrics {
+    /// Whether these lyrics are another track's or another document than `previous`: a
+    /// client's lyrics offset starts again at 0 then.
+    pub fn shows_other_lyrics(&self, previous: &CurrentLyrics) -> bool {
+        self.document() != previous.document()
+    }
+
     fn document(&self) -> (Option<&str>, Option<&Arc<LyricsDocument>>) {
         match self {
             Self::Cleared => (None, None),

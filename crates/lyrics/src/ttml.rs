@@ -120,6 +120,7 @@ pub(crate) fn lyrics(origin: LyricsOrigin, content: &str) -> Option<LyricsBundle
         offset_millis: 0,
         length_millis: None,
         label: None,
+        subtitle_file: None,
         lines: Vec::new(),
         agents,
     }];
@@ -167,6 +168,7 @@ pub(crate) fn lyrics(origin: LyricsOrigin, content: &str) -> Option<LyricsBundle
                 offset_millis: 0,
                 length_millis: None,
                 label: None,
+                subtitle_file: None,
                 lines: companion_lines,
                 agents: Vec::new(),
             });

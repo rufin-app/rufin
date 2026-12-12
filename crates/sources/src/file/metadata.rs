@@ -1414,7 +1414,7 @@ mod tests {
             "sidecars are searchable after scanning"
         );
         source
-            .write_lyrics(&catalog, uri.as_str(), "[00:02.000]Replacement", true)
+            .write_lyrics(&catalog, uri.as_str(), "[00:02.000]Replacement", true, None)
             .await
             .unwrap();
         assert_eq!(

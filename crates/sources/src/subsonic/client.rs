@@ -906,6 +906,7 @@ impl SubsonicSource {
                 offset_millis: 0,
                 length_millis: None,
                 label: None,
+                subtitle_file: None,
                 lines: value
                     .lines()
                     .filter(|line| !line.trim().is_empty())
@@ -1011,6 +1012,7 @@ pub(super) fn native_lyrics_from_structured(entries: &[Value]) -> LyricsBundle {
                     offset_millis: json::field(entry, "offset").unwrap_or_default(),
                     length_millis: None,
                     label: None,
+                    subtitle_file: None,
                     lines,
                     agents,
                 };

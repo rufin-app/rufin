@@ -259,6 +259,7 @@ fn parse(bytes: &[u8]) -> Option<LyricsBundle> {
                 offset_millis: 0,
                 length_millis: None,
                 label: None,
+                subtitle_file: None,
                 lines,
                 agents: Vec::new(),
             }],

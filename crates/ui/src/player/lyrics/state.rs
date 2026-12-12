@@ -418,48 +418,13 @@ impl Drop for SelectedLyricsState {
 
 impl SelectedLyricsState {
     pub(super) fn apply_projection(&self, projection: CurrentLyrics) -> bool {
-        let document_changed = match (&*self.projection.borrow(), &projection) {
-            (
-                CurrentLyrics::Ready {
-                    content:
-                        Some(CurrentLyricsContent::Document {
-                            document: previous, ..
-                        }),
-                    ..
-                },
-                CurrentLyrics::Ready {
-                    content: Some(CurrentLyricsContent::Document { document: next, .. }),
-                    ..
-                },
-            ) => !Arc::ptr_eq(previous, next),
-            (
-                _,
-                CurrentLyrics::Ready {
-                    content: Some(CurrentLyricsContent::Document { .. }),
-                    ..
-                },
-            ) => true,
-            _ => false,
-        };
-        let media_id = match &projection {
-            CurrentLyrics::Ready { media_id, .. } | CurrentLyrics::Loading { media_id } => {
-                Some(media_id)
-            }
-            CurrentLyrics::Cleared => None,
-        };
-        let media_changed = match &*self.projection.borrow() {
-            CurrentLyrics::Loading { media_id: previous }
-            | CurrentLyrics::Ready {
-                media_id: previous, ..
-            } => media_id.map(|media| &media.media_uri) != Some(&previous.media_uri),
-            CurrentLyrics::Cleared => media_id.is_some(),
-        };
-        if document_changed || media_changed {
+        let changed = projection.shows_other_lyrics(&self.projection.borrow());
+        if changed {
             self.right_pane.restart_follow_tracking();
             self.fullscreen_pane.restart_follow_tracking();
             self.offset_millis.set(0);
         }
         *self.projection.borrow_mut() = projection;
-        document_changed || media_changed
+        changed
     }
 }
