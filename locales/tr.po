@@ -425,6 +425,11 @@ msgid ""
 msgstr ""
 
 msgid ""
+"While this is on nothing else is needed: “Write stored values” is only for "
+"what Rufin held before"
+msgstr ""
+
+msgid ""
 "You have set Rufin to automatically download your entire library. This can "
 "use a lot of data. Do you confirm?"
 msgstr ""
@@ -520,6 +525,11 @@ msgstr ""
 
 msgid "About the public relays"
 msgstr "Herkese açık aktarıcılar hakkında"
+
+#, fuzzy
+#| msgid "Write ratings to files"
+msgid "About writing tags to files"
+msgstr "Puanları dosyalara yaz"
 
 msgid "Absolute"
 msgstr "Mutlak"
@@ -2916,6 +2926,12 @@ msgstr "Son 7 gün"
 
 msgid "Last played"
 msgstr "Son çalınan"
+
+msgid "Last run completed on {date}"
+msgstr ""
+
+msgid "Last run on {date} did not finish"
+msgstr ""
 
 msgid "Last year"
 msgstr "Geçen yıl"
@@ -6103,6 +6119,9 @@ msgstr "Kullanıcı adı"
 
 msgid "Uses available karaoke lyrics or fetches them from the internet"
 msgstr "Mevcut karaoke şarkı sözlerini kullanır veya internetten getirir"
+
+msgid "Values are written as they change"
+msgstr ""
 
 msgid "Verification Code"
 msgstr "Doğrulama Kodu"

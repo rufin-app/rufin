@@ -425,6 +425,11 @@ msgid ""
 msgstr ""
 
 msgid ""
+"While this is on nothing else is needed: “Write stored values” is only for "
+"what Rufin held before"
+msgstr ""
+
+msgid ""
 "You have set Rufin to automatically download your entire library. This can "
 "use a lot of data. Do you confirm?"
 msgstr ""
@@ -518,6 +523,11 @@ msgstr ""
 
 msgid "About the public relays"
 msgstr "О публичных ретрансляторах"
+
+#, fuzzy
+#| msgid "Write ratings to files"
+msgid "About writing tags to files"
+msgstr "Записывать оценки в файлы"
 
 msgid "Absolute"
 msgstr "Абсолютный"
@@ -2972,6 +2982,12 @@ msgstr "Последние 7 дней"
 
 msgid "Last played"
 msgstr "Посл. прослушано"
+
+msgid "Last run completed on {date}"
+msgstr ""
+
+msgid "Last run on {date} did not finish"
+msgstr ""
 
 #, fuzzy
 #| msgid "Last played"
@@ -6230,6 +6246,9 @@ msgstr "Имя пользователя"
 
 msgid "Uses available karaoke lyrics or fetches them from the internet"
 msgstr "Использует доступные тексты караоке или загружает их из интернета"
+
+msgid "Values are written as they change"
+msgstr ""
 
 msgid "Verification Code"
 msgstr "Код верификации"
