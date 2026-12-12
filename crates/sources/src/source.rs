@@ -1692,21 +1692,22 @@ impl Source {
 
     /// One page of what the server finds for `query`: of each kind (tracks, albums, artists)
     /// `offsets` asks for, the results from that offset. It searches in music folder
-    /// `music_folder` (its key and object id).
+    /// `music_folder` (its key and object id). None for a source with no server to search: the
+    /// Catalog searches its files.
     pub async fn live_search(
         &self,
         catalog: &Catalog,
         query: &str,
         offsets: [Option<usize>; 3],
         music_folder: Option<(library::FolderKey, &str)>,
-    ) -> SourceResult<SearchPage> {
-        self.reach(async {
-            if matches!(
-                self.implementation,
-                Implementation::Local(_) | Implementation::Files(_) | Implementation::Peer(_)
-            ) {
-                return Err(SourceError::InvalidRequest("File Search is Catalog-owned"));
-            }
+    ) -> Option<SourceResult<SearchPage>> {
+        if matches!(
+            self.implementation,
+            Implementation::Local(_) | Implementation::Files(_) | Implementation::Peer(_)
+        ) {
+            return None;
+        }
+        let searched = self.reach(async {
             self.catalog_operation(catalog, async |changes| {
                 // As a walk, feed writes newer than the request win; the server searches the folder.
                 changes.start_observation().await?;
@@ -1728,7 +1729,9 @@ impl Source {
                             .live_search(source_id, query, offsets, folder_id)
                             .await?
                     }
-                    _ => return Err(SourceError::InvalidRequest("File Search is Catalog-owned")),
+                    Implementation::Local(_)
+                    | Implementation::Files(_)
+                    | Implementation::Peer(_) => unreachable!("only a server searches live"),
                 };
                 let tracks = batch
                     .tracks
@@ -1767,8 +1770,8 @@ impl Source {
                 Ok(SearchPage { keys, more })
             })
             .await
-        })
-        .await
+        });
+        Some(searched.await)
     }
 
     pub async fn set_favorite(
@@ -3497,7 +3500,7 @@ mod live_acquisition_tests {
     use super::*;
 
     #[tokio::test]
-    async fn local_search_is_unavailable_not_successfully_empty() {
+    async fn local_search_has_no_server_to_ask() {
         let directory = tempfile::tempdir().unwrap();
         let local =
             crate::file::local::LocalSource::from_roots(vec![directory.path().to_path_buf()])
@@ -3506,7 +3509,7 @@ mod live_acquisition_tests {
             SourceId::new(crate::file::local::LOCAL_LIBRARY_SOURCE_ID),
             Implementation::Local(local),
         );
-        assert!(matches!(
+        assert!(
             source
                 .live_search(
                     &Catalog::open(directory.path().join("search.db"))
@@ -3516,9 +3519,9 @@ mod live_acquisition_tests {
                     [Some(0); 3],
                     None
                 )
-                .await,
-            Err(SourceError::InvalidRequest(_))
-        ));
+                .await
+                .is_none()
+        );
     }
 }
 

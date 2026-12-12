@@ -58,9 +58,6 @@ pub(crate) async fn server_page(
     offsets: [Option<usize>; 3],
     cancel: &ReadCancellation,
 ) -> LibraryResult<Option<sources::SourceResult<sources::SearchPage>>> {
-    if selected.source_id.as_str() == sources::LOCAL_LIBRARY_SOURCE_ID {
-        return Ok(None);
-    }
     let Some(source) = owner.cached_client(&selected.source_id) else {
         return Ok(None);
     };
@@ -68,9 +65,7 @@ pub(crate) async fn server_page(
         .music_folder_key
         .zip(selected.music_folder_object_id.as_deref());
     tokio::select! {
-        result = source.live_search(&owner.shared.catalog, query, offsets, folder) => {
-            Ok(Some(result))
-        }
+        result = source.live_search(&owner.shared.catalog, query, offsets, folder) => Ok(result),
         () = cancel.cancelled() => Err(LibraryError::ReadCancelled),
     }
 }

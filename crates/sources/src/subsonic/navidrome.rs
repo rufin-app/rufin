@@ -1366,6 +1366,7 @@ mod tests {
             source_owner
                 .live_search(&catalog, "Track", [Some(0); 3], None)
                 .await
+                .unwrap()
                 .unwrap();
             let catalog_source_id = ("source").to_string();
             let mut observation = catalog.observe(&catalog_source_id).await.unwrap();
