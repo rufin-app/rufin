@@ -902,6 +902,8 @@ struct FeedState {
     /// The player's running time went on from before the session started: its next block is
     /// where the session starts, whatever running time it carries.
     carried: bool,
+    /// The block the player's sink prerolled with, until the thread has looked at it.
+    prerolled: Option<gst::Sample>,
     /// The block a paused player prerolled with, handed on already.
     early: Option<gst::Buffer>,
     /// The last block taken from the player.
@@ -996,6 +998,7 @@ impl Feed {
                 announce: false,
                 need_segment: false,
                 carried: false,
+                prerolled: None,
                 early: None,
                 last: None,
                 running: false,
@@ -1051,6 +1054,20 @@ impl Feed {
                 gst::PadProbeReturn::Ok
             },
         );
+        // The sink drops the block it prerolled with each time a block is asked of it, and
+        // that is once for every event it holds: the feed keeps the block instead.
+        let prerolls = Arc::downgrade(&feed);
+        sink.set_callbacks(
+            gst_app::AppSinkCallbacks::builder()
+                .new_preroll(move |sink| {
+                    if let Some(feed) = prerolls.upgrade() {
+                        lock_recover(&feed.state).prerolled =
+                            sink.property::<Option<gst::Sample>>("last-sample");
+                    }
+                    Ok(gst::FlowSuccess::Ok)
+                })
+                .build(),
+        );
         let runner = Arc::downgrade(&feed);
         let thread = std::thread::Builder::new()
             .name(format!("{name}-feed"))
@@ -1092,6 +1109,7 @@ impl Feed {
             }
             gst::EventView::FlushStop(_) => {
                 let mut state = lock_recover(&self.state);
+                state.prerolled = None;
                 state.early = None;
                 state.last = None;
                 state.next = None;
@@ -1137,6 +1155,7 @@ impl Feed {
         state.open = false;
         state.running = false;
         state.joins = false;
+        state.prerolled = None;
         state.early = None;
         state.last = None;
         state.ended = None;
@@ -1526,7 +1545,8 @@ impl Feed {
             }
             // The block a paused player prerolled with goes on at once: the output prerolls
             // with it, and starts the moment both play.
-            if let Some(sample) = feed.sink.try_pull_preroll(gst::ClockTime::ZERO)
+            let prerolled = lock_recover(&feed.state).prerolled.take();
+            if let Some(sample) = prerolled
                 && let Some(buffer) = sample.buffer_owned()
             {
                 let mut state = lock_recover(&feed.state);
