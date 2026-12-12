@@ -541,32 +541,46 @@ impl BackupOwner {
         source_id: Option<String>,
     ) -> Result<u64, SettingsError> {
         let catalog = Arc::clone(&self.catalog);
+        let runtime = self.runtime.clone();
         let source = source_id.map(sources::SourceId::new);
-        let file = tempfile::NamedTempFile::new().map_err(|error| error.to_string())?;
-        let mut output = std::io::BufWriter::new(file.reopen().map_err(|error| error.to_string())?);
-        let count = catalog
-            .export_activity(&mut output, format, source.as_ref())
+        self.runtime
+            .spawn_blocking(move || {
+                let file = tempfile::NamedTempFile::new().map_err(|error| error.to_string())?;
+                let mut output =
+                    std::io::BufWriter::new(file.reopen().map_err(|error| error.to_string())?);
+                let count = runtime
+                    .block_on(catalog.export_activity(&mut output, format, source.as_ref()))
+                    .map_err(|error| error.to_string())?;
+                std::io::Write::flush(&mut output).map_err(|error| error.to_string())?;
+                sources::save_document(&uri, file.path(), None)
+                    .map_err(|error| error.to_string())?;
+                Ok::<_, String>(count)
+            })
             .await
-            .map_err(|error| error.to_string())?;
-        std::io::Write::flush(&mut output).map_err(|error| error.to_string())?;
-        sources::save_document(&uri, file.path(), None).map_err(|error| error.to_string())?;
-        Ok(count)
+            .map_err(|error| error.to_string())?
+            .map_err(Into::into)
     }
 
     /// Imports an activity document and says what it did.
     pub async fn import_activity_document(&self, uri: String) -> Result<String, SettingsError> {
-        let mut input = Vec::new();
-        std::io::Read::read_to_end(
-            &mut sources::open_document_input(&uri).map_err(|error| error.to_string())?,
-            &mut input,
-        )
-        .map_err(|error| error.to_string())?;
-        let report = self
-            .catalog
-            .import_activity(&input, None)
+        let catalog = Arc::clone(&self.catalog);
+        let runtime = self.runtime.clone();
+        self.runtime
+            .spawn_blocking(move || {
+                let mut input = Vec::new();
+                std::io::Read::read_to_end(
+                    &mut sources::open_document_input(&uri).map_err(|error| error.to_string())?,
+                    &mut input,
+                )
+                .map_err(|error| error.to_string())?;
+                let report = runtime
+                    .block_on(catalog.import_activity(&input, None))
+                    .map_err(|error| error.to_string())?;
+                Ok::<_, String>(activity_import_summary(&report))
+            })
             .await
-            .map_err(|error| error.to_string())?;
-        Ok(activity_import_summary(&report))
+            .map_err(|error| error.to_string())?
+            .map_err(Into::into)
     }
 
     pub async fn restore(
