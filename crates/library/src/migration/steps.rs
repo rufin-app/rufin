@@ -75,6 +75,9 @@ pub(crate) async fn upgrade(path: &Path) -> LibraryResult<Option<bool>> {
         if version < 75 {
             to_75(&mut *transaction).await?;
         }
+        if version < 76 {
+            to_76(&mut *transaction).await?;
+        }
         sqlx::query(sqlx::AssertSqlSafe(format!(
             "PRAGMA user_version={STORE_VERSION}"
         )))
@@ -550,6 +553,18 @@ async fn to_75(connection: &mut SqliteConnection) -> LibraryResult<()> {
             bpm REAL
         ) STRICT, WITHOUT ROWID;
         CREATE INDEX track_details_hash_idx ON track_details(audio_hash) WHERE audio_hash IS NOT NULL;",
+    )
+    .execute(connection)
+    .await?;
+    Ok(())
+}
+
+/// A decode keeps the audio's cues, which the join of two tracks is fitted to.
+async fn to_76(connection: &mut SqliteConnection) -> LibraryResult<()> {
+    sqlx::raw_sql(
+        "ALTER TABLE analysis ADD COLUMN cue_in_micros INTEGER;
+        ALTER TABLE analysis ADD COLUMN cue_out_micros INTEGER;
+        ALTER TABLE analysis ADD COLUMN cross_micros INTEGER;",
     )
     .execute(connection)
     .await?;

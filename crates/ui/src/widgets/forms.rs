@@ -73,7 +73,8 @@ where
     buttons
 }
 
-fn selection_buttons_unconnected(
+/// The linked buttons of a choice and each of them, for a row that connects them itself.
+pub fn selection_buttons_unconnected(
     accessible_titles: &[String],
     display_titles: &[String],
     selected: u32,

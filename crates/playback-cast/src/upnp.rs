@@ -260,6 +260,7 @@ impl UpnpController {
             BackendCommand::SetOutputVolume { .. } => "SetOutputVolume",
             BackendCommand::SetVisualizerEnabled(_) => "SetVisualizerEnabled",
             BackendCommand::ConfigureAudio(_) => "ConfigureAudio",
+            BackendCommand::SetLoudness { .. } => "SetLoudness",
             BackendCommand::SetPlaybackRate(_) => "SetPlaybackRate",
             BackendCommand::SetPictureEnabled(_) => "SetPictureEnabled",
             BackendCommand::Release => "Release",
@@ -431,7 +432,7 @@ impl UpnpController {
                     let next = PreparedNext::new(
                         next.run,
                         next.stream.clone(),
-                        playback::NextTransition::Gapless,
+                        playback::NextTransition::GAPLESS,
                     );
                     return self.prepare_next(
                         self.current_run().expect("current media"),
@@ -443,6 +444,7 @@ impl UpnpController {
             }
             BackendCommand::PrepareNext { .. }
             | BackendCommand::ConfigureAudio(_)
+            | BackendCommand::SetLoudness { .. }
             | BackendCommand::SetPlaybackRate(_)
             | BackendCommand::SetPictureEnabled(_)
             | BackendCommand::Release
@@ -555,7 +557,7 @@ impl UpnpController {
             let next = PreparedNext::new(
                 next.run,
                 next.stream.clone(),
-                playback::NextTransition::Gapless,
+                playback::NextTransition::GAPLESS,
             );
             events.extend(self.prepare_next(run, Some(next), relay)?);
         }
@@ -1945,6 +1947,8 @@ mod tests {
                         next: None,
                         start_position_millis: 0,
                         playback_rate: 1.0,
+                        skip_fade_millis: 0,
+                        fade_in_millis: 0,
                     },
                     &relay,
                 )
@@ -2138,7 +2142,7 @@ mod tests {
                     .expect("next track URL")
                     .to_string(),
             )),
-            playback::NextTransition::Gapless,
+            playback::NextTransition::GAPLESS,
         );
         let relay =
             RelayServer::start(address, Arc::new(AtomicBool::new(false)), None).expect("relay");

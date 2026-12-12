@@ -321,6 +321,7 @@ impl GoogleCastController {
             }
             BackendCommand::PrepareNext { .. }
             | BackendCommand::ConfigureAudio(_)
+            | BackendCommand::SetLoudness { .. }
             | BackendCommand::SetPlaybackRate(_)
             | BackendCommand::SetPictureEnabled(_)
             | BackendCommand::Release

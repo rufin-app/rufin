@@ -116,6 +116,7 @@ impl Settings {
                 application.auto_dj_similar_artists,
                 application.auto_dj_same_artist,
                 application.auto_dj_skip_low_rated,
+                application.auto_dj_steady_tempo,
                 application.auto_dj_refill_threshold,
                 application.auto_dj_refill_count,
             ),

@@ -35,6 +35,7 @@ mod macos;
 mod pipeline;
 #[cfg(unix)]
 mod process;
+mod session;
 mod visualizer;
 #[cfg(target_os = "windows")]
 mod windows;

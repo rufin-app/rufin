@@ -32,6 +32,8 @@ import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -180,6 +182,20 @@ internal fun SettingsIcon(icon: String) {
 internal fun SettingsLeads(outside: Boolean = false) {
     RufinIcon(if (outside) "rufin-external-link-symbolic" else "rufin-go-next-symbolic", null, Modifier.size(20.dp),
         MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+/** The information button beside a setting, named `label`: its tip says what the setting does and stays until it
+ *  is dismissed, with `action` under the text where the tip leads somewhere. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun InfoTip(label: String, action: (@Composable (dismiss: () -> Unit) -> Unit)? = null, text: @Composable () -> Unit) {
+    val state = rememberTooltipState(isPersistent = true)
+    val scope = rememberCoroutineScope()
+    TooltipBox(TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above), state = state, tooltip = {
+        RichTooltip(action = action?.let { { it { state.dismiss() } } }, text = text)
+    }) {
+        IconButton({ scope.launch { state.show() } }) { RufinIcon("rufin-dialog-information-symbolic", label) }
+    }
 }
 
 @Composable

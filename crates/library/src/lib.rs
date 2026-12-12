@@ -101,7 +101,7 @@ pub use activity::{
 };
 pub use activity_import::ActivityImportReport;
 pub use analysis::{
-    AlbumMember, AlbumOf, AnalysisCopy, DecodeOutcome, Decoded, FingerprintRow, Measured,
+    AlbumMember, AlbumOf, AnalysisCopy, Cues, DecodeOutcome, Decoded, FingerprintRow, Measured,
     MeasuredLoudness,
 };
 pub use artwork::{
@@ -156,7 +156,7 @@ pub use queue::{
     QueueEntry, QueueLoad, QueuePlacement, QueueProvenance, QueueRank, QueueReorderTarget,
     QueueRepeatMode, QueueRestore, QueueRow, QueueUpdate, shuffle_order,
 };
-pub use radio::{RadioSeed, RadioTaste, SameArtist, SimilarArtist};
+pub use radio::{RadioSeed, RadioTaste, SameArtist, SimilarArtist, SteadyTempo};
 pub use search::{
     LyricsSnippet, LyricsSnippetPart, SEARCH_PAGE, SearchFound, SearchMode, SearchRequest,
 };

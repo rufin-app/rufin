@@ -18,22 +18,23 @@ use std::time::{Duration, Instant};
 const AUDIO_OUTPUT_DEVICE_PREFIX: &str = "gst-device:";
 pub(super) type SharedQueuedLoudness = Arc<Mutex<Option<TrackLoudness>>>;
 
+/// A player's own part of its audio: conversion, normalization, the transition fade and tempo.
+/// It ends in the feed that hands the player's blocks to the output session.
 pub(super) struct AudioGraph {
     input: gst::Element,
     tempo_bin: gst::Element,
-    pub(super) processing: EffectsBin,
-    output: gst::Element,
     sink: gst::Element,
-    gain: BaseTransform,
-    gain_curve: controller::InterpolationControlSource,
+    /// The element the player's audio ends in.
+    #[cfg(test)]
+    end: gst::Element,
     // Crossfade gain stays apart from user volume, mute and status fades.
     transition: BaseTransform,
     transition_curve: controller::InterpolationControlSource,
-    /// Where each curve's next change starts: the end of the last buffer its element took in.
-    gain_frontier: Arc<AtomicU64>,
+    /// Where the curve's next change starts: the end of the last buffer its element took in.
     transition_frontier: Arc<AtomicU64>,
-    audio_output: Option<String>,
-    processing_output: String,
+    /// The fade-in waits for the stream to be heard: what the player prepares of it until
+    /// then is not played, so a seek starts the fade over.
+    fade_in_waits: Arc<AtomicBool>,
     state: Arc<Mutex<AudioGraphState>>,
 }
 
@@ -41,6 +42,10 @@ struct AudioGraphState {
     settings: BackendAudioSettings,
     /// Passes the stream through untouched at 1.0, while normalization is off.
     loudness: gst::Element,
+    /// Moves the gain of a stream that is heard, where its measurement arrives late.
+    loudness_curve: controller::InterpolationControlSource,
+    /// The gain the stream moves to from its next block on.
+    ramp: Option<f64>,
     tempo: Option<gst::Element>,
     current_loudness: Option<TrackLoudness>,
     tags: gst::TagList,
@@ -48,9 +53,14 @@ struct AudioGraphState {
 }
 
 impl AudioGraphState {
-    fn apply_loudness(&self) {
-        let gain = self
-            .current_loudness
+    fn apply_loudness(&mut self) {
+        self.ramp = None;
+        self.loudness.set_control_binding_disabled("volume", true);
+        apply_loudness_gain(&self.loudness, self.loudness_gain());
+    }
+
+    fn loudness_gain(&self) -> f64 {
+        self.current_loudness
             .as_ref()
             .filter(|_| self.settings.loudness_normalization != LoudnessNormalization::Off)
             .map(|loudness| {
@@ -60,23 +70,26 @@ impl AudioGraphState {
                         embedded_replaygain(&self.tags, self.settings.loudness_normalization_scope)
                     })
             })
-            .unwrap_or_default();
-        apply_loudness_gain(&self.loudness, gain);
+            .unwrap_or_default()
     }
 }
 
 impl AudioGraph {
+    /// `feed` is where the audio ends: the format it is converted to, then the sink.
+    /// `stream_format` runs as each stream's decoded format arrives, before it is converted,
+    /// with whether the stream's codec is lossy.
     pub(super) fn new(
-        output_name: &str,
+        feed: (&gst::Element, &gst::Element),
         settings: &BackendAudioSettings,
         playback_rate: f64,
         current_loudness: Option<TrackLoudness>,
         queued_loudness: SharedQueuedLoudness,
+        stream_format: impl Fn(&gst::Caps, bool) + Send + Sync + 'static,
     ) -> Result<Self, BackendFailure> {
+        let (format, end) = feed;
         let convert_in = make_element("audioconvert", "rufin-audio-convert-in")?;
-        let convert_out = make_element("audioconvert", "rufin-audio-convert-out")?;
         let resample = make_element("audioresample", "rufin-audio-resample")?;
-        // Only runs when the output refuses the stream's rate; then at its best filter.
+        // Only runs for a stream that joins another in the other's rate; then at its best filter.
         resample.set_property("quality", 10_i32);
         let split = make_element("audiobuffersplit", "rufin-audio-buffer-split")?;
         // Decoder packets can span half a second. Keep output and analysis paced in
@@ -107,47 +120,18 @@ impl AudioGraph {
                         && new_segment.swap(false, Ordering::Relaxed)
                     {
                         // The splitter otherwise delays a contiguous CUE segment until
-                        // its end, leaving downstream sinks clipping to the previous stop.
+                        // its end, leaving what follows clipping to the previous stop.
                         buffer.make_mut().set_flags(gst::BufferFlags::DISCONT);
                     }
                     gst::PadProbeReturn::Ok
                 },
             );
-        let output = make_audio_output(settings.audio_output.as_deref(), output_name)?;
-        #[cfg(test)]
-        configure_test_output(&output);
-        let (gain, gain_curve) = controlled_volume("rufin-output-gain")?;
         let (transition, transition_curve) = controlled_volume("rufin-transition-gain")?;
-        let processing = EffectsBin::new(&ProcessingConfig::default())?;
         let tempo_bin = make_element("insertbin", "rufin-tempo-bin")?;
-        let sink = gst::Bin::new();
-        sink.add_many([
-            &resample,
-            &split,
-            processing.element(),
-            gain.upcast_ref::<gst::Element>(),
-            transition.upcast_ref::<gst::Element>(),
-            &tempo_bin,
-            &convert_out,
-            &output,
-        ])
-        .map_err(|error| error.to_string())?;
-        gst::Element::link_many([
-            &resample,
-            &split,
-            processing.element(),
-            gain.upcast_ref::<gst::Element>(),
-            transition.upcast_ref::<gst::Element>(),
-            &tempo_bin,
-            &convert_out,
-            &output,
-        ])
-        .map_err(|error| error.to_string())?;
-        let gain_frontier = curve_frontier(&gain, &gain_curve);
-        let transition_frontier = curve_frontier(&transition, &transition_curve);
-        let tempo = prepare_tempo(settings, playback_rate, None)?;
-        apply_tempo(&tempo_bin, None, tempo.as_ref());
-        let loudness = make_element("volume", "rufin-loudness-normalization")?;
+        let (loudness, loudness_curve) = controlled_volume("rufin-loudness-normalization")?;
+        // A seek moves what is left of a ramp with the stream.
+        curve_frontier(&loudness, &loudness_curve, None);
+        let loudness = loudness.upcast::<gst::Element>();
         let floating = make_element("capsfilter", "rufin-normalization-floating")?;
         floating.set_property(
             "caps",
@@ -162,9 +146,33 @@ impl AudioGraph {
                 )
                 .build(),
         );
+        let sink = gst::Bin::new();
+        let chain = [
+            &convert_in,
+            &floating,
+            &loudness,
+            &resample,
+            format,
+            &split,
+            transition.upcast_ref::<gst::Element>(),
+            &tempo_bin,
+            end,
+        ];
+        sink.add_many(chain).map_err(|error| error.to_string())?;
+        gst::Element::link_many(chain).map_err(|error| error.to_string())?;
+        let fade_in_waits = Arc::new(AtomicBool::new(false));
+        let transition_frontier = curve_frontier(
+            &transition,
+            &transition_curve,
+            Some(Arc::clone(&fade_in_waits)),
+        );
+        let tempo = prepare_tempo(settings, playback_rate, None)?;
+        apply_tempo(&tempo_bin, None, tempo.as_ref());
         let state = Arc::new(Mutex::new(AudioGraphState {
             settings: settings.clone(),
             loudness: loudness.clone(),
+            loudness_curve,
+            ramp: None,
             tempo,
             current_loudness,
             tags: gst::TagList::new(),
@@ -175,10 +183,57 @@ impl AudioGraph {
             .unwrap_or_else(|p| p.into_inner())
             .apply_loudness();
         install_loudness_boundary(&convert_in, Arc::clone(&state), queued_loudness)?;
-        let head = [&convert_in, &floating, &loudness, &resample];
-        sink.add_many(&head[..3])
-            .map_err(|error| error.to_string())?;
-        gst::Element::link_many(head).map_err(|error| error.to_string())?;
+        // A ramp starts with a block, in the thread that hands the gain its blocks: one
+        // started between two would leave the block that passed meanwhile at the old gain.
+        let ramping = Arc::downgrade(&state);
+        loudness.static_pad("sink").expect("gain input").add_probe(
+            gst::PadProbeType::BUFFER,
+            move |pad, info| {
+                const RAMP: gst::ClockTime = gst::ClockTime::from_seconds(3);
+                let Some(state) = ramping.upgrade() else {
+                    return gst::PadProbeReturn::Remove;
+                };
+                let mut state = state.lock().unwrap_or_else(|p| p.into_inner());
+                if let Some(to) = state.ramp
+                    && let Some(start) = info.buffer().and_then(|buffer| buffer.pts())
+                    && let Some(segment) = pad.sticky_event::<gst::event::Segment>(0)
+                    && let Some(segment) = segment.segment().downcast_ref::<gst::ClockTime>()
+                    && let Some(start) = segment.to_stream_time(start)
+                {
+                    let from = state.loudness.property::<f64>("volume");
+                    if (from - to).abs() < 0.000_001 {
+                        state.apply_loudness();
+                        return gst::PadProbeReturn::Ok;
+                    }
+                    state.ramp = None;
+                    state.loudness_curve.unset_all();
+                    state.loudness_curve.set(start, from);
+                    state.loudness_curve.set(start + RAMP, to);
+                    state.loudness.set_control_binding_disabled("volume", false);
+                    // At its own level the gain hands blocks on untouched, and would this
+                    // one, whose samples already move.
+                    if let Some(gain) = state.loudness.downcast_ref::<BaseTransform>() {
+                        gain.set_passthrough(false);
+                    }
+                }
+                gst::PadProbeReturn::Ok
+            },
+        );
+        convert_in
+            .static_pad("sink")
+            .expect("audio converter input")
+            .add_probe(gst::PadProbeType::EVENT_DOWNSTREAM, move |pad, info| {
+                if let Some(gst::EventView::Caps(caps)) = info.event().map(|event| event.view()) {
+                    // The stream's own format, before its decoder.
+                    let lossy = pad
+                        .sticky_event::<gst::event::StreamStart>(0)
+                        .and_then(|start| start.stream())
+                        .and_then(|stream| stream.caps())
+                        .is_some_and(|parsed| super::direct::lossy(&parsed));
+                    stream_format(&caps.caps_owned(), lossy);
+                }
+                gst::PadProbeReturn::Ok
+            });
         let ghost_sink = gst::GhostPad::with_target(
             &convert_in
                 .static_pad("sink")
@@ -194,47 +249,296 @@ impl AudioGraph {
         Ok(Self {
             input: convert_in,
             tempo_bin,
-            processing,
-            output,
             sink: sink.upcast(),
-            gain,
-            gain_curve,
+            #[cfg(test)]
+            end: end.clone(),
             transition,
             transition_curve,
-            gain_frontier,
             transition_frontier,
+            fade_in_waits,
+            state,
+        })
+    }
+
+    /// The stream that plays was measured while it is heard: its gain moves to what
+    /// `loudness` gives over a few seconds, from the stream's next block on.
+    pub(super) fn ramp_loudness(&self, loudness: Option<TrackLoudness>) {
+        let mut state = self.state.lock().unwrap_or_else(|p| p.into_inner());
+        state.current_loudness = loudness;
+        state.ramp = Some(10_f64.powf(state.loudness_gain() / 20.0).clamp(0.0, 10.0));
+    }
+
+    /// The stream plays at its own level again: no transition fade runs on it.
+    pub(super) fn clear_transition(&self) {
+        self.fade_in_waits.store(false, Ordering::Release);
+        self.transition.set_control_binding_disabled("volume", true);
+        self.transition_curve.unset_all();
+        self.transition.set_property("volume", 1.0);
+        self.transition.set_passthrough(true);
+    }
+
+    pub(super) fn clear_stream(&mut self) {
+        self.transition_frontier.store(0, Ordering::Release);
+        self.clear_transition();
+        let mut state = self.state.lock().unwrap_or_else(|p| p.into_inner());
+        state.tags = gst::TagList::new();
+        state.current_loudness = None;
+    }
+
+    pub(super) fn sink(&self) -> &gst::Element {
+        &self.sink
+    }
+
+    /// The stream's time at the end of the last block the transition fade took in: where an
+    /// overlap that starts now starts.
+    pub(super) fn transition_frontier(&self) -> gst::ClockTime {
+        gst::ClockTime::from_nseconds(self.transition_frontier.load(Ordering::Acquire))
+    }
+
+    /// The level the transition fade has the stream at, where its next change would start.
+    pub(super) fn transition_level(&self) -> f64 {
+        if self.transition.has_active_control_bindings() {
+            ControlSourceExt::value(&self.transition_curve, self.transition_frontier())
+                .unwrap_or(1.0)
+        } else {
+            1.0
+        }
+    }
+
+    /// The fade a stream starts with: equal power, from silence, over `duration` of the
+    /// stream's time from the next sample the fade takes in.
+    pub(super) fn fade_in(&self, duration: Duration) {
+        let start = gst::ClockTime::from_nseconds(self.transition_frontier.load(Ordering::Acquire));
+        let duration = gst::ClockTime::try_from(duration).expect("fade duration");
+        self.set_transition(true, start, duration.max(gst::ClockTime::MSECOND), 1.0);
+        self.fade_in_waits.store(true, Ordering::Release);
+    }
+
+    /// The stream is handed to the output from here on: its fade-in is under way.
+    pub(super) fn heard(&self) {
+        self.fade_in_waits.store(false, Ordering::Release);
+    }
+
+    /// A stream begins to play over this one at the next sample the fade takes in, for
+    /// `overlap` of the stream's time and no longer than to `end`. This stream fades out at
+    /// equal power over the last `fade` of that, from the level it has; no fade leaves it
+    /// as it is. Returns the stream's time the overlap starts at and how long it lasts.
+    pub(super) fn overlap(
+        &self,
+        overlap: Duration,
+        fade: Duration,
+        end: Option<gst::ClockTime>,
+    ) -> (gst::ClockTime, gst::ClockTime) {
+        let start = gst::ClockTime::from_nseconds(self.transition_frontier.load(Ordering::Acquire));
+        let overlap = gst::ClockTime::try_from(overlap).expect("overlap duration");
+        let lasts = end
+            .map_or(overlap, |end| overlap.min(end.saturating_sub(start)))
+            .max(gst::ClockTime::MSECOND);
+        let fade = gst::ClockTime::try_from(fade)
+            .expect("fade duration")
+            .min(lasts);
+        if !fade.is_zero() {
+            self.set_transition(false, start + lasts - fade, fade, self.transition_level());
+        }
+        (start, lasts)
+    }
+
+    /// An equal-power curve from `start` over `duration` of the stream's time: up from
+    /// silence, or down from `level`.
+    fn set_transition(
+        &self,
+        fade_in: bool,
+        start: gst::ClockTime,
+        duration: gst::ClockTime,
+        level: f64,
+    ) {
+        const STEPS: u64 = 16;
+        self.transition_curve.unset_all();
+        if !fade_in && !start.is_zero() {
+            // Until the fade starts the stream keeps the level it has.
+            self.transition_curve.set(gst::ClockTime::ZERO, level);
+        }
+        for step in 0..=STEPS {
+            let angle = step as f64 / STEPS as f64 * std::f64::consts::FRAC_PI_2;
+            self.transition_curve.set(
+                start + duration * step / STEPS,
+                if fade_in {
+                    angle.sin()
+                } else {
+                    level * angle.cos()
+                },
+            );
+        }
+        self.transition
+            .set_control_binding_disabled("volume", false);
+        self.transition.set_passthrough(false);
+    }
+
+    /// Where the fade-in that waits at the stream's start begins and ends.
+    fn waiting_fade_in(&self) -> Option<(gst::ClockTime, gst::ClockTime)> {
+        (self.transition.has_active_control_bindings())
+            .then(|| self.transition_curve.list_control_points())
+            .and_then(|points| Some((points.first()?.timestamp(), points.last()?.timestamp())))
+    }
+
+    /// Makes the fade-in that waits at the stream's start last no longer than `duration`: as
+    /// long as the overlap it plays in, which the end of the stream before can cut short.
+    pub(super) fn fit_fade_in(&self, duration: gst::ClockTime) {
+        if let Some((start, end)) = self.waiting_fade_in()
+            && end - start > duration
+        {
+            self.set_transition(true, start, duration.max(gst::ClockTime::MSECOND), 1.0);
+        }
+    }
+
+    /// Makes the fade-in that waits at the stream's start last `duration`: the plan for the
+    /// stream's join changed.
+    pub(super) fn retime_fade_in(&self, duration: gst::ClockTime) {
+        if let Some((start, end)) = self.waiting_fade_in()
+            && end - start != duration
+        {
+            self.set_transition(true, start, duration.max(gst::ClockTime::MSECOND), 1.0);
+        }
+    }
+
+    pub(super) fn transition_end(&self) -> Option<gst::ClockTime> {
+        self.transition
+            .has_active_control_bindings()
+            .then(|| {
+                self.transition_curve
+                    .list_control_points()
+                    .last()
+                    .map(|point| point.timestamp())
+            })
+            .flatten()
+    }
+
+    pub(super) fn reconfigure(
+        &mut self,
+        settings: &BackendAudioSettings,
+        playback_rate: f64,
+    ) -> Result<(), String> {
+        let mut state = self.state.lock().unwrap_or_else(|p| p.into_inner());
+        let available = state
+            .tempo
+            .clone()
+            .or_else(|| state.pending.as_ref().and_then(|(_, tempo)| tempo.clone()));
+        let tempo = prepare_tempo(settings, playback_rate, available.as_ref())?;
+        if state.pending.is_none()
+            && (state.tempo == tempo || self.sink.current_state() < gst::State::Paused)
+        {
+            apply_tempo(&self.tempo_bin, state.tempo.as_ref(), tempo.as_ref());
+            state.settings = settings.clone();
+            state.tempo = tempo;
+            state.apply_loudness();
+            return Ok(());
+        }
+        let scheduled = state.pending.is_some();
+        state.pending = Some((settings.clone(), tempo));
+        drop(state);
+        if !scheduled {
+            let state = Arc::clone(&self.state);
+            let root = self.sink.downgrade();
+            let bin = self.tempo_bin.clone();
+            // Wait for the current push and its queries to finish. An IDLE probe
+            // can run while a paused downstream queue still blocks a query.
+            self.input
+                .static_pad("src")
+                .expect("audio converter output")
+                .add_probe(gst::PadProbeType::BLOCK_DOWNSTREAM, move |pad, _| {
+                    let Some(_root) = root.upgrade() else {
+                        return gst::PadProbeReturn::Remove;
+                    };
+                    let mut state = state.lock().unwrap_or_else(|p| p.into_inner());
+                    let Some((settings, tempo)) = state.pending.take() else {
+                        return gst::PadProbeReturn::Remove;
+                    };
+                    apply_tempo(&bin, state.tempo.as_ref(), tempo.as_ref());
+                    state.settings = settings;
+                    state.tempo = tempo;
+                    state.apply_loudness();
+                    pad.mark_reconfigure();
+                    gst::PadProbeReturn::Remove
+                });
+        }
+        Ok(())
+    }
+}
+
+/// What follows the mixer of an output session: the equalizer and effects, the volume, and
+/// the output itself. It gets the sum of the players' streams.
+pub(super) struct AudioTail {
+    bin: gst::Element,
+    pub(super) processing: EffectsBin,
+    output: gst::Element,
+    gain: BaseTransform,
+    gain_curve: controller::InterpolationControlSource,
+    /// Where the curve's next change starts: the end of the last buffer its element took in.
+    gain_frontier: Arc<AtomicU64>,
+    audio_output: Option<String>,
+    processing_output: String,
+}
+
+impl AudioTail {
+    pub(super) fn new(
+        output_name: &str,
+        settings: &BackendAudioSettings,
+    ) -> Result<Self, BackendFailure> {
+        let resample = make_element("audioresample", "rufin-output-resample")?;
+        // Only runs when the output refuses the session's rate; then at its best filter.
+        resample.set_property("quality", 10_i32);
+        let convert_out = make_element("audioconvert", "rufin-audio-convert-out")?;
+        let output = make_audio_output(settings.audio_output.as_deref(), output_name)?;
+        #[cfg(test)]
+        configure_test_output(&output);
+        let (gain, gain_curve) = controlled_volume("rufin-output-gain")?;
+        let processing = EffectsBin::new(&ProcessingConfig::default())?;
+        let bin = gst::Bin::new();
+        let chain = [
+            &resample,
+            processing.element(),
+            gain.upcast_ref::<gst::Element>(),
+            &convert_out,
+            &output,
+        ];
+        bin.add_many(chain).map_err(|error| error.to_string())?;
+        gst::Element::link_many(chain).map_err(|error| error.to_string())?;
+        let gain_frontier = curve_frontier(&gain, &gain_curve, None);
+        let ghost = gst::GhostPad::with_target(
+            &resample.static_pad("sink").expect("output resampler input"),
+        )
+        .map_err(|error| error.to_string())?;
+        ghost.set_active(true).map_err(|error| error.to_string())?;
+        bin.add_pad(&ghost).map_err(|error| error.to_string())?;
+        Ok(Self {
+            bin: bin.upcast(),
+            processing,
+            output,
+            gain,
+            gain_curve,
+            gain_frontier,
             audio_output: settings.audio_output.clone(),
             processing_output: format!(
                 "local:{}",
                 settings.audio_output.as_deref().unwrap_or("default")
             ),
-            state,
         })
     }
 
-    pub(super) fn clear_stream(&mut self) {
-        if let Err(error) = self.processing.reset() {
-            tracing::warn!(%error,"Could not reset audio processing");
-        }
-        self.gain_frontier.store(0, Ordering::Release);
-        self.transition_frontier.store(0, Ordering::Release);
-        self.gain.set_control_binding_disabled("volume", true);
-        self.gain_curve.unset_all();
-        self.transition.set_control_binding_disabled("volume", true);
-        self.transition_curve.unset_all();
-        self.transition.set_property("volume", 1.0);
-        self.transition.set_passthrough(true);
-        let mut state = self.state.lock().unwrap_or_else(|p| p.into_inner());
-        state.tags = gst::TagList::new();
-        state.current_loudness = None;
+    pub(super) fn element(&self) -> &gst::Element {
+        &self.bin
     }
 
     pub(super) fn output(&self) -> &gst::Element {
         &self.output
     }
 
-    pub(super) fn sink(&self) -> &gst::Element {
-        &self.sink
+    /// A session starts over: no stream's sound is left in the effects, and no fade runs.
+    pub(super) fn clear(&mut self) {
+        if let Err(error) = self.processing.reset() {
+            tracing::warn!(%error,"Could not reset audio processing");
+        }
+        self.gain_frontier.store(0, Ordering::Release);
     }
 
     pub(super) fn set_output_volume(&self, volume: f64, muted: bool) {
@@ -279,65 +583,11 @@ impl AudioGraph {
             .flatten()
     }
 
-    pub(super) fn fade_remaining(&self) -> Duration {
+    fn fade_remaining(&self) -> Duration {
         let start = gst::ClockTime::from_nseconds(self.gain_frontier.load(Ordering::Acquire));
         self.fade_end().map_or(Duration::ZERO, |end| {
             Duration::from_nanos(end.saturating_sub(start).nseconds())
         })
-    }
-
-    pub(super) fn fade_at(&self, position: gst::ClockTime) -> Option<(f64, f64, Duration)> {
-        if !self.gain.has_active_control_bindings() {
-            return None;
-        }
-        let points = self.gain_curve.list_control_points();
-        let first = points.first()?;
-        let end = points.last()?;
-        let position = position.max(first.timestamp());
-        Some((
-            ControlSourceExt::value(&self.gain_curve, position)?,
-            end.value(),
-            Duration::from_nanos(end.timestamp().saturating_sub(position).nseconds()),
-        ))
-    }
-
-    /// Starts an equal-power fade at the next processed sample, in stream time,
-    /// finishing no later than `end`.
-    pub(super) fn fade_transition(
-        &self,
-        fade_in: bool,
-        duration: Duration,
-        end: Option<gst::ClockTime>,
-    ) {
-        const STEPS: u64 = 16;
-        let start = gst::ClockTime::from_nseconds(self.transition_frontier.load(Ordering::Acquire));
-        let duration = gst::ClockTime::try_from(duration).expect("fade duration");
-        let duration = end
-            .map_or(duration, |end| duration.min(end.saturating_sub(start)))
-            .max(gst::ClockTime::MSECOND);
-        self.transition_curve.unset_all();
-        for step in 0..=STEPS {
-            let angle = step as f64 / STEPS as f64 * std::f64::consts::FRAC_PI_2;
-            self.transition_curve.set(
-                start + duration * step / STEPS,
-                if fade_in { angle.sin() } else { angle.cos() },
-            );
-        }
-        self.transition
-            .set_control_binding_disabled("volume", false);
-        self.transition.set_passthrough(false);
-    }
-
-    pub(super) fn transition_end(&self) -> Option<gst::ClockTime> {
-        self.transition
-            .has_active_control_bindings()
-            .then(|| {
-                self.transition_curve
-                    .list_control_points()
-                    .last()
-                    .map(|point| point.timestamp())
-            })
-            .flatten()
     }
 
     pub(super) fn retarget_output(&self, target: f64, muted: bool) {
@@ -357,69 +607,13 @@ impl AudioGraph {
         self.processing_output = output.into();
     }
 
-    pub(super) fn reconfigure(
-        &mut self,
-        settings: &BackendAudioSettings,
-        playback_rate: f64,
-    ) -> Result<bool, String> {
-        let mut state = self.state.lock().unwrap_or_else(|p| p.into_inner());
-        let available = state
-            .tempo
-            .clone()
-            .or_else(|| state.pending.as_ref().and_then(|(_, tempo)| tempo.clone()));
-        let tempo = prepare_tempo(settings, playback_rate, available.as_ref())?;
-        // An output is made for the device it plays to, with that device's stream properties.
-        if self.audio_output != settings.audio_output {
-            return Ok(false);
-        }
-        if state.pending.is_none()
-            && (state.tempo == tempo || self.sink.current_state() < gst::State::Paused)
-        {
-            apply_tempo(&self.tempo_bin, state.tempo.as_ref(), tempo.as_ref());
-            state.settings = settings.clone();
-            state.tempo = tempo;
-            state.apply_loudness();
-            return Ok(true);
-        }
-        let scheduled = state.pending.is_some();
-        state.pending = Some((settings.clone(), tempo));
-        drop(state);
-        if !scheduled {
-            let state = Arc::clone(&self.state);
-            let root = self.sink.downgrade();
-            let bin = self.tempo_bin.clone();
-            // Wait for the current push and its queries to finish. An IDLE probe
-            // can run while a paused downstream queue still blocks a query.
-            self.input
-                .static_pad("src")
-                .expect("audio converter output")
-                .add_probe(gst::PadProbeType::BLOCK_DOWNSTREAM, move |pad, _| {
-                    let Some(_root) = root.upgrade() else {
-                        return gst::PadProbeReturn::Remove;
-                    };
-                    let mut state = state.lock().unwrap_or_else(|p| p.into_inner());
-                    let Some((settings, tempo)) = state.pending.take() else {
-                        return gst::PadProbeReturn::Remove;
-                    };
-                    apply_tempo(&bin, state.tempo.as_ref(), tempo.as_ref());
-                    state.settings = settings;
-                    state.tempo = tempo;
-                    state.apply_loudness();
-                    pad.mark_reconfigure();
-                    gst::PadProbeReturn::Remove
-                });
-        }
-        Ok(true)
-    }
-
     pub(super) fn measurement_pad(&self) -> gst::Pad {
-        // This tap follows playbin's queue and precedes playback volume and output conversion.
+        // This tap follows the mixer and precedes playback volume and output conversion.
         self.gain.static_pad("sink").expect("output gain input")
     }
 
     pub(super) fn visualizer_pad(&self, ignore_volume: bool) -> Option<gst::Pad> {
-        // Both taps stay after playbin's queue. The gain input also retains
-        // samples when the output is muted or the volume is zero.
+        // The gain input also retains samples when the output is muted or the volume is zero.
         if ignore_volume {
             self.gain.static_pad("sink")
         } else {
@@ -433,13 +627,57 @@ fn prepare_tempo(
     playback_rate: f64,
     available: Option<&gst::Element>,
 ) -> Result<Option<gst::Element>, String> {
-    if !tempo_enabled(settings, playback_rate) {
+    if (playback_rate - DEFAULT_PLAYBACK_RATE).abs() <= f64::EPSILON {
         return Ok(None);
     }
-    match available {
+    let name = if settings.preserve_pitch {
+        "rufin-playback-rate"
+    } else {
+        "rufin-plain-speed"
+    };
+    match available.filter(|element| element.name() == name) {
         Some(element) => Ok(Some(element.clone())),
-        None => make_element("scaletempo", "rufin-playback-rate").map(Some),
+        None if settings.preserve_pitch => make_element("scaletempo", name).map(Some),
+        None => plain_speed(name).map(Some),
     }
+}
+
+/// Plays a stream faster or slower with its pitch following: its samples are said to run at
+/// the speed's rate, and a resampler brings them back to the rate they came in. An output
+/// did this itself for the one stream it played; the mixer takes every stream at one rate.
+fn plain_speed(name: &str) -> Result<gst::Element, String> {
+    let failure = |error: gst::glib::BoolError| error.to_string();
+    let speed = audio_processing::PlainSpeed::new();
+    let resample = make_element("audioresample", &format!("{name}-resample"))?;
+    resample.set_property("quality", 10_i32);
+    let format = make_element("capsfilter", &format!("{name}-format"))?;
+    let bin = gst::Bin::builder().name(name).build();
+    let chain = [speed.upcast_ref::<gst::Element>(), &resample, &format];
+    bin.add_many(chain).map_err(failure)?;
+    gst::Element::link_many(chain).map_err(failure)?;
+    let input = speed.static_pad("sink").expect("speed input");
+    // What comes out has the format that came in.
+    let restored = format.downgrade();
+    input.add_probe(gst::PadProbeType::EVENT_DOWNSTREAM, move |_, info| {
+        if let Some(gst::EventView::Caps(caps)) = info.event().map(|event| event.view())
+            && let Some(format) = restored.upgrade()
+        {
+            format.set_property("caps", caps.caps_owned());
+        }
+        gst::PadProbeReturn::Ok
+    });
+    for (name, pad) in [
+        ("sink", input),
+        ("src", format.static_pad("src").expect("speed output")),
+    ] {
+        let ghost = gst::GhostPad::builder_with_target(&pad)
+            .map_err(failure)?
+            .name(name)
+            .build();
+        ghost.set_active(true).map_err(failure)?;
+        bin.add_pad(&ghost).map_err(failure)?;
+    }
+    Ok(bin.upcast())
 }
 
 fn apply_tempo(bin: &gst::Element, before: Option<&gst::Element>, after: Option<&gst::Element>) {
@@ -594,10 +832,6 @@ fn clipping_safe_gain_db(gain_db: f64, peak: Option<f64>) -> f64 {
         .filter(|peak| peak.is_finite() && *peak > 0.0)
         .map_or(1.0, |peak| peak.min(1.0));
     gain_db.min(-20.0 * peak.log10())
-}
-
-fn tempo_enabled(settings: &BackendAudioSettings, playback_rate: f64) -> bool {
-    settings.preserve_pitch && (playback_rate - DEFAULT_PLAYBACK_RATE).abs() > f64::EPSILON
 }
 
 #[cfg(test)]
@@ -1059,6 +1293,10 @@ static HELD: Mutex<Option<Held>> = Mutex::new(None);
 
 /// Whether `holder` already holds the output `selected` names, as `full_mode` asks.
 pub(super) fn holds(selected: Option<&str>, holder: usize, full_mode: bool) -> bool {
+    #[cfg(test)]
+    if super::lock_recover(&TEST_DIRECT_DEVICE).is_some() {
+        return true;
+    }
     selected.is_some_and(|selected| {
         super::lock_recover(&HELD)
             .as_ref()
@@ -1275,9 +1513,12 @@ fn controlled_volume(
 /// Tracks the end of the last buffer `element` took in, and moves its curve with a new segment.
 /// A buffer the element is still processing then lies wholly before a change starting there,
 /// and GStreamer's volume keeps its plain volume for a buffer before a curve's first point.
+/// A curve that `waits` is a fade nothing was heard of yet: a new segment starts it over
+/// where the segment starts, whole.
 fn curve_frontier(
     element: &BaseTransform,
     curve: &controller::InterpolationControlSource,
+    waits: Option<Arc<AtomicBool>>,
 ) -> Arc<AtomicU64> {
     let frontier = Arc::new(AtomicU64::new(0));
     let probe_frontier = Arc::clone(&frontier);
@@ -1299,7 +1540,19 @@ fn curve_frontier(
                     .upgrade()
                     .is_some_and(|element| element.has_active_control_bindings())
                 {
-                    move_curve(&curve, previous, start);
+                    let first = curve
+                        .list_control_points()
+                        .first()
+                        .map(|point| point.timestamp())
+                        .filter(|_| {
+                            waits
+                                .as_ref()
+                                .is_some_and(|waits| waits.load(Ordering::Acquire))
+                        });
+                    match first {
+                        Some(first) => start_curve_at(&curve, first, start),
+                        None => move_curve(&curve, previous, start),
+                    }
                 }
                 probe_frontier.store(start.nseconds(), Ordering::Release);
             }
@@ -1317,6 +1570,19 @@ fn curve_frontier(
         },
     );
     frontier
+}
+
+/// Moves a whole curve from where it starts to `to`.
+fn start_curve_at(
+    curve: &controller::InterpolationControlSource,
+    from: gst::ClockTime,
+    to: gst::ClockTime,
+) {
+    let points = curve.list_control_points();
+    curve.unset_all();
+    for point in points.iter() {
+        curve.set(point.timestamp() - from + to, point.value());
+    }
 }
 
 fn move_curve(
@@ -1402,12 +1668,27 @@ mod tests {
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner())
             .clone();
+        // A player's part ends in the floating-point format its feed takes.
+        let format = make_element("capsfilter", "rufin-test-feed-format")?;
+        let end = make_audio_output(settings.audio_output.as_deref(), "rufin-test-audio-output")?;
+        configure_test_output(&end);
+        if let Some(sink) = end.downcast_ref::<gst_app::AppSink>() {
+            sink.set_caps(Some(
+                &gst::Caps::builder("audio/x-raw")
+                    .field("format", "F64LE")
+                    .field("layout", "interleaved")
+                    .field("channels", 1_i32)
+                    .field("rate", 8_000_i32)
+                    .build(),
+            ));
+        }
         AudioGraph::new(
-            "rufin-test-audio-output",
+            (&format, &end),
             settings,
             playback_rate,
             current_loudness,
             stream,
+            |_, _| {},
         )
     }
 
@@ -1421,7 +1702,7 @@ mod tests {
         };
         let graph =
             test_graph(&settings, DEFAULT_PLAYBACK_RATE, empty_stream()).expect("audio graph");
-        let sink = graph.output.clone().downcast::<gst_app::AppSink>().unwrap();
+        let sink = graph.end.clone().downcast::<gst_app::AppSink>().unwrap();
         let mut caps = sink.caps().unwrap();
         caps.truncate();
         let source = gst_app::AppSrc::builder()
@@ -1434,7 +1715,7 @@ mod tests {
             .unwrap();
         source.link(graph.sink()).unwrap();
         let expected = (0..4_017)
-            .flat_map(|index| ((index as f32 - 2_000.0) / 8_000.0).to_le_bytes())
+            .flat_map(|index| ((f64::from(index) - 2_000.0) / 8_000.0).to_le_bytes())
             .collect::<Vec<_>>();
         let mut buffer = gst::Buffer::from_slice(expected.clone());
         {
@@ -1590,14 +1871,14 @@ mod tests {
             loudness_normalization_scope: LoudnessNormalizationScope::Album,
             ..settings.clone()
         };
-        assert!(graph.reconfigure(&album, DEFAULT_PLAYBACK_RATE).unwrap());
+        graph.reconfigure(&album, DEFAULT_PLAYBACK_RATE).unwrap();
         assert!((volume.property::<f64>("volume") - 10_f64.powf(10.0 / 20.0)).abs() < 0.001);
 
         let target = BackendAudioSettings {
             ebu_r128_target_lufs: -18.0,
             ..settings
         };
-        assert!(graph.reconfigure(&target, DEFAULT_PLAYBACK_RATE).unwrap());
+        graph.reconfigure(&target, DEFAULT_PLAYBACK_RATE).unwrap();
     }
 
     #[test]
@@ -1622,13 +1903,12 @@ mod tests {
             preserve_pitch: false,
             ..enabled
         };
-        assert!(
-            graph
-                .reconfigure(&disabled, 1.25)
-                .expect("pitch preservation configuration change")
-        );
+        graph
+            .reconfigure(&disabled, 1.25)
+            .expect("pitch preservation configuration change");
         let bin = graph.sink.downcast_ref::<gst::Bin>().expect("audio bin");
         assert!(bin.by_name("rufin-playback-rate").is_none());
+        assert!(bin.by_name("rufin-plain-speed").is_some());
     }
 
     #[test]
@@ -1899,15 +2179,15 @@ mod tests {
             .field("channels", 1_i32)
             .build();
         source.link_filtered(graph.sink(), &caps).unwrap();
-        let sink = graph.output.clone().downcast::<gst_app::AppSink>().unwrap();
+        let sink = graph.end.clone().downcast::<gst_app::AppSink>().unwrap();
         pipeline.set_state(gst::State::Playing).unwrap();
         let mut samples = Vec::new();
         while let Some(sample) = sink.try_pull_sample(gst::ClockTime::from_seconds(5)) {
             let map = sample.buffer().unwrap().map_readable().unwrap();
             samples.extend(
                 map.as_slice()
-                    .chunks_exact(4)
-                    .map(|bytes| f32::from_le_bytes(bytes.try_into().unwrap())),
+                    .chunks_exact(8)
+                    .map(|bytes| f64::from_le_bytes(bytes.try_into().unwrap())),
             );
         }
         pipeline.set_state(gst::State::Null).unwrap();

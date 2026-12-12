@@ -500,8 +500,12 @@ mod tests {
             ..Run::default()
         }));
         let output = run.clone();
+        // The tests feed from their own thread while the pipeline starts: a sink that takes
+        // part in its state changes would hold that thread until the pipeline plays, which a
+        // flush sent meanwhile can keep from ever happening.
         let sink = gst_app::AppSink::builder()
             .sync(false)
+            .async_(false)
             .callbacks(
                 gst_app::AppSinkCallbacks::builder()
                     .new_sample(move |sink| {

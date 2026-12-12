@@ -70,13 +70,47 @@ impl std::fmt::Display for RunId {
     }
 }
 
+/// How the stream that follows joins the one that plays: the plan for one join. Its maker
+/// reads the two tracks; the player carries it out.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
-pub enum NextTransition {
-    #[default]
-    Gapless,
-    Crossfade {
-        duration_millis: u64,
-    },
+pub struct NextTransition {
+    /// How long the two sound together. None joins them end to start.
+    pub overlap_millis: u64,
+    /// How long the stream that plays fades out, ending with the overlap. None where it is
+    /// left as it is: a track that fades by itself is not faded again.
+    pub fade_out_millis: u64,
+    /// How long the stream that follows fades in from where it starts.
+    pub fade_in_millis: u64,
+    /// Where the stream that plays ends, when that is before its own end: where its sound
+    /// ends.
+    pub out_end_millis: Option<u64>,
+    /// Where the stream that follows starts: where its sound begins.
+    pub in_start_millis: u64,
+}
+
+impl NextTransition {
+    /// The stream that follows starts where the one that plays ends.
+    pub const GAPLESS: Self = Self {
+        overlap_millis: 0,
+        fade_out_millis: 0,
+        fade_in_millis: 0,
+        out_end_millis: None,
+        in_start_millis: 0,
+    };
+
+    /// The two overlap for `millis`, one fading out as the other fades in.
+    pub const fn crossfade(millis: u64) -> Self {
+        Self {
+            overlap_millis: millis,
+            fade_out_millis: millis,
+            fade_in_millis: millis,
+            ..Self::GAPLESS
+        }
+    }
+
+    pub const fn overlaps(&self) -> bool {
+        self.overlap_millis > 0
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -272,6 +306,12 @@ pub enum BackendCommand {
         next: Option<PreparedNext>,
         start_position_millis: u64,
         playback_rate: f64,
+        /// What plays fades out over this long while `current` fades in over it, where the
+        /// output can play the two together; zero stops it at once.
+        skip_fade_millis: u64,
+        /// `current` fades in over this long from where it starts, where it starts by itself:
+        /// a beginning that is cut into its sound.
+        fade_in_millis: u64,
     },
     PrepareNext {
         current_run: RunId,
@@ -294,6 +334,12 @@ pub enum BackendCommand {
     Seek {
         run: RunId,
         position_millis: u64,
+    },
+    /// The run's stream was measured, or measured anew, while it plays: its gain moves to
+    /// what `loudness` gives over a few seconds, and playback goes on.
+    SetLoudness {
+        run: RunId,
+        loudness: Option<TrackLoudness>,
     },
     SetOutputVolume {
         volume: f64,
@@ -340,7 +386,8 @@ impl BackendCommand {
             | Self::Pause { run }
             | Self::FadeOut { run, .. }
             | Self::Stop { run }
-            | Self::Seek { run, .. } => Some(*run),
+            | Self::Seek { run, .. }
+            | Self::SetLoudness { run, .. } => Some(*run),
             Self::PrepareNext { current_run, .. } => Some(*current_run),
             Self::SetOutputVolume { .. }
             | Self::ConfigureAudio(_)
@@ -404,6 +451,9 @@ pub enum BackendEvent {
         own_volume: bool,
         /// Compressed audio passes to the receiver with its core only.
         core_only: bool,
+        /// Another track plays over this run's, or this run's over another: the output
+        /// gets their sum until one of them ends.
+        mixed: bool,
     },
     /// The stream's tags named what it plays or how it is encoded.
     StreamInfo {
@@ -417,6 +467,12 @@ pub enum BackendEvent {
     /// where that one ends. Replacing it from here on ends the one that plays without that.
     NextQueued {
         run: RunId,
+    },
+    /// The stream read from `uri` buffers: `whole` when it is kept whole in a file while it
+    /// plays, which `StreamBuffered` then follows.
+    StreamBuffers {
+        uri: String,
+        whole: bool,
     },
     /// The stream read from `uri` is whole in `file`, until that stream closes. Its last bytes
     /// can reach the file later than this, at the buffer's next read or when it closes; the

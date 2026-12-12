@@ -1444,7 +1444,14 @@ struct PresetDocument {
     name: String,
     profile: EqProfile,
 }
+/// A preset file's text: UTF-8, or Latin-1 when its bytes are not UTF-8.
+#[cfg_attr(feature = "bindings", uniffi::export)]
+pub fn preset_file_text(bytes: Vec<u8>) -> String {
+    String::from_utf8(bytes)
+        .unwrap_or_else(|error| error.as_bytes().iter().copied().map(char::from).collect())
+}
 fn parse_preset(text: &str, format: EqPresetFormat) -> Result<(String, EqProfile), String> {
+    let text = text.strip_prefix('\u{feff}').unwrap_or(text);
     match format {
         EqPresetFormat::Json => {
             let doc: PresetDocument = serde_json::from_str(text).map_err(|e| e.to_string())?;
@@ -1481,7 +1488,8 @@ fn parse_preset(text: &str, format: EqPresetFormat) -> Result<(String, EqProfile
                             .strip_suffix("dB")
                             .or_else(|| value.strip_suffix("db"))
                             .ok_or_else(fail)?;
-                        let value: f64 = value.trim().parse().map_err(|_| fail())?;
+                        let value: f64 =
+                            value.trim().replace(',', ".").parse().map_err(|_| fail())?;
                         // Several preamps add up.
                         profile.manual_preamp_db += value;
                         preamp = true;
@@ -1489,6 +1497,12 @@ fn parse_preset(text: &str, format: EqPresetFormat) -> Result<(String, EqProfile
                     "graphiceq" => {
                         if !curve.is_empty() || !profile.bands.is_empty() {
                             return Err(fail());
+                        }
+                        // Equalizer APO takes a curve's commas for decimal marks when it
+                        // has no point.
+                        let mut parameters = parameters.to_string();
+                        if !parameters.contains('.') {
+                            parameters = parameters.replace(',', ".");
                         }
                         for point in parameters.split(';') {
                             let values: Vec<_> = point.split_whitespace().collect();
@@ -1571,9 +1585,15 @@ fn parse_preset(text: &str, format: EqPresetFormat) -> Result<(String, EqProfile
         }
     }
 }
-/// One Equalizer APO `Filter:` line after its colon. A width left out is Q 0.7071; shelf
-/// slopes in dB per octave become the cookbook's shelf slope (12 dB is 1).
+/// One Equalizer APO `Filter:` line after its colon, with the meanings Equalizer APO gives
+/// it. A comma is a decimal mark. A width left out is Q 0.7071, Q 30 for a notch and, for a
+/// shelf, the cookbook's shelf slope 0.9; a slope in dB per octave is 12 times the shelf slope.
+///
+/// This equalizer's shelves take their centre, where the shelf has half its gain, and so do
+/// `LSC`, `HSC` and an `LS` or `HS` without a width. An `LS` or `HS` with a slope or a Q
+/// takes its corner, where a line through the centre at that slope reaches the full gain.
 fn apo_filter(parameters: &str) -> Option<Filter> {
+    let parameters = parameters.replace(',', ".");
     let words: Vec<_> = parameters.split_whitespace().collect();
     let enabled = match words.first()?.to_ascii_uppercase().as_str() {
         "ON" => true,
@@ -1592,8 +1612,9 @@ fn apo_filter(parameters: &str) -> Option<Filter> {
         "HS" | "HSC" => (FilterKind::HighShelf, &words[2..]),
         _ => return None,
     };
+    let shelf = matches!(kind, FilterKind::LowShelf | FilterKind::HighShelf);
     let mut slope = None;
-    if matches!(kind, FilterKind::LowShelf | FilterKind::HighShelf) {
+    if shelf {
         let first = rest.first()?.to_ascii_lowercase();
         if let Some(value) = first.strip_suffix("db").filter(|v| !v.is_empty()) {
             slope = Some(value.parse::<f64>().ok()?);
@@ -1610,10 +1631,14 @@ fn apo_filter(parameters: &str) -> Option<Filter> {
         let value = |at: usize| rest.get(at)?.parse::<f64>().ok().filter(|v| v.is_finite());
         match rest[i].to_ascii_lowercase().as_str() {
             "fc" => {
-                frequency = Some(value(i + 1)?);
-                rest.get(i + 2)
-                    .filter(|unit| unit.eq_ignore_ascii_case("Hz"))?;
-                i += 3;
+                // The words up to `Hz` are one number: Room EQ Wizard groups thousands, in
+                // some locales with a no-break space.
+                let unit = rest[i..]
+                    .iter()
+                    .position(|word| word.eq_ignore_ascii_case("Hz"))?
+                    + i;
+                frequency = Some(apo_frequency(&rest[i + 1..unit].concat())?);
+                i = unit + 1;
             }
             "gain" => {
                 gain = Some(value(i + 1)?);
@@ -1629,7 +1654,10 @@ fn apo_filter(parameters: &str) -> Option<Filter> {
                 rest.get(i + 1)
                     .filter(|unit| unit.eq_ignore_ascii_case("Oct"))?;
                 let octaves = 2_f64.powf(value(i + 2)?);
-                q = Some(octaves.sqrt() / (octaves - 1.0));
+                // Equalizer APO ignores a shelf's bandwidth.
+                if !shelf {
+                    q = Some(octaves.sqrt() / (octaves - 1.0));
+                }
                 i += 3;
             }
             // A modal filter's decay target does not change its response.
@@ -1641,23 +1669,55 @@ fn apo_filter(parameters: &str) -> Option<Filter> {
         return None;
     }
     let gain_db = gain.unwrap_or(0.);
-    if let Some(slope) = slope {
-        if q.is_some() {
-            return None;
-        }
+    let mut frequency_hz = frequency?;
+    if shelf {
         let a = 10_f64.powf(gain_db / 40.);
-        let inverse = ((a + 1. / a) * (12. / slope - 1.) + 2.).sqrt();
-        q = Some(1. / inverse).filter(|q| q.is_finite() && *q > 0.);
-        q?;
+        let corner = !kind_word.ends_with('C') && (slope.is_some() || q.is_some());
+        let shelf_slope = match (slope, q) {
+            (Some(_), Some(_)) => return None,
+            (Some(db_per_octave), None) => db_per_octave / 12.,
+            (None, Some(q)) => 1. / ((1. / (q * q) - 2.) / (a + 1. / a) + 1.),
+            (None, None) => 0.9,
+        };
+        if q.is_none() {
+            let inverse = ((a + 1. / a) * (1. / shelf_slope - 1.) + 2.).sqrt();
+            q = Some(1. / inverse).filter(|q| q.is_finite() && *q > 0.);
+            q?;
+        }
+        if corner {
+            // The line climbs 40 dB per decade at shelf slope 1 and covers half the gain
+            // between the centre and the corner, which lies on the side of the full gain.
+            let to_centre = 10_f64.powf(gain_db.abs() / 2. / (40. * shelf_slope));
+            frequency_hz = match kind {
+                FilterKind::LowShelf => frequency_hz * to_centre,
+                _ => frequency_hz / to_centre,
+            };
+        }
     }
+    let default_q = match kind {
+        FilterKind::Notch => 30.,
+        _ => std::f64::consts::FRAC_1_SQRT_2,
+    };
     Some(Filter {
         kind,
-        frequency_hz: frequency?,
+        frequency_hz,
         gain_db,
         width: FilterWidth::Q {
-            value: q.unwrap_or(std::f64::consts::FRAC_1_SQRT_2),
+            value: q.unwrap_or(default_q),
         },
         enabled,
+    })
+}
+/// A frequency as Equalizer APO reads one: a mark before exactly three last digits groups
+/// thousands, as Room EQ Wizard writes them.
+fn apo_frequency(word: &str) -> Option<f64> {
+    let value = word.parse::<f64>().ok().filter(|v| v.is_finite())?;
+    let grouped =
+        word.len() >= 5 && !word.contains(['e', 'E']) && word.as_bytes()[word.len() - 4] == b'.';
+    Some(if grouped {
+        (value * 1000.).round()
+    } else {
+        value
     })
 }
 fn export_apo(profile: &EqProfile, rate: u32) -> Result<String, String> {
@@ -1753,8 +1813,127 @@ mod tests {
         assert!((q(1) - std::f64::consts::SQRT_2).abs() < 1e-12);
         assert!(!profile.bands[2].enabled);
         assert!((q(3) - std::f64::consts::FRAC_1_SQRT_2).abs() < 1e-12);
+        assert_eq!(q(4), 30.0);
         assert!((q(6) - std::f64::consts::FRAC_1_SQRT_2).abs() < 1e-12);
         assert!(q(7) < q(6));
+    }
+
+    /// Equalizer APO's shelf in dB at `hz` and 48 kHz: the biquad of its `BiQuad.cpp` at shelf
+    /// slope `s`, around the centre its `BiQuadFilter.cpp` moves a corner to.
+    fn apo_shelf_db(low: bool, corner: bool, fc: f64, gain_db: f64, s: f64, hz: f64) -> f64 {
+        use std::f64::consts::PI;
+        let a = 10_f64.powf(gain_db / 40.);
+        let to_centre = if corner {
+            10_f64.powf(gain_db.abs() / 80. / s)
+        } else {
+            1.
+        };
+        let centre = if low { fc * to_centre } else { fc / to_centre };
+        // A high shelf is the low shelf mirrored about a quarter of the sample rate.
+        let mirror = |w: f64| if low { w } else { PI - w };
+        let w0 = mirror(2. * PI * centre / 48_000.);
+        let w = mirror(2. * PI * hz / 48_000.);
+        let beta = a.sqrt() * w0.sin() * ((a + 1. / a) * (1. / s - 1.) + 2.).sqrt();
+        let (p, m, c) = (a + 1., a - 1., w0.cos());
+        let power = |v: [f64; 3]| {
+            let re = v[0] + v[1] * w.cos() + v[2] * (2. * w).cos();
+            let im = v[1] * w.sin() + v[2] * (2. * w).sin();
+            re * re + im * im
+        };
+        let num = [
+            a * (p - m * c + beta),
+            2. * a * (m - p * c),
+            a * (p - m * c - beta),
+        ];
+        let den = [p + m * c + beta, -2. * (m + p * c), p + m * c - beta];
+        10. * (power(num) / power(den)).log10()
+    }
+
+    /// A slope or a Q makes `LS` and `HS` take a corner; without a width every shelf is shelf
+    /// slope 0.9 around its centre.
+    #[test]
+    fn shelves_sound_as_equalizer_apo_plays_them() {
+        for (line, corner, fc, gain, s) in [
+            ("LS 12dB Fc 2000 Hz Gain -5.0 dB", true, 2000., -5., 1.),
+            ("LS 6dB Fc 50.0 Hz Gain 7.2 dB", true, 50., 7.2, 0.5),
+            ("HS 6dB Fc 12000 Hz Gain 10 dB", true, 12000., 10., 0.5),
+            ("HS 12dB Fc 500 Hz Gain 5.0 dB", true, 500., 5., 1.),
+            ("HS Fc 500 Hz Gain 5 dB Q 0.7071068", true, 500., 5., 1.),
+            ("LS Fc 300 Hz Gain 5.0 dB", false, 300., 5., 0.9),
+            ("HS Fc 1000 Hz Gain -3.0 dB", false, 1000., -3., 0.9),
+            ("LSC Fc 300 Hz Gain 5.0 dB", false, 300., 5., 0.9),
+            ("LSC 6 dB Fc 300 Hz Gain 5.0 dB", false, 300., 5., 0.5),
+            ("HSC 12 dB Fc 100 Hz Gain -6.0 dB", false, 100., -6., 1.),
+        ] {
+            let profile = import(&format!("Filter 1: ON {line}\n")).unwrap();
+            let points = [30., 200., 1000., 2500., 9000., 18000.];
+            let ours = audio_processing::effects::response_curve_db(&profile, 48_000, &points);
+            for (hz, ours) in points.into_iter().zip(ours) {
+                let theirs = apo_shelf_db(line.starts_with('L'), corner, fc, gain, s, hz);
+                assert!(
+                    (ours - theirs).abs() < 1e-6,
+                    "{line} at {hz} Hz: {ours} dB, Equalizer APO {theirs} dB"
+                );
+            }
+        }
+    }
+
+    /// Room EQ Wizard writes numbers in its locale: decimal commas and grouped thousands.
+    #[test]
+    fn reads_decimal_commas_and_grouped_thousands() {
+        let profile = import(
+            "Preamp: -6,5 dB\n\
+             Filter  1: ON  PK       Fc   42,20 Hz  Gain  -8,70 dB  Q  4,836\n\
+             Filter  2: ON  PK       Fc   1.246 Hz  Gain   -3,0 dB  Q  3,000\n\
+             Filter  3: ON  PK       Fc   2,516 Hz  Gain    1.5 dB  Q  1.000\n\
+             Filter  4: ON  PK       Fc   3\u{a0}150 Hz  Gain    1,5 dB  Q  2\n",
+        )
+        .unwrap();
+        assert_eq!(profile.manual_preamp_db, -6.5);
+        let bands: Vec<_> = profile
+            .bands
+            .iter()
+            .map(|band| (band.frequency_hz, band.gain_db, band.width))
+            .collect();
+        let q = |value| FilterWidth::Q { value };
+        assert_eq!(
+            bands,
+            [
+                (42.2, -8.7, q(4.836)),
+                (1246., -3., q(3.)),
+                (2516., 1.5, q(1.)),
+                (3150., 1.5, q(2.)),
+            ]
+        );
+        let curve = import("GraphicEQ: 25 6,5; 40 4,5; 16000 -3,5\n").unwrap();
+        assert_eq!(
+            (curve.bands[1].frequency_hz, curve.bands[1].gain_db),
+            (25., 6.5)
+        );
+    }
+
+    /// A file opens with or without a byte order mark, and as Latin-1 when it is not UTF-8.
+    #[test]
+    fn reads_files_as_other_tools_save_them() {
+        let file = |bytes: &[u8]| import(&preset_file_text(bytes.to_vec())).unwrap();
+        let marked = file(b"\xEF\xBB\xBFPreamp: -3 dB\nFilter 1: ON PK Fc 100 Hz Gain 3 dB Q 1\n");
+        assert_eq!((marked.manual_preamp_db, marked.bands.len()), (-3., 1));
+        let json = serde_json::to_string(&PresetDocument {
+            version: 1,
+            name: "Mine".into(),
+            profile: marked,
+        })
+        .unwrap();
+        let (name, _) = parse_preset(&format!("\u{feff}{json}"), EqPresetFormat::Json).unwrap();
+        assert_eq!(name, "Mine");
+
+        assert_eq!(preset_file_text(b"# Kopfh\xF6rer".to_vec()), "# Kopfhörer");
+        let latin = file(
+            b"# Kopfh\xF6rer\nPreamp: -6,5 dB\n\
+              Filter 1: ON PK Fc 1\xA0246 Hz Gain -8,70 dB Q 4,836\n",
+        );
+        assert_eq!(latin.manual_preamp_db, -6.5);
+        assert_eq!(latin.bands[0].frequency_hz, 1246.);
     }
 
     #[test]

@@ -17,8 +17,10 @@ import app.rufin.rufin.browse.BrowseConnection
 import app.rufin.rufin.core.translate
 import app.rufin.rufin.more.MoreDestination
 import app.rufin.rufin.player.PlaybackTab
+import app.rufin.rufin.shared.playback.PlaybackTransitionMode
 import app.rufin.rufin.shared.rufin_core.DownloadRule
 import app.rufin.rufin.shared.rufin_core.downloadRuleTitle
+import app.rufin.rufin.shared.rufin_core.transitionTexts
 import app.rufin.rufin.ui.RufinIcon
 import kotlinx.coroutines.delay
 
@@ -173,8 +175,13 @@ internal fun settingsSearchItems(model: RufinConnection, preferences: Preference
         rows("Services", "Last.fm", "MusicBrainz", "Server")
     }
     page(MoreDestination.Playback, PlaybackTab.Queue) {
-        rows(null, "Transition mode", "Crossfade duration", "Skip same-album crossfade",
-            "Skip unplayable tracks", "Clearing queue also clears the current song")
+        // The crossfade rows' words are core's; the seconds are titled for the chosen behavior.
+        val transition = transitionTexts(model.preferences?.player?.playback?.transitionMode ?: PlaybackTransitionMode.OFF)
+        row(transition.title)
+        row(transition.secondsTitle)
+        rows(null, "Skip same-album crossfade")
+        row(transition.skipSilenceTitle, summary = transition.skipSilenceSubtitle)
+        rows(null, "Skip unplayable tracks", "Clearing queue also clears the current song")
         group("Stream quality")
         group("Stream quality on mobile data")
         row(translate("Cache streamed tracks"), translate("Stream cache"), translate("Fetches the next tracks before they play and keeps played ones"))
@@ -186,10 +193,11 @@ internal fun settingsSearchItems(model: RufinConnection, preferences: Preference
         row(translate("Similar artists from ListenBrainz"), summary = translate("Look up the artists that listeners play alongside the current one"))
         rows(null, "Auto DJ refill threshold", "Tracks per refill", "Same artist")
         row(translate("Skip low-rated tracks"), summary = translate("Leave out tracks rated two stars or lower"))
+        row(translate("Keep a steady tempo"), summary = translate("Prefer tracks near the tempo of the one before; tracks without a tempo are unaffected"))
     }
     page(MoreDestination.Playback, PlaybackTab.Audio) {
         rows(null, "Audio output", "Loudness normalization", "Normalization scope", "Target loudness", "Audio analysis",
-            "Store waveforms", "Analyze only while charging", "Volume scale", "Audio fade on play/pause")
+            "Analyze only while charging", "Volume scale", "Audio fade on play/pause")
         group("Bit-perfect playback")
         rows("Speed", "Playback speed", "Preserve pitch")
     }

@@ -84,6 +84,14 @@ msgid ""
 msgstr ""
 
 msgid ""
+"Each fade follows the music. The next track comes in where the current one "
+"drops under its usual loudness, and the current one fades out under it. An "
+"ending that runs longer than the longest crossfade is cut short. A sudden "
+"ending is not faded, and tracks that run into each other stay joined. Tracks "
+"that are not analyzed yet use the fixed fade."
+msgstr ""
+
+msgid ""
 "Files without an album artist tag form one album per folder instead of one "
 "per artist"
 msgstr ""
@@ -96,6 +104,11 @@ msgstr ""
 msgid ""
 "If Discord is not installed as a flatpak, you need to give socket access to "
 "Rufin. If it is installed as a flatpak, this is not needed."
+msgstr ""
+
+msgid ""
+"Leave out the silence before and after each track's sound; albums keep their "
+"own pauses"
 msgstr ""
 
 msgid ""
@@ -155,6 +168,11 @@ msgstr ""
 msgid ""
 "Open Rufin Connect on another device, connect via Join button or by copying "
 "invitation code"
+msgstr ""
+
+msgid ""
+"Prefer tracks near the tempo of the one before; tracks without a tempo are "
+"unaffected"
 msgstr ""
 
 msgid ""
@@ -305,6 +323,11 @@ msgid ""
 msgstr ""
 
 msgid ""
+"While crossfade is on, skipping to another track fades too. On a bit-perfect "
+"output, only tracks of the same format fade into each other."
+msgstr ""
+
+msgid ""
 "You have set Rufin to automatically download your entire library. This can "
 "use a lot of data. Do you confirm?"
 msgstr ""
@@ -390,6 +413,9 @@ msgstr ""
 msgid "About bit-perfect playback"
 msgstr ""
 
+msgid "About crossfade behavior"
+msgstr ""
+
 msgid "About the public relays"
 msgstr ""
 
@@ -425,6 +451,9 @@ msgid "Active"
 msgstr ""
 
 msgid "Activity"
+msgstr ""
+
+msgid "Adaptive"
 msgstr ""
 
 msgid "Add Manually"
@@ -1181,9 +1210,6 @@ msgstr ""
 msgid "Clear video previews"
 msgstr ""
 
-msgid "Clear waveform cache"
-msgstr ""
-
 msgid "Clear"
 msgstr ""
 
@@ -1533,13 +1559,10 @@ msgstr ""
 msgid "Credits"
 msgstr ""
 
+msgid "Crossfade behavior"
+msgstr ""
+
 msgid "Crossfade duration"
-msgstr ""
-
-msgid "Crossfade mode"
-msgstr ""
-
-msgid "Crossfade"
 msgstr ""
 
 msgid "Crossfeed"
@@ -1901,6 +1924,12 @@ msgstr ""
 msgid "Each plays whole"
 msgstr ""
 
+msgid "Each track fades into the next over the duration you set."
+msgstr ""
+
+msgid "Each track plays to its end, then the next one starts."
+msgstr ""
+
 msgid "Earlier"
 msgstr ""
 
@@ -2241,6 +2270,9 @@ msgstr ""
 msgid "Fixed position"
 msgstr ""
 
+msgid "Fixed"
+msgstr ""
+
 msgid "Flat"
 msgstr ""
 
@@ -2346,12 +2378,6 @@ msgid "Gain \302\267 dB"
 msgstr ""
 
 msgid "Gain"
-msgstr ""
-
-msgid "Gapless mode"
-msgstr ""
-
-msgid "Gapless"
 msgstr ""
 
 msgid "General"
@@ -2659,6 +2685,9 @@ msgstr ""
 msgid "Keep Rufin running after closing the window"
 msgstr ""
 
+msgid "Keep a steady tempo"
+msgstr ""
+
 msgid "Keep music available offline. Folder changes only affect new downloads"
 msgstr ""
 
@@ -2666,9 +2695,6 @@ msgid "Keep room link persistent"
 msgstr ""
 
 msgid "Keep running in the background"
-msgstr ""
-
-msgid "Keep the seekbar waveform of every track the analysis reads"
 msgstr ""
 
 msgid "Keeps your devices in sync"
@@ -2923,6 +2949,9 @@ msgstr ""
 msgid "Logs"
 msgstr ""
 
+msgid "Longest crossfade"
+msgstr ""
+
 msgid "Look up the artists that listeners play alongside the current one"
 msgstr ""
 
@@ -3105,6 +3134,9 @@ msgstr ""
 
 #, rust-format
 msgid "Mixed from {from} to {to} channels"
+msgstr ""
+
+msgid "Mixed with another track"
 msgstr ""
 
 msgid "Mixes"
@@ -5081,6 +5113,9 @@ msgstr ""
 msgid "Skip same-album crossfade"
 msgstr ""
 
+msgid "Skip silence between tracks"
+msgstr ""
+
 msgid "Skip unplayable tracks"
 msgstr ""
 
@@ -5245,9 +5280,6 @@ msgid "Stop"
 msgstr ""
 
 msgid "Storage"
-msgstr ""
-
-msgid "Store waveforms"
 msgstr ""
 
 msgid "Stream address"
@@ -5622,9 +5654,6 @@ msgstr ""
 msgid "Transcoded"
 msgstr ""
 
-msgid "Transition mode"
-msgstr ""
-
 msgid "Translate"
 msgstr ""
 
@@ -5901,9 +5930,6 @@ msgid "Waveform seekbar"
 msgstr ""
 
 msgid "Waveform"
-msgstr ""
-
-msgid "Waveforms"
 msgstr ""
 
 msgid "WebDAV / Nextcloud"

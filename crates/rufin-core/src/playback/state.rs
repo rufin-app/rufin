@@ -1,6 +1,7 @@
 use super::{
     PlaybackOwner,
     actor::{PlaybackError, WeakPlayback},
+    joins::{self, Sound},
     queue::{OccurrenceId, Sequence, SequenceError},
     sleep_timer::{SleepTimer, SleepTimerDue, SleepTimerRequest},
 };
@@ -17,9 +18,8 @@ use tokio::task::JoinHandle;
 use crate::playback::QueuePlacement;
 use playback::{
     BackendCommand, BackendEvent, BackendState, NextTransition, PlaybackOutput, PlaybackSettings,
-    PlaybackTransitionMode, PreparedNext, PreparedStream, QueueProvenance, QueueRepeatMode,
-    QueueRow, RunEndReason, RunId, StreamRequest, manual_end_is_skip,
-    qualified_play_threshold_millis,
+    PreparedNext, PreparedStream, QueueProvenance, QueueRepeatMode, QueueRow, RunEndReason, RunId,
+    StreamRequest, TrackLoudness, manual_end_is_skip, qualified_play_threshold_millis,
 };
 
 /// The listen of a run another device continues: that device carries it on, so one play
@@ -192,6 +192,11 @@ struct RunContext {
     qualified: bool,
     desired_playing: bool,
     resolved_stream: Option<PreparedStream>,
+    /// What analysis measured of the stream's sound.
+    sound: Option<Sound>,
+    /// The run follows a track of its own album in the queue: it starts where its file
+    /// does, with the pause the album has there.
+    continues_album: bool,
     backend_loaded: bool,
     seekable: bool,
     /// A radio station: it has no end, no place to seek to, and no listen of its own.
@@ -276,6 +281,8 @@ impl RunContext {
             qualified: false,
             desired_playing: true,
             resolved_stream: None,
+            sound: None,
+            continues_album: false,
             backend_loaded: false,
             seekable: !live,
             live,
@@ -385,6 +392,11 @@ struct NextPlan {
     next_run: RunId,
     occurrence: OccurrenceId,
     request: StreamRequest,
+    /// The next track is of the current one's album.
+    same_album: bool,
+    /// What analysis measured of the next stream's sound.
+    sound: Option<Sound>,
+    /// How the next stream joins the current one, by what is known of the two now.
     transition: NextTransition,
     resolution: NextResolution,
     /// The local copy that failed to open or decode; the next run tries the next one only once.
@@ -427,9 +439,16 @@ pub(super) struct Player {
     sequence: Sequence,
     /// The playing track, whether its stream is read whole, and the ones after it, as the
     /// stream cache last heard of them.
-    ahead: Option<(Option<library::TrackKey>, bool, Vec<library::TrackKey>)>,
+    ahead: Option<(
+        Option<library::TrackKey>,
+        Option<bool>,
+        Vec<library::TrackKey>,
+    )>,
     /// The playing track and the ones after it, as analysis last heard them.
     near: Vec<library::TrackKey>,
+    /// Whether the stream read from each URI is kept whole in a file while it plays, as the
+    /// player said of the playing track's and the next one's.
+    stream_buffers: HashMap<String, bool>,
     pending_queue: Option<(u64, QueueCompletion, JoinHandle<()>)>,
     pending_hydration: Option<JoinHandle<()>>,
     queue_loading: bool,
@@ -438,6 +457,9 @@ pub(super) struct Player {
     deferred_queue: VecDeque<Command>,
     play_id_prefix: Arc<str>,
     current_run: Option<RunContext>,
+    /// The run a track change left in the player, where tracks crossfade: it plays on until
+    /// the run that follows starts, and fades out under it.
+    leaving: Option<RunId>,
     failed_run: Option<FailedRun>,
     next_plan: Option<NextPlan>,
     restored_paused: bool,
@@ -516,6 +538,7 @@ impl Player {
             sequence,
             ahead: None,
             near: Vec::new(),
+            stream_buffers: HashMap::new(),
             pending_queue: None,
             pending_hydration: None,
             queue_loading: false,
@@ -524,6 +547,7 @@ impl Player {
             deferred_queue: VecDeque::new(),
             play_id_prefix: play_id_prefix.into(),
             current_run: None,
+            leaving: None,
             failed_run: None,
             next_plan: None,
             restored_paused,
@@ -780,6 +804,7 @@ impl Player {
         &mut self,
         queue: library::QueueRestore,
         stream: PreparedStream,
+        sound: Option<Sound>,
         playing: bool,
         listen: Option<ContinuedListen>,
         backend: Box<dyn PlaybackBackend>,
@@ -797,7 +822,7 @@ impl Player {
         self.deferred_queue.clear();
         self.queue_loading = false;
         self.queue_transport = None;
-        self.adopt_sequence(sequence, stream, playing);
+        self.adopt_sequence(sequence, stream, sound, playing);
         if let (Some(current), Some(listen)) = (self.current_run.as_mut(), listen) {
             current.play_id = listen.play_id;
             current.audible_millis = listen.audible_millis;
@@ -807,7 +832,13 @@ impl Player {
         Ok(())
     }
 
-    fn adopt_sequence(&mut self, sequence: Sequence, stream: PreparedStream, playing: bool) {
+    fn adopt_sequence(
+        &mut self,
+        sequence: Sequence,
+        stream: PreparedStream,
+        sound: Option<Sound>,
+        playing: bool,
+    ) {
         // Nothing is to save of a queue another device or a room held.
         let before = Some(self.sequence.stopped())
             .filter(|_| self.external.is_none() && self.following.is_none());
@@ -830,7 +861,7 @@ impl Player {
             self.current_run = Some(current);
             self.replan_next_if_changed();
 
-            self.current_stream_resolved(run, stream);
+            self.current_stream_resolved(run, stream, sound);
             self.current_media_changed = true;
             self.sequence.persist_state();
         }
@@ -913,12 +944,55 @@ impl Player {
     }
 
     /// Where a starting run begins: the saved place, and for a radio station the stream's own.
+    /// On this device's player a track that starts from its beginning starts at its sound
+    /// where silence is skipped, unless it follows a track of its own album.
     fn start_position_millis(&self) -> u64 {
-        if self.current_run.as_ref().is_some_and(|run| run.live) {
-            0
-        } else {
-            self.sequence.progress_millis()
+        let Some(run) = self.current_run.as_ref() else {
+            return self.sequence.progress_millis();
+        };
+        match self.sequence.progress_millis() {
+            _ if run.live => 0,
+            0 if !run.continues_album && self.playback_output.is_local() => {
+                joins::start_millis(&self.settings, run.sound.as_ref())
+            }
+            position => position,
         }
+    }
+
+    /// How long the current run's stream fades in where it starts by itself: from its
+    /// beginning, as `start_position_millis` has it.
+    fn start_fade_in_millis(&self) -> u64 {
+        let Some(run) = self.current_run.as_ref() else {
+            return 0;
+        };
+        let from_its_beginning = self.sequence.progress_millis() == 0
+            && !run.live
+            && !run.continues_album
+            && self.playback_output.is_local();
+        if from_its_beginning {
+            joins::start_fade_in_millis(&self.settings, run.sound.as_ref())
+        } else {
+            0
+        }
+    }
+
+    /// Starts the current run's stream in the player, from where playback is. A run a track
+    /// change left there fades out under it.
+    fn start_current(&mut self, run: RunId, stream: PreparedStream) {
+        let skip_fade_millis = match self.leaving.take() {
+            Some(_) => joins::skip_fade_millis(&self.settings),
+            None => 0,
+        };
+        let start = BackendCommand::Start {
+            run,
+            current: stream,
+            next: self.prepared_next(run),
+            start_position_millis: self.start_position_millis(),
+            playback_rate: self.settings.effective_playback_rate(),
+            skip_fade_millis,
+            fade_in_millis: self.start_fade_in_millis(),
+        };
+        self.send_backend(start);
     }
 
     pub(super) fn position_observed_at_millis(&self) -> u64 {
@@ -994,16 +1068,8 @@ impl Player {
         }
         current.status = TransportStatus::Buffering;
         current.backend_loaded = true;
-        let next = self.prepared_next(run);
-
         self.send_backend(BackendCommand::ConfigureAudio(self.settings.clone().into()));
-        self.send_backend(BackendCommand::Start {
-            run,
-            current: stream,
-            next,
-            start_position_millis: self.start_position_millis(),
-            playback_rate: self.settings.effective_playback_rate(),
-        });
+        self.start_current(run, stream);
         self.dirty = true;
     }
 
@@ -1261,7 +1327,13 @@ impl Player {
         }
     }
 
-    pub(super) fn stream_resolved(&mut self, run: RunId, stream: impl Into<PreparedStream>) {
+    /// A run's stream is there, with what analysis measured of its sound.
+    pub(super) fn stream_resolved(
+        &mut self,
+        run: RunId,
+        stream: impl Into<PreparedStream>,
+        sound: Option<Sound>,
+    ) {
         let mut stream = stream.into();
         stream.tracks = self.chosen_tracks(stream.lyrics_subtitles);
         self.stream_tasks.remove(&run);
@@ -1270,7 +1342,7 @@ impl Player {
                 && (std::mem::take(&mut current.resolving_again)
                     || current.status == TransportStatus::Resolving)
         }) {
-            return self.current_stream_resolved(run, stream);
+            return self.current_stream_resolved(run, stream, sound);
         }
         let Some(plan) = self.next_plan.as_mut().filter(|plan| {
             plan.next_run == run
@@ -1282,19 +1354,113 @@ impl Player {
             return;
         };
         stream.row = self.sequence.at_id(plan.occurrence).cloned();
-        plan.resolution = NextResolution::Ready(stream.clone());
+        plan.resolution = NextResolution::Ready(stream);
+        plan.sound = sound;
+        plan.held = false;
+        self.decide_join();
+        self.send_prepared_next();
+    }
 
-        if self.current_run.as_ref().is_some_and(|current| {
+    /// Decides how the next track joins the current one, by the settings and what is known
+    /// of the two tracks' sound now. Whether that is another plan than before.
+    fn decide_join(&mut self) -> bool {
+        let Some(plan) = self.next_plan.as_mut() else {
+            return false;
+        };
+        let outgoing = (self.current_run.as_ref())
+            .filter(|current| current.id == plan.current_run)
+            .and_then(|current| current.sound.as_ref());
+        let transition = joins::join(
+            &self.settings,
+            plan.same_album,
+            outgoing,
+            plan.sound.as_ref(),
+        );
+        std::mem::replace(&mut plan.transition, transition) != transition
+    }
+
+    /// Hands the player the next stream and how it joins, once the current stream is there
+    /// too. A plan it was handed before is replaced.
+    fn send_prepared_next(&mut self) {
+        let Some(current) = self.current_run.as_ref().filter(|current| {
             matches!(
                 current.status,
                 TransportStatus::Buffering | TransportStatus::Playing | TransportStatus::Paused
             )
-        }) {
-            let command = BackendCommand::PrepareNext {
-                current_run: plan.current_run,
-                next: Some(PreparedNext::new(plan.next_run, stream, plan.transition)),
+        }) else {
+            return;
+        };
+        let current_run = current.id;
+        if let Some(next) = self.prepared_next(current_run) {
+            self.send_backend(BackendCommand::PrepareNext {
+                current_run,
+                next: Some(next),
+            });
+        }
+    }
+
+    /// The plan for the next stream changed after the player was handed it: the player takes
+    /// it again. A stream it already holds behind the one it plays stays as it is: its
+    /// replacement would start in a new session, after a gap.
+    fn send_changed_next(&mut self) {
+        if self.next_plan.as_ref().is_some_and(|plan| !plan.held) {
+            self.send_prepared_next();
+        }
+    }
+
+    /// Analysis stored something of a track: a run that plays the track, or is about to,
+    /// reads what is stored of it again. A paired video that plays in the track's place is
+    /// another file.
+    pub(super) fn track_measured(&mut self, track: library::TrackKey) {
+        let current = (self.current_run.as_ref()).map(|current| (current.id, current.row.clone()));
+        let next = self
+            .next_plan
+            .as_ref()
+            .and_then(|plan| Some((plan.next_run, self.sequence.at_id(plan.occurrence)?.clone())));
+        for (run, row) in [current, next].into_iter().flatten() {
+            if row.track.track_key == track && self.stream_uri(&row) == row.track.media_uri {
+                self.owner()
+                    .read_measured(self.playback.clone(), run, track);
+            }
+        }
+    }
+
+    /// What is stored of a run's track now: its loudness and its sound. The playing run's
+    /// gain moves to the new loudness, and the join with the next track is decided again.
+    pub(super) fn measured(&mut self, run: RunId, loudness: TrackLoudness, sound: Option<Sound>) {
+        let loudness = Some(loudness);
+        if let Some(current) = self
+            .current_run
+            .as_mut()
+            .filter(|current| current.id == run)
+        {
+            let Some(stream) = current.resolved_stream.as_mut() else {
+                return;
             };
-            self.send_backend(command);
+            current.sound = sound;
+            if stream.loudness != loudness {
+                stream.loudness = loudness.clone();
+                if current.backend_loaded {
+                    self.send_backend(BackendCommand::SetLoudness { run, loudness });
+                }
+            }
+            if self.decide_join() {
+                self.send_changed_next();
+            }
+        } else if let Some(plan) = self.next_plan.as_mut().filter(|plan| plan.next_run == run) {
+            let NextResolution::Ready(stream) = &mut plan.resolution else {
+                return;
+            };
+            plan.sound = sound;
+            // A stream the player already holds behind the one it plays stays as it took it.
+            if plan.held {
+                return;
+            }
+            let regained = stream.loudness != loudness;
+            stream.loudness = loudness;
+            if self.decide_join() || regained {
+                self.send_prepared_next();
+            }
         }
     }
 
@@ -1472,6 +1638,7 @@ impl Player {
                 readback: _,
                 own_volume,
                 core_only,
+                mixed,
             } => {
                 let verdict = if core_only {
                     playback::OutputVerdict::Altered {
@@ -1480,6 +1647,7 @@ impl Player {
                 } else {
                     playback::OutputVerdict::judge(&decoded, &output)
                 };
+                let verdict = if mixed { verdict.mixed() } else { verdict };
                 if let Some(current) = self
                     .current_run
                     .as_mut()
@@ -1553,6 +1721,22 @@ impl Player {
             BackendEvent::NextQueued { run } => {
                 if let Some(plan) = (self.next_plan.as_mut()).filter(|plan| plan.next_run == run) {
                     plan.held = true;
+                }
+            }
+            BackendEvent::StreamBuffers { uri, whole } => {
+                // Kept for the streams of the playing track and the next one.
+                let current =
+                    (self.current_run.as_ref()).and_then(|run| run.resolved_stream.as_ref());
+                let next = (self.next_plan.as_ref()).and_then(|plan| match &plan.resolution {
+                    NextResolution::Ready(stream) => Some(stream),
+                    _ => None,
+                });
+                let followed = [current, next]
+                    .map(|stream| stream.map(|stream| stream.stream.uri().to_owned()));
+                let follows = |uri: &str| followed.iter().flatten().any(|followed| followed == uri);
+                self.stream_buffers.retain(|kept, _| follows(kept));
+                if follows(&uri) {
+                    self.stream_buffers.insert(uri, whole);
                 }
             }
             BackendEvent::StreamBuffered { uri, file, size } => {
@@ -1981,11 +2165,42 @@ impl Player {
         }
     }
 
-    fn finish_queue_run(&mut self, sample: &ClockSample, reason: RunEndReason) {
+    /// Stops the current run: its entry left the queue.
+    fn stop_queue_run(&mut self, sample: &ClockSample) {
         if let Some(run) = &self.current_run {
             self.send_backend(BackendCommand::Stop { run: run.id });
         }
-        self.finish_current(reason, sample);
+        self.finish_current(RunEndReason::Stopped, sample);
+    }
+
+    /// Ends the current run for a track someone picked in its place. Where tracks crossfade
+    /// the run stays in this device's player and plays on until the picked track starts, to
+    /// fade out under it; else it stops at once.
+    fn skip_current(&mut self, sample: &ClockSample) {
+        if let Some(run) = self.current_run.as_ref() {
+            let fades = run.backend_loaded
+                && self.playback_output.is_local()
+                && joins::skip_fade_millis(&self.settings) > 0;
+            let run = run.id;
+            if fades {
+                // It plays on into nothing: what was to follow it is no longer the plan.
+                self.send_backend(BackendCommand::PrepareNext {
+                    current_run: run,
+                    next: None,
+                });
+                self.leaving = Some(run);
+            } else {
+                self.send_backend(BackendCommand::Stop { run });
+            }
+        }
+        self.finish_current(RunEndReason::ManualSkip, sample);
+    }
+
+    /// Stops the run a track change left in the player.
+    fn stop_leaving(&mut self) {
+        if let Some(run) = self.leaving.take() {
+            self.send_backend(BackendCommand::Stop { run });
+        }
     }
 
     fn edit_queue(&mut self, edit: impl FnOnce(&mut Sequence)) {
@@ -2003,18 +2218,10 @@ impl Player {
         if changed {
             if stop {
                 self.queue_transport = Some(TransportStatus::Stopped);
+                self.stop_queue_run(sample);
+            } else {
+                self.skip_current(sample);
             }
-            if let Some(run) = &self.current_run {
-                self.send_backend(BackendCommand::Stop { run: run.id });
-            }
-            self.finish_current(
-                if stop {
-                    RunEndReason::Stopped
-                } else {
-                    RunEndReason::ManualSkip
-                },
-                sample,
-            );
             self.restored_paused = false;
             if !stop && self.queue_transport != Some(TransportStatus::Stopped) {
                 self.begin_selected_run();
@@ -2056,7 +2263,7 @@ impl Player {
                 QueueCompletion::Replace { superseded } => {
                     self.deferred_queue
                         .drain(..superseded.min(self.deferred_queue.len()));
-                    self.finish_queue_run(sample, RunEndReason::ManualSkip);
+                    self.skip_current(sample);
                     self.sequence.add_page(page, QueueReorderTarget::End, true);
                     self.restored_paused = false;
                     self.changed_queue(true, false, sample);
@@ -2113,10 +2320,7 @@ impl Player {
         self.cancel_candidate_tasks(true);
         self.restored_paused = false;
         self.dirty = true;
-        if let Some(run) = self.current_run.as_ref() {
-            self.send_backend(BackendCommand::Stop { run: run.id });
-        }
-        self.finish_current(RunEndReason::ManualSkip, sample);
+        self.skip_current(sample);
         if !self.sequence.activate_index(index) {
             return;
         }
@@ -2138,7 +2342,7 @@ impl Player {
             QueueSelection::Occurrences(ids) => ids.contains(&id.0),
         });
         if removing_current {
-            self.finish_queue_run(sample, RunEndReason::ManualSkip);
+            self.skip_current(sample);
         }
         self.edit_queue(|sequence| sequence.remove(selection));
         self.changed_queue(removing_current, false, sample);
@@ -2194,7 +2398,7 @@ impl Player {
             .and_then(|i| self.sequence.id_at(i))
             .is_some_and(|id| gone.contains(&id.0));
         if current {
-            self.finish_queue_run(sample, RunEndReason::Stopped)
+            self.stop_queue_run(sample)
         }
         self.edit_queue(|sequence| sequence.forget(&QueueSelection::Occurrences(gone)));
         self.changed_queue(current, true, sample);
@@ -2236,7 +2440,7 @@ impl Player {
     fn clear(&mut self, include_current: bool, sample: &ClockSample) {
         let previous = self.sequence.selected_index();
         if include_current {
-            self.finish_queue_run(sample, RunEndReason::Stopped)
+            self.stop_queue_run(sample)
         }
         self.cancel_queue_read();
         self.queue_loading = false;
@@ -2320,18 +2524,10 @@ impl Player {
                         run.status = TransportStatus::Buffering;
                         run.backend_loaded = true;
                         let run_id = run.id;
-                        let next = self.prepared_next(run_id);
-
                         self.send_backend(BackendCommand::ConfigureAudio(
                             self.settings.clone().into(),
                         ));
-                        self.send_backend(BackendCommand::Start {
-                            run: run_id,
-                            current: stream,
-                            next,
-                            start_position_millis: self.start_position_millis(),
-                            playback_rate: self.settings.effective_playback_rate(),
-                        });
+                        self.start_current(run_id, stream);
 
                         self.dirty = true;
                         return;
@@ -2391,6 +2587,7 @@ impl Player {
         self.auto_dj_in_flight = None;
         self.auto_dj_waiting_for_continuation = false;
         self.dirty = true;
+        self.stop_leaving();
         if let Some(run) = self.current_run.as_ref() {
             self.send_backend(BackendCommand::Stop { run: run.id });
         }
@@ -2401,13 +2598,9 @@ impl Player {
     fn next(&mut self, sample: &ClockSample) {
         self.restored_paused = false;
         self.dirty = true;
-        let old = self.current_run.as_ref().map(|run| run.id);
         let reserved = self.next_plan.clone();
         self.cancel_candidate_tasks(true);
-        if let Some(run) = old {
-            self.send_backend(BackendCommand::Stop { run });
-        }
-        self.finish_current(RunEndReason::ManualSkip, sample);
+        self.skip_current(sample);
         let sleep = self.sleep_track_ended();
         let next_position = self.sequence.advance_index(false);
         let Some(next_position) = next_position else {
@@ -2430,10 +2623,7 @@ impl Player {
         self.restored_paused = false;
         self.dirty = true;
         self.cancel_candidate_tasks(true);
-        if let Some(run) = self.current_run.as_ref() {
-            self.send_backend(BackendCommand::Stop { run: run.id });
-        }
-        self.finish_current(RunEndReason::ManualSkip, sample);
+        self.skip_current(sample);
         self.sequence.activate_index(index);
         self.begin_selected_run();
     }
@@ -2637,7 +2827,12 @@ impl Player {
         self.resolve_current(run, &row);
     }
 
-    fn current_stream_resolved(&mut self, run: RunId, mut stream: PreparedStream) {
+    fn current_stream_resolved(
+        &mut self,
+        run: RunId,
+        mut stream: PreparedStream,
+        sound: Option<Sound>,
+    ) {
         let Some(current) = self
             .current_run
             .as_mut()
@@ -2650,27 +2845,24 @@ impl Player {
         if let Some(playing) = &current.resolved_stream {
             stream.tracks = playing.tracks.clone();
         }
-        if !current.desired_playing {
+        current.sound = sound;
+        let desired_playing = current.desired_playing;
+        if !desired_playing {
             current.status = TransportStatus::Paused;
             current.resolved_stream = Some(stream);
             // A stream that replaces a loaded one starts when playback does.
             current.backend_loaded = false;
+            self.decide_join();
             self.dirty = true;
             return;
         }
         current.status = TransportStatus::Buffering;
         current.resolved_stream = Some(stream.clone());
         current.backend_loaded = true;
-        let next = self.prepared_next(run);
-
+        // The next stream goes to the player with this one, joined by what is known now.
+        self.decide_join();
         self.send_backend(BackendCommand::ConfigureAudio(self.settings.clone().into()));
-        self.send_backend(BackendCommand::Start {
-            run,
-            current: stream,
-            next,
-            start_position_millis: self.start_position_millis(),
-            playback_rate: self.settings.effective_playback_rate(),
-        });
+        self.start_current(run, stream);
 
         self.dirty = true;
     }
@@ -2940,25 +3132,21 @@ impl Player {
         else {
             return;
         };
-        let transitioned_stream = self.next_plan.as_ref().and_then(|plan| {
-            let NextResolution::Ready(stream) = &plan.resolution else {
-                return None;
-            };
-            Some(stream.clone())
-        });
-        let failed_local = self
-            .next_plan
-            .as_ref()
-            .and_then(|plan| plan.failed_local.clone());
+        let Some(plan) = self.next_plan.clone() else {
+            return;
+        };
         self.dirty = true;
         self.finish_current(RunEndReason::Completed, sample);
         let desired_playing = desired_playing && !self.sleep_track_ended();
         if !self.sequence.activate_backend(position) {
             return;
         }
-        self.install_reserved_run(new_run, position, desired_playing, failed_local);
+        self.install_reserved_run(&plan, position, desired_playing);
         if let Some(current) = self.current_run.as_mut() {
-            current.resolved_stream = transitioned_stream;
+            current.resolved_stream = match plan.resolution {
+                NextResolution::Ready(stream) => Some(stream),
+                _ => None,
+            };
             current.backend_loaded = true;
         }
         self.advanced();
@@ -2989,12 +3177,7 @@ impl Player {
             }
             return;
         };
-        self.install_reserved_run(
-            plan.next_run,
-            position,
-            desired_playing,
-            plan.failed_local.clone(),
-        );
+        self.install_reserved_run(&plan, position, desired_playing);
         match plan.resolution {
             NextResolution::Ready(stream) if desired_playing => {
                 if let Some(current) = self.current_run.as_mut() {
@@ -3002,13 +3185,7 @@ impl Player {
                     current.resolved_stream = Some(stream.clone());
                     current.backend_loaded = true;
                 }
-                self.send_backend(BackendCommand::Start {
-                    run: plan.next_run,
-                    current: stream,
-                    next: None,
-                    start_position_millis: self.start_position_millis(),
-                    playback_rate: self.settings.effective_playback_rate(),
-                });
+                self.start_current(plan.next_run, stream);
             }
             NextResolution::Ready(stream) => {
                 if let Some(current) = self.current_run.as_mut() {
@@ -3067,13 +3244,8 @@ impl Player {
         true
     }
 
-    fn install_reserved_run(
-        &mut self,
-        run: RunId,
-        position: usize,
-        desired_playing: bool,
-        failed_local: Option<String>,
-    ) {
+    /// Makes the run a plan reserved for the next track the current one.
+    fn install_reserved_run(&mut self, plan: &NextPlan, position: usize, desired_playing: bool) {
         let Some(entry) = self
             .sequence
             .selected()
@@ -3082,9 +3254,12 @@ impl Player {
         else {
             return;
         };
+        let run = plan.next_run;
         let mut current = RunContext::resolving(run, self.play_id(run), &entry);
         current.desired_playing = desired_playing;
-        current.failed_local = failed_local;
+        current.failed_local = plan.failed_local.clone();
+        current.sound = plan.sound.clone();
+        current.continues_album = plan.same_album;
         self.current_run = Some(current);
         self.failed_run = None;
         self.current_media_changed = true;
@@ -3132,13 +3307,18 @@ impl Player {
     }
 
     /// Tells the stream cache the playing track, whether its stream is read whole, and the
-    /// ones playback reaches after it, when they changed.
+    /// ones playback reaches after it, when they changed. Whether it is read whole is not known
+    /// until the stream is, and until the player says how it buffers or starts playing it.
     fn play_ahead(&mut self) {
         let current = self.current_run.as_ref();
         let playing = current.map(|current| current.row.track.track_key);
-        let whole = current.is_some_and(|current| {
-            (current.resolved_stream.as_ref())
-                .is_some_and(|stream| reads_own_file_whole(stream, &current.row))
+        let whole = current.and_then(|current| {
+            let stream = current.resolved_stream.as_ref()?;
+            if !reads_own_file_whole(stream, &current.row) {
+                return Some(false);
+            }
+            (self.stream_buffers.get(stream.stream.uri()).copied())
+                .or_else(|| current.started_at_unix_seconds.map(|_| false))
         });
         let stops = (self.sleep_timer.as_ref()).is_some_and(SleepTimer::stops_after_current);
         let upcoming = if playing.is_none() || stops || !self.playback_output.is_local() {
@@ -3147,18 +3327,20 @@ impl Player {
             self.sequence.upcoming(self.owner().stream_cache_ahead())
         };
         let ahead = (playing, whole, upcoming);
-        if self.ahead.as_ref() != Some(&ahead) {
+        let follows_anew = self.ahead.as_ref() != Some(&ahead);
+        if follows_anew {
             self.owner().play_ahead(ahead.0, ahead.1, ahead.2.clone());
             self.ahead = Some(ahead);
         }
         // Analysis hears the playing track and the next few, whether or not a stream cache
-        // fetches them.
+        // fetches them, and again when the cache follows other tracks: it reads from the
+        // server the ones the cache is not about to have a copy of.
         let near = playing.map_or_else(Vec::new, |playing| {
             let mut near = self.sequence.upcoming(crate::analysis::NEAR_AHEAD);
             near.insert(0, playing);
             near
         });
-        if self.near != near {
+        if follows_anew || self.near != near {
             self.owner().analyze_near(near.clone());
             self.near = near;
         }
@@ -3199,19 +3381,21 @@ impl Player {
             return;
         };
         let request = StreamRequest::original(self.stream_uri(&next));
-        let transition = decided_transition(
-            &self.settings,
-            self.sequence.selected().map(|entry| &entry.track.metadata),
-            &next.track.metadata,
-        );
+        let same_album = (self.sequence.selected())
+            .is_some_and(|entry| joins::same_album(&entry.track.metadata, &next.track.metadata));
         if !force
-            && self.next_plan.as_ref().is_some_and(|plan| {
+            && let Some(plan) = self.next_plan.as_mut().filter(|plan| {
                 plan.current_run == current_run
                     && Some(plan.occurrence.0) == next.occurrence_id
                     && plan.request == request
-                    && plan.transition == transition
             })
         {
+            // The same stream follows. The settings, or what the tracks say of their album,
+            // may join it another way now.
+            plan.same_album = same_album;
+            if self.decide_join() {
+                self.send_changed_next();
+            }
             return;
         }
         if self.next_plan.take().is_some() {
@@ -3226,11 +3410,14 @@ impl Player {
             next_run,
             occurrence: OccurrenceId(next.occurrence_id.expect("local queue entry")),
             request: request.clone(),
-            transition,
+            same_album,
+            sound: None,
+            transition: NextTransition::GAPLESS,
             resolution: NextResolution::Resolving,
             failed_local: None,
             held: false,
         });
+        self.decide_join();
         let mut request = request;
         request.session_identifier = Some(self.play_id(next_run));
         self.resolve_stream(next_run, next, request, true);
@@ -3583,6 +3770,8 @@ impl Player {
             next: None,
             start_position_millis: 0,
             playback_rate: 1.0,
+            skip_fade_millis: 0,
+            fade_in_millis: 0,
         });
     }
 
@@ -3664,7 +3853,7 @@ impl Player {
     }
 }
 
-/// The stream is read whole into a file while it plays, and is the track's own file: not a
+/// The stream may be read whole into a file while it plays, and is the track's own file: not a
 /// server's encoding of it, nor a paired video in its place. Its file is the copy the stream
 /// cache would fetch.
 fn reads_own_file_whole(stream: &PreparedStream, row: &QueueRow) -> bool {
@@ -3692,29 +3881,6 @@ fn retried_local(stream: &PreparedStream, failure: FailureKind) -> Option<String
     ((uri.starts_with("file:") || uri.starts_with("content:"))
         && (failure.skippable() || failure == FailureKind::DeniedAccess))
         .then(|| uri.to_owned())
-}
-
-fn decided_transition(
-    settings: &PlaybackSettings,
-    current: Option<&library::TrackMetadata>,
-    next: &library::TrackMetadata,
-) -> NextTransition {
-    match settings.transition_mode {
-        PlaybackTransitionMode::Gapless => NextTransition::Gapless,
-        PlaybackTransitionMode::Crossfade
-            if settings.skip_same_album_crossfade
-                && current.is_some_and(|current| {
-                    !current.album.is_empty()
-                        && current.album == next.album
-                        && current.album_display_artist == next.album_display_artist
-                }) =>
-        {
-            NextTransition::Gapless
-        }
-        PlaybackTransitionMode::Crossfade => NextTransition::Crossfade {
-            duration_millis: u64::from(settings.crossfade_seconds) * 1_000,
-        },
-    }
 }
 
 impl Player {
@@ -4063,15 +4229,8 @@ impl Player {
         }
         current.status = TransportStatus::Buffering;
         let run = current.id;
-        let next = self.prepared_next(run);
         self.send_backend(BackendCommand::ConfigureAudio(self.settings.clone().into()));
-        self.send_backend(BackendCommand::Start {
-            run,
-            current: stream,
-            next,
-            start_position_millis: self.start_position_millis(),
-            playback_rate: self.settings.effective_playback_rate(),
-        });
+        self.start_current(run, stream);
         self.dirty = true;
     }
 
@@ -4312,6 +4471,11 @@ impl Player {
         for event in std::mem::take(&mut self.backend_errors) {
             self.handle_backend(event, sample);
         }
+        // The run a track change left playing has nothing to fade out under unless a run is
+        // about to start.
+        if !(self.current_run.as_ref()).is_some_and(|current| current.desired_playing) {
+            self.stop_leaving();
+        }
         self.hydrate_queue();
         let live = self.stream_runs();
         self.stream_tasks.retain(|run, task| {
@@ -4413,6 +4577,8 @@ impl Player {
         mut backend: Box<dyn PlaybackBackend>,
     ) -> Option<Box<dyn PlaybackBackend>> {
         backend.set_event_waker(event_waker(&self.playback));
+        // The run a track change left playing goes with the backend that played it.
+        self.leaving = None;
         // A backend starts without a picture.
         self.picture_plays = self.picture_shown && self.plays_videos();
         if self.picture_plays

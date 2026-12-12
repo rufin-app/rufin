@@ -8,6 +8,7 @@ pub use equalizer::{
 };
 mod connect;
 mod continuation;
+mod joins;
 mod output_check;
 mod plex;
 mod preview;
@@ -415,20 +416,23 @@ impl PlaybackOwner {
         );
         let (kept, heard) = (owner.source.downloads().stream_cache_copies(), weak.clone());
         owner.runtime.spawn(async move {
-            while let (Ok(media_uri), Some(owner)) = (kept.recv().await, heard.upgrade()) {
-                // A track of the near queue can be analysed from its copy now.
+            while let (Ok(news), Some(owner)) = (kept.recv().await, heard.upgrade()) {
+                // A track of the near queue can be analysed from its copy now, or from its
+                // server where no copy is coming.
                 owner.source.analyze_near_again();
-                if let Some(active) = owner.active() {
+                if let (crate::downloads::CacheNews::Kept(media_uri), Some(active)) =
+                    (news, owner.active())
+                {
                     (active.downgrade()).post(move |player, _| player.copy_kept(&media_uri));
                 }
             }
         });
         let (measured, heard) = (owner.source.measured_tracks(), weak.clone());
         owner.runtime.spawn(async move {
-            while let (Ok(media_uri), Some(owner)) = (measured.recv().await, heard.upgrade()) {
-                // The next track resolves again with the loudness that was just measured.
-                if let Some(active) = owner.active().filter(|_| owner.ebu_r128()) {
-                    (active.downgrade()).post(move |player, _| player.copy_kept(&media_uri));
+            while let (Ok(track), Some(owner)) = (measured.recv().await, heard.upgrade()) {
+                owner.waveform.read_again(track);
+                if let Some(active) = owner.active() {
+                    (active.downgrade()).post(move |player, _| player.track_measured(track));
                 }
             }
         });
@@ -746,7 +750,12 @@ impl PlaybackOwner {
             return;
         }
         let seed = library::RadioSeed::Track(request.anchor_media_uri.clone());
-        let candidates = self.candidates(seed, request.requested_count, Default::default());
+        let candidates = self.picks(
+            seed,
+            library::SteadyTempo::QueueEnd,
+            request.requested_count,
+            Default::default(),
+        );
         let (room, this) = (self.room(), self.this.clone());
         self.runtime.spawn(async move {
             let mut candidates = candidates.await;
@@ -930,6 +939,7 @@ impl PlaybackOwner {
                 settings.ui.playback.show_video && settings.ui.playback.video_mode
             };
         let track = self.track_stream(occurrence.track.track_key, video, picture, request);
+        let catalog = Arc::clone(&self.catalog);
         // Only Rufin's own player plays on into the next file.
         let next = next && self.playback_output().is_local();
         // A cast receiver shows the cover the cache holds.
@@ -960,13 +970,18 @@ impl PlaybackOwner {
                 playback.post(move |player, sample| match result {
                     Ok(stream) => {
                         player.stream_loading(run, sample);
-                        player.stream_resolved(run, stream)
+                        player.stream_resolved(run, stream, None)
                     }
                     Err(error) => player.stream_failed(run, error, sample),
                 });
                 return;
             }
-            let result = track.await.map(|(mut stream, playable, lyrics_subtitles)| {
+            let result = track.await;
+            let sound = match &result {
+                Ok((_, playable, _)) => measured_sound(&catalog, playable).await,
+                Err(_) => None,
+            };
+            let result = result.map(|(mut stream, playable, lyrics_subtitles)| {
                 if paired && stream.content_type.is_none() {
                     // The format that plays is the video's, not the track's.
                     stream.content_type = (playable.format.as_deref()).map(|format| {
@@ -1007,10 +1022,24 @@ impl PlaybackOwner {
                 result => result,
             };
             playback.post(move |player, sample| match result {
-                Ok(stream) => player.stream_resolved(run, stream),
+                Ok(stream) => player.stream_resolved(run, stream, sound),
                 Err(error) => player.stream_failed(run, error, sample),
             });
         })
+    }
+
+    /// Reads what is stored of a track's loudness and sound again, for the run that plays
+    /// the track or is about to.
+    fn read_measured(&self, playback: WeakPlayback, run: RunId, track: library::TrackKey) {
+        let catalog = Arc::clone(&self.catalog);
+        self.runtime.spawn(async move {
+            let Ok(Some(playable)) = catalog.playable(track).await else {
+                return;
+            };
+            let sound = measured_sound(&catalog, &playable).await;
+            let loudness = track_loudness(&playable);
+            playback.post(move |player, _| player.measured(run, loudness, sound));
+        });
     }
 
     /// What a committed settings change means for playback, in the order it applies.
@@ -1109,7 +1138,7 @@ impl PlaybackOwner {
     pub(crate) fn play_ahead(
         &self,
         playing: Option<library::TrackKey>,
-        whole: bool,
+        whole: Option<bool>,
         upcoming: Vec<library::TrackKey>,
     ) {
         self.source.downloads().play_ahead(playing, whole, upcoming);
@@ -1139,10 +1168,6 @@ impl PlaybackOwner {
         }
     }
 
-    pub(crate) fn ebu_r128(&self) -> bool {
-        self.settings.load().ui.playback.loudness_normalization
-            == playback::LoudnessNormalization::EbuR128
-    }
     pub(crate) fn current_media(&self) -> Option<Arc<playback::CurrentMedia>> {
         self.updates
             .current()
@@ -1502,8 +1527,9 @@ impl PlaybackOwner {
             let _ = self.stream_inputs_changed();
         }
         if was != metered {
-            // The whole-library analysis streams only where the network is not metered.
+            // Analysis streams only where the network is not metered.
             self.source.library_analysis_changed();
+            self.source.analyze_near_again();
         }
     }
 
@@ -1538,9 +1564,22 @@ impl PlaybackOwner {
 }
 
 impl PlaybackOwner {
+    /// The tracks a radio of `seed` plays. A steady tempo is the seed's.
     pub fn candidates(
         &self,
         seed: library::RadioSeed,
+        requested: usize,
+        cancellation: library::ReadCancellation,
+    ) -> impl std::future::Future<Output = Result<Vec<library::TrackKey>, String>> + Send + 'static + use<>
+    {
+        self.picks(seed, library::SteadyTempo::Seed, requested, cancellation)
+    }
+
+    /// Radio and Auto DJ picks for `seed`, near `steady_tempo` where the user keeps a tempo.
+    fn picks(
+        &self,
+        seed: library::RadioSeed,
+        steady_tempo: library::SteadyTempo,
         requested: usize,
         cancellation: library::ReadCancellation,
     ) -> impl std::future::Future<Output = Result<Vec<library::TrackKey>, String>> + Send + 'static + use<>
@@ -1554,6 +1593,7 @@ impl PlaybackOwner {
                 source,
                 selected,
                 seed,
+                steady_tempo,
                 requested,
                 &cancellation,
             )
@@ -2071,6 +2111,12 @@ async fn direct_stream(
     } else {
         Ok(audio_processing::ResolvedStream::new(uri))
     }
+}
+
+/// What analysis holds of the sound of a playable's audio.
+async fn measured_sound(catalog: &Catalog, playable: &library::Playable) -> Option<joins::Sound> {
+    let stored = catalog.playing_analysis(playable.audio_hash?).await;
+    joins::Sound::measured(&stored.ok()??)
 }
 
 /// The gains a playable carries, as the backend takes them.

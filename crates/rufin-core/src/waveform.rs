@@ -1,7 +1,7 @@
 //! Current-track waveform selection and cancellation.
 //!
 //! Playback supplies the one current-media identity. This owner keeps at most
-//! one selected waveform, asks analysis for the outline of its audio, and rejects
+//! one selected waveform, takes the outline analysis stored for its audio, and rejects
 //! work from a replaced Track or source session. The UI only receives matching peaks.
 
 use std::path::Path;
@@ -35,6 +35,8 @@ struct CurrentWaveform {
     media_id: CurrentMediaId,
     request: u64,
     running: bool,
+    /// The running read analyses the audio itself, so it ends with the outline.
+    analyzes: bool,
     peaks: Option<Arc<Vec<f64>>>,
     task: Option<tokio::task::AbortHandle>,
     /// Set when the track is replaced: a decode for it stops.
@@ -109,7 +111,8 @@ impl WaveformOwner {
                 .seekbar_waveform_enabled
     }
 
-    /// The lyrics editor opened or closed: the current track's waveform starts or goes.
+    /// The lyrics editor opened or closed: the current track's waveform starts or goes, and an
+    /// outline the seekbar found none stored of is analysed for the editor.
     pub(crate) fn hold(self: &Arc<Self>, held: bool) {
         if self.held.swap(held, Ordering::AcqRel) != held {
             let playing = self
@@ -117,7 +120,11 @@ impl WaveformOwner {
                 .lock()
                 .unwrap_or_else(|poisoned| poisoned.into_inner())
                 .clone();
+            let track = (playing.as_ref()).map(|input| input.media.row.track.track_key);
             self.settings_changed(playing);
+            if let Some(track) = track.filter(|_| held) {
+                self.read_again(track);
+            }
         }
     }
 
@@ -170,6 +177,7 @@ impl WaveformOwner {
                     media_id: media_id.clone(),
                     request,
                     running: true,
+                    analyzes: false,
                     peaks: None,
                     task: None,
                     cancelled: Arc::default(),
@@ -184,7 +192,39 @@ impl WaveformOwner {
             return;
         }
 
-        self.start_decode(request, key, input);
+        self.start_read(request, key, input);
+    }
+
+    /// Analysis stored something of a track, or the lyrics editor wants its outline: the
+    /// playing one's is read again while none shows. A read of what is stored starts over,
+    /// since it may have missed what was just stored.
+    pub(crate) fn read_again(self: &Arc<Self>, track: library::TrackKey) {
+        let playing = self
+            .playing
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .clone();
+        let Some(input) = playing.filter(|input| input.media.row.track.track_key == track) else {
+            return;
+        };
+        let key = WaveformKey::for_media(&input.media);
+        let request = {
+            let mut current = self
+                .current
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner());
+            let Some(selected) = current.as_mut().filter(|selected| {
+                selected.key == key
+                    && selected.peaks.is_none()
+                    && !(selected.running && selected.analyzes)
+            }) else {
+                return;
+            };
+            selected.request = self.next_request.fetch_add(1, Ordering::AcqRel);
+            selected.running = true;
+            selected.request
+        };
+        self.start_read(request, key, input);
     }
 
     fn clear(&self) {
@@ -196,22 +236,23 @@ impl WaveformOwner {
         self.publish(WaveformProjection::default());
     }
 
-    fn start_decode(self: &Arc<Self>, request: u64, key: WaveformKey, input: WaveformMedia) {
+    fn start_read(self: &Arc<Self>, request: u64, key: WaveformKey, input: WaveformMedia) {
         let owner = Arc::downgrade(self);
         let task_key = key.clone();
+        // The lyrics editor asked for this track's outline, so its audio is analysed whatever
+        // the analysis setting says. The seekbar takes what analysis stored.
+        let analyzes = self.held.load(Ordering::Acquire);
         let cancelled = self
             .current
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner())
-            .as_ref()
-            .map(|selected| Arc::clone(&selected.cancelled))
+            .as_mut()
+            .map(|selected| {
+                selected.analyzes = analyzes;
+                Arc::clone(&selected.cancelled)
+            })
             .unwrap_or_default();
-        // The lyrics editor asked for this track's outline, so it is read whatever the analysis
-        // setting says. The seekbar takes what is stored while analysis is off.
-        let measures = self.held.load(Ordering::Acquire)
-            || self.committed.borrow().ui.application.analysis_form
-                != crate::settings::AnalysisForm::Off;
-        let ask = if measures {
+        let ask = if analyzes {
             crate::analysis::Ask::Outline
         } else {
             crate::analysis::Ask::Stored
@@ -232,7 +273,7 @@ impl WaveformOwner {
                 Ok(_) => owner.finish_failed(request, &task_key),
                 Err(error) => {
                     if owner.matches(request, &task_key) {
-                        warn!(%error, media_uri = %task_key.media_uri, "failed to generate waveform");
+                        warn!(%error, media_uri = %task_key.media_uri, "failed to read the waveform");
                     }
                     owner.finish_failed(request, &task_key);
                 }

@@ -1,7 +1,8 @@
 //! One cancellable decode of a prepared stream that measures everything Rufin keeps about its
-//! audio: loudness, the outline for the seekbar, where the sound starts and ends, the AcoustID
-//! fingerprint, the decoded length and its tempo.
+//! audio: loudness, its cues, the outline for the seekbar, where the sound starts and ends, the
+//! AcoustID fingerprint, the decoded length and its tempo.
 
+mod cues;
 mod loudness;
 mod outline;
 mod tempo;
@@ -15,11 +16,12 @@ use gstreamer_app as gst_app;
 use gstreamer_audio as gst_audio;
 use std::time::{Duration, Instant};
 
+pub use cues::Cues;
 pub use loudness::{AnalyzedLoudness, GatingBlocks, integrated_loudness};
 pub use outline::WAVEFORM_POINTS;
 
 /// The version of what `analyze_audio` measures. A higher one decodes every track again.
-pub const ANALYSIS_PASS: u32 = 2;
+pub const ANALYSIS_PASS: u32 = 3;
 /// What computes the fingerprint: Chromaprint's second algorithm over the first two minutes.
 pub const FINGERPRINT_VERSION: &str = "chromaprint-test2-120s-v1";
 const FINGERPRINT_SECONDS: u64 = 120;
@@ -36,6 +38,8 @@ pub struct AudioFingerprint {
 pub struct AudioAnalysis {
     /// None when it was not asked for.
     pub loudness: Option<AnalyzedLoudness>,
+    /// None for audio whose channels cannot be metered, and for silence.
+    pub cues: Option<Cues>,
     /// The loudest sample of each stretch, 0 to 255: `WAVEFORM_POINTS` of them evenly spaced,
     /// or one a frame for audio shorter than that.
     pub waveform: Vec<u8>,
@@ -114,9 +118,13 @@ struct Reducers {
 impl Reducers {
     fn new(info: gst_audio::AudioInfo, measure: Measure) -> Result<Self, String> {
         Ok(Self {
-            loudness: (measure.loudness)
-                .then(|| loudness::Loudness::new(&info))
-                .transpose()?,
+            // The meter also finds the cues. Audio it cannot meter has none, and fails only
+            // where its loudness was asked for.
+            loudness: match loudness::Loudness::new(&info, measure.loudness) {
+                Ok(loudness) => Some(loudness),
+                Err(error) if measure.loudness => return Err(error),
+                Err(_) => None,
+            },
             outline: outline::Outline::new(info.channels() as usize),
             print: Print::new(&info),
             tempo: (measure.tempo)
@@ -129,8 +137,13 @@ impl Reducers {
         let rate = u128::from(self.info.rate());
         let micros = |frames: u64| (u128::from(frames) * 1_000_000 / rate) as u64;
         let length_micros = micros(self.outline.frames());
+        let (cues, loudness) = (self.loudness)
+            .map(|loudness| loudness.finish(length_micros))
+            .transpose()?
+            .unzip();
         Ok(AudioAnalysis {
-            loudness: self.loudness.map(loudness::Loudness::finish).transpose()?,
+            loudness: loudness.flatten(),
+            cues: cues.flatten(),
             audible_micros: self
                 .outline
                 .audible()
@@ -300,6 +313,17 @@ mod tests {
         assert_eq!(whole.waveform.len(), WAVEFORM_POINTS);
         assert_eq!(whole.waveform[0], 0);
         assert!(whole.waveform[WAVEFORM_POINTS / 2].abs_diff(128) <= 1);
+        // A second of silence is cut from the start, and the track ends with its tone.
+        let cues = whole.cues.expect("cues");
+        assert!(
+            (500_000..1_000_000).contains(&cues.cue_in_micros),
+            "{cues:?}"
+        );
+        assert!(
+            (5_000_000..5_400_000).contains(&cues.cue_out_micros),
+            "{cues:?}"
+        );
+        assert_eq!(cues.cross_micros, cues.cue_out_micros);
         let loudness = whole.loudness.expect("loudness");
         assert!(loudness.integrated_lufs.is_some());
         assert!(loudness.true_peak > 0.49 && loudness.true_peak < 0.55);
@@ -317,6 +341,7 @@ mod tests {
         assert_eq!(window.length_micros, 1_000_000);
         assert_eq!(window.audible_micros, None);
         assert_eq!(window.loudness, None);
+        assert_eq!(window.cues, None);
         assert!(window.waveform.iter().all(|peak| *peak == 0));
     }
 

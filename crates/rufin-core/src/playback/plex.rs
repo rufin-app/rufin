@@ -932,7 +932,12 @@ impl PlaybackOwner {
         };
         let request = request.clone();
         let seed = library::RadioSeed::Track(request.anchor_media_uri.clone());
-        let candidates = self.candidates(seed, request.requested_count, Default::default());
+        let candidates = self.picks(
+            seed,
+            library::SteadyTempo::QueueEnd,
+            request.requested_count,
+            Default::default(),
+        );
         self.runtime.spawn(async move {
             let result = async {
                 let (_, context) = {

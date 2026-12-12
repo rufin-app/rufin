@@ -235,6 +235,9 @@ pub enum Alteration {
     },
     /// The receiver gets the compressed stream's core only (DTS-HD, AC-3 with E-AC-3 substreams).
     CoreOnly,
+    /// Another track plays over this one: the output gets the two summed, each at the level
+    /// its fade has it at.
+    Mixed,
 }
 
 /// What reaches an output Rufin holds, judged by what happens to the decoded samples.
@@ -251,6 +254,16 @@ pub enum OutputVerdict {
 }
 
 impl OutputVerdict {
+    /// The verdict while another track plays over the one judged.
+    pub fn mixed(self) -> Self {
+        let mut changes = match self {
+            Self::Altered { changes } => changes,
+            Self::BitPerfect | Self::Exclusive => Vec::new(),
+        };
+        changes.push(Alteration::Mixed);
+        Self::Altered { changes }
+    }
+
     pub fn judge(decoded: &DecodedFormat, output: &HeldFormat) -> Self {
         // DSD reaches the output as the file holds it, or only packed.
         let HeldFormat::Pcm { tuple: output } = output else {

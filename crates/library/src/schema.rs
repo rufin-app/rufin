@@ -13,7 +13,7 @@ pub(crate) async fn pragma(
             .await?,
     )
 }
-pub const STORE_VERSION: i64 = 75;
+pub const STORE_VERSION: i64 = 76;
 
 /// Bits of the `flags` column of tracks, albums, artists, tags and folders, copied from the
 /// artwork binding and the details row so the Catalog load reads neither.
@@ -35,7 +35,7 @@ pub(crate) const LINK_GENRE: i64 = 2;
 pub(crate) const LINK_MOOD: i64 = 3;
 pub(crate) const LINK_FOLDER: i64 = 4;
 
-pub(crate) const STORE_SCHEMA: &str = r#"PRAGMA user_version = 75;
+pub(crate) const STORE_SCHEMA: &str = r#"PRAGMA user_version = 76;
 
 CREATE TABLE sources (
     source_key INTEGER PRIMARY KEY,
@@ -578,7 +578,7 @@ CREATE TABLE fingerprint (
 CREATE TABLE analysis (
     audio_hash BLOB PRIMARY KEY, pass INTEGER NOT NULL, outcome INTEGER NOT NULL,
     length_micros INTEGER, audible_start_micros INTEGER, audible_end_micros INTEGER,
-    bpm REAL
+    bpm REAL, cue_in_micros INTEGER, cue_out_micros INTEGER, cross_micros INTEGER
 ) STRICT, WITHOUT ROWID;
 
 CREATE TABLE metadata_lookup_cache (

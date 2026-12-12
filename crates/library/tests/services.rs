@@ -54,12 +54,14 @@ async fn analysis_is_keyed_by_audio_hash_and_source_facts_win() {
             range: lufs.map(|_| 6.5),
             blocks: Some(vec![1, hash]),
         }),
+        waveform: Some(vec![0, 128, 255]),
         decoded: Some(library::Decoded {
             pass: PASS,
             outcome: library::DecodeOutcome::Complete,
             length_micros: Some(180_000_000),
             audible_micros: Some((20_000, 179_000_000)),
             bpm: None,
+            cues: None,
         }),
         ..Default::default()
     };
@@ -96,6 +98,11 @@ async fn analysis_is_keyed_by_audio_hash_and_source_facts_win() {
 
     // A measurement below the gate is stored; it is no tag to write.
     let put = async |copy: library::AnalysisCopy| catalog.put_analysis_copies(&[copy]).await;
+    // Audio decoded without its outline is still work.
+    let mut bare = measured(50, None, 1.04);
+    bare.waveform = None;
+    assert!(put(bare).await.unwrap());
+    assert_eq!(work().await, *tracks);
     assert!(put(measured(50, None, 1.04)).await.unwrap());
     let (track, _) = catalog.playback_loudness(&uris[0], &cancel).await.unwrap();
     assert_eq!(track.and_then(|value| value.true_peak), Some(1.04));
@@ -139,6 +146,11 @@ async fn analysis_is_keyed_by_audio_hash_and_source_facts_win() {
     // left alone until it changes.
     catalog.clear_loudness_cache().await.unwrap();
     assert!(work().await.contains(&tracks[0]));
+    // So does a loudness stored without gating blocks, while its album has no loudness.
+    let mut unblocked = measured(50, Some(-14.0), 0.8);
+    unblocked.loudness.as_mut().unwrap().blocks = None;
+    assert!(put(unblocked).await.unwrap());
+    assert!(work().await.contains(&tracks[0]));
     let mut damaged = measured(50, None, 0.0);
     damaged.loudness = None;
     damaged.decoded.as_mut().unwrap().outcome = library::DecodeOutcome::Damaged;
@@ -146,16 +158,22 @@ async fn analysis_is_keyed_by_audio_hash_and_source_facts_win() {
     assert!(!work().await.contains(&tracks[0]));
     assert!(put(measured(50, Some(-14.0), 0.8)).await.unwrap());
 
-    // The outline, and the tempo a decode found, are stored and read back as they were given.
+    // The outline, and the tempo and the cues a decode found, are stored and read back as they
+    // were given.
     let mut kinds = measured(50, Some(-14.0), 0.8);
-    kinds.waveform = Some(vec![0, 128, 255]);
+    kinds.waveform = Some(vec![1, 2, 3]);
     kinds.decoded.as_mut().unwrap().bpm = Some(120.5);
+    kinds.decoded.as_mut().unwrap().cues = Some(library::Cues {
+        cue_in_micros: 300_000,
+        cue_out_micros: 179_000_000,
+        cross_micros: 175_500_000,
+    });
     assert!(put(kinds.clone()).await.unwrap());
     let stored = catalog.analysis(&[[50; 32]]).await.unwrap().remove(0);
     assert_eq!(stored, kinds);
     assert_eq!(
         catalog.waveform([50; 32]).await.unwrap(),
-        Some(vec![0, 128, 255])
+        Some(vec![1, 2, 3])
     );
     assert_eq!(catalog.analysis_hashes().await.unwrap(), [[50; 32]]);
     // A file takes its measured gain as a tag, and keeps the tempo it states.
@@ -278,6 +296,7 @@ async fn rows_show_sort_and_match_what_analysis_measured() {
             length_micros: Some(length),
             audible_micros: None,
             bpm: Some(bpm),
+            cues: None,
         }),
         ..Default::default()
     };

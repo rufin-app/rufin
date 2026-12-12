@@ -1,6 +1,6 @@
 //! What Rufin measured from a track's audio, keyed by the hash of that audio: loudness, the
-//! seekbar outline, the AcoustID fingerprint, and what the decode found, the tempo among
-//! it. A decode carries the version of the pass that made it, so a newer one replaces an older
+//! seekbar outline, the AcoustID fingerprint, and what the decode found, the tempo and the
+//! audio's cues among it. A decode carries the version of the pass that made it, so a newer one replaces an older
 //! one and never the other way. Deciding what to measure, and measuring, stay outside Library.
 
 use serde::{Deserialize, Serialize};
@@ -78,6 +78,15 @@ impl Measured {
     }
 }
 
+/// Where the audio begins and ends when it is joined to other audio, and where what follows
+/// starts in it: at its end where the two do not overlap. Microseconds from its start.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Cues {
+    pub cue_in_micros: u64,
+    pub cue_out_micros: u64,
+    pub cross_micros: u64,
+}
+
 /// What one decode of the audio found, by the version of the pass that decoded it. Times are
 /// microseconds from the start of the audio.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
@@ -91,6 +100,10 @@ pub struct Decoded {
     /// The tempo in beats per minute, where one was found.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bpm: Option<f64>,
+    /// None for audio that could not be metered, for silence, and in a result from before
+    /// they were kept.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cues: Option<Cues>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -158,15 +171,29 @@ impl Catalog {
 
     /// The analysis results of these audio hashes; a hash without any is left out.
     pub async fn analysis(&self, hashes: &[[u8; 32]]) -> LibraryResult<Vec<AnalysisCopy>> {
-        use sqlx::Row;
         let mut connection = self.acquire_reader().await?;
+        Self::read_analysis(&mut connection, hashes).await
+    }
+
+    /// The analysis results of the audio of a track that plays or is about to, read on
+    /// playback's own connection as its playable is.
+    pub async fn playing_analysis(&self, hash: [u8; 32]) -> LibraryResult<Option<AnalysisCopy>> {
+        let mut connection = self.acquire_playable().await?;
+        Ok(Self::read_analysis(&mut connection, &[hash]).await?.pop())
+    }
+
+    async fn read_analysis(
+        connection: &mut sqlx::SqliteConnection,
+        hashes: &[[u8; 32]],
+    ) -> LibraryResult<Vec<AnalysisCopy>> {
+        use sqlx::Row;
         let hex = hashes.iter().map(hex).collect::<Vec<_>>();
         let rows = sqlx::query(
             "SELECT requested.hash,
                  loudness.audio_hash IS NOT NULL,loudness.integrated_lufs,loudness.true_peak,loudness.loudness_range,loudness.blocks,
                  waveform.peaks,fingerprint.version,fingerprint.fingerprint,fingerprint.duration_seconds,
                  analysis.pass,analysis.outcome,analysis.length_micros,analysis.audible_start_micros,analysis.audible_end_micros,
-                 analysis.bpm
+                 analysis.bpm,analysis.cue_in_micros,analysis.cue_out_micros,analysis.cross_micros
              FROM (SELECT DISTINCT unhex(value) hash FROM json_each(?1)) requested
              LEFT JOIN loudness ON loudness.audio_hash=requested.hash
              LEFT JOIN waveform ON waveform.audio_hash=requested.hash
@@ -193,6 +220,14 @@ impl Catalog {
                             length_micros: count(row.try_get(12)?),
                             audible_micros: count(row.try_get(13)?).zip(count(row.try_get(14)?)),
                             bpm: row.try_get(15)?,
+                            cues: count(row.try_get(16)?)
+                                .zip(count(row.try_get(17)?))
+                                .zip(count(row.try_get(18)?))
+                                .map(|((cue_in_micros, cue_out_micros), cross_micros)| Cues {
+                                    cue_in_micros,
+                                    cue_out_micros,
+                                    cross_micros,
+                                }),
                         })
                     })
                 }
@@ -297,6 +332,14 @@ impl Catalog {
                 if (decoded.bpm).is_some_and(|bpm| !bpm.is_finite() || bpm <= 0.0) {
                     return Err(invalid("tempo"));
                 }
+                let cues = decoded.cues;
+                if cues.is_some_and(|cues| {
+                    cues.cue_in_micros > cues.cross_micros
+                        || cues.cross_micros > cues.cue_out_micros
+                        || Some(cues.cue_out_micros) > decoded.length_micros
+                }) {
+                    return Err(invalid("cues"));
+                }
                 rows[3].push(serde_json::json!([
                     hash,
                     decoded.pass,
@@ -305,6 +348,9 @@ impl Catalog {
                     start.map(stamp).transpose()?,
                     end.map(stamp).transpose()?,
                     decoded.bpm,
+                    cues.map(|cues| stamp(cues.cue_in_micros)).transpose()?,
+                    cues.map(|cues| stamp(cues.cue_out_micros)).transpose()?,
+                    cues.map(|cues| stamp(cues.cross_micros)).transpose()?,
                 ]));
             }
         }
@@ -322,12 +368,17 @@ impl Catalog {
             "INSERT INTO fingerprint(audio_hash,version,fingerprint,duration_seconds) SELECT unhex(value->>0),value->>1,value->>2,value->>3 FROM json_each(?1) WHERE true
              ON CONFLICT(audio_hash) DO UPDATE SET version=excluded.version,fingerprint=excluded.fingerprint,duration_seconds=excluded.duration_seconds,lookup_key=''
              WHERE (version,fingerprint,duration_seconds) IS NOT (excluded.version,excluded.fingerprint,excluded.duration_seconds) RETURNING audio_hash",
-            "INSERT INTO analysis(audio_hash,pass,outcome,length_micros,audible_start_micros,audible_end_micros,bpm)
-                 SELECT unhex(value->>0),value->>1,value->>2,value->>3,value->>4,value->>5,value->>6 FROM json_each(?1) WHERE true
+            "INSERT INTO analysis(audio_hash,pass,outcome,length_micros,audible_start_micros,audible_end_micros,bpm,
+                     cue_in_micros,cue_out_micros,cross_micros)
+                 SELECT unhex(value->>0),value->>1,value->>2,value->>3,value->>4,value->>5,value->>6,value->>7,value->>8,value->>9
+                 FROM json_each(?1) WHERE true
              ON CONFLICT(audio_hash) DO UPDATE SET pass=excluded.pass,outcome=excluded.outcome,length_micros=excluded.length_micros,
-                 audible_start_micros=excluded.audible_start_micros,audible_end_micros=excluded.audible_end_micros,bpm=excluded.bpm
-             WHERE excluded.pass>=pass AND (pass,outcome,length_micros,audible_start_micros,audible_end_micros,bpm)
-                 IS NOT (excluded.pass,excluded.outcome,excluded.length_micros,excluded.audible_start_micros,excluded.audible_end_micros,excluded.bpm)
+                 audible_start_micros=excluded.audible_start_micros,audible_end_micros=excluded.audible_end_micros,bpm=excluded.bpm,
+                 cue_in_micros=excluded.cue_in_micros,cue_out_micros=excluded.cue_out_micros,cross_micros=excluded.cross_micros
+             WHERE excluded.pass>=pass
+                 AND (pass,outcome,length_micros,audible_start_micros,audible_end_micros,bpm,cue_in_micros,cue_out_micros,cross_micros)
+                 IS NOT (excluded.pass,excluded.outcome,excluded.length_micros,excluded.audible_start_micros,excluded.audible_end_micros,excluded.bpm,
+                     excluded.cue_in_micros,excluded.cue_out_micros,excluded.cross_micros)
              RETURNING audio_hash",
         ];
         // The kinds a track's row shows: loudness and the decode.
@@ -361,9 +412,11 @@ impl Catalog {
     }
 
     /// Indexed tracks of the source that the pass of this version has to decode, in key order:
-    /// their audio hash is unknown, or no pass this new decoded that audio, or its loudness is
-    /// not stored while the track lacks a source gain for itself or for its album. Audio that
-    /// could not be decoded is not tried again until it changes.
+    /// their audio hash is unknown, or no pass this new decoded that audio, or its outline is
+    /// not stored, or its loudness has to be measured. That is unless the track has a source
+    /// gain for itself and for its album, or a measured loudness is stored with its gating
+    /// blocks, or without them while the album has a loudness. Audio that could not be decoded
+    /// is not tried again until it changes.
     pub async fn analysis_work(
         &self,
         source: SourceKey,
@@ -375,15 +428,21 @@ impl Catalog {
         Ok(sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
             "SELECT track.track_key FROM tracks track JOIN track_details details USING(track_key)
              LEFT JOIN analysis decoded ON decoded.audio_hash=details.audio_hash AND decoded.pass>=?2
+             LEFT JOIN loudness measured ON measured.audio_hash=details.audio_hash
              WHERE track.source_key=?1 AND track.indexed=1 AND track.track_key>?3
                AND (decoded.audio_hash IS NULL
-                 OR (decoded.outcome<>2 AND NOT EXISTS(SELECT 1 FROM loudness WHERE audio_hash=details.audio_hash)
-                   AND NOT ({track_gain} AND {album_gain})))
+                 OR (decoded.outcome<>2 AND (
+                   NOT EXISTS(SELECT 1 FROM waveform WHERE audio_hash=details.audio_hash
+                     AND length(peaks)>1 AND substr(peaks,1,1)=x'{WAVEFORM_VERSION:02x}')
+                   OR (NOT ({track_gain} AND {album_gain}) AND (measured.audio_hash IS NULL
+                     OR (measured.blocks IS NULL AND NOT {album_gain}
+                       AND NOT EXISTS(SELECT 1 FROM album_loudness WHERE members={members})))))))
              ORDER BY track.track_key LIMIT ?4",
             track_gain = "json_extract(details.metadata,'$.source_loudness.integrated_lufs') IS NOT NULL",
             album_gain = "EXISTS(SELECT 1 FROM tracks member JOIN track_details member_details USING(track_key)
                  WHERE member.album_key=track.album_key AND member.indexed=1
                    AND json_extract(member_details.metadata,'$.album_loudness.integrated_lufs') IS NOT NULL)",
+            members = crate::loudness::album_members_sql("track.album_key"),
         )))
         .bind(source)
         .bind(pass)

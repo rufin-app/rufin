@@ -216,12 +216,13 @@ impl Playback {
         &self,
         queue: library::QueueRestore,
         stream: PreparedStream,
+        sound: Option<super::joins::Sound>,
         playing: bool,
         listen: Option<ContinuedListen>,
         backend: Box<dyn PlaybackBackend>,
     ) -> PlaybackResult<()> {
         self.request(move |player, sample| {
-            player.adopt_local(queue, stream, playing, listen, backend, sample)
+            player.adopt_local(queue, stream, sound, playing, listen, backend, sample)
         })
     }
     pub(crate) fn current_listen(&self) -> PlaybackResult<Option<ContinuedListen>> {

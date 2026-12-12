@@ -30,6 +30,14 @@ const LIKED: f64 = 0.15;
 const OFTEN_PLAYED: f64 = 0.1;
 /// The share of the best score a track needs while closer ones are left.
 const CLOSE_ENOUGH: f64 = 0.25;
+// How a kept tempo weighs in a draw. It leaves the score alone: no track gets closer to the
+// seed for its tempo.
+/// A track at the kept tempo draws as if this share heavier than one far from it.
+const NEAR_TEMPO: f64 = 1.0;
+/// Tempos this share apart count as the same: analysis measures most tracks to half of it.
+const SAME_TEMPO: f64 = 0.08;
+/// Tempos this share apart are far from each other. Between the two a track is partly near.
+const FAR_TEMPO: f64 = 0.2;
 /// Two stars of five: a rating from one up to here is low.
 const LOW_RATING: u8 = 40;
 /// A track shorter than this is likely a skit or an interlude.
@@ -102,6 +110,18 @@ pub struct RadioTaste {
     pub same_artist: SameArtist,
     /// Leaves out tracks rated two stars or lower.
     pub skip_low_rated: bool,
+    /// Prefers tracks near the tempo this names. None gives tempo no say.
+    pub steady_tempo: Option<SteadyTempo>,
+}
+
+/// Whose tempo a radio's picks keep near.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum SteadyTempo {
+    /// The seed track's.
+    Seed,
+    /// That of the saved queue's last track, which an Auto DJ refill plays after; the seed
+    /// track's where that one has none.
+    QueueEnd,
 }
 
 /// An artist listeners play alongside another: its MusicBrainz id and name, and how close it
@@ -244,7 +264,7 @@ impl Catalog {
     /// plays. A recent play or many skips lower it. The draw keeps to the closer tracks, lets
     /// one artist or album take only part of it, and takes one version of a song. Where the
     /// related tracks run out those limits lift, and then any track fills up. Queued tracks
-    /// are left out.
+    /// are left out. Under a steady tempo every draw favors the tracks near it.
     pub async fn radio_candidates(
         &self,
         source: SourceKey,
@@ -367,6 +387,26 @@ impl Catalog {
                 }
             }
         }
+        // A source's zero is no tempo.
+        let tempo = |slot: u32, track: &TrackRec| {
+            (snapshot.bpm(slot, track).filter(|bpm| *bpm > 0)).map(f64::from)
+        };
+        let tempo_of = |key: i64| {
+            let slot = snapshot.tracks.slot(key)?;
+            tempo(slot, snapshot.tracks.live(slot)?)
+        };
+        let seed_tempo = || seed_track.and_then(|track| tempo_of(i64::from(track.key)));
+        let kept_tempo = match taste.steady_tempo {
+            None => None,
+            Some(SteadyTempo::Seed) => seed_tempo(),
+            Some(SteadyTempo::QueueEnd) => (queued.last().copied())
+                .and_then(tempo_of)
+                .or_else(seed_tempo),
+        };
+        let near_tempo = |slot: u32, track: &TrackRec| {
+            let kept = kept_tempo?;
+            Some(tempo_nearness(tempo(slot, track)?, kept))
+        };
         let excluded = extra_excluded
             .iter()
             .map(|key| key.raw())
@@ -474,16 +514,13 @@ impl Catalog {
         };
         // Each related track draws a key by its score, so a closer one comes first more often.
         let mut random = variation as u64;
-        let mut best = 0.0_f64;
-        let mut related = Vec::new();
-        for (slot, track) in eligible() {
-            if let Some(score) = score(slot, track) {
-                best = best.max(score);
-                let chance =
-                    ((crate::mix::splitmix(&mut random) >> 11) as f64 + 1.0) / (1_u64 << 53) as f64;
-                related.push((chance.ln() / score, score, track));
-            }
-        }
+        let related = drawn(
+            eligible().filter_map(|(slot, track)| {
+                Some((score(slot, track)?, near_tempo(slot, track), track))
+            }),
+            &mut random,
+        );
+        let best = related.iter().fold(0.0_f64, |best, draw| best.max(draw.1));
         let reach = requested * 16 + 256;
         let seed_share = match taste.same_artist {
             SameArtist::Few => requested.div_ceil(5),
@@ -554,20 +591,61 @@ impl Catalog {
         }
         if chosen.len() < requested {
             let wanted = requested - chosen.len();
-            let fill = crate::mix::sampled(
+            let fill = drawn(
                 eligible()
-                    .map(|(_, track)| track)
-                    .filter(|track| !chosen.iter().any(|taken| taken.key == track.key)),
-                wanted,
-                crate::mix::splitmix(&mut random),
+                    .filter(|(_, track)| !chosen.iter().any(|taken| taken.key == track.key))
+                    .map(|(slot, track)| (1.0, near_tempo(slot, track), track)),
+                &mut random,
             );
-            chosen.extend(fill);
+            chosen.extend(closest(fill, wanted).into_iter().map(|draw| draw.2));
         }
         Ok(chosen
             .into_iter()
             .map(|track| TrackKey::from_raw(i64::from(track.key)))
             .collect())
     }
+}
+
+/// How near a tempo is to the kept one: 1 within `SAME_TEMPO` of it, falling to 0 at
+/// `FAR_TEMPO`. Twice or half a tempo is the same one, as their beats fall together and a
+/// measured tempo is often one for the other.
+fn tempo_nearness(tempo: f64, kept: f64) -> f64 {
+    let octaves = (tempo / kept).log2();
+    let apart = (octaves - octaves.round()).abs().exp2() - 1.0;
+    ((FAR_TEMPO - apart) / (FAR_TEMPO - SAME_TEMPO)).clamp(0.0, 1.0)
+}
+
+/// A key for each track, drawn by its weight so that a heavier one comes first more often,
+/// and the weight beside it. `near` is how near the kept tempo a track is, None without a
+/// tempo of its own. The nearest draws as if `NEAR_TEMPO` heavier. A track without a tempo
+/// draws as if heavier by what the others gained together, so it comes first as often as it
+/// would with no tempo kept: tempo moves only the tracks that have one, among themselves.
+fn drawn<'a>(
+    tracks: impl Iterator<Item = (f64, Option<f64>, &'a TrackRec)>,
+    random: &mut u64,
+) -> Vec<(f64, f64, &'a TrackRec)> {
+    let (mut timed, mut untimed) = (Vec::new(), Vec::new());
+    let (mut plain, mut steady) = (0.0_f64, 0.0_f64);
+    for (weight, near, track) in tracks {
+        let chance = ((crate::mix::splitmix(random) >> 11) as f64 + 1.0) / (1_u64 << 53) as f64;
+        match near {
+            Some(near) => {
+                let heavier = weight * (1.0 + NEAR_TEMPO * near);
+                plain += weight;
+                steady += heavier;
+                timed.push((chance.ln() / heavier, weight, track));
+            }
+            None => untimed.push((chance.ln() / weight, weight, track)),
+        }
+    }
+    // A heavier track's key is nearer zero.
+    if plain > 0.0 {
+        for draw in &mut untimed {
+            draw.0 *= plain / steady;
+        }
+    }
+    untimed.append(&mut timed);
+    untimed
 }
 
 /// The `count` draws with the best keys, best first.
@@ -596,12 +674,12 @@ fn between_songs(title: &str) -> bool {
         .any(|word| word.eq_ignore_ascii_case("skit") || word.eq_ignore_ascii_case("interlude"))
 }
 
-/// Keys of the tracks in the saved queue.
+/// Keys of the saved queue's tracks, in the order it plays them.
 pub(crate) async fn queued_tracks(
     connection: &mut sqlx::SqliteConnection,
 ) -> LibraryResult<Vec<i64>> {
     Ok(
-        sqlx::query_scalar("SELECT DISTINCT track_key FROM queue_entries WHERE queue_key=(SELECT max(queue_key) FROM queues)")
+        sqlx::query_scalar("SELECT entry.track_key FROM queue_entries entry JOIN queues queue USING(queue_key) WHERE queue.queue_key=(SELECT max(queue_key) FROM queues) ORDER BY CASE WHEN queue.shuffled THEN coalesce(entry.shuffle_rank,entry.rank) ELSE entry.rank END,entry.entry_id")
             .fetch_all(connection)
             .await?,
     )

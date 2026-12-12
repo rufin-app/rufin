@@ -52,8 +52,16 @@ pub struct Downloads {
     root: Arc<PathBuf>,
     commands: Sender<Command>,
     status: tokio::sync::watch::Receiver<DownloadStatus>,
-    /// The tracks the stream cache has a copy of now, for playback.
-    kept: Receiver<String>,
+    /// What the stream cache settled of the tracks it follows, for playback.
+    kept: Receiver<CacheNews>,
+}
+
+/// What the stream cache settled of a track it follows.
+pub(crate) enum CacheNews {
+    /// It has a copy of the track now.
+    Kept(String),
+    /// It leaves a track out: no copy of it is coming.
+    LeftOut,
 }
 
 /// Holds the existing download actor at a completed command boundary during restore.
@@ -119,13 +127,15 @@ enum Command {
         source_id: SourceId,
         notify: bool,
     },
-    /// The playing track, whether its stream is read whole, and the ones after it, nearest
-    /// first, for the stream cache.
+    /// The playing track, whether its stream is read whole (None until the stream is known),
+    /// and the ones after it, nearest first, for the stream cache.
     Ahead {
         playing: Option<TrackKey>,
-        whole: bool,
+        whole: Option<bool>,
         upcoming: Vec<TrackKey>,
     },
+    /// Whether the stream cache is about to have a copy of the track.
+    CopyExpected(String, Sender<bool>),
     /// A track's own file, open and whole, that its stream read.
     KeepStreamed {
         media_uri: String,
@@ -1189,17 +1199,17 @@ impl Downloads {
         self.send(Command::KeepPictures(source_id));
     }
 
-    /// The tracks the stream cache has a copy of now, each as it lands.
-    pub(crate) fn stream_cache_copies(&self) -> Receiver<String> {
+    /// What the stream cache settles of the tracks it follows, each as it does.
+    pub(crate) fn stream_cache_copies(&self) -> Receiver<CacheNews> {
         self.kept.clone()
     }
 
-    /// Tells the stream cache the playing track, whether its stream is read whole, and the
-    /// ones after it, nearest first.
+    /// Tells the stream cache the playing track, whether its stream is read whole (None until
+    /// the stream is known), and the ones after it, nearest first.
     pub(crate) fn play_ahead(
         &self,
         playing: Option<TrackKey>,
-        whole: bool,
+        whole: Option<bool>,
         upcoming: Vec<TrackKey>,
     ) {
         self.send(Command::Ahead {
@@ -1207,6 +1217,15 @@ impl Downloads {
             whole,
             upcoming,
         });
+    }
+
+    /// Whether the stream cache is about to have a copy of the track: it fetches the track, or
+    /// keeps the file the track's stream reads whole. Asked after `play_ahead`, it answers for
+    /// what that named.
+    pub(crate) async fn copy_expected(&self, media_uri: &str) -> bool {
+        let (response, receive) = async_channel::bounded(1);
+        self.send(Command::CopyExpected(media_uri.to_owned(), response));
+        receive.recv().await.unwrap_or(false)
     }
 
     /// The stream cache keeps a track's own file that its stream read whole, once all `size`
@@ -1496,6 +1515,9 @@ impl Actor {
                 upcoming,
             } => {
                 self.play_ahead(playing, whole, upcoming, active).await;
+            }
+            Command::CopyExpected(media_uri, response) => {
+                let _ = response.send(self.copy_expected(&media_uri, active)).await;
             }
             Command::KeepStreamed { media_uri, file } => {
                 self.keep_streamed(media_uri, file, active).await;

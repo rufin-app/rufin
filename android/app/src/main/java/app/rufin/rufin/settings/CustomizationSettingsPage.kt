@@ -417,11 +417,12 @@ private fun MenuEntryLabel(label: String, shown: Boolean, style: androidx.compos
 
 /** A setting that takes one of `options`. Two short ones are segmented buttons at the end of the row and three
  *  segmented buttons under the title; more, or longer ones, open a sheet of them. Such a row names the picked one under its
- *  title, or at its end where `summary` says what the setting does. */
+ *  title, or at its end where `summary` says what the setting does. `tip` is the information button of a setting
+ *  with three options, beside its title or before what ends its row. */
 @Composable
 internal fun <T> PreferenceChoice(title: String, selected: T, options: List<Pair<T, String>>,
     preview: (@Composable (T) -> Unit)? = null, rowPreview: Boolean = true, enabled: (T) -> Boolean = { true },
-    summary: String? = null, select: (T) -> Unit,
+    summary: String? = null, tip: (@Composable () -> Unit)? = null, select: (T) -> Unit,
 ) {
     val active = options.any { enabled(it.first) }
     if (preview == null && options.size in 2..3 && options.all { it.second.length <= 12 && enabled(it.first) == active }) {
@@ -433,7 +434,10 @@ internal fun <T> PreferenceChoice(title: String, selected: T, options: List<Pair
         }
         if (options.size == 2) SettingsRow(title, summary = summary, titleColor = titleColor, trailing = { buttons(Modifier) })
         else Column(Modifier.fillMaxWidth().then(searchHighlight(title)).padding(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge, color = titleColor)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(title, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, color = titleColor)
+                tip?.invoke()
+            }
             buttons(Modifier.fillMaxWidth())
         }
         return
@@ -444,6 +448,7 @@ internal fun <T> PreferenceChoice(title: String, selected: T, options: List<Pair
         leading = preview?.takeIf { rowPreview }?.let { { it(selected) } },
         trailing = {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                tip?.invoke()
                 if (summary != null && value != null) Text(value, style = MaterialTheme.typography.bodyMedium)
                 RufinIcon("rufin-go-next-symbolic", null, Modifier.size(20.dp))
             }

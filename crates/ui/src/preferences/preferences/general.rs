@@ -51,6 +51,7 @@ pub fn playback_page(shell: &Rc<Shell>) -> gtk::Box {
         refill_count_row: adw::ActionRow,
         refill_count: gtk::SpinButton,
         skip_low_rated_row: adw::SwitchRow,
+        steady_tempo_row: adw::SwitchRow,
         clear_queue_row: adw::SwitchRow,
         audio_group: adw::PreferencesGroup,
         speed_group: adw::PreferencesGroup,
@@ -69,9 +70,9 @@ pub fn playback_page(shell: &Rc<Shell>) -> gtk::Box {
         bit_perfect_group: adw::PreferencesGroup,
     });
 
-    let (transition_row, crossfade_options) = transition_rows(&shell.player_ui, &settings, 220);
-    transition_group.add(&transition_row);
-    transition_group.add(&crossfade_options);
+    for row in transition_rows(shell, 220, true) {
+        transition_group.add(&row);
+    }
 
     let speed_row = playback_rate_row(&shell.player_ui, settings.playback_rate, 220);
     speed_group.add(&speed_row);
@@ -266,6 +267,13 @@ pub fn playback_page(shell: &Rc<Shell>) -> gtk::Box {
         |_| {},
     );
     auto_dj_group.add(&skip_low_rated_row);
+    shell.settings.bind_switch(
+        &steady_tempo_row,
+        "Auto DJ setting",
+        |settings| &mut settings.application.auto_dj_steady_tempo,
+        |_| {},
+    );
+    auto_dj_group.add(&steady_tempo_row);
     let rows = (
         server_share.downgrade(),
         refill.downgrade(),
@@ -369,9 +377,7 @@ pub fn playback_page(shell: &Rc<Shell>) -> gtk::Box {
     audio_group.add(&loudness_normalization_row);
     audio_group.add(&loudness_scope_row);
     audio_group.add(&ebu_target_row);
-    let (analysis_row, store_waveforms_row) = analysis_rows(shell);
-    audio_group.add(&analysis_row);
-    audio_group.add(&store_waveforms_row);
+    audio_group.add(&analysis_row(shell));
 
     let volume_scale_shell = Rc::clone(shell);
     let volume_scale_row = selection_row(
@@ -467,9 +473,7 @@ pub fn playback_page(shell: &Rc<Shell>) -> gtk::Box {
 
     // A bit-perfect output leaves the rows that change the sound off and says why.
     let processing = [
-        transition_row.upcast_ref::<gtk::Widget>(),
-        crossfade_options.upcast_ref(),
-        loudness_normalization_row.upcast_ref(),
+        loudness_normalization_row.upcast_ref::<gtk::Widget>(),
         loudness_scope_row.upcast_ref(),
         ebu_target_row.upcast_ref(),
         audio_fade_row.upcast_ref(),
@@ -477,7 +481,7 @@ pub fn playback_page(shell: &Rc<Shell>) -> gtk::Box {
         pitch_row.upcast_ref(),
     ]
     .map(|row| row.downgrade());
-    let groups = [&transition_group, &audio_group, &speed_group].map(|group| group.downgrade());
+    let groups = [&audio_group, &speed_group].map(|group| group.downgrade());
     shell.settings.refresh_while_mapped(&page, move |settings| {
         let off = rufin_core::settings::playback_rows(settings.playback.clone()).processing_off;
         for group in groups.iter().filter_map(|group| group.upgrade()) {
@@ -573,9 +577,8 @@ pub fn loudness_normalization_row(
     row
 }
 
-/// The analysis form choice and, under the whole-library form, the switch that keeps every
-/// track's waveform.
-fn analysis_rows(shell: &Rc<Shell>) -> (adw::ActionRow, adw::SwitchRow) {
+/// The analysis form choice.
+fn analysis_row(shell: &Rc<Shell>) -> adw::ActionRow {
     const FORMS: [AnalysisForm; 3] = [
         AnalysisForm::Off,
         AnalysisForm::AsYouPlay,
@@ -590,33 +593,18 @@ fn analysis_rows(shell: &Rc<Shell>) -> (adw::ActionRow, adw::SwitchRow) {
         index(form) as u32,
     );
     row.set_subtitle(&texts.subtitle);
-    let waveforms = adw::SwitchRow::builder()
-        .title(texts.waveforms_title)
-        .subtitle(texts.waveforms_subtitle)
-        .visible(form == AnalysisForm::WholeLibrary)
-        .build();
-    shell.settings.bind_switch(
-        &waveforms,
-        "waveform storage setting",
-        |settings| &mut settings.application.store_library_waveforms,
-        |_| {},
-    );
     // Set while the buttons take the committed form, which is no choice of the user's.
     let following = Rc::new(Cell::new(false));
     let shown = (buttons.iter())
         .map(gtk::prelude::ObjectExt::downgrade)
         .collect::<Vec<_>>();
-    let (follows, shown_waveforms) = (Rc::clone(&following), waveforms.downgrade());
+    let follows = Rc::clone(&following);
     shell.settings.refresh_while_mapped(&row, move |settings| {
-        let form = settings.application.analysis_form;
         follows.set(true);
-        if let Some(button) = shown[index(form)].upgrade() {
+        if let Some(button) = shown[index(settings.application.analysis_form)].upgrade() {
             button.set_active(true);
         }
         follows.set(false);
-        if let Some(waveforms) = shown_waveforms.upgrade() {
-            waveforms.set_visible(form == AnalysisForm::WholeLibrary);
-        }
     });
     for (form, button) in FORMS.into_iter().zip(&buttons) {
         let (settings, follows) = (Rc::clone(&shell.settings), Rc::clone(&following));
@@ -628,7 +616,7 @@ fn analysis_rows(shell: &Rc<Shell>) -> (adw::ActionRow, adw::SwitchRow) {
             }
         });
     }
-    (row, waveforms)
+    row
 }
 
 pub fn equalizer_page(shell: &Rc<Shell>) -> adw::PreferencesPage {

@@ -1,6 +1,6 @@
-pub const CROSSFADE_DURATION_TITLE: &str = localization::msgid("Crossfade duration");
 pub const PLAYBACK_SPEED_TITLE: &str = localization::msgid("Playback speed");
 pub const PRESERVE_PITCH_TITLE: &str = localization::msgid("Preserve pitch");
+use crate::widgets::forms::selection_buttons_unconnected;
 use crate::widgets::scale::{
     install_scale_scroll_forwarding, install_sliding_value_bubble, install_value_reset,
 };
@@ -171,21 +171,20 @@ fn playback_settings_popover(
         crate::preferences::preferences::present_bit_perfect_settings(&shell);
         glib::Propagation::Stop
     });
-    let (transition_row, crossfade_options) =
-        transition_rows(shell, &playback, PLAYBACK_SETTINGS_SCALE_WIDTH);
-    settings_group.add(&transition_row);
-    settings_group.add(&crossfade_options);
+    // A cast receiver plays each track itself: the crossfade rows are off while casting.
+    for row in transition_rows(window, PLAYBACK_SETTINGS_SCALE_WIDTH, false) {
+        row.set_sensitive(local_output);
+        settings_group.add(&row);
+    }
     let playback_rate =
         playback_rate_row(shell, playback.playback_rate, PLAYBACK_SETTINGS_SCALE_WIDTH);
     settings_group.add(&playback_rate);
     let preserve_pitch = preserve_pitch_row(shell, playback.preserve_pitch);
     settings_group.add(&preserve_pitch);
-    // Casting or a bit-perfect output leaves the processing rows off and says why; the
-    // equalizer applies to a receiver too.
+    // Casting or a bit-perfect output leaves speed and pitch off and says why; the equalizer
+    // applies to a receiver too.
     let processing = [
-        transition_row.upcast_ref::<gtk::Widget>(),
-        crossfade_options.upcast_ref(),
-        playback_rate.upcast_ref(),
+        playback_rate.upcast_ref::<gtk::Widget>(),
         preserve_pitch.upcast_ref(),
     ]
     .map(|row| row.downgrade());
@@ -271,70 +270,184 @@ fn playback_settings_popover(
     popover
 }
 
+const TRANSITION_MODES: [PlaybackTransitionMode; 3] = [
+    PlaybackTransitionMode::Off,
+    PlaybackTransitionMode::Fixed,
+    PlaybackTransitionMode::Adaptive,
+];
+
+/// The crossfade behavior choice with its tip, the options it reveals and the silence switch,
+/// in the order a group shows them. The choice and what shows under it follow every writer's
+/// commit. The same-album switch is among the options only where `same_album` asks for it:
+/// the player's settings leave it to Preferences.
 pub fn transition_rows(
-    shell: &Rc<PlayerUi>,
-    settings: &playback::PlaybackSettings,
+    shell: &Rc<crate::shell::shell::Shell>,
     scale_width: i32,
-) -> (adw::ActionRow, adw::PreferencesRow) {
+    same_album: bool,
+) -> [adw::PreferencesRow; 3] {
     let resource = "player/transition_settings.ui";
     let builder = crate::ui_resource::builder(resource);
     crate::objects!(builder, resource, {
         mode: adw::ActionRow,
-        crossfade: gtk::ToggleButton,
+        tip_button: gtk::MenuButton,
+        tip: gtk::Label,
         options: adw::PreferencesRow,
         revealer: gtk::Revealer,
         rows: gtk::ListBox,
         skip_same_album: adw::SwitchRow,
+        silence: adw::PreferencesRow,
+        silence_revealer: gtk::Revealer,
+        skip_silence: adw::SwitchRow,
     });
-    rows.prepend(&crossfade_duration_row(
-        shell,
-        settings.crossfade_seconds,
-        scale_width,
-    ));
-    let active = settings.transition_mode == PlaybackTransitionMode::Crossfade;
-    crossfade.set_active(active);
-    options.set_visible(active);
-    revealer.set_reveal_child(active);
-    skip_same_album.set_active(settings.skip_same_album_crossfade);
-    let weak = Rc::downgrade(shell);
-    skip_same_album.connect_active_notify(move |row| {
-        if let Some(shell) = weak.upgrade() {
-            shell.update_playback_settings(|settings| {
-                settings.skip_same_album_crossfade = row.is_active()
-            });
-        }
-    });
-    let row = options.downgrade();
-    revealer.connect_child_revealed_notify(move |revealer| {
-        if !revealer.reveals_child()
-            && !revealer.is_child_revealed()
-            && let Some(row) = row.upgrade()
-        {
-            row.set_visible(false);
-        }
-    });
-    let row = options.downgrade();
-    let revealer = revealer.downgrade();
-    let weak = Rc::downgrade(shell);
-    crossfade.connect_active_notify(move |button| {
-        let active = button.is_active();
-        if let (Some(row), Some(revealer)) = (row.upgrade(), revealer.upgrade()) {
-            if active {
-                row.set_visible(true);
+    let settings = shell.settings.current.borrow().playback.clone();
+    let index = |mode| {
+        TRANSITION_MODES
+            .iter()
+            .position(|shown| *shown == mode)
+            .unwrap_or(0)
+    };
+    let texts = rufin_core::settings::transition_texts(settings.transition_mode);
+    mode.set_title(&texts.title);
+    tip_button.set_tooltip_text(Some(&texts.tip_label));
+    tip_button.update_property(&[gtk::accessible::Property::Label(&texts.tip_label)]);
+    let about = (texts.tip.iter())
+        .map(|behavior| {
+            format!(
+                "<b>{}</b>\n{}",
+                glib::markup_escape_text(&behavior.name),
+                glib::markup_escape_text(&behavior.text)
+            )
+        })
+        .chain([glib::markup_escape_text(&texts.tip_note).to_string()])
+        .collect::<Vec<_>>();
+    tip.set_markup(&about.join("\n\n"));
+    let titles = [texts.off, texts.fixed, texts.adaptive];
+    let (choice, buttons) =
+        selection_buttons_unconnected(&titles, &titles, index(settings.transition_mode) as u32);
+    mode.add_suffix(&choice);
+    let seconds = crossfade_duration_row(&shell.player_ui, settings.crossfade_seconds, scale_width);
+    rows.prepend(&seconds);
+    if same_album {
+        skip_same_album.set_active(settings.skip_same_album_crossfade);
+        let weak = Rc::downgrade(&shell.player_ui);
+        skip_same_album.connect_active_notify(move |row| {
+            if let Some(shell) = weak.upgrade() {
+                shell.update_playback_settings(|settings| {
+                    settings.skip_same_album_crossfade = row.is_active()
+                });
             }
-            revealer.set_reveal_child(active);
-        }
+        });
+    } else {
+        rows.remove(&skip_same_album);
+    }
+    skip_silence.set_title(&texts.skip_silence_title);
+    skip_silence.set_subtitle(&texts.skip_silence_subtitle);
+    skip_silence.set_active(settings.skip_silence_between_tracks);
+    let weak = Rc::downgrade(&shell.player_ui);
+    skip_silence.connect_active_notify(move |row| {
         if let Some(shell) = weak.upgrade() {
             shell.update_playback_settings(|settings| {
-                settings.transition_mode = if active {
-                    PlaybackTransitionMode::Crossfade
-                } else {
-                    PlaybackTransitionMode::Gapless
-                };
+                settings.skip_silence_between_tracks = row.is_active()
             });
         }
     });
-    (mode, options)
+    // The options and the silence switch slide in and out together, so a behavior that swaps
+    // them moves the rows under them once. Each leaves the list when it has slid away.
+    let visible = rufin_core::settings::playback_rows(settings.clone());
+    let sliding = [
+        (&options, &revealer, visible.crossfade),
+        (&silence, &silence_revealer, visible.skip_silence),
+    ];
+    for (row, revealer, shown) in sliding {
+        let weak = row.downgrade();
+        revealer.connect_child_revealed_notify(move |revealer| {
+            if !revealer.reveals_child()
+                && !revealer.is_child_revealed()
+                && let Some(row) = weak.upgrade()
+            {
+                row.set_visible(false);
+            }
+        });
+        row.set_visible(shown);
+    }
+
+    // Set while the buttons take the committed behavior, which is no choice of the user's.
+    let following = Rc::new(Cell::new(false));
+    let shown = (buttons.iter())
+        .map(gtk::prelude::ObjectExt::downgrade)
+        .collect::<Vec<_>>();
+    let follows = Rc::clone(&following);
+    let seconds = seconds.downgrade();
+    let sliding = sliding.map(|(row, revealer, _)| (row.downgrade(), revealer.downgrade()));
+    let show = move |playback: &playback::PlaybackSettings| {
+        let chosen = playback.transition_mode;
+        let texts = rufin_core::settings::transition_texts(chosen);
+        let rows = rufin_core::settings::playback_rows(playback.clone());
+        follows.set(true);
+        if let Some(button) = shown[index(chosen)].upgrade() {
+            button.set_active(true);
+        }
+        follows.set(false);
+        // The seconds keep their title while they slide away.
+        if rows.crossfade
+            && let Some(seconds) = seconds.upgrade()
+        {
+            seconds.set_title(&texts.seconds_title);
+        }
+        for ((row, revealer), shown) in sliding.iter().zip([rows.crossfade, rows.skip_silence]) {
+            if let (Some(row), Some(revealer)) = (row.upgrade(), revealer.upgrade()) {
+                if shown {
+                    row.set_visible(true);
+                }
+                revealer.set_reveal_child(shown);
+            }
+        }
+    };
+    show(&settings);
+    shell
+        .settings
+        .refresh_while_mapped(&mode, move |settings| show(&settings.playback));
+    for (choice, button) in TRANSITION_MODES.into_iter().zip(&buttons) {
+        let (weak, follows) = (Rc::downgrade(shell), Rc::clone(&following));
+        button.connect_toggled(move |button| {
+            if button.is_active()
+                && !follows.get()
+                && let Some(shell) = weak.upgrade()
+            {
+                choose_transition_mode(&shell, choice, button);
+            }
+        });
+    }
+    [mode.upcast(), options, silence]
+}
+
+/// Saves the crossfade behavior the user chose. Adaptive fits each overlap to what audio
+/// analysis measured: chosen while analysis is off, it stays chosen and the dialog that turns
+/// analysis on follows.
+pub fn choose_transition_mode(
+    shell: &Rc<crate::shell::shell::Shell>,
+    mode: PlaybackTransitionMode,
+    parent: &impl IsA<gtk::Widget>,
+) {
+    let chosen = shell.settings.current.borrow().playback.transition_mode != mode;
+    shell
+        .player_ui
+        .update_playback_settings(|settings| settings.transition_mode = mode);
+    if chosen && mode == PlaybackTransitionMode::Adaptive {
+        shell.settings.with_analysis(parent, || {});
+    }
+}
+
+/// A crossfade behavior under the setting's name, as its shortcut and the toast it shows
+/// name it.
+pub fn transition_mode_label(mode: PlaybackTransitionMode) -> String {
+    let texts = rufin_core::settings::transition_texts(mode);
+    let choice = match mode {
+        PlaybackTransitionMode::Off => texts.off,
+        PlaybackTransitionMode::Fixed => texts.fixed,
+        PlaybackTransitionMode::Adaptive => texts.adaptive,
+    };
+    format!("{}: {choice}", texts.title)
 }
 
 fn crossfade_duration_row(
@@ -342,9 +455,7 @@ fn crossfade_duration_row(
     initial_seconds: u8,
     scale_width: i32,
 ) -> adw::ActionRow {
-    let row = adw::ActionRow::builder()
-        .title(tr(CROSSFADE_DURATION_TITLE))
-        .build();
+    let row = adw::ActionRow::new();
     let scale = gtk::Scale::with_range(
         gtk::Orientation::Horizontal,
         f64::from(MIN_CROSSFADE_SECONDS),

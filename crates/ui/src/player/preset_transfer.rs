@@ -68,10 +68,8 @@ pub(crate) fn import<F: Future<Output = Result<(), String>> + 'static>(
             let result = file
                 .load_contents_future()
                 .await
-                .map_err(|error| error.to_string())
-                .and_then(|(bytes, _)| {
-                    String::from_utf8(bytes.to_vec()).map_err(|error| error.to_string())
-                });
+                .map(|(bytes, _)| rufin_core::playback::equalizer::preset_file_text(bytes.to_vec()))
+                .map_err(|error| error.to_string());
             match result {
                 Ok(text) => set_text(&text),
                 Err(message) => show_error(&error, &message),

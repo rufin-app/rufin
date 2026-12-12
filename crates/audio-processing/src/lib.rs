@@ -6,7 +6,7 @@ use std::sync::OnceLock;
 
 mod analysis;
 pub use analysis::{
-    ANALYSIS_PASS, AnalyzedLoudness, AudioAnalysis, AudioFingerprint, FINGERPRINT_VERSION,
+    ANALYSIS_PASS, AnalyzedLoudness, AudioAnalysis, AudioFingerprint, Cues, FINGERPRINT_VERSION,
     GatingBlocks, Measure, WAVEFORM_POINTS, analyze_audio, integrated_loudness,
 };
 mod decode;
@@ -18,8 +18,10 @@ mod iec61937;
 pub use iec61937::{IEC61937_CODEC, IEC61937_CORE, Iec61937Framer, iec61937_caps};
 mod media_input;
 mod payload_hash;
+mod speed;
 pub use media_input::{ResolvedStream, StreamWindow, TimeSeek};
 pub use payload_hash::payload_hash;
+pub use speed::PlainSpeed;
 #[cfg(target_os = "macos")]
 mod tls;
 mod transcode;

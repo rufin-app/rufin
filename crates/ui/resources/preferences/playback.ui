@@ -225,6 +225,10 @@
     <property name="title" translatable="yes">Skip low-rated tracks</property>
     <property name="subtitle" translatable="yes">Leave out tracks rated two stars or lower</property>
   </object>
+  <object class="AdwSwitchRow" id="steady_tempo_row">
+    <property name="title" translatable="yes">Keep a steady tempo</property>
+    <property name="subtitle" translatable="yes">Prefer tracks near the tempo of the one before; tracks without a tempo are unaffected</property>
+  </object>
   <object class="AdwSwitchRow" id="clear_queue_row">
     <property name="title" translatable="yes">Clearing queue also clears the current song</property>
   </object>

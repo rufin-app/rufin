@@ -299,13 +299,11 @@
         <div class="segmented pref-tabs" role="radiogroup" aria-label="{{ localization::tr("Playback") }}">
           {% for (tab, label) in [("queue", "Queue"), ("auto-dj", "Auto DJ"), ("audio", "Audio"), ("video", "Video")] %}<label><input type="radio" name="playback-tab" value="{{ tab }}"{% if loop.first %} checked{% endif %} />{{ localization::tr(label) }}</label>{% endfor %}
         </div>
-        <div data-tabs="playback-tab" data-tab="queue"><p class="pref-note" data-processing-off hidden></p></div>
         <div class="pref-group" data-tabs="playback-tab" data-tab="queue">
-          <div class="pref-row"><span class="pref-label"><span>{{ localization::tr("Transition mode") }}</span></span>
-            {% call m::transition_mode("pref-transition") %}{% endcall %}
-          </div>
-          <label class="pref-row" data-playback-row="crossfade"><span class="pref-label"><span>{{ localization::tr("Crossfade duration") }}</span></span><span class="pref-range"><input type="range" step="1" data-setting="/playback/crossfade_seconds" /><output></output></span></label>
+          <div class="pref-row">{% call m::transition_mode("pref-transition") %}{% endcall %}</div>
+          <label class="pref-row" data-playback-row="crossfade"><span class="pref-label">{% call m::crossfade_seconds_title() %}{% endcall %}</span><span class="pref-range"><input type="range" step="1" data-setting="/playback/crossfade_seconds" /><output></output></span></label>
           <label class="pref-row" data-playback-row="crossfade"><span class="pref-label"><span>{{ localization::tr("Skip same-album crossfade") }}</span></span><input type="checkbox" role="switch" data-setting="/playback/skip_same_album_crossfade" /></label>
+          {% call m::skip_silence("pref-row") %}{% endcall %}
           {% call m::switch("/playback/skip_unplayable_tracks", localization::tr("Skip unplayable tracks"), "") %}{% endcall %}
           {% call m::switch("/clear_queue_includes_current", localization::tr("Clearing queue also clears the current song"), "") %}{% endcall %}
         </div>
@@ -336,6 +334,7 @@
             </div>
           </div>
           {% call m::switch("/auto_dj_skip_low_rated", localization::tr("Skip low-rated tracks"), localization::tr("Leave out tracks rated two stars or lower")) %}{% endcall %}
+          {% call m::switch("/auto_dj_steady_tempo", localization::tr("Keep a steady tempo"), localization::tr("Prefer tracks near the tempo of the one before; tracks without a tempo are unaffected")) %}{% endcall %}
         </div>
         </div>
         <div data-tabs="playback-tab" data-tab="audio" hidden><p class="pref-note" data-processing-off hidden></p></div>
@@ -344,7 +343,6 @@
           <label class="pref-row" data-playback-row="normalization_scope"><span class="pref-label"><span>{{ localization::tr("Normalization scope") }}</span><small>{{ localization::tr("Track evens out every song, while Album preserves the intended differences within each album") }}</small></span><select data-setting="/playback/loudness_normalization_scope"><option value='"Track"'>{{ localization::tr("Track") }}</option><option value='"Album"'>{{ localization::tr("Album") }}</option></select></label>
           <label class="pref-row" data-playback-row="target_loudness"><span class="pref-label"><span>{{ localization::tr("Target loudness") }}</span><small>{{ localization::tr("EBU R128 reference level") }}</small></span><span class="pref-range"><input type="range" step="1" data-setting="/playback/ebu_r128_target_lufs" /><output></output></span></label>
           <label class="pref-row"><span class="pref-label"><span data-analysis-text="title"></span><small data-analysis-text="subtitle"></small></span><select data-setting="/analysis_form"><option value='"Off"' data-analysis-text="off"></option><option value='"AsYouPlay"' data-analysis-text="as_you_play"></option><option value='"WholeLibrary"' data-analysis-text="whole_library"></option></select></label>
-          <label class="pref-row" id="pref-store-waveforms"><span class="pref-label"><span data-analysis-text="waveforms_title"></span><small data-analysis-text="waveforms_subtitle"></small></span><input type="checkbox" role="switch" data-setting="/store_library_waveforms" /></label>
           <label class="pref-row"><span class="pref-label"><span>{{ localization::tr("Volume scale") }}</span><small>{{ localization::tr("Perceptual for a finer control at low volume; Linear for a direct scale") }}</small></span><select data-setting="/playback/volume_scale"><option value='"Perceptual"'>{{ localization::tr("Perceptual") }}</option><option value='"Linear"'>{{ localization::tr("Linear") }}</option></select></label>
           <label class="pref-row"><span class="pref-label"><span>{{ localization::tr("Volume step") }}</span><small>{{ localization::tr("Percent the volume changes per scroll or volume shortcut") }}</small></span><input type="number" min="1" max="20" step="1" data-setting="/volume_step" /></label>
           {% call m::switch("/playback/audio_fade_on_status_change", localization::tr("Audio fade on play/pause"), localization::tr("Fade audio when playback is paused or resumed")) %}{% endcall %}
@@ -432,7 +430,7 @@
           <label class="pref-row"><span class="pref-label"><span>{{ localization::tr("Lyrics") }}</span></span><select data-setting="/download_lyrics_automatically"><option value="false">{{ localization::tr("Download Lazily") }}</option><option value="true">{{ localization::tr("Download Automatically") }}</option></select></label>
         </div>
         <div class="pref-group" id="pref-caches">
-          {% for (kind, label, clear) in [("waveforms", "Waveforms", "Clear waveform cache"), ("loudness", "EBU R128 analysis", "Clear EBU R128 cache"), ("fingerprints", "Audio fingerprints", "Clear fingerprint cache"), ("metadata_lookups", "Metadata lookups", "Clear lookup cache"), ("artwork", "Artwork", "Clear artwork cache"), ("lyrics", "Lyrics", "Clear lyrics cache"), ("japanese_dictionary", "Japanese dictionary", "Clear Japanese dictionary"), ("stream_cache", "Stream cache", "Clear stream cache"), ("video_previews", "Video previews", "Clear video previews")] %}
+          {% for (kind, label, clear) in [("loudness", "EBU R128 analysis", "Clear EBU R128 cache"), ("fingerprints", "Audio fingerprints", "Clear fingerprint cache"), ("metadata_lookups", "Metadata lookups", "Clear lookup cache"), ("artwork", "Artwork", "Clear artwork cache"), ("lyrics", "Lyrics", "Clear lyrics cache"), ("japanese_dictionary", "Japanese dictionary", "Clear Japanese dictionary"), ("stream_cache", "Stream cache", "Clear stream cache"), ("video_previews", "Video previews", "Clear video previews")] %}
           <div class="pref-row" data-cache="{{ kind }}"><span class="pref-label"><span>{{ localization::tr(label) }}</span><small></small></span><button type="button" class="icon-button" title="{{ localization::tr(clear) }}" aria-label="{{ localization::tr(clear) }}">{% call m::icon("rufin-user-trash-symbolic") %}{% endcall %}</button></div>
           {% endfor %}
         </div>
