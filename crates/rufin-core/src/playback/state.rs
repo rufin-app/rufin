@@ -2044,11 +2044,10 @@ impl Player {
             QueuePlacement::AfterCurrent => QueueCompletion::Insert {
                 target: self
                     .sequence
-                    .selected()
-                    .map_or(QueueReorderTarget::End, |row| {
-                        QueueReorderTarget::AfterOccurrence(
-                            row.occurrence_id.expect("local queue entry"),
-                        )
+                    .selected_index()
+                    .and_then(|index| self.sequence.id_at(index))
+                    .map_or(QueueReorderTarget::End, |id| {
+                        QueueReorderTarget::AfterOccurrence(id.0)
                     }),
             },
             QueuePlacement::End => QueueCompletion::Insert {
