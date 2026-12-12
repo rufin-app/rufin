@@ -95,6 +95,14 @@ msgid ""
 msgstr ""
 
 msgid ""
+"Each fade follows the music. The next track comes in where the current one "
+"drops under its usual loudness, and the current one fades out under it. An "
+"ending that runs longer than the longest crossfade is cut short. A sudden "
+"ending is not faded, and tracks that run into each other stay joined. Tracks "
+"that are not analyzed yet use the fixed fade."
+msgstr ""
+
+msgid ""
 "Files without an album artist tag form one album per folder instead of one "
 "per artist"
 msgstr ""
@@ -107,6 +115,11 @@ msgstr ""
 msgid ""
 "If Discord is not installed as a flatpak, you need to give socket access to "
 "Rufin. If it is installed as a flatpak, this is not needed."
+msgstr ""
+
+msgid ""
+"Leave out the silence before and after each track's sound; albums keep their "
+"own pauses"
 msgstr ""
 
 msgid ""
@@ -186,6 +199,11 @@ msgstr ""
 msgid ""
 "Open Rufin Connect on another device, connect via Join button or by copying "
 "invitation code"
+msgstr ""
+
+msgid ""
+"Prefer tracks near the tempo of the one before; tracks without a tempo are "
+"unaffected"
 msgstr ""
 
 msgid ""
@@ -361,6 +379,11 @@ msgid ""
 msgstr ""
 
 msgid ""
+"While crossfade is on, skipping to another track fades too. On a bit-perfect "
+"output, only tracks of the same format fade into each other."
+msgstr ""
+
+msgid ""
 "You have set Rufin to automatically download your entire library. This can "
 "use a lot of data. Do you confirm?"
 msgstr ""
@@ -451,6 +474,9 @@ msgstr "Par Rufin"
 msgid "About bit-perfect playback"
 msgstr ""
 
+msgid "About crossfade behavior"
+msgstr ""
+
 msgid "About the public relays"
 msgstr ""
 
@@ -495,6 +521,11 @@ msgid "Active"
 msgstr "Aktivitāte"
 
 msgid "Activity"
+msgstr "Aktivitāte"
+
+#, fuzzy
+#| msgid "Activity"
+msgid "Adaptive"
 msgstr "Aktivitāte"
 
 #, fuzzy
@@ -1436,11 +1467,6 @@ msgid "Clear video previews"
 msgstr ""
 
 #, fuzzy
-#| msgid "Show artwork"
-msgid "Clear waveform cache"
-msgstr "Rādīt albuma vāciņu"
-
-#, fuzzy
 #| msgid "Clear queue"
 msgid "Clear"
 msgstr "Notīrīt rindu"
@@ -1869,14 +1895,13 @@ msgstr ""
 msgid "Credits"
 msgstr ""
 
-msgid "Crossfade duration"
+#, fuzzy
+#| msgid "Crossfade duration"
+msgid "Crossfade behavior"
 msgstr "Sajaukšanas ilgums"
 
-msgid "Crossfade mode"
-msgstr "Sajaukšanas režīms"
-
-msgid "Crossfade"
-msgstr "Sajaukšana"
+msgid "Crossfade duration"
+msgstr "Sajaukšanas ilgums"
 
 #, fuzzy
 #| msgid "Crossfade"
@@ -2311,6 +2336,12 @@ msgstr ""
 msgid "Each plays whole"
 msgstr ""
 
+msgid "Each track fades into the next over the duration you set."
+msgstr ""
+
+msgid "Each track plays to its end, then the next one starts."
+msgstr ""
+
 msgid "Earlier"
 msgstr ""
 
@@ -2719,6 +2750,9 @@ msgstr ""
 msgid "Fixed position"
 msgstr "Fiksēta pozīcija"
 
+msgid "Fixed"
+msgstr ""
+
 msgid "Flat"
 msgstr "Plakans"
 
@@ -2848,12 +2882,6 @@ msgstr ""
 
 msgid "Gain"
 msgstr ""
-
-msgid "Gapless mode"
-msgstr "Režīms bez pauzēm"
-
-msgid "Gapless"
-msgstr "Bez pauzēm"
 
 msgid "General"
 msgstr "Vispārīgi"
@@ -3209,6 +3237,9 @@ msgstr ""
 msgid "Keep Rufin running after closing the window"
 msgstr "Turpināt Rufin darbību pēc loga aizvēršanas"
 
+msgid "Keep a steady tempo"
+msgstr ""
+
 msgid "Keep music available offline. Folder changes only affect new downloads"
 msgstr ""
 "Saglabāt mūziku, lai tā būtu pieejama bezsaistē. Mapes izmaiņas ietekmēs "
@@ -3221,9 +3252,6 @@ msgstr ""
 #| msgid "Keep Rufin running after closing the window"
 msgid "Keep running in the background"
 msgstr "Turpināt Rufin darbību pēc loga aizvēršanas"
-
-msgid "Keep the seekbar waveform of every track the analysis reads"
-msgstr ""
 
 msgid "Keeps your devices in sync"
 msgstr ""
@@ -3538,6 +3566,11 @@ msgstr "Žurnāls ir kopēts"
 msgid "Logs"
 msgstr ""
 
+#, fuzzy
+#| msgid "Crossfade"
+msgid "Longest crossfade"
+msgstr "Sajaukšana"
+
 msgid "Look up the artists that listeners play alongside the current one"
 msgstr ""
 
@@ -3757,6 +3790,11 @@ msgstr ""
 
 msgid "Mixed from {from} to {to} channels"
 msgstr ""
+
+#, fuzzy
+#| msgid "Favorite tracks"
+msgid "Mixed with another track"
+msgstr "Iecienītākie celiņi"
 
 msgid "Mixes"
 msgstr ""
@@ -6086,6 +6124,11 @@ msgstr "Izlaist pāreju starp dziesmām no viena un tā paša albuma"
 
 #, fuzzy
 #| msgid "Only unplayed tracks"
+msgid "Skip silence between tracks"
+msgstr "Tikai neatskaņotās dziesmas"
+
+#, fuzzy
+#| msgid "Only unplayed tracks"
 msgid "Skip unplayable tracks"
 msgstr "Tikai neatskaņotās dziesmas"
 
@@ -6293,11 +6336,6 @@ msgstr "Apturēt"
 #| msgid "Secret storage"
 msgid "Storage"
 msgstr "Slēptā krātuve"
-
-#, fuzzy
-#| msgid "Waveform seekbar"
-msgid "Store waveforms"
-msgstr "Viļņa formas meklēšanas josla"
 
 #, fuzzy
 #| msgid "Choose an address"
@@ -6752,9 +6790,6 @@ msgstr "Dziesmas"
 msgid "Transcoded"
 msgstr "Pārejas režīms"
 
-msgid "Transition mode"
-msgstr "Pārejas režīms"
-
 #, fuzzy
 #| msgid "Transition mode"
 msgid "Translate"
@@ -7084,11 +7119,6 @@ msgstr "Viļņa formas meklēšanas josla"
 #, fuzzy
 #| msgid "Waveform seekbar"
 msgid "Waveform"
-msgstr "Viļņa formas meklēšanas josla"
-
-#, fuzzy
-#| msgid "Waveform seekbar"
-msgid "Waveforms"
 msgstr "Viļņa formas meklēšanas josla"
 
 msgid "WebDAV / Nextcloud"
@@ -7745,6 +7775,33 @@ msgstr "Lietotnes {app_name} automātiskās atjaunināšanas opcija ir nederīga
 msgctxt "Windows installer"
 msgid "Welcome to Rufin Setup"
 msgstr "Laipni lūdzam Rufin instalācijas programmā"
+
+#, fuzzy
+#~| msgid "Show artwork"
+#~ msgid "Clear waveform cache"
+#~ msgstr "Rādīt albuma vāciņu"
+
+#~ msgid "Crossfade mode"
+#~ msgstr "Sajaukšanas režīms"
+
+#~ msgid "Gapless mode"
+#~ msgstr "Režīms bez pauzēm"
+
+#~ msgid "Gapless"
+#~ msgstr "Bez pauzēm"
+
+#, fuzzy
+#~| msgid "Waveform seekbar"
+#~ msgid "Store waveforms"
+#~ msgstr "Viļņa formas meklēšanas josla"
+
+#~ msgid "Transition mode"
+#~ msgstr "Pārejas režīms"
+
+#, fuzzy
+#~| msgid "Waveform seekbar"
+#~ msgid "Waveforms"
+#~ msgstr "Viļņa formas meklēšanas josla"
 
 #~ msgid "Enable EBU R128 Analysis?"
 #~ msgstr "Ieslēgt EBU R128 analīzi?"
