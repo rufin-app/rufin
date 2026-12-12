@@ -104,6 +104,14 @@ msgid ""
 msgstr ""
 
 msgid ""
+"Each fade follows the music. The next track comes in where the current one "
+"drops under its usual loudness, and the current one fades out under it. An "
+"ending that runs longer than the longest crossfade is cut short. A sudden "
+"ending is not faded, and tracks that run into each other stay joined. Tracks "
+"that are not analyzed yet use the fixed fade."
+msgstr ""
+
+msgid ""
 "Files without an album artist tag form one album per folder instead of one "
 "per artist"
 msgstr ""
@@ -123,6 +131,11 @@ msgid ""
 msgstr ""
 "Discord flatpak olarak kurulu değilse Rufin'e soket erişimi vermeniz "
 "gerekir. Flatpak olarak kuruluysa buna gerek yoktur."
+
+msgid ""
+"Leave out the silence before and after each track's sound; albums keep their "
+"own pauses"
+msgstr ""
 
 msgid ""
 "List shared folders on this server using the entered credentials or guest "
@@ -208,6 +221,11 @@ msgid ""
 msgstr ""
 "Rufin Connect'i başka bir cihazda açın, Katıl düğmesiyle veya davet kodunu "
 "kopyalayarak bağlanın"
+
+msgid ""
+"Prefer tracks near the tempo of the one before; tracks without a tempo are "
+"unaffected"
+msgstr ""
 
 msgid ""
 "Press Time word as each word starts; a word ends where the next one starts"
@@ -402,6 +420,11 @@ msgid ""
 msgstr ""
 
 msgid ""
+"While crossfade is on, skipping to another track fades too. On a bit-perfect "
+"output, only tracks of the same format fade into each other."
+msgstr ""
+
+msgid ""
 "You have set Rufin to automatically download your entire library. This can "
 "use a lot of data. Do you confirm?"
 msgstr ""
@@ -492,6 +515,9 @@ msgstr "Rufin Hakkında"
 msgid "About bit-perfect playback"
 msgstr ""
 
+msgid "About crossfade behavior"
+msgstr ""
+
 msgid "About the public relays"
 msgstr "Herkese açık aktarıcılar hakkında"
 
@@ -527,6 +553,11 @@ msgstr "Etkin"
 
 msgid "Activity"
 msgstr "Etkinlik"
+
+#, fuzzy
+#| msgid "Active"
+msgid "Adaptive"
+msgstr "Etkin"
 
 msgid "Add Manually"
 msgstr "Elle Ekle"
@@ -1322,9 +1353,6 @@ msgstr "Başlığı temizle"
 msgid "Clear video previews"
 msgstr ""
 
-msgid "Clear waveform cache"
-msgstr "Dalga biçimi önbelleğini temizle"
-
 msgid "Clear"
 msgstr "Temizle"
 
@@ -1681,14 +1709,13 @@ msgstr ""
 msgid "Credits"
 msgstr "Krediler"
 
-msgid "Crossfade duration"
+#, fuzzy
+#| msgid "Crossfade duration"
+msgid "Crossfade behavior"
 msgstr "Çapraz geçiş süresi"
 
-msgid "Crossfade mode"
-msgstr "Çapraz geçiş modu"
-
-msgid "Crossfade"
-msgstr "Çapraz geçiş"
+msgid "Crossfade duration"
+msgstr "Çapraz geçiş süresi"
 
 msgid "Crossfeed"
 msgstr "Çapraz besleme"
@@ -2050,6 +2077,12 @@ msgstr "ERB"
 msgid "Each plays whole"
 msgstr "Her biri tamamını oynatır"
 
+msgid "Each track fades into the next over the duration you set."
+msgstr ""
+
+msgid "Each track plays to its end, then the next one starts."
+msgstr ""
+
 msgid "Earlier"
 msgstr "Önceden"
 
@@ -2391,6 +2424,9 @@ msgstr ""
 msgid "Fixed position"
 msgstr "Sabit konum"
 
+msgid "Fixed"
+msgstr ""
+
 msgid "Flat"
 msgstr "Düz"
 
@@ -2502,12 +2538,6 @@ msgstr "Kazanç · dB"
 
 msgid "Gain"
 msgstr "Kazanç"
-
-msgid "Gapless mode"
-msgstr "Boşluksuz mod"
-
-msgid "Gapless"
-msgstr "Boşluksuz"
 
 msgid "General"
 msgstr "Genel"
@@ -2820,6 +2850,9 @@ msgstr "Düzenlemeye Devam Et"
 msgid "Keep Rufin running after closing the window"
 msgstr "Pencereyi kapattıktan sonra Rufin'i çalışır durumda tut"
 
+msgid "Keep a steady tempo"
+msgstr ""
+
 msgid "Keep music available offline. Folder changes only affect new downloads"
 msgstr ""
 "Müziği çevrimdışı kullanılabilir tut. Klasör değişiklikleri yalnızca yeni "
@@ -2830,9 +2863,6 @@ msgstr ""
 
 msgid "Keep running in the background"
 msgstr "Arka planda çalışmaya devam et"
-
-msgid "Keep the seekbar waveform of every track the analysis reads"
-msgstr ""
 
 msgid "Keeps your devices in sync"
 msgstr "Cihazlarınızı eşitler"
@@ -3094,6 +3124,11 @@ msgstr "Günlükler kopyalandı"
 msgid "Logs"
 msgstr "Günlükler"
 
+#, fuzzy
+#| msgid "Crossfade"
+msgid "Longest crossfade"
+msgstr "Çapraz geçiş"
+
 msgid "Look up the artists that listeners play alongside the current one"
 msgstr ""
 "Dinleyicilerin şu anki şarkıyla birlikte dinledikleri sanatçıları araştırın"
@@ -3281,6 +3316,11 @@ msgstr "Karışım"
 
 msgid "Mixed from {from} to {to} channels"
 msgstr ""
+
+#, fuzzy
+#| msgid "Finish the last track"
+msgid "Mixed with another track"
+msgstr "Son parçayı bitir"
 
 msgid "Mixes"
 msgstr "Karışımlar"
@@ -5304,6 +5344,11 @@ msgstr "Yerel ağda atla"
 msgid "Skip same-album crossfade"
 msgstr "Aynı albümdeki çapraz geçişi atla"
 
+#, fuzzy
+#| msgid "Skip low-rated tracks"
+msgid "Skip silence between tracks"
+msgstr "Oynatılamayan düşük puanlı parçaları atla"
+
 msgid "Skip unplayable tracks"
 msgstr "Oynatılamayan parçaları atla"
 
@@ -5470,11 +5515,6 @@ msgstr "Durdur"
 
 msgid "Storage"
 msgstr "Depolama"
-
-#, fuzzy
-#| msgid "Waveforms"
-msgid "Store waveforms"
-msgstr "Dalga biçimleri"
 
 msgid "Stream address"
 msgstr "Akış adresi"
@@ -5862,9 +5902,6 @@ msgstr "Parçalar"
 msgid "Transcoded"
 msgstr "Dönüştürülmüş"
 
-msgid "Transition mode"
-msgstr "Geçiş modu"
-
 msgid "Translate"
 msgstr "Çevir"
 
@@ -6156,9 +6193,6 @@ msgstr "Dalga biçimi arama çubuğu"
 #, fuzzy
 #| msgid "Waveforms"
 msgid "Waveform"
-msgstr "Dalga biçimleri"
-
-msgid "Waveforms"
 msgstr "Dalga biçimleri"
 
 msgid "WebDAV / Nextcloud"
@@ -6731,6 +6765,29 @@ msgstr "{app_name} otomatik güncelleme seçeneği geçersiz."
 msgctxt "Windows installer"
 msgid "Welcome to Rufin Setup"
 msgstr "Rufin Kurulumuna Hoş Geldiniz"
+
+#~ msgid "Clear waveform cache"
+#~ msgstr "Dalga biçimi önbelleğini temizle"
+
+#~ msgid "Crossfade mode"
+#~ msgstr "Çapraz geçiş modu"
+
+#~ msgid "Gapless mode"
+#~ msgstr "Boşluksuz mod"
+
+#~ msgid "Gapless"
+#~ msgstr "Boşluksuz"
+
+#, fuzzy
+#~| msgid "Waveforms"
+#~ msgid "Store waveforms"
+#~ msgstr "Dalga biçimleri"
+
+#~ msgid "Transition mode"
+#~ msgstr "Geçiş modu"
+
+#~ msgid "Waveforms"
+#~ msgstr "Dalga biçimleri"
 
 #~ msgid ""
 #~ "This will write the stored ratings to your files, and also modify them "

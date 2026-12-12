@@ -111,6 +111,14 @@ msgstr ""
 "synchronisieren."
 
 msgid ""
+"Each fade follows the music. The next track comes in where the current one "
+"drops under its usual loudness, and the current one fades out under it. An "
+"ending that runs longer than the longest crossfade is cut short. A sudden "
+"ending is not faded, and tracks that run into each other stay joined. Tracks "
+"that are not analyzed yet use the fixed fade."
+msgstr ""
+
+msgid ""
 "Files without an album artist tag form one album per folder instead of one "
 "per artist"
 msgstr ""
@@ -131,6 +139,11 @@ msgstr ""
 "Wenn Discord nicht als Flatpak installiert ist, musst du Rufin Socket-"
 "Zugriff gewähren. Wenn es als Flatpak installiert ist, ist dies nicht "
 "erforderlich."
+
+msgid ""
+"Leave out the silence before and after each track's sound; albums keep their "
+"own pauses"
+msgstr ""
 
 msgid ""
 "List shared folders on this server using the entered credentials or guest "
@@ -220,6 +233,11 @@ msgid ""
 msgstr ""
 "Öffne Rufin Connect auf einem anderen Gerät und verbinde dich über die "
 "Schaltfläche „Beitreten“ oder indem du den Einladungscode kopierst"
+
+msgid ""
+"Prefer tracks near the tempo of the one before; tracks without a tempo are "
+"unaffected"
+msgstr ""
 
 msgid ""
 "Press Time word as each word starts; a word ends where the next one starts"
@@ -419,6 +437,11 @@ msgid ""
 msgstr ""
 
 msgid ""
+"While crossfade is on, skipping to another track fades too. On a bit-perfect "
+"output, only tracks of the same format fade into each other."
+msgstr ""
+
+msgid ""
 "You have set Rufin to automatically download your entire library. This can "
 "use a lot of data. Do you confirm?"
 msgstr ""
@@ -514,6 +537,9 @@ msgstr "Über Rufin"
 msgid "About bit-perfect playback"
 msgstr ""
 
+msgid "About crossfade behavior"
+msgstr ""
+
 msgid "About the public relays"
 msgstr "Über öffentliche Relays"
 
@@ -549,6 +575,11 @@ msgstr "Aktiv"
 
 msgid "Activity"
 msgstr "Aktivität"
+
+#, fuzzy
+#| msgid "Active"
+msgid "Adaptive"
+msgstr "Aktiv"
 
 msgid "Add Manually"
 msgstr "Manuell hinzufügen"
@@ -1324,9 +1355,6 @@ msgstr "Titel entfernen"
 msgid "Clear video previews"
 msgstr "Videovorschauen löschen"
 
-msgid "Clear waveform cache"
-msgstr "Wellenform-Cache leeren"
-
 msgid "Clear"
 msgstr "Leeren"
 
@@ -1682,14 +1710,13 @@ msgstr ""
 msgid "Credits"
 msgstr "Mitwirkende"
 
-msgid "Crossfade duration"
+#, fuzzy
+#| msgid "Crossfade duration"
+msgid "Crossfade behavior"
 msgstr "Überblendungsdauer"
 
-msgid "Crossfade mode"
-msgstr "Überblendmodus"
-
-msgid "Crossfade"
-msgstr "Überblendung"
+msgid "Crossfade duration"
+msgstr "Überblendungsdauer"
 
 msgid "Crossfeed"
 msgstr "Crossfeed"
@@ -2050,6 +2077,12 @@ msgstr "ERB"
 msgid "Each plays whole"
 msgstr "Jeder Titel wird vollständig wiedergegeben"
 
+msgid "Each track fades into the next over the duration you set."
+msgstr ""
+
+msgid "Each track plays to its end, then the next one starts."
+msgstr ""
+
 msgid "Earlier"
 msgstr "Früher"
 
@@ -2397,6 +2430,9 @@ msgstr ""
 msgid "Fixed position"
 msgstr "Feste Position"
 
+msgid "Fixed"
+msgstr ""
+
 msgid "Flat"
 msgstr "Neutral"
 
@@ -2505,12 +2541,6 @@ msgstr "Verstärkung · dB"
 
 msgid "Gain"
 msgstr "Verstärkung"
-
-msgid "Gapless mode"
-msgstr "Lückenloser Wiedergabemodus"
-
-msgid "Gapless"
-msgstr "Lückenlose Wiedergabe"
 
 msgid "General"
 msgstr "Allgemein"
@@ -2820,6 +2850,9 @@ msgstr "Weiter bearbeiten"
 msgid "Keep Rufin running after closing the window"
 msgstr "Rufin nach dem Schließen des Fensters weiter ausführen"
 
+msgid "Keep a steady tempo"
+msgstr ""
+
 msgid "Keep music available offline. Folder changes only affect new downloads"
 msgstr ""
 "Musik offline verfügbar halten. Änderungen am Ordner betreffen nur neue "
@@ -2830,9 +2863,6 @@ msgstr "Raumlink dauerhaft beibehalten"
 
 msgid "Keep running in the background"
 msgstr "Im Hintergrund weiterlaufen"
-
-msgid "Keep the seekbar waveform of every track the analysis reads"
-msgstr ""
 
 msgid "Keeps your devices in sync"
 msgstr "Hält deine Geräte synchron"
@@ -3094,6 +3124,11 @@ msgstr "Protokolle wurden kopiert"
 msgid "Logs"
 msgstr "Protokolle"
 
+#, fuzzy
+#| msgid "Crossfade"
+msgid "Longest crossfade"
+msgstr "Überblendung"
+
 msgid "Look up the artists that listeners play alongside the current one"
 msgstr ""
 "Künstler suchen, die Hörer zusammen mit dem aktuellen Künstler wiedergeben"
@@ -3282,6 +3317,11 @@ msgstr "Mischen"
 
 msgid "Mixed from {from} to {to} channels"
 msgstr "Von {from} auf {to} Kanäle abgemischt"
+
+#, fuzzy
+#| msgid "Pair with a track"
+msgid "Mixed with another track"
+msgstr "Mit einem Titel verknüpfen"
 
 msgid "Mixes"
 msgstr "Mixe"
@@ -5284,6 +5324,11 @@ msgstr "Im lokalen Netzwerk auf den Cache verzichten"
 msgid "Skip same-album crossfade"
 msgstr "Überblendung bei gleichem Album überspringen"
 
+#, fuzzy
+#| msgid "Skip low-rated tracks"
+msgid "Skip silence between tracks"
+msgstr "Schlecht bewertete Titel überspringen"
+
 msgid "Skip unplayable tracks"
 msgstr "Nicht abspielbare Titel überspringen"
 
@@ -5450,11 +5495,6 @@ msgstr "Stopp"
 
 msgid "Storage"
 msgstr "Speicher"
-
-#, fuzzy
-#| msgid "Waveforms"
-msgid "Store waveforms"
-msgstr "Wellenformen"
 
 msgid "Stream address"
 msgstr "Stream-Adresse"
@@ -5838,9 +5878,6 @@ msgstr "Titel"
 msgid "Transcoded"
 msgstr "Transkodiert"
 
-msgid "Transition mode"
-msgstr "Übergangsmodus"
-
 msgid "Translate"
 msgstr "Übersetzen"
 
@@ -6121,9 +6158,6 @@ msgstr "Wellenform-Fortschrittsbalken"
 
 msgid "Waveform"
 msgstr "Wellenform"
-
-msgid "Waveforms"
-msgstr "Wellenformen"
 
 msgid "WebDAV / Nextcloud"
 msgstr "WebDAV / Nextcloud"
@@ -6681,6 +6715,29 @@ msgstr "Die Option für automatische Updates von {app_name} ist ungültig."
 msgctxt "Windows installer"
 msgid "Welcome to Rufin Setup"
 msgstr "Willkommen beim Rufin-Setup"
+
+#~ msgid "Clear waveform cache"
+#~ msgstr "Wellenform-Cache leeren"
+
+#~ msgid "Crossfade mode"
+#~ msgstr "Überblendmodus"
+
+#~ msgid "Gapless mode"
+#~ msgstr "Lückenloser Wiedergabemodus"
+
+#~ msgid "Gapless"
+#~ msgstr "Lückenlose Wiedergabe"
+
+#, fuzzy
+#~| msgid "Waveforms"
+#~ msgid "Store waveforms"
+#~ msgstr "Wellenformen"
+
+#~ msgid "Transition mode"
+#~ msgstr "Übergangsmodus"
+
+#~ msgid "Waveforms"
+#~ msgstr "Wellenformen"
 
 #~ msgid ""
 #~ "This will write the stored ratings to your files, and also modify them "

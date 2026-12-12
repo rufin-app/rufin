@@ -101,6 +101,14 @@ msgid ""
 msgstr ""
 
 msgid ""
+"Each fade follows the music. The next track comes in where the current one "
+"drops under its usual loudness, and the current one fades out under it. An "
+"ending that runs longer than the longest crossfade is cut short. A sudden "
+"ending is not faded, and tracks that run into each other stay joined. Tracks "
+"that are not analyzed yet use the fixed fade."
+msgstr ""
+
+msgid ""
 "Files without an album artist tag form one album per folder instead of one "
 "per artist"
 msgstr ""
@@ -119,6 +127,11 @@ msgstr ""
 "Jika Discord tidak diinstal sebagai Flatpak, Anda perlu memberikan akses "
 "socket kepada Rufin. Jika diinstal sebagai Flatpak, langkah ini tidak "
 "diperlukan."
+
+msgid ""
+"Leave out the silence before and after each track's sound; albums keep their "
+"own pauses"
+msgstr ""
 
 msgid ""
 "List shared folders on this server using the entered credentials or guest "
@@ -203,6 +216,11 @@ msgid ""
 msgstr ""
 "Buka Rufin Connect di perangkat lain, hubungkan melalui tombol Gabung atau "
 "dengan menyalin code undangan"
+
+msgid ""
+"Prefer tracks near the tempo of the one before; tracks without a tempo are "
+"unaffected"
+msgstr ""
 
 msgid ""
 "Press Time word as each word starts; a word ends where the next one starts"
@@ -389,6 +407,11 @@ msgid ""
 msgstr ""
 
 msgid ""
+"While crossfade is on, skipping to another track fades too. On a bit-perfect "
+"output, only tracks of the same format fade into each other."
+msgstr ""
+
+msgid ""
 "You have set Rufin to automatically download your entire library. This can "
 "use a lot of data. Do you confirm?"
 msgstr ""
@@ -479,6 +502,9 @@ msgstr "Tentang Rufin"
 msgid "About bit-perfect playback"
 msgstr ""
 
+msgid "About crossfade behavior"
+msgstr ""
+
 msgid "About the public relays"
 msgstr ""
 
@@ -521,6 +547,11 @@ msgid "Active"
 msgstr "Aktivitas"
 
 msgid "Activity"
+msgstr "Aktivitas"
+
+#, fuzzy
+#| msgid "Activity"
+msgid "Adaptive"
 msgstr "Aktivitas"
 
 msgid "Add Manually"
@@ -1361,9 +1392,6 @@ msgstr "Hapus judul"
 msgid "Clear video previews"
 msgstr ""
 
-msgid "Clear waveform cache"
-msgstr "Hapus cache bentuk gelombang"
-
 msgid "Clear"
 msgstr "Hapus"
 
@@ -1734,16 +1762,12 @@ msgid "Credits"
 msgstr ""
 
 #, fuzzy
-msgid "Crossfade duration"
+msgid "Crossfade behavior"
 msgstr "Durasi Crossfade"
 
 #, fuzzy
-msgid "Crossfade mode"
-msgstr "Mode Crossfade"
-
-#, fuzzy
-msgid "Crossfade"
-msgstr "Crossfade"
+msgid "Crossfade duration"
+msgstr "Durasi Crossfade"
 
 #, fuzzy
 msgid "Crossfeed"
@@ -2139,6 +2163,12 @@ msgstr "ERB"
 msgid "Each plays whole"
 msgstr "Masing-masing diputar sampai tuntas"
 
+msgid "Each track fades into the next over the duration you set."
+msgstr ""
+
+msgid "Each track plays to its end, then the next one starts."
+msgstr ""
+
 msgid "Earlier"
 msgstr ""
 
@@ -2509,6 +2539,9 @@ msgstr ""
 msgid "Fixed position"
 msgstr "Posisi tetap"
 
+msgid "Fixed"
+msgstr ""
+
 msgid "Flat"
 msgstr "Datar"
 
@@ -2632,12 +2665,6 @@ msgstr "Gain · dB"
 #, fuzzy
 msgid "Gain"
 msgstr "Gain"
-
-msgid "Gapless mode"
-msgstr "Mode tanpa jeda"
-
-msgid "Gapless"
-msgstr "Tanpa jeda"
 
 msgid "General"
 msgstr "Umum"
@@ -2980,6 +3007,9 @@ msgstr ""
 msgid "Keep Rufin running after closing the window"
 msgstr "Biarkan Rufin berjalan setelah jendela ditutup"
 
+msgid "Keep a steady tempo"
+msgstr ""
+
 msgid "Keep music available offline. Folder changes only affect new downloads"
 msgstr ""
 "Simpan musik agar tersedia saat offline. Perubahan folder hanya berlaku "
@@ -2992,9 +3022,6 @@ msgstr ""
 #| msgid "Keep Rufin running after closing the window"
 msgid "Keep running in the background"
 msgstr "Biarkan Rufin berjalan setelah jendela ditutup"
-
-msgid "Keep the seekbar waveform of every track the analysis reads"
-msgstr ""
 
 msgid "Keeps your devices in sync"
 msgstr ""
@@ -3281,6 +3308,10 @@ msgstr "Log sudah disalin"
 msgid "Logs"
 msgstr ""
 
+#, fuzzy
+msgid "Longest crossfade"
+msgstr "Crossfade"
+
 msgid "Look up the artists that listeners play alongside the current one"
 msgstr ""
 "cari artis lain yang biasa didengarkan bersama artis yang sedang diputar"
@@ -3480,6 +3511,11 @@ msgstr "Campur"
 
 msgid "Mixed from {from} to {to} channels"
 msgstr ""
+
+#, fuzzy
+#| msgid "Finish the last track"
+msgid "Mixed with another track"
+msgstr "Selesaikan lagu terakhir"
 
 #, fuzzy
 #| msgid "Remixes"
@@ -5631,6 +5667,11 @@ msgstr "Jaringan lokal"
 msgid "Skip same-album crossfade"
 msgstr ""
 
+#, fuzzy
+#| msgid "Favorite tracks"
+msgid "Skip silence between tracks"
+msgstr "Lagu favorit"
+
 msgid "Skip unplayable tracks"
 msgstr ""
 
@@ -5804,9 +5845,6 @@ msgid "Stop"
 msgstr ""
 
 msgid "Storage"
-msgstr ""
-
-msgid "Store waveforms"
 msgstr ""
 
 #, fuzzy
@@ -6208,9 +6246,6 @@ msgstr ""
 msgid "Transcoded"
 msgstr ""
 
-msgid "Transition mode"
-msgstr ""
-
 msgid "Translate"
 msgstr ""
 
@@ -6500,9 +6535,6 @@ msgid "Waveform seekbar"
 msgstr ""
 
 msgid "Waveform"
-msgstr ""
-
-msgid "Waveforms"
 msgstr ""
 
 msgid "WebDAV / Nextcloud"
@@ -7082,6 +7114,19 @@ msgstr ""
 msgctxt "Windows installer"
 msgid "Welcome to Rufin Setup"
 msgstr ""
+
+#~ msgid "Clear waveform cache"
+#~ msgstr "Hapus cache bentuk gelombang"
+
+#, fuzzy
+#~ msgid "Crossfade mode"
+#~ msgstr "Mode Crossfade"
+
+#~ msgid "Gapless mode"
+#~ msgstr "Mode tanpa jeda"
+
+#~ msgid "Gapless"
+#~ msgstr "Tanpa jeda"
 
 #~ msgid "Enable EBU R128 Analysis?"
 #~ msgstr "Aktifkan Analisis EBU R128?"

@@ -85,6 +85,14 @@ msgid ""
 msgstr ""
 
 msgid ""
+"Each fade follows the music. The next track comes in where the current one "
+"drops under its usual loudness, and the current one fades out under it. An "
+"ending that runs longer than the longest crossfade is cut short. A sudden "
+"ending is not faded, and tracks that run into each other stay joined. Tracks "
+"that are not analyzed yet use the fixed fade."
+msgstr ""
+
+msgid ""
 "Files without an album artist tag form one album per folder instead of one "
 "per artist"
 msgstr "無專輯藝人標籤的檔案依資料夾合併為專輯，非按藝人"
@@ -98,6 +106,11 @@ msgid ""
 "If Discord is not installed as a flatpak, you need to give socket access to "
 "Rufin. If it is installed as a flatpak, this is not needed."
 msgstr "若 Discord 非以 Flatpak 安裝，需授予 Rufin socket 存取權限。否則無需。"
+
+msgid ""
+"Leave out the silence before and after each track's sound; albums keep their "
+"own pauses"
+msgstr ""
 
 msgid ""
 "List shared folders on this server using the entered credentials or guest "
@@ -158,6 +171,11 @@ msgid ""
 "Open Rufin Connect on another device, connect via Join button or by copying "
 "invitation code"
 msgstr "在另一台裝置開啟 Rufin Connect，點選「加入」或複製邀請碼進行連線"
+
+msgid ""
+"Prefer tracks near the tempo of the one before; tracks without a tempo are "
+"unaffected"
+msgstr ""
 
 msgid ""
 "Press Time word as each word starts; a word ends where the next one starts"
@@ -312,6 +330,11 @@ msgid ""
 msgstr "Rufin 播放時，其他應用程式和此聲卡輸出的其他聲音都聽不到。"
 
 msgid ""
+"While crossfade is on, skipping to another track fades too. On a bit-perfect "
+"output, only tracks of the same format fade into each other."
+msgstr ""
+
+msgid ""
 "You have set Rufin to automatically download your entire library. This can "
 "use a lot of data. Do you confirm?"
 msgstr "Rufin 已設定為自動下載您的整個媒體庫。這可能消耗大量流量。是否確認？"
@@ -396,6 +419,9 @@ msgstr "關於 Rufin"
 msgid "About bit-perfect playback"
 msgstr "關於 bit-perfect 播放"
 
+msgid "About crossfade behavior"
+msgstr ""
+
 msgid "About the public relays"
 msgstr "關於公共中繼"
 
@@ -431,6 +457,11 @@ msgstr "已啟用"
 
 msgid "Activity"
 msgstr "播放紀錄"
+
+#, fuzzy
+#| msgid "Active"
+msgid "Adaptive"
+msgstr "已啟用"
 
 msgid "Add Manually"
 msgstr "手動新增"
@@ -1179,9 +1210,6 @@ msgstr "清除標題"
 msgid "Clear video previews"
 msgstr "刪除影片預覽"
 
-msgid "Clear waveform cache"
-msgstr "清除波形圖快取"
-
 msgid "Clear"
 msgstr "清除"
 
@@ -1523,14 +1551,13 @@ msgstr "將 feat. 或 ft. 後的藝人視為單獨的藝人"
 msgid "Credits"
 msgstr "鳴謝"
 
-msgid "Crossfade duration"
+#, fuzzy
+#| msgid "Crossfade duration"
+msgid "Crossfade behavior"
 msgstr "交叉淡入淡出時間"
 
-msgid "Crossfade mode"
-msgstr "交叉淡入淡出模式"
-
-msgid "Crossfade"
-msgstr "交叉淡入淡出"
+msgid "Crossfade duration"
+msgstr "交叉淡入淡出時間"
 
 msgid "Crossfeed"
 msgstr "交叉聲道互饋 (Crossfeed)"
@@ -1883,6 +1910,12 @@ msgstr "ERB"
 msgid "Each plays whole"
 msgstr "整張播放"
 
+msgid "Each track fades into the next over the duration you set."
+msgstr ""
+
+msgid "Each track plays to its end, then the next one starts."
+msgstr ""
+
 msgid "Earlier"
 msgstr "提前"
 
@@ -2219,6 +2252,9 @@ msgstr ""
 msgid "Fixed position"
 msgstr "固定位置"
 
+msgid "Fixed"
+msgstr ""
+
 msgid "Flat"
 msgstr "平坦"
 
@@ -2325,12 +2361,6 @@ msgstr "增益 · dB"
 
 msgid "Gain"
 msgstr "增益"
-
-msgid "Gapless mode"
-msgstr "無縫銜接模式"
-
-msgid "Gapless"
-msgstr "無縫銜接"
 
 msgid "General"
 msgstr "通用"
@@ -2632,6 +2662,9 @@ msgstr "繼續編輯"
 msgid "Keep Rufin running after closing the window"
 msgstr "讓 Rufin 在視窗關閉後仍然保持運行"
 
+msgid "Keep a steady tempo"
+msgstr ""
+
 msgid "Keep music available offline. Folder changes only affect new downloads"
 msgstr "使音樂在離線時仍然可用。資料夾的變更只會影響新的下載"
 
@@ -2640,9 +2673,6 @@ msgstr ""
 
 msgid "Keep running in the background"
 msgstr "允許背景執行"
-
-msgid "Keep the seekbar waveform of every track the analysis reads"
-msgstr ""
 
 msgid "Keeps your devices in sync"
 msgstr ""
@@ -2892,6 +2922,11 @@ msgstr "日誌已複製"
 msgid "Logs"
 msgstr "日誌"
 
+#, fuzzy
+#| msgid "Crossfade"
+msgid "Longest crossfade"
+msgstr "交叉淡入淡出"
+
 msgid "Look up the artists that listeners play alongside the current one"
 msgstr ""
 
@@ -3071,6 +3106,11 @@ msgstr "混合播放"
 
 msgid "Mixed from {from} to {to} channels"
 msgstr ""
+
+#, fuzzy
+#| msgid "Favorite tracks"
+msgid "Mixed with another track"
+msgstr "最愛的曲目"
 
 msgid "Mixes"
 msgstr "動態合輯"
@@ -5019,6 +5059,11 @@ msgstr "區域網絡跳過快取"
 msgid "Skip same-album crossfade"
 msgstr "同專輯不淡入淡出"
 
+#, fuzzy
+#| msgid "Skip low-rated tracks"
+msgid "Skip silence between tracks"
+msgstr "排除低分曲目"
+
 msgid "Skip unplayable tracks"
 msgstr "跳過無法播放的曲目"
 
@@ -5183,9 +5228,6 @@ msgstr "停止"
 
 msgid "Storage"
 msgstr "儲存"
-
-msgid "Store waveforms"
-msgstr "儲存波形圖"
 
 msgid "Stream address"
 msgstr "串流位址"
@@ -5553,9 +5595,6 @@ msgstr "曲目"
 msgid "Transcoded"
 msgstr "轉碼"
 
-msgid "Transition mode"
-msgstr "過渡模式"
-
 msgid "Translate"
 msgstr "翻譯"
 
@@ -5827,9 +5866,6 @@ msgid "Waveform seekbar"
 msgstr "波形進度條"
 
 msgid "Waveform"
-msgstr "波形圖"
-
-msgid "Waveforms"
 msgstr "波形圖"
 
 msgid "WebDAV / Nextcloud"
@@ -6341,6 +6377,27 @@ msgstr "{app_name} 自動更新選項無效。"
 msgctxt "Windows installer"
 msgid "Welcome to Rufin Setup"
 msgstr "歡迎使用 Rufin 安裝程序"
+
+#~ msgid "Clear waveform cache"
+#~ msgstr "清除波形圖快取"
+
+#~ msgid "Crossfade mode"
+#~ msgstr "交叉淡入淡出模式"
+
+#~ msgid "Gapless mode"
+#~ msgstr "無縫銜接模式"
+
+#~ msgid "Gapless"
+#~ msgstr "無縫銜接"
+
+#~ msgid "Store waveforms"
+#~ msgstr "儲存波形圖"
+
+#~ msgid "Transition mode"
+#~ msgstr "過渡模式"
+
+#~ msgid "Waveforms"
+#~ msgstr "波形圖"
 
 #~ msgid ""
 #~ "This will write the stored ratings to your files, and also modify them "
