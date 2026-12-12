@@ -24,7 +24,9 @@ impl AndroidMore {
     pub async fn startup_activity_period(
         &self,
     ) -> Result<Option<library::CalendarActivityPeriod>, AndroidError> {
-        let today = glib::DateTime::now_local().map_err(error)?;
+        let Some(today) = rufin_core::local_time::now() else {
+            return Ok(None);
+        };
         let settings = self.settings.load().application.activity_overview.clone();
         if settings.startup_periods(&today).iter().all(Option::is_none) {
             return Ok(None);

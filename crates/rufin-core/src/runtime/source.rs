@@ -103,7 +103,7 @@ pub fn tag_writes_texts(waiting: u64) -> TagWritesTexts {
 pub fn stored_tags_subtitle(last_run: Option<crate::settings::StoredTagsRun>) -> String {
     use localization::{tr, tr_with};
     let ended = last_run.and_then(|run| {
-        let at = glib::DateTime::from_unix_local(run.ended_unix_seconds).ok()?;
+        let at = crate::local_time::at(run.ended_unix_seconds)?;
         Some((run.completed, at.format("%-e %b, %R").ok()?.to_string()))
     });
     match ended {

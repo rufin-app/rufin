@@ -1058,7 +1058,7 @@ pub fn optional_year(year: Option<i64>) -> String {
 
 pub fn display_unix_date(value: Option<i64>) -> String {
     value
-        .and_then(|value| glib::DateTime::from_unix_local(value).ok())
+        .and_then(crate::local_time::at)
         .and_then(|value| value.format("%Y-%m-%d %H:%M").ok())
         .map(|value| value.to_string())
         .unwrap_or_default()

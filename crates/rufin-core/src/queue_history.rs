@@ -148,9 +148,9 @@ fn day_text(at: &glib::DateTime, now: &glib::DateTime) -> String {
 
 /// How long ago a queue stopped, in a word or two.
 fn when_text(at_millis: i64) -> String {
-    let (Ok(at), Ok(now)) = (
-        glib::DateTime::from_unix_local(at_millis / 1000),
-        glib::DateTime::now_local(),
+    let (Some(at), Some(now)) = (
+        crate::local_time::at(at_millis / 1000),
+        crate::local_time::now(),
     ) else {
         return String::new();
     };
@@ -170,8 +170,8 @@ fn saved_text(queue: Option<&sources::ServerQueue>) -> String {
     };
     let client = queue.saved_by.trim();
     let day = (queue.saved_at)
-        .and_then(|at| glib::DateTime::from_unix_local(at).ok())
-        .zip(glib::DateTime::now_local().ok())
+        .and_then(crate::local_time::at)
+        .zip(crate::local_time::now())
         .filter(|(at, now)| now.difference(at).as_hours() >= 24)
         .map(|(at, now)| day_text(&at, &now));
     match (day, client.is_empty()) {

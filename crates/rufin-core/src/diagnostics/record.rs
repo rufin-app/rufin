@@ -70,34 +70,14 @@ pub(super) fn now() -> OffsetDateTime {
     let seconds = {
         let mut offset = OFFSET.lock().unwrap_or_else(|p| p.into_inner());
         if offset.0 != minute {
-            *offset = (minute, local_offset_seconds(now.unix_timestamp()));
+            *offset = (
+                minute,
+                crate::local_time::offset_seconds(now.unix_timestamp()),
+            );
         }
         offset.1
     };
     now.to_offset(UtcOffset::from_whole_seconds(seconds).unwrap_or(UtcOffset::UTC))
-}
-
-#[cfg(not(target_os = "android"))]
-fn local_offset_seconds(unix: i64) -> i32 {
-    glib::DateTime::from_unix_local(unix).map_or(0, |local| local.utc_offset().as_seconds() as i32)
-}
-
-/// Android keeps its time zone where GLib does not look; its C library knows it.
-#[cfg(target_os = "android")]
-#[allow(
-    unsafe_code,
-    reason = "the C library's local time has no safe binding here"
-)]
-fn local_offset_seconds(unix: i64) -> i32 {
-    let mut local = std::mem::MaybeUninit::<libc::tm>::uninit();
-    // SAFETY: `localtime_r` writes only the `tm` it is given, which is read once it says it
-    // filled it.
-    unsafe {
-        if libc::localtime_r(&(unix as libc::time_t), local.as_mut_ptr()).is_null() {
-            return 0;
-        }
-        local.assume_init().tm_gmtoff as i32
-    }
 }
 
 /// A record as the file keeps it.

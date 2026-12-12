@@ -17,6 +17,7 @@ pub mod downloads;
 mod features;
 pub mod feedback;
 pub mod filters;
+pub mod local_time;
 pub mod mix;
 pub mod paths;
 pub mod playback;
