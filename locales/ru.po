@@ -3936,6 +3936,9 @@ msgstr "Заполните только недостающую информац�
 msgid "Only the host turns Auto DJ on or off"
 msgstr "Только организатор может включать или выключать функцию «Авто-DJ»"
 
+msgid "Only timed lyrics can be saved as a video's subtitles"
+msgstr ""
+
 msgid "Opacity (%)"
 msgstr "Прозрачность (%)"
 

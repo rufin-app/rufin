@@ -3845,6 +3845,9 @@ msgstr "Ne renseignez que les informations manquantes"
 msgid "Only the host turns Auto DJ on or off"
 msgstr "Seul l’hôte active ou désactive Auto DJ"
 
+msgid "Only timed lyrics can be saved as a video's subtitles"
+msgstr ""
+
 msgid "Opacity (%)"
 msgstr "Opacité (%)"
 

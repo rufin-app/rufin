@@ -3854,6 +3854,9 @@ msgstr "Nur fehlende Informationen ausfüllen"
 msgid "Only the host turns Auto DJ on or off"
 msgstr "Nur der Gastgeber kann den Auto-DJ ein- oder ausschalten."
 
+msgid "Only timed lyrics can be saved as a video's subtitles"
+msgstr ""
+
 msgid "Opacity (%)"
 msgstr "Deckkraft (%)"
 

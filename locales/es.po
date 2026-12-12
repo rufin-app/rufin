@@ -3770,6 +3770,9 @@ msgstr "Solo rellenar información faltante"
 msgid "Only the host turns Auto DJ on or off"
 msgstr "Solo el hospedador puede apagar o prender el Auto DJ"
 
+msgid "Only timed lyrics can be saved as a video's subtitles"
+msgstr ""
+
 msgid "Opacity (%)"
 msgstr "Opacidad (%)"
 

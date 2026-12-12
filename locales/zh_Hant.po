@@ -3624,6 +3624,9 @@ msgstr ""
 msgid "Only the host turns Auto DJ on or off"
 msgstr "僅房主可開關自動 DJ"
 
+msgid "Only timed lyrics can be saved as a video's subtitles"
+msgstr ""
+
 msgid "Opacity (%)"
 msgstr "不透明度 (%)"
 
