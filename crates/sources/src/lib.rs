@@ -109,6 +109,7 @@ pub(crate) async fn searched(
     let page = source
         .live_search(catalog, query, [Some(0); 3], None)
         .await
+        .unwrap()
         .unwrap();
     let mut searched = Searched {
         tracks: Vec::new(),
