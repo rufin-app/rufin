@@ -335,6 +335,11 @@ msgid ""
 msgstr ""
 
 msgid ""
+"While this is on nothing else is needed: “Write stored values” is only for "
+"what Rufin held before"
+msgstr ""
+
+msgid ""
 "You have set Rufin to automatically download your entire library. This can "
 "use a lot of data. Do you confirm?"
 msgstr "Rufin 已設定為自動下載您的整個媒體庫。這可能消耗大量流量。是否確認？"
@@ -424,6 +429,11 @@ msgstr ""
 
 msgid "About the public relays"
 msgstr "關於公共中繼"
+
+#, fuzzy
+#| msgid "Automatically write tags to files"
+msgid "About writing tags to files"
+msgstr "自動將評分寫入檔案"
 
 msgid "Absolute"
 msgstr "絕對"
@@ -2724,6 +2734,12 @@ msgstr "最近 7 天"
 
 msgid "Last played"
 msgstr "最後播放"
+
+msgid "Last run completed on {date}"
+msgstr ""
+
+msgid "Last run on {date} did not finish"
+msgstr ""
 
 msgid "Last year"
 msgstr "去年"
@@ -5786,6 +5802,9 @@ msgstr "使用者名稱"
 
 msgid "Uses available karaoke lyrics or fetches them from the internet"
 msgstr "使用現有卡拉 OK 歌詞，或從網路獲取"
+
+msgid "Values are written as they change"
+msgstr ""
 
 msgid "Verification Code"
 msgstr "驗證碼"
