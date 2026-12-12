@@ -73,7 +73,7 @@ body:
   - type: dropdown
     id: source
     attributes:
-      label: Source
+      label: Playback source
       multiple: true
       options:
         - Local files
@@ -81,12 +81,12 @@ body:
         - Emby
         - Plex
         - Navidrome
-        - Other Subsonic server
+        - Other Subsonic server (please specify)
         - WebDAV
         - SMB
         - Internet radio
         - Rufin Connect/Rooms
-        - Not source related
+        - Not related
     validations:
       required: true
 
