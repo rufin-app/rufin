@@ -328,6 +328,11 @@ msgid ""
 msgstr ""
 
 msgid ""
+"While this is on nothing else is needed: \342\200\234Write stored "
+"values\342\200\235 is only for what Rufin held before"
+msgstr ""
+
+msgid ""
 "You have set Rufin to automatically download your entire library. This can "
 "use a lot of data. Do you confirm?"
 msgstr ""
@@ -417,6 +422,9 @@ msgid "About crossfade behavior"
 msgstr ""
 
 msgid "About the public relays"
+msgstr ""
+
+msgid "About writing tags to files"
 msgstr ""
 
 msgid "Absolute"
@@ -2746,6 +2754,14 @@ msgid "Last 7 days"
 msgstr ""
 
 msgid "Last played"
+msgstr ""
+
+#, rust-format
+msgid "Last run completed on {date}"
+msgstr ""
+
+#, rust-format
+msgid "Last run on {date} did not finish"
 msgstr ""
 
 msgid "Last year"
@@ -5847,6 +5863,9 @@ msgid "Username"
 msgstr ""
 
 msgid "Uses available karaoke lyrics or fetches them from the internet"
+msgstr ""
+
+msgid "Values are written as they change"
 msgstr ""
 
 msgid "Verification Code"

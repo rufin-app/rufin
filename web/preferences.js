@@ -692,8 +692,15 @@ function showRatingWrites() {
   $("pref-tag-writes").checked = setting.enabled;
   $("pref-tag-writes-title").textContent = setting.texts.title;
   $("pref-tag-writes-subtitle").textContent = setting.texts.subtitle;
+  $("pref-tag-writes-tip-button").title = setting.texts.tip_label;
+  $("pref-tag-writes-tip-button").ariaLabel = setting.texts.tip_label;
+  $("pref-tag-writes-tip").replaceChildren(...setting.texts.tip.split("\n\n").map((text) => {
+    const paragraph = document.createElement("p");
+    paragraph.textContent = text;
+    return paragraph;
+  }));
   $("pref-stored-tags-title").textContent = setting.texts.stored_title;
-  $("pref-stored-tags-subtitle").textContent = setting.texts.stored_subtitle;
+  $("pref-stored-tags-subtitle").textContent = setting.stored_subtitle;
   $("stored-tags-heading").textContent = setting.texts.heading;
   $("stored-tags-body").textContent = setting.texts.body;
   $("stored-tags-confirm").textContent = setting.texts.confirm;

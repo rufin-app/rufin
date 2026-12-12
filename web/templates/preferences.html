@@ -454,7 +454,8 @@
         </div>
         <h4>{{ localization::tr("Files") }}</h4>
         <div class="pref-group">
-          <label class="pref-row"><span class="pref-label"><span id="pref-tag-writes-title"></span><small id="pref-tag-writes-subtitle"></small></span><input type="checkbox" role="switch" id="pref-tag-writes" /></label>
+          <label class="pref-row"><span class="pref-label"><span id="pref-tag-writes-title"></span><small id="pref-tag-writes-subtitle"></small></span><button type="button" class="icon-button" id="pref-tag-writes-tip-button" data-tip="pref-tag-writes-tip" popovertarget="pref-tag-writes-tip">{% call m::icon("rufin-dialog-information-symbolic") %}{% endcall %}</button><input type="checkbox" role="switch" id="pref-tag-writes" /></label>
+          <div id="pref-tag-writes-tip" class="menu-tip" popover="auto"></div>
           <div class="pref-row"><span class="pref-label"><span id="pref-stored-tags-title"></span><small id="pref-stored-tags-subtitle"></small></span><button type="button" id="pref-stored-tags">{{ localization::tr("Write") }}</button></div>
           {% call m::switch("/allow_permanent_delete", localization::tr("Allow permanently deleting tracks"), "") %}{% endcall %}
         </div>

@@ -799,6 +799,7 @@ fn preserve_destination_settings(
         previous.ui.application.backup.schedule.schedule_id.clone();
     incoming.ui.application.backup.schedule.last_successful_at =
         previous.ui.application.backup.schedule.last_successful_at;
+    incoming.sources.stored_tags_run = previous.sources.stored_tags_run;
     for source in incoming.sources.connections_mut() {
         source.credential = match previous
             .sources
