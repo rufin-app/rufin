@@ -352,13 +352,34 @@ fn wait_for_musicbrainz_slot() {
     crate::http::wait_for_slot(&NEXT, MUSICBRAINZ_MIN_INTERVAL);
 }
 
-fn json_ids(value: &Value, collection_pointer: &str) -> Vec<String> {
+/// The albums of a search answer that are the one asked for, best match first: the title
+/// without its version marks and an artist of the credit name it, so a search for one band's
+/// album cannot answer with another's whose names only contain the words asked for.
+fn matching_album_ids(
+    value: &Value,
+    collection_pointer: &str,
+    artist: &str,
+    album: &str,
+) -> Vec<String> {
     let Some(items) = value.pointer(collection_pointer).and_then(Value::as_array) else {
         return Vec::new();
     };
+    let title = names::name_key(names::base_title(album));
+    let mut wanted_artists = vec![names::name_key(artist)];
+    wanted_artists.extend(
+        names::credit_artists(artist)
+            .iter()
+            .map(|name| names::name_key(name)),
+    );
     let mut ids = Vec::new();
     for id in items
         .iter()
+        .filter(|item| {
+            item.get("title")
+                .and_then(Value::as_str)
+                .is_some_and(|found| names::name_key(names::base_title(found)) == title)
+                && credit_names_artist(item, &wanted_artists)
+        })
         .filter_map(|item| item.get("id").and_then(Value::as_str))
         .map(str::trim)
         .filter(|id| !id.is_empty())
@@ -414,7 +435,47 @@ fn search_album_identity_ids(
     )
     .map_err(|error| error.to_string())?;
     let value = fetch_musicbrainz_json(client()?, url, context)?;
-    Ok(json_ids(&value, collection_pointer))
+    Ok(matching_album_ids(
+        &value,
+        collection_pointer,
+        artist,
+        album,
+    ))
+}
+
+/// Whether the artist credit of a search answer names one of the `wanted` keys: as the whole
+/// credit, or as one of its artists by name, sort name or alias.
+fn credit_names_artist(item: &Value, wanted: &[String]) -> bool {
+    let credits = item
+        .get("artist-credit")
+        .and_then(Value::as_array)
+        .map(Vec::as_slice)
+        .unwrap_or_default();
+    let whole = credits
+        .iter()
+        .map(|credit| {
+            let name = credit
+                .get("name")
+                .or_else(|| credit.pointer("/artist/name"))
+                .and_then(Value::as_str)
+                .unwrap_or_default();
+            let join = credit
+                .get("joinphrase")
+                .and_then(Value::as_str)
+                .unwrap_or_default();
+            format!("{name}{join}")
+        })
+        .collect::<String>();
+    wanted.contains(&names::name_key(&whole))
+        || credits.iter().any(|credit| {
+            credit
+                .get("name")
+                .and_then(Value::as_str)
+                .is_some_and(|name| wanted.contains(&names::name_key(name)))
+                || credit
+                    .get("artist")
+                    .is_some_and(|artist| wanted.iter().any(|key| artist_answers_to(artist, key)))
+        })
 }
 
 /// The MusicBrainz id of the artist that answers to `name` by its name, sort name or an alias,
@@ -448,26 +509,7 @@ fn named_artist(answer: &Value, wanted: &str) -> Option<String> {
         .and_then(Value::as_array)
         .into_iter()
         .flatten()
-        .filter(|artist| {
-            let aliases = artist
-                .get("aliases")
-                .and_then(Value::as_array)
-                .into_iter()
-                .flatten()
-                .filter_map(|alias| alias.get("name"));
-            [artist.get("name"), artist.get("sort-name")]
-                .into_iter()
-                .flatten()
-                .chain(aliases)
-                .filter_map(Value::as_str)
-                .any(|known| {
-                    names::name_key(known) == wanted
-                        // A sort name reads "family, given".
-                        || known.split_once(", ").is_some_and(|(family, given)| {
-                            names::name_key(&format!("{given} {family}")) == wanted
-                        })
-                })
-        })
+        .filter(|artist| artist_answers_to(artist, wanted))
         .filter_map(|artist| {
             Some((
                 artist.get("id")?.as_str()?,
@@ -479,6 +521,29 @@ fn named_artist(answer: &Value, wanted: &str) -> Option<String> {
         .next()
         .is_none_or(|(_, next)| next + 20 <= score)
         .then(|| artist.to_owned())
+}
+
+/// Whether a MusicBrainz artist carries the name `wanted` keys: by its name, sort name or an
+/// alias.
+fn artist_answers_to(artist: &Value, wanted: &str) -> bool {
+    let aliases = artist
+        .get("aliases")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|alias| alias.get("name"));
+    [artist.get("name"), artist.get("sort-name")]
+        .into_iter()
+        .flatten()
+        .chain(aliases)
+        .filter_map(Value::as_str)
+        .any(|known| {
+            names::name_key(known) == wanted
+                // A sort name reads "family, given".
+                || known.split_once(", ").is_some_and(|(family, given)| {
+                    names::name_key(&format!("{given} {family}")) == wanted
+                })
+        })
 }
 
 /// The release groups and releases a recording of this artist and title is on, best match
@@ -579,17 +644,39 @@ mod tests {
     }
 
     #[test]
-    fn identity_results_ignore_empty_and_duplicate_ids() {
+    fn album_search_keeps_only_the_named_album() {
+        let group = |id: &str, title: &str, credit: Value| json!({ "id": id, "title": title, "artist-credit": credit });
+        let air = json!([{ "name": "Air", "artist": { "name": "Air", "sort-name": "Air" } }]);
         let value = json!({
             "release-groups": [
-                { "id": "first" },
-                { "id": "" },
-                { "id": "first" },
-                { "id": "second" }
+                group("first", "Greatest Hits", air.clone()),
+                group("", "Greatest Hits", air.clone()),
+                group("first", "Greatest Hits", air.clone()),
+                group("live", "Greatest Hits Live", air.clone()),
+                group("supply", "Greatest Hits", json!([{ "name": "Air Supply" }])),
+                group("deluxe", "Greatest Hits (Deluxe)", air),
+                group("duet", "Greatest Hits", json!([
+                    { "name": "Jane", "joinphrase": " & ", "artist": { "name": "Jane" } },
+                    { "name": "Moe", "artist": { "name": "Moe" } }
+                ])),
+                group("sorted", "Greatest Hits", json!([
+                    { "name": "Doe", "artist": { "name": "Doe", "sort-name": "Doe, John" } }
+                ])),
             ]
         });
 
-        assert_eq!(json_ids(&value, "/release-groups"), vec!["first", "second"]);
+        assert_eq!(
+            matching_album_ids(&value, "/release-groups", "Air", "Greatest Hits"),
+            vec!["first", "deluxe"]
+        );
+        assert_eq!(
+            matching_album_ids(&value, "/release-groups", "Moe", "Greatest Hits"),
+            vec!["duet"]
+        );
+        assert_eq!(
+            matching_album_ids(&value, "/release-groups", "John Doe", "Greatest Hits"),
+            vec!["sorted"]
+        );
     }
 
     #[test]
