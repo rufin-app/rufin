@@ -3857,6 +3857,9 @@ msgstr "Yalnızca eksik bilgileri doldur"
 msgid "Only the host turns Auto DJ on or off"
 msgstr "Otomatik DJ'i yalnızca ev sahibi açıp kapatabilir"
 
+msgid "Only timed lyrics can be saved as a video's subtitles"
+msgstr ""
+
 msgid "Opacity (%)"
 msgstr "Opaklık (%)"
 

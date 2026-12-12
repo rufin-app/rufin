@@ -3780,6 +3780,9 @@ msgstr "Fyll endast i saknad information"
 msgid "Only the host turns Auto DJ on or off"
 msgstr "Endast värden kan slå på eller av Automatisk DJ"
 
+msgid "Only timed lyrics can be saved as a video's subtitles"
+msgstr ""
+
 msgid "Opacity (%)"
 msgstr "Opacitet (%)"
 

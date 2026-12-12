@@ -4103,6 +4103,9 @@ msgstr ""
 msgid "Only the host turns Auto DJ on or off"
 msgstr ""
 
+msgid "Only timed lyrics can be saved as a video's subtitles"
+msgstr ""
+
 msgid "Opacity (%)"
 msgstr ""
 
