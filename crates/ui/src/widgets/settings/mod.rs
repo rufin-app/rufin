@@ -254,6 +254,7 @@ impl SettingsState {
         confirm.set_response_appearance("turn-on", adw::ResponseAppearance::Suggested);
         confirm.set_default_response(Some("turn-on"));
         confirm.set_close_response("cancel");
+        crate::widgets::popup::hide_popover_while_open(&confirm, parent);
         let settings = Rc::clone(self);
         confirm.choose(
             Some(parent),

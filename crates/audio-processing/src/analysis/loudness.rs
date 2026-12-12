@@ -1,10 +1,12 @@
-//! EBU R128 loudness of one decode, and the gating blocks an album's loudness is combined from.
+//! EBU R128 loudness of one decode, the gating blocks an album's loudness is combined from, and
+//! the audio's cues, which are read from its loudness over time.
 //!
 //! The `ebur128` crate weighs the audio and gives each 400 ms gating block's loudness, the true
 //! peak and the loudness range. The blocks are counted here by tenth of a LU, as its histogram
 //! mode counts them, so they can be stored: integrated loudness, of one track or of an album's
 //! tracks together, is the two-stage gate over those counts.
 
+use super::cues::{Cues, autocue};
 use ebur128::{Channel, EbuR128, Mode, energy_to_loudness};
 use gstreamer_audio as gst_audio;
 
@@ -13,6 +15,9 @@ const FLOOR: f64 = -70.0;
 /// Tenths of a LU from the floor up to +5 LUFS.
 const BINS: usize = 750;
 const BLOCKS_VERSION: u8 = 1;
+/// What a reading without sound counts as, in LUFS: about the lowest the meter autocue reads
+/// from gives.
+const SILENCE: f64 = -120.0;
 
 /// How many gating blocks of some audio fell in each tenth of a LU.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -97,24 +102,30 @@ pub struct AnalyzedLoudness {
     pub blocks: GatingBlocks,
 }
 
+/// Meters one decode. The cues are always found; the loudness of the whole is given, with its
+/// true peak and range, only when asked for.
 pub(super) struct Loudness {
     meter: EbuR128,
-    /// Samples in 100 ms: the step between gating blocks.
+    /// Samples in 100 ms: the step between gating blocks, and between the readings the cues
+    /// are found from.
     step: usize,
     held: Vec<f32>,
     steps: u32,
     blocks: GatingBlocks,
+    /// The loudness of the last 400 ms after each step, in LUFS.
+    momentary: Vec<f64>,
+    whole: bool,
 }
 
 impl Loudness {
-    pub(super) fn new(info: &gst_audio::AudioInfo) -> Result<Self, String> {
+    pub(super) fn new(info: &gst_audio::AudioInfo, whole: bool) -> Result<Self, String> {
         let error = |error: ebur128::Error| error.to_string();
-        let mut meter = EbuR128::new(
-            info.channels(),
-            info.rate(),
-            Mode::M | Mode::LRA | Mode::TRUE_PEAK | Mode::HISTOGRAM,
-        )
-        .map_err(error)?;
+        let mode = if whole {
+            Mode::M | Mode::LRA | Mode::TRUE_PEAK | Mode::HISTOGRAM
+        } else {
+            Mode::M
+        };
+        let mut meter = EbuR128::new(info.channels(), info.rate(), mode).map_err(error)?;
         let positions = info
             .positions()
             .ok_or_else(|| "decoded audio has no usable channel positions".to_string())?;
@@ -130,6 +141,8 @@ impl Loudness {
             held: Vec::new(),
             steps: 0,
             blocks: GatingBlocks::default(),
+            momentary: Vec::new(),
+            whole,
         })
     }
 
@@ -161,32 +174,45 @@ impl Loudness {
             .add_frames_f32(step)
             .map_err(|error| error.to_string())?;
         self.steps += 1;
+        let momentary = (self.meter.loudness_momentary()).map_err(|error| error.to_string())?;
+        self.momentary.push(momentary.max(SILENCE));
         if self.steps >= 4 {
-            self.blocks.count(
-                self.meter
-                    .loudness_momentary()
-                    .map_err(|error| error.to_string())?,
-            );
+            self.blocks.count(momentary);
         }
         Ok(())
     }
 
-    pub(super) fn finish(mut self) -> Result<AnalyzedLoudness, String> {
+    /// The cues of audio `length_micros` long, None for audio with no loudness, and the
+    /// loudness of the whole where it was asked for.
+    pub(super) fn finish(
+        mut self,
+        length_micros: u64,
+    ) -> Result<(Option<Cues>, Option<AnalyzedLoudness>), String> {
         let error = |error: ebur128::Error| error.to_string();
-        // What is left is under one step: it reaches the peak, and no further block.
+        // What is left is under one step: it reaches the peak and is the last reading, and
+        // no further block.
         self.meter.add_frames_f32(&self.held).map_err(error)?;
+        if !self.held.is_empty() {
+            (self.momentary).push(self.meter.loudness_momentary().map_err(error)?.max(SILENCE));
+        }
+        let integrated_lufs = integrated_loudness([&self.blocks]);
+        let cues = integrated_lufs.map(|lufs| autocue(&self.momentary, lufs, length_micros));
+        if !self.whole {
+            return Ok((cues, None));
+        }
+        let blocks = self.blocks;
         let mut true_peak = 0.0_f64;
         for channel in 0..self.meter.channels() {
             true_peak = true_peak.max(self.meter.true_peak(channel).map_err(error)?);
         }
-        let integrated_lufs = integrated_loudness([&self.blocks]);
         let range = self.meter.loudness_range().map_err(error)?;
-        Ok(AnalyzedLoudness {
+        let whole = AnalyzedLoudness {
             integrated_lufs,
             true_peak,
             range: integrated_lufs.and(range.is_finite().then_some(range)),
-            blocks: self.blocks,
-        })
+            blocks,
+        };
+        Ok((cues, Some(whole)))
     }
 }
 
@@ -275,12 +301,12 @@ mod tests {
     }
 
     fn measure(samples: &[f32]) -> AnalyzedLoudness {
-        let mut loudness = Loudness::new(&info()).expect("loudness meter");
+        let mut loudness = Loudness::new(&info(), true).expect("loudness meter");
         // Uneven pieces, as a decoder hands them over.
         for piece in samples.chunks(2 * 1_777) {
             loudness.add(piece).expect("measure");
         }
-        loudness.finish().expect("loudness")
+        (loudness.finish(0).expect("loudness").1).expect("the loudness of the whole")
     }
 
     /// What the crate's own gate says for the same audio.

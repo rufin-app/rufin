@@ -93,12 +93,16 @@ pub struct PlayerPreferenceOptions {
 pub struct PlaybackRows {
     /// Crossfade duration and Skip same-album crossfade: while tracks crossfade.
     pub crossfade: bool,
+    /// Skip silence between tracks: unless the overlap is fitted to each track's sound, which
+    /// leaves the silence out itself.
+    pub skip_silence: bool,
     /// Normalization scope: while loudness is normalized.
     pub normalization_scope: bool,
     /// Target loudness: while normalization is EBU R128.
     pub target_loudness: bool,
-    /// Why speed, loudness normalization, the equalizer and effects, crossfade and fades are
-    /// off, their settings kept; None while they apply.
+    /// Why speed, loudness normalization, the equalizer and effects, and the fade on play
+    /// and pause are off, their settings kept; None while they apply. Crossfade is not among
+    /// them: a bit-perfect output plays two tracks of one format over each other.
     pub processing_off: Option<String>,
 }
 
@@ -110,12 +114,88 @@ pub(crate) const BIT_PERFECT_PROCESSING_OFF: &str =
 #[cfg_attr(feature = "bindings", uniffi::export)]
 pub fn playback_rows(playback: PlaybackSettings) -> PlaybackRows {
     PlaybackRows {
-        crossfade: playback.transition_mode == PlaybackTransitionMode::Crossfade,
+        crossfade: playback.transition_mode != PlaybackTransitionMode::Off,
+        skip_silence: playback.transition_mode != PlaybackTransitionMode::Adaptive,
         normalization_scope: playback.loudness_normalization != LoudnessNormalization::Off,
         target_loudness: playback.loudness_normalization == LoudnessNormalization::EbuR128,
         processing_off: playback
             .bit_perfect()
             .then(|| localization::tr(BIT_PERFECT_PROCESSING_OFF)),
+    }
+}
+
+/// The words of the crossfade settings.
+#[cfg_attr(feature = "bindings", derive(uniffi::Record))]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
+pub struct TransitionTexts {
+    pub title: String,
+    pub off: String,
+    pub fixed: String,
+    pub adaptive: String,
+    /// The tip beside the choice: the name of its button, what each behavior does in the
+    /// order of the choice, and what holds whichever one fades.
+    pub tip_label: String,
+    pub tip: Vec<TransitionTip>,
+    pub tip_note: String,
+    /// The seconds setting: how long tracks overlap, and the longest they do while the
+    /// overlap is fitted to them.
+    pub seconds_title: String,
+    pub skip_silence_title: String,
+    pub skip_silence_subtitle: String,
+}
+
+/// One crossfade behavior in the tip: its name as the choice shows it, and what it does.
+#[cfg_attr(feature = "bindings", derive(uniffi::Record))]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
+pub struct TransitionTip {
+    pub name: String,
+    pub text: String,
+}
+
+#[cfg_attr(feature = "bindings", uniffi::export)]
+pub fn transition_texts(mode: PlaybackTransitionMode) -> TransitionTexts {
+    use localization::tr;
+    let (off, fixed, adaptive) = (tr("Off"), tr("Fixed"), tr("Adaptive"));
+    let tip = [
+        (
+            &off,
+            tr("Each track plays to its end, then the next one starts."),
+        ),
+        (
+            &fixed,
+            tr("Each track fades into the next over the duration you set."),
+        ),
+        (
+            &adaptive,
+            tr(
+                "Each fade follows the music. The next track comes in where the current one drops under its usual loudness, and the current one fades out under it. An ending that runs longer than the longest crossfade is cut short. A sudden ending is not faded, and tracks that run into each other stay joined. Tracks that are not analyzed yet use the fixed fade.",
+            ),
+        ),
+    ]
+    .map(|(name, text)| TransitionTip {
+        name: name.clone(),
+        text,
+    })
+    .into();
+    TransitionTexts {
+        title: tr("Crossfade behavior"),
+        off,
+        fixed,
+        adaptive,
+        tip_label: tr("About crossfade behavior"),
+        tip,
+        tip_note: tr(
+            "While crossfade is on, skipping to another track fades too. On a bit-perfect output, only tracks of the same format fade into each other.",
+        ),
+        seconds_title: if mode == PlaybackTransitionMode::Adaptive {
+            tr("Longest crossfade")
+        } else {
+            tr("Crossfade duration")
+        },
+        skip_silence_title: tr("Skip silence between tracks"),
+        skip_silence_subtitle: tr(
+            "Leave out the silence before and after each track's sound; albums keep their own pauses",
+        ),
     }
 }
 
@@ -131,9 +211,6 @@ pub struct AnalysisTexts {
     pub as_you_play_subtitle: String,
     pub whole_library: String,
     pub whole_library_subtitle: String,
-    /// The switch under the whole-library form that keeps every track's seekbar waveform.
-    pub waveforms_title: String,
-    pub waveforms_subtitle: String,
     /// Android: the switch under the whole-library form that waits for the charger.
     pub charging_title: String,
     pub charging_subtitle: String,
@@ -157,8 +234,6 @@ pub fn analysis_texts() -> AnalysisTexts {
         whole_library_subtitle: tr(
             "Measures every track in the background. This can use significant CPU, battery, and network bandwidth for a long time",
         ),
-        waveforms_title: tr("Store waveforms"),
-        waveforms_subtitle: tr("Keep the seekbar waveform of every track the analysis reads"),
         charging_title: tr("Analyze only while charging"),
         charging_subtitle: tr("The whole-library analysis waits while the device runs on battery"),
         heading: tr("Turn On Audio Analysis?"),

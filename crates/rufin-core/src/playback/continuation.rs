@@ -134,9 +134,10 @@ impl PlaybackOwner {
         )
         .await
         .map_err(string_error)?;
+        let sound = measured_sound(&self.catalog, &playable).await;
         let stream = prepare_media_stream(stream, super::track_loudness(&playable), row);
         tokio::task::spawn_blocking(move || {
-            playback.adopt_local(queue, stream, playing, listen, backend)
+            playback.adopt_local(queue, stream, sound, playing, listen, backend)
         })
         .await
         .map_err(string_error)?

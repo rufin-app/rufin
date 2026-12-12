@@ -9,6 +9,7 @@ use gst::prelude::*;
 use gstreamer as gst;
 use gstreamer_audio as gst_audio;
 use playback::{BackendEvent, RunId};
+use std::collections::VecDeque;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, SyncSender, TrySendError, sync_channel};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::thread;
@@ -22,6 +23,9 @@ const LEVELS_INTERVAL: Duration = Duration::from_millis(33);
 const VISUALIZER_COPY_FRAMES: usize = 32_768;
 // A whole output block (1/25 s) up to 384 kHz.
 const MEASUREMENT_COPY_FRAMES: usize = 16_384;
+/// The blocks a display holds until they are heard: what an output keeps ahead of the
+/// sound, in blocks of 1/25 s.
+const BLOCKS_AHEAD: usize = 12;
 #[derive(Clone)]
 pub(super) struct VisualizerTap {
     pub(super) ignore_volume: bool,
@@ -61,6 +65,7 @@ impl VisualizerTap {
                 samples,
                 sample_rate,
                 duration: playing_time(pad, buffer),
+                lead: lead(pad, buffer),
                 measurement: None,
             };
             match tap.sender.try_send(frame) {
@@ -77,7 +82,7 @@ impl VisualizerTap {
             .and_then(|caps| gst_audio::AudioInfo::from_caps(&caps).ok());
         let pool = Arc::new(Mutex::new(Vec::<Vec<f32>>::new()));
         if let Some(info) = &info {
-            *lock_recover(&pool) = (0..3)
+            *lock_recover(&pool) = (0..BLOCKS_AHEAD)
                 .map(|_| Vec::with_capacity(MEASUREMENT_COPY_FRAMES * info.channels() as usize))
                 .collect();
         }
@@ -91,7 +96,7 @@ impl VisualizerTap {
                 {
                     *info = gst_audio::AudioInfo::from_caps(caps.caps()).ok();
                     if let Some(info) = info.as_ref() {
-                        *lock_recover(&pool) = (0..3)
+                        *lock_recover(&pool) = (0..BLOCKS_AHEAD)
                             .map(|_| {
                                 Vec::with_capacity(
                                     MEASUREMENT_COPY_FRAMES * info.channels() as usize,
@@ -143,6 +148,7 @@ impl VisualizerTap {
                     samples,
                     sample_rate: info.rate(),
                     duration: playing_time(pad, buffer),
+                    lead: lead(pad, buffer),
                     measurement: Some((
                         tap.output.clone().unwrap(),
                         info.channels() as usize,
@@ -173,6 +179,20 @@ fn playing_time(pad: &gst::Pad, buffer: &gst::BufferRef) -> Duration {
     })()
     .unwrap_or_default()
 }
+/// How long until `buffer` is heard: the tap sees a block when the output is handed it,
+/// and the output plays what it holds first.
+fn lead(pad: &gst::Pad, buffer: &gst::BufferRef) -> Duration {
+    (|| {
+        let segment = pad.sticky_event::<gst::event::Segment>(0)?;
+        let segment = segment.segment().downcast_ref::<gst::ClockTime>()?;
+        let plays = segment.to_stream_time(buffer.pts()?)?;
+        let heard = pad.peer_query_position::<gst::ClockTime>()?;
+        Some(Duration::from_nanos(plays.checked_sub(heard)?.nseconds()))
+    })()
+    .unwrap_or_default()
+    // No longer than the blocks a display holds.
+    .min(Duration::from_millis(40) * BLOCKS_AHEAD as u32)
+}
 struct VisualizerFrame {
     slot: Slot,
     pipeline_id: PipelineId,
@@ -180,6 +200,8 @@ struct VisualizerFrame {
     samples: Vec<f32>,
     sample_rate: u32,
     duration: Duration,
+    /// How long after the tap saw it the block is heard.
+    lead: Duration,
     measurement: Option<(String, usize, Arc<Mutex<Vec<Vec<f32>>>>)>,
 }
 /// The newest block a display received and what showing it needs. Between blocks, the
@@ -280,20 +302,38 @@ fn run_visualizer_worker(
     let mut channel_ffts = Vec::<VisualizerFft>::new();
     let mut meter = None::<Playing<(Slot, PipelineId, RunId, String)>>;
     let mut next = Instant::now();
+    // Blocks wait here until they are heard, in the order they came.
+    let mut waiting = VecDeque::<(Instant, VisualizerFrame)>::new();
     loop {
-        let frame = if visualizer.is_none() && meter.is_none() {
-            match receiver.recv() {
+        let wake = waiting
+            .front()
+            .map(|(heard, _)| *heard)
+            .into_iter()
+            .chain((visualizer.is_some() || meter.is_some()).then_some(next))
+            .min();
+        let frame = match wake {
+            None => match receiver.recv() {
                 Ok(frame) => Some(frame),
                 Err(_) => return,
-            }
-        } else {
-            match receiver.recv_timeout(next.saturating_duration_since(Instant::now())) {
-                Ok(frame) => Some(frame),
-                Err(RecvTimeoutError::Timeout) => None,
-                Err(RecvTimeoutError::Disconnected) => return,
+            },
+            Some(wake) => {
+                match receiver.recv_timeout(wake.saturating_duration_since(Instant::now())) {
+                    Ok(frame) => Some(frame),
+                    Err(RecvTimeoutError::Timeout) => None,
+                    Err(RecvTimeoutError::Disconnected) => return,
+                }
             }
         };
-        if let Some(mut frame) = frame {
+        if let Some(frame) = frame {
+            waiting.push_back((Instant::now() + frame.lead, frame));
+        }
+        while waiting
+            .front()
+            .is_some_and(|(heard, _)| *heard <= Instant::now())
+        {
+            let Some((_, mut frame)) = waiting.pop_front() else {
+                break;
+            };
             if let Some((output, channels, pool)) = frame.measurement.take() {
                 if meter_is_live(frame.slot, frame.pipeline_id, frame.run, &output) {
                     let stream = (frame.pipeline_id, frame.run, frame.sample_rate, channels);
@@ -311,7 +351,7 @@ fn run_visualizer_worker(
                     ));
                 }
                 let mut available = lock_recover(&pool);
-                if available.len() < 3 {
+                if available.len() < BLOCKS_AHEAD {
                     available.push(frame.samples);
                 }
             } else if visualizer_pipeline_is_live(&shared, frame.slot, frame.pipeline_id, frame.run)

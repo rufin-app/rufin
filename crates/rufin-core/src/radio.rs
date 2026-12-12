@@ -15,6 +15,7 @@ pub(crate) async fn radio_candidates(
     source_owner: Arc<SourceOwner>,
     selected: Option<SelectedLibrary>,
     seed: RadioSeed,
+    steady_tempo: library::SteadyTempo,
     requested: usize,
     cancellation: &ReadCancellation,
 ) -> Result<Vec<TrackKey>, String> {
@@ -24,6 +25,7 @@ pub(crate) async fn radio_candidates(
     let taste = library::RadioTaste {
         same_artist: settings.application.auto_dj_same_artist,
         skip_low_rated: settings.application.auto_dj_skip_low_rated,
+        steady_tempo: (settings.application.auto_dj_steady_tempo).then_some(steady_tempo),
     };
     let seed_source = catalog
         .radio_source(&seed, cancellation)

@@ -14,8 +14,8 @@ use sources::{AudioQuality, SourceId};
 use tracing::{debug, warn};
 
 use super::{
-    ActiveDownload, Actor, DownloadAudio, DownloadFailure, DownloadSubject, cache_track_assets,
-    media_source_id, playable, track_download::*,
+    ActiveDownload, Actor, CacheNews, DownloadAudio, DownloadFailure, DownloadSubject,
+    cache_track_assets, media_source_id, playable, track_download::*,
 };
 
 /// Where GStreamer keeps each playing stream whole while it plays; it removes each file
@@ -44,14 +44,16 @@ pub(super) struct Ahead {
     pub(super) wanted: VecDeque<(SourceId, String)>,
     /// The playing track and the ones after it, which the cache does not give up.
     near: HashSet<String>,
+    /// The playing track, while the cache would keep the file its stream reads whole.
+    streamed: Option<String>,
     /// A fetch found no server; the retry tick lets the next one try.
     pub(super) waiting: bool,
-    /// Hears of each track the cache has a copy of now.
-    kept: Option<Sender<String>>,
+    /// Hears of each track the cache has a copy of now, or leaves out.
+    kept: Option<Sender<CacheNews>>,
 }
 
 impl Ahead {
-    pub(super) fn reporting(kept: Sender<String>) -> Self {
+    pub(super) fn reporting(kept: Sender<CacheNews>) -> Self {
         Self {
             kept: Some(kept),
             ..Self::default()
@@ -60,6 +62,7 @@ impl Ahead {
 
     fn settled(&mut self, media_uri: &str) {
         self.wanted.retain(|(_, wanted)| wanted != media_uri);
+        self.streamed.take_if(|streamed| streamed == media_uri);
     }
 }
 
@@ -71,11 +74,12 @@ impl Actor {
 
     /// Follows playback: the tracks after the playing one that have no copy to play are
     /// fetched in their order, and a fetch for a track that is no longer near stops, as does
-    /// the playing track's when its stream is read `whole`, which gives its copy.
+    /// the playing track's when its stream is read `whole`, which gives its copy. `whole` is
+    /// None until the playing track's stream is known.
     pub(super) async fn play_ahead(
         &mut self,
         playing: Option<TrackKey>,
-        whole: bool,
+        whole: Option<bool>,
         upcoming: Vec<TrackKey>,
         active: &mut Vec<ActiveDownload>,
     ) {
@@ -93,11 +97,18 @@ impl Actor {
             .collect::<Vec<_>>();
         let mut wanted = VecDeque::new();
         let mut local = HashMap::new();
+        let mut kept = None;
         if self.stream_cache_limit() > 0 {
             for media_uri in &upcoming {
                 if let Some(source_id) = self.wants_copy(media_uri, &mut local).await {
                     wanted.push_back((source_id, media_uri.clone()));
                 }
+            }
+            // A stream not known yet may be read whole.
+            if let Some(playing) = playing.as_ref().filter(|_| whole != Some(false))
+                && self.wants_copy(playing, &mut local).await.is_some()
+            {
+                kept = Some(playing.clone());
             }
         }
         debug!(
@@ -107,9 +118,10 @@ impl Actor {
         );
         self.ahead.near = playing.iter().chain(&upcoming).cloned().collect();
         self.ahead.wanted = wanted;
+        self.ahead.streamed = kept;
         self.ahead.waiting = false;
         let near = self.ahead.near.clone();
-        let streamed = playing.as_ref().filter(|_| whole);
+        let streamed = playing.as_ref().filter(|_| whole == Some(true));
         self.abort_matching(active, false, |download| {
             download.subject == DownloadSubject::StreamCache
                 && (!near.contains(&download.media_uri)
@@ -150,6 +162,16 @@ impl Actor {
         }
         let quality = self.settings.stream_quality();
         (!self.has_copy(media_uri, quality).await).then_some(source_id)
+    }
+
+    /// Whether the cache is about to have a copy of the track: it fetches the track or is to,
+    /// keeps the file its stream read, or would keep the one the playing stream reads whole.
+    pub(super) fn copy_expected(&self, media_uri: &str, active: &[ActiveDownload]) -> bool {
+        self.ahead.streamed.as_deref() == Some(media_uri)
+            || (self.ahead.wanted.iter()).any(|(_, wanted)| wanted == media_uri)
+            || (active.iter()).any(|download| {
+                download.subject == DownloadSubject::StreamCache && download.media_uri == media_uri
+            })
     }
 
     /// Keeps the track's own file that its stream read whole, as a fetch would have kept it,
@@ -254,9 +276,13 @@ impl Actor {
             .cloned()
     }
 
-    /// A track of the cache cannot have a copy.
+    /// A track of the cache cannot have a copy. Playback hears of it: analysis, which waited
+    /// for the copy, reads the track from its server.
     pub(super) fn settle_ahead(&mut self, media_uri: &str) {
         self.ahead.settled(media_uri);
+        if let Some(kept) = &self.ahead.kept {
+            let _ = kept.try_send(CacheNews::LeftOut);
+        }
     }
 
     /// The cache has a copy of a track now. Playback hears of it, since a copy only the
@@ -264,7 +290,7 @@ impl Actor {
     pub(super) fn kept_ahead(&mut self, media_uri: &str) {
         self.ahead.settled(media_uri);
         if let Some(kept) = &self.ahead.kept {
-            let _ = kept.try_send(media_uri.to_owned());
+            let _ = kept.try_send(CacheNews::Kept(media_uri.to_owned()));
         }
     }
 
@@ -301,7 +327,7 @@ impl Actor {
             }
             Some(DownloadFailure::Item(error) | DownloadFailure::NeedsAttention(error)) => {
                 debug!(%error, %media_uri, "the stream cache left a track out");
-                self.ahead.settled(&media_uri);
+                self.settle_ahead(&media_uri);
                 if let Err(error) = discard_staging(&paths).await {
                     warn!(%error, %media_uri, "could not remove a stream cache transfer");
                 }

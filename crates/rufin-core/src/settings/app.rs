@@ -304,10 +304,6 @@ preference_group!(#[cfg_attr(feature = "bindings", derive(uniffi::Record))] Appl
     write_tags: bool = false;
     #[serde(default)]
     analysis_form: AnalysisForm = AnalysisForm::Off => set_analysis_form;
-    /// Whether the whole-library analysis keeps each track's seekbar outline. Off, only
-    /// tracks that play get one.
-    #[serde(default = "default_true")]
-    store_library_waveforms: bool = true => set_store_library_waveforms;
     /// Android: whether the whole-library analysis waits until the device charges.
     #[serde(default = "default_true")]
     analysis_while_charging: bool = true => set_analysis_while_charging;
@@ -353,6 +349,10 @@ preference_group!(#[cfg_attr(feature = "bindings", derive(uniffi::Record))] Appl
     /// Leaves tracks rated two stars or lower out of radio and Auto DJ.
     #[serde(default)]
     auto_dj_skip_low_rated: bool = false => set_auto_dj_skip_low_rated;
+    /// Whether Rufin's radio and Auto DJ picks prefer tracks near the tempo of the track they
+    /// follow.
+    #[serde(default = "default_true")]
+    auto_dj_steady_tempo: bool = true => set_auto_dj_steady_tempo;
     #[serde(default)]
     external_site_links: ExternalSiteLinkSettings = ExternalSiteLinkSettings::default() => set_external_site_links;
     #[serde(default)]

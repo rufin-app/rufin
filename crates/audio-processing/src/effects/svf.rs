@@ -255,6 +255,7 @@ struct State {
     /// The outgoing layout and how many frames it has faded.
     fading: Option<(Chain, usize)>,
     running: bool,
+    /// The frame being processed, then the outgoing layout's copy of it; kept between blocks.
     scratch: Vec<f64>,
 }
 
@@ -305,19 +306,20 @@ impl State {
     fn process(&mut self, data: &mut [u8]) {
         let glide = self.glide();
         let channels = self.channels.max(1);
-        let mut frame = vec![0.0; channels];
-        self.scratch.resize(channels, 0.0);
+        let mut scratch = std::mem::take(&mut self.scratch);
+        scratch.resize(channels * 2, 0.0);
+        let (frame, outgoing_frame) = scratch.split_at_mut(channels);
         for bytes in data.chunks_exact_mut(channels * 8) {
             for (sample, bytes) in frame.iter_mut().zip(bytes.chunks_exact(8)) {
                 *sample = f64::from_ne_bytes(bytes.try_into().unwrap());
             }
             if let Some((outgoing, faded)) = &mut self.fading {
-                self.scratch.copy_from_slice(&frame);
-                outgoing.process(&mut self.scratch, glide);
-                self.current.process(&mut frame, glide);
+                outgoing_frame.copy_from_slice(frame);
+                outgoing.process(outgoing_frame, glide);
+                self.current.process(frame, glide);
                 *faded += 1;
                 let t = *faded as f64 / glide as f64;
-                for (sample, old) in frame.iter_mut().zip(&self.scratch) {
+                for (sample, old) in frame.iter_mut().zip(outgoing_frame.iter()) {
                     *sample = old + (*sample - old) * t;
                 }
                 if *faded >= glide {
@@ -325,12 +327,13 @@ impl State {
                     self.apply();
                 }
             } else {
-                self.current.process(&mut frame, glide);
+                self.current.process(frame, glide);
             }
             for (sample, bytes) in frame.iter().zip(bytes.chunks_exact_mut(8)) {
                 bytes.copy_from_slice(&sample.to_ne_bytes());
             }
         }
+        self.scratch = scratch;
     }
 }
 
@@ -524,6 +527,42 @@ mod tests {
             }
         }
         assert!(peak < 1.5, "peak {peak}");
+    }
+
+    /// A stream sounds the same however it is cut into blocks, through a crossfade too.
+    #[test]
+    fn block_sizes_do_not_change_the_output() {
+        let render = |frames: usize| {
+            let mut state = State {
+                rate: 48_000,
+                channels: 2,
+                ..Default::default()
+            };
+            state.target = Some(Design::new(
+                &[filter(FilterKind::Peak, 6.0, 2.0)],
+                -6.0,
+                48_000,
+            ));
+            state.apply();
+            state.running = true;
+            state.target = Some(Design::new(
+                &[
+                    filter(FilterKind::LowShelf, 4.0, 0.7),
+                    filter(FilterKind::Peak, -3.0, 1.0),
+                ],
+                0.0,
+                48_000,
+            ));
+            state.apply();
+            let mut bytes: Vec<u8> = (0..9600)
+                .flat_map(|n| (f64::from(n) * 0.37).sin().to_ne_bytes())
+                .collect();
+            for block in bytes.chunks_mut(frames * 16) {
+                state.process(block);
+            }
+            bytes
+        };
+        assert!(render(4800) == render(7));
     }
 
     /// Saved presets keep their sound: the cookbook biquads the GStreamer bank ran.

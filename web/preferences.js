@@ -11,14 +11,13 @@ let values = {};
 // Each setting's default, by its path.
 let defaults = {};
 let shown = null;
-// The setting whose change opened the dialog that turns analysis on.
+// The setting whose change waits for the dialog that turns analysis on, if one does.
 let awaitsAnalysis = null;
 // The quality every source streams in, and the one the shown source streams in.
 let streamQuality = null;
 
 // The rows that change the sound, which a bit-perfect output leaves off.
 const processing = [
-  "/playback/transition_mode", "/playback/crossfade_seconds", "/playback/skip_same_album_crossfade",
   "/playback/loudness_normalization", "/playback/loudness_normalization_scope", "/playback/ebu_r128_target_lufs",
   "/playback/audio_fade_on_status_change", "/playback/playback_rate", "/playback/preserve_pitch",
 ];
@@ -108,12 +107,12 @@ function show(preferences) {
     button.hidden = preferences.sections[button.dataset.resetSection] !== false;
   for (const node of document.querySelectorAll("[data-playback-row]"))
     node.hidden = !preferences.playback_rows[node.dataset.playbackRow];
+  // The seconds row says what the seconds set under the chosen behavior.
+  for (const node of document.querySelectorAll("[data-transition-seconds]")) node.textContent = preferences.transition.seconds_title;
   for (const node of document.querySelectorAll("[data-analysis-text]"))
     node.textContent = preferences.analysis[node.dataset.analysisText];
   $("analysis-form-heading").textContent = preferences.analysis.heading;
   $("analysis-form-body").textContent = preferences.analysis.body;
-  // Only the whole-library analysis reads tracks that never play.
-  $("pref-store-waveforms").hidden = values["/analysis_form"] !== "WholeLibrary";
   // A bit-perfect output leaves Preferences' rows that change the sound off and says why, as GTK's.
   const off = preferences.playback_rows.processing_off;
   for (const path of processing)
@@ -595,6 +594,16 @@ function set(path, value) {
   return save({ operation: "set", path, value });
 }
 
+// Opens the dialog that turns analysis on, As you play picked; confirming saves `waits`, a
+// setting change, after the form.
+function askAnalysis(waits) {
+  const asks = $("analysis-form-dialog");
+  awaitsAnalysis = waits;
+  asks.querySelector("input").checked = true;
+  asks.returnValue = "cancel";
+  asks.showModal();
+}
+
 function controlValue(node) {
   if (node.type === "checkbox") return node.checked;
   if (node.type === "range") return Number(node.value) / (node.dataset.factor || 1);
@@ -788,16 +797,16 @@ function init() {
       // it on comes first, and the control shows the old value until then.
       const measured = (path === "/playback/loudness_normalization" && value === "EbuR128") ||
         (path === "/seekbar_waveform_enabled" && value);
-      if (measured && values["/analysis_form"] === "Off") {
+      const analysisOff = values["/analysis_form"] === "Off";
+      if (measured && analysisOff) {
         show(shown);
-        const asks = $("analysis-form-dialog");
-        awaitsAnalysis = { path, value };
-        asks.querySelector("input").checked = true;
-        asks.returnValue = "cancel";
-        asks.showModal();
+        askAnalysis({ path, value });
         return;
       }
       set(path, value);
+      // Adaptive fits each overlap to what analysis measured and stays chosen without it: the
+      // dialog follows it.
+      if (path === "/playback/transition_mode" && value === "Adaptive" && analysisOff) askAnalysis(null);
     }
     if (event.target.name === "page-size" && event.target.value) save({ operation: "page_size", size: JSON.parse(event.target.value) });
     // A page's tabs: the radios named for them show the part each names.
@@ -855,10 +864,11 @@ function init() {
   $("analysis-form-dialog").addEventListener("close", (event) => {
     if (event.target.returnValue !== "confirm") return;
     const form = event.target.querySelector("input:checked").value;
-    // The form first, then the setting that asked for it.
+    const waits = awaitsAnalysis;
+    // The form first, then the setting that waits for it.
     run(async () => {
-      await api("/preferences", "POST", { operation: "set", path: "/analysis_form", value: form });
-      set(awaitsAnalysis.path, awaitsAnalysis.value);
+      show(await api("/preferences", "POST", { operation: "set", path: "/analysis_form", value: form }));
+      if (waits) set(waits.path, waits.value);
     });
   });
   // The source dialog saved a source: Library shows it.

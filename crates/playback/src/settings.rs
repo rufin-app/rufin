@@ -6,7 +6,7 @@ pub const MIN_EBU_R128_TARGET_LUFS: f64 = -48.0;
 pub const MAX_EBU_R128_TARGET_LUFS: f64 = 0.0;
 /// Labelled stops of each slider, shown under it by every client.
 pub const EBU_R128_TARGET_MARKS: [f64; 7] = [-48.0, -36.0, -30.0, -23.0, -18.0, -12.0, 0.0];
-pub const DEFAULT_CROSSFADE_SECONDS: u8 = 5;
+pub const DEFAULT_CROSSFADE_SECONDS: u8 = 6;
 pub const MIN_CROSSFADE_SECONDS: u8 = 1;
 pub const MAX_CROSSFADE_SECONDS: u8 = 30;
 pub const CROSSFADE_MARKS: [f64; 7] = [1.0, 5.0, 10.0, 15.0, 20.0, 25.0, 30.0];
@@ -25,10 +25,15 @@ const PERCEPTUAL_DB_RANGE: f64 = 50.0;
 #[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
 #[cfg_attr(feature = "bindings", derive(uniffi::Enum))]
 pub enum PlaybackTransitionMode {
+    /// Tracks follow each other without an overlap.
     #[default]
-    #[serde(alias = "Default")]
-    Gapless,
-    Crossfade,
+    #[serde(alias = "Gapless", alias = "Default")]
+    Off,
+    /// Each track overlaps the next for the seconds set.
+    #[serde(alias = "Crossfade")]
+    Fixed,
+    /// The overlap follows how one track ends and the next begins, up to the seconds set.
+    Adaptive,
 }
 
 #[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
@@ -86,11 +91,16 @@ macro_rules! playback_preference_fields {
         $callback! { [$($args)*]
             direct {
                 #[serde(default)]
-                transition_mode: PlaybackTransitionMode = PlaybackTransitionMode::Gapless => set_transition_mode;
+                transition_mode: PlaybackTransitionMode = PlaybackTransitionMode::Off => set_transition_mode;
+                /// How long tracks overlap; the longest overlap while the mode is Adaptive.
                 #[serde(default = "default_crossfade_seconds")]
                 crossfade_seconds: u8 = DEFAULT_CROSSFADE_SECONDS => set_crossfade_seconds;
                 #[serde(default)]
                 skip_same_album_crossfade: bool = false => set_skip_same_album_crossfade;
+                /// The silence a file holds before and after its sound is not played between
+                /// tracks. Tracks of one album keep it.
+                #[serde(default)]
+                skip_silence_between_tracks: bool = false => set_skip_silence_between_tracks;
                 #[serde(default = "default_true")]
                 audio_fade_on_status_change: bool = true => set_audio_fade_on_status_change;
                 #[serde(default = "default_true")]
@@ -453,18 +463,24 @@ mod tests {
     use super::*;
 
     #[test]
-    fn legacy_default_transition_migrates_to_gapless() {
-        let mode = serde_json::from_str::<PlaybackTransitionMode>(r#""Default""#)
-            .expect("deserialize the legacy transition mode");
-
-        assert_eq!(mode, PlaybackTransitionMode::Gapless);
-        assert_eq!(
-            serde_json::to_string(&mode).expect("serialize the migrated transition mode"),
-            r#""Gapless""#
-        );
+    fn saved_transition_modes_read_under_their_new_names() {
+        for (saved, mode, name) in [
+            ("Default", PlaybackTransitionMode::Off, "Off"),
+            ("Gapless", PlaybackTransitionMode::Off, "Off"),
+            ("Crossfade", PlaybackTransitionMode::Fixed, "Fixed"),
+            ("Adaptive", PlaybackTransitionMode::Adaptive, "Adaptive"),
+        ] {
+            let restored = serde_json::from_value::<PlaybackSettings>(
+                serde_json::json!({ "transition_mode": saved }),
+            )
+            .expect("restore a saved transition mode");
+            assert_eq!(restored.transition_mode, mode, "saved as {saved}");
+            let saved_again = serde_json::to_value(restored).expect("serialize the mode");
+            assert_eq!(saved_again["transition_mode"], name);
+        }
         assert_eq!(
             PlaybackSettings::default().transition_mode,
-            PlaybackTransitionMode::Gapless
+            PlaybackTransitionMode::Off
         );
     }
 

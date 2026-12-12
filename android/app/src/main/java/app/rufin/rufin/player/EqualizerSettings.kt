@@ -724,7 +724,7 @@ internal fun PresetTransferDialog(importing: Boolean, text: String, onText: (Str
     val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) operation {
             val contents = withContext(Dispatchers.IO) {
-                context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                context.contentResolver.openInputStream(uri)?.use { presetFileText(it.readBytes()) }
                     ?: kotlin.error(translate("Import"))
             }
             onText(contents)

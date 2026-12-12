@@ -29,6 +29,7 @@ import app.rufin.rufin.shared.playback.RemoteOutputProtocol
 import app.rufin.rufin.core.bitPerfectRowStatus
 import app.rufin.rufin.core.translate
 import app.rufin.rufin.settings.SettingsTarget
+import app.rufin.rufin.settings.InfoTip
 import app.rufin.rufin.settings.LocalOpenSettings
 import app.rufin.rufin.more.MoreDestination
 import app.rufin.rufin.core.bitPerfectTip
@@ -213,20 +214,12 @@ private fun BitPerfectRow(output: BitPerfectOutputView, detail: String?, enabled
 
 /** Holding the output silences everything else on it: the tip beside the switch says so, and leads to the bit-perfect
  *  settings. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun BitPerfectTip(settings: () -> Unit) {
-    val state = rememberTooltipState(isPersistent = true)
-    val scope = rememberCoroutineScope()
     val tip = remember { bitPerfectTip() }
-    val about = translate("About bit-perfect playback")
-    TooltipBox(TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above), state = state, tooltip = {
-        RichTooltip(action = {
-            TextButton({ state.dismiss(); settings() }) { Text(translate("Bit-perfect settings")) }
-        }) { Text(tip) }
-    }) {
-        IconButton({ scope.launch { state.show() } }) { RufinIcon("rufin-dialog-information-symbolic", about) }
-    }
+    InfoTip(translate("About bit-perfect playback"), action = { dismiss ->
+        TextButton({ dismiss(); settings() }) { Text(translate("Bit-perfect settings")) }
+    }) { Text(tip) }
 }
 
 @Composable

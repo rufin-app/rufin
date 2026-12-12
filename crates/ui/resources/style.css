@@ -2556,13 +2556,17 @@ scale.volume-slider trough {
   background: color-mix(in srgb, var(--window-fg-color) 20%, transparent);
 }
 
+/* A row that slides in and out takes its separator along: the line is under what slides,
+   so the rows below move only as far as the row grows. */
 row.playback-transition-options {
   padding: 0;
+  border-bottom: none;
 }
 
 row.playback-transition-options > revealer > list {
   background: transparent;
   color: inherit;
+  border-bottom: 1px solid var(--card-shade-color);
 }
 
 scale.playback-setting-scale > trough,

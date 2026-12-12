@@ -1376,13 +1376,9 @@ fn loading_page(shell: &Rc<Shell>, dialog: Option<&adw::Dialog>) -> (gtk::Widget
         |settings| &mut settings.application.auto_dj_similar_artists,
         |_| {},
     );
-    let (transition, crossfade_options) = crate::player::playback_settings::transition_rows(
-        &shell.player_ui,
-        &shell.settings.current.borrow().playback,
-        220,
-    );
-    playback.add(&transition);
-    playback.add(&crossfade_options);
+    for row in crate::player::playback_settings::transition_rows(shell, 220, true) {
+        playback.add(&row);
+    }
     playback.add(&super::super::general::loudness_normalization_row(
         shell,
         |_| {},

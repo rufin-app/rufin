@@ -117,6 +117,8 @@ impl PlaybackOwner {
                 next: None,
                 start_position_millis: 0,
                 playback_rate: 1.0,
+                skip_fade_millis: 0,
+                fade_in_millis: 0,
             },
         ]
         .into_iter()

@@ -823,6 +823,15 @@ function initLayout() {
       else openPopup($(popup), $(anchor), anchor === "main-menu-button" ? "end" : "center");
     });
   }
+  // A tip opens over its button, wherever its row is.
+  for (const button of document.querySelectorAll("[data-tip]")) {
+    button.removeAttribute("popovertarget");
+    button.addEventListener("click", () => {
+      const tip = $(button.dataset.tip);
+      if (tip.matches(":popover-open")) tip.hidePopover();
+      else openPopup(tip, button, "center");
+    });
+  }
   new ResizeObserver(applyLayout).observe($("app"));
   addEventListener("resize", applyLayout);
   applyLayout();

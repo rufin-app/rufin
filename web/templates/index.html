@@ -682,10 +682,12 @@
         <label class="menu-switch" id="playback-bit-perfect" hidden><span class="pref-label"><span>{{ localization::tr("Bit-perfect playback") }}</span><small id="playback-bit-perfect-status" data-choose-device="{{ localization::tr("Choose a device for bit-perfect playback") }}"></small></span><button type="button" class="icon-button" id="playback-bit-perfect-tip-button" popovertarget="playback-bit-perfect-tip" title="{{ localization::tr("About bit-perfect playback") }}" aria-label="{{ localization::tr("About bit-perfect playback") }}">{% call m::icon("rufin-dialog-information-symbolic") %}{% endcall %}</button><input type="checkbox" role="switch" id="playback-bit-perfect-switch" aria-label="{{ localization::tr("Bit-perfect playback") }}" /></label>
         <div id="playback-bit-perfect-tip" class="menu-tip" popover="auto"><p>{{ rufin_core::settings::presentation::bit_perfect_tip() }}</p><a href="#" id="playback-bit-perfect-settings">{{ localization::tr("Bit-perfect settings") }}</a></div>
         <button class="menu-item" role="menuitem" type="button" id="playback-equalizer"><span>{{ localization::tr("Equalizer") }}</span><span class="menu-state"><span id="playback-equalizer-state"></span>{% call m::icon("rufin-go-next-symbolic") %}{% endcall %}</span></button>
+        <div id="playback-transition">
+          <div class="menu-switch">{% call m::transition_mode("transition-mode") %}{% endcall %}</div>
+          <label class="menu-switch" data-playback-row="crossfade">{% call m::crossfade_seconds_title() %}{% endcall %}<span class="pref-range"><input type="range" step="1" data-setting="/playback/crossfade_seconds" /><output></output></span></label>
+          {% call m::skip_silence("menu-switch") %}{% endcall %}
+        </div>
         <div id="playback-processing">
-          <div class="menu-switch">{{ localization::tr("Transition mode") }}{% call m::transition_mode("transition-mode") %}{% endcall %}</div>
-          <label class="menu-switch" data-playback-row="crossfade">{{ localization::tr("Crossfade duration") }}<span class="pref-range"><input type="range" step="1" data-setting="/playback/crossfade_seconds" /><output></output></span></label>
-          <label class="menu-switch" data-playback-row="crossfade">{{ localization::tr("Skip same-album crossfade") }}<input type="checkbox" role="switch" data-setting="/playback/skip_same_album_crossfade" /></label>
           <label class="menu-switch">{{ localization::tr("Playback speed") }}<span class="pref-range"><input type="range" step="0.05" data-setting="/playback/playback_rate" /><output></output></span></label>
           <label class="menu-switch">{{ localization::tr("Preserve pitch") }}<input type="checkbox" role="switch" data-setting="/playback/preserve_pitch" /></label>
         </div>
@@ -914,7 +916,7 @@
             <div class="pref-group">
               <label class="pref-row"><span class="pref-label"><span>{{ localization::tr("Auto DJ") }}</span></span><input type="checkbox" role="switch" id="welcome-auto-dj" /></label>
               {% call m::switch("/auto_dj_similar_artists", localization::tr("Similar artists from ListenBrainz"), localization::tr("Look up the artists that listeners play alongside the current one")) %}{% endcall %}
-              <div class="pref-row"><span class="pref-label"><span>{{ localization::tr("Transition mode") }}</span></span>{% call m::transition_mode("welcome-transition") %}{% endcall %}</div>
+              <div class="pref-row">{% call m::transition_mode("welcome-transition") %}{% endcall %}</div>
               {% call m::loudness_normalization() %}{% endcall %}
             </div>
             <h4>{{ localization::tr("Rufin Connect") }}</h4>

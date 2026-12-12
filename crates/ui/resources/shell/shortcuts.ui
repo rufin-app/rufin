@@ -227,15 +227,18 @@
       <object class="AdwShortcutsSection" id="section_audio">
         <property name="title" translatable="yes">Audio</property>
         <child>
-          <object class="AdwShortcutsItem" id="shortcut_gapless">
-            <property name="title" translatable="yes">Gapless mode</property>
-            <property name="action-name">win.use-gapless</property>
+          <object class="AdwShortcutsItem" id="shortcut_crossfade_off">
+            <property name="action-name">win.crossfade-off</property>
           </object>
         </child>
         <child>
-          <object class="AdwShortcutsItem" id="shortcut_crossfade">
-            <property name="title" translatable="yes">Crossfade mode</property>
-            <property name="action-name">win.use-crossfade</property>
+          <object class="AdwShortcutsItem" id="shortcut_crossfade_fixed">
+            <property name="action-name">win.crossfade-fixed</property>
+          </object>
+        </child>
+        <child>
+          <object class="AdwShortcutsItem" id="shortcut_crossfade_adaptive">
+            <property name="action-name">win.crossfade-adaptive</property>
           </object>
         </child>
         <child>

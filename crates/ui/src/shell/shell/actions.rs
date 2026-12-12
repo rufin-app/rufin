@@ -1,4 +1,5 @@
 use crate::player::outputs::{select_next_audio_output, select_previous_audio_output};
+use crate::player::playback_settings::{choose_transition_mode, transition_mode_label};
 use std::rc::Rc;
 
 use adw::prelude::*;
@@ -275,20 +276,29 @@ pub(crate) fn install_window_actions(shell: &Rc<Shell>) {
         move || play_saved_mix(&shell, QueuePlacement::Last)
     });
     #[cfg(target_os = "macos")]
-    let gapless_accels = &["<Alt><Meta>g"][..];
+    let crossfade_off_accels = &["<Alt><Meta>g"][..];
     #[cfg(not(target_os = "macos"))]
-    let gapless_accels = &["<Control><Shift>g"][..];
-    add_window_action(shell, "use-gapless", gapless_accels, {
+    let crossfade_off_accels = &["<Control><Shift>g"][..];
+    add_window_action(shell, "crossfade-off", crossfade_off_accels, {
         let shell = Rc::clone(shell);
-        move || set_transition_mode_shortcut(&shell, PlaybackTransitionMode::Gapless)
+        move || set_transition_mode_shortcut(&shell, PlaybackTransitionMode::Off)
     });
     #[cfg(target_os = "macos")]
-    let crossfade_accels = &["<Alt><Meta>c"][..];
+    let crossfade_fixed_accels = &["<Alt><Meta>c"][..];
     #[cfg(not(target_os = "macos"))]
-    let crossfade_accels = &["<Control><Shift>c"][..];
-    add_window_action(shell, "use-crossfade", crossfade_accels, {
+    let crossfade_fixed_accels = &["<Control><Shift>c"][..];
+    add_window_action(shell, "crossfade-fixed", crossfade_fixed_accels, {
         let shell = Rc::clone(shell);
-        move || set_transition_mode_shortcut(&shell, PlaybackTransitionMode::Crossfade)
+        move || set_transition_mode_shortcut(&shell, PlaybackTransitionMode::Fixed)
+    });
+    // Not A: Control+Shift+A unselects all in GTK's lists.
+    #[cfg(target_os = "macos")]
+    let crossfade_adaptive_accels = &["<Alt><Meta>x"][..];
+    #[cfg(not(target_os = "macos"))]
+    let crossfade_adaptive_accels = &["<Control><Shift>x"][..];
+    add_window_action(shell, "crossfade-adaptive", crossfade_adaptive_accels, {
+        let shell = Rc::clone(shell);
+        move || set_transition_mode_shortcut(&shell, PlaybackTransitionMode::Adaptive)
     });
     add_window_action(shell, "mute", &[], {
         let shell = Rc::clone(shell);
@@ -695,15 +705,10 @@ fn set_transition_mode_shortcut(shell: &Rc<Shell>, mode: PlaybackTransitionMode)
     if !shell.products.playback.playback_output().is_local() {
         return;
     }
-    shell
-        .player_ui
-        .update_playback_settings(|settings| settings.transition_mode = mode);
+    choose_transition_mode(shell, mode, &shell.chrome.window);
     shell
         .control_feedback
-        .show_control_feedback_toast(match mode {
-            PlaybackTransitionMode::Gapless => tr("Gapless"),
-            PlaybackTransitionMode::Crossfade => tr("Crossfade"),
-        });
+        .show_control_feedback_toast(transition_mode_label(mode));
 }
 
 fn refresh_selected_library(shell: &Shell) {
@@ -781,6 +786,17 @@ fn show_shortcuts_dialog(shell: &Shell) {
     for (id, accelerator) in platform_accelerators {
         let item: adw::ShortcutsItem = crate::ui_resource::object(&builder, resource, id);
         item.set_accelerator(accelerator);
+    }
+    for (id, mode) in [
+        ("shortcut_crossfade_off", PlaybackTransitionMode::Off),
+        ("shortcut_crossfade_fixed", PlaybackTransitionMode::Fixed),
+        (
+            "shortcut_crossfade_adaptive",
+            PlaybackTransitionMode::Adaptive,
+        ),
+    ] {
+        let item: adw::ShortcutsItem = crate::ui_resource::object(&builder, resource, id);
+        item.set_title(&transition_mode_label(mode));
     }
 
     dialog.connect_map(|dialog| {

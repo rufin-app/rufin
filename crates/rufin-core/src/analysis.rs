@@ -1,8 +1,9 @@
 //! What Rufin measures from a track's audio, and when. One decode finds everything
 //! `audio_processing::analyze_audio` measures and stores it under the audio's hash, so a track
-//! is decoded once whoever asks: the near queue (the playing track and the next few), a client
-//! that needs one fact now (the seekbar's outline, a fingerprint to look up), or the pass over
-//! the whole selected library.
+//! is decoded once whoever asks: the near queue (the playing track and the next few), the pass
+//! over the whole selected library, or a client that needs one fact now (the lyrics editor's
+//! outline, a fingerprint to look up). The audio is a copy on this device when there is one,
+//! else the source's stream.
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -27,20 +28,19 @@ use crate::source::{Shared, SourceOwner};
 /// How many tracks after the playing one the near queue reaches.
 pub(crate) const NEAR_AHEAD: usize = 3;
 
-/// Why a track is analysed, which decides where its audio may come from and what has to be
-/// stored for the ask to be met.
+/// Why a track is analysed, which decides when its audio may come over the network and what
+/// has to be stored for the ask to be met.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Ask {
-    /// The near queue: only from a file on this device or a copy it keeps.
+    /// The near queue. Not over a metered network, and not while the stream cache is about to
+    /// have a copy of the track.
     Near,
-    /// The whole-library pass: from the source's stream too, unless the network is metered.
-    /// `waveforms` says whether it keeps the outline.
-    Library { waveforms: bool },
-    /// The seekbar's outline of the playing track. With no copy here, only the outline is
-    /// read, from the lowest rate the source streams, and nothing else is stored from it: a
-    /// track its server encodes is not sent a second time at the listening rate.
+    /// The whole-library pass, under the near queue's conditions.
+    Library,
+    /// The outline the lyrics editor shows, asked for by hand: over any network.
     Outline,
-    /// A fingerprint to look up: from the source's own audio.
+    /// A fingerprint to look up, asked for by hand: from the source's own audio, over any
+    /// network.
     Fingerprint,
     /// What is stored, as it is: nothing is decoded.
     Stored,
@@ -49,22 +49,20 @@ pub(crate) enum Ask {
 impl Ask {
     /// Whether what is stored for the audio answers it.
     fn met(self, stored: Option<&AnalysisCopy>, playable: &Playable) -> bool {
-        let Some(stored) = stored else {
+        let Some(copy) = stored else {
             return false;
         };
-        let decoded = stored
-            .decoded
-            .filter(|decoded| decoded.pass >= ANALYSIS_PASS);
+        let decoded = copy.decoded.filter(|decoded| decoded.pass >= ANALYSIS_PASS);
         // Audio that cannot be decoded has nothing more to give.
         if decoded.is_some_and(|decoded| decoded.outcome == DecodeOutcome::Damaged) {
             return true;
         }
         match self {
-            Self::Near | Self::Library { .. } => {
-                decoded.is_some() && (stored.loudness.is_some() || skips_loudness(playable))
+            Self::Near | Self::Library => {
+                decoded.is_some() && copy.waveform.is_some() && !measures_loudness(stored, playable)
             }
-            Self::Outline => stored.waveform.is_some(),
-            Self::Fingerprint => (stored.fingerprint.as_ref())
+            Self::Outline => copy.waveform.is_some(),
+            Self::Fingerprint => (copy.fingerprint.as_ref())
                 .is_some_and(|print| print.version == FINGERPRINT_VERSION),
             Self::Stored => true,
         }
@@ -77,10 +75,20 @@ fn may_be_here(playable: &Playable) -> bool {
     playable.local_uri().is_some() || playable.mapped.is_some() || playable.download.is_some()
 }
 
-/// A track whose source gives it a gain of its own and one for its album has no use for a
-/// measured loudness.
-fn skips_loudness(playable: &Playable) -> bool {
-    playable.gains.track.is_some() && playable.gains.album.is_some()
+/// Whether a decode of the track measures its loudness. Not when its source gives it a gain of
+/// its own and one for its album, nor when a measured one is stored with the gating blocks an
+/// album's loudness is combined from, or without them while the album has a loudness.
+fn measures_loudness(stored: Option<&AnalysisCopy>, playable: &Playable) -> bool {
+    let gains = &playable.gains;
+    if gains.track.is_some() && gains.album.is_some() {
+        return false;
+    }
+    match stored.and_then(|copy| copy.loudness.as_ref()) {
+        Some(loudness) => {
+            loudness.blocks.is_none() && gains.album.is_none() && gains.album_analysed.is_none()
+        }
+        None => true,
+    }
 }
 
 /// Whether the near queue is analysed: in either form, never while analysis is off.
@@ -111,10 +119,11 @@ pub(crate) struct Analysis {
     library: Mutex<Option<ActivePass>>,
     /// The playing track and the ones after it, as playback last named them.
     near: Mutex<Vec<TrackKey>>,
-    /// Tracks whose loudness was just stored: playback plans the next one again with it.
+    /// Tracks analysis just stored something of: playback reads it again for the playing
+    /// track and the next one.
     measured: (
-        async_channel::Sender<String>,
-        async_channel::Receiver<String>,
+        async_channel::Sender<TrackKey>,
+        async_channel::Receiver<TrackKey>,
     ),
 }
 
@@ -203,21 +212,21 @@ impl Feature for LibraryPass {
 }
 
 impl SourceOwner {
-    /// Tracks whose loudness was stored a moment ago, by media URI.
-    pub(crate) fn measured_tracks(&self) -> async_channel::Receiver<String> {
+    /// Tracks analysis stored something of a moment ago: their loudness, their album's, or
+    /// what the decode found of their sound.
+    pub(crate) fn measured_tracks(&self) -> async_channel::Receiver<TrackKey> {
         self.shared.analysis.measured.1.clone()
     }
 
-    /// The playing track and the ones after it: each is analysed from a file here or a copy
-    /// kept here, while anything uses a measurement.
+    /// The playing track and the ones after it: each is analysed while analysis is on.
     pub(crate) fn analyze_near(&self, tracks: Vec<TrackKey>) {
         let analysis = &self.shared.analysis;
         *analysis.near.lock().unwrap_or_else(|p| p.into_inner()) = tracks;
         self.analyze_near_again();
     }
 
-    /// A copy landed on this device, or a setting that uses a measurement turned on: the near
-    /// queue is looked at again.
+    /// A copy landed on this device, the stream cache follows other tracks, the network is no
+    /// longer metered, or analysis turned on: the near queue is looked at again.
     pub(crate) fn analyze_near_again(&self) {
         if !near_wanted(&self.shared.settings.load().ui) {
             return;
@@ -374,9 +383,8 @@ impl SourceOwner {
             // One track at a time: several at once read the disk and take the processor hard
             // enough to starve the player and whatever else the device is doing.
             for track in page {
-                let waveforms = settings.load().ui.application.store_library_waveforms;
-                let ask = Ask::Library { waveforms };
-                if let Err(error) = self.analyze(track, ask, Arc::clone(cancelled)).await
+                let analyzed = self.analyze(track, Ask::Library, Arc::clone(cancelled));
+                if let Err(error) = analyzed.await
                     && !cancelled.load(Ordering::Acquire)
                 {
                     warn!(%track, %error, "could not analyze Track audio");
@@ -417,59 +425,48 @@ impl SourceOwner {
             return Ok(before);
         }
         let settings = &self.shared.settings;
-        // With no copy here the audio comes over the network, which not every ask may use, and
-        // the seekbar's outline takes at the lowest rate. A track with nothing here that could
-        // be a copy is not opened to find that out.
-        let quality = match ask {
-            Ask::Fingerprint => AudioQuality::Original,
-            Ask::Outline if !may_be_here(&playable) => {
-                crate::downloads::audio_quality_with_bitrate(
-                    settings.stream_quality(),
-                    crate::downloads::AUDIO_BITRATES[0],
-                )
-            }
-            _ => settings.stream_quality(),
-        };
+        // With no copy here the audio comes over the network, which the near queue and the
+        // library pass leave alone while it is metered, and while the stream cache is about to
+        // have a copy: that copy is read when it lands.
         let network_refused = match ask {
-            Ask::Near => true,
-            Ask::Library { .. } => settings.metered(),
+            Ask::Near | Ask::Library => {
+                settings.metered() || self.downloads().copy_expected(&playable.media_uri).await
+            }
             Ask::Outline | Ask::Fingerprint | Ask::Stored => false,
         };
+        // A track with nothing here that could be a copy is not opened to find that out.
         if network_refused && !may_be_here(&playable) {
             return Ok(before);
         }
+        let quality = match ask {
+            Ask::Fingerprint => AudioQuality::Original,
+            _ => settings.stream_quality(),
+        };
         let stream = self.analysis_stream(&playable, quality).await?;
         if network_refused && !stream.local_input {
             return Ok(before);
         }
-        let outline_only = ask == Ask::Outline && !stream.local_input;
-        debug!(%track, ?ask, "decoding to analyze");
         let measure = Measure {
-            loudness: !outline_only && !skips_loudness(&playable),
-            tempo: !outline_only,
+            loudness: measures_loudness(before.as_ref(), &playable),
+            tempo: true,
         };
         let local = stream.local_input;
+        debug!(%track, ?ask, local, loudness = measure.loudness, "decoding to analyze");
         let found = tokio::task::spawn_blocking(move || {
             analyze_audio(&stream, measure, || cancelled.load(Ordering::Acquire))
         })
         .await
         .map_err(|error| error.to_string())?;
         let copy = match found {
-            Ok(found) if outline_only => AnalysisCopy {
-                hash,
-                waveform: Some(found.waveform),
-                ..AnalysisCopy::default()
-            },
             Ok(found) => {
                 let outcome = decode_outcome(&found, &playable);
                 // A stream that ends early may be the connection's doing.
                 if outcome == DecodeOutcome::CutShort && !local {
                     return Err("the stream ended before the track's length".into());
                 }
-                let keep_waveform = ask != Ask::Library { waveforms: false };
-                analysis_copy(hash, found, outcome, keep_waveform)
+                analysis_copy(hash, found, outcome)
             }
-            Err(DecodeError::Content(ContentFailure::Corrupt, error)) if !outline_only => {
+            Err(DecodeError::Content(ContentFailure::Corrupt, error)) => {
                 warn!(%track, %error, "Track audio cannot be decoded");
                 AnalysisCopy {
                     hash,
@@ -479,6 +476,7 @@ impl SourceOwner {
                         length_micros: None,
                         audible_micros: None,
                         bpm: None,
+                        cues: None,
                     }),
                     ..AnalysisCopy::default()
                 }
@@ -487,19 +485,28 @@ impl SourceOwner {
         };
         let loudness = copy.loudness.is_some();
         let tagged = loudness || (copy.decoded).is_some_and(|decoded| decoded.bpm.is_some());
-        catalog
+        let changed = catalog
             .put_analysis_copies(&[copy])
             .await
             .map_err(|error| format!("could not store the analysis: {error}"))?;
         drop(held);
+        if changed {
+            self.measured(playable.track);
+        }
         if tagged {
             self.write_measured_tags(playable.source, &[playable.track])
                 .await;
         }
+        // The album's loudness is combined when this was the last member missing.
         if loudness {
-            self.loudness_stored(&playable).await;
+            self.complete_album(AlbumOf::Track(playable.track)).await;
         }
         stored().await
+    }
+
+    /// Something was stored of the track: playback hears of it.
+    fn measured(&self, track: TrackKey) {
+        let _ = (self.shared.analysis.measured.0).try_send(track);
     }
 
     async fn analysis_stream(
@@ -518,13 +525,6 @@ impl SourceOwner {
         )
         .await
         .map_err(|error| error.to_string())
-    }
-
-    /// A track's loudness was stored: playback hears of it, and its album's loudness is
-    /// combined when this was the last member missing.
-    async fn loudness_stored(&self, playable: &Playable) {
-        let _ = (self.shared.analysis.measured.0).try_send(playable.media_uri.clone());
-        self.complete_album(AlbumOf::Track(playable.track)).await;
     }
 
     /// Combines and stores the album's loudness from its members' stored gating blocks, when
@@ -552,6 +552,9 @@ impl SourceOwner {
             .await
         {
             return warn!(%error, "could not store Album loudness");
+        }
+        for member in &members {
+            self.measured(member.track);
         }
         let Some(source) = catalog
             .playable(members[0].track)
@@ -622,12 +625,7 @@ fn decode_outcome(found: &AudioAnalysis, playable: &Playable) -> DecodeOutcome {
     }
 }
 
-fn analysis_copy(
-    hash: [u8; 32],
-    found: AudioAnalysis,
-    outcome: DecodeOutcome,
-    keep_waveform: bool,
-) -> AnalysisCopy {
+fn analysis_copy(hash: [u8; 32], found: AudioAnalysis, outcome: DecodeOutcome) -> AnalysisCopy {
     AnalysisCopy {
         hash,
         loudness: found.loudness.map(|loudness| library::MeasuredLoudness {
@@ -636,7 +634,7 @@ fn analysis_copy(
             range: loudness.range,
             blocks: Some(loudness.blocks.encode()),
         }),
-        waveform: keep_waveform.then_some(found.waveform),
+        waveform: Some(found.waveform),
         fingerprint: found.fingerprint.map(|print| library::FingerprintRow {
             version: FINGERPRINT_VERSION.to_owned(),
             fingerprint: print.encoded,
@@ -648,6 +646,11 @@ fn analysis_copy(
             length_micros: Some(found.length_micros),
             audible_micros: found.audible_micros,
             bpm: found.bpm,
+            cues: found.cues.map(|cues| library::Cues {
+                cue_in_micros: cues.cue_in_micros,
+                cue_out_micros: cues.cue_out_micros,
+                cross_micros: cues.cross_micros,
+            }),
         }),
     }
 }

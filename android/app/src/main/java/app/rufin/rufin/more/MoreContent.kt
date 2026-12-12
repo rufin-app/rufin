@@ -43,6 +43,7 @@ import kotlinx.coroutines.delay
 import app.rufin.rufin.ui.RufinIcon
 import app.rufin.rufin.shared.playback.PlaybackTransitionMode
 import app.rufin.rufin.shared.playback.LoudnessNormalization
+import app.rufin.rufin.shared.rufin_core.transitionTexts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -161,7 +162,14 @@ internal fun MoreContent(model: RufinConnection, preferences: PreferencesConnect
             }
             val start = preferences.applicationSettings?.let { settings -> browse.routes.firstOrNull { it.item.name == settings.startingPage.name }?.title }
             val playback = player.settings?.playback?.let { playback ->
-                listOf(translate(if (playback.transitionMode == PlaybackTransitionMode.CROSSFADE) "Crossfade" else "Gapless"),
+                val mode = playback.transitionMode
+                val transition = remember(mode) { transitionTexts(mode) }
+                val behavior = when (mode) {
+                    PlaybackTransitionMode.OFF -> transition.off
+                    PlaybackTransitionMode.FIXED -> transition.fixed
+                    PlaybackTransitionMode.ADAPTIVE -> transition.adaptive
+                }
+                listOf("${transition.title}: $behavior",
                     when (playback.loudnessNormalization) {
                         LoudnessNormalization.OFF -> null
                         LoudnessNormalization.REPLAY_GAIN -> "ReplayGain"

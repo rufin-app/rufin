@@ -229,6 +229,7 @@ jobs:
           dnf -y --setopt=install_weak_deps=False install "$x86_rpm_path"
           gst-inspect-1.0 --exists playbin3
           gst-inspect-1.0 --exists audiobuffersplit
+          gst-inspect-1.0 --exists audiomixer
 
       - name: Upload RPM artifacts
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7

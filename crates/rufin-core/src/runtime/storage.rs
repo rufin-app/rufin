@@ -4,7 +4,6 @@ pub use library::CacheUsage;
 #[cfg_attr(feature = "bindings", derive(uniffi::Enum))]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum CacheKind {
-    Waveforms,
     Loudness,
     Fingerprints,
     MetadataLookups,
@@ -18,8 +17,7 @@ pub enum CacheKind {
 }
 
 impl CacheKind {
-    pub(crate) const ALL: [Self; 9] = [
-        Self::Waveforms,
+    pub(crate) const ALL: [Self; 8] = [
         Self::Loudness,
         Self::Fingerprints,
         Self::MetadataLookups,
@@ -40,7 +38,6 @@ impl CacheKind {
         match self {
             Self::MetadataLookups => library.clear_metadata_lookup_cache().await,
             Self::Fingerprints => library.clear_fingerprint_cache().await,
-            Self::Waveforms => library.clear_waveform_cache().await,
             Self::Loudness => library.clear_loudness_cache().await,
             Self::JapaneseDictionary => return lyrics.clear_dictionary_cache().await,
             Self::Artwork => return downloads.clear_artwork_cache().await.map_err(string),
@@ -152,11 +149,6 @@ impl ProductHandles {
                 .await
                 .map_err(|error| error.to_string()),
             CacheKind::JapaneseDictionary => self.lyrics.dictionary_cache_usage().await,
-            CacheKind::Waveforms => self
-                .library
-                .waveform_cache_usage()
-                .await
-                .map_err(|error| error.to_string()),
             CacheKind::Loudness => self
                 .library
                 .loudness_cache_usage()

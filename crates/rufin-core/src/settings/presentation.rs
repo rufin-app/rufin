@@ -471,6 +471,7 @@ fn output_alterations_text(changes: &[playback::Alteration]) -> String {
                     .replace("{to}", &to.to_string())
             }
             playback::Alteration::CoreOnly => localization::tr("Core stream only"),
+            playback::Alteration::Mixed => localization::tr("Mixed with another track"),
         })
         .collect::<Vec<_>>()
         .join(" · ")

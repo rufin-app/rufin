@@ -136,7 +136,8 @@ endif()
 # This minimum covers documented formats and the factories Rufin uses directly.
 set(RUFIN_REQUIRED_GSTREAMER_PLUGINS
   coreelements playback typefindfunctions
-  app audiobuffersplit audioconvert audioresample audiofx bs2b equalizer insertbin level volume
+  app audiobuffersplit audioconvert audiomixer audioresample audiofx bs2b equalizer insertbin
+  level volume
   lame debugutilsbad
   soup hls mpegtsdemux rtp rtpmanager rtsp srtp udp
   aiff alaw apetag asf audioparsers autodetect fdkaac flac gme id3demux
@@ -225,6 +226,7 @@ if(RUFIN_VALIDATE_DEVELOPMENT_RUNTIME)
   set(RUFIN_REQUIRED_GSTREAMER_ELEMENTS
     audiobuffersplit
     audioconvert
+    audiomixer
     audioresample
     "${RUFIN_AUDIO_SINK}"
     equalizer-nbands

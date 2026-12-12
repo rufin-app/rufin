@@ -249,14 +249,19 @@ fn playback(products: &ProductHandles) -> Vec<InformationRow> {
             "Transitions",
             [
                 Some(match settings.transition_mode {
-                    PlaybackTransitionMode::Gapless => "gapless".to_string(),
-                    PlaybackTransitionMode::Crossfade => {
-                        format!("crossfade {} s", settings.crossfade_seconds)
+                    PlaybackTransitionMode::Off => "crossfade off".to_string(),
+                    PlaybackTransitionMode::Fixed => {
+                        format!("fixed crossfade {} s", settings.crossfade_seconds)
+                    }
+                    PlaybackTransitionMode::Adaptive => {
+                        format!("adaptive crossfade up to {} s", settings.crossfade_seconds)
                     }
                 }),
-                (settings.transition_mode == PlaybackTransitionMode::Crossfade
+                (settings.transition_mode != PlaybackTransitionMode::Off
                     && settings.skip_same_album_crossfade)
                     .then(|| "not within an album".to_string()),
+                (settings.skip_silence_between_tracks)
+                    .then(|| "silence skipped between tracks".to_string()),
                 Some(on("fade on pause", settings.audio_fade_on_status_change)),
             ]
             .into_iter()

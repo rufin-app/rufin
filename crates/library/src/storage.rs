@@ -22,10 +22,6 @@ impl Catalog {
         self.cached_table_usage("fingerprint").await
     }
 
-    pub async fn waveform_cache_usage(&self) -> LibraryResult<CacheUsage> {
-        self.cached_table_usage("waveform").await
-    }
-
     pub async fn loudness_cache_usage(&self) -> LibraryResult<CacheUsage> {
         let tracks = self.cached_table_usage("loudness").await?;
         let albums = self.cached_table_usage("album_loudness").await?;
@@ -52,10 +48,6 @@ impl Catalog {
 
     pub async fn clear_fingerprint_cache(&self) -> LibraryResult<()> {
         self.clear_cached_table("fingerprint").await
-    }
-
-    pub async fn clear_waveform_cache(&self) -> LibraryResult<()> {
-        self.clear_cached_table("waveform").await
     }
 
     pub async fn clear_loudness_cache(&self) -> LibraryResult<()> {

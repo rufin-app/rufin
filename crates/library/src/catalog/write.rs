@@ -2387,6 +2387,7 @@ mod tests {
                 length_micros: Some(180_000_000),
                 audible_micros: None,
                 bpm: Some(92.4),
+                cues: None,
             }),
             ..Default::default()
         };

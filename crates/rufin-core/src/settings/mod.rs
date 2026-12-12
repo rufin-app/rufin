@@ -9,7 +9,8 @@ pub use app::{
 pub(crate) use player::BIT_PERFECT_PROCESSING_OFF;
 pub use player::{
     AnalysisTexts, BitPerfectChoice, ExternalLyricsProvider, PlaybackRows, PlayerPreferenceOptions,
-    PlayerPreferences, SettingsError, analysis_texts, bit_perfect_choice, playback_rows,
+    PlayerPreferences, SettingsError, TransitionTexts, analysis_texts, bit_perfect_choice,
+    playback_rows, transition_texts,
 };
 pub use preferences::{CommittedPreferences, PreferenceSubscription};
 pub use rufin_connect::IrohRelay;

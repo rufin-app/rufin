@@ -139,6 +139,14 @@ html:not(.enhanced) #track-menu {
   flex: none;
   margin: 0;
 }
+/* The crossfade rows' titles are the menu's size, and their subtitles wrap in the width the
+   other rows give the menu, as GTK's. */
+#playback-transition .pref-label > span:first-child {
+  font-size: inherit;
+}
+#playback-transition .pref-label > small {
+  contain: inline-size;
+}
 /* What a row that opens a page currently holds, before its arrow. */
 .menu-state {
   display: flex;
@@ -151,6 +159,9 @@ html:not(.enhanced) #track-menu {
 }
 .menu-tip > p {
   margin: 0 0 10px;
+}
+.menu-tip > p:last-child {
+  margin-bottom: 0;
 }
 /* A text link, as GTK's label link. */
 .menu-tip > a {
