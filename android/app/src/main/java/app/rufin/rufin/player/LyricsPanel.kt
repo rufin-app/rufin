@@ -21,6 +21,8 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.layout.LastBaseline
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -286,8 +288,10 @@ internal fun OffsetRuler(value: Long, needle: Color, onChange: (Long) -> Unit) {
     }
 }
 
+/** The sung line under the cover. It is as tall as the track's tallest line, laid out unseen, so the room the cover
+ *  leaves it fits every line and stays the same from line to line. */
 @Composable
-internal fun CurrentLyricsPreview(player: PlayerConnection) {
+internal fun CurrentLyricsPreview(player: PlayerConnection, modifier: Modifier = Modifier) {
     LaunchedEffect(player.currentId, player.bridge, player.lyrics?.mediaId) { player.requestLyrics() }
     val current = player.currentLyrics
     val document = current?.document
@@ -298,6 +302,48 @@ internal fun CurrentLyricsPreview(player: PlayerConnection) {
     val frame by rememberLyricsFrame(player, snapshot, karaoke)
     val active = frame?.activeLine?.toInt()
     val highlights = frame?.highlights.orEmpty()
+    val tallest = remember(document, preferences?.showFurigana, preferences?.showRomanization, karaoke) {
+        document?.lines?.indices?.maxByOrNull { previewRows(document.lines[it], preferences) }
+    }
+    Box(modifier) {
+        if (document != null && tallest != null) Box(Modifier.graphicsLayer { alpha = 0f }.clearAndSetSemantics {}) {
+            PreviewLine(document, tallest, preferences, null, fullRows = true)
+        }
+        AnimatedContent(active, Modifier.fillMaxWidth().align(Alignment.CenterStart), transitionSpec = {
+            (slideInVertically(tween(if (reduceMotion) 0 else 180)) { it / 2 } + fadeIn(tween(if (reduceMotion) 0 else 180))) togetherWith
+                (slideOutVertically(tween(if (reduceMotion) 0 else 180)) { -it / 2 } + fadeOut(tween(if (reduceMotion) 0 else 120)))
+        }, label = "currentLyricsLine") { index ->
+            if (document != null && index != null) PreviewLine(document, index, preferences, highlights[index.toUInt()])
+        }
+    }
+}
+
+/** The preview's rows for a line: two for its text alone, which a long line wraps onto, else one for each voice, with
+ *  the readings and translation under it. Furigana take half a row. */
+private fun previewRows(line: AndroidLyricsLine, preferences: UserPreferences?): Float {
+    val voices = line.cueLines.size.coerceAtLeast(1)
+    val furigana = preferences?.showFurigana == true && (line.cueLines.any { it.reading?.segments?.isNotEmpty() == true } ||
+        line.reading?.segments?.isNotEmpty() == true)
+    val romanization = if (preferences?.showRomanization != true) 0
+        else if (preferences.karaokeMode && line.cueLines.any { it.reading?.romanization?.isNotBlank() == true })
+            line.cueLines.count { it.reading?.romanization?.isNotBlank() == true }
+        else if (lineRomanization(line) != null) 1 else 0
+    val translation = if (line.translation != null) 1 else 0
+    val text = if (previewRowsOfText(line, preferences) == 2) 2 else voices
+    return text + (if (furigana) voices * .5f else 0f) + romanization + translation
+}
+
+/** How many rows the line's text may wrap onto: the second only where no reading, translation or second voice takes it. */
+private fun previewRowsOfText(line: AndroidLyricsLine, preferences: UserPreferences?) =
+    if (preferences?.showRomanization == true || preferences?.showFurigana == true || line.translation != null ||
+        line.cueLines.size > 1) 1 else 2
+
+/** One line of the preview. `fullRows` lays its text out on every row it may take, for the preview's height. */
+@Composable
+private fun PreviewLine(document: AndroidLyricsDocument, index: Int, preferences: UserPreferences?,
+    highlights: List<AndroidLyricsHighlight>?, fullRows: Boolean = false) {
+    val line = document.lines.getOrNull(index) ?: return
+    val karaoke = preferences?.karaokeMode == true
     val normal = MaterialTheme.colorScheme.onSurface
     val selected = preferences?.lyricsHighlightColor?.let { playerLyricsColor(it) }
         ?: MaterialTheme.colorScheme.primary
@@ -305,40 +351,31 @@ internal fun CurrentLyricsPreview(player: PlayerConnection) {
     // The preview sits with the player's title, at its start, wherever the lyrics pane aligns its lines.
     val placement = lyricsPlacement(LyricsAlignment.START)
     val fontSize = MaterialTheme.typography.bodyLarge.fontSize.value.toInt()
-    AnimatedContent(active, Modifier.fillMaxWidth(), transitionSpec = {
-        (slideInVertically(tween(if (reduceMotion) 0 else 180)) { it / 2 } + fadeIn(tween(if (reduceMotion) 0 else 180))) togetherWith
-            (slideOutVertically(tween(if (reduceMotion) 0 else 180)) { -it / 2 } + fadeOut(tween(if (reduceMotion) 0 else 120)))
-    }, label = "currentLyricsLine") { index ->
-        val line = index?.let { document?.lines?.getOrNull(it) }
-        Column(Modifier.fillMaxWidth(), horizontalAlignment = placement.column) {
-            line?.let {
-                // The preview holds two rows: a long line wraps onto the second where no reading, translation or second
-                // voice takes it.
-                val rows = if (preferences?.showRomanization == true || preferences?.showFurigana == true || it.translation != null ||
-                    it.cueLines.size > 1) 1 else 2
-                if (it.cueLines.isNotEmpty()) it.cueLines.forEachIndexed { cueIndex, cueLine ->
-                    val color = if (document?.agents?.firstOrNull { voice -> voice.id == cueLine.agentId }?.role == LyricsAgentRole.BACKGROUND)
-                        MaterialTheme.colorScheme.secondary else selected
-                    val cueHighlights = highlights[index.toUInt()]?.getOrNull(cueIndex)
-                    LyricsText(cueLine.text, cueLine.reading, preferences,
-                        FontFamily.Default, fontSize, normal, false, style, placement, cueHighlights, color, cueRanges(cueLine), maxLines = rows)
-                    if (karaoke && preferences.showRomanization) {
-                        cueLine.reading?.takeIf { reading -> reading.romanization.isNotBlank() }?.let { reading ->
-                            HighlightedLyricsText(reading.romanization, romanizationRanges(reading), cueHighlights?.romanization.orEmpty(), color,
-                                Modifier.fillMaxWidth(), maxLines = 1, fontSize = 12.sp, color = normal, style = style, textAlign = placement.text)
-                        }
-                    }
-                } else LyricsText(it.text, it.reading, preferences, FontFamily.Default, fontSize, normal,
-                    false, style, placement, maxLines = rows)
-                val companion: @Composable (String) -> Unit = { text ->
-                    Text(text, Modifier.fillMaxWidth(), maxLines = 1, fontSize = 12.sp, color = normal, style = style, textAlign = placement.text)
+    val rows = previewRowsOfText(line, preferences)
+    val minLines = if (fullRows) rows else 1
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = placement.column) {
+        if (line.cueLines.isNotEmpty()) line.cueLines.forEachIndexed { cueIndex, cueLine ->
+            val color = if (document.agents.firstOrNull { voice -> voice.id == cueLine.agentId }?.role == LyricsAgentRole.BACKGROUND)
+                MaterialTheme.colorScheme.secondary else selected
+            val cueHighlights = highlights?.getOrNull(cueIndex)
+            LyricsText(cueLine.text, cueLine.reading, preferences,
+                FontFamily.Default, fontSize, normal, false, style, placement, cueHighlights, color, cueRanges(cueLine),
+                maxLines = rows, minLines = minLines)
+            if (karaoke && preferences.showRomanization) {
+                cueLine.reading?.takeIf { reading -> reading.romanization.isNotBlank() }?.let { reading ->
+                    HighlightedLyricsText(reading.romanization, romanizationRanges(reading), cueHighlights?.romanization.orEmpty(), color,
+                        Modifier.fillMaxWidth(), maxLines = 1, fontSize = 12.sp, color = normal, style = style, textAlign = placement.text)
                 }
-                if (preferences?.showRomanization == true &&
-                    (!karaoke || it.cueLines.none { cue -> cue.reading?.romanization?.isNotBlank() == true }))
-                    lineRomanization(it)?.let { romanization -> companion(romanization) }
-                it.translation?.let { translation -> companion(translation) }
             }
+        } else LyricsText(line.text, line.reading, preferences, FontFamily.Default, fontSize, normal,
+            false, style, placement, maxLines = rows, minLines = minLines)
+        val companion: @Composable (String) -> Unit = { text ->
+            Text(text, Modifier.fillMaxWidth(), maxLines = 1, fontSize = 12.sp, color = normal, style = style, textAlign = placement.text)
         }
+        if (preferences?.showRomanization == true &&
+            (!karaoke || line.cueLines.none { cue -> cue.reading?.romanization?.isNotBlank() == true }))
+            lineRomanization(line)?.let { romanization -> companion(romanization) }
+        line.translation?.let { translation -> companion(translation) }
     }
 }
 
@@ -644,7 +681,7 @@ private fun wordBoxes(result: TextLayoutResult, range: LyricsTextRange): List<Wo
 private fun HighlightedLyricsText(text: String, ranges: List<LyricsTextRange>, progress: List<Double>, highlightColor: Color,
     modifier: Modifier = Modifier, color: Color, style: TextStyle, fontFamily: FontFamily? = null,
     fontSize: TextUnit, fontWeight: FontWeight? = null, textAlign: TextAlign? = null, maxLines: Int = Int.MAX_VALUE,
-    onPress: ((Int) -> Unit)? = null,
+    minLines: Int = 1, onPress: ((Int) -> Unit)? = null,
 ) {
     var layout by remember(text) { mutableStateOf<TextLayoutResult?>(null) }
     val words = remember(layout, ranges) { layout?.let { result -> ranges.map { wordBoxes(result, it) } }.orEmpty() }
@@ -680,7 +717,7 @@ private fun HighlightedLyricsText(text: String, ranges: List<LyricsTextRange>, p
         }
         if (!sung.isEmpty) clipPath(sung) { drawText(result, color = highlightColor) }
     }, color = color, style = style, fontFamily = fontFamily, fontSize = fontSize,
-        fontWeight = fontWeight, textAlign = textAlign, maxLines = maxLines, onTextLayout = { layout = it })
+        fontWeight = fontWeight, textAlign = textAlign, maxLines = maxLines, minLines = minLines, onTextLayout = { layout = it })
 }
 
 /** `onPress` takes the index of the cue a press lands on. */
@@ -689,7 +726,7 @@ private fun HighlightedLyricsText(text: String, ranges: List<LyricsTextRange>, p
 private fun LyricsText(text: String, reading: AndroidLyricsReading?, preferences: UserPreferences?,
     family: FontFamily, size: Int, color: Color, active: Boolean, style: TextStyle, placement: LyricsPlacement,
     highlights: AndroidLyricsHighlight? = null, highlightColor: Color = color,
-    ranges: List<LyricsTextRange> = emptyList(), maxLines: Int = Int.MAX_VALUE, onPress: ((Int) -> Unit)? = null,
+    ranges: List<LyricsTextRange> = emptyList(), maxLines: Int = Int.MAX_VALUE, minLines: Int = 1, onPress: ((Int) -> Unit)? = null,
 ) {
     val weight = if (active) FontWeight.ExtraBold else FontWeight.SemiBold
     if (preferences?.showFurigana == true && reading?.segments?.isNotEmpty() == true) {
@@ -707,7 +744,9 @@ private fun LyricsText(text: String, reading: AndroidLyricsReading?, preferences
         }
         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(1.dp, placement.column), maxLines = maxLines) {
             reading.segments.forEachIndexed { index, segment ->
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                // The segments stand on the baseline of their own text, as a segment's furigana, or the empty row of one
+                // without, can be set in a font of another height.
+                Column(Modifier.alignBy(LastBaseline), horizontalAlignment = Alignment.CenterHorizontally) {
                     val progress = highlights?.furigana?.getOrNull(index)
                     val furigana = segment.furigana.orEmpty()
                     HighlightedLyricsText(furigana, remember(furigana) { listOf(LyricsTextRange(0, furigana.length, 0)) },
@@ -719,7 +758,7 @@ private fun LyricsText(text: String, reading: AndroidLyricsReading?, preferences
         }
     } else HighlightedLyricsText(text, ranges, highlights?.cues.orEmpty(), highlightColor,
         Modifier.fillMaxWidth(), fontFamily = family, fontSize = size.sp, color = color,
-        textAlign = placement.text, maxLines = maxLines, style = style, fontWeight = weight, onPress = onPress)
+        textAlign = placement.text, maxLines = maxLines, minLines = minLines, style = style, fontWeight = weight, onPress = onPress)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
