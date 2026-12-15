@@ -1624,6 +1624,23 @@ fn playlist_snapshot(
     Ok(PlaylistSnapshot {
         playlist: playlist_from_json(source, source_id, playlist)?.ok_or(SourceError::NotFound)?,
         entries: playlist_entries_from_json(source, &playlist["entry"]),
+        tracks: {
+            // A song a playlist repeats is described by its first entry; an entry that only
+            // names its song describes nothing.
+            let mut seen = std::collections::HashSet::new();
+            let mut tracks = Vec::new();
+            for song in json::items(&playlist["entry"]) {
+                if json::field::<String>(song, "title").is_none() {
+                    continue;
+                }
+                if let Some(track) = track_from_json(source, source_id, song)?
+                    && seen.insert(track.object_id.clone())
+                {
+                    tracks.push(track);
+                }
+            }
+            tracks
+        },
     })
 }
 
@@ -1788,6 +1805,8 @@ mod tests {
         let playlist = source.read_playlist("source", "list").await.unwrap();
         assert_eq!(playlist.entries.len(), 2);
         assert_eq!(playlist.entries[1].track_id, source.id("track", "one"));
+        assert_eq!(playlist.tracks.len(), 1);
+        assert_eq!(playlist.tracks[0].metadata.title, "Playable");
         let folder = source.browse_folder(Some("root"), None).await.unwrap();
         assert_eq!(folder.folders[0].object_id, "subsonic:folder:folder");
         assert_eq!(folder.tracks, ["subsonic:track:one"]);

@@ -167,6 +167,17 @@ impl SubsonicSource {
                 true,
             )
             .await?;
+        // A song outside the library (a streaming bridge's) is described by its playlist,
+        // without joining the library.
+        observation
+            .apply_catalog(
+                &library::CatalogBatch {
+                    tracks: snapshot.tracks.clone(),
+                    ..Default::default()
+                },
+                false,
+            )
+            .await?;
         observation
             .write_source_playlist_page(&header.object_id, 0, &snapshot.entries, true)
             .await?;

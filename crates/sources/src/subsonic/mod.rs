@@ -35,6 +35,8 @@ type PlaylistId = String;
 struct PlaylistSnapshot {
     playlist: library::PlaylistObservation,
     entries: Vec<library::PlaylistEntryObservation>,
+    // The songs a playlist names, as the server describes them with it.
+    tracks: Vec<library::TrackObservation>,
 }
 
 const SOURCE_CONFIG_VERSION: u32 = 1;
