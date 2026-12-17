@@ -142,7 +142,7 @@ objc2-media-player = { version = "0.3.2", default-features = false, features = [
     "MPRemoteCommandEvent",
     "MPRemoteControlTypes",
 ] }
-oo7 = "0.6.0"
+oo7 = "0.7.0"
 percent-encoding = "2.3.2"
 parking_lot = "0.12.5"
 quick-xml = { version = "0.42", features = ["async-tokio"] }
