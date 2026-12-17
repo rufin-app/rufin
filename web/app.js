@@ -22,6 +22,9 @@ import { init as radio } from "./radio.js";
 import { init as playlistEdit } from "./playlist-edit.js";
 import { init as command } from "./command.js";
 import { init as shortcuts } from "./shortcuts.js";
+import { init as output } from "./output.js";
+import { init as visualizer } from "./visualizer.js";
+import { init as renderers } from "./renderers.js";
 
 ui();
 library();
@@ -38,6 +41,9 @@ rooms();
 
 equalizer();
 logs();
+output();
+visualizer();
+renderers();
 bitPerfect();
 preferences();
 metadata();

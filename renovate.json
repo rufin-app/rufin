@@ -10,7 +10,7 @@
     {
       "customType": "regex",
       "description": "Cargo tools the development image installs.",
-      "managerFilePatterns": ["/^packaging/container/Containerfile$/"],
+      "managerFilePatterns": ["/^packaging/devcontainer/Containerfile$/"],
       "matchStrings": ["# renovate: crate=(?<depName>\\S+)\\nARG \\w+=(?<currentValue>\\S+)"],
       "datasourceTemplate": "crate"
     }

@@ -333,17 +333,67 @@ pub struct RemoteOutput {
     pub protocol: RemoteOutputProtocol,
 }
 
+/// A UPnP renderer added by address, as this device last reached it.
+#[derive(Clone, Debug, Eq, PartialEq)]
+#[cfg_attr(feature = "bindings", derive(uniffi::Record))]
+pub struct AddedRenderer {
+    /// What the user typed: a description URL, an IP address or a host name.
+    pub entry: String,
+    /// The renderer that answered there, as the output pickers offer it.
+    pub output: Option<RemoteOutput>,
+    /// Why it didn't answer, once asked; neither while it is still asked.
+    pub error: Option<String>,
+}
+
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[cfg_attr(feature = "bindings", derive(uniffi::Enum))]
+pub enum StreamKind {
+    /// A browser page of the controller plays it.
+    Browser,
+    /// A UPnP renderer plays it as one live stream.
+    Renderer,
+}
+
+/// A stream this host's engine plays into for a consumer that is not a device of its own.
+#[derive(Clone, Debug, Eq, Hash, PartialEq)]
+#[cfg_attr(feature = "bindings", derive(uniffi::Record))]
+pub struct StreamOutput {
+    pub id: String,
+    pub name: String,
+    pub kind: StreamKind,
+}
+
 #[derive(Clone, Debug, Default, Eq, Hash, PartialEq)]
 #[cfg_attr(feature = "bindings", derive(uniffi::Enum))]
 pub enum PlaybackOutput {
     #[default]
     Local,
+    Stream(StreamOutput),
     Remote(RemoteOutput),
 }
 
 impl PlaybackOutput {
+    /// This host's engine plays: to its own device or into a stream it serves.
     pub const fn is_local(&self) -> bool {
-        matches!(self, Self::Local)
+        matches!(self, Self::Local | Self::Stream(_))
+    }
+
+    /// Whether a picker's row for `row` is this output: the row itself, or the renderer whose
+    /// live route this stream is.
+    pub fn shows_as(&self, row: &PlaybackOutput) -> bool {
+        self == row
+            || matches!((self, row), (Self::Stream(stream), Self::Remote(remote))
+                if stream.kind == StreamKind::Renderer
+                    && remote.protocol == RemoteOutputProtocol::Upnp
+                    && stream.id == format!("{}renderer:{}", crate::STREAM_OUTPUT_PREFIX, remote.id))
+    }
+
+    /// The device id the engine plays to in place of the chosen one.
+    pub fn stream_device(&self) -> Option<&str> {
+        match self {
+            Self::Stream(stream) => Some(&stream.id),
+            _ => None,
+        }
     }
 }
 

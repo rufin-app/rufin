@@ -186,13 +186,10 @@ async fn external_server_change_uses_the_configured_profile_and_preserves_unavai
         runtime.clone(),
         settings.clone(),
     ));
-    let (visualizer, visualizer_drain) = async_channel::bounded(1);
     let owner = PlaybackOwner::new(
         catalog,
         settings,
         runtime,
-        visualizer,
-        visualizer_drain,
         waveform,
         video_previews,
         lyrics,

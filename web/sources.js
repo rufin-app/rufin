@@ -359,6 +359,8 @@ function sourceFields() {
   document.querySelector('label[for="local-url"]').hidden = !server;
   const files = kind === "web_dav" || kind === "smb";
   $("source-exclusions").hidden = !!integrationSaved || !(files || (local && editingSource));
+  // Folders on the Rufin machine: a server's exclusions are its own paths.
+  $("browse-exclusions").hidden = !local;
   const choices = files
     ? [
         ["password", tr("Password")],
@@ -378,7 +380,60 @@ function sourceFields() {
   document.querySelector('label[for="authentication"]').hidden = hidden;
 }
 
+// A local source's folders, picked on the Rufin machine as the system's folder dialog does in the
+// app: the folders it holds, from where its music folder is or the last path given.
+let browsing = null;
+
+async function showFolder(path) {
+  const listing = await api(`/sources/local/browse${path ? `?${new URLSearchParams({ path })}` : ""}`);
+  browsing.path = listing.path;
+  browsing.parent = listing.parent;
+  $("folder-path").textContent = listing.path;
+  $("folder-up").disabled = !listing.parent;
+  $("folder-choose").disabled = !listing.readable;
+  const rows = listing.folders.map((folder) => {
+    const row = el("button", "pref-row folder-row");
+    row.type = "button";
+    row.disabled = !folder.readable;
+    const label = el("span", "pref-label");
+    label.append(el("span", "", folder.name));
+    if (!folder.readable) label.append(el("small", "", tr("Rufin can't read this folder")));
+    row.append(icon("rufin-folder-symbolic"), label);
+    row.addEventListener("click", () => run(() => showFolder(folder.path)));
+    return row;
+  });
+  if (!listing.readable) rows.push(el("p", "folder-empty", tr("Rufin can't read this folder")));
+  else if (!rows.length) rows.push(el("p", "folder-empty", tr("No folders here")));
+  $("folder-list").replaceChildren(...rows);
+}
+
+function browseFolders(target) {
+  const lines = target.value.split("\n").map((line) => line.trim()).filter(Boolean);
+  const last = lines.at(-1);
+  browsing = { target, path: null, parent: null };
+  $("folder-list").replaceChildren();
+  $("folder-dialog").showModal();
+  // An absolute path given last opens there; a relative one is the music folder's.
+  run(() => showFolder(/^(\/|[A-Za-z]:[\\/])/.test(last || "") ? last : null));
+}
+
+function initFolders() {
+  for (const trigger of document.querySelectorAll(".browse-folders"))
+    trigger.addEventListener("click", () => browseFolders($(trigger.dataset.target)));
+  $("folder-up").addEventListener("click", () => {
+    if (browsing?.parent) run(() => showFolder(browsing.parent));
+  });
+  $("folder-dialog").addEventListener("close", () => {
+    if ($("folder-dialog").returnValue !== "choose" || !browsing?.path) return;
+    const { target, path } = browsing;
+    const lines = target.value.split("\n").map((line) => line.trim()).filter(Boolean);
+    if (!lines.includes(path)) target.value = [...lines, path].join("\n");
+    target.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+}
+
 function init() {
+  initFolders();
   $("source-menu-button").removeAttribute("popovertarget");
   $("source-menu-button").addEventListener("click", () =>
     run(async () => {

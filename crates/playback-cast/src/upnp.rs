@@ -1618,6 +1618,95 @@ mod tests {
     }
 
     #[test]
+    fn a_renderer_on_the_live_route_reads_the_engine_stream_from_the_address_it_is_given() {
+        let (address, received, renderer) =
+            test_renderer(TEST_CAPABLE_DEVICE_DESCRIPTION, 5, |action, _| {
+                Ok(if action.contains("GetProtocolInfo") {
+                    "<Sink>http-get:*:audio/flac:*</Sink>"
+                } else {
+                    ""
+                }
+                .to_string())
+            });
+        let live = crate::live::LiveRenderer::open(
+            test_device(address),
+            address,
+            "live-test",
+            "Test renderer".into(),
+            None,
+        )
+        .expect("live route");
+        assert_eq!(live.output().kind, playback::StreamKind::Renderer);
+        live.restart().expect("the renderer starts the stream");
+        let actions = received.try_iter().collect::<Vec<_>>();
+        let names = actions
+            .iter()
+            .map(|(action, _)| {
+                action
+                    .rsplit('#')
+                    .next()
+                    .unwrap_or("")
+                    .trim_matches('"')
+                    .to_string()
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(
+            names,
+            ["GetProtocolInfo", "Stop", "SetAVTransportURI", "Play"]
+        );
+        let body = &actions[2].1;
+        let uri = body
+            .split_once("<CurrentURI>")
+            .and_then(|(_, rest)| rest.split_once('<'))
+            .map(|(uri, _)| Url::parse(uri).expect("the stream's address"))
+            .expect("a URI");
+        assert!(uri.path().ends_with(".flac"));
+        let stream = playback::streams()
+            .get(&live.output().id)
+            .expect("the stream is open");
+        let reader = std::thread::spawn(move || {
+            use std::io::Read;
+            let mut connection =
+                std::net::TcpStream::connect((uri.host_str().unwrap(), uri.port().unwrap()))
+                    .expect("the stream's server");
+            connection
+                .set_read_timeout(Some(std::time::Duration::from_secs(5)))
+                .unwrap();
+            write!(
+                connection,
+                "GET {} HTTP/1.1\r\nHost: test\r\n\r\n",
+                uri.path()
+            )
+            .unwrap();
+            let mut seen = Vec::new();
+            let mut buffer = [0_u8; 4096];
+            while !seen.windows(9).any(|window| window == b"frame-two") {
+                let read = connection.read(&mut buffer).expect("the stream's bytes");
+                assert!(read > 0, "the stream ended");
+                seen.extend_from_slice(&buffer[..read]);
+            }
+            seen
+        });
+        // The renderer joins while the engine plays: it reads the header, then what follows.
+        std::thread::sleep(std::time::Duration::from_millis(300));
+        stream.publish(playback::StreamChunk::Header(Arc::from(
+            &b"fLaC-header"[..],
+        )));
+        stream.publish(playback::StreamChunk::Media(Arc::from(&b"frame-one"[..])));
+        stream.publish(playback::StreamChunk::Media(Arc::from(&b"frame-two"[..])));
+        let seen = String::from_utf8_lossy(&reader.join().expect("reader")).into_owned();
+        assert!(seen.contains("audio/flac"), "{seen}");
+        let (header, one) = (
+            seen.find("fLaC-header").unwrap(),
+            seen.find("frame-one").unwrap(),
+        );
+        assert!(header < one);
+        drop(live);
+        assert!(playback::streams().get(&stream.output().id).is_none());
+        drop(renderer);
+    }
+
+    #[test]
     fn transport_urls_are_xml_escaped() {
         assert_eq!(
             xml_escape("http://host/a?x=1&y=2"),

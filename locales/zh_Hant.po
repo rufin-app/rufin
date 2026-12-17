@@ -7,7 +7,7 @@ msgstr ""
 "Project-Id-Version: Rufin\n"
 "Report-Msgid-Bugs-To: https://github.com/rufin-app/rufin/issues\n"
 "POT-Creation-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"PO-Revision-Date: 2026-12-15 20:27+0000\n"
+"PO-Revision-Date: 2026-12-16 14:20+0000\n"
 "Last-Translator: ByronJY <byronjy@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Chinese (Traditional Han script) <https://hosted.weblate.org/"
 "projects/rufin/app/zh_Hant/>\n"
@@ -82,7 +82,7 @@ msgstr "從這個來源所下載的內容將被移除，且自動化規則會被
 msgid ""
 "Drag a marker on the waveform to move its line, or pick a line to time it "
 "word by word"
-msgstr ""
+msgstr "在波形圖上拖曳標記以移動該行歌詞，或選取一行歌詞逐字標時"
 
 msgid ""
 "Each fade follows the music. The next track comes in where the current one "
@@ -105,6 +105,11 @@ msgid ""
 "GNU FM, Maloja and other Last.fm-style servers. On Maloja, the password is "
 "an API key."
 msgstr "GNU FM、Maloja 和其他類似 Last.fm 的伺服器。Maloja 的密碼是 API 金鑰。"
+
+msgid ""
+"Gapless, crossfades and the equalizer play as here; the renderer shows one "
+"title and starts again after a skip"
+msgstr ""
 
 msgid ""
 "If Discord is not installed as a flatpak, you need to give socket access to "
@@ -146,6 +151,16 @@ msgid ""
 "Music never passes through a public relay. A relay of your own may carry it."
 msgstr "音樂從不透過公共中繼傳播，它只能由你自己的中繼傳遞。"
 
+msgid ""
+"Names ending in .local only resolve on the renderer’s own network, so paired "
+"devices elsewhere may not reach it."
+msgstr ""
+
+msgid ""
+"No browser has signed in to this Rufin yet. The first one needs no access "
+"token."
+msgstr ""
+
 msgid "No results ¯\\_(°╭╮°)_/¯"
 msgstr "沒有結果 ¯\\_(°╭╮°)_/¯"
 
@@ -184,7 +199,7 @@ msgstr "優先選擇與前一首曲目節拍相近者；未標示節拍的曲目
 
 msgid ""
 "Press Time word as each word starts; a word ends where the next one starts"
-msgstr ""
+msgstr "在每個單字開始時按下「標時」；一個單字結束於下一個單字開始之處"
 
 msgid ""
 "Profiles come from AutoEQ, which picks the best measurement of each "
@@ -328,6 +343,12 @@ msgid ""
 "Track evens out every song, while Album preserves the intended differences "
 "within each album"
 msgstr "曲目均衡單曲，專輯保留原有差異"
+
+msgid ""
+"UPnP renderers and Cast devices Rufin reaches directly, for ones on another "
+"network that discovery can't find. Shared with devices paired through Rufin "
+"Connect."
+msgstr ""
 
 msgid ""
 "While Rufin plays, calls, notifications and alarms aren't heard on this "
@@ -502,6 +523,11 @@ msgstr "新增來源"
 msgid "Add Station"
 msgstr "新增電台"
 
+#, fuzzy
+#| msgid "Add folder"
+msgid "Add This Folder"
+msgstr "新增資料夾"
+
 msgid "Add WebDAV folder"
 msgstr "新增 WebDAV 資料夾"
 
@@ -540,6 +566,14 @@ msgstr "添加圖片"
 
 msgid "Add music"
 msgstr "添加音樂"
+
+msgid "Add renderer by address"
+msgstr ""
+
+#, fuzzy
+#| msgid "Add server"
+msgid "Add renderer"
+msgstr "新增伺服器"
 
 msgid "Add rule"
 msgstr "新增規則"
@@ -596,6 +630,11 @@ msgstr "已加入"
 
 msgid "Added"
 msgstr "已加入"
+
+#, fuzzy
+#| msgid "Local Address"
+msgid "Address"
+msgstr "本機位址"
 
 msgid "Advanced"
 msgstr "進階"
@@ -1089,7 +1128,15 @@ msgstr "亮度 (%)"
 msgid "Brightness {}"
 msgstr "亮度 {}"
 
+#, fuzzy
+#| msgid "Choose..."
+msgid "Browse..."
+msgstr "選擇…"
+
 msgid "Browser keeps this"
+msgstr ""
+
+msgid "Browser"
 msgstr ""
 
 msgid "Built in"
@@ -1224,11 +1271,21 @@ msgstr "正在檢查用戶令牌…"
 msgid "Checking with a test tone..."
 msgstr "正在以測試音檢查…"
 
+#, fuzzy
+#| msgid "Connecting..."
+msgid "Checking..."
+msgstr "連接中…"
+
 msgid "Choose Folder"
 msgstr "選擇資料夾"
 
 msgid "Choose Server"
 msgstr "選擇伺服器"
+
+#, fuzzy
+#| msgid "Choose Folder"
+msgid "Choose a Folder"
+msgstr "選擇資料夾"
 
 msgid "Choose a device for bit-perfect playback"
 msgstr "選擇一款支援 bit-perfect 播放的裝置"
@@ -1324,7 +1381,7 @@ msgid "Clear lyrics cache"
 msgstr "清除歌詞快取"
 
 msgid "Clear queue"
-msgstr "清除播放佇列"
+msgstr "清空播放佇列"
 
 msgid "Clear selection"
 msgstr "清除選擇"
@@ -2103,6 +2160,11 @@ msgstr "編輯歌詞"
 msgid "Edit metadata"
 msgstr "編輯元資料"
 
+#, fuzzy
+#| msgid "Edit theme"
+msgid "Edit renderer"
+msgstr "編輯主題"
+
 msgid "Edit saved filter"
 msgstr "編輯儲存的濾波器"
 
@@ -2197,6 +2259,9 @@ msgid "Enter a server address, username, and password"
 msgstr "輸入伺服器位置、使用者名稱與密碼"
 
 msgid "Enter the code shown on the new device."
+msgstr ""
+
+msgid "Enter the renderer’s IP address, hostname or description URL."
 msgstr ""
 
 msgid "Enter this code in Rufin on a device that is already signed in."
@@ -2429,6 +2494,9 @@ msgstr "播完最後一曲"
 
 msgid "Finishes the track playing at {time}"
 msgstr "定時至 {time}，播完最後一曲再停"
+
+msgid "First visit"
+msgstr ""
 
 msgid "Fit to height"
 msgstr "適應高度"
@@ -2712,7 +2780,7 @@ msgid "Hours"
 msgstr "小時"
 
 msgid "Hovering the lyrics shows only the scrollbar"
-msgstr ""
+msgstr "遊標懸停於歌詞上時，僅顯示捲軸"
 
 msgid "How bit-perfect playback works"
 msgstr "Bit-perfect 播放的運作原理"
@@ -3150,6 +3218,9 @@ msgid "Longest crossfade"
 msgstr "最長淡入淡出"
 
 msgid "Look up the artists that listeners play alongside the current one"
+msgstr ""
+
+msgid "Looking for a renderer at {address}..."
 msgstr ""
 
 msgid "Lookup"
@@ -3663,6 +3734,11 @@ msgstr "暫無最愛"
 msgid "No file linked"
 msgstr "未連結檔案"
 
+#, fuzzy
+#| msgid "No folders selected"
+msgid "No folders here"
+msgstr "無資料夾被選擇"
+
 msgid "No folders selected"
 msgstr "無資料夾被選擇"
 
@@ -3779,6 +3855,14 @@ msgstr "通常不需要"
 
 msgid "Not played recently"
 msgstr "最近未播"
+
+msgid "Not reachable from the host"
+msgstr ""
+
+#, fuzzy
+#| msgid "Newest from any device"
+msgid "Not reachable from this device"
+msgstr "來自任何裝置的最新內容"
 
 msgid "Not set"
 msgstr "未設定"
@@ -4057,6 +4141,11 @@ msgstr "配對影片"
 msgid "Parametric"
 msgstr "參數"
 
+#, fuzzy
+#| msgid "Open Folder"
+msgid "Parent Folder"
+msgstr "打開資料夾"
+
 msgid "Password or token"
 msgstr "密碼或令牌"
 
@@ -4164,6 +4253,11 @@ msgstr "播放電台"
 
 msgid "Play the song and press Time line as the line marked Next starts"
 msgstr ""
+
+#, fuzzy
+#| msgid "Proxy casting through Rufin"
+msgid "Play through Rufin"
+msgstr "投放由 Rufin 代理"
 
 msgid "Play track"
 msgstr "播放曲目"
@@ -4671,6 +4765,11 @@ msgstr "重新命名房間"
 msgid "Rename"
 msgstr "重新命名"
 
+#, fuzzy
+#| msgid "Relay address"
+msgid "Renderers by address"
+msgstr "中繼位址"
+
 msgid "Repeat all"
 msgstr "全部循環"
 
@@ -4834,6 +4933,11 @@ msgstr "Rufin JSON"
 msgid "Rufin can't have this output to itself now."
 msgstr ""
 
+#, fuzzy
+#| msgid "Couldn't load this folder"
+msgid "Rufin can't read this folder"
+msgstr "無法載入此資料夾"
+
 msgid "Rufin data folder"
 msgstr "Rufin 資料資料夾"
 
@@ -4986,7 +5090,7 @@ msgid "Scrobbling"
 msgstr "播放紀錄"
 
 msgid "Scroll to current item"
-msgstr ""
+msgstr "捲動至當前項目"
 
 msgid "Search Again"
 msgstr "重新搜尋"
@@ -5832,6 +5936,9 @@ msgstr ""
 msgid "They go at the end of the queue."
 msgstr ""
 
+msgid "This browser can't play Rufin's stream"
+msgstr ""
+
 msgid "This browser"
 msgstr ""
 
@@ -5893,7 +6000,7 @@ msgid "This room uses another version of Rufin. Please update Rufin."
 msgstr "此房間使用不同版本 Rufin，請更新 Rufin。"
 
 msgid "This source cannot edit this field"
-msgstr ""
+msgstr "此來源無法編輯此欄位"
 
 msgid "This time last year"
 msgstr "去年今日"
@@ -5914,10 +6021,10 @@ msgid "Time line"
 msgstr "時間軸"
 
 msgid "Time the next line or word"
-msgstr ""
+msgstr "為下一行或下一個單字標時"
 
 msgid "Time word"
-msgstr ""
+msgstr "標時"
 
 msgid "Time"
 msgstr "時間"
@@ -6118,7 +6225,7 @@ msgid "Untitled"
 msgstr "無標題"
 
 msgid "Up next"
-msgstr ""
+msgstr "後續曲目"
 
 msgid "Update check interval"
 msgstr "更新檢查間隔"

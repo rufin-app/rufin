@@ -49,7 +49,7 @@ async fn remember(
         .pop()
         .flatten();
     let settings = products.settings.clone();
-    let changed = tokio::task::spawn_blocking(move || {
+    let changed = crate::language::blocking(move || {
         settings.remember_search_result(RecentSearchResult {
             kind: input.kind,
             media_uri: input.uri,
@@ -77,7 +77,7 @@ async fn forget(
     let input: Input = body(request).await?;
     let one = input.kind.zip(input.uri);
     let settings = products.settings.clone();
-    let changed = tokio::task::spawn_blocking(move || match one {
+    let changed = crate::language::blocking(move || match one {
         Some((kind, uri)) => settings.remove_search_result(kind, &uri),
         None => settings.clear_search_results(),
     })

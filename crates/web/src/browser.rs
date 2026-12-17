@@ -1461,8 +1461,22 @@ pub(super) fn routes() -> Router<ProductHandles> {
         .route("/", get(index))
         .route("/session", post(access::login))
         .route("/session/logout", post(access::logout))
+        .route("/session/first-visit", post(access::first_visit))
         .route("/session/quick-connect", get(access::quick_connect_status))
         .route("/translations.js", get(translations))
+        .route("/manifest.webmanifest", get(manifest))
+        .route(
+            "/icons/rufin-512.png",
+            get(|| async {
+                asset(
+                    "image/png",
+                    include_bytes!(
+                        "../../../resources/icons/hicolor/512x512/apps/app.rufin.rufin.png"
+                    )
+                    .as_slice(),
+                )
+            }),
+        )
         .route("/icons/{name}", get(icon))
         .route("/source-icons/{kind}", get(source_icon))
         .route("/site-icons/{site}", get(site_icon))
@@ -1486,6 +1500,36 @@ pub(super) fn routes() -> Router<ProductHandles> {
                 )
             }),
         )
+        .layer(axum::middleware::from_fn(unchanged_files))
+}
+
+/// The page's files are checked on each load, and come again only when a new build changed them.
+async fn unchanged_files(request: Request<Body>, next: axum::middleware::Next) -> Response<Body> {
+    let headers = request.headers().clone();
+    let response = next.run(request).await;
+    let tag = response.headers().get(hyper::header::ETAG).cloned();
+    tag.and_then(|tag| super::not_modified(&headers, tag.to_str().ok()?, ASSET_CACHE))
+        .unwrap_or(response)
+}
+
+/// What a phone or desktop installs when the page is added to its home screen: Rufin, opening
+/// as an app of its own.
+async fn manifest() -> Response<Body> {
+    asset(
+        "application/manifest+json",
+        json!({
+            "name": "Rufin",
+            "short_name": "Rufin",
+            "start_url": "/",
+            "scope": "/",
+            "display": "standalone",
+            "icons": [
+                {"src": "/icons/rufin.svg", "sizes": "any", "type": "image/svg+xml"},
+                {"src": "/icons/rufin-512.png", "sizes": "512x512", "type": "image/png"},
+            ],
+        })
+        .to_string(),
+    )
 }
 
 async fn web_file(uri: hyper::Uri) -> Result<Response<Body>, Error> {
@@ -1550,10 +1594,31 @@ async fn site_icon(
     })
 }
 
-fn asset(kind: &'static str, bytes: impl Into<Body>) -> Response<Body> {
+const ASSET_CACHE: &str = "no-cache";
+
+/// The layout the shell resolves, with how the fullscreen player was last arranged: in the page
+/// a signed-in browser gets, and in the appearance a page that signs in later reads.
+pub(super) fn page_layout(settings: &rufin_core::settings::app::Settings) -> Value {
+    let mut layout = serde_json::to_value(&settings.layout).unwrap_or_default();
+    layout["fullscreen_lyrics"] = json!(settings.player_display.fullscreen_lyrics_visible);
+    layout["fullscreen_lyrics_under"] =
+        json!(settings.player_display.fullscreen_lyrics_under_cover);
+    layout["fullscreen_pane"] = json!(settings.fullscreen_pane);
+    layout["show_video"] = json!(settings.playback.show_video);
+    layout["video_in_sidebar"] = json!(settings.playback.video_in_sidebar);
+    // Where the visualizer shows: the right panel's arrangement, and the fullscreen player.
+    layout["visualizer_panel"] = json!(settings.visualizer_panel_visible);
+    layout["right_panel"] = json!(settings.right_panel);
+    layout["fullscreen_visualizer"] = json!(settings.player_display.fullscreen_visualizer_visible);
+    layout["bar_video_widest"] = json!(rufin_core::settings::presentation::BAR_VIDEO_WIDEST);
+    layout
+}
+
+fn asset(kind: &'static str, bytes: impl AsRef<[u8]> + Into<Body>) -> Response<Body> {
     Response::builder()
         .header("content-type", kind)
-        .header("cache-control", "no-cache")
+        .header("cache-control", ASSET_CACHE)
+        .header("etag", super::entity_tag(&[bytes.as_ref()]))
         .header("x-content-type-options", "nosniff")
         .body(bytes.into())
         .expect("asset headers")
@@ -1620,6 +1685,8 @@ fn navigation_routes(
 /// The whole page, for browsers without scripts and the first paint.
 struct Page {
     pub connected: bool,
+    /// The first browser of a headless Rufin given no token signs in with one click.
+    pub first_visit: bool,
     /// The Quick Connect code a browser that is not signed in shows, and its seconds left.
     pub quick_connect: Option<(String, u64)>,
     pub appearance: Value,
@@ -1852,6 +1919,7 @@ async fn index(
     };
     let mut page = Page {
         connected: csrf.is_some(),
+        first_visit: csrf.is_none() && auth.first_visit_open(),
         quick_connect,
         appearance: if csrf.is_some() {
             catalog::appearance_data(&products)
@@ -1901,14 +1969,7 @@ async fn index(
     };
     if page.connected {
         let settings = products.settings.load();
-        // The layout the shell resolves, with how the fullscreen player was last arranged.
-        let mut layout = serde_json::to_value(&settings.layout).map_err(internal)?;
-        layout["fullscreen_lyrics"] = json!(settings.player_display.fullscreen_lyrics_visible);
-        layout["fullscreen_lyrics_under"] =
-            json!(settings.player_display.fullscreen_lyrics_under_cover);
-        layout["fullscreen_pane"] = json!(settings.fullscreen_pane);
-        layout["show_video"] = json!(settings.playback.show_video);
-        page.layout = layout.to_string();
+        page.layout = page_layout(&settings).to_string();
         page.private_mode = settings.application.private_mode;
         page.queue_size = size_style(
             settings

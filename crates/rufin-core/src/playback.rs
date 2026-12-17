@@ -53,7 +53,6 @@ use crate::features::follow;
 use crate::runtime::VisualizerPublication;
 use crate::scrobbling::Scrobbler;
 use actor::{Playback, WeakPlayback};
-use async_channel::{Receiver, Sender as EventSender, TrySendError};
 use library::QueueUpdate;
 use library::{Catalog, Change, ListenWrite, ReadCancellation};
 use playback::{
@@ -77,8 +76,10 @@ pub struct PlaybackOwner {
     settings: SettingsFile,
     runtime: tokio::runtime::Handle,
     pub updates: playback::PlaybackUpdates,
-    visualizer_events: EventSender<crate::runtime::VisualizerPublication>,
-    visualizer_drain: Receiver<VisualizerPublication>,
+    /// The latest levels the engine measured, for every view that draws them.
+    visualizer: tokio::sync::watch::Sender<Arc<VisualizerPublication>>,
+    /// The views that draw the levels now: the engine measures while there are any.
+    visualizer_observers: Mutex<usize>,
     waveform: Arc<WaveformOwner>,
     video_previews: Arc<VideoPreviewOwner>,
     pub(crate) lyrics: Arc<LyricsService>,
@@ -100,6 +101,8 @@ pub struct PlaybackOwner {
             + Sync,
     >,
     cast: playback_cast::CastManager,
+    /// The UPnP renderer that plays the engine's own stream, while it is the output.
+    live_renderer: Mutex<Option<playback_cast::LiveRenderer>>,
     output: Mutex<playback::PlaybackOutput>,
     plex_targets: Mutex<std::collections::HashMap<String, playback_cast::plex::PlexPlayer>>,
     plex: Mutex<Option<Arc<plex::PlexPlayback>>>,
@@ -335,8 +338,6 @@ impl PlaybackOwner {
         catalog: Arc<Catalog>,
         settings: SettingsFile,
         runtime: tokio::runtime::Handle,
-        visualizer_events: EventSender<crate::runtime::VisualizerPublication>,
-        visualizer_drain: Receiver<VisualizerPublication>,
         waveform: Arc<WaveformOwner>,
         video_previews: Arc<VideoPreviewOwner>,
         lyrics: Arc<LyricsService>,
@@ -367,8 +368,12 @@ impl PlaybackOwner {
             settings,
             runtime: runtime.clone(),
             updates: playback::PlaybackUpdates::default(),
-            visualizer_events,
-            visualizer_drain,
+            visualizer: tokio::sync::watch::channel(Arc::new(VisualizerPublication {
+                run: RunId::new(0),
+                levels: Vec::new(),
+            }))
+            .0,
+            visualizer_observers: Mutex::new(0),
             waveform,
             video_previews,
             lyrics,
@@ -382,6 +387,7 @@ impl PlaybackOwner {
             report_sender,
             monotonic_origin: Instant::now(),
             start_backend: Box::new(start_backend),
+            live_renderer: Mutex::new(None),
             cast: playback_cast::CastManager::new(
                 ui.application.cast_proxy_enabled,
                 ui.cast_network_interface,
@@ -416,6 +422,7 @@ impl PlaybackOwner {
             },
         );
         let (kept, heard) = (owner.source.downloads().stream_cache_copies(), weak.clone());
+        owner.cast.set_added_renderers(&ui.cast_renderers);
         owner.runtime.spawn(async move {
             while let (Ok(news), Some(owner)) = (kept.recv().await, heard.upgrade()) {
                 // A track of the near queue can be analysed from its copy now, or from its
@@ -616,11 +623,8 @@ impl PlaybackOwner {
     }
 
     fn publish_visualizer(&self, run: RunId, levels: Vec<f64>) {
-        let frame = VisualizerPublication { run, levels };
-        if let Err(TrySendError::Full(frame)) = self.visualizer_events.try_send(frame) {
-            let _ = self.visualizer_drain.try_recv();
-            let _ = self.visualizer_events.try_send(frame);
-        }
+        self.visualizer
+            .send_replace(Arc::new(VisualizerPublication { run, levels }));
     }
 
     fn save_queue(&self, state: QueueUpdate) {
@@ -1086,6 +1090,9 @@ impl PlaybackOwner {
             self.cast
                 .set_network_interface(current.cast_network_interface.clone());
         }
+        if previous.cast_renderers != current.cast_renderers {
+            self.cast.set_added_renderers(&current.cast_renderers);
+        }
         if previous.application.auto_dj_refill_threshold
             != current.application.auto_dj_refill_threshold
         {
@@ -1352,7 +1359,7 @@ impl PlaybackOwner {
         output: &playback::PlaybackOutput,
     ) -> Result<Box<dyn PlaybackBackend>, String> {
         match output {
-            playback::PlaybackOutput::Local => {
+            playback::PlaybackOutput::Local | playback::PlaybackOutput::Stream(_) => {
                 (self.start_backend)(self.processing_receiver(output))
             }
             playback::PlaybackOutput::Remote(output) => self
@@ -1369,9 +1376,29 @@ impl PlaybackOwner {
         selected: playback::PlaybackOutput,
         cancelled: Arc<std::sync::atomic::AtomicBool>,
     ) -> Result<(), String> {
-        if *self.output.lock() == selected {
+        // A renderer set to play through Rufin plays the engine's own stream.
+        let live_route = live_route_of(&selected).filter(|_| {
+            matches!(&selected, playback::PlaybackOutput::Remote(output)
+                if self.settings.load().ui.cast_live_renderers.contains(&output.id))
+        });
+        let current = self.output.lock().clone();
+        if current == selected
+            || live_route
+                .as_deref()
+                .is_some_and(|stream| current.stream_device() == Some(stream))
+        {
             return Ok(());
         }
+        let live = match (&selected, &live_route) {
+            (playback::PlaybackOutput::Remote(output), Some(_)) => {
+                Some(self.cast.live_renderer(output)?)
+            }
+            _ => None,
+        };
+        let selected = match &live {
+            Some(live) => playback::PlaybackOutput::Stream(live.output().clone()),
+            None => selected,
+        };
         if self.rufin.lock().is_some() {
             self.leave_rufin(cancelled.clone())?;
             if selected.is_local() {
@@ -1414,8 +1441,89 @@ impl PlaybackOwner {
             .replace_backend(selected.clone(), backend)
             .map_err(string_error)?;
         *self.output.lock() = selected;
+        // The renderer left, if one played the stream, stops; the one chosen starts on it.
+        let left = std::mem::replace(&mut *self.live_renderer.lock(), live);
+        drop(left);
+        if let Some(live) = &*self.live_renderer.lock()
+            && let Err(error) = live.restart()
+        {
+            warn!(%error, "the renderer did not start the stream");
+        }
         self.equalizer_output_changed(self.settings.load().ui.playback.audio_output.as_deref());
         Ok(())
+    }
+
+    /// Whether the UPnP renderer `output` plays the engine's own stream (Play through Rufin).
+    /// The renderer that plays now goes over to the route chosen.
+    pub fn set_live_route(&self, output: playback::RemoteOutput, live: bool) -> Result<(), String> {
+        let id = output.id.clone();
+        self.settings
+            .update(|stored| {
+                stored
+                    .ui
+                    .cast_live_renderers
+                    .retain(|renderer| *renderer != id);
+                if live {
+                    stored.ui.cast_live_renderers.push(id.clone());
+                }
+                Ok(())
+            })
+            .map_err(|error| error.to_string())?;
+        let id = live_route_of(&playback::PlaybackOutput::Remote(output.clone()));
+        let playing = {
+            let current = self.output.lock();
+            *current == playback::PlaybackOutput::Remote(output.clone())
+                || id
+                    .as_deref()
+                    .is_some_and(|id| current.stream_device() == Some(id))
+        };
+        if playing {
+            self.select_output(
+                playback::PlaybackOutput::Remote(output),
+                Arc::new(std::sync::atomic::AtomicBool::new(false)),
+            )?;
+        }
+        Ok(())
+    }
+
+    /// What the engine was told goes to the renderer that plays its stream: it plays and pauses
+    /// with it, and starts the stream again where the user moved, dropping what it holds.
+    pub(crate) fn follow_live_renderer(&self, command: &playback::BackendCommand) {
+        if self.live_renderer.lock().is_none() {
+            return;
+        }
+        let restart = matches!(
+            command,
+            playback::BackendCommand::Start { .. } | playback::BackendCommand::Seek { .. }
+        );
+        let play = matches!(command, playback::BackendCommand::Play { .. });
+        let pause = matches!(
+            command,
+            playback::BackendCommand::Pause { .. } | playback::BackendCommand::FadeOut { .. }
+        );
+        if !(restart || play || pause) {
+            return;
+        }
+        let Some(owner) = self.this.upgrade() else {
+            return;
+        };
+        // The renderer answers over the network: the player does not wait for it.
+        self.runtime.spawn_blocking(move || {
+            let live = owner.live_renderer.lock();
+            let Some(live) = live.as_ref() else {
+                return;
+            };
+            let result = if restart {
+                live.restart()
+            } else if play {
+                live.play()
+            } else {
+                live.pause()
+            };
+            if let Err(error) = result {
+                warn!(%error, "the renderer did not follow playback");
+            }
+        });
     }
     fn clock_sample(&self) -> ClockSample {
         let now = SystemTime::now();
@@ -1696,7 +1804,7 @@ impl PlaybackOwner {
     pub fn set_sleep_timer(&self, request: SleepTimerRequest) {
         self.send(Command::SetSleepTimer(request))
     }
-    pub fn set_visualizer_enabled(&self, enabled: bool) {
+    fn set_visualizer_enabled(&self, enabled: bool) {
         if let Some(active) = self.active() {
             active.post(move |player, sample| {
                 let _ = player.handle_command(Command::SetVisualizerEnabled(enabled), sample);
@@ -2420,6 +2528,49 @@ impl PlaybackOwner {
             .map_err(|error| PlaybackError::Message(error.to_string()))?
     }
 
+    /// Play through Rufin, for the UPnP renderer `output`: see `set_live_route`.
+    pub async fn choose_live_route(
+        self: Arc<Self>,
+        output: playback::RemoteOutput,
+        live: bool,
+    ) -> Result<(), PlaybackError> {
+        let runtime = self.runtime.clone();
+        runtime
+            .spawn_blocking(move || {
+                self.set_live_route(output, live)
+                    .map_err(PlaybackError::Message)
+            })
+            .await
+            .map_err(|error| PlaybackError::Message(error.to_string()))?
+    }
+
+    /// The renderers added by address, as this device last reached them.
+    pub fn added_renderers(&self) -> Vec<playback::AddedRenderer> {
+        self.cast.added_renderers()
+    }
+
+    /// Asks the renderer at `entry` from this device, as the Add renderer dialog does.
+    pub async fn check_renderer(self: Arc<Self>, entry: String) -> playback::AddedRenderer {
+        let runtime = self.runtime.clone();
+        runtime
+            .spawn_blocking(move || self.cast.check_renderer(&entry))
+            .await
+            .unwrap_or_else(|error| playback::AddedRenderer {
+                entry: String::new(),
+                output: None,
+                error: Some(error.to_string()),
+            })
+    }
+
+    /// Whether the UPnP renderer `output` is set to play through Rufin.
+    pub fn plays_live_route(&self, output: playback::RemoteOutput) -> bool {
+        self.settings
+            .load()
+            .ui
+            .cast_live_renderers
+            .contains(&output.id)
+    }
+
     pub async fn choose_output(
         self: Arc<Self>,
         output: playback::PlaybackOutput,
@@ -2435,5 +2586,58 @@ impl PlaybackOwner {
             })
             .await
             .map_err(|error| PlaybackError::Message(error.to_string()))?
+    }
+}
+
+/// A view that draws the visualizer's levels; the engine stops measuring when the last goes.
+pub struct VisualizerObserver {
+    owner: std::sync::Weak<PlaybackOwner>,
+}
+
+impl Drop for VisualizerObserver {
+    fn drop(&mut self) {
+        let Some(owner) = self.owner.upgrade() else {
+            return;
+        };
+        let mut observers = owner.visualizer_observers.lock();
+        *observers = observers.saturating_sub(1);
+        if *observers == 0 {
+            owner.set_visualizer_enabled(false);
+        }
+    }
+}
+
+/// The stream id a UPnP renderer's live route plays, for a renderer output.
+fn live_route_of(output: &playback::PlaybackOutput) -> Option<String> {
+    match output {
+        playback::PlaybackOutput::Remote(remote)
+            if remote.protocol == playback::RemoteOutputProtocol::Upnp =>
+        {
+            Some(format!(
+                "{}renderer:{}",
+                playback::STREAM_OUTPUT_PREFIX,
+                remote.id
+            ))
+        }
+        _ => None,
+    }
+}
+
+/// The visualizer's levels, for the views that draw them in Rust.
+impl PlaybackOwner {
+    /// The levels the engine measures, the latest first, while a view observes them.
+    pub fn visualizer_frames(&self) -> tokio::sync::watch::Receiver<Arc<VisualizerPublication>> {
+        self.visualizer.subscribe()
+    }
+    /// Keeps the engine measuring levels for one more view while the observer lives.
+    pub fn observe_visualizer(&self) -> VisualizerObserver {
+        let mut observers = self.visualizer_observers.lock();
+        *observers += 1;
+        if *observers == 1 {
+            self.set_visualizer_enabled(true);
+        }
+        VisualizerObserver {
+            owner: self.this.clone(),
+        }
     }
 }

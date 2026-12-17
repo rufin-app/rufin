@@ -127,7 +127,7 @@ async fn set(
         products.source.forget_saved(&input.pin);
     }
     let settings = products.settings.clone();
-    let changed = tokio::task::spawn_blocking(move || match input.first && input.pinned {
+    let changed = crate::language::blocking(move || match input.first && input.pinned {
         true => settings.pin_first(input.pin),
         false => settings.set_pinned(input.pin, input.pinned),
     })
@@ -149,7 +149,7 @@ async fn reorder(
     let input: Input = body(request).await?;
     let settings = products.settings.clone();
     let changed =
-        tokio::task::spawn_blocking(move || settings.reorder_pin(&input.moved, &input.target))
+        crate::language::blocking(move || settings.reorder_pin(&input.moved, &input.target))
             .await
             .map_err(internal)?
             .map_err(internal)?;
@@ -187,7 +187,7 @@ async fn save(
             .map_err(internal)?;
     }
     let settings = products.settings.clone();
-    tokio::task::spawn_blocking(move || settings.save_view(pin))
+    crate::language::blocking(move || settings.save_view(pin))
         .await
         .map_err(internal)?
         .map_err(internal)?;

@@ -516,6 +516,8 @@ fn local_id(device: Option<&str>) -> String {
 fn output_id(output: &PlaybackOutput, device: Option<&str>) -> String {
     match output {
         PlaybackOutput::Local => local_id(device),
+        // Each stream keeps its own equalizer, as a device of this host does.
+        PlaybackOutput::Stream(stream) => local_id(Some(&stream.id)),
         PlaybackOutput::Remote(remote) => format!("remote:{:?}:{}", remote.protocol, remote.id),
     }
 }

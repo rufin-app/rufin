@@ -5,7 +5,7 @@ use parking_lot::Mutex;
 use std::collections::VecDeque;
 use std::net::{IpAddr, SocketAddr};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use axum::{
@@ -45,6 +45,10 @@ pub(crate) struct Authorization {
     pending: Mutex<Vec<Pending>>,
     /// Where the sessions are kept, and the token tag they are kept under.
     store: Option<(rufin_core::SettingsHandle, String)>,
+    /// Whether a browser ever signed in; until then a headless Rufin given no token lets the
+    /// first browser in (`first_visit`).
+    claimed: AtomicBool,
+    first_visit: AtomicBool,
 }
 
 /// A browser waiting for a signed-in device to approve its code.
@@ -151,6 +155,7 @@ pub fn session_summary(session: &ControllerSessionRecord) -> String {
     let method = match session.method {
         ControllerSignIn::AccessToken => localization::tr("Access token"),
         ControllerSignIn::QuickConnect => localization::tr("Quick Connect"),
+        ControllerSignIn::FirstVisit => localization::tr("First visit"),
     };
     let days = now().saturating_sub(session.last_seen) / (24 * 60 * 60);
     let active = localization::tr_with(
@@ -166,6 +171,7 @@ impl Authorization {
         sessions: Vec<ControllerSessionRecord>,
         store: Option<(rufin_core::SettingsHandle, String)>,
     ) -> Self {
+        let claimed = AtomicBool::new(!sessions.is_empty());
         Self {
             bearer: blake3::hash(format!("Bearer {token}").as_bytes()),
             failures: Mutex::new(VecDeque::new()),
@@ -175,7 +181,21 @@ impl Authorization {
             stored: watch::Sender::new(0),
             pending: Mutex::new(Vec::new()),
             store,
+            claimed,
+            first_visit: AtomicBool::new(false),
         }
+    }
+
+    /// Lets the first browser in without the token, until one has signed in.
+    pub(crate) fn allow_first_visit(&self) {
+        self.first_visit.store(true, Ordering::SeqCst);
+    }
+
+    /// Whether a browser may sign in now without the token.
+    pub(crate) fn first_visit_open(&self) -> bool {
+        self.first_visit.load(Ordering::SeqCst)
+            && !self.claimed.load(Ordering::SeqCst)
+            && self.sessions.borrow().is_empty()
     }
 
     /// The token's authorization with the sessions kept for it.
@@ -188,10 +208,13 @@ impl Authorization {
             .to_string();
         let kept = settings.clone();
         let key = tag.clone();
-        let sessions = tokio::task::spawn_blocking(move || kept.web_controller_sessions(&key))
-            .await
-            .map_err(|error| error.to_string())??;
-        Ok(Arc::new(Self::new(token, sessions, Some((settings, tag)))))
+        let (sessions, claimed) =
+            crate::language::blocking(move || kept.web_controller_sessions(&key))
+                .await
+                .map_err(|error| error.to_string())??;
+        let authorization = Self::new(token, sessions, Some((settings, tag)));
+        authorization.claimed.fetch_or(claimed, Ordering::SeqCst);
+        Ok(Arc::new(authorization))
     }
 
     /// Keeps the sessions as they change; it runs as long as the server does.
@@ -207,8 +230,9 @@ impl Authorization {
                 (current.clone(), self.edits.load(Ordering::SeqCst))
             };
             let (settings, tag) = (settings.clone(), tag.clone());
-            match tokio::task::spawn_blocking(move || {
-                settings.save_web_controller_sessions(&tag, &snapshot)
+            let claimed = self.claimed.load(Ordering::SeqCst);
+            match crate::language::blocking(move || {
+                settings.save_web_controller_sessions(&tag, &snapshot, claimed)
             })
             .await
             {
@@ -321,6 +345,7 @@ impl Authorization {
         let secret = random_hex(32)?;
         let id = random_hex(16)?;
         let signed_in = now();
+        self.claimed.store(true, Ordering::SeqCst);
         self.edit(|sessions| {
             sessions.push(ControllerSessionRecord {
                 id,
@@ -624,6 +649,33 @@ pub(crate) async fn login(
     response
 }
 
+/// The first browser of a headless Rufin given no token signs in with one click.
+pub(crate) async fn first_visit(
+    Extension(auth): Extension<Arc<Authorization>>,
+    Extension(peer): Extension<SocketAddr>,
+    headers: hyper::HeaderMap,
+) -> Response<Body> {
+    if !auth.first_visit_open() {
+        return axum::response::Redirect::to("/").into_response();
+    }
+    let agent = headers
+        .get(hyper::header::USER_AGENT)
+        .and_then(|value| value.to_str().ok())
+        .unwrap_or_default();
+    let secret = match auth.start(device_name(agent), ControllerSignIn::FirstVisit, peer.ip()) {
+        Ok((secret, _)) => secret,
+        Err(error) => return error.into_response(),
+    };
+    auth.saved().await;
+    let mut response = axum::response::Redirect::to("/").into_response();
+    set_cookies(
+        &mut response,
+        &headers,
+        &[(SESSION, secret, BROWSER_SESSION_AGE)],
+    );
+    response
+}
+
 pub(crate) async fn logout(
     Extension(auth): Extension<Arc<Authorization>>,
     headers: hyper::HeaderMap,
@@ -746,6 +798,32 @@ async fn approve(
 #[cfg(test)]
 mod authentication_tests {
     use super::*;
+
+    #[test]
+    fn the_first_visit_ends_with_the_first_sign_in_for_good() {
+        let authorization = Authorization::new("valid", Vec::new(), None);
+        assert!(
+            !authorization.first_visit_open(),
+            "only a headless Rufin given no token"
+        );
+        authorization.allow_first_visit();
+        assert!(authorization.first_visit_open());
+        let (secret, _) = authorization
+            .start(
+                "Browser".into(),
+                ControllerSignIn::FirstVisit,
+                "192.0.2.1".parse().unwrap(),
+            )
+            .unwrap();
+        assert!(!authorization.first_visit_open());
+        let id = authorization.sessions.borrow()[0].id.clone();
+        authorization.remove(&id);
+        assert!(!secret.is_empty());
+        assert!(
+            !authorization.first_visit_open(),
+            "signing everyone out does not open it again"
+        );
+    }
 
     #[test]
     fn failed_attempts_expire_and_are_separate_for_each_address() {

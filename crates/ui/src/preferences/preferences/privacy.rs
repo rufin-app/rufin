@@ -29,5 +29,6 @@ pub(super) fn page(shell: &Rc<Shell>) -> adw::PreferencesPage {
     let cast_network_dropdown = casting_network_dropdown(&shell, 220);
     cast_network_row.add_suffix(&cast_network_dropdown);
     cast_network_row.set_activatable_widget(Some(&cast_network_dropdown));
+    privacy_page.add(&super::renderers::group(shell));
     privacy_page
 }

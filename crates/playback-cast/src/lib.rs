@@ -5,6 +5,7 @@
 
 mod chromecast;
 mod discovery;
+mod live;
 pub mod plex;
 mod relay;
 mod upnp;
@@ -21,6 +22,7 @@ use std::time::{Duration, Instant};
 
 use chromecast::GoogleCastController;
 use discovery::{DiscoveredTarget, discover_google_cast, discover_upnp};
+pub use live::LiveRenderer;
 use playback::{
     BackendCommand, BackendError, BackendEvent, BackendFailure, EventWaker, PlaybackBackend,
     ProcessingRequest, RemoteOutput, RemoteOutputProtocol,
@@ -30,11 +32,27 @@ use upnp::UpnpController;
 use upnp_transport::UpnpDevice;
 
 const DISCOVERY_TIMEOUT: Duration = Duration::from_secs(2);
+/// How long a renderer added by address has to answer.
+const ADDED_RENDERER_TIMEOUT: Duration = Duration::from_secs(3);
+
+/// Whether discovery found the device an added address reached: by id, or a Cast device by its
+/// address, which is all an added one has.
+fn discovered_already(discovered: &[DiscoveredTarget], added: &DiscoveredTarget) -> bool {
+    discovered.iter().any(|target| {
+        target.output().id == added.output().id
+            || matches!((target, added), (
+                DiscoveredTarget::GoogleCast { address: found, .. },
+                DiscoveredTarget::GoogleCast { address, .. },
+            ) if found == address)
+    })
+}
 const GOOGLE_CAST_STATUS_INTERVAL: Duration = Duration::from_millis(500);
 const UPNP_STATUS_INTERVAL: Duration = Duration::from_secs(1);
 
 pub struct CastManager {
     targets: Mutex<HashMap<String, DiscoveredTarget>>,
+    /// The renderers added by address, as this device last reached them.
+    added: Mutex<Vec<playback::AddedRenderer>>,
     proxy_media: Arc<AtomicBool>,
     network_interface: Mutex<Option<String>>,
 }
@@ -48,6 +66,7 @@ impl CastManager {
     pub fn new(proxy_media: bool, network_interface: Option<String>) -> Self {
         Self {
             targets: Mutex::new(HashMap::new()),
+            added: Mutex::new(Vec::new()),
             proxy_media: Arc::new(AtomicBool::new(proxy_media)),
             network_interface: Mutex::new(network_interface),
         }
@@ -55,6 +74,69 @@ impl CastManager {
 
     pub fn set_proxy_media(&self, enabled: bool) {
         self.proxy_media.store(enabled, Ordering::Release);
+    }
+
+    /// The renderers added by address: each kept, and asked again at the next discovery.
+    pub fn set_added_renderers(&self, entries: &[String]) {
+        let mut added = self.added.lock();
+        let previous = std::mem::take(&mut *added);
+        *added = entries
+            .iter()
+            .map(|entry| {
+                previous
+                    .iter()
+                    .find(|known| known.entry == *entry)
+                    .cloned()
+                    .unwrap_or_else(|| playback::AddedRenderer {
+                        entry: entry.clone(),
+                        output: None,
+                        error: None,
+                    })
+            })
+            .collect();
+    }
+
+    pub fn added_renderers(&self) -> Vec<playback::AddedRenderer> {
+        self.added.lock().clone()
+    }
+
+    /// Asks the renderer at `entry` now, from this device; one that answers can be played to.
+    pub fn check_renderer(&self, entry: &str) -> playback::AddedRenderer {
+        let network_interface = self.network_interface.lock().clone();
+        let local_address = network_interface
+            .as_deref()
+            .and_then(|name| network_address(name).ok().flatten());
+        let found = discovery::renderer_at(
+            entry,
+            local_address,
+            local_address.and(network_interface.as_deref()),
+            ADDED_RENDERER_TIMEOUT,
+        );
+        let renderer = match found {
+            Ok(target) => {
+                let output = target.output().clone();
+                self.targets.lock().insert(output.id.clone(), target);
+                playback::AddedRenderer {
+                    entry: entry.to_string(),
+                    output: Some(output),
+                    error: None,
+                }
+            }
+            Err(error) => playback::AddedRenderer {
+                entry: entry.to_string(),
+                output: None,
+                error: Some(error),
+            },
+        };
+        if let Some(known) = self
+            .added
+            .lock()
+            .iter_mut()
+            .find(|known| known.entry == entry)
+        {
+            *known = renderer.clone();
+        }
+        renderer
     }
 
     pub fn available_networks(&self) -> Result<Vec<playback::CastNetwork>, String> {
@@ -80,6 +162,7 @@ impl CastManager {
             );
         }
         let bound_network_interface = local_address.and(network_interface.clone());
+        let added_interface = bound_network_interface.clone();
         let upnp = thread::spawn(move || {
             discover_upnp(
                 DISCOVERY_TIMEOUT,
@@ -88,17 +171,72 @@ impl CastManager {
             )
         });
         let google_cast = thread::spawn(|| discover_google_cast(DISCOVERY_TIMEOUT));
+        // The renderers added by address are asked at the same time.
+        let entries = self
+            .added
+            .lock()
+            .iter()
+            .map(|added| added.entry.clone())
+            .collect::<Vec<_>>();
+        let added = entries
+            .into_iter()
+            .map(|entry| {
+                let network_interface = added_interface.clone();
+                thread::spawn(move || {
+                    let found = discovery::renderer_at(
+                        &entry,
+                        local_address,
+                        network_interface.as_deref(),
+                        ADDED_RENDERER_TIMEOUT,
+                    );
+                    (entry, found)
+                })
+            })
+            .collect::<Vec<_>>();
         let upnp = upnp
             .join()
             .map_err(|_| "UPnP discovery stopped unexpectedly".to_string())?;
         let google_cast = google_cast
             .join()
             .map_err(|_| "Google Cast discovery stopped unexpectedly".to_string())?;
+        let mut reached = Vec::new();
+        for (entry, found) in added.into_iter().filter_map(|worker| worker.join().ok()) {
+            let renderer = match found {
+                Ok(target) => {
+                    let output = target.output().clone();
+                    reached.push(target);
+                    playback::AddedRenderer {
+                        entry: entry.clone(),
+                        output: Some(output),
+                        error: None,
+                    }
+                }
+                Err(error) => playback::AddedRenderer {
+                    entry: entry.clone(),
+                    output: None,
+                    error: Some(error),
+                },
+            };
+            if let Some(known) = self
+                .added
+                .lock()
+                .iter_mut()
+                .find(|known| known.entry == entry)
+            {
+                *known = renderer;
+            }
+        }
         let mut discovered = Vec::new();
         let mut errors = Vec::new();
         match upnp {
             Ok(targets) => discovered.extend(targets),
             Err(error) => errors.push(error),
+        }
+        // A renderer discovery found as well is offered once, under the id they share.
+        for target in reached {
+            if !discovered_already(&discovered, &target) {
+                discovered.push(target);
+            }
         }
         match google_cast {
             Ok(targets) => discovered.extend(targets),
@@ -137,6 +275,31 @@ impl CastManager {
             .map(|target| (target.output().id.clone(), target))
             .collect();
         Ok(outputs)
+    }
+
+    /// The live route to the UPnP renderer `output`: the engine's stream, served for it to
+    /// play as one resource.
+    pub fn live_renderer(&self, output: &RemoteOutput) -> Result<LiveRenderer, String> {
+        let target = self
+            .targets
+            .lock()
+            .get(&output.id)
+            .cloned()
+            .ok_or_else(|| format!("{} is no longer available", output.name))?;
+        let DiscoveredTarget::Upnp {
+            device, address, ..
+        } = target
+        else {
+            return Err("Only a UPnP renderer plays the live stream".into());
+        };
+        let network_interface = self.network_interface.lock().clone();
+        LiveRenderer::open(
+            *device,
+            address,
+            &output.id,
+            output.name.clone(),
+            network_interface.as_deref(),
+        )
     }
 
     pub fn connect(

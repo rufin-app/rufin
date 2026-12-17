@@ -385,7 +385,7 @@ impl RelayServer {
     }
 }
 
-fn relay_listener(
+pub(crate) fn relay_listener(
     bind_ip: IpAddr,
     port: u16,
     network_interface: Option<&str>,

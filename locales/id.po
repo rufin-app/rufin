@@ -121,6 +121,11 @@ msgstr ""
 "sandi berupa kunci API."
 
 msgid ""
+"Gapless, crossfades and the equalizer play as here; the renderer shows one "
+"title and starts again after a skip"
+msgstr ""
+
+msgid ""
 "If Discord is not installed as a flatpak, you need to give socket access to "
 "Rufin. If it is installed as a flatpak, this is not needed."
 msgstr ""
@@ -171,6 +176,16 @@ msgstr ""
 
 msgid ""
 "Music never passes through a public relay. A relay of your own may carry it."
+msgstr ""
+
+msgid ""
+"Names ending in .local only resolve on the renderer’s own network, so paired "
+"devices elsewhere may not reach it."
+msgstr ""
+
+msgid ""
+"No browser has signed in to this Rufin yet. The first one needs no access "
+"token."
 msgstr ""
 
 msgid "No results ¯\\_(°╭╮°)_/¯"
@@ -400,6 +415,12 @@ msgstr ""
 "perbedaan volume asli di setiap album"
 
 msgid ""
+"UPnP renderers and Cast devices Rufin reaches directly, for ones on another "
+"network that discovery can't find. Shared with devices paired through Rufin "
+"Connect."
+msgstr ""
+
+msgid ""
 "While Rufin plays, calls, notifications and alarms aren't heard on this "
 "output."
 msgstr ""
@@ -591,6 +612,11 @@ msgstr "Tambahkan judul"
 
 #, fuzzy
 #| msgid "Add folder"
+msgid "Add This Folder"
+msgstr "Tambah folder"
+
+#, fuzzy
+#| msgid "Add folder"
 msgid "Add WebDAV folder"
 msgstr "Tambah folder"
 
@@ -631,6 +657,14 @@ msgstr "Tambah gambar"
 
 msgid "Add music"
 msgstr "Tambah musik"
+
+msgid "Add renderer by address"
+msgstr ""
+
+#, fuzzy
+#| msgid "Add Rule"
+msgid "Add renderer"
+msgstr "Tambah aturan"
 
 #, fuzzy
 #| msgid "Add Rule"
@@ -701,6 +735,11 @@ msgstr "Ditambahkan ke"
 #| msgid "Added to"
 msgid "Added"
 msgstr "Ditambahkan ke"
+
+#, fuzzy
+#| msgid "Local Address"
+msgid "Address"
+msgstr "Alamat Lokal"
 
 #, fuzzy
 msgid "Advanced"
@@ -1296,7 +1335,15 @@ msgstr "Kecerahan (%)"
 msgid "Brightness {}"
 msgstr "Kecerahan (%)"
 
+#, fuzzy
+#| msgid "Choose..."
+msgid "Browse..."
+msgstr "Pilih..."
+
 msgid "Browser keeps this"
+msgstr ""
+
+msgid "Browser"
 msgstr ""
 
 msgid "Built in"
@@ -1445,11 +1492,21 @@ msgstr "Menghubungkan ke server musik..."
 msgid "Checking with a test tone..."
 msgstr "Menghubungkan ke server musik..."
 
+#, fuzzy
+#| msgid "Connecting..."
+msgid "Checking..."
+msgstr "Menghubungkan..."
+
 msgid "Choose Folder"
 msgstr "Pilih folder"
 
 msgid "Choose Server"
 msgstr "Pilih server"
+
+#, fuzzy
+#| msgid "Choose Folder"
+msgid "Choose a Folder"
+msgstr "Pilih folder"
 
 msgid "Choose a device for bit-perfect playback"
 msgstr ""
@@ -2429,6 +2486,11 @@ msgstr "Edit lirik"
 msgid "Edit metadata"
 msgstr "Edit metadata"
 
+#, fuzzy
+#| msgid "Edit theme"
+msgid "Edit renderer"
+msgstr "Edit tema"
+
 msgid "Edit saved filter"
 msgstr ""
 
@@ -2536,6 +2598,9 @@ msgid "Enter a server address, username, and password"
 msgstr "Masukan alamat server, nama pengguna, dan kata sandi"
 
 msgid "Enter the code shown on the new device."
+msgstr ""
+
+msgid "Enter the renderer’s IP address, hostname or description URL."
 msgstr ""
 
 msgid "Enter this code in Rufin on a device that is already signed in."
@@ -2799,6 +2864,9 @@ msgstr "Selesaikan lagu terakhir"
 
 msgid "Finishes the track playing at {time}"
 msgstr "Menyelesaikan lagu yang sedang diputar pada {time}"
+
+msgid "First visit"
+msgstr ""
 
 msgid "Fit to height"
 msgstr "Sesuaikan dengan tinggi"
@@ -3636,6 +3704,9 @@ msgid "Look up the artists that listeners play alongside the current one"
 msgstr ""
 "cari artis lain yang biasa didengarkan bersama artis yang sedang diputar"
 
+msgid "Looking for a renderer at {address}..."
+msgstr ""
+
 msgid "Lookup"
 msgstr "Pencarian"
 
@@ -4231,6 +4302,11 @@ msgstr "Belum ada favorit"
 msgid "No file linked"
 msgstr "Tidak ada file tertaut"
 
+#, fuzzy
+#| msgid "No folders selected"
+msgid "No folders here"
+msgstr "Tidak ada folder dipilih"
+
 msgid "No folders selected"
 msgstr "Tidak ada folder dipilih"
 
@@ -4359,6 +4435,14 @@ msgstr "Tidak diperlukan untuk kebanyakan server"
 
 msgid "Not played recently"
 msgstr "Sudah lama tidak diputar"
+
+msgid "Not reachable from the host"
+msgstr ""
+
+#, fuzzy
+#| msgid "Next audio device"
+msgid "Not reachable from this device"
+msgstr "Perangkat audio berikutnya"
 
 msgid "Not set"
 msgstr "Belum diatur"
@@ -4668,6 +4752,11 @@ msgstr ""
 msgid "Parametric"
 msgstr "Parametrik"
 
+#, fuzzy
+#| msgid "Open Folder"
+msgid "Parent Folder"
+msgstr "Buka Folder"
+
 msgid "Password or token"
 msgstr "Kata sandi atau token"
 
@@ -4784,6 +4873,11 @@ msgstr "Putar radio"
 
 msgid "Play the song and press Time line as the line marked Next starts"
 msgstr ""
+
+#, fuzzy
+#| msgid "Proxy casting through Rufin"
+msgid "Play through Rufin"
+msgstr "Proksi transmisi lewat Rufin"
 
 msgid "Play track"
 msgstr "Putar lagu"
@@ -5359,6 +5453,11 @@ msgstr "Ganti nama"
 msgid "Rename"
 msgstr "Ganti nama"
 
+#, fuzzy
+#| msgid "Relay address"
+msgid "Renderers by address"
+msgstr "Alamat relay"
+
 msgid "Repeat all"
 msgstr "Ulangi semua"
 
@@ -5550,6 +5649,11 @@ msgstr "Rufin JSON"
 
 msgid "Rufin can't have this output to itself now."
 msgstr ""
+
+#, fuzzy
+#| msgid "Couldn't load this folder"
+msgid "Rufin can't read this folder"
+msgstr "Tidak dapat memuat folder ini"
 
 msgid "Rufin data folder"
 msgstr "Folder data Rufin"
@@ -6666,6 +6770,9 @@ msgid "These emoji match"
 msgstr ""
 
 msgid "They go at the end of the queue."
+msgstr ""
+
+msgid "This browser can't play Rufin's stream"
 msgstr ""
 
 msgid "This browser"

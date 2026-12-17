@@ -526,6 +526,13 @@ pub struct Settings {
     pub sidebar: SidebarSettings,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cast_network_interface: Option<String>,
+    /// UPnP renderers added by address, as the user typed them: a description URL, an IP address
+    /// or a host name. Discovery can't find them; Rufin reaches them directly.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub cast_renderers: Vec<String>,
+    /// The UPnP renderers that play the engine's own stream, by output id: "Play through Rufin".
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub cast_live_renderers: Vec<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub release_notification_seen_version: Option<String>,
     #[serde(default)]
@@ -600,6 +607,8 @@ impl Default for Settings {
             layout: LayoutSettings::default(),
             sidebar: SidebarSettings::default(),
             cast_network_interface: None,
+            cast_live_renderers: Vec::new(),
+            cast_renderers: Vec::new(),
             release_notification_seen_version: None,
             automatic_updates_enabled: false,
             debug_logging: false,

@@ -88,6 +88,7 @@ gstreamer-audio = "0.25.2"
 gstreamer-controller = "0.25.2"
 gstreamer-pbutils = "0.25.2"
 gst-plugin-gtk4 = "0.15.2"
+gst-plugin-isobmff = "0.15.4"
 gtk = { package = "gtk4", version = "0.11.3" }
 gdk4-win32 = "0.11.5"
 glib = { version = "0.22.7", features = ["v2_66"] }

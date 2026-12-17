@@ -84,6 +84,14 @@ fn collect_audio_warning(
         return;
     };
     let element = object.map(|object| object.to_string());
+    // Device providers only list outputs; one that finds no sound server (a container) is not a
+    // playback problem. Their factory names all end in "deviceprovider".
+    if element
+        .as_deref()
+        .is_some_and(|element| element.contains("deviceprovider"))
+    {
+        return;
+    }
     let routes = AUDIO_WARNING_ROUTES.lock();
     let Some(route) = element
         .as_deref()
@@ -9550,6 +9558,425 @@ mod tests {
         every_join_pair("a gapless join cut to the sound", |videos| {
             join_plays_through(cut_to_sound(NextTransition::GAPLESS), videos)
         });
+    }
+
+    /// Everything a stream output sent, once it stopped sending, with the headers it began with.
+    fn stream_bytes(
+        chunks: &mut tokio::sync::broadcast::Receiver<playback::StreamChunk>,
+    ) -> (Vec<u8>, usize) {
+        let mut bytes = Vec::new();
+        let mut headers = 0;
+        let mut quiet_since = Instant::now();
+        while quiet_since.elapsed() < Duration::from_millis(1_500) {
+            match chunks.try_recv() {
+                Ok(playback::StreamChunk::Header(header)) => {
+                    headers += 1;
+                    bytes.extend_from_slice(&header);
+                    quiet_since = Instant::now();
+                }
+                Ok(playback::StreamChunk::Media(media)) => {
+                    bytes.extend_from_slice(&media);
+                    quiet_since = Instant::now();
+                }
+                Err(_) => std::thread::sleep(Duration::from_millis(10)),
+            }
+        }
+        (bytes, headers)
+    }
+
+    /// Decodes what a stream output sent, header first, to its samples.
+    fn decoded_stream(bytes: Vec<u8>) -> Vec<i16> {
+        let pipeline = gst::parse::launch(
+            "appsrc name=input ! decodebin ! audioconvert dithering=none ! \
+             audio/x-raw,format=S16LE,channels=1 ! appsink name=output sync=false",
+        )
+        .unwrap()
+        .downcast::<gst::Pipeline>()
+        .unwrap();
+        let input = pipeline
+            .by_name("input")
+            .unwrap()
+            .downcast::<gstreamer_app::AppSrc>()
+            .unwrap();
+        let output = pipeline
+            .by_name("output")
+            .unwrap()
+            .downcast::<gstreamer_app::AppSink>()
+            .unwrap();
+        pipeline.set_state(gst::State::Playing).unwrap();
+        input.push_buffer(gst::Buffer::from_slice(bytes)).unwrap();
+        input.end_of_stream().unwrap();
+        let mut samples = Vec::new();
+        while let Ok(sample) = output.pull_sample() {
+            let map = sample.buffer().unwrap().map_readable().unwrap();
+            samples.extend(
+                map.chunks_exact(2)
+                    .map(|bytes| i16::from_le_bytes(bytes.try_into().unwrap())),
+            );
+        }
+        pipeline.set_state(gst::State::Null).unwrap();
+        samples
+    }
+
+    #[test]
+    fn a_stream_output_carries_a_gapless_join_sample_for_sample() {
+        let stream = playback::streams().open(
+            playback::StreamKind::Browser,
+            "engine-test",
+            "Test".into(),
+            playback::StreamFormat {
+                codec: library::AudioCodec::Flac,
+                fragmented: true,
+            },
+        );
+        let (_, mut chunks) = stream.subscribe();
+        // Every sample differs from its neighbours, so a gap or a repeat moves all that
+        // follows.
+        let ramp = |length: usize, phase: usize| {
+            (0..length)
+                .map(|index| ((index + phase) % 4_000) as i16 * 4 - 8_000)
+                .collect::<Vec<_>>()
+        };
+        let (first, second) = (ramp(16_000, 0), ramp(12_000, 1_234));
+        let directory = tempfile::tempdir().unwrap();
+        let mut rendering = Rendering::new();
+        rendering
+            .engine
+            .handle_command(BackendCommand::ConfigureAudio(BackendAudioSettings {
+                audio_output: Some(stream.output().id.clone()),
+                volume: 1.0,
+                volume_scale: VolumeScale::Linear,
+                fade_on_status_change: false,
+                ..BackendAudioSettings::default()
+            }));
+        rendering.start(
+            1,
+            wave_of(directory.path(), "first.wav", &first),
+            Some(PreparedNext::new(
+                RunId::new(2),
+                wave_of(directory.path(), "second.wav", &second),
+                NextTransition::GAPLESS,
+            )),
+        );
+        rendering.run("the stream", |rendering| rendering.ended(2));
+        let (bytes, headers) = stream_bytes(&mut chunks);
+        assert_eq!(
+            headers, 1,
+            "the stream starts once and runs on across the join"
+        );
+        let played = decoded_stream(bytes);
+        let expected = [first, second].concat();
+        assert!(
+            played.len() >= expected.len() - 4_000,
+            "the stream carried {} of {} samples",
+            played.len(),
+            expected.len()
+        );
+        let first_off = (played.iter().zip(&expected))
+            .position(|(played, expected)| played.abs_diff(*expected) > 1);
+        assert_eq!(first_off, None, "the stream differs from what played");
+    }
+
+    #[test]
+    fn a_stream_output_runs_on_into_a_track_at_another_rate() {
+        let stream = playback::streams().open(
+            playback::StreamKind::Browser,
+            "engine-test-rate",
+            "Test".into(),
+            playback::StreamFormat {
+                codec: library::AudioCodec::Flac,
+                fragmented: true,
+            },
+        );
+        let (_, mut chunks) = stream.subscribe();
+        let ramp = |length: usize| {
+            (0..length)
+                .map(|index| (index % 4_000) as i16 * 4 - 8_000)
+                .collect::<Vec<_>>()
+        };
+        let (first, second) = (ramp(16_000), ramp(24_000));
+        let directory = tempfile::tempdir().unwrap();
+        // The second track is at twice the first's rate.
+        let faster = wave_of(directory.path(), "second.wav", &second);
+        let path = directory.path().join("second.wav");
+        let mut wav = std::fs::read(&path).unwrap();
+        wav[24..28].copy_from_slice(&16_000_u32.to_le_bytes());
+        wav[28..32].copy_from_slice(&32_000_u32.to_le_bytes());
+        std::fs::write(&path, wav).unwrap();
+        let mut rendering = Rendering::new();
+        rendering
+            .engine
+            .handle_command(BackendCommand::ConfigureAudio(BackendAudioSettings {
+                audio_output: Some(stream.output().id.clone()),
+                volume: 1.0,
+                volume_scale: VolumeScale::Linear,
+                fade_on_status_change: false,
+                ..BackendAudioSettings::default()
+            }));
+        rendering.start(
+            1,
+            wave_of(directory.path(), "first.wav", &first),
+            Some(PreparedNext::new(
+                RunId::new(2),
+                faster,
+                NextTransition::GAPLESS,
+            )),
+        );
+        rendering.run("the stream", |rendering| rendering.ended(2));
+        // Each header begins a part the page plays on from.
+        let mut parts: Vec<Vec<u8>> = Vec::new();
+        let mut quiet_since = Instant::now();
+        while quiet_since.elapsed() < Duration::from_millis(1_500) {
+            match chunks.try_recv() {
+                Ok(playback::StreamChunk::Header(header)) => {
+                    parts.push(header.to_vec());
+                    quiet_since = Instant::now();
+                }
+                Ok(playback::StreamChunk::Media(media)) => {
+                    parts.last_mut().unwrap().extend_from_slice(&media);
+                    quiet_since = Instant::now();
+                }
+                Err(_) => std::thread::sleep(Duration::from_millis(10)),
+            }
+        }
+        assert_eq!(
+            parts.len(),
+            2,
+            "a new header starts the sound at the new rate"
+        );
+        let played = parts.into_iter().map(decoded_stream).collect::<Vec<_>>();
+        for (part, expected) in played.iter().zip([&first, &second]) {
+            assert!(
+                part.len() >= expected.len() - 4_000,
+                "a part carried {} of {} samples",
+                part.len(),
+                expected.len()
+            );
+        }
+    }
+
+    #[test]
+    fn a_stream_output_runs_on_into_a_track_with_another_channel_count() {
+        let stream = playback::streams().open(
+            playback::StreamKind::Browser,
+            "engine-test-channels",
+            "Test".into(),
+            playback::StreamFormat {
+                codec: library::AudioCodec::Flac,
+                fragmented: true,
+            },
+        );
+        let (_, mut chunks) = stream.subscribe();
+        let ramp = |length: usize| {
+            (0..length)
+                .map(|index| (index % 4_000) as i16 * 4 - 8_000)
+                .collect::<Vec<_>>()
+        };
+        let (first, second) = (ramp(16_000), ramp(24_000));
+        let directory = tempfile::tempdir().unwrap();
+        // The first track is stereo, the second mono.
+        let stereo = wave_of(directory.path(), "first.wav", &first);
+        let path = directory.path().join("first.wav");
+        let mut wav = std::fs::read(&path).unwrap();
+        wav[22..24].copy_from_slice(&2_u16.to_le_bytes());
+        wav[28..32].copy_from_slice(&32_000_u32.to_le_bytes());
+        wav[32..34].copy_from_slice(&4_u16.to_le_bytes());
+        std::fs::write(&path, wav).unwrap();
+        let mut rendering = Rendering::new();
+        rendering
+            .engine
+            .handle_command(BackendCommand::ConfigureAudio(BackendAudioSettings {
+                audio_output: Some(stream.output().id.clone()),
+                volume: 1.0,
+                volume_scale: VolumeScale::Linear,
+                fade_on_status_change: false,
+                ..BackendAudioSettings::default()
+            }));
+        rendering.start(
+            1,
+            stereo,
+            Some(PreparedNext::new(
+                RunId::new(2),
+                wave_of(directory.path(), "second.wav", &second),
+                NextTransition::GAPLESS,
+            )),
+        );
+        rendering.run("the stream", |rendering| rendering.ended(2));
+        // Each header begins a part the page plays on from.
+        let mut parts: Vec<Vec<u8>> = Vec::new();
+        let mut quiet_since = Instant::now();
+        while quiet_since.elapsed() < Duration::from_millis(1_500) {
+            match chunks.try_recv() {
+                Ok(playback::StreamChunk::Header(header)) => {
+                    parts.push(header.to_vec());
+                    quiet_since = Instant::now();
+                }
+                Ok(playback::StreamChunk::Media(media)) => {
+                    parts.last_mut().unwrap().extend_from_slice(&media);
+                    quiet_since = Instant::now();
+                }
+                Err(_) => std::thread::sleep(Duration::from_millis(10)),
+            }
+        }
+        assert_eq!(
+            parts.len(),
+            2,
+            "a new header starts the sound at the new rate"
+        );
+        let played = parts.into_iter().map(decoded_stream).collect::<Vec<_>>();
+        // The stereo track holds half as many frames as samples, each played as one.
+        for (part, expected) in played.iter().zip([&first[..first.len() / 2], &second[..]]) {
+            assert!(
+                part.len() >= expected.len() - 4_000,
+                "a part carried {} of {} samples",
+                part.len(),
+                expected.len()
+            );
+        }
+    }
+
+    #[test]
+    fn a_stream_output_runs_on_from_a_video_into_the_next() {
+        ensure_gstreamer_initialized().unwrap();
+        let stream = playback::streams().open(
+            playback::StreamKind::Browser,
+            "engine-test-video-join",
+            "Test".into(),
+            playback::StreamFormat {
+                codec: library::AudioCodec::Flac,
+                fragmented: true,
+            },
+        );
+        let (_, mut chunks) = stream.subscribe();
+        let id = stream.output().id.clone();
+        let tone = vec![4_000_i16; 24_000];
+        let directory = tempfile::tempdir().unwrap();
+        let (first, second) = (
+            clip_of(directory.path(), "first.mkv", &tone),
+            clip_of(directory.path(), "second.mkv", &tone),
+        );
+        // With the browser's picture host. The clips are too small for an H.264 encoder, so
+        // only the sound is checked.
+        let events = Arc::new(Mutex::new(EventMailbox::default()));
+        let host = super::stream::stream_pictures(&id) as Arc<dyn PictureHost>;
+        let mut engine = GstEngine::new(Arc::clone(&events), Some(host));
+        engine.handle_command(BackendCommand::ConfigureAudio(BackendAudioSettings {
+            audio_output: Some(id),
+            volume: 1.0,
+            volume_scale: VolumeScale::Linear,
+            fade_on_status_change: false,
+            ..BackendAudioSettings::default()
+        }));
+        engine.handle_command(BackendCommand::SetPictureEnabled(true));
+        let mut rendering = Rendering {
+            engine,
+            events,
+            samples: Vec::new(),
+            seen: Vec::new(),
+            mixed: Arc::default(),
+            watched: None,
+            pictures: None,
+        };
+        // A join with a video restarts the session's output; both tracks still arrive whole.
+        rendering.start_at(
+            1,
+            first,
+            Some(PreparedNext::new(
+                RunId::new(2),
+                second,
+                NextTransition::GAPLESS,
+            )),
+            0,
+            0,
+        );
+        rendering.run("the stream", |rendering| rendering.ended(2));
+        let mut parts: Vec<Vec<u8>> = Vec::new();
+        let mut quiet_since = Instant::now();
+        while quiet_since.elapsed() < Duration::from_millis(1_500) {
+            match chunks.try_recv() {
+                Ok(playback::StreamChunk::Header(header)) => {
+                    parts.push(header.to_vec());
+                    quiet_since = Instant::now();
+                }
+                Ok(playback::StreamChunk::Media(media)) => {
+                    parts.last_mut().unwrap().extend_from_slice(&media);
+                    quiet_since = Instant::now();
+                }
+                Err(_) => std::thread::sleep(Duration::from_millis(10)),
+            }
+        }
+        let played: usize = parts
+            .into_iter()
+            .map(|part| decoded_stream(part).len())
+            .sum();
+        assert!(
+            played >= 2 * tone.len() - 4_000,
+            "the stream carried {played} of {} samples",
+            2 * tone.len()
+        );
+    }
+
+    #[test]
+    fn a_stream_output_runs_on_through_a_pause_and_a_seek() {
+        let stream = playback::streams().open(
+            playback::StreamKind::Browser,
+            "engine-test-seek",
+            "Test".into(),
+            playback::StreamFormat {
+                codec: library::AudioCodec::Flac,
+                fragmented: true,
+            },
+        );
+        let (_, mut chunks) = stream.subscribe();
+        let track = (0..24_000)
+            .map(|index| (index % 4_000) as i16 * 4 - 8_000)
+            .collect::<Vec<_>>();
+        let directory = tempfile::tempdir().unwrap();
+        let mut rendering = Rendering::new();
+        rendering
+            .engine
+            .handle_command(BackendCommand::ConfigureAudio(BackendAudioSettings {
+                audio_output: Some(stream.output().id.clone()),
+                volume: 1.0,
+                volume_scale: VolumeScale::Linear,
+                fade_on_status_change: false,
+                ..BackendAudioSettings::default()
+            }));
+        rendering.start(1, wave_of(directory.path(), "track.wav", &track), None);
+        let wait = |rendering: &mut Rendering, what: &str, millis: u64| {
+            let until = Instant::now() + Duration::from_millis(millis);
+            rendering.run(what, |_| Instant::now() >= until);
+        };
+        wait(&mut rendering, "the start", 800);
+        let run = RunId::new(1);
+        rendering
+            .engine
+            .handle_command(BackendCommand::Pause { run });
+        wait(&mut rendering, "the pause", 500);
+        rendering
+            .engine
+            .handle_command(BackendCommand::Play { run });
+        wait(&mut rendering, "playing again", 300);
+        rendering.engine.handle_command(BackendCommand::Seek {
+            run,
+            position_millis: 2_000,
+        });
+        rendering.run("the rest", |rendering| rendering.ended(1));
+        let (bytes, headers) = stream_bytes(&mut chunks);
+        assert_eq!(headers, 1, "the stream runs on in one timeline");
+        let played = decoded_stream(bytes);
+        assert!(
+            played.len() < track.len(),
+            "the seek skipped part of the track: {} of {} samples",
+            played.len(),
+            track.len()
+        );
+        // What played last is the track's end, from the place it was sought to.
+        let tail = &played[played.len().saturating_sub(2_000)..];
+        let found = (16_000..=track.len() - tail.len()).any(|start| {
+            (tail.iter().zip(&track[start..])).all(|(played, track)| played.abs_diff(*track) <= 1)
+        });
+        assert!(found, "the stream's end differs from the track's");
     }
 
     #[test]

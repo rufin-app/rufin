@@ -133,6 +133,11 @@ msgstr ""
 "API-nyckel."
 
 msgid ""
+"Gapless, crossfades and the equalizer play as here; the renderer shows one "
+"title and starts again after a skip"
+msgstr ""
+
+msgid ""
 "If Discord is not installed as a flatpak, you need to give socket access to "
 "Rufin. If it is installed as a flatpak, this is not needed."
 msgstr ""
@@ -186,6 +191,16 @@ msgid ""
 msgstr ""
 "Musik skickas aldrig via en offentlig reläserver. Den kan skickas via en "
 "reläserver som du själv driver."
+
+msgid ""
+"Names ending in .local only resolve on the renderer’s own network, so paired "
+"devices elsewhere may not reach it."
+msgstr ""
+
+msgid ""
+"No browser has signed in to this Rufin yet. The first one needs no access "
+"token."
+msgstr ""
 
 msgid "No results ¯\\_(°╭╮°)_/¯"
 msgstr "Inga resultat 302257\\_(302260342225255342225256302260)_/302257"
@@ -419,6 +434,12 @@ msgstr ""
 "volymskillnaderna inom varje album"
 
 msgid ""
+"UPnP renderers and Cast devices Rufin reaches directly, for ones on another "
+"network that discovery can't find. Shared with devices paired through Rufin "
+"Connect."
+msgstr ""
+
+msgid ""
 "While Rufin plays, calls, notifications and alarms aren't heard on this "
 "output."
 msgstr ""
@@ -601,6 +622,11 @@ msgstr "Lägg till källa"
 msgid "Add Station"
 msgstr "Lägg till station"
 
+#, fuzzy
+#| msgid "Add folder"
+msgid "Add This Folder"
+msgstr "Lägg till mapp"
+
 msgid "Add WebDAV folder"
 msgstr "Lägg till WebDAV-mapp"
 
@@ -639,6 +665,14 @@ msgstr "Lägg till bild"
 
 msgid "Add music"
 msgstr "Lägg till musik"
+
+msgid "Add renderer by address"
+msgstr ""
+
+#, fuzzy
+#| msgid "Add server"
+msgid "Add renderer"
+msgstr "Lägg till server"
 
 msgid "Add rule"
 msgstr "Lägg till regel"
@@ -699,6 +733,11 @@ msgstr "Tillagd i"
 
 msgid "Added"
 msgstr "Tillagd"
+
+#, fuzzy
+#| msgid "Local Address"
+msgid "Address"
+msgstr "Lokal adress"
 
 msgid "Advanced"
 msgstr "Avancerat"
@@ -1252,8 +1291,18 @@ msgstr "Ljusstyrka (%)"
 msgid "Brightness {}"
 msgstr "Ljusstyrka {}"
 
+#, fuzzy
+#| msgid "Choose..."
+msgid "Browse..."
+msgstr "Välj …"
+
 msgid "Browser keeps this"
 msgstr ""
+
+#, fuzzy
+#| msgid "This browser"
+msgid "Browser"
+msgstr "Den här webbläsaren"
 
 msgid "Built in"
 msgstr "Inbyggd"
@@ -1390,11 +1439,21 @@ msgstr "Kontrollerar användartoken …"
 msgid "Checking with a test tone..."
 msgstr "Kontrollerar med en testton …"
 
+#, fuzzy
+#| msgid "Connecting..."
+msgid "Checking..."
+msgstr "Ansluter …"
+
 msgid "Choose Folder"
 msgstr "Välj mapp"
 
 msgid "Choose Server"
 msgstr "Välj server"
+
+#, fuzzy
+#| msgid "Choose Folder"
+msgid "Choose a Folder"
+msgstr "Välj mapp"
 
 msgid "Choose a device for bit-perfect playback"
 msgstr "Välj en enhet för bitperfekt uppspelning"
@@ -2308,6 +2367,11 @@ msgstr "Redigera låttext"
 msgid "Edit metadata"
 msgstr "Redigera metadata"
 
+#, fuzzy
+#| msgid "Edit theme"
+msgid "Edit renderer"
+msgstr "Redigera tema"
+
 msgid "Edit saved filter"
 msgstr "Redigera sparat filter"
 
@@ -2409,6 +2473,9 @@ msgstr "Ange en serveradress, ett användarnamn och ett lösenord"
 
 msgid "Enter the code shown on the new device."
 msgstr "Ange koden som visas på den nya enheten."
+
+msgid "Enter the renderer’s IP address, hostname or description URL."
+msgstr ""
 
 msgid "Enter this code in Rufin on a device that is already signed in."
 msgstr "Ange den här koden i Rufin på en enhet där du redan är inloggad."
@@ -2649,6 +2716,9 @@ msgstr "Spela klart det sista spåret"
 
 msgid "Finishes the track playing at {time}"
 msgstr "Spåret som spelas upp avslutas vid {time}"
+
+msgid "First visit"
+msgstr ""
 
 msgid "Fit to height"
 msgstr "Anpassa till höjden"
@@ -3403,6 +3473,9 @@ msgid "Look up the artists that listeners play alongside the current one"
 msgstr ""
 "Sök efter artister som lyssnare spelar tillsammans med den aktuella artisten"
 
+msgid "Looking for a renderer at {address}..."
+msgstr ""
+
 msgid "Lookup"
 msgstr "Sökning"
 
@@ -3959,6 +4032,11 @@ msgstr "Inga favoriter ännu"
 msgid "No file linked"
 msgstr "Ingen länkad fil"
 
+#, fuzzy
+#| msgid "No folders selected"
+msgid "No folders here"
+msgstr "Inga mappar valda"
+
 msgid "No folders selected"
 msgstr "Inga mappar valda"
 
@@ -4075,6 +4153,14 @@ msgstr "Behövs inte för de flesta servrar"
 
 msgid "Not played recently"
 msgstr "Inte spelad nyligen"
+
+msgid "Not reachable from the host"
+msgstr ""
+
+#, fuzzy
+#| msgid "Next audio device"
+msgid "Not reachable from this device"
+msgstr "Nästa ljudenhet"
 
 msgid "Not set"
 msgstr "Inte inställd"
@@ -4362,6 +4448,11 @@ msgstr "Parkoppla med en video"
 msgid "Parametric"
 msgstr "Parametrisk"
 
+#, fuzzy
+#| msgid "Open Folder"
+msgid "Parent Folder"
+msgstr "Öppna mappen"
+
 msgid "Password or token"
 msgstr "Lösenord eller token"
 
@@ -4471,6 +4562,11 @@ msgstr "Spela upp radio"
 
 msgid "Play the song and press Time line as the line marked Next starts"
 msgstr "Spela upp låten och tryck på Tidsätt rad när raden märkt Nästa börjar"
+
+#, fuzzy
+#| msgid "Proxy casting through Rufin"
+msgid "Play through Rufin"
+msgstr "Strömning via Rufins proxy"
 
 msgid "Play track"
 msgstr "Spela upp spår"
@@ -5000,6 +5096,11 @@ msgstr "Lämna rummet"
 msgid "Rename"
 msgstr "Byt namn"
 
+#, fuzzy
+#| msgid "Relay address"
+msgid "Renderers by address"
+msgstr "Reläserveradress"
+
 msgid "Repeat all"
 msgstr "Upprepa alla"
 
@@ -5176,6 +5277,11 @@ msgstr "Rufin-JSON"
 
 msgid "Rufin can't have this output to itself now."
 msgstr "Rufin kan inte använda den här ljudutgången till sig själv just nu."
+
+#, fuzzy
+#| msgid "Couldn't load this folder"
+msgid "Rufin can't read this folder"
+msgstr "Det gick inte att läsa in den här mappen"
 
 msgid "Rufin data folder"
 msgstr "Rufins datamapp"
@@ -6221,6 +6327,9 @@ msgstr "De här emojierna matchar"
 
 msgid "They go at the end of the queue."
 msgstr "De läggs sist i kön."
+
+msgid "This browser can't play Rufin's stream"
+msgstr ""
 
 msgid "This browser"
 msgstr "Den här webbläsaren"

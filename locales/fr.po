@@ -134,6 +134,11 @@ msgstr ""
 "passe est une clé API."
 
 msgid ""
+"Gapless, crossfades and the equalizer play as here; the renderer shows one "
+"title and starts again after a skip"
+msgstr ""
+
+msgid ""
 "If Discord is not installed as a flatpak, you need to give socket access to "
 "Rufin. If it is installed as a flatpak, this is not needed."
 msgstr ""
@@ -190,6 +195,16 @@ msgid ""
 msgstr ""
 "La musique ne transite jamais par un relais public. Un relais qui vous "
 "appartient peut la transporter."
+
+msgid ""
+"Names ending in .local only resolve on the renderer’s own network, so paired "
+"devices elsewhere may not reach it."
+msgstr ""
+
+msgid ""
+"No browser has signed in to this Rufin yet. The first one needs no access "
+"token."
+msgstr ""
 
 msgid "No results ¯\\_(°╭╮°)_/¯"
 msgstr "Pas de résultat ¯\\_(°╭╮°)_/¯"
@@ -430,6 +445,12 @@ msgstr ""
 "prévues au sein de chaque album"
 
 msgid ""
+"UPnP renderers and Cast devices Rufin reaches directly, for ones on another "
+"network that discovery can't find. Shared with devices paired through Rufin "
+"Connect."
+msgstr ""
+
+msgid ""
 "While Rufin plays, calls, notifications and alarms aren't heard on this "
 "output."
 msgstr ""
@@ -612,6 +633,11 @@ msgstr "Ajouter une source"
 msgid "Add Station"
 msgstr "Ajouter une station"
 
+#, fuzzy
+#| msgid "Add folder"
+msgid "Add This Folder"
+msgstr "Ajouter un dossier"
+
 msgid "Add WebDAV folder"
 msgstr "Ajouter un dossier WebDAV"
 
@@ -650,6 +676,14 @@ msgstr "Ajouter une image"
 
 msgid "Add music"
 msgstr "Ajouter de la musique"
+
+msgid "Add renderer by address"
+msgstr ""
+
+#, fuzzy
+#| msgid "Add server"
+msgid "Add renderer"
+msgstr "Ajouter un serveur"
 
 msgid "Add rule"
 msgstr "Ajouter une règle"
@@ -712,6 +746,11 @@ msgstr "Ajouté à"
 
 msgid "Added"
 msgstr "Ajouté"
+
+#, fuzzy
+#| msgid "Local Address"
+msgid "Address"
+msgstr "Adresse locale"
 
 msgid "Advanced"
 msgstr "Avancé"
@@ -1278,8 +1317,18 @@ msgstr "Luminosité (%)"
 msgid "Brightness {}"
 msgstr "Luminosité {}"
 
+#, fuzzy
+#| msgid "Browse"
+msgid "Browse..."
+msgstr "Parcourir"
+
 msgid "Browser keeps this"
 msgstr ""
+
+#, fuzzy
+#| msgid "Browse"
+msgid "Browser"
+msgstr "Parcourir"
 
 msgid "Built in"
 msgstr "Intégré"
@@ -1418,11 +1467,21 @@ msgstr "Vérification du jeton utilisateur..."
 msgid "Checking with a test tone..."
 msgstr "Vérification du jeton utilisateur..."
 
+#, fuzzy
+#| msgid "Connecting..."
+msgid "Checking..."
+msgstr "Connexion..."
+
 msgid "Choose Folder"
 msgstr "Choisissez un dossier"
 
 msgid "Choose Server"
 msgstr "Choisissez le serveur"
+
+#, fuzzy
+#| msgid "Choose Folder"
+msgid "Choose a Folder"
+msgstr "Choisissez un dossier"
 
 msgid "Choose a device for bit-perfect playback"
 msgstr ""
@@ -2348,6 +2407,11 @@ msgstr "Modifier les paroles"
 msgid "Edit metadata"
 msgstr "Modifier les métadonnées"
 
+#, fuzzy
+#| msgid "Edit theme"
+msgid "Edit renderer"
+msgstr "Modifier le thème"
+
 msgid "Edit saved filter"
 msgstr "Modifier le filtre enregistré"
 
@@ -2449,6 +2513,9 @@ msgstr "Saisissez une adresse serveur, nom d'utilisateur et mot de passe"
 
 msgid "Enter the code shown on the new device."
 msgstr "Saisissez le code affiché sur le nouvel appareil."
+
+msgid "Enter the renderer’s IP address, hostname or description URL."
+msgstr ""
 
 msgid "Enter this code in Rufin on a device that is already signed in."
 msgstr "Saisissez ce code dans Rufin sur un appareil déjà connecté."
@@ -2693,6 +2760,9 @@ msgstr "Terminer le dernier morceau"
 
 msgid "Finishes the track playing at {time}"
 msgstr "Termine le morceau en cours à {time}"
+
+msgid "First visit"
+msgstr ""
 
 msgid "Fit to height"
 msgstr "Adapter à la hauteur"
@@ -3458,6 +3528,9 @@ msgid "Look up the artists that listeners play alongside the current one"
 msgstr ""
 "Rechercher les artistes que les auditeurs écoutent avec l’artiste en cours"
 
+msgid "Looking for a renderer at {address}..."
+msgstr ""
+
 msgid "Lookup"
 msgstr "Recherche"
 
@@ -4016,6 +4089,11 @@ msgstr "Pas encore de favoris"
 msgid "No file linked"
 msgstr "Aucun fichier lié"
 
+#, fuzzy
+#| msgid "No folders selected"
+msgid "No folders here"
+msgstr "Pas de dossiers sélectionnés"
+
 msgid "No folders selected"
 msgstr "Pas de dossiers sélectionnés"
 
@@ -4134,6 +4212,14 @@ msgstr "Pas nécessaire pour la plupart des serveurs"
 
 msgid "Not played recently"
 msgstr "Non écouté récemment"
+
+msgid "Not reachable from the host"
+msgstr ""
+
+#, fuzzy
+#| msgid "Next audio device"
+msgid "Not reachable from this device"
+msgstr "Appareil audio suivant"
 
 msgid "Not set"
 msgstr "Non défini"
@@ -4434,6 +4520,11 @@ msgstr "Associer à une vidéo"
 msgid "Parametric"
 msgstr "Paramétrique"
 
+#, fuzzy
+#| msgid "Open Folder"
+msgid "Parent Folder"
+msgstr "Ouvrir le dossier"
+
 msgid "Password or token"
 msgstr "Mot de passe ou jeton"
 
@@ -4548,6 +4639,11 @@ msgid "Play the song and press Time line as the line marked Next starts"
 msgstr ""
 "Lancez le morceau et appuyez sur « Synchroniser la ligne » au début de la "
 "ligne marquée Suivante"
+
+#, fuzzy
+#| msgid "Proxy casting through Rufin"
+msgid "Play through Rufin"
+msgstr "Relayer la diffusion via Rufin"
 
 msgid "Play track"
 msgstr "Lire le morceau"
@@ -5081,6 +5177,11 @@ msgstr "Quitter le salon"
 msgid "Rename"
 msgstr "Renommer"
 
+#, fuzzy
+#| msgid "Relay address"
+msgid "Renderers by address"
+msgstr "Adresse de relais"
+
 msgid "Repeat all"
 msgstr "Tout répéter"
 
@@ -5260,6 +5361,11 @@ msgstr "JSON Rufin"
 
 msgid "Rufin can't have this output to itself now."
 msgstr ""
+
+#, fuzzy
+#| msgid "Couldn't load this folder"
+msgid "Rufin can't read this folder"
+msgstr "Impossible de charger ce dossier"
 
 msgid "Rufin data folder"
 msgstr "Dossier de données Rufin"
@@ -6324,6 +6430,9 @@ msgstr "Ces émojis correspondent"
 
 msgid "They go at the end of the queue."
 msgstr "Ils sont ajoutés à la fin de la file d’attente."
+
+msgid "This browser can't play Rufin's stream"
+msgstr ""
 
 msgid "This browser"
 msgstr "Ce navigateur"
@@ -7908,9 +8017,6 @@ msgstr "Bienvenue dans l’installation de Rufin"
 
 #~ msgid "Applying profile"
 #~ msgstr "Appliquer le profil"
-
-#~ msgid "Browse"
-#~ msgstr "Parcourir"
 
 #~ msgid "Checking profile"
 #~ msgstr "Contrôle du profil"

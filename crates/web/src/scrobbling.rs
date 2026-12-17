@@ -113,7 +113,7 @@ async fn write(
             value,
         } => {
             let owner = owner.clone();
-            tokio::task::spawn_blocking(move || {
+            crate::language::blocking(move || {
                 let mut preferences = owner.preferences();
                 let (enabled, now_playing) = match account.as_str() {
                     "lastfm" => (

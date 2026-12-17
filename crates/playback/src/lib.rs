@@ -10,6 +10,7 @@ mod backend;
 mod listening;
 mod output;
 mod settings;
+mod stream;
 mod updates;
 mod view;
 
@@ -18,5 +19,6 @@ pub use library::{QueueProvenance, QueueRepeatMode, QueueRow, TrackReference};
 pub use listening::*;
 pub use output::*;
 pub use settings::*;
+pub use stream::*;
 pub use updates::*;
 pub use view::*;

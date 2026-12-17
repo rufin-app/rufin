@@ -115,13 +115,10 @@ pub(in crate::playback) async fn seeded(
     ));
     let commands = Arc::new(Mutex::new(Vec::new()));
     let backend_commands = commands.clone();
-    let (visualizer, visualizer_drain) = async_channel::bounded(1);
     let owner = PlaybackOwner::new(
         Arc::new(catalog.clone()),
         settings,
         runtime,
-        visualizer,
-        visualizer_drain,
         waveform,
         video_previews,
         lyrics,

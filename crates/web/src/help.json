@@ -136,6 +136,7 @@
     "GET /api/sources/progress": "Check progress while adding, switching, refreshing or downloading source artwork and lyrics.",
     "GET /api/sources/events": "Follow source progress, starting with the current status.",
     "GET /api/sources/found": "Jellyfin, Emby and Plex servers that answer on the local network, and the music folder, as {servers:[{kind,name,address}],music_folder}. music_folder is the user's music folder when Rufin can read it, else null.",
+    "GET /api/sources/local/browse?path=...": "The folders in an absolute path on the Rufin machine, for picking a local source's folders, as {path,parent,readable,folders:[{name,path,readable}]}. Without path, the music folder, else the home it would be in. Hidden folders are left out; readable says whether Rufin can open each.",
     "POST /api/sources/login/plex": {
       "method": "browser"
     },
@@ -378,6 +379,10 @@
       "mode": "replace"
     },
     "POST /api/playback/auto-dj": "Turn Auto DJ on or off with {enabled}, or the other way with {}, using the app’s existing settings.",
+    "GET /api/outputs": "The outputs a page chooses from, as the output picker shows them: {outputs:[{kind:local|stream|remote,id,name,protocol,title,detail,selected}],own}. This device first, then the asking browser itself (own, the stream id it plays as) and the other browsers that have played, and with discover=true the casting devices found on the network.",
+    "POST /api/outputs": "Play to an output from GET /api/outputs: {kind:local}, {kind:stream,id} for a browser that holds its stream open, or {kind:remote,id,name,protocol}.",
+    "GET /api/output/stream?codec=flac|opus|aac": "A signed-in browser as an output: what Rufin plays, for as long as the request stays open, in frames of a kind byte and a four-byte big-endian length. Kind 0 is the sound and 1 the picture of a video, each fragmented MP4 for Media Source (H.264 for the picture) on one timeline; 16 is added to a header a reader starts from; 2 is the empty frame that opens the response. Closing the request leaves playback paused where it is.",
+    "POST /api/output/report": "What the browser that streams hears: {lag_ms, playing}, how far behind the stream's newest audio it plays, and whether it has played, which lists it in the other clients' output pickers.",
     "POST /api/playback/sleep-timer": "Start the sleep timer with {action:start,kind:minutes|tracks,value,finish_track}: it pauses after value minutes or tracks, and with finish_track:true at the end of the track then playing. {action:extend} adds five minutes or one track, {action:finish_track,enabled} changes finish_track while it runs, and {action:off} stops it.",
     "GET /api/mix?source=...": "Saved Mix settings, the kinds Mix offers in page order as {kind,title,icon}, and genres. Use q and offset to browse genres, 64 at a time.",
     "POST /api/queue/mix": {

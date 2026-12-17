@@ -685,6 +685,7 @@ pub fn build_now_playing_controls(builder: &gtk::Builder, resource: &str) -> Now
     now_playing.set_margin_start(BOTTOM_PLAYER_HORIZONTAL_PADDING);
 
     let cover = ArtworkTile::new(BOTTOM_PLAYER_COVER_SIZE);
+    cover.set_widest(rufin_core::settings::presentation::BAR_VIDEO_WIDEST);
     cover.widget().set_valign(gtk::Align::Center);
     cover.area.set_cursor_from_name(Some("pointer"));
     let cover_label = tr("Open fullscreen player");
@@ -1448,7 +1449,7 @@ impl crate::player::PlayerUi {
             .map(|player| &player.controls.playback_output)
             .cloned()
             .unwrap_or_default();
-        set_output_icon_active(&controls.output_icon, !output.is_local());
+        set_output_icon_active(&controls.output_icon, output != PlaybackOutput::Local);
         controls
             .output_button
             .set_tooltip_text(Some(&playback_output_label(&output)));
@@ -1646,10 +1647,7 @@ pub(super) fn repeat_label(repeat_mode: QueueRepeatMode) -> String {
 }
 
 fn playback_output_label(output: &PlaybackOutput) -> String {
-    match output {
-        PlaybackOutput::Local => tr("This device"),
-        PlaybackOutput::Remote(output) => output.name.clone(),
-    }
+    rufin_core::settings::presentation::playback_output_title(output, None)
 }
 
 fn set_output_icon_active(icon: &gtk::Image, active: bool) {
@@ -1765,6 +1763,18 @@ pub fn present_output_popover(anchor: &gtk::Button, shell: &Rc<crate::player::Pl
         &status,
         shell,
     );
+    // The browser pages of the controller that have played, and the one that plays now.
+    let mut streams = playback::streams()
+        .list()
+        .into_iter()
+        .map(PlaybackOutput::Stream)
+        .collect::<Vec<_>>();
+    if matches!(selected, PlaybackOutput::Stream(_)) && !streams.contains(&selected) {
+        streams.push(selected.clone());
+    }
+    for stream in streams {
+        add_output_row(&outputs, stream, &selected, &popover, &status, shell);
+    }
     content.append(&outputs);
 
     let mut shown = shell.controls.remote_output_options.borrow().clone();
@@ -1777,16 +1787,43 @@ pub fn present_output_popover(anchor: &gtk::Button, shell: &Rc<crate::player::Pl
     }
     let mut remote_rows = Vec::new();
     for output in &shown {
-        let row = add_output_row(
+        remote_rows.extend(add_output_row(
             &outputs,
             PlaybackOutput::Remote(output.clone()),
             &selected,
             &popover,
             &status,
             shell,
-        );
-        remote_rows.push(row);
+        ));
     }
+    // Renderers added by address that this device can't reach: shown, not chosen.
+    let texts = rufin_core::settings::presentation::added_renderer_texts();
+    for added in app.products.playback.added_renderers() {
+        if added.error.is_none() {
+            continue;
+        }
+        let row = adw::ActionRow::builder()
+            .title(glib::markup_escape_text(&added.entry))
+            .subtitle(glib::markup_escape_text(&texts.unreachable))
+            .sensitive(false)
+            .build();
+        row.add_css_class("playback-output-row");
+        outputs.add(&row);
+    }
+    let add_renderer = adw::ButtonRow::builder()
+        .title(&texts.add_by_address)
+        .start_icon_name("rufin-list-add-symbolic")
+        .build();
+    let (add_shell, add_popover) = (Rc::downgrade(shell), popover.downgrade());
+    add_renderer.connect_activated(move |_| {
+        if let Some(popover) = add_popover.upgrade() {
+            popover.popdown();
+        }
+        if let Some(app) = add_shell.upgrade().and_then(|shell| shell.shell()) {
+            crate::preferences::preferences::renderers::add_renderer(&app);
+        }
+    });
+    outputs.add(&add_renderer);
     let transport = app.products.playback.clone();
     let runtime = app.products.runtime.clone();
     let weak_popover = popover.downgrade();
@@ -1816,7 +1853,7 @@ pub fn present_output_popover(anchor: &gtk::Button, shell: &Rc<crate::player::Pl
                                 outputs.remove(&row);
                             }
                             for output in &shown {
-                                remote_rows.push(add_output_row(
+                                remote_rows.extend(add_output_row(
                                     &outputs,
                                     PlaybackOutput::Remote(output.clone()),
                                     &selected,
@@ -1825,6 +1862,9 @@ pub fn present_output_popover(anchor: &gtk::Button, shell: &Rc<crate::player::Pl
                                     &shell,
                                 ));
                             }
+                            // Add renderer by address stays last.
+                            outputs.remove(&add_renderer);
+                            outputs.add(&add_renderer);
                             shell.controls.remote_output_options.replace(shown.clone());
                         }
                     }
@@ -1857,19 +1897,14 @@ fn add_output_row(
     popover: &gtk::Popover,
     status: &OutputPopoverStatus,
     shell: &Rc<crate::player::PlayerUi>,
-) -> adw::ActionRow {
-    let title = match &output {
-        PlaybackOutput::Local => glib::markup_escape_text(&playback_output_label(&output)),
-        PlaybackOutput::Remote(remote) => {
-            let name = glib::markup_escape_text(&remote.name);
-            let protocol = glib::markup_escape_text(&match remote.protocol {
-                RemoteOutputProtocol::Upnp => tr("UPnP"),
-                RemoteOutputProtocol::GoogleCast => tr("Google Cast"),
-                RemoteOutputProtocol::PlexCompanion => "Plex Companion".into(),
-                RemoteOutputProtocol::RufinConnect => tr("Rufin Connect"),
-            });
-            format!("{name}  <span size=\"small\" alpha=\"55%\">{protocol}</span>").into()
-        }
+) -> Vec<gtk::Widget> {
+    let name = glib::markup_escape_text(&playback_output_label(&output));
+    let title = match rufin_core::settings::presentation::playback_output_kind(&output) {
+        Some(kind) => format!(
+            "{name}  <span size=\"small\" alpha=\"55%\">{}</span>",
+            glib::markup_escape_text(&kind)
+        ),
+        None => name.to_string(),
     };
     let row = adw::ActionRow::builder()
         .title(title)
@@ -1882,7 +1917,7 @@ fn add_output_row(
     {
         row.add_prefix(&gtk::Image::from_icon_name("rufin-phonelink-symbolic"));
     }
-    if &output == selected {
+    if selected.shows_as(&output) {
         row.add_css_class("selected-output");
         row.add_suffix(&gtk::Image::from_icon_name("rufin-object-select-symbolic"));
     }
@@ -1910,7 +1945,45 @@ fn add_output_row(
         );
     });
     group.add(&row);
-    row
+    let mut added = vec![row.upcast::<gtk::Widget>()];
+    // The selected UPnP renderer's route: Play through Rufin, as a switch under it.
+    if selected.shows_as(&output)
+        && let PlaybackOutput::Remote(remote) = &output
+        && remote.protocol == RemoteOutputProtocol::Upnp
+        && let Some(app) = shell.shell()
+    {
+        let live = adw::SwitchRow::builder()
+            .title(rufin_core::settings::presentation::live_route_title())
+            .subtitle(rufin_core::settings::presentation::live_route_subtitle())
+            .active(app.products.playback.plays_live_route(remote.clone()))
+            .build();
+        live.add_css_class("playback-output-live");
+        let remote = remote.clone();
+        let playback = app.products.playback.clone();
+        let runtime = app.products.runtime.clone();
+        // A switch put back after a failed change asks for nothing.
+        let reverting = Rc::new(Cell::new(false));
+        live.connect_active_notify(move |live| {
+            if reverting.replace(false) {
+                return;
+            }
+            let (playback, remote, on) = (playback.clone(), remote.clone(), live.is_active());
+            let (row, reverting) = (live.downgrade(), Rc::clone(&reverting));
+            let chosen = runtime.spawn(playback.choose_live_route(remote, on));
+            glib::spawn_future_local(async move {
+                if let Ok(Err(error)) = chosen.await {
+                    tracing::warn!(%error, "the renderer's route did not change");
+                    if let Some(row) = row.upgrade() {
+                        reverting.set(true);
+                        row.set_active(!on);
+                    }
+                }
+            });
+        });
+        group.add(&live);
+        added.push(live.upcast());
+    }
+    added
 }
 
 fn select_output_async(
@@ -1987,7 +2060,7 @@ fn select_output_async(
                 }
                 set_output_icon_active(
                     &shell.views.player_controls.output_icon,
-                    !output.is_local(),
+                    output != PlaybackOutput::Local,
                 );
                 shell
                     .views
@@ -1996,9 +2069,10 @@ fn select_output_async(
                     .set_tooltip_text(Some(&playback_output_label(&output)));
                 let message = match &output {
                     PlaybackOutput::Local => tr("Playing on this device"),
-                    PlaybackOutput::Remote(output) => {
-                        tr_with("Playing on {device}", &[("device", output.name.as_str())])
-                    }
+                    _ => tr_with(
+                        "Playing on {device}",
+                        &[("device", playback_output_label(&output).as_str())],
+                    ),
                 };
                 shell.control_feedback.show_feedback_toast(message.clone());
                 if let Some(spinner) = spinner.upgrade() {

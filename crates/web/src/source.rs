@@ -20,6 +20,7 @@ pub(super) fn routes() -> Router<ProductHandles> {
             axum::routing::delete(remove_folder),
         )
         .route("/api/sources/found", get(found))
+        .route("/api/sources/local/browse", get(browse))
         .route("/api/sources/select", post(select))
         .route("/api/sources/library", post(select_library))
         .route("/api/sources/tag-writes", post(tag_writes))
@@ -636,6 +637,64 @@ async fn nextcloud_login(
             credentials: input.credentials,
         },
     )))
+}
+
+#[derive(Deserialize)]
+struct BrowseQuery {
+    path: Option<String>,
+}
+
+/// The folders in a folder of this machine, for a page to pick a local source's folders from, as
+/// the system's folder dialog does for the app: without a path, where the music folder is. Each
+/// says whether Rufin can read it, so a folder a container can't read shows as such.
+async fn browse(Query(query): Query<BrowseQuery>) -> Result<Response<Body>, Error> {
+    let folder = match query.path.filter(|path| !path.is_empty()) {
+        Some(path) if std::path::Path::new(&path).is_absolute() => std::path::PathBuf::from(path),
+        Some(_) => return Err(bad_request("The folder needs an absolute path")),
+        // The music folder, else the home it would be in, else the root.
+        None => rufin_core::runtime::source::music_folder()
+            .and_then(|(folder, readable)| {
+                if readable {
+                    Some(folder)
+                } else {
+                    folder.parent().map(std::path::Path::to_path_buf)
+                }
+            })
+            .unwrap_or_else(|| std::path::PathBuf::from("/")),
+    };
+    let listed = folder.clone();
+    let listing = crate::language::blocking(move || {
+        let entries = std::fs::read_dir(&listed).ok()?;
+        let mut folders = entries
+            .filter_map(Result::ok)
+            .filter(|entry| !entry.file_name().to_string_lossy().starts_with('.'))
+            .map(|entry| entry.path())
+            .filter(|path| path.is_dir())
+            .map(|path| {
+                let readable = std::fs::read_dir(&path).is_ok();
+                let name = path
+                    .file_name()
+                    .map(|name| name.to_string_lossy().into_owned())
+                    .unwrap_or_default();
+                (name, path, readable)
+            })
+            .collect::<Vec<_>>();
+        folders.sort_by_key(|(name, _, _)| name.to_lowercase());
+        Some(folders)
+    })
+    .await
+    .map_err(internal)?;
+    Ok(json_response(
+        StatusCode::OK,
+        json!({
+            "path": folder,
+            "parent": folder.parent(),
+            "readable": listing.is_some(),
+            "folders": listing.unwrap_or_default().into_iter().map(|(name, path, readable)| {
+                json!({"name": name, "path": path, "readable": readable})
+            }).collect::<Vec<_>>(),
+        }),
+    ))
 }
 
 /// What the source list offers before any typing: this machine's music folder, when Rufin can

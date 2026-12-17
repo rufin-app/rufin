@@ -271,6 +271,8 @@ pub(super) const CHOICES: &[(&str, &str)] = &[
     ("privacy.private_mode", "/private_mode"),
     ("privacy.cast_proxy", "/cast_proxy_enabled"),
     ("privacy.cast_network_interface", "/cast_network_interface"),
+    ("privacy.cast_live_renderers", "/cast_live_renderers"),
+    ("privacy.cast_renderers", "/cast_renderers"),
     ("privacy.secret_storage", "/secret_storage_mode"),
     ("discord.enabled", "/discord_presence_enabled"),
     ("discord.client_id", "/discord_client_id"),

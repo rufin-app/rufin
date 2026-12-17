@@ -145,6 +145,14 @@ fn system(platform: &Platform) -> Vec<InformationRow> {
 fn playback(products: &ProductHandles) -> Vec<InformationRow> {
     let settings = products.settings.load().playback.clone();
     let output = match products.playback.playback_output() {
+        PlaybackOutput::Stream(stream) => row(
+            "Output",
+            [match stream.kind {
+                playback::StreamKind::Browser => "browser stream",
+                playback::StreamKind::Renderer => "UPnP live stream",
+            }
+            .to_string()],
+        ),
         PlaybackOutput::Remote(remote) => row(
             "Output",
             [match remote.protocol {

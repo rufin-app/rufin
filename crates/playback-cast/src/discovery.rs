@@ -356,3 +356,123 @@ mod tests {
         );
     }
 }
+
+/// The SSDP port a renderer answers searches sent straight to it on.
+const SSDP_PORT: u16 = 1900;
+
+/// A renderer added by address: `entry` is a UPnP renderer's description URL, else an IP address
+/// or host name, asked first as a UPnP renderer (one SSDP search sent straight to it), then as a
+/// Cast device. A UPnP renderer gets the id discovery gives it.
+pub(crate) fn renderer_at(
+    entry: &str,
+    local_address: Option<IpAddr>,
+    network_interface: Option<&str>,
+    timeout: Duration,
+) -> Result<DiscoveredTarget, String> {
+    let entry = entry.trim();
+    let location = match url::Url::parse(entry) {
+        Ok(url) if matches!(url.scheme(), "http" | "https") => entry.to_string(),
+        _ => match search_host(entry, timeout) {
+            Ok(location) => location,
+            // No UPnP renderer answered: a Cast device may listen there.
+            Err(no_answer) => return cast_device_at(entry, timeout).ok_or(no_answer),
+        },
+    };
+    let device =
+        UpnpDevice::from_url_with_timeout(&location, local_address, network_interface, timeout)?;
+    let address = device_address(&device).ok_or("The renderer's address could not be resolved")?;
+    let identity = device.udn().unwrap_or(&location).to_string();
+    Ok(DiscoveredTarget::Upnp {
+        output: RemoteOutput {
+            id: format!("upnp:{identity}"),
+            name: device.friendly_name().to_string(),
+            protocol: RemoteOutputProtocol::Upnp,
+        },
+        device: Box::new(device),
+        address,
+    })
+}
+
+/// The port a Cast device takes its sender connections on, and the one its local page is on.
+const CAST_PORT: u16 = 8009;
+const CAST_INFO_PORT: u16 = 8008;
+
+/// The Cast device at `entry` (a host, with its port when it isn't the usual one), when one
+/// takes a connection there. It is named as it names itself, else by the address typed. Its id
+/// is its address: without discovery there is no other, so discovery's own entry for the same
+/// device stands in for it.
+fn cast_device_at(entry: &str, timeout: Duration) -> Option<DiscoveredTarget> {
+    use std::net::{TcpStream, ToSocketAddrs};
+    let (host, port) = match entry.rsplit_once(':') {
+        Some((host, port)) if port.parse::<u16>().is_ok() && !host.contains(':') => {
+            (host, port.parse().ok()?)
+        }
+        _ => (entry, CAST_PORT),
+    };
+    let address = (host, port)
+        .to_socket_addrs()
+        .ok()?
+        .find(|address| TcpStream::connect_timeout(address, timeout).is_ok())?;
+    let name = reqwest::blocking::Client::builder()
+        .timeout(timeout)
+        .no_proxy()
+        .build()
+        .ok()
+        .and_then(|client| {
+            client
+                .get(format!(
+                    "http://{}/setup/eureka_info",
+                    SocketAddr::new(address.ip(), CAST_INFO_PORT)
+                ))
+                .send()
+                .ok()
+        })
+        .and_then(|response| response.text().ok())
+        .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok())
+        .and_then(|info| info.get("name")?.as_str().map(str::to_string))
+        .filter(|name| !name.trim().is_empty())
+        .unwrap_or_else(|| host.to_string());
+    Some(DiscoveredTarget::GoogleCast {
+        output: RemoteOutput {
+            id: format!("google-cast:{address}"),
+            name,
+            protocol: RemoteOutputProtocol::GoogleCast,
+        },
+        address,
+    })
+}
+
+/// The description URL the renderer at `host` names when searched for directly.
+fn search_host(host: &str, timeout: Duration) -> Result<String, String> {
+    use std::net::ToSocketAddrs;
+    let no_answer =
+        || format!("No renderer answered at {host}. Enter its description URL instead.");
+    let target = (host, SSDP_PORT)
+        .to_socket_addrs()
+        .ok()
+        .and_then(|mut addresses| addresses.find(SocketAddr::is_ipv4))
+        .ok_or_else(no_answer)?;
+    let socket = UdpSocket::bind((Ipv4Addr::UNSPECIFIED, 0)).map_err(|error| error.to_string())?;
+    socket
+        .set_read_timeout(Some(Duration::from_millis(250)))
+        .map_err(|error| error.to_string())?;
+    let message = format!(
+        "M-SEARCH * HTTP/1.1\r\nHOST: {target}\r\nMAN: \"ssdp:discover\"\r\nMX: 1\r\nST: {MEDIA_RENDERER}\r\n\r\n"
+    );
+    let deadline = Instant::now() + timeout;
+    let mut buffer = [0_u8; 8_192];
+    while Instant::now() < deadline {
+        let _ = socket.send_to(message.as_bytes(), target);
+        while let Ok((length, from)) = socket.recv_from(&mut buffer) {
+            if from.ip() != target.ip() {
+                continue;
+            }
+            if let Ok(response) = std::str::from_utf8(&buffer[..length])
+                && let Some((location, _)) = parse_ssdp_renderer(response)
+            {
+                return Ok(location.to_string());
+            }
+        }
+    }
+    Err(no_answer())
+}

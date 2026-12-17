@@ -1,6 +1,6 @@
 {% import "macros.html" as m %}
 <!doctype html>
-<html lang="en" class="{{ page.root_classes() }}" data-theme="{{ page.theme() }}" data-appearance="{{ page.appearance }}" style="{{ page.color_style() }}">
+<html lang="{{ localization::current_tag() }}" class="{{ page.root_classes() }}" data-theme="{{ page.theme() }}" data-appearance="{{ page.appearance }}" style="{{ page.color_style() }}">
   <head>
     <meta charset="utf-8" />
     <meta name="rufin-csrf" content="{{ page.csrf }}" />
@@ -9,9 +9,13 @@
     <title>Rufin</title>
     <link rel="stylesheet" href="/app.css" />
     <link rel="icon" href="/icons/favicon.svg" type="image/svg+xml" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/icons/rufin-512.png" />
     <noscript><style>
       [data-action="radio"], [data-action="create-playlist"], .station-tools, [data-action="station-add"], [data-action="station-search"], .home-paging, #mix, #new-playlist, #play-collection, #queue-lyrics-divider, [data-open-source], .queue-tabs, .queue-tool:not(#clear-queue) { display: none !important; }
     </style></noscript>
+    <!-- A link that signs in with its token keeps the sign-in dialog hidden while it does. -->
+    <script>if (/(^#|&)token=/.test(location.hash)) document.documentElement.classList.add("signing-in");</script>
     <script src="/htmx.min.js" defer></script>
     <script type="module" src="/app.js"></script>
   </head>
@@ -30,7 +34,13 @@
         <img class="rufin-icon" src="/icons/rufin.svg" alt="" />
         <h1 id="login-title">{{ localization::tr("Connect to Rufin") }}</h1>
       </div>
-      <section class="quick-connect" aria-labelledby="quick-connect-code">
+      {% if page.first_visit %}
+      <form class="first-visit" method="post" action="/session/first-visit">
+        <p>{{ localization::tr("No browser has signed in to this Rufin yet. The first one needs no access token.") }}</p>
+        <button class="primary" type="submit">{{ localization::tr("Continue") }}</button>
+      </form>
+      {% endif %}
+      <section class="quick-connect" aria-labelledby="quick-connect-code"{% if page.first_visit %} hidden{% endif %}>
         {% if let Some((code, seconds)) = page.quick_connect %}
         <p class="quick-connect-code" id="quick-connect-code">{{ code }}</p>
         <p>{{ localization::tr("Enter this code in Rufin on a device that is already signed in.") }}</p>
@@ -81,6 +91,9 @@
           </button>
           <button id="open-connect" popovertarget="connect-popover" class="icon-button" type="button" title="{{ localization::tr("Rufin Connect") }}" aria-label="{{ localization::tr("Rufin Connect") }}" aria-haspopup="dialog">
             {% call m::icon("rufin-phonelink-symbolic") %}{% endcall %}
+          </button>
+          <button id="playback-output-button" class="icon-button" type="button" popovertarget="playback-output" title="{{ localization::tr("This device") }}" aria-label="{{ localization::tr("Choose playback output") }}" aria-haspopup="dialog">
+            {% call m::icon("rufin-waves-and-screen-symbolic") %}{% endcall %}
           </button>
           <button id="rooms-button" popovertarget="rooms-popover" class="icon-button" type="button" title="{{ localization::tr("Rooms") }}" aria-label="{{ localization::tr("Rooms") }}" aria-haspopup="dialog">
             {% call m::icon("rufin-people-symbolic") %}{% endcall %}<span id="rooms-count" hidden></span>
@@ -476,6 +489,9 @@
         </section>
         </section>
         <div id="queue-lyrics-divider" role="separator" tabindex="0" aria-orientation="horizontal" aria-label="{{ localization::tr("Queue") }}" aria-valuemin="10" aria-valuemax="90" aria-valuenow="50"></div>
+        <section id="visualizer-panel" aria-label="{{ localization::tr("Visualizer") }}" hidden>
+          <canvas id="sidebar-visualizer" class="visualizer-canvas" aria-hidden="true"></canvas>
+        </section>
         <section id="lyrics-panel">
           <div id="lyrics" class="lyrics-view" aria-label="{{ localization::tr("Lyrics") }}">
             <p class="empty-note">{{ localization::tr("Lyrics will appear here.") }}</p>
@@ -513,6 +529,7 @@
            it shows. Under the bar's narrow width a row above the bar holds Close and the toggles. -->
       <section id="fullscreen-player" aria-label="{{ localization::tr("Now Playing") }}" data-form="bar" data-shape="cover" data-background="image" hidden>
         <div id="fullscreen-backdrop" aria-hidden="true"></div>
+        <canvas id="fullscreen-visualizer" class="visualizer-canvas" aria-hidden="true" hidden></canvas>
         <div id="fullscreen-stage">
           <div id="fullscreen-main">
             <!-- Where the cover and the lyrics don't fit side by side: the small cover and names above the lyrics. -->
@@ -710,6 +727,25 @@
           </div>
         </div>
       </footer>
+      <dialog id="renderer-dialog" aria-labelledby="renderer-dialog-title">
+        <form method="dialog">
+          <h2 id="renderer-dialog-title"></h2>
+          <p id="renderer-dialog-prompt"></p>
+          <label class="pref-row"><span class="pref-label"><span id="renderer-dialog-label"></span></span><input id="renderer-address" type="text" autocomplete="off" spellcheck="false" /></label>
+          <p id="renderer-dialog-note" class="pref-note" hidden></p>
+          <div class="connect-actions">
+            <button value="cancel">{{ localization::tr("Cancel") }}</button>
+            <button id="renderer-dialog-confirm" value="confirm" class="primary"></button>
+          </div>
+        </form>
+      </dialog>
+      <div id="playback-output" popover="auto" role="dialog" aria-labelledby="playback-output-title">
+        <div class="playback-output-heading">
+          <div class="menu-heading" id="playback-output-title">{{ localization::tr("Casting") }}</div>
+          <span id="playback-output-status" class="playback-output-status" hidden><span class="spinner" aria-hidden="true"></span><span id="playback-output-status-text"></span></span>
+        </div>
+        <div id="playback-output-list" class="playback-output-list"></div>
+      </div>
       <div id="sleep-timer" popover="auto" role="dialog" aria-label="{{ localization::tr("Sleep timer") }}" data-minutes="{{ page.sleep_minutes() }}" data-tracks="{{ page.sleep_tracks() }}" data-most-minutes="{{ page.sleep_most_minutes() }}" data-most-tracks="{{ page.sleep_most_tracks() }}">
         <div class="menu-heading" id="sleep-timer-title">{{ localization::tr("Sleep timer") }}</div>
         <div id="sleep-timer-running" hidden>
@@ -896,10 +932,12 @@
             rows="3"
             placeholder="{{ localization::tr("One path per line") }}"
           ></textarea>
+          <button id="browse-paths" class="text-button browse-folders" type="button" data-target="source-paths">{{ localization::tr("Browse...") }}</button>
         </div>
         <div id="source-exclusions" hidden>
           <label for="excluded-folders">{{ localization::tr("Excluded folders") }}</label>
           <textarea id="excluded-folders" rows="3" placeholder="{{ localization::tr("One path per line") }}"></textarea>
+          <button id="browse-exclusions" class="text-button browse-folders" type="button" data-target="excluded-folders" hidden>{{ localization::tr("Browse...") }}</button>
           <p>{{ localization::tr("Relative paths start at the music folder or source URL. Local paths can also be absolute.") }}</p>
         </div>
         <div id="remote-fields" hidden>
@@ -933,6 +971,20 @@
         <div class="dialog-actions">
           <button type="button" data-close="source-dialog">{{ localization::tr("Cancel") }}</button
           ><button id="source-submit" type="submit" class="primary">{{ localization::tr("Add Source") }}</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="folder-dialog" aria-labelledby="folder-dialog-title">
+      <form method="dialog">
+        <h2 id="folder-dialog-title">{{ localization::tr("Choose a Folder") }}</h2>
+        <div class="folder-place">
+          <button id="folder-up" class="icon-button" type="button" title="{{ localization::tr("Parent Folder") }}" aria-label="{{ localization::tr("Parent Folder") }}">{% call m::icon("rufin-go-up-symbolic") %}{% endcall %}</button>
+          <span id="folder-path"></span>
+        </div>
+        <div id="folder-list" class="folder-list" role="list"></div>
+        <div class="connect-actions">
+          <button value="cancel">{{ localization::tr("Cancel") }}</button>
+          <button id="folder-choose" value="choose" class="primary">{{ localization::tr("Add This Folder") }}</button>
         </div>
       </form>
     </dialog>

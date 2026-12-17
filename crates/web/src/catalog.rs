@@ -67,6 +67,7 @@ pub(super) fn appearance_data(products: &ProductHandles) -> Value {
             "fit_covers": settings.application.fit_covers,
         },
         "reduce_motion": settings.application.reduce_motion,
+        "layout": super::browser::page_layout(&settings),
     })
 }
 

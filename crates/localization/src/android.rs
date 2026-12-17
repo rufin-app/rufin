@@ -37,7 +37,7 @@ pub fn install_catalogs(catalogs: &[&str]) -> Result<HashMap<String, String>, St
     Ok(messages)
 }
 
-pub fn tr(message: &str) -> String {
+pub(crate) fn tr(message: &str) -> String {
     let catalogs = CATALOGS.read();
     catalogs
         .iter()
@@ -46,7 +46,7 @@ pub fn tr(message: &str) -> String {
         .to_owned()
 }
 
-pub fn trn(singular: &str, plural: &str, count: u64) -> String {
+pub(crate) fn trn(singular: &str, plural: &str, count: u64) -> String {
     let count = count.min(u64::from(u32::MAX)) as usize;
     let catalogs = CATALOGS.read();
     catalogs
@@ -57,4 +57,18 @@ pub fn trn(singular: &str, plural: &str, count: u64) -> String {
             |catalog| catalog.ngettext(singular, plural, count),
         )
         .to_owned()
+}
+
+/// Where another language's catalog comes from: the app reads its packaged `<id>.po`.
+type CatalogSource = Box<dyn Fn(&str) -> Option<String> + Send + Sync>;
+static SOURCE: RwLock<Option<CatalogSource>> = RwLock::new(None);
+
+/// Lets requests load catalogs other than the device's own, from the app's packaged ones.
+pub fn set_catalog_source(source: impl Fn(&str) -> Option<String> + Send + Sync + 'static) {
+    *SOURCE.write() = Some(Box::new(source));
+}
+
+/// A language's catalog text, as the app packages it.
+pub(crate) fn request_catalog(id: &str) -> Option<String> {
+    SOURCE.read().as_ref()?(id)
 }

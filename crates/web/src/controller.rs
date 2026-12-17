@@ -140,7 +140,7 @@ impl Controller {
                     }
                     let settings = products.settings.clone();
                     let token =
-                        tokio::task::spawn_blocking(move || settings.web_controller_token(false))
+                        crate::language::blocking(move || settings.web_controller_token(false))
                             .await
                             .map_err(|error| error.to_string())??;
                     let authorization =

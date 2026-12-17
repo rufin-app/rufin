@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use crate::runtime::{DiagnosticsHandle, ProductHandles, ProductReceivers, RuntimeInputs};
 use crate::scrobbling::Scrobbler;
-use async_channel::{bounded, unbounded};
+use async_channel::unbounded;
 use playback::PlaybackBackend;
 use secrets::SwitchableSecretStore;
 use tracing::warn;
@@ -127,7 +127,6 @@ where
     ));
 
     let (source_events, source_receiver) = unbounded();
-    let (visualizer_events, visualizer_receiver) = bounded(1);
     let (download_events, download_receiver) = unbounded();
     let (waveform_events, waveform_receiver) = unbounded();
     let (lyrics_events, lyrics_receiver) = unbounded();
@@ -209,8 +208,6 @@ where
         library.clone(),
         settings.clone(),
         runtime.clone(),
-        visualizer_events,
-        visualizer_receiver.clone(),
         Arc::clone(&waveform),
         crate::video_previews::VideoPreviewOwner::new(runtime.clone(), &paths.playback_dir()),
         Arc::clone(&lyrics),
@@ -329,7 +326,6 @@ where
             source: source_receiver,
             changes,
             downloads: download_receiver,
-            visualizer: visualizer_receiver,
             waveform: waveform_receiver,
             lyrics: lyrics_receiver,
             release_updates: release_update_receiver,

@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Pushes the images rufin-image.yml saved, one per architecture, under each tag given: the first
+# tag also names each architecture's own image. Writes the image's name and digest to
+# GITHUB_OUTPUT for its attestation.
+set -euo pipefail
+
+images="$1"
+shift
+image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/rufin"
+first="$1"
+architectures=()
+for architecture in amd64 arm64; do
+    loaded="$(gunzip --stdout "$images/rufin-$architecture.tar.gz" | docker load --quiet)"
+    docker tag "${loaded#Loaded image: }" "$image:$first-$architecture"
+    docker push "$image:$first-$architecture"
+    architectures+=("$image:$first-$architecture")
+done
+tags=()
+for tag in "$@"; do
+    tags+=(--tag "$image:$tag")
+done
+docker buildx imagetools create "${tags[@]}" "${architectures[@]}"
+digest="$(docker buildx imagetools inspect "$image:$first" --format '{{json .Manifest}}' | jq -r .digest)"
+echo "name=$image" >> "$GITHUB_OUTPUT"
+echo "digest=$digest" >> "$GITHUB_OUTPUT"

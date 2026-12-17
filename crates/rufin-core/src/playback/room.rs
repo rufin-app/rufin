@@ -69,7 +69,7 @@ fn after(shared: &Shared, target: &QueueReorderTarget, moving: &[usize]) -> Opti
 impl PlaybackOwner {
     /// Whether another device plays for this one.
     pub(crate) fn casting(&self) -> bool {
-        *self.output.lock() != playback::PlaybackOutput::Local
+        !self.output.lock().is_local()
     }
 
     /// Whether the queue this player holds is its own: no room leads it and no other device

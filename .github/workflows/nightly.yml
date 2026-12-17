@@ -204,9 +204,19 @@ jobs:
 
   # The release appears with every package or not at all: no updater finds a version that
   # lacks its own file.
+  image:
+    name: Image
+    needs: prepare
+    if: needs.prepare.outputs.build == 'true'
+    uses: ./.github/workflows/rufin-image.yml
+    with:
+      ref: ${{ needs.prepare.outputs.sha }}
+      save: true
+      nightly_version: ${{ needs.prepare.outputs.version }}
+
   publish:
     name: Publish
-    needs: [prepare, android, flatpak, macos, windows, arch, nix]
+    needs: [prepare, android, flatpak, macos, windows, arch, nix, image]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -490,3 +500,51 @@ jobs:
       package: rufin-nightly-bin
     secrets:
       AUR_SSH_PRIVATE_KEY: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
+
+  # The image goes out once the Nightly release does, as unstable and unstable-VERSION.
+  image-publish:
+    name: Image publish
+    needs: [prepare, publish]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+      artifact-metadata: write
+    env:
+      VERSION: ${{ needs.prepare.outputs.version }}
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ needs.prepare.outputs.sha }}
+          persist-credentials: false
+
+      - name: Download images
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          pattern: rufin-image-*
+          merge-multiple: true
+          path: images
+
+      - name: Log in to GHCR
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: echo "$GHCR_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+
+      - name: Push images
+        id: push
+        run: scripts/publish-image images "unstable-$VERSION" unstable
+
+      - name: Attest images
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
+        with:
+          subject-name: ${{ steps.push.outputs.name }}
+          subject-digest: ${{ steps.push.outputs.digest }}
+          push-to-registry: true
+
+      - name: Log out of GHCR
+        if: always()
+        run: docker logout ghcr.io

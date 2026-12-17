@@ -935,6 +935,9 @@ fn audio_output_device_selector(id: &str) -> Option<&str> {
 }
 
 pub(super) fn audio_output_is_available(selected: &str) -> bool {
+    if selected.starts_with(playback::STREAM_OUTPUT_PREFIX) {
+        return playback::streams().is_open(selected);
+    }
     audio_output_device_selector(selected).is_none()
         || OUTPUTS
             .lock()
@@ -968,10 +971,13 @@ impl OutputSource {
         {
             provider.bus().set_sync_handler(output_message);
             let source = Self::Pulse(provider);
-            if source.started() && !source.devices().is_empty() {
-                return Some(source);
+            // Without a sound server it never starts, and stopping it then is GStreamer's error.
+            if source.started() {
+                if !source.devices().is_empty() {
+                    return Some(source);
+                }
+                source.stop();
             }
-            source.stop();
         }
         let monitor = gst::DeviceMonitor::new();
         let _filter_id = monitor.add_filter(Some("Audio/Sink"), None);
@@ -1094,11 +1100,15 @@ impl OutputWatch {
     pub(super) fn start(changed: impl Fn() + Send + 'static) -> Self {
         static NEXT_ID: AtomicU64 = AtomicU64::new(0);
         let id = NEXT_ID.fetch_add(1, Ordering::Relaxed);
+        // A stream's consumer comes and goes as a device does.
+        static STREAMS_WATCHED: std::sync::Once = std::sync::Once::new();
+        STREAMS_WATCHED.call_once(|| playback::streams().watch(outputs_changed));
         let seen = OUTPUTS
             .lock()
             .listed()
             .into_iter()
             .map(|output| output.id)
+            .chain(playback::streams().open_ids())
             .collect();
         #[cfg(target_os = "macos")]
         watch_default_output();
@@ -1122,8 +1132,12 @@ impl OutputWatch {
         let now = listed
             .into_iter()
             .map(|output| output.id)
+            .chain(playback::streams().open_ids())
             .collect::<HashSet<_>>();
-        let device = selected.filter(|selected| audio_output_device_selector(selected).is_some());
+        let device = selected.filter(|selected| {
+            audio_output_device_selector(selected).is_some()
+                || selected.starts_with(playback::STREAM_OUTPUT_PREFIX)
+        });
         let change = OutputChange {
             lost: device.is_some_and(|device| !now.contains(device)),
             returned: match device {
@@ -1473,6 +1487,9 @@ pub(super) fn make_audio_output(
 ) -> Result<gst::Element, BackendFailure> {
     match selected {
         None => Ok(make_element(default_audio_output_factory(), name)?),
+        Some(selected) if selected.starts_with(playback::STREAM_OUTPUT_PREFIX) => {
+            super::stream::stream_output(selected, name)
+        }
         Some(selected) => {
             if audio_output_device_selector(selected).is_some() {
                 let output = OUTPUTS

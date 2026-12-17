@@ -1,0 +1,14 @@
+# The build context of the Dockerfile beside it (Docker and Podman read this):
+# nothing but what the image is built from.
+*
+!Cargo.toml
+!Cargo.lock
+!.cargo
+!crates
+!xtask
+!locales
+!packaging
+!radio-stations
+!resources
+!vendor
+!web

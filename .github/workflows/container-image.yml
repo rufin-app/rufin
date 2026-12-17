@@ -5,8 +5,8 @@ on:
     branches:
       - master
     paths:
-      - packaging/container/**
-      - '!packaging/container/**/*.md'
+      - packaging/devcontainer/**
+      - '!packaging/devcontainer/**/*.md'
   workflow_dispatch:
 
 permissions:
@@ -32,10 +32,10 @@ jobs:
         run: |
           image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/rufin-dev"
           docker build \
-            --file packaging/container/Containerfile \
+            --file packaging/devcontainer/Containerfile \
             --tag "$image:latest" \
             --tag "$image:$GITHUB_SHA" \
-            packaging/container
+            packaging/devcontainer
 
       - name: Log in to GHCR
         if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master')

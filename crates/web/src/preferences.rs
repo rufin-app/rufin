@@ -22,7 +22,7 @@ async fn set_iroh_relay(
     State(products): State<ProductHandles>,
     axum::Json(relay): axum::Json<rufin_core::settings::IrohRelay>,
 ) -> Result<StatusCode, Error> {
-    tokio::task::spawn_blocking(move || products.settings.set_iroh_relay(relay))
+    crate::language::blocking(move || products.settings.set_iroh_relay(relay))
         .await
         .map_err(bad_request)?
         .map_err(bad_request)?;
@@ -150,6 +150,7 @@ const SETTINGS: &[&str] = &[
     "/copy_lyrics_to_downloads",
     "/private_mode",
     "/cast_proxy_enabled",
+    "/cast_network_interface",
     "/type_to_search_enabled",
     "/input/track_activation",
     "/input/track_middle_click",
@@ -465,7 +466,7 @@ async fn write(
     let artwork = products.artwork.clone();
     let source = products.source.clone();
     let playback = Arc::clone(&products.playback);
-    tokio::task::spawn_blocking(move || match edit {
+    crate::language::blocking(move || match edit {
         Edit::Set { path, value } => {
             if !SETTINGS.contains(&path.as_str()) {
                 return Err(bad_request(format!("{path} is not a preference")));

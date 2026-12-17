@@ -22,6 +22,8 @@ pub struct VisualizerParts {
     pub generation: Rc<Cell<u64>>,
     pub tick: RefCell<Option<gtk::TickCallbackId>>,
     pub active: Cell<bool>,
+    /// Keeps the engine measuring while a visualizer shows.
+    observer: RefCell<Option<rufin_core::playback::VisualizerObserver>>,
     pub appearance: Rc<RefCell<VisualizerAppearance>>,
     peaks: Rc<RefCell<Vec<Peak>>>,
     /// The spectrum an open Settings dialog keeps above its Visualizer page.
@@ -278,6 +280,7 @@ pub fn build_visualizer() -> VisualizerParts {
         generation: Rc::new(Cell::new(0)),
         tick: RefCell::new(None),
         active: Cell::new(false),
+        observer: RefCell::new(None),
         appearance,
         peaks,
         stage: Rc::new(RefCell::new(None)),
@@ -1094,7 +1097,11 @@ impl crate::player::PlayerUi {
             area.is_mapped()
         });
         let visible = fullscreen_visible || sidebar_visible || stage_visible;
-        shell.products.playback.set_visualizer_enabled(visible);
+        let mut observer = self.views.visualizer.observer.borrow_mut();
+        if visible != observer.is_some() {
+            *observer = visible.then(|| shell.products.playback.observe_visualizer());
+        }
+        drop(observer);
         let active = visible
             && self.selected_playback().as_deref().is_some_and(|player| {
                 matches!(

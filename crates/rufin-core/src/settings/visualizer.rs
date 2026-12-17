@@ -917,3 +917,135 @@ pub fn visualizer_smoothed_level(value: f64, target: f64, weight: f64) -> f64 {
         next
     }
 }
+
+/// One frame of the visualizer as a view paints it: the bars and peaks it shows at its size,
+/// their geometry and colors, from the levels the engine measured.
+#[derive(Clone, Debug, Default, PartialEq, Serialize)]
+pub struct VisualizerDrawing {
+    pub mirrored: bool,
+    pub main_height: f64,
+    pub shadow_height: f64,
+    pub inward_shadow_scale: f64,
+    pub inward_shadow_limit: f64,
+    pub shadow_opacity: f64,
+    pub shadow_brightness: f64,
+    pub bars: Vec<f64>,
+    pub peaks: Vec<f64>,
+    pub cell: f64,
+    pub rows: u32,
+    pub row_height: f64,
+    pub gap: f64,
+    pub style: VisualizerStyle,
+    pub opacity: f64,
+    pub fps_limit: u32,
+    pub start_color: [f32; 3],
+    pub end_color: [f32; 3],
+}
+
+/// The levels one view shows, smoothed from frame to frame, with their peaks.
+#[derive(Default)]
+pub struct VisualizerDrawer {
+    levels: Vec<f64>,
+    peaks: Vec<VisualizerPeak>,
+    last_frame: Option<u64>,
+}
+
+impl VisualizerDrawer {
+    /// The frame at `frame_nanos` for a view `width` by `height`, moving toward `targets`, the
+    /// engine's latest levels. Bars without colors of their own take `accent`'s gradient.
+    pub fn draw(
+        &mut self,
+        targets: &[f64],
+        width: f64,
+        height: f64,
+        frame_nanos: u64,
+        accent: [f32; 3],
+        (fps_limit, appearance): (u32, VisualizerAppearance),
+    ) -> VisualizerDrawing {
+        let targets = visualizer_spectrum_levels(targets, &appearance);
+        if targets.is_empty() {
+            self.levels.clear();
+            self.peaks.clear();
+            self.last_frame = None;
+        }
+        let len = targets.len().max(self.levels.len());
+        self.levels.resize(len, 0.0);
+        self.peaks.resize(len, VisualizerPeak::default());
+        let advance = !targets.is_empty() && self.last_frame != Some(frame_nanos);
+        let elapsed_frames = self.last_frame.map_or(1.0, |last| {
+            frame_nanos.saturating_sub(last) as f64 / 1000.0 / VISUALIZER_REFERENCE_FRAME_MICROS
+        });
+        let (rise, fall) =
+            visualizer_smoothing_weights(elapsed_frames, appearance.rise, appearance.fall);
+        if advance {
+            for index in 0..len {
+                let next = targets.get(index).copied().unwrap_or(0.0);
+                let value = self.levels[index];
+                let level =
+                    visualizer_smoothed_level(value, next, if next >= value { rise } else { fall });
+                self.levels[index] = level;
+                if appearance.peaks {
+                    self.peaks[index].advance(
+                        level,
+                        elapsed_frames / 60.0,
+                        appearance.peak_hold,
+                        appearance.peak_fall,
+                    );
+                } else {
+                    self.peaks[index] = VisualizerPeak::default();
+                }
+            }
+            self.last_frame = Some(frame_nanos);
+        }
+        let (columns, cell) = visualizer_column_geometry(
+            width,
+            appearance.bar_count.clamp(8, 256) as usize,
+            appearance.spacing,
+            VISUALIZER_SIDE_MARGIN,
+        );
+        let (main_height, shadow_height) = visualizer_shadow_geometry(height, &appearance);
+        let (inward_shadow_scale, inward_shadow_limit) = if matches!(
+            appearance.style,
+            VisualizerStyle::Circular | VisualizerStyle::Halo
+        ) {
+            let size = width.min(main_height);
+            visualizer_radial_shadow_geometry(size * 0.22, size * 0.25, &appearance)
+        } else {
+            (0.0, 0.0)
+        };
+        let (rows, row_height) = visualizer_row_geometry(main_height, cell, 2.0);
+        let peak_levels = self.peaks.iter().map(|peak| peak.level).collect::<Vec<_>>();
+        let colors = appearance
+            .colors
+            .unwrap_or_else(|| visualizer_accent_gradient(accent));
+        VisualizerDrawing {
+            mirrored: appearance.mirrored,
+            main_height,
+            shadow_height,
+            inward_shadow_scale,
+            inward_shadow_limit,
+            shadow_opacity: appearance.shadow_opacity,
+            shadow_brightness: appearance.shadow_brightness,
+            bars: visualizer_bar_levels(&self.levels, columns, appearance.mirrored),
+            peaks: if appearance.peaks {
+                visualizer_bar_levels(&peak_levels, columns, appearance.mirrored)
+            } else {
+                Vec::new()
+            },
+            cell,
+            rows: rows as u32,
+            row_height,
+            gap: appearance.spacing,
+            style: appearance.style,
+            opacity: appearance.opacity,
+            fps_limit,
+            start_color: colors[0],
+            end_color: colors[1],
+        }
+    }
+
+    /// Forgets the levels shown, as a view that stops showing them does.
+    pub fn clear(&mut self) {
+        *self = Self::default();
+    }
+}

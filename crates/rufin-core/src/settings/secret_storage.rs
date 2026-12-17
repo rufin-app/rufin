@@ -30,6 +30,11 @@ impl Default for SecretStorageMode {
     all(unix, not(any(target_os = "android", target_vendor = "apple")))
 ))]
 fn default_secret_storage_mode() -> SecretStorageMode {
+    // A container has no keyring: its image keeps credentials in the settings file, on its
+    // data volume.
+    if std::env::var_os("RUFIN_SECRET_STORAGE").is_some_and(|value| value == "file") {
+        return SecretStorageMode::ConfigFile;
+    }
     SecretStorageMode::SystemKeyring
 }
 

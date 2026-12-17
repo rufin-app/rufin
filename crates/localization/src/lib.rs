@@ -12,7 +12,14 @@ use std::{
 #[cfg(target_os = "android")]
 mod android;
 #[cfg(target_os = "android")]
-pub use android::{install_catalogs, tr, trn};
+use android as platform;
+#[cfg(target_os = "android")]
+pub use android::{install_catalogs, set_catalog_source};
+mod request;
+pub use request::{
+    InLanguage, Language, accepted_language, carried, current_language, current_tag, in_language,
+    language, with_language,
+};
 
 pub const DOMAIN: &str = "rufin";
 const ENGLISH_LANGUAGE_PREFERENCE: &str = "en";
@@ -187,19 +194,43 @@ pub fn language_option_index(options: &[LanguageOption], language_preference: &s
         .unwrap_or_default() as u32
 }
 
-#[cfg(not(target_os = "android"))]
+/// `message` in the language of the work at hand: a request's, else the process's.
 pub fn tr(message: &str) -> String {
-    gettextrs::dgettext(DOMAIN, message)
+    current_language()
+        .and_then(|language| language.gettext(message))
+        .unwrap_or_else(|| platform::tr(message))
 }
 
-#[cfg(not(target_os = "android"))]
 pub fn trn(singular: &str, plural: &str, count: u64) -> String {
-    gettextrs::dngettext(
-        DOMAIN,
-        singular,
-        plural,
-        count.min(u64::from(u32::MAX)) as u32,
-    )
+    current_language()
+        .and_then(|language| language.ngettext(singular, plural, count))
+        .unwrap_or_else(|| platform::trn(singular, plural, count))
+}
+
+/// The process's catalogs on the desktop, and a request's.
+#[cfg(not(target_os = "android"))]
+mod platform {
+    pub(crate) fn tr(message: &str) -> String {
+        gettextrs::dgettext(super::DOMAIN, message)
+    }
+
+    pub(crate) fn trn(singular: &str, plural: &str, count: u64) -> String {
+        gettextrs::dngettext(
+            super::DOMAIN,
+            singular,
+            plural,
+            count.min(u64::from(u32::MAX)) as u32,
+        )
+    }
+
+    /// A language's compiled catalog, read where the process reads its own.
+    pub(crate) fn request_catalog(id: &str) -> Option<String> {
+        let path = super::locale_dir()
+            .join(id)
+            .join("LC_MESSAGES")
+            .join(format!("{}.mo", super::DOMAIN));
+        super::request::mo_as_po(&std::fs::read(path).ok()?)
+    }
 }
 
 pub fn tr_with(message: &str, args: &[(&str, &str)]) -> String {

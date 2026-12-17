@@ -1041,10 +1041,22 @@ impl Player {
         &self.settings
     }
 
+    /// What the engine plays with: the settings, with the stream in place of the chosen device
+    /// while a stream output plays.
+    fn backend_audio(&self) -> playback::BackendAudioSettings {
+        let mut settings = self.settings.clone();
+        if let Some(stream) = self.playback_output.stream_device() {
+            settings.audio_output = Some(stream.to_string());
+        }
+        settings.into()
+    }
+
     pub(super) fn replace_output(&mut self, output: PlaybackOutput) {
         self.external = None;
         self.playback_output = output;
         self.last_error = None;
+        // A browser page that becomes the output shows the picture.
+        self.send_picture_enabled();
         if self.playback_output.is_local() {
             self.output_volume = self.settings.volume;
             self.output_muted = self.settings.muted;
@@ -1074,7 +1086,7 @@ impl Player {
         }
         current.status = TransportStatus::Buffering;
         current.backend_loaded = true;
-        self.send_backend(BackendCommand::ConfigureAudio(self.settings.clone().into()));
+        self.send_backend(BackendCommand::ConfigureAudio(self.backend_audio()));
         self.start_current(run, stream);
         self.dirty = true;
     }
@@ -2581,9 +2593,7 @@ impl Player {
                         run.status = TransportStatus::Buffering;
                         run.backend_loaded = true;
                         let run_id = run.id;
-                        self.send_backend(BackendCommand::ConfigureAudio(
-                            self.settings.clone().into(),
-                        ));
+                        self.send_backend(BackendCommand::ConfigureAudio(self.backend_audio()));
                         self.start_current(run_id, stream);
 
                         self.dirty = true;
@@ -2848,7 +2858,7 @@ impl Player {
         if visualizer_fft_changed
             || (self.playback_output.is_local() && audio_configuration_changed)
         {
-            self.send_backend(BackendCommand::ConfigureAudio(self.settings.clone().into()));
+            self.send_backend(BackendCommand::ConfigureAudio(self.backend_audio()));
         } else if self.playback_output.is_local() && output_changed {
             self.send_backend(BackendCommand::SetOutputVolume {
                 volume: settings.volume,
@@ -2921,7 +2931,7 @@ impl Player {
         current.backend_loaded = true;
         // The next stream goes to the player with this one, joined by what is known now.
         self.decide_join();
-        self.send_backend(BackendCommand::ConfigureAudio(self.settings.clone().into()));
+        self.send_backend(BackendCommand::ConfigureAudio(self.backend_audio()));
         self.start_current(run, stream);
 
         self.dirty = true;
@@ -3005,6 +3015,11 @@ impl Player {
     }
 
     fn accept_position(&mut self, run: RunId, millis: u64, sample: &ClockSample) {
+        // A stream's consumer plays behind what the engine sent it: the place is what it hears.
+        let lag = (self.playback_output.stream_device())
+            .and_then(|stream| playback::streams().get(stream))
+            .map_or(0, |stream| stream.lag_millis());
+        let millis = millis.saturating_sub(lag);
         let Some(current) = self
             .current_run
             .as_mut()
@@ -3524,6 +3539,13 @@ impl Player {
     }
 
     /// Every track with a video plays it: the Video toggle is on while videos are offered.
+    /// A picture is shown: by the host's window, or by the browser page that is the output.
+    fn picture_wanted(&self) -> bool {
+        self.picture_shown
+            || matches!(&self.playback_output,
+                PlaybackOutput::Stream(stream) if stream.kind == playback::StreamKind::Browser)
+    }
+
     fn plays_videos(&self) -> bool {
         self.settings.show_video && self.settings.video_mode
     }
@@ -3984,7 +4006,7 @@ impl Player {
             self.owner().output_check_passed(options, check.turn_on);
         }
         self.owner().output_check_ended();
-        self.send_backend(BackendCommand::ConfigureAudio(self.settings.clone().into()));
+        self.send_backend(BackendCommand::ConfigureAudio(self.backend_audio()));
         self.set_holds_output(true);
     }
 
@@ -4316,7 +4338,7 @@ impl Player {
     /// A video's picture is decoded while the host shows one and videos play. A backend
     /// learns of it when it starts.
     fn send_picture_enabled(&mut self) {
-        let plays = self.picture_shown && self.plays_videos();
+        let plays = self.picture_wanted() && self.plays_videos();
         if self.backend.is_none() || std::mem::replace(&mut self.picture_plays, plays) == plays {
             return;
         }
@@ -4371,7 +4393,7 @@ impl Player {
         }
         current.status = TransportStatus::Buffering;
         let run = current.id;
-        self.send_backend(BackendCommand::ConfigureAudio(self.settings.clone().into()));
+        self.send_backend(BackendCommand::ConfigureAudio(self.backend_audio()));
         self.start_current(run, stream);
         self.dirty = true;
     }
@@ -4395,6 +4417,7 @@ impl Player {
             self.end_check(false);
             self.owner().close_output_check();
         }
+        self.owner().follow_live_renderer(&command);
         let run = command.run();
         let sent = self
             .backend()
@@ -4723,7 +4746,7 @@ impl Player {
         // The run a track change left playing goes with the backend that played it.
         self.leaving = None;
         // A backend starts without a picture.
-        self.picture_plays = self.picture_shown && self.plays_videos();
+        self.picture_plays = self.picture_wanted() && self.plays_videos();
         if self.picture_plays
             && let Err(error) = backend.send(BackendCommand::SetPictureEnabled(true))
         {

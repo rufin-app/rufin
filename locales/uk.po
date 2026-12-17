@@ -130,6 +130,11 @@ msgid ""
 "an API key."
 msgstr ""
 
+msgid ""
+"Gapless, crossfades and the equalizer play as here; the renderer shows one "
+"title and starts again after a skip"
+msgstr ""
+
 #, fuzzy
 msgid ""
 "If Discord is not installed as a flatpak, you need to give socket access to "
@@ -169,6 +174,16 @@ msgstr ""
 
 msgid ""
 "Music never passes through a public relay. A relay of your own may carry it."
+msgstr ""
+
+msgid ""
+"Names ending in .local only resolve on the renderer’s own network, so paired "
+"devices elsewhere may not reach it."
+msgstr ""
+
+msgid ""
+"No browser has signed in to this Rufin yet. The first one needs no access "
+"token."
 msgstr ""
 
 #, fuzzy
@@ -356,6 +371,12 @@ msgid ""
 msgstr ""
 
 msgid ""
+"UPnP renderers and Cast devices Rufin reaches directly, for ones on another "
+"network that discovery can't find. Shared with devices paired through Rufin "
+"Connect."
+msgstr ""
+
+msgid ""
 "While Rufin plays, calls, notifications and alarms aren't heard on this "
 "output."
 msgstr ""
@@ -525,6 +546,9 @@ msgstr ""
 msgid "Add Station"
 msgstr ""
 
+msgid "Add This Folder"
+msgstr ""
+
 msgid "Add WebDAV folder"
 msgstr ""
 
@@ -562,6 +586,12 @@ msgid "Add image"
 msgstr ""
 
 msgid "Add music"
+msgstr ""
+
+msgid "Add renderer by address"
+msgstr ""
+
+msgid "Add renderer"
 msgstr ""
 
 msgid "Add rule"
@@ -616,6 +646,9 @@ msgid "Added to"
 msgstr ""
 
 msgid "Added"
+msgstr ""
+
+msgid "Address"
 msgstr ""
 
 msgid "Advanced"
@@ -1110,7 +1143,13 @@ msgstr ""
 msgid "Brightness {}"
 msgstr ""
 
+msgid "Browse..."
+msgstr ""
+
 msgid "Browser keeps this"
+msgstr ""
+
+msgid "Browser"
 msgstr ""
 
 msgid "Built in"
@@ -1244,10 +1283,16 @@ msgstr ""
 msgid "Checking with a test tone..."
 msgstr ""
 
+msgid "Checking..."
+msgstr ""
+
 msgid "Choose Folder"
 msgstr ""
 
 msgid "Choose Server"
+msgstr ""
+
+msgid "Choose a Folder"
 msgstr ""
 
 msgid "Choose a device for bit-perfect playback"
@@ -2127,6 +2172,9 @@ msgstr ""
 msgid "Edit metadata"
 msgstr ""
 
+msgid "Edit renderer"
+msgstr ""
+
 msgid "Edit saved filter"
 msgstr ""
 
@@ -2221,6 +2269,9 @@ msgid "Enter a server address, username, and password"
 msgstr ""
 
 msgid "Enter the code shown on the new device."
+msgstr ""
+
+msgid "Enter the renderer’s IP address, hostname or description URL."
 msgstr ""
 
 msgid "Enter this code in Rufin on a device that is already signed in."
@@ -2452,6 +2503,9 @@ msgid "Finish the last track"
 msgstr ""
 
 msgid "Finishes the track playing at {time}"
+msgstr ""
+
+msgid "First visit"
 msgstr ""
 
 msgid "Fit to height"
@@ -3178,6 +3232,9 @@ msgstr ""
 msgid "Look up the artists that listeners play alongside the current one"
 msgstr ""
 
+msgid "Looking for a renderer at {address}..."
+msgstr ""
+
 msgid "Lookup"
 msgstr ""
 
@@ -3680,6 +3737,9 @@ msgstr ""
 msgid "No file linked"
 msgstr ""
 
+msgid "No folders here"
+msgstr ""
+
 msgid "No folders selected"
 msgstr ""
 
@@ -3795,6 +3855,12 @@ msgid "Not needed for most servers"
 msgstr ""
 
 msgid "Not played recently"
+msgstr ""
+
+msgid "Not reachable from the host"
+msgstr ""
+
+msgid "Not reachable from this device"
 msgstr ""
 
 msgid "Not set"
@@ -4070,6 +4136,9 @@ msgstr ""
 msgid "Parametric"
 msgstr ""
 
+msgid "Parent Folder"
+msgstr ""
+
 msgid "Password or token"
 msgstr ""
 
@@ -4176,6 +4245,9 @@ msgid "Play radio"
 msgstr ""
 
 msgid "Play the song and press Time line as the line marked Next starts"
+msgstr ""
+
+msgid "Play through Rufin"
 msgstr ""
 
 msgid "Play track"
@@ -4682,6 +4754,9 @@ msgstr ""
 msgid "Rename"
 msgstr ""
 
+msgid "Renderers by address"
+msgstr ""
+
 msgid "Repeat all"
 msgstr ""
 
@@ -4843,6 +4918,9 @@ msgid "Rufin JSON"
 msgstr ""
 
 msgid "Rufin can't have this output to itself now."
+msgstr ""
+
+msgid "Rufin can't read this folder"
 msgstr ""
 
 msgid "Rufin data folder"
@@ -5843,6 +5921,9 @@ msgid "These emoji match"
 msgstr ""
 
 msgid "They go at the end of the queue."
+msgstr ""
+
+msgid "This browser can't play Rufin's stream"
 msgstr ""
 
 msgid "This browser"

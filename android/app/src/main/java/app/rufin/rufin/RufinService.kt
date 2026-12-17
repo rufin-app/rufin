@@ -66,6 +66,8 @@ import app.rufin.rufin.platform.AndroidDocuments
 import app.rufin.rufin.core.AndroidRuntime
 import app.rufin.rufin.core.AndroidSystem
 import app.rufin.rufin.core.installCatalogs
+import app.rufin.rufin.core.setCatalogSource
+import app.rufin.rufin.core.AndroidCatalogSource
 import app.rufin.rufin.core.installTranslations
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -261,6 +263,11 @@ class RufinService : MediaLibraryService() {
                     listOf(locale.toLanguageTag().replace('-', '_'), locale.language)
                 }.distinct().map { "$it.po" }.filter { it in packaged }
                 installTranslations(installCatalogs(catalogs.map { assets.open(it).bufferedReader().use { reader -> reader.readText() } }))
+                // A browser controlling this device may ask for another of the packaged languages.
+                setCatalogSource(object : AndroidCatalogSource {
+                    override fun catalog(id: String): String? = "$id.po".takeIf { it in packaged }
+                        ?.let { assets.open(it).bufferedReader().use { reader -> reader.readText() } }
+                })
                 core = AndroidRuntime(filesDir.absolutePath, cacheDir.absolutePath, androidSystem())
                 AppLog.started = true
             }

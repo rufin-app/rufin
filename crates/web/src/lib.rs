@@ -10,10 +10,13 @@ mod catalog;
 mod connect;
 mod controller;
 mod equalizer;
+mod forwarded;
+mod language;
 mod local;
 mod logs;
 mod media;
 mod metadata;
+mod output;
 mod page;
 mod pins;
 mod playlists;
@@ -24,6 +27,7 @@ mod shortcuts;
 mod smart_playlists;
 mod source;
 mod stations;
+mod visualizer;
 use access::{Authorization, BrowserSession};
 pub use controller::{
     Controller, ControllerSession, ControllerStatus, QuickConnectDevice, controller_addresses,
@@ -92,10 +96,12 @@ fn artwork_previews<'a>(
 
 /// The host binds the requested address and owns this future. Dropping it closes
 /// the listener and its connections, including live event subscriptions.
+/// With `first_visit`, the first browser signs in without the token, until one has.
 pub async fn serve(
     listener: TcpListener,
     products: ProductHandles,
     token: String,
+    first_visit: bool,
 ) -> std::io::Result<()> {
     if token.is_empty() {
         return Err(std::io::Error::new(
@@ -106,6 +112,9 @@ pub async fn serve(
     let authorization = Authorization::load(&token, products.settings.clone())
         .await
         .map_err(std::io::Error::other)?;
+    if first_visit {
+        authorization.allow_first_visit();
+    }
     serve_with(listener, products, authorization).await
 }
 
@@ -116,12 +125,22 @@ async fn serve_with(
 ) -> std::io::Result<()> {
     let router = routes()
         .merge(media::routes())
+        .merge(output::routes())
+        .merge(visualizer::routes())
         .merge(access::routes())
         .route_layer(middleware::from_fn_with_state(
             authorization.clone(),
             authorize,
         ))
         .merge(browser::routes())
+        .layer(middleware::from_fn_with_state(
+            products.clone(),
+            language::request_language,
+        ))
+        .layer(middleware::from_fn_with_state(
+            forwarded::TrustedProxies::from_env(),
+            forwarded::client_address,
+        ))
         .layer(Extension(authorization.clone()))
         .layer(Extension(Pages::default()))
         .layer(middleware::map_response(unframed))
@@ -554,7 +573,7 @@ async fn queue_play(
         request = request.shuffled(true);
     }
     let queue = products.playback.clone();
-    tokio::task::spawn_blocking(move || {
+    crate::language::blocking(move || {
         if insert {
             return queue.insert_load(request.input, queue_drop_target(input.before, input.after));
         }
@@ -584,7 +603,7 @@ async fn queue_clear(State(products): State<ProductHandles>) -> Result<Response<
         .load()
         .player_display
         .clear_queue_includes_current;
-    tokio::task::spawn_blocking(move || queue.clear(include_current))
+    crate::language::blocking(move || queue.clear(include_current))
         .await
         .map_err(internal)?;
     Ok(accepted())
@@ -674,7 +693,7 @@ async fn queue_activate(
     let products = &products;
     let input: QueuePosition = body(request).await?;
     let queue = products.playback.clone();
-    tokio::task::spawn_blocking(move || queue.activate(input.position))
+    crate::language::blocking(move || queue.activate(input.position))
         .await
         .map_err(internal)?;
     Ok(accepted())
@@ -693,7 +712,7 @@ async fn queue_remove(
     }
     let input = body::<Input>(request).await?;
     let queue = products.playback.clone();
-    tokio::task::spawn_blocking(move || match input.position {
+    crate::language::blocking(move || match input.position {
         Some(position) => queue.remove(position),
         None => queue.remove_many(rufin_core::playback::QueueSelection::Positions(
             input.positions,
@@ -725,7 +744,7 @@ async fn playback_command(
     };
     // What the player reports from here on is this command's, for a caller that waits.
     let mut handled = wait.then(|| products.playback.updates.subscribe());
-    tokio::task::spawn_blocking(move || -> Result<(), Error> {
+    crate::language::blocking(move || -> Result<(), Error> {
         let toggles = value.get("toggle").and_then(Value::as_bool) == Some(true);
         match action.as_str() {
             "play" => transport.play(),
@@ -1044,7 +1063,11 @@ fn playback_json(
         "queue_total":state.queue.total,"queue_loading":state.queue_loading,"refilling":state.transport.refilling(),"error":state.transport.error,
         "queue_revision":state.queue.revision,
         "sleep_timer":state.controls.sleep_timer.map(sleep_timer_json),
-        "output_setup":state.controls.output_setup.as_ref().map(output_setup_json)
+        "output_setup":state.controls.output_setup.as_ref().map(output_setup_json),
+        // Where it plays: the output button's label, and the stream a page plays as an output.
+        "output_title":(state.controls.playback_output != playback::PlaybackOutput::Local)
+            .then(|| rufin_core::settings::presentation::playback_output_title(&state.controls.playback_output, None)),
+        "stream_output":state.controls.playback_output.stream_device()
     })
 }
 
@@ -1138,6 +1161,8 @@ fn event_response(body: Body) -> Response<Body> {
     Response::builder()
         .header("content-type", "text/event-stream")
         .header("cache-control", "no-store")
+        // nginx otherwise holds events back until its buffer fills.
+        .header("x-accel-buffering", "no")
         .body(body)
         .expect("static response headers")
 }
@@ -1147,6 +1172,37 @@ fn bad_request(error: impl std::fmt::Display) -> Error {
 fn internal(error: impl std::fmt::Display) -> Error {
     self::error(StatusCode::INTERNAL_SERVER_ERROR, error)
 }
+/// An entity tag for `parts`, quoted as the header carries it.
+fn entity_tag(parts: &[&[u8]]) -> String {
+    let mut hasher = blake3::Hasher::new();
+    for part in parts {
+        hasher.update(&(part.len() as u64).to_le_bytes());
+        hasher.update(part);
+    }
+    let hex = hasher.finalize().to_hex();
+    format!("\"{}\"", hex.chars().take(32).collect::<String>())
+}
+
+/// Whether the browser already holds what `tag` names: then it gets "not modified" and no body.
+fn not_modified(
+    request: &hyper::HeaderMap,
+    tag: &str,
+    cache: &'static str,
+) -> Option<Response<Body>> {
+    let held = request.get(hyper::header::IF_NONE_MATCH)?.to_str().ok()?;
+    held.split(',')
+        .map(|entry| entry.trim().trim_start_matches("W/"))
+        .any(|entry| entry == tag || entry == "*")
+        .then(|| {
+            Response::builder()
+                .status(StatusCode::NOT_MODIFIED)
+                .header(hyper::header::ETAG, tag)
+                .header(hyper::header::CACHE_CONTROL, cache)
+                .body(Body::empty())
+                .expect("not modified headers")
+        })
+}
+
 fn json_response(status: StatusCode, value: Value) -> Response<Body> {
     Response::builder()
         .status(status)

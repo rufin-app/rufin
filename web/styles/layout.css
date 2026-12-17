@@ -665,6 +665,12 @@ main {
   text-align: center;
   margin-bottom: 18px;
 }
+.first-visit {
+  display: grid;
+  gap: 12px;
+  text-align: center;
+  margin-bottom: 18px;
+}
 
 .quick-connect-code {
   margin: 0 0 8px;

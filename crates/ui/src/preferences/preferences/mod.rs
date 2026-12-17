@@ -22,6 +22,7 @@ mod keyboard;
 mod library;
 pub mod persistence;
 mod privacy;
+pub(crate) mod renderers;
 mod reorder_row;
 pub mod rooms;
 mod search;

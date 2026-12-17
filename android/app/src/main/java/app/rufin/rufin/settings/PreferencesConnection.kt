@@ -52,6 +52,7 @@ internal class PreferencesConnection(private val connection: RufinConnection, co
         private set
     val applicationSettings by derivedStateOf(structuralEqualityPolicy()) { connection.preferences?.player?.application }
     val castNetworkInterface by derivedStateOf(structuralEqualityPolicy()) { connection.preferences?.castNetworkInterface }
+    val castRenderers by derivedStateOf(structuralEqualityPolicy()) { connection.preferences?.castRenderers.orEmpty() }
     val reduceMotion by derivedStateOf { applicationSettings?.reduceMotion == true }
     val showDownloadedBadges by derivedStateOf { applicationSettings?.showDownloadedBadges != false }
     val showVideo by derivedStateOf { connection.preferences?.player?.playback?.showVideo != false }

@@ -367,7 +367,7 @@ async fn mix(
         None => None,
     };
     let settings = products.settings.clone();
-    let mix = tokio::task::spawn_blocking(move || {
+    let mix = crate::language::blocking(move || {
         let saved = settings.mix_preferences();
         // Without a count the request names no selection: the Mix as it was last set plays.
         let Some(count) = input.count else {
@@ -412,7 +412,7 @@ pub(super) async fn play_next(
     }
     let input: Input = body(request).await?;
     let queue = products.playback.clone();
-    tokio::task::spawn_blocking(move || {
+    crate::language::blocking(move || {
         queue.move_selection_after_current(rufin_core::playback::QueueSelection::Positions(vec![
             input.position,
         ]))
@@ -900,7 +900,7 @@ pub(super) async fn reorder(
     }
     let input: Input = body(request).await?;
     let queue = products.playback.clone();
-    tokio::task::spawn_blocking(move || {
+    crate::language::blocking(move || {
         queue.reorder(
             rufin_core::playback::QueueSelection::Positions(input.positions),
             queue_drop_target(input.before, input.after),
@@ -911,8 +911,13 @@ pub(super) async fn reorder(
     Ok(accepted())
 }
 
+/// A cover is kept five minutes, then checked: its tag changes with its binding, size, the
+/// online lookups allowed and every invalidation, so an unchanged one isn't sized or sent again.
+const ARTWORK_CACHE: &str = "private, max-age=300";
+
 async fn artwork(
     State(products): State<ProductHandles>,
+    headers: hyper::HeaderMap,
     Query(parameters): Query<HashMap<String, String>>,
 ) -> Result<Response<Body>, Error> {
     let cancel = library::ReadCancellation::new();
@@ -1008,6 +1013,11 @@ async fn artwork(
         rufin_core::artwork::ArtworkRequest::new(binding, size)
     }
     .with_external(external);
+    let key = format!("{:?}", products.artwork.key(&request));
+    let tag = crate::entity_tag(&[key.as_bytes(), &[u8::from(original), u8::from(animated)]]);
+    if let Some(unchanged) = crate::not_modified(&headers, &tag, ARTWORK_CACHE) {
+        return Ok(unchanged);
+    }
     let (bytes, mime) = if original {
         let bytes = products
             .artwork
@@ -1033,7 +1043,7 @@ async fn artwork(
         match playing {
             Some(playing) => playing,
             None => {
-                let bytes = tokio::task::spawn_blocking(move || {
+                let bytes = crate::language::blocking(move || {
                     image.pixels().resized_to_cover(size)?.encode()
                 })
                 .await
@@ -1047,7 +1057,8 @@ async fn artwork(
     };
     Ok(Response::builder()
         .header("content-type", mime)
-        .header("cache-control", "private, max-age=300")
+        .header("cache-control", ARTWORK_CACHE)
+        .header("etag", tag)
         .body(Body::from(bytes))
         .expect("image headers"))
 }

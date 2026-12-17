@@ -32,6 +32,12 @@ import app.rufin.rufin.settings.InfoTip
 import app.rufin.rufin.settings.LocalOpenSettings
 import app.rufin.rufin.more.MoreDestination
 import app.rufin.rufin.core.bitPerfectTip
+import app.rufin.rufin.core.playbackOutputKind
+import app.rufin.rufin.core.playbackOutputShowsAs
+import app.rufin.rufin.core.liveRouteText
+import app.rufin.rufin.core.addedRendererTexts
+import app.rufin.rufin.settings.RendererDialog
+import app.rufin.rufin.shared.playback.StreamKind
 import app.rufin.rufin.ui.RufinIcon
 import app.rufin.rufin.ui.RufinSlider
 import app.rufin.rufin.ui.RufinSheet
@@ -61,6 +67,8 @@ internal fun PlayerOutputSheet(player: PlayerConnection, onDismiss: () -> Unit) 
     val selectedRemote = (selectedOutput as? PlaybackOutput.Remote)?.v1
     val remotes = (outputs + listOfNotNull(selectedRemote)).distinctBy { it.protocol to it.id }
     var volumePreview by remember(selectedOutput) { mutableStateOf<Float?>(null) }
+    var added by remember { mutableStateOf(player.addedRenderers()) }
+    var adding by remember { mutableStateOf(false) }
     // Bit-perfect playback beside the output played to: the held one, else the one Rufin can hold.
     val bitPerfectOutputs = rememberBitPerfectOutputs(player)
     val bitPerfect = bitPerfectOutputs.find { it.output == player.settings?.playback?.audioOutput } ?: bitPerfectOutputs.firstOrNull()
@@ -74,7 +82,7 @@ internal fun PlayerOutputSheet(player: PlayerConnection, onDismiss: () -> Unit) 
     }
     LaunchedEffect(player.bridge) {
         loading = true
-        try { player.outputs() }
+        try { player.outputs(); added = player.addedRenderers() }
         catch (cancelled: CancellationException) { throw cancelled }
         catch (error: Exception) { player.reportError(error) }
         finally { loading = false }
@@ -87,6 +95,11 @@ internal fun PlayerOutputSheet(player: PlayerConnection, onDismiss: () -> Unit) 
             catch (error: Exception) { if (pending == key) player.reportError(error) }
             finally { if (pending == key) pending = null }
         }
+    }
+    if (adding) RendererDialog(player, added.map { it.entry }, null) {
+        adding = false
+        added = player.addedRenderers()
+        scope.launch { player.outputs() }
     }
     RufinSheet(onDismissRequest = onDismiss,
         sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))) {
@@ -120,7 +133,7 @@ internal fun PlayerOutputSheet(player: PlayerConnection, onDismiss: () -> Unit) 
                 }
             }
             // The output played to has its Bit-perfect row under it.
-            val local = selectedOutput !is PlaybackOutput.Remote
+            val local = selectedOutput is PlaybackOutput.Local
             val selectedRoute = routes.find { it.selected }?.id?.takeIf { local }
             fun bitPerfectRow(output: BitPerfectOutputView) = item(key = "bit-perfect") {
                 val key = "bit-perfect"
@@ -147,14 +160,45 @@ internal fun PlayerOutputSheet(player: PlayerConnection, onDismiss: () -> Unit) 
                 }
                 if (local) bitPerfect?.let { bitPerfectRow(it) }
             }
+            // The browser pages of the controller that have played, and the one that plays now.
+            val streams = (player.streamOutputs + listOfNotNull((selectedOutput as? PlaybackOutput.Stream)?.v1))
+                .filter { it.kind == StreamKind.BROWSER }.distinctBy { it.id }
+            items(streams, key = { "stream:${it.id}" }) { output ->
+                val key = "stream:${output.id}"
+                OutputRouteRow(output.name, "rufin-waves-and-screen-symbolic", (selectedOutput as? PlaybackOutput.Stream)?.v1?.id == output.id,
+                    pending != key, pending == key, modifier = if (reduceMotion) Modifier else Modifier.animateItem(),
+                    detail = playbackOutputKind(PlaybackOutput.Stream(output))) {
+                    select(key) { player.selectOutput(PlaybackOutput.Stream(output)) }
+                }
+            }
             items(remotes.filter { it.protocol != RemoteOutputProtocol.RUFIN_CONNECT },
                 key = { "rufin:${it.protocol}:${it.id}" }) { output ->
                 val key = "rufin:${output.protocol}:${output.id}"
-                val selected = selectedRemote?.let { it.protocol == output.protocol && it.id == output.id } == true
-                OutputRouteRow(output.name, "rufin-waves-and-screen-symbolic", selected, pending != key, pending == key,
-                    modifier = if (reduceMotion) Modifier else Modifier.animateItem(), detail = protocolTitle(output.protocol)) {
-                    select(key) { player.selectOutput(PlaybackOutput.Remote(output)) }
+                val selected = selectedOutput?.let { playbackOutputShowsAs(it, PlaybackOutput.Remote(output)) } == true
+                Column(if (reduceMotion) Modifier else Modifier.animateItem()) {
+                    OutputRouteRow(output.name, "rufin-waves-and-screen-symbolic", selected, pending != key, pending == key,
+                        detail = protocolTitle(output.protocol)) {
+                        select(key) { player.selectOutput(PlaybackOutput.Remote(output)) }
+                    }
+                    // The selected renderer's route: Play through Rufin, as a switch under it.
+                    if (selected && output.protocol == RemoteOutputProtocol.UPNP) {
+                        val routeKey = "live:${output.id}"
+                        LiveRouteRow(player.playsLiveRoute(output), pending != routeKey) { on ->
+                            select(routeKey) { player.chooseLiveRoute(output, on) }
+                        }
+                    }
                 }
+            }
+            // Renderers added by address that this device can't reach: shown, not chosen; Add renderer by address
+            // ends the casting devices.
+            val texts = addedRendererTexts()
+            items(added.filter { it.error != null }, key = { "added:${it.entry}" }) { renderer ->
+                OutputRouteRow(renderer.entry, "rufin-waves-and-screen-symbolic", false, false, false,
+                    detail = texts.unreachable) {}
+            }
+            item(key = "add-renderer") {
+                OutputRow(texts.addByAddress, "rufin-list-add-symbolic", MaterialTheme.colorScheme.primary, true,
+                    onClick = { adding = true })
             }
             val devices = connect?.devices.orEmpty()
             val connectOutputs = (devices.map { RemoteOutput(it.id, it.name, RemoteOutputProtocol.RUFIN_CONNECT) } +
@@ -219,6 +263,23 @@ private fun BitPerfectTip(settings: () -> Unit) {
     InfoTip(translate("About bit-perfect playback"), action = { dismiss ->
         TextButton({ dismiss(); settings() }) { Text(translate("Bit-perfect settings")) }
     }) { Text(tip) }
+}
+
+/** Play through Rufin, under the selected UPnP renderer: it plays Rufin's own stream. */
+@Composable
+private fun LiveRouteRow(on: Boolean, enabled: Boolean, turn: (Boolean) -> Unit) {
+    val (title, subtitle) = remember { liveRouteText().let { it[0] to it[1] } }
+    val color = MaterialTheme.colorScheme.onSurface.copy(alpha = if (enabled) 1f else .38f)
+    Row(Modifier.fillMaxWidth().toggleable(on, enabled = enabled, role = Role.Switch, onValueChange = turn)
+        .heightIn(min = 64.dp).padding(start = 68.dp, end = 24.dp, top = 8.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(Modifier.weight(1f)) {
+            Text(title, color = color, style = MaterialTheme.typography.bodyLarge)
+            Text(subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = color.alpha),
+                style = MaterialTheme.typography.bodySmall)
+        }
+        Switch(on, null, enabled = enabled)
+    }
 }
 
 @Composable

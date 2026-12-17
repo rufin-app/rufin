@@ -263,3 +263,56 @@
 #source-form label:has(+ :required)::after {
   content: " *";
 }
+
+/* The folder picker of a local source. */
+.browse-folders {
+  justify-self: start;
+  margin-top: 6px;
+}
+#folder-dialog {
+  width: min(520px, calc(100vw - 32px));
+}
+.folder-place {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+#folder-path {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--muted);
+  font-size: 13px;
+}
+.folder-list {
+  max-height: min(50vh, 420px);
+  overflow-y: auto;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+  box-shadow: 0 0 0 1px var(--line);
+}
+.folder-row {
+  width: 100%;
+  border: 0;
+  border-top: 1px solid var(--line);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.folder-row:first-child {
+  border-top: 0;
+}
+.folder-row:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+}
+.folder-row:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.folder-empty {
+  margin: 0;
+  padding: 14px;
+  color: var(--muted);
+}

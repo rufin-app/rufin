@@ -196,6 +196,7 @@ internal fun AppSettingsPage(destination: MoreDestination, model: RufinConnectio
                         listOf("" to translate("Automatic")) + castNetworks.map { it.id to "${it.name} (${it.address})" },
                         select = { network -> preferences.changePreference { setCastNetworkInterface(network.takeIf { it.isNotEmpty() }) } })
                 }
+                RenderersGroup(player, preferences)
             }
             MoreDestination.Advanced -> {
                 SettingsGroup(translate("Library"), reset = SettingsSection.LIBRARY_READING) {

@@ -448,7 +448,11 @@
         <div class="pref-group">
           {% call m::switch("/private_mode", localization::tr("Private mode"), "") %}{% endcall %}
           {% call m::switch("/cast_proxy_enabled", localization::tr("Proxy casting through Rufin"), localization::tr("Route server media through this device instead of sharing provider URLs with the renderer")) %}{% endcall %}
+          <label class="pref-row"><span class="pref-label"><span>{{ localization::tr("Casting network") }}</span><small>{{ localization::tr("Network used to send local and proxied media to casting devices") }}</small></span><select id="pref-cast-network" data-setting="/cast_network_interface"></select></label>
         </div>
+        <div class="pref-group-header"><h4 id="pref-renderers-title"></h4></div>
+        <p class="pref-note" id="pref-renderers-description"></p>
+        <div class="pref-group" id="pref-renderers"></div>
       </section>
       <section id="pref-keyboard" role="tabpanel" hidden>
         <h4>{{ localization::tr("Clicks") }}</h4>

@@ -117,6 +117,18 @@ fn initialize<'local>(
     Ok(())
 }
 
+/// Where the browser controller finds a language other than the device's: the app's packaged
+/// `<id>.po`, read when a browser first asks for that language.
+#[uniffi::export(callback_interface)]
+pub trait AndroidCatalogSource: Send + Sync {
+    fn catalog(&self, id: String) -> Option<String>;
+}
+
+#[uniffi::export]
+pub fn set_catalog_source(source: Box<dyn AndroidCatalogSource>) {
+    localization::set_catalog_source(move |id| source.catalog(id.to_string()));
+}
+
 #[uniffi::export]
 pub fn install_catalogs(
     catalogs: Vec<String>,
@@ -266,7 +278,6 @@ impl AndroidRuntime {
             .map_err(error)?;
         let player = Arc::new(crate::player::AndroidPlayer::new(
             &inputs.products,
-            inputs.receivers.visualizer,
             inputs.receivers.lyrics,
             inputs.receivers.waveform,
         ));

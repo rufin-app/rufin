@@ -357,11 +357,20 @@ pub struct FoundServer {
 /// The user's music folder, and whether this process can read it. A sandbox knows the path
 /// without having the folder, and the system's folder dialog then grants it.
 pub fn music_folder() -> Option<(std::path::PathBuf, bool)> {
-    let user_dirs = directories::UserDirs::new()?;
-    let folder = user_dirs
-        .audio_dir()
-        .map(std::path::Path::to_path_buf)
-        .unwrap_or_else(|| user_dirs.home_dir().join("Music"));
+    // XDG_MUSIC_DIR names it outright, as a container's image does for its music volume.
+    let named = std::env::var_os("XDG_MUSIC_DIR")
+        .filter(|folder| !folder.is_empty())
+        .map(std::path::PathBuf::from);
+    let folder = match named {
+        Some(folder) => folder,
+        None => {
+            let user_dirs = directories::UserDirs::new()?;
+            user_dirs
+                .audio_dir()
+                .map(std::path::Path::to_path_buf)
+                .unwrap_or_else(|| user_dirs.home_dir().join("Music"))
+        }
+    };
     let readable = std::fs::read_dir(&folder).is_ok();
     Some((folder, readable))
 }

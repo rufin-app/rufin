@@ -28,13 +28,13 @@ Rufin Connect syncs your devices and moves playback between them, and Rooms let 
 | [**Sources**](https://rufin.app/docs/sources) | Local folders, WebDAV / Nextcloud and SMB shares with no mount needed, Jellyfin, Emby, Plex, Navidrome and OpenSubsonic servers, and internet radio. Rufin stores most values servers don't support itself. |
 | [**Playback**](https://rufin.app/docs/playback/sound) | True gapless playback, adaptive crossfade based on tempo, ReplayGain and EBU R128 normalization, graphic and parametric equalizer with AutoEQ/APO import, crossfeed, playback speed and pitch. Auto DJ keeps the queue filled with ListenBrainz recommendations. Past queues, including queues from other devices and clients are shown. Broad codec support, and CUE sheets as separate playable tracks. |
 | [**Bit-perfect**](https://rufin.app/docs/playback/bit-perfect) | Hands each song to your DAC exactly as the file decodes and does its best to verify it. Rufin takes the output for itself: a sound card on Linux, exclusive mode on Windows, a Core Audio device on macOS, and USB DACs on Android with its own USB audio code. Next to the switch, it says what reaches the output for the song that's playing. |
-| [**Output**](https://rufin.app/docs/playback/output) | Audio device selection, multichannel output and Dolby/DTS bitstream passthrough, casting to UPnP, Chromecast, Plex apps and your Rufin Connect devices. |
+| [**Output**](https://rufin.app/docs/playback/output) | Audio device selection, multichannel output and Dolby/DTS bitstream passthrough, casting to UPnP, Chromecast, Plex apps, your Rufin Connect devices and browsers with the web UI open. |
 | [**Videos**](https://rufin.app/docs/library/videos) | Rufin has an in-app video player, and you can switch to a video from a track. Lyrics can be shown as a subtitle, including karaoke. In Android, it also supports Picture-in-Picture mode.|
 | [**Library**](https://rufin.app/docs/library) | A customizable Home, Folders, Genres, Moods, History and pins; search within a route or globally, also by lyrics; playlists that mix tracks from different sources; smart playlists and recommended mixes; downloads, manual or through automatic rules. |
 | [**Metadata and lyrics**](https://rufin.app/docs/library/metadata) | Tag and artwork editor with batch editing, MusicBrainz and AcoustID lookup with fingerprint calculations. Synced and word-by-word lyrics with karaoke mode, translations, romanization and a timing editor; saved to your source as embedded tags or `.lrc` files. |
 | [**Rufin Connect**](https://rufin.app/docs/devices/connect) | Pairs your own devices into one profile, with no account or server. Syncs sources, playlists, favorites, ratings and listening history; continue playback where another device left off, or control what another device is playing. Connections between devices are end-to-end encrypted (also post-quantum). |
 | [**Rooms**](https://rufin.app/docs/devices/rooms) | Listen together: create a room and invite people with a link. A room plays from each listener's own library, with no account or server, and carries only its queue and timing, and tries to resolve the same track per user. This is, like Connect too, fully end-to-end encrypted.|
-| [**Controller**](https://rufin.app/docs/devices/web-ui) | Control playback, browse the library, manage sources and playlists from a browser or the HTTP API. Rufin also runs headless, and `rufin` commands go to the Rufin already running. Scrobbling to Last.fm, Libre.fm, ListenBrainz and self-hosted servers; also has controls for media widgets and [Android Auto](#android). |
+| [**Controller**](https://rufin.app/docs/devices/web-ui) | Control playback, browse the library, manage sources and playlists from a browser or the HTTP API, and play sound and video in the browser itself. Rufin also runs headless or in a container, and `rufin` commands go to the Rufin already running. Scrobbling to Last.fm, Libre.fm, ListenBrainz and self-hosted servers; also has controls for media widgets and [Android Auto](#android). |
 | [**Interface**](https://rufin.app/docs/customization/interface) | Desktop: adaptive GTK layout with extra mini player, fullscreen player with visualizer and lyrics, themes including custom ones, and a command center that lets you drive the app with keyboard on top of an customizable shortcuts including global shortcuts. Android: native Material app for phones, foldables, tablets and TVs. |
 
 For more details and screenshots, check out [rufin.app/about](https://rufin.app/about).
@@ -79,6 +79,14 @@ xattr -dr com.apple.quarantine /Applications/Rufin.app
 Android Auto lists apps from outside the Play Store once it allows them: in the Android Auto settings, tap **Version**
 ten times to turn on developer mode, then open **Developer settings** from the menu and check **Unknown sources**.
 
+**Container:** headless Rufin with the web UI, for amd64 and arm64. Open port 1717 in a browser: the first one signs in
+without the access token. The [container docs](https://rufin.app/docs/devices/web-ui#container) cover the options and a
+Quadlet file.
+
+```bash
+podman run -d --name rufin --network host -v rufin:/data -v /path/to/music:/music:ro,z ghcr.io/rufin-app/rufin
+```
+
 ## Nightly builds
 
 If you want to get the latest changes first, and help the development by testing them, you can try our Nightly package. It is automatically built from `master` every day and uses a different application ID, so it is a separate app from the stable package you have.
@@ -117,6 +125,12 @@ nix profile install github:rufin-app/rufin-nightly
 ```bash
 brew install --cask screwys/tap/rufin@nightly
 xattr -dr com.apple.quarantine "/Applications/Rufin.Nightly.app"
+```
+
+**Container:** the `unstable` tag of the image.
+
+```bash
+podman run -d --name rufin --network host -v rufin:/data -v /path/to/music:/music:ro,z ghcr.io/rufin-app/rufin:unstable
 ```
 
 ## Help and development

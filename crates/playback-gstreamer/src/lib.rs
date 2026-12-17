@@ -36,6 +36,7 @@ mod pipeline;
 #[cfg(unix)]
 mod process;
 mod session;
+mod stream;
 mod visualizer;
 #[cfg(target_os = "windows")]
 mod windows;
@@ -59,6 +60,17 @@ pub fn start_backend(
     processing: tokio::sync::watch::Receiver<ProcessingRequest>,
     picture: Option<Arc<dyn PictureHost>>,
 ) -> Result<Box<dyn PlaybackBackend>, String> {
+    // A browser page that is the output shows the picture too, whatever the host shows.
+    let browser = processing
+        .borrow()
+        .output
+        .strip_prefix("local:")
+        .filter(|output| output.starts_with(&format!("{STREAM_OUTPUT_PREFIX}browser:")))
+        .map(str::to_string);
+    let picture = match browser {
+        Some(stream) => Some(stream::stream_pictures(&stream) as Arc<dyn PictureHost>),
+        None => picture,
+    };
     GStreamerPlaybackBackend::new(processing, picture)
         .map(|backend| Box::new(backend) as Box<dyn PlaybackBackend>)
         .map_err(|error| error.to_string())

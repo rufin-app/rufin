@@ -1,4 +1,5 @@
 import { tr } from "./ui.js";
+import { followOutput } from "./output.js";
 import {
   calm,
   closeFullscreen,
@@ -97,6 +98,7 @@ function showModes() {
 }
 
 function showPlayback(value) {
+  followOutput(value);
   if (
     seekPreview != null &&
     !seeking &&
@@ -770,7 +772,9 @@ async function setVolume(persist) {
 // The fullscreen player's cover and strip show the bar's cover, and the dynamic background and
 // the bar's accent are drawn from it.
 function mirrorCover() {
-  const copy = () => [...$("mini-cover").children].map((node) => node.cloneNode(true));
+  // The picture of what plays has its own place: output.js moves it.
+  const copy = () =>
+    [...$("mini-cover").children].filter((node) => !node.matches(".output-picture")).map((node) => node.cloneNode(true));
   $("fullscreen-cover").replaceChildren(...copy());
   $("fullscreen-strip-cover").replaceChildren(...copy());
   const images = [...copy(), ...copy()].filter((node) => node.tagName === "IMG");

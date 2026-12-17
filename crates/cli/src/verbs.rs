@@ -168,8 +168,8 @@ Commands, for the Rufin that is running:
 Options:
   --headless               Run without a window; it comes first, and Ctrl+C stops it
   --listen [ADDRESS:PORT]  With --headless, serve the web UI and the HTTP API, on
-                           127.0.0.1:1717 by default; set RUFIN_API_TOKEN to the token
-                           clients send",
+                           127.0.0.1:1717 by default. Clients send the profile's
+                           access token, printed at start, or RUFIN_API_TOKEN",
     );
     text
 }

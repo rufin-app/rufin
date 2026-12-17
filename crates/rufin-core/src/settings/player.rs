@@ -281,6 +281,21 @@ pub fn bit_perfect_choice(
 
 #[cfg_attr(feature = "bindings", uniffi::export)]
 impl SettingsOwner {
+    /// The renderers added by address, as the user typed them, in their order.
+    pub fn set_cast_renderers(&self, entries: Vec<String>) -> Result<(), SettingsError> {
+        self.update_preferences(move |ui| {
+            let mut kept = Vec::new();
+            for entry in entries.into_iter().map(|entry| entry.trim().to_string()) {
+                if !entry.is_empty() && !kept.contains(&entry) {
+                    kept.push(entry);
+                }
+            }
+            ui.cast_renderers = kept;
+            Ok(())
+        })
+        .map_err(Into::into)
+    }
+
     pub fn set_cast_network_interface(&self, value: Option<String>) -> Result<(), SettingsError> {
         self.update_preferences(move |ui| {
             ui.cast_network_interface = value;

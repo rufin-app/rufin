@@ -152,7 +152,8 @@ just generate # formats Rust code and regenerates the translation template and F
 just lint # checks the commits since origin/master, not uncommitted changes: whitespace, dependency policy, formatting, the translation template and Clippy
 just run # runs the development app on the host
 just run headless # runs the headless development executable on the host
-just run headless --listen # also enables browser and HTTP API access; requires RUFIN_API_TOKEN
+just run headless --listen # also enables browser and HTTP API access, with the profile's access token or RUFIN_API_TOKEN
+podman build -t rufin . # builds the container image from the root Dockerfile (docker build works the same)
 just run flatpak # installs or updates the development Flatpak for your user and starts it
 just test # runs the test suite
 just test android # runs Android development unit tests, lint and Clippy without an emulator

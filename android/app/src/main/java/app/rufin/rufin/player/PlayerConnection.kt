@@ -100,6 +100,7 @@ internal class PlayerConnection(private val connection: RufinConnection) {
     var metadataLinks by mutableStateOf<AndroidPlayerMetadata?>(null)
         private set
     var outputChoices by mutableStateOf<List<RemoteOutput>>(emptyList())
+    var streamOutputs by mutableStateOf<List<StreamOutput>>(emptyList())
         private set
     var waveform by mutableStateOf<Pair<CurrentMediaId?, List<Double>>?>(null)
         private set
@@ -436,11 +437,20 @@ internal class PlayerConnection(private val connection: RufinConnection) {
     }
     suspend fun outputs(): List<RemoteOutput> {
         outputChoices = emptyList()
+        streamOutputs = app.rufin.rufin.core.streamOutputs()
         val choices = playbackOwner?.remoteOutputs().orEmpty()
         outputChoices = choices
         return choices
     }
     suspend fun selectOutput(output: PlaybackOutput) { playbackOwner?.chooseOutput(output) }
+    fun playsLiveRoute(output: RemoteOutput): Boolean = playbackOwner?.playsLiveRoute(output) == true
+    /** The renderers added by address, as this device last reached them. */
+    fun addedRenderers(): List<AddedRenderer> = playbackOwner?.addedRenderers().orEmpty()
+    /** Asks the renderer at `entry` from this device. */
+    suspend fun checkRenderer(entry: String): AddedRenderer? = playbackOwner?.checkRenderer(entry)
+    /** Keeps the renderers added by address as the user typed them. */
+    suspend fun saveRenderers(entries: List<String>) = changeSettings { it.setCastRenderers(entries) }
+    suspend fun chooseLiveRoute(output: RemoteOutput, live: Boolean) { playbackOwner?.chooseLiveRoute(output, live) }
     suspend fun selectAndroidOutput(routeId: String) {
         playbackOwner?.chooseOutput(PlaybackOutput.Local)
         // Android's routing chooses the output again: Rufin holds none.

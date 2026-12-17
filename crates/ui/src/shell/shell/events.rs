@@ -1,4 +1,5 @@
 use std::rc::Rc;
+use std::sync::Arc;
 
 use gtk::gio::prelude::NetworkMonitorExt;
 use gtk::glib;
@@ -27,7 +28,6 @@ pub(crate) fn install_product_event_receivers(shell: &Rc<Shell>, receivers: Prod
         source,
         changes,
         downloads,
-        visualizer,
         waveform,
         lyrics,
         release_updates,
@@ -126,7 +126,9 @@ pub(crate) fn install_product_event_receivers(shell: &Rc<Shell>, receivers: Prod
 
     let event_shell = Rc::clone(shell);
     glib::spawn_future_local(async move {
-        while let Ok(frame) = visualizer.recv().await {
+        let mut frames = event_shell.products.playback.visualizer_frames();
+        while frames.changed().await.is_ok() {
+            let frame = Arc::clone(&frames.borrow_and_update());
             let matches = event_shell
                 .player_ui
                 .selected_playback()
@@ -134,7 +136,9 @@ pub(crate) fn install_product_event_receivers(shell: &Rc<Shell>, receivers: Prod
                 .and_then(|player| player.transport.current.as_ref())
                 .is_some_and(|current| current.id.run == Some(frame.run));
             if matches {
-                event_shell.player_ui.apply_visualizer_levels(frame.levels);
+                event_shell
+                    .player_ui
+                    .apply_visualizer_levels(frame.levels.clone());
             }
         }
     });

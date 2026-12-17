@@ -61,7 +61,7 @@ const COMPARED: [(&str, bool); 11] = [
 ];
 /// Kinds whose rows hold their value. This device's own queue is encoded when it is sent.
 const BODIES: [&str; 3] = ["device", "session", "queue"];
-const PREFERENCES: [&str; 8] = [
+const PREFERENCES: [&str; 9] = [
     "prefer_distinct_track_covers",
     "half_stars",
     "use_sort_tags",
@@ -70,6 +70,7 @@ const PREFERENCES: [&str; 8] = [
     "external_metadata_enabled",
     "sidebar.pins",
     "lyrics.suppressed_auto_lyrics",
+    "cast_renderers",
 ];
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -2548,6 +2549,7 @@ fn preference(ui: &crate::settings::Settings, name: &str) -> Result<Value, Strin
         "external_metadata_enabled" => json!(ui.application.external_metadata_enabled),
         "sidebar.pins" => serde_json::to_value(&ui.sidebar.pins).map_err(string_error)?,
         "lyrics.suppressed_auto_lyrics" => json!(ui.lyrics.suppressed_auto_lyrics_track_ids),
+        "cast_renderers" => json!(ui.cast_renderers),
         _ => Value::Null,
     })
 }
@@ -2572,6 +2574,7 @@ fn set_preference(
         "lyrics.suppressed_auto_lyrics" => {
             ui.lyrics.suppressed_auto_lyrics_track_ids = read(value)?
         }
+        "cast_renderers" => ui.cast_renderers = read(value)?,
         _ => {}
     }
     Ok(())

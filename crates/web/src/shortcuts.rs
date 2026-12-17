@@ -114,7 +114,7 @@ async fn write(
 ) -> Result<Response<Body>, Error> {
     let edit: Edit = body(request).await?;
     let worker = products.clone();
-    let result = tokio::task::spawn_blocking(move || {
+    let result = crate::language::blocking(move || {
         let settings = &worker.settings;
         match edit {
             Edit::Set {

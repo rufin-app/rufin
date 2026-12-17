@@ -303,7 +303,8 @@ class SignedIn(http.server.BaseHTTPRequestHandler):
         for name, value in response.getheaders():
             if name.lower() not in ("connection", "transfer-encoding", "content-length", "set-cookie"):
                 self.send_header(name, value)
-        if (response.getheader("Content-Type") or "").startswith("text/event-stream"):
+        # Event streams and the page's media stream never end: they pass as they come.
+        if response.getheader("Content-Length") is None and response.status == 200:
             self.send_header("Connection", "close")
             self.end_headers()
             self.close_connection = True

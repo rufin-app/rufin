@@ -24,6 +24,8 @@ import { refreshContinuation, watch as watchConnect } from "./connect.js";
 import { refreshSessions } from "./controller.js";
 import { openPreferences } from "./preferences.js";
 import { watch as watchRooms } from "./rooms.js";
+import { watch as watchOutputs } from "./output.js";
+import { watch as watchVisualizer } from "./visualizer.js";
 
 let session = null;
 let initialPage = true;
@@ -142,12 +144,15 @@ async function pollQuickConnect() {
         const result = response.ok ? await response.json() : {};
         if (result.csrf) {
           csrf = result.csrf;
-          connect().catch((error) => {
+          try {
+            await connect();
+            return;
+          } catch (error) {
+            // Signed in, but the page failed to start: say why, and try again at the poll's pace.
             if (session?.signal.aborted) return;
             $("login-error").textContent = error.message;
             showLogin();
-          });
-          return;
+          }
         }
         if (result.code) {
           $("quick-connect-code").textContent = `${result.code.slice(0, 3)} ${result.code.slice(3)}`;
@@ -163,6 +168,7 @@ async function pollQuickConnect() {
 }
 
 function showLogin() {
+  document.documentElement.classList.remove("signing-in");
   if (!$("login-dialog").open) $("login-dialog").showModal();
   quickConnectClock ??= setInterval(showQuickConnectTime, 1000);
   pollQuickConnect();
@@ -201,6 +207,8 @@ async function connect() {
     rendered ? initialAppearance : api("/appearance"),
   ]);
   applyAppearance(appearance);
+  watchOutputs(session.signal);
+  watchVisualizer(session.signal);
   $("token").value = "";
   $("login-error").textContent = "";
   $("login-dialog").close();
@@ -339,13 +347,15 @@ function init() {
   $("login-form").addEventListener("submit", async (event) => {
     event.preventDefault();
     token = $("token").value.trim();
-    event.submitter.disabled = true;
+    // A form a password manager or the browser submits names no button.
+    const button = $("login-form").querySelector('button[type="submit"]');
+    button.disabled = true;
     try {
       await connect();
     } catch (error) {
       $("login-error").textContent = error.message;
     } finally {
-      event.submitter.disabled = false;
+      button.disabled = false;
     }
   });
   $("login-dialog").addEventListener("cancel", (event) =>

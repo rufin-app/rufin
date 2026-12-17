@@ -17,6 +17,8 @@ struct UpnpService {
 pub(crate) struct UpnpDevice {
     url: Url,
     friendly_name: String,
+    /// The renderer's unique name, which discovery names it by too.
+    udn: Option<String>,
     services: Vec<UpnpService>,
     client: reqwest::blocking::Client,
     local_address: Option<IpAddr>,
@@ -91,6 +93,7 @@ impl UpnpDevice {
         let friendly_name = child_text(renderer, "friendlyName")
             .ok_or_else(|| "UPnP renderer does not have a friendly name".to_string())?
             .to_string();
+        let udn = child_text(renderer, "UDN").map(|udn| udn.trim().to_string());
         let services = renderer
             .descendants()
             .filter(|node| node.has_tag_name("service"))
@@ -106,11 +109,16 @@ impl UpnpDevice {
         Ok(Self {
             url,
             friendly_name,
+            udn,
             services,
             client,
             local_address,
             network_interface: network_interface.map(str::to_string),
         })
+    }
+
+    pub(crate) fn udn(&self) -> Option<&str> {
+        self.udn.as_deref()
     }
 
     pub(crate) fn friendly_name(&self) -> &str {

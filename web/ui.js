@@ -279,6 +279,8 @@ function applyAppearance(appearance) {
   if (appearance.grids) applyGrids(appearance.grids.favorite_badges, appearance.grids.star_ratings, appearance.grids.fit_covers === true);
   applyMotion(appearance.reduce_motion === true);
   applyColors(appearance.colors || {});
+  // A page that signed in after it loaded learns its layout here.
+  if (appearance.layout) setLayoutSettings(appearance.layout);
 }
 
 function initAppearance() {
@@ -417,6 +419,16 @@ const RAIL = 72, GAP = 8, MIN_MAIN = 450, MIN_LEFT = 210, MAX_LEFT = 400, MIN_RI
 const appLayout = (() => {
   try { return JSON.parse($("app").dataset.layout); } catch { return {}; }
 })();
+// Width over height of the video whose picture shows, as GTK's cover takes its shape; null while
+// none shows.
+let videoRatio = null;
+function setVideoRatio(ratio) {
+  const next = ratio > 0 && Number.isFinite(ratio) ? ratio : null;
+  if (next === videoRatio) return;
+  videoRatio = next;
+  applyLayout();
+}
+
 // The sidebar and queue toggles of this browser, over the profile GTK's settings choose.
 let toggled = {};
 try { toggled = JSON.parse(localStorage.getItem("rufin-layout")) || {}; } catch {}
@@ -652,18 +664,28 @@ function applyFullscreen(width) {
   $("fullscreen-lyrics-toggle").hidden = !hasLyrics();
   $("fullscreen-lyrics-toggle").setAttribute("aria-pressed", String(at.lyrics));
   $("fullscreen-queue-toggle").setAttribute("aria-pressed", String(at.queue));
-  const block = Math.round(Math.max(240, Math.min(440, 0.42 * (at.rest - 2 * SIDE - BETWEEN))));
+  // A video wider than tall widens the block to its shape at the cover's height, up to three
+  // fifths of the room beside the lyrics or all of it alone, as GTK's block_width.
+  const wide = videoRatio > 1 ? videoRatio : null;
+  const room = at.rest - 2 * SIDE - BETWEEN;
+  let block = Math.round(Math.max(240, Math.min(440, 0.42 * room)));
+  if (wide) block = Math.round(Math.max(block, Math.min(block * wide, at.shape === "beside" ? room * 0.6 : at.rest - 2 * SIDE)));
   section.style.setProperty("--queue-width", `${queueWidth(width)}px`);
   section.style.setProperty("--block-width", `${block}px`);
   section.style.setProperty("--lyrics-width", `${Math.min(720, at.rest - 2 * SIDE - BETWEEN - block)}px`);
-  const room = $("fullscreen-stage").clientHeight;
+  const height = $("fullscreen-stage").clientHeight;
   const names = section.querySelector(".fullscreen-details").offsetHeight;
   // The lyrics under the names keep today's height for them.
-  const under = Math.round(Math.max(132, room * 0.3));
+  const under = Math.round(Math.max(132, height * 0.3));
   const below = at.under && at.shape === "cover" ? under + 18 : 0;
   const widest = at.narrow ? Math.min(440, width - 72) : block;
   section.style.setProperty("--under-height", `${under}px`);
-  section.style.setProperty("--cover-size", `${Math.max(96, Math.floor(Math.min(widest, room - names - below - 56)))}px`);
+  const cover = Math.max(96, Math.floor(Math.min(widest, height - names - below - 56)));
+  // A video keeps its shape: as tall as the cover, as long as its width fits the block.
+  const tall = wide ? Math.min(cover, Math.floor(widest / wide)) : cover;
+  section.style.setProperty("--cover-size", `${cover}px`);
+  section.style.setProperty("--cover-width", `${wide ? Math.round(tall * wide) : cover}px`);
+  section.style.setProperty("--cover-height", `${tall}px`);
   toneBar();
 }
 
@@ -750,6 +772,9 @@ function applyLayout() {
   const app = $("app");
   // Rows mark their videos while Show video is on.
   document.documentElement.classList.toggle("no-video", appLayout.show_video === false);
+  // The bar's cover widens to a wide video's shape, up to the widest GTK's does.
+  if (videoRatio > 1) $("mini-cover").style.setProperty("--cover-ratio", String(Math.min(videoRatio, appLayout.bar_video_widest || 16 / 9)));
+  else $("mini-cover").style.removeProperty("--cover-ratio");
   const width = app.clientWidth - 2 * GAP;
   const mini = innerHeight < MINI_HEIGHT ? "short" : innerWidth < MINI_WIDTH ? "tall" : null;
   const layout = resolveLayout(width);
@@ -1088,6 +1113,8 @@ function bindHoverControls(row) {
 
 export {
   $,
+  appLayout,
+  setVideoRatio,
   setLayoutSettings,
   openFullscreen,
   closeFullscreen,

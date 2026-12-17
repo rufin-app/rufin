@@ -18,6 +18,8 @@ gstreamer-app = { workspace = true, features = ["v1_26"] }
 gstreamer-audio = { workspace = true, features = ["v1_26"] }
 gstreamer-controller = { workspace = true, features = ["v1_26"] }
 playback.workspace = true
+library.workspace = true
+gst-plugin-isobmff.workspace = true
 process-memory.workspace = true
 tracing.workspace = true
 parking_lot.workspace = true

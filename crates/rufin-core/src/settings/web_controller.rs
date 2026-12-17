@@ -112,6 +112,8 @@ impl SettingsOwner {
 pub enum ControllerSignIn {
     AccessToken,
     QuickConnect,
+    /// The first browser of a headless Rufin that was given no token.
+    FirstVisit,
 }
 
 /// A browser signed in to the controller, kept beside the token it signed in with.
@@ -133,36 +135,48 @@ struct StoredSessions {
     /// What the token they signed in with derives; another token's sessions are not kept.
     token: String,
     sessions: Vec<ControllerSessionRecord>,
+    /// Whether a browser ever signed in, which ends a headless Rufin's first visit. Records
+    /// from before it was kept count as claimed.
+    #[serde(default = "claimed_before")]
+    claimed: bool,
+}
+
+fn claimed_before() -> bool {
+    true
 }
 
 impl SettingsOwner {
     /// The browser sessions that signed in with the token `token` names.
+    /// And whether a browser ever signed in to this profile's controller.
     pub fn web_controller_sessions(
         &self,
         token: &str,
-    ) -> Result<Vec<ControllerSessionRecord>, String> {
+    ) -> Result<(Vec<ControllerSessionRecord>, bool), String> {
         let store = self.secrets.current().map_err(|error| error.to_string())?;
         let stored = store
             .load_secret(&sessions_key())
             .map_err(|error| error.to_string())?
             .and_then(|text| serde_json::from_str::<StoredSessions>(&text).ok())
             .unwrap_or_default();
-        Ok(if stored.token == token {
+        let sessions = if stored.token == token {
             stored.sessions
         } else {
             Vec::new()
-        })
+        };
+        Ok((sessions, stored.claimed))
     }
 
     pub fn save_web_controller_sessions(
         &self,
         token: &str,
         sessions: &[ControllerSessionRecord],
+        claimed: bool,
     ) -> Result<(), String> {
         let store = self.secrets.current().map_err(|error| error.to_string())?;
         let text = serde_json::to_string(&StoredSessions {
             token: token.to_owned(),
             sessions: sessions.to_vec(),
+            claimed,
         })
         .map_err(|error| error.to_string())?;
         store
@@ -181,4 +195,22 @@ pub(super) fn sessions_key() -> SecretKey {
         "sessions",
         "Rufin Web Controller sessions",
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sessions_kept_before_the_first_visit_count_as_claimed() {
+        let older: StoredSessions = serde_json::from_str(r#"{"token":"t","sessions":[]}"#).unwrap();
+        assert!(
+            older.claimed,
+            "a profile from before keeps its controller closed"
+        );
+        assert!(
+            !StoredSessions::default().claimed,
+            "a profile with no record is fresh"
+        );
+    }
 }

@@ -1101,3 +1101,108 @@ mod tests {
         assert_eq!(super::format_duration_units(4_421), "1h 13m 41s");
     }
 }
+
+/// An output's name in the output pickers. `own` is the stream of the page that asks, which
+/// it calls itself by.
+pub fn playback_output_title(output: &playback::PlaybackOutput, own: Option<&str>) -> String {
+    match output {
+        playback::PlaybackOutput::Local => localization::tr("This device"),
+        playback::PlaybackOutput::Stream(stream) if Some(stream.id.as_str()) == own => {
+            localization::tr("This browser")
+        }
+        playback::PlaybackOutput::Stream(stream) => stream.name.clone(),
+        playback::PlaybackOutput::Remote(remote) => remote.name.clone(),
+    }
+}
+
+/// What an output is, beside its name in the output pickers.
+pub fn playback_output_kind(output: &playback::PlaybackOutput) -> Option<String> {
+    Some(match output {
+        playback::PlaybackOutput::Local => return None,
+        playback::PlaybackOutput::Stream(stream) => match stream.kind {
+            playback::StreamKind::Browser => localization::tr("Browser"),
+            playback::StreamKind::Renderer => localization::tr("UPnP"),
+        },
+        playback::PlaybackOutput::Remote(remote) => match remote.protocol {
+            playback::RemoteOutputProtocol::Upnp => localization::tr("UPnP"),
+            playback::RemoteOutputProtocol::GoogleCast => localization::tr("Google Cast"),
+            playback::RemoteOutputProtocol::PlexCompanion => "Plex Companion".into(),
+            playback::RemoteOutputProtocol::RufinConnect => localization::tr("Rufin Connect"),
+        },
+    })
+}
+
+/// The switch under a UPnP renderer that plays the engine's own stream, as one live stream.
+/// The widest shape a video gives the bottom bar's cover; a wider video fits inside it.
+pub const BAR_VIDEO_WIDEST: f32 = 16.0 / 9.0;
+
+pub fn live_route_title() -> String {
+    localization::tr("Play through Rufin")
+}
+
+/// What the live route changes, under its switch.
+pub fn live_route_subtitle() -> String {
+    localization::tr(
+        "Gapless, crossfades and the equalizer play as here; the renderer shows one title and starts again after a skip",
+    )
+}
+
+/// The words of the renderers added by address: their group, their rows and their dialog.
+#[derive(Clone, Debug)]
+#[cfg_attr(feature = "bindings", derive(uniffi::Record))]
+pub struct AddedRendererTexts {
+    pub group_title: String,
+    pub group_description: String,
+    pub add: String,
+    pub add_by_address: String,
+    pub add_title: String,
+    pub edit_title: String,
+    pub prompt: String,
+    pub address: String,
+    pub save: String,
+    pub checking: String,
+    pub unreachable: String,
+    pub unreachable_from_host: String,
+    pub local_name_warning: String,
+}
+
+pub fn added_renderer_texts() -> AddedRendererTexts {
+    AddedRendererTexts {
+        group_title: localization::tr("Renderers by address"),
+        group_description: localization::tr(
+            "UPnP renderers and Cast devices Rufin reaches directly, for ones on another network that discovery can't find. Shared with devices paired through Rufin Connect.",
+        ),
+        add: localization::tr("Add renderer"),
+        add_by_address: localization::tr("Add renderer by address"),
+        add_title: localization::tr("Add renderer"),
+        edit_title: localization::tr("Edit renderer"),
+        prompt: localization::tr("Enter the renderer’s IP address, hostname or description URL."),
+        address: localization::tr("Address"),
+        save: localization::tr("Save"),
+        checking: localization::tr("Checking..."),
+        unreachable: localization::tr("Not reachable from this device"),
+        unreachable_from_host: localization::tr("Not reachable from the host"),
+        local_name_warning: localization::tr(
+            "Names ending in .local only resolve on the renderer’s own network, so paired devices elsewhere may not reach it.",
+        ),
+    }
+}
+
+/// "Looking for a renderer at {address}...", while the dialog asks it.
+pub fn looking_for_renderer(address: &str) -> String {
+    localization::tr_with(
+        "Looking for a renderer at {address}...",
+        &[("address", address)],
+    )
+}
+
+/// Whether `entry` names a host by multicast DNS, which stops at the network's edge.
+pub fn is_local_name(entry: &str) -> bool {
+    let host = url::Url::parse(entry)
+        .ok()
+        .and_then(|url| url.host_str().map(str::to_string))
+        .unwrap_or_else(|| entry.split(':').next().unwrap_or(entry).to_string());
+    host.trim_end_matches('.')
+        .to_ascii_lowercase()
+        .ends_with(".local")
+}

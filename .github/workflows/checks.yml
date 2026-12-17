@@ -15,7 +15,7 @@ on:
       - cmake/**
       - crates/**
       - justfile
-      - packaging/container/**
+      - packaging/devcontainer/**
       - scripts/container
       - scripts/rust-cache-command
       - sgconfig.yml
@@ -137,9 +137,11 @@ jobs:
                 crates/ui/*|crates/rufin/*|xtask/*|justfile|scripts/container)
                   add_jobs source_checks workspace
                   ;;
-                packaging/container/*)
+                packaging/devcontainer/*)
                   add_jobs source_checks workspace
                   build_container_image=true
+                  ;;
+                Dockerfile|.dockerignore)
                   ;;
                 *)
                   add_jobs source_checks "${workspace_jobs[@]}"
@@ -227,11 +229,11 @@ jobs:
                 deny.toml)
                   add_jobs cargo-deny
                   ;;
-                packaging/container/*)
+                packaging/devcontainer/*)
                   add_jobs source_checks workspace
                   build_container_image=true
                   ;;
-                packaging/*|scripts/*|.github/workflows/*.yml|.github/workflows/*.yaml)
+                Dockerfile|.dockerignore|packaging/*|scripts/*|.github/workflows/*.yml|.github/workflows/*.yaml)
                   ;;
                 *.avif|*.gif|*.ico|*.icns|*.jpeg|*.jpg|*.png|*.po|*.pot|*.svg|*.webp)
                   ;;
@@ -373,7 +375,7 @@ jobs:
           image=ghcr.io/rufin-app/rufin-dev:latest
           if [[ "$BUILD_CONTAINER_IMAGE" == "true" ]]; then
             image=localhost/rufin-dev:ci
-            docker build --file packaging/container/Containerfile --tag "$image" packaging/container
+            docker build --file packaging/devcontainer/Containerfile --tag "$image" packaging/devcontainer
           fi
           RUFIN_CONTAINER_IMAGE="$image" RUFIN_CONTAINER_RUNTIME=docker scripts/container setup
 
@@ -413,7 +415,7 @@ jobs:
           image=ghcr.io/rufin-app/rufin-dev:latest
           if [[ "$BUILD_CONTAINER_IMAGE" == "true" ]]; then
             image=localhost/rufin-dev:ci
-            docker build --file packaging/container/Containerfile --tag "$image" packaging/container
+            docker build --file packaging/devcontainer/Containerfile --tag "$image" packaging/devcontainer
           fi
           RUFIN_CONTAINER_IMAGE="$image" RUFIN_CONTAINER_RUNTIME=docker scripts/container setup
 

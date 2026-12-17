@@ -21,7 +21,7 @@ async fn check_output(
     axum::Json(options): axum::Json<playback::BitPerfectOptions>,
 ) -> Result<Response<Body>, Error> {
     let playback = Arc::clone(&products.playback);
-    tokio::task::spawn_blocking(move || playback.check_output(options))
+    crate::language::blocking(move || playback.check_output(options))
         .await
         .map_err(internal)?;
     Ok(json_response(StatusCode::OK, json!({"accepted": true})))
@@ -38,7 +38,7 @@ async fn set_bit_perfect(
     axum::Json(switch): axum::Json<BitPerfectSwitch>,
 ) -> Result<Response<Body>, Error> {
     let playback = Arc::clone(&products.playback);
-    tokio::task::spawn_blocking(move || playback.set_bit_perfect(switch.output, switch.on))
+    crate::language::blocking(move || playback.set_bit_perfect(switch.output, switch.on))
         .await
         .map_err(internal)?;
     Ok(json_response(StatusCode::OK, json!({"accepted": true})))
@@ -49,7 +49,7 @@ async fn save_options(
     axum::Json(options): axum::Json<playback::BitPerfectOptions>,
 ) -> Result<Response<Body>, Error> {
     let playback = Arc::clone(&products.playback);
-    tokio::task::spawn_blocking(move || playback.save_bit_perfect_options(options))
+    crate::language::blocking(move || playback.save_bit_perfect_options(options))
         .await
         .map_err(internal)?;
     Ok(json_response(StatusCode::OK, json!({"accepted": true})))
@@ -60,7 +60,7 @@ async fn save_options(
 async fn outputs(State(products): State<ProductHandles>) -> Result<Response<Body>, Error> {
     let playback = products.playback.clone();
     let settings = products.settings.load().playback.clone();
-    let value = tokio::task::spawn_blocking(move || {
+    let value = crate::language::blocking(move || {
         let outputs = playback.available_audio_outputs();
         let bit_perfect = rufin_core::settings::bit_perfect_choice(&settings, &outputs);
         let held: Vec<_> = playback
@@ -278,7 +278,7 @@ async fn response(
     Query(target): Query<Target>,
 ) -> Result<Response<Body>, Error> {
     let playback = products.playback.clone();
-    let value = tokio::task::spawn_blocking(move || {
+    let value = crate::language::blocking(move || {
         let rate = playback
             .equalizer_view(target.output.clone())
             .sample_rate
