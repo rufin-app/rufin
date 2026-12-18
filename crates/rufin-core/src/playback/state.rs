@@ -465,8 +465,8 @@ pub(super) struct Player {
     deferred_queue: VecDeque<Command>,
     play_id_prefix: Arc<str>,
     current_run: Option<RunContext>,
-    /// The run a track change left in the player, where tracks crossfade: it plays on until
-    /// the run that follows starts, and fades out under it.
+    /// The run a track change left in the player until the step ends: the next run's Start
+    /// replaces it (fading in over it where tracks crossfade); else it's stopped then.
     leaving: Option<RunId>,
     failed_run: Option<FailedRun>,
     next_plan: Option<NextPlan>,
@@ -2241,24 +2241,23 @@ impl Player {
         self.finish_current(RunEndReason::Stopped, sample);
     }
 
-    /// Ends the current run for a track someone picked in its place. Where tracks crossfade
-    /// the run stays in this device's player and plays on until the picked track starts, to
-    /// fade out under it; else it stops at once.
+    /// Ends the current run for a track someone picked in its place. On this device the run stays
+    /// in the player until the step ends, so a track started in the same step replaces it (and
+    /// fades in over it where tracks crossfade); else it stops then.
     fn skip_current(&mut self, sample: &ClockSample) {
         if let Some(run) = self.current_run.as_ref() {
-            let fades = run.backend_loaded
-                && self.playback_output.is_local()
-                && joins::skip_fade_millis(&self.settings) > 0;
-            let run = run.id;
-            if fades {
-                // It plays on into nothing: what was to follow it is no longer the plan.
-                self.send_backend(BackendCommand::PrepareNext {
-                    current_run: run,
-                    next: None,
-                });
-                self.leaving = Some(run);
+            let id = run.id;
+            if run.backend_loaded && self.playback_output.is_local() {
+                if joins::skip_fade_millis(&self.settings) > 0 {
+                    // It plays on into nothing: what was to follow it is no longer the plan.
+                    self.send_backend(BackendCommand::PrepareNext {
+                        current_run: id,
+                        next: None,
+                    });
+                }
+                self.leaving = Some(id);
             } else {
-                self.send_backend(BackendCommand::Stop { run });
+                self.send_backend(BackendCommand::Stop { run: id });
             }
         }
         self.finish_current(RunEndReason::ManualSkip, sample);
@@ -4637,9 +4636,11 @@ impl Player {
         for event in std::mem::take(&mut self.backend_errors) {
             self.handle_backend(event, sample);
         }
-        // The run a track change left playing has nothing to fade out under unless a run is
-        // about to start.
-        if !(self.current_run.as_ref()).is_some_and(|current| current.desired_playing) {
+        // The run a track change left playing stays only to fade out under a run that is about
+        // to start; otherwise it's stopped now.
+        let fades_under = joins::skip_fade_millis(&self.settings) > 0
+            && (self.current_run.as_ref()).is_some_and(|current| current.desired_playing);
+        if !fades_under {
             self.stop_leaving();
         }
         self.hydrate_queue();

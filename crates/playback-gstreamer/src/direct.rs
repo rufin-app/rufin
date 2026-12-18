@@ -406,38 +406,47 @@ impl DirectOutput {
         ghost.set_active(true).map_err(failure)?;
         bin.add_pad(&ghost).map_err(failure)?;
 
-        if matches!(undecoded, Undecoded::Dsd(_)) {
-            // A queued stream that decodes asks what it may send before its start ends this
-            // session: it is told decoded audio goes, as the decoded path would, and then
-            // ends at that start instead of failing to negotiate.
-            input.add_probe(gst::PadProbeType::QUERY_DOWNSTREAM, |_, info| {
-                let Some(query) = info.query_mut() else {
-                    return gst::PadProbeReturn::Ok;
-                };
-                match query.view_mut() {
-                    gst::QueryViewMut::Caps(caps) => {
-                        let mut takes = gst::Caps::new_empty_simple("audio/x-dsd");
-                        takes.merge(gst::Caps::new_empty_simple("audio/x-raw"));
-                        let takes = match caps.filter() {
-                            Some(filter) => filter.intersect(&takes),
-                            None => takes,
-                        };
-                        caps.set_result(&takes);
-                        gst::PadProbeReturn::Handled
-                    }
-                    gst::QueryViewMut::AcceptCaps(accept)
-                        if accept
-                            .caps()
-                            .structure(0)
-                            .is_some_and(|caps| caps.name() == "audio/x-raw") =>
-                    {
-                        accept.set_result(true);
-                        gst::PadProbeReturn::Handled
-                    }
-                    _ => gst::PadProbeReturn::Ok,
+        // A queued stream that decodes asks what it may send before its start ends this
+        // session: it is told decoded audio goes, as the decoded path would, and then ends at
+        // that start instead of failing to negotiate.
+        let playing = match undecoded {
+            Undecoded::Dsd(_) => "audio/x-dsd",
+            Undecoded::Bursts(bursts) => match bursts
+                .structure(0)
+                .and_then(|bursts| bursts.get::<&str>(audio_processing::IEC61937_CODEC).ok())
+            {
+                Some("eac3") => "audio/x-eac3",
+                Some("dts") => "audio/x-dts",
+                _ => "audio/x-ac3",
+            },
+        };
+        let mut takes = gst::Caps::new_empty_simple(playing);
+        takes.merge(gst::Caps::new_empty_simple("audio/x-raw"));
+        input.add_probe(gst::PadProbeType::QUERY_DOWNSTREAM, move |_, info| {
+            let Some(query) = info.query_mut() else {
+                return gst::PadProbeReturn::Ok;
+            };
+            match query.view_mut() {
+                gst::QueryViewMut::Caps(caps) => {
+                    let takes = match caps.filter() {
+                        Some(filter) => filter.intersect(&takes),
+                        None => takes.clone(),
+                    };
+                    caps.set_result(&takes);
+                    gst::PadProbeReturn::Handled
                 }
-            });
-        }
+                gst::QueryViewMut::AcceptCaps(accept)
+                    if accept
+                        .caps()
+                        .structure(0)
+                        .is_some_and(|caps| caps.name() == "audio/x-raw") =>
+                {
+                    accept.set_result(true);
+                    gst::PadProbeReturn::Handled
+                }
+                _ => gst::PadProbeReturn::Ok,
+            }
+        });
         let (mute, silence) = mute;
         let muted = mute_on(&mute, silence);
         Ok(Self {
@@ -626,8 +635,8 @@ pub(super) struct TestDevice {
     pub(super) tuples: Vec<OutputTuple>,
     /// What it takes as DSD itself, in bytes with each byte's oldest bit first.
     pub(super) dsd: Vec<DsdTuple>,
-    /// It plays decoded samples and DSD at the clock's pace, as a device does, where a test
-    /// follows what happens while they play; else it takes them as fast as they come.
+    /// It plays decoded samples, DSD and bursts at the clock's pace, as a device does, where a
+    /// test follows what happens while they play; else it takes them as fast as they come.
     pub(super) paced: bool,
 }
 
@@ -697,8 +706,11 @@ impl DirectDevice for TestDevice {
         let sink = gstreamer_app::AppSink::builder()
             .name(name)
             .caps(&caps)
-            .sync(false)
+            .sync(self.paced)
             .build();
+        if self.paced {
+            sink.set_max_buffers(8);
+        }
         Ok(sink.upcast())
     }
 }
