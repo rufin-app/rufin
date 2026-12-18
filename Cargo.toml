@@ -154,7 +154,7 @@ bpm-key = { version = "0.1.0", default-features = false }
 tokio-util = { version = "0.7", features = ["io"] }
 reqwest = { version = "0.13.3", default-features = false, features = ["gzip", "http2", "rustls", "system-proxy"] }
 roxmltree = "0.21.0"
-resvg = { version = "0.48.1", default-features = false, features = ["text", "system-fonts", "memmap-fonts", "raster-images"] }
+resvg = { version = "0.51.0", default-features = false, features = ["text", "system-fonts", "memmap-fonts", "raster-images"] }
 rust-embed = { version = "8.11.0", features = ["debug-embed"] }
 rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "logging", "tls12"] }
 rustls-native-certs = "0.8.4"
