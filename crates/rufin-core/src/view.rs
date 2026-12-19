@@ -911,8 +911,8 @@ impl SourceOwner {
                 .await?;
                 (None, Plan::Search(Box::new(results)))
             }
-            // The Radio page reads `stations::page`; it has no rows of the Catalog.
-            Route::Radio => (None, Plan::Missing),
+            // Radio and Musid online discovery pages read their own live feeds directly.
+            Route::Radio | Route::Charts | Route::DiscoverPlaylists => (None, Plan::Missing),
         };
         Ok((header, plan, None))
     }

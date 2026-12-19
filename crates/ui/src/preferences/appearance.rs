@@ -3,6 +3,66 @@ use rufin_core::settings::{AccentPreference, Settings, ThemePreference};
 use rufin_core::themes::{Mode, Theme};
 use std::{cell::RefCell, path::PathBuf};
 
+/// Provider priorities sit above `GTK_STYLE_PROVIDER_PRIORITY_USER` (`~/.config/gtk-4.0/gtk.css`)
+/// so legacy GTK3-ported desktop themes (`* { padding: 0; }`, SVG switch/titlebutton assets, and
+/// opaque button/list borders) are neutralized before libadwaita and Musid's own theme layers run.
+pub const PRIORITY_RESET: u32 = gtk::STYLE_PROVIDER_PRIORITY_USER + 1;
+pub const PRIORITY_ADWAITA: u32 = gtk::STYLE_PROVIDER_PRIORITY_USER + 2;
+pub const PRIORITY_APP_BASE: u32 = gtk::STYLE_PROVIDER_PRIORITY_USER + 3;
+pub const PRIORITY_APP_SIZE: u32 = gtk::STYLE_PROVIDER_PRIORITY_USER + 4;
+pub const PRIORITY_APP_OVERRIDE: u32 = gtk::STYLE_PROVIDER_PRIORITY_USER + 5;
+pub const PRIORITY_APP_MOTION: u32 = gtk::STYLE_PROVIDER_PRIORITY_USER + 6;
+
+const LEGACY_USER_THEME_RESET_CSS: &str = r#"
+window, dialog, headerbar, actionbar, searchbar,
+list, listview, columnview, row,
+button, menubutton, togglebutton, splitbutton,
+switch, switch > slider, switch > image,
+checkbutton, radiobutton, check, radio,
+entry, text, spinbutton, dropdown,
+scale, scale > trough, scale > trough > highlight, scale > trough > fill, scale > trough > slider,
+progressbar, progressbar > trough, progressbar > trough > progress,
+popover > contents, popover > arrow,
+notebook, tabbar, tab,
+windowcontrols, windowcontrols > button, windowcontrols > button > image {
+  background-image: none;
+  background-color: transparent;
+  border-style: none;
+  border-width: 0;
+  border-color: transparent;
+  box-shadow: none;
+  text-shadow: none;
+  -gtk-icon-shadow: none;
+}
+check, radio, arrow, expander {
+  -gtk-icon-source: none;
+}
+switch, switch > slider {
+  font-size: 1rem;
+  min-width: 0;
+  min-height: 0;
+  color: inherit;
+}
+windowcontrols > button,
+windowcontrols > button.close,
+windowcontrols > button.maximize,
+windowcontrols > button.minimize,
+windowcontrols > button:hover,
+windowcontrols > button:active,
+windowcontrols > button:focus,
+windowcontrols > button:backdrop {
+  color: inherit;
+  min-width: 0;
+  min-height: 0;
+  opacity: 1;
+}
+windowcontrols > button > image {
+  color: inherit;
+  opacity: 1;
+  -gtk-icon-size: 16px;
+}
+"#;
+
 pub struct ApplicationAppearance {
     override_provider: gtk::CssProvider,
     pub themes: RefCell<Vec<Theme>>,
@@ -56,11 +116,21 @@ impl ApplicationAppearance {
         apply_fallback(&style);
         style.connect_dark_notify(apply_fallback);
 
+        let reset_provider = gtk::CssProvider::new();
+        reset_provider.load_from_string(LEGACY_USER_THEME_RESET_CSS);
+        gtk::style_context_add_provider_for_display(&display, &reset_provider, PRIORITY_RESET);
+
+        let adw_provider = gtk::CssProvider::new();
+        adw_provider.load_from_resource("/org/gnome/Adwaita/styles/gtk.css");
         let base_provider = gtk::CssProvider::new();
         // A provider answers its color scheme and contrast queries from its own properties, not
-        // from libadwaita's, so style.css's and the theme's follow the style manager.
+        // from libadwaita's, so Adwaita's base, style.css's and the theme's follow the style manager.
         let follow_style = {
-            let providers = [base_provider.clone(), override_provider.clone()];
+            let providers = [
+                adw_provider.clone(),
+                base_provider.clone(),
+                override_provider.clone(),
+            ];
             move |style: &adw::StyleManager| {
                 for provider in &providers {
                     provider.set_prefers_color_scheme(if style.is_dark() {
@@ -79,29 +149,22 @@ impl ApplicationAppearance {
         follow_style(&style);
         style.connect_dark_notify(follow_style.clone());
         style.connect_high_contrast_notify(follow_style);
+        gtk::style_context_add_provider_for_display(&display, &adw_provider, PRIORITY_ADWAITA);
         base_provider.load_from_resource("/app/rufin/rufin/ui/style.css");
-        gtk::style_context_add_provider_for_display(
-            &display,
-            &base_provider,
-            gtk::STYLE_PROVIDER_PRIORITY_APPLICATION,
-        );
+        gtk::style_context_add_provider_for_display(&display, &base_provider, PRIORITY_APP_BASE);
         let size_provider = gtk::CssProvider::new();
         size_provider.load_from_string(&crate::widgets::display::size_css());
-        gtk::style_context_add_provider_for_display(
-            &display,
-            &size_provider,
-            gtk::STYLE_PROVIDER_PRIORITY_APPLICATION + 1,
-        );
+        gtk::style_context_add_provider_for_display(&display, &size_provider, PRIORITY_APP_SIZE);
         gtk::style_context_add_provider_for_display(
             &display,
             override_provider,
-            gtk::STYLE_PROVIDER_PRIORITY_USER + 1,
+            PRIORITY_APP_OVERRIDE,
         );
         let motion_provider = gtk::CssProvider::new();
         gtk::style_context_add_provider_for_display(
             &display,
             &motion_provider,
-            gtk::STYLE_PROVIDER_PRIORITY_USER + 2,
+            PRIORITY_APP_MOTION,
         );
         let gtk_settings = gtk::Settings::for_display(&display);
         let apply_motion = move |settings: &gtk::Settings| {
@@ -406,13 +469,13 @@ mod tests {
     #[test]
     fn explicit_color_schemes_override_surface_tokens_only() {
         let light = css(ThemePreference::Light, AccentPreference::System);
-        assert!(light.contains("--window-bg-color: #fafafb"));
+        assert!(light.contains("--window-bg-color: #f4f6fb"));
         assert!(light.contains("--view-bg-color: #ffffff"));
         assert!(!light.contains("--accent-bg-color"));
 
         let dark = css(ThemePreference::Dark, AccentPreference::System);
-        assert!(dark.contains("--window-bg-color: #222226"));
-        assert!(dark.contains("--view-bg-color: #1d1d20"));
+        assert!(dark.contains("--window-bg-color: #161923"));
+        assert!(dark.contains("--view-bg-color: #11141d"));
         assert!(!dark.contains("--accent-bg-color"));
     }
 

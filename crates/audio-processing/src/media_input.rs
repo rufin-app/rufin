@@ -35,6 +35,10 @@ pub struct ResolvedStream {
     /// The input is a copy the stream cache keeps.
     cached: bool,
     resource: Option<std::sync::Arc<dyn Send + Sync>>,
+    /// Request headers the serving endpoint requires. A source that hands out a URL
+    /// hands out the headers it wants with it; dropping them plays the stream with
+    /// whatever the player sends by default, which some CDNs refuse.
+    headers: Vec<(String, String)>,
 }
 
 impl PartialEq for ResolvedStream {
@@ -51,6 +55,7 @@ impl PartialEq for ResolvedStream {
             && self.cached == other.cached
             && self.content_type == other.content_type
             && self.bitrate_kbps == other.bitrate_kbps
+            && self.headers == other.headers
     }
 }
 
@@ -73,6 +78,7 @@ impl ResolvedStream {
             resource: None,
             content_type: None,
             bitrate_kbps: None,
+            headers: Vec::new(),
         }
     }
 
@@ -92,6 +98,7 @@ impl ResolvedStream {
             resource: None,
             content_type: None,
             bitrate_kbps: None,
+            headers: Vec::new(),
         }
     }
 
@@ -117,6 +124,16 @@ impl ResolvedStream {
     pub fn with_bitrate(mut self, bitrate_kbps: Option<u32>) -> Self {
         self.bitrate_kbps = bitrate_kbps;
         self
+    }
+
+    /// The request headers the endpoint of this stream wants, as the source spelled them.
+    pub fn with_headers(mut self, headers: Vec<(String, String)>) -> Self {
+        self.headers = headers;
+        self
+    }
+
+    pub fn headers(&self) -> &[(String, String)] {
+        &self.headers
     }
 
     /// Retain temporary input or its serving endpoint while this stream is in use.

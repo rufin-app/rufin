@@ -53,9 +53,15 @@ msgid ""
 "skipped listens."
 msgstr ""
 
+msgid "Choose which platforms participate in aggregated search, charts, and link resolution"
+msgstr ""
+
 msgid ""
 "Connecting an existing profile will remove all data in this device, do you "
 "really want to continue?"
+msgstr ""
+
+msgid "Copied and saved logs start with Musid’s version, the system, playback settings and library size"
 msgstr ""
 
 msgid ""
@@ -107,7 +113,10 @@ msgstr ""
 
 msgid ""
 "If Discord is not installed as a flatpak, you need to give socket access to "
-"Rufin. If it is installed as a flatpak, this is not needed."
+"Musid. If it is installed as a flatpak, this is not needed."
+msgstr ""
+
+msgid "Import LX Music (.js) custom audio source scripts to unlock high-bitrate and VIP streams across NetEase, QQ Music, KuGou, KuWo, and Migu"
 msgstr ""
 
 msgid ""
@@ -118,6 +127,11 @@ msgstr ""
 msgid ""
 "List shared folders on this server using the entered credentials or guest "
 "access"
+msgstr ""
+
+msgid ""
+"Listens from Musid, ListenBrainz or Last.fm, or play counts from other "
+"players"
 msgstr ""
 
 msgid ""
@@ -144,6 +158,11 @@ msgid ""
 msgstr ""
 
 msgid ""
+"Musid asks these services about the music you play. All of this can be "
+"changed later in Preferences."
+msgstr ""
+
+msgid ""
 "Names ending in .local only resolve on the renderer’s own network, so paired "
 "devices elsewhere may not reach it."
 msgstr ""
@@ -157,7 +176,7 @@ msgid "No results ¯\\_(°╭╮°)_/¯"
 msgstr ""
 
 msgid ""
-"No secret service found. Rufin will use a file to store its credentials. "
+"No secret service found. Musid will use a file to store its credentials. "
 "Cancelling will not save credentials at all."
 msgstr ""
 
@@ -165,8 +184,11 @@ msgstr ""
 msgid ""
 "No secret service found. You might have a secret service but the portal can "
 "be broken, you can check {link_start}this issue{link_end} to fix it, "
-"otherwise Rufin will use a file to store its credentials. Cancelling will "
+"otherwise Musid will use a file to store its credentials. Cancelling will "
 "not save credentials at all."
+msgstr ""
+
+msgid "Node.js (>= 20) was not detected in PATH — install Node.js to execute LX Music custom source scripts"
 msgstr ""
 
 msgid ""
@@ -176,6 +198,11 @@ msgstr ""
 
 msgid ""
 "Only imports the tracks as a playlist, does not watch the folder for changes."
+msgstr ""
+
+msgid ""
+"Open Musid Connect on another device, connect via Join button or by copying "
+"invitation code"
 msgstr ""
 
 msgid ""
@@ -197,6 +224,12 @@ msgid ""
 "headphone. The one you choose becomes this output's equalizer."
 msgstr ""
 
+msgid "QR code expired {count} times in a row — click Refresh QR Code to try again"
+msgstr ""
+
+msgid "Query enabled LX scripts before built-in providers when resolving playback streams"
+msgstr ""
+
 msgid ""
 "Ratings you change and the loudness and tempo Rufin measures are written to "
 "their files. Only values a source supports are written"
@@ -208,17 +241,17 @@ msgid ""
 msgstr ""
 
 msgid ""
-"Remove all Rufin data and settings except saved connections and credentials? "
-"Rufin will restart after clearing the data."
+"Remove all Musid data and settings except saved connections and credentials? "
+"Musid will restart after clearing the data."
 msgstr ""
 
 msgid ""
-"Remove all Rufin data, settings and saved logins? Rufin will restart after "
+"Remove all Musid data, settings and saved logins? Musid will restart after "
 "clearing the data."
 msgstr ""
 
 msgid ""
-"Remove everything Rufin keeps about Local, including its favorites, ratings "
+"Remove everything Musid keeps about Local, including its favorites, ratings "
 "and lyrics? Your music files will not be deleted."
 msgstr ""
 
@@ -262,13 +295,16 @@ msgid ""
 "Run by the Iroh project. They see who connects to whom, never what is sent."
 msgstr ""
 
+msgid "Sign in via QR code or browser cookies to unlock full-track and high-bitrate streams"
+msgstr ""
+
 msgid ""
 "Some changes were saved. Close this editor and reopen it to review the "
 "result."
 msgstr ""
 
 msgid ""
-"Temporary library storage is in use. Changes may be lost when Rufin closes."
+"Temporary library storage is in use. Changes may be lost when Musid closes."
 msgstr ""
 
 msgid ""
@@ -282,7 +318,7 @@ msgid ""
 msgstr ""
 
 msgid ""
-"This is a fallback artwork Rufin uses, do you want to set this as the item "
+"This is a fallback artwork Musid uses, do you want to set this as the item "
 "artwork?"
 msgstr ""
 
@@ -529,6 +565,9 @@ msgstr ""
 msgid "Add current"
 msgstr ""
 
+msgid "Add every custom source script a VoiceFox installation lists"
+msgstr ""
+
 msgid "Add folder"
 msgstr ""
 
@@ -568,6 +607,9 @@ msgstr ""
 msgid "Add to Playlist"
 msgstr ""
 
+msgid "Add to Queue"
+msgstr ""
+
 msgid "Add to Saved"
 msgstr ""
 
@@ -595,6 +637,9 @@ msgstr ""
 msgid "Added by {name}"
 msgstr ""
 
+msgid "Added to queue"
+msgstr ""
+
 msgid "Added to"
 msgstr ""
 
@@ -605,6 +650,9 @@ msgid "Address"
 msgstr ""
 
 msgid "Advanced"
+msgstr ""
+
+msgid "Aggregated streaming search, daily charts, lyrics, and share-link import"
 msgstr ""
 
 msgid "Album Artists"
@@ -1203,7 +1251,7 @@ msgstr[1] ""
 msgid "Changes apply to {count} tracks"
 msgstr ""
 
-msgid "Changes take effect after restarting Rufin"
+msgid "Changes take effect after restarting Musid"
 msgstr ""
 
 msgid "Channels"
@@ -1213,6 +1261,9 @@ msgid "Chapter {number}"
 msgstr ""
 
 msgid "Chapters"
+msgstr ""
+
+msgid "Charts"
 msgstr ""
 
 msgid "Chat ({count})"
@@ -1230,6 +1281,9 @@ msgstr ""
 msgid "Check"
 msgstr ""
 
+msgid "Checking session..."
+msgstr ""
+
 msgid "Checking the user token..."
 msgstr ""
 
@@ -1239,7 +1293,13 @@ msgstr ""
 msgid "Checking..."
 msgstr ""
 
+msgid "Choose File..."
+msgstr ""
+
 msgid "Choose Folder"
+msgstr ""
+
+msgid "Choose LX Music Script"
 msgstr ""
 
 msgid "Choose Server"
@@ -1252,6 +1312,9 @@ msgid "Choose a device for bit-perfect playback"
 msgstr ""
 
 msgid "Choose a folder inside a music folder"
+msgstr ""
+
+msgid "Choose a local .js custom source file from disk"
 msgstr ""
 
 msgid "Choose a local music folder"
@@ -1481,6 +1544,9 @@ msgstr ""
 msgid "Configure another"
 msgstr ""
 
+msgid "Configure"
+msgstr ""
+
 msgid "Configured items: {count}"
 msgstr ""
 
@@ -1499,7 +1565,7 @@ msgstr ""
 msgid "Connect manually"
 msgstr ""
 
-msgid "Connect to Rufin"
+msgid "Connect to Musid"
 msgstr ""
 
 msgid "Connect"
@@ -1583,6 +1649,12 @@ msgstr ""
 msgid "Controls"
 msgstr ""
 
+msgid "Cookies saved"
+msgstr ""
+
+msgid "Cookies"
+msgstr ""
+
 msgid "Copied"
 msgstr ""
 
@@ -1608,6 +1680,9 @@ msgid "Copyright"
 msgstr ""
 
 msgid "Core stream only"
+msgstr ""
+
+msgid "Could not load charts"
 msgstr ""
 
 msgid "Could not load listening overview"
@@ -2150,7 +2225,13 @@ msgstr ""
 msgid "Enable Controller"
 msgstr ""
 
+msgid "Enable Musid Connect"
+msgstr ""
+
 msgid "Enable Rufin Connect"
+msgstr ""
+
+msgid "Enable at least one music service"
 msgstr ""
 
 msgid "Enable automatic backups"
@@ -2211,6 +2292,9 @@ msgid "Enter a name and URL."
 msgstr ""
 
 msgid "Enter a name and the server's URL."
+msgstr ""
+
+msgid "Enter a script URL"
 msgstr ""
 
 msgid "Enter a server address and API key"
@@ -2307,6 +2391,9 @@ msgid "Export playlist"
 msgstr ""
 
 msgid "Export preset"
+msgstr ""
+
+msgid "Export your listening history in Musid"
 msgstr ""
 
 msgid "Export your listening history in Rufin"
@@ -2406,6 +2493,9 @@ msgid "File connection"
 msgstr ""
 
 msgid "File format"
+msgstr ""
+
+msgid "File is larger than 10 MiB: {name}"
 msgstr ""
 
 msgid "File path"
@@ -2580,6 +2670,9 @@ msgid "Gain"
 msgstr ""
 
 msgid "General"
+msgstr ""
+
+msgid "Generating QR code..."
 msgstr ""
 
 msgid "Genius"
@@ -2768,7 +2861,13 @@ msgstr ""
 msgid "Import Backup"
 msgstr ""
 
+msgid "Import Local Script"
+msgstr ""
+
 msgid "Import Playlist"
+msgstr ""
+
+msgid "Import from VoiceFox"
 msgstr ""
 
 msgid "Import preset"
@@ -2778,6 +2877,9 @@ msgid "Import theme"
 msgstr ""
 
 msgid "Import"
+msgstr ""
+
+msgid "Imported LX source"
 msgstr ""
 
 msgid "Imported {count} listen."
@@ -2796,6 +2898,9 @@ msgstr ""
 msgid "Inactive at this sample rate"
 msgstr ""
 
+msgid "Include detailed Musid diagnostics"
+msgstr ""
+
 msgid "Include detailed Rufin diagnostics"
 msgstr ""
 
@@ -2805,13 +2910,16 @@ msgstr ""
 msgid "Increase"
 msgstr ""
 
+msgid "Initialization failed"
+msgstr ""
+
 msgid "Initials"
 msgstr ""
 
 msgid "Insert"
 msgstr ""
 
-msgid "Install available updates when Rufin starts"
+msgid "Install available updates when Musid starts"
 msgstr ""
 
 msgid "Installed"
@@ -2892,6 +3000,9 @@ msgstr ""
 msgid "Keep Editing"
 msgstr ""
 
+msgid "Keep Musid running after closing the window"
+msgstr ""
+
 msgid "Keep Rufin running after closing the window"
 msgstr ""
 
@@ -2922,6 +3033,12 @@ msgstr ""
 msgid "Koito, Maloja and other ListenBrainz servers."
 msgstr ""
 
+msgid "KuGou Music"
+msgstr ""
+
+msgid "KuWo Music"
+msgstr ""
+
 msgid "LED spectrum"
 msgstr ""
 
@@ -2929,6 +3046,12 @@ msgid "LIVE"
 msgstr ""
 
 msgid "LRCLIB"
+msgstr ""
+
+msgid "LX Music Custom Sources"
+msgstr ""
+
+msgid "LX Music Sources"
 msgstr ""
 
 msgid "Labels"
@@ -3091,10 +3214,22 @@ msgstr ""
 msgid "Live"
 msgstr ""
 
+msgid "Load More"
+msgstr ""
+
 msgid "Load file contents"
 msgstr ""
 
 msgid "Loading cached lookups..."
+msgstr ""
+
+msgid "Loading charts..."
+msgstr ""
+
+msgid "Loading playlists..."
+msgstr ""
+
+msgid "Loading tracks..."
 msgstr ""
 
 msgid "Loading..."
@@ -3333,6 +3468,9 @@ msgstr ""
 msgid "Middle-click an item"
 msgstr ""
 
+msgid "Migu Music"
+msgstr ""
+
 msgid "Minimize overview"
 msgstr ""
 
@@ -3424,6 +3562,12 @@ msgstr ""
 msgid "Motion"
 msgstr ""
 
+msgid "Move Down"
+msgstr ""
+
+msgid "Move Up"
+msgstr ""
+
 msgid "Move down"
 msgstr ""
 
@@ -3454,7 +3598,13 @@ msgstr ""
 msgid "Multi-selection"
 msgstr ""
 
+msgid "Multi-source streaming and local music player powered by musid-dli."
+msgstr ""
+
 msgid "Music Folder"
+msgstr ""
+
+msgid "Music Services"
 msgstr ""
 
 msgid "Music access permission was denied"
@@ -3544,6 +3694,18 @@ msgstr ""
 msgid "Musical key"
 msgstr ""
 
+msgid "Musid Connect"
+msgstr ""
+
+msgid "Musid JSON"
+msgstr ""
+
+msgid "Musid data folder"
+msgstr ""
+
+msgid "Musid stores lyrics in its data folder. This will duplicate the lyrics."
+msgstr ""
+
 msgid "Mute"
 msgstr ""
 
@@ -3592,6 +3754,9 @@ msgstr ""
 msgid "Needs review"
 msgstr ""
 
+msgid "NetEase Cloud Music"
+msgstr ""
+
 msgid "NetEase"
 msgstr ""
 
@@ -3602,6 +3767,9 @@ msgid "Never Played"
 msgstr ""
 
 msgid "Never played"
+msgstr ""
+
+msgid "New Musid releases from GitHub"
 msgstr ""
 
 msgid "New Playlist"
@@ -3946,6 +4114,9 @@ msgstr ""
 msgid "Open Folder"
 msgstr ""
 
+msgid "Open Musid Connect"
+msgstr ""
+
 msgid "Open Rufin Connect"
 msgstr ""
 
@@ -3988,7 +4159,13 @@ msgstr ""
 msgid "Open on server"
 msgstr ""
 
+msgid "Open on service"
+msgstr ""
+
 msgid "Open release notes"
+msgstr ""
+
+msgid "Open room when Musid starts"
 msgstr ""
 
 msgid "Open room when Rufin starts"
@@ -4093,6 +4270,9 @@ msgstr ""
 msgid "Password"
 msgstr ""
 
+msgid "Paste a browser Cookie header (key=value; ...)"
+msgstr ""
+
 msgid "Paste"
 msgstr ""
 
@@ -4154,6 +4334,9 @@ msgid "Plain lyrics"
 msgstr ""
 
 msgid "Play (shuffled)"
+msgstr ""
+
+msgid "Play All"
 msgstr ""
 
 msgid "Play Later (shuffled)"
@@ -4249,6 +4432,9 @@ msgstr ""
 msgid "Playlist File"
 msgstr ""
 
+msgid "Playlist Square"
+msgstr ""
+
 msgid "Playlist file changed"
 msgstr ""
 
@@ -4298,6 +4484,9 @@ msgid "Port"
 msgstr ""
 
 msgid "Preamp"
+msgstr ""
+
+msgid "Prefer LX custom sources"
 msgstr ""
 
 msgid "Prefer distinct track covers"
@@ -4387,6 +4576,9 @@ msgstr ""
 msgid "Providers"
 msgstr ""
 
+msgid "Proxy casting through Musid"
+msgstr ""
+
 msgid "Proxy casting through Rufin"
 msgstr ""
 
@@ -4400,6 +4592,21 @@ msgid "Purple"
 msgstr ""
 
 msgid "Q"
+msgstr ""
+
+msgid "QQ Music"
+msgstr ""
+
+msgid "QR Login"
+msgstr ""
+
+msgid "QR code expired — click Refresh"
+msgstr ""
+
+msgid "QR code expired — generating a new one..."
+msgstr ""
+
+msgid "QR login failed"
 msgstr ""
 
 msgid "Quality"
@@ -4489,6 +4696,9 @@ msgstr ""
 msgid "Recommended when your server provides one"
 msgstr ""
 
+msgid "Recommended"
+msgstr ""
+
 msgid "Reconnect"
 msgstr ""
 
@@ -4511,6 +4721,9 @@ msgid "Redo"
 msgstr ""
 
 msgid "Reduce motion"
+msgstr ""
+
+msgid "Refresh QR Code"
 msgstr ""
 
 msgid "Refresh automatically"
@@ -4561,6 +4774,9 @@ msgstr ""
 msgid "Released {year}"
 msgstr ""
 
+msgid "Reload Script"
+msgstr ""
+
 msgid "Reload from file"
 msgstr ""
 
@@ -4574,6 +4790,9 @@ msgid "Reload to apply changes"
 msgstr ""
 
 msgid "Reload"
+msgstr ""
+
+msgid "Reloaded"
 msgstr ""
 
 msgid "Remix"
@@ -4958,6 +5177,9 @@ msgstr ""
 msgid "Save the queue to {server}"
 msgstr ""
 
+msgid "Save to Playlists"
+msgstr ""
+
 msgid "Save"
 msgstr ""
 
@@ -4973,6 +5195,9 @@ msgstr[0] ""
 msgstr[1] ""
 
 msgid "Saved preset"
+msgstr ""
+
+msgid "Saved to Playlists"
 msgstr ""
 
 msgid "Saved to"
@@ -5002,6 +5227,12 @@ msgstr ""
 msgid "Saving..."
 msgstr ""
 
+msgid "Scan with the mobile app to sign in"
+msgstr ""
+
+msgid "Scanned — confirm on your phone"
+msgstr ""
+
 msgid "Scanning tracks"
 msgstr ""
 
@@ -5015,6 +5246,9 @@ msgid "Scheduled Backup Password"
 msgstr ""
 
 msgid "Scheduled backup password saved"
+msgstr ""
+
+msgid "Script URL"
 msgstr ""
 
 msgid "Script"
@@ -5041,6 +5275,9 @@ msgstr ""
 msgid "Search and commands"
 msgstr ""
 
+msgid "Search and playback"
+msgstr ""
+
 msgid "Search artwork"
 msgstr ""
 
@@ -5065,6 +5302,9 @@ msgstr ""
 msgid "Search playlists"
 msgstr ""
 
+msgid "Search playlists..."
+msgstr ""
+
 msgid "Search preferences"
 msgstr ""
 
@@ -5081,6 +5321,9 @@ msgid "Search unavailable"
 msgstr ""
 
 msgid "Search"
+msgstr ""
+
+msgid "Search, playback, and daily charts"
 msgstr ""
 
 msgid "Search..."
@@ -5236,10 +5479,16 @@ msgstr ""
 msgid "Servers"
 msgstr ""
 
+msgid "Service Accounts"
+msgstr ""
+
 msgid "Service icons on album and artist pages"
 msgstr ""
 
 msgid "Services"
+msgstr ""
+
+msgid "Session expired"
 msgstr ""
 
 msgid "Set Up"
@@ -5267,6 +5516,9 @@ msgstr ""
 msgid "Share invite"
 msgstr ""
 
+msgid "Share of the picks that come from the server; Musid picks the rest"
+msgstr ""
+
 msgid "Share of the picks that come from the server; Rufin picks the rest"
 msgstr ""
 
@@ -5291,7 +5543,7 @@ msgstr ""
 msgid "Shortened from {from} to {to} bits"
 msgstr ""
 
-msgid "Show Rufin in headline"
+msgid "Show Musid in headline"
 msgstr ""
 
 msgid "Show Rufin"
@@ -5408,6 +5660,9 @@ msgstr ""
 msgid "Sign In with Password"
 msgstr ""
 
+msgid "Sign Out"
+msgstr ""
+
 msgid "Sign in again"
 msgstr ""
 
@@ -5421,6 +5676,12 @@ msgid "Sign in with a code"
 msgstr ""
 
 msgid "Sign in"
+msgstr ""
+
+msgid "Signed in"
+msgstr ""
+
+msgid "Signed out"
 msgstr ""
 
 msgid "Signed-in devices"
@@ -5565,6 +5826,9 @@ msgid "Soundtrack"
 msgstr ""
 
 msgid "Soundtracks"
+msgstr ""
+
+msgid "Source Settings"
 msgstr ""
 
 msgid "Source is no longer available"
@@ -6185,6 +6449,9 @@ msgstr ""
 msgid "Use API key"
 msgstr ""
 
+msgid "Use Musid data folder"
+msgstr ""
+
 msgid "Use Rufin data folder"
 msgstr ""
 
@@ -6344,6 +6611,9 @@ msgstr ""
 msgid "Waveform"
 msgstr ""
 
+msgid "WeChat QR"
+msgstr ""
+
 msgid "WebDAV / Nextcloud"
 msgstr ""
 
@@ -6363,6 +6633,9 @@ msgid "Weekly"
 msgstr ""
 
 msgid "Weighting"
+msgstr ""
+
+msgid "Welcome to Musid"
 msgstr ""
 
 msgid "Welcome to Rufin"
@@ -6583,6 +6856,9 @@ msgid "is"
 msgstr ""
 
 msgid "months"
+msgstr ""
+
+msgid "musid"
 msgstr ""
 
 msgid "not in the last"

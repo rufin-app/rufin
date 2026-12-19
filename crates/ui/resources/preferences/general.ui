@@ -11,7 +11,7 @@
         <child>
           <object class="AdwComboRow" id="language_row">
             <property name="title" translatable="yes">Language</property>
-            <property name="subtitle" translatable="yes">Changes take effect after restarting Rufin</property>
+            <property name="subtitle" translatable="yes">Changes take effect after restarting Musid</property>
           </object>
         </child>
       </object>
@@ -69,7 +69,7 @@
         </child>
         <child>
           <object class="AdwSwitchRow" id="keep_running_row">
-            <property name="title" translatable="yes">Keep Rufin running after closing the window</property>
+            <property name="title" translatable="yes">Keep Musid running after closing the window</property>
           </object>
         </child>
         <child>
@@ -80,7 +80,7 @@
         <child>
           <object class="AdwSwitchRow" id="automatic_updates_row">
             <property name="title" translatable="yes">Automatic updates</property>
-            <property name="subtitle" translatable="yes">Install available updates when Rufin starts</property>
+            <property name="subtitle" translatable="yes">Install available updates when Musid starts</property>
           </object>
         </child>
         <child>

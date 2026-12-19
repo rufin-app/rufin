@@ -120,6 +120,27 @@ pub(super) fn items(shell: &Shell) -> Vec<PreferencesSearchItem> {
     ] {
         add(&mut items, Page::Playback, tr(title), "", "", None);
     }
+    add(
+        &mut items,
+        Page::Integrations,
+        tr("Prefer LX custom sources"),
+        &format!(
+            "lx music 洛雪音乐音源 {}",
+            tr(
+                "Import LX Music (.js) custom audio source scripts to unlock high-bitrate and VIP streams across NetEase, QQ Music, KuGou, KuWo, and Migu"
+            )
+        ),
+        &tr("LX Music Sources"),
+        None,
+    );
+    add(
+        &mut items,
+        Page::Integrations,
+        tr("Script URL"),
+        "lx music 洛雪音源 js script",
+        &tr("LX Music Sources"),
+        None,
+    );
     // Rows whose words every client takes from core.
     let analysis = rufin_core::settings::analysis_texts();
     add(&mut items, Page::Playback, analysis.title, "", "", None);

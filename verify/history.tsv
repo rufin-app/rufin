@@ -1,0 +1,22 @@
+ts	id	event	commit	hash	note	result
+2026-12-08T11:08:34Z	musid-charts	add	3cba7276	2200ad0377adac4e	After a Musid refresh whose provider answers, every chart it lists exists as a source playlist whose entries are numbered in the order the service ranked them, and a provider that errors leaves its shelves listed while a provider that answers with nothing retires them.	unchecked
+2026-12-08T11:08:40Z	musid-charts	run	3cba7276	2200ad0377adac4e	exit 0, 1 s	holds
+2026-12-08T11:12:56Z	musid-charts	run	3cba7276	2200ad0377adac4e	exit 0, 80.7 s	holds
+2026-12-08T11:26:40Z	musid-charts	run	16ce09fa	2200ad0377adac4e	exit 0, 0.4 s	holds
+2026-12-08T11:46:52Z	musid-charts	run	1fe66f02	2bfdd34e2dce1217	exit 0, 0.4 s	holds
+2026-12-08T11:47:03Z	musid-charts	sync	1fe66f02	2bfdd34e2dce1217	Only the test module changed: two helpers in #[cfg(test)] mod charts (artists_listed reading ListKind::Artists through Catalog::order, newly_added reading HomeBlockKind::NewlyAdded through home_page) and two assertions that use them. No production path touched; the property still says what it said.	holds
+2026-12-08T11:53:21Z	musid-charts	mutate	1fe66f02	2bfdd34e2dce1217	killed 2, survived 0, invalid 0. 2 planted. Report in verify/mutation/musid-charts.txt	killed 2 of 2
+2026-12-08T11:53:36Z	musid-charts	amend	1fe66f02	2bfdd34e2dce1217	was {"property":"After a Musid refresh whose provider answers, every chart it lists exists as a source playlist whose entries are numbered in the order the service ranked them, and a provider that errors leaves its shelves listed while a provider that answers with nothing retires them.","covers":"crates/sources/src/musid.rs","command":"cargo test -p sources --lib musid::charts","level":"sampled"} evidence: The check now reads two more views than the property names: Home's Newly added rows for an album, and the Artists list for a credit. The property has to say so, or the ledger claims less than the check proves and the album/artist assertions have no rule over them.	unchecked
+2026-12-08T11:53:40Z	musid-charts	run	1fe66f02	2bfdd34e2dce1217	exit 0, 0.4 s	holds
+2026-12-08T12:01:57Z	musid-charts	run	8fb658c5	73c102ff82d2388d	exit 0, 0.4 s	holds
+2026-12-08T12:02:04Z	musid-charts	sync	8fb658c5	73c102ff82d2388d	Changed the test module only: artists_listed now reads the Artists list through crate::listed (the row builder a client uses) and returns names; the album assertion compares Home album titles; both compare names instead of counts. No production path changed.	holds
+2026-12-08T12:08:39Z	musid-charts	mutate	8fb658c5	73c102ff82d2388d	killed 2, survived 0, invalid 0. 2 planted. Report in verify/mutation/musid-charts.txt	killed 2 of 2
+2026-12-08T12:08:49Z	musid-charts	amend	8fb658c5	73c102ff82d2388d	was {"property":"After a Musid refresh whose provider answers, every chart it lists exists as a source playlist whose entries are numbered in the order the service ranked them, each entry's album reaches Albums and Home, each entry's artists reach the Artists view, and a provider that errors leaves its shelves listed while a provider that answers with nothing retires them.","covers":"crates/sources/src/musid.rs","command":"cargo test -p sources --lib musid::charts","level":"sampled"} evidence: The check now holds the names it reads against the values the charts carried (Album, Fake band), not just that rows exist, so the property must say the rows are the chart's, not merely that they arrive.	unchecked
+2026-12-08T12:08:49Z	musid-charts	run	8fb658c5	73c102ff82d2388d	exit 0, 0.4 s	holds
+2026-12-08T12:13:21Z	musid-charts	run	85988569	dfcb91f5f8237e67	exit 0, 0.6 s	holds
+2026-12-08T12:13:22Z	musid-charts	sync	85988569	dfcb91f5f8237e67	Test module only: added albums_listed (Albums list read through crate::listed, titles compared) and one assertion using it. No production path changed.	holds
+2026-12-18T13:54:00Z	musid-charts	run	67edd630	c2a1eb955649e8ce	exit 0, 0.8 s	holds
+2026-12-18T13:57:47Z	musid-charts	run	67edd630	035be4919bb68cb3	exit 0, 82.8 s	holds
+2026-12-18T14:00:17Z	musid-charts	sync	67edd630	035be4919bb68cb3	ChartProvider shelf ranking, album/artist observations, and whole-sync completion preserved alongside signed-in user_playlists and non-blocking TrackStore	holds
+2026-12-18T15:00:05Z	musid-charts	run	67edd630	8a084e3cc0875f56	exit 0, 1 s	holds
+2026-12-18T15:00:06Z	musid-charts	sync	67edd630	8a084e3cc0875f56	ChartProvider shelf ranking and retirement preserved alongside WeChat QR login channel, 180s StreamCache TTL, and multi-artist credit splitting	holds

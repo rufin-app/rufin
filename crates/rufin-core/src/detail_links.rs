@@ -54,6 +54,7 @@ pub fn source_link(source: &sources::SourceConfiguration, media_uri: &str) -> Op
         SourceKind::Navidrome => msgid("Open on Navidrome"),
         SourceKind::Subsonic => msgid("Open on server"),
         SourceKind::Peer => return None,
+        SourceKind::Musid => msgid("Open on service"),
     };
     Some(DetailLink {
         title,

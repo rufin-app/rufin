@@ -49,6 +49,20 @@ pub(super) fn routes() -> Router<ProductHandles> {
         .route("/api/sources/plex/profiles", post(plex_profiles))
         .route("/api/sources/plex/logins", get(plex_logins))
         .route("/api/sources/plex/servers", post(plex_servers))
+        .route("/api/sources/musid/providers", get(musid_providers))
+        .route("/api/sources/musid/qr/start", post(musid_qr_start))
+        .route("/api/sources/musid/qr/poll", post(musid_qr_poll))
+        .route("/api/sources/musid/cookies", post(musid_cookies))
+        .route("/api/sources/musid/logout", post(musid_logout))
+        .route(
+            "/api/sources/musid/lx",
+            get(musid_lx_get).delete(musid_lx_delete),
+        )
+        .route("/api/sources/musid/lx/prefer", post(musid_lx_prefer))
+        .route("/api/sources/musid/lx/import", post(musid_lx_import))
+        .route("/api/sources/musid/lx/toggle", post(musid_lx_toggle))
+        .route("/api/sources/musid/lx/move", post(musid_lx_move))
+        .route("/api/sources/musid/lx/reload", post(musid_lx_reload))
         .route(
             "/api/integrations/files",
             get(file_integrations)
@@ -777,6 +791,254 @@ async fn plex_servers(
         StatusCode::OK,
         json!({"login":login,"servers":servers}),
     ))
+}
+
+async fn musid_providers(State(products): State<ProductHandles>) -> Response<Body> {
+    let statuses = products.source.musid_provider_statuses().await;
+    json_response(StatusCode::OK, json!({ "providers": statuses }))
+}
+
+async fn musid_qr_start(
+    State(products): State<ProductHandles>,
+    request: Request<Body>,
+) -> Result<Response<Body>, Error> {
+    use base64::Engine as _;
+    #[derive(Deserialize)]
+    struct Input {
+        provider_id: String,
+        #[serde(default)]
+        wechat: bool,
+    }
+    let input: Input = body(request).await?;
+    let session = if input.wechat {
+        products
+            .source
+            .musid_start_wechat_qr_login(input.provider_id)
+            .await
+    } else {
+        products
+            .source
+            .musid_start_qr_login(input.provider_id)
+            .await
+    }
+    .map_err(|error| bad_request(error.to_string()))?;
+    let png_data_url = format!(
+        "data:image/png;base64,{}",
+        base64::engine::general_purpose::STANDARD.encode(&session.png_bytes)
+    );
+    Ok(json_response(
+        StatusCode::OK,
+        json!({
+            "provider_id": session.provider_id,
+            "key": session.key,
+            "url": session.url,
+            "expires_in": session.expires_in,
+            "png_data_url": png_data_url,
+        }),
+    ))
+}
+
+async fn musid_qr_poll(
+    State(products): State<ProductHandles>,
+    request: Request<Body>,
+) -> Result<Response<Body>, Error> {
+    #[derive(Deserialize)]
+    struct Input {
+        provider_id: String,
+        key: String,
+    }
+    let input: Input = body(request).await?;
+    let poll = products
+        .source
+        .musid_poll_qr_login(input.provider_id, input.key)
+        .await
+        .map_err(|error| bad_request(error.to_string()))?;
+    Ok(json_response(StatusCode::OK, json!(poll)))
+}
+
+/// The largest body the musid routes read: a 10 MiB LX script and the JSON around it.
+const MUSID_BODY_LIMIT: usize = 11 * 1024 * 1024;
+
+async fn musid_cookies(
+    State(products): State<ProductHandles>,
+    request: Request<Body>,
+) -> Result<Response<Body>, Error> {
+    #[derive(Deserialize)]
+    struct Input {
+        provider_id: String,
+        cookies: String,
+    }
+    let input: Input = body_up_to(request, MUSID_BODY_LIMIT).await?;
+    products
+        .source
+        .musid_set_cookies(input.provider_id, input.cookies)
+        .map_err(|error| bad_request(error.to_string()))?;
+    Ok(json_response(StatusCode::OK, json!({ "saved": true })))
+}
+
+async fn musid_logout(
+    State(products): State<ProductHandles>,
+    request: Request<Body>,
+) -> Result<Response<Body>, Error> {
+    #[derive(Deserialize)]
+    struct Input {
+        provider_id: String,
+    }
+    let input: Input = body(request).await?;
+    products
+        .source
+        .musid_logout(input.provider_id)
+        .await
+        .map_err(|error| bad_request(error.to_string()))?;
+    Ok(json_response(StatusCode::OK, json!({ "logged_out": true })))
+}
+
+async fn musid_lx_get(State(products): State<ProductHandles>) -> Response<Body> {
+    json_response(StatusCode::OK, json!(products.source.musid_lx_state()))
+}
+
+async fn musid_lx_prefer(
+    State(products): State<ProductHandles>,
+    request: Request<Body>,
+) -> Result<Response<Body>, Error> {
+    #[derive(Deserialize)]
+    struct Input {
+        prefer_lx: bool,
+    }
+    let input: Input = body(request).await?;
+    let state = products.source.musid_lx_set_prefer(input.prefer_lx);
+    Ok(json_response(StatusCode::OK, json!(state)))
+}
+
+async fn musid_lx_import(
+    State(products): State<ProductHandles>,
+    request: Request<Body>,
+) -> Result<Response<Body>, Error> {
+    #[derive(Deserialize)]
+    struct Input {
+        #[serde(default)]
+        url: Option<String>,
+        #[serde(default)]
+        origin: Option<String>,
+        #[serde(default)]
+        code: Option<String>,
+        #[serde(default)]
+        voicefox: bool,
+    }
+    let input: Input = body_up_to(request, MUSID_BODY_LIMIT).await?;
+    if input.voicefox {
+        let imported = products
+            .source
+            .musid_lx_import_voicefox()
+            .await
+            .map_err(|e| bad_request(e.to_string()))?;
+        return Ok(json_response(
+            StatusCode::OK,
+            json!({ "imported": imported, "state": products.source.musid_lx_state() }),
+        ));
+    }
+    let info = if let Some(code) = input.code.filter(|c| !c.trim().is_empty()) {
+        let origin = input
+            .origin
+            .filter(|o| !o.trim().is_empty())
+            .unwrap_or_else(|| "uploaded-lx-source.js".into());
+        products
+            .source
+            .musid_lx_import_script(origin, code)
+            .await
+            .map_err(|e| bad_request(e.to_string()))?
+    } else if let Some(url) = input.url.filter(|u| !u.trim().is_empty()) {
+        // A path on this machine is not importable from the web: only an http(s) URL is fetched,
+        // and only from a host off this machine and its local network.
+        let is_http = url::Url::parse(url.trim())
+            .is_ok_and(|parsed| matches!(parsed.scheme(), "http" | "https"));
+        if !is_http {
+            return Err(bad_request(
+                "url must be an http:// or https:// script URL; a local script is imported from the app",
+            ));
+        }
+        products
+            .source
+            .musid_lx_import_url_public(url)
+            .await
+            .map_err(|e| bad_request(e.to_string()))?
+    } else {
+        return Err(bad_request("url or script code is required"));
+    };
+    Ok(json_response(
+        StatusCode::OK,
+        json!({ "script": info, "state": products.source.musid_lx_state() }),
+    ))
+}
+
+async fn musid_lx_toggle(
+    State(products): State<ProductHandles>,
+    request: Request<Body>,
+) -> Result<Response<Body>, Error> {
+    #[derive(Deserialize)]
+    struct Input {
+        id: String,
+        enabled: bool,
+    }
+    let input: Input = body(request).await?;
+    let state = products
+        .source
+        .musid_lx_set_enabled(input.id, input.enabled)
+        .map_err(|e| bad_request(e.to_string()))?;
+    Ok(json_response(StatusCode::OK, json!(state)))
+}
+
+async fn musid_lx_move(
+    State(products): State<ProductHandles>,
+    request: Request<Body>,
+) -> Result<Response<Body>, Error> {
+    #[derive(Deserialize)]
+    struct Input {
+        id: String,
+        delta: i32,
+    }
+    let input: Input = body(request).await?;
+    let state = products
+        .source
+        .musid_lx_move(input.id, input.delta)
+        .map_err(|e| bad_request(e.to_string()))?;
+    Ok(json_response(StatusCode::OK, json!(state)))
+}
+
+async fn musid_lx_reload(
+    State(products): State<ProductHandles>,
+    request: Request<Body>,
+) -> Result<Response<Body>, Error> {
+    #[derive(Deserialize)]
+    struct Input {
+        id: String,
+    }
+    let input: Input = body(request).await?;
+    let info = products
+        .source
+        .musid_lx_reload(input.id)
+        .await
+        .map_err(|e| bad_request(e.to_string()))?;
+    Ok(json_response(
+        StatusCode::OK,
+        json!({ "script": info, "state": products.source.musid_lx_state() }),
+    ))
+}
+
+async fn musid_lx_delete(
+    State(products): State<ProductHandles>,
+    request: Request<Body>,
+) -> Result<Response<Body>, Error> {
+    #[derive(Deserialize)]
+    struct Input {
+        id: String,
+    }
+    let input: Input = body(request).await?;
+    let state = products
+        .source
+        .musid_lx_remove(input.id)
+        .map_err(|e| bad_request(e.to_string()))?;
+    Ok(json_response(StatusCode::OK, json!(state)))
 }
 
 #[derive(Deserialize)]

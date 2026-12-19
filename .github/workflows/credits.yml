@@ -11,6 +11,8 @@ permissions:
 jobs:
   credits:
     name: Credits
+    # The sponsor list belongs to the upstream repository.
+    if: github.repository == 'rufin-app/rufin'
     runs-on: ubuntu-latest
 
     steps:

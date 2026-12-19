@@ -4,7 +4,7 @@
   <requires lib="libadwaita" version="1.9"/>
 
   <object class="AdwAboutDialog" id="dialog">
-    <property name="developer-name">screwy</property>
-    <property name="comments" translatable="yes">Thank you for trying out Rufin! If you have problems or suggestions, please open an issue in Github.</property>
+    <property name="developer-name">emoeem</property>
+    <property name="comments" translatable="yes">Multi-source streaming and local music player powered by musid-dli.</property>
   </object>
 </interface>

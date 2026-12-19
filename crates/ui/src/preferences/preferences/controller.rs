@@ -536,9 +536,10 @@ impl Shell {
         sample.set_visible(false);
         self.chrome.app_root_overlay.add_overlay(&sample);
         let provider = gtk::CssProvider::new();
-        sample
-            .style_context()
-            .add_provider(&provider, gtk::STYLE_PROVIDER_PRIORITY_USER + 2);
+        sample.style_context().add_provider(
+            &provider,
+            crate::preferences::appearance::PRIORITY_APP_MOTION,
+        );
         let resolve = |value: &str| {
             provider.load_from_string(&format!("label {{ color: {value}; }}"));
             sample.color()

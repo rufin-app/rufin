@@ -2196,6 +2196,8 @@ fn sidebar_route_css_class(item: rufin_core::settings::SidebarRouteItem) -> &'st
     match item {
         SidebarRouteItem::Home => "nav-route-home",
         SidebarRouteItem::Search => "nav-route-search",
+        SidebarRouteItem::Charts => "nav-route-charts",
+        SidebarRouteItem::DiscoverPlaylists => "nav-route-discover-playlists",
         SidebarRouteItem::Favorites => "nav-route-favorites",
         SidebarRouteItem::Albums => "nav-route-albums",
         SidebarRouteItem::Tracks => "nav-route-tracks",
@@ -2226,8 +2228,13 @@ mod tests {
             .collect::<Vec<_>>();
         items[1].visible = false;
         assert_eq!(sidebar_route_at_position_in(&items, 1), Some(Route::Home));
+        assert_eq!(sidebar_route_at_position_in(&items, 2), Some(Route::Charts));
         assert_eq!(
-            sidebar_route_at_position_in(&items, 2),
+            sidebar_route_at_position_in(&items, 3),
+            Some(Route::DiscoverPlaylists)
+        );
+        assert_eq!(
+            sidebar_route_at_position_in(&items, 4),
             Some(Route::Favorites)
         );
     }

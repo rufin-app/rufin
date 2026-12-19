@@ -530,8 +530,14 @@ fn owned_old_helper_files(path: &Path, version: &str) -> Option<Vec<PathBuf>> {
 
 #[cfg(target_os = "windows")]
 fn release_api_url(version: &str) -> String {
-    format!("https://api.github.com/repos/{RELEASES_REPOSITORY}/releases/tags/v{version}")
+    format!(
+        "https://api.github.com/repos/{RELEASES_REPOSITORY}/releases/tags/{RELEASE_TAG_PREFIX}{version}"
+    )
 }
+
+/// What every Musid release tag starts with.
+#[cfg(target_os = "windows")]
+const RELEASE_TAG_PREFIX: &str = "musid-v";
 
 /// Windows on Arm has an installer of its own; the x64 one keeps the name of earlier releases.
 #[cfg(any(target_os = "windows", test))]
@@ -752,7 +758,7 @@ mod tests {
             "assets": [
                 {
                     "name": installer_asset_name("1.2.3"),
-                    "browser_download_url": "https://github.com/rufin-app/rufin/releases/download/v1.2.3/Rufin-1.2.3-setup.exe",
+                    "browser_download_url": "https://github.com/emoeem/musid/releases/download/musid-v1.2.3/Musid-1.2.3-setup.exe",
                     "digest": format!("sha256:{digest}")
                 }
             ]
@@ -761,7 +767,7 @@ mod tests {
         assert_eq!(
             release_installer(&release, "1.2.3").unwrap(),
             (
-                "https://github.com/rufin-app/rufin/releases/download/v1.2.3/Rufin-1.2.3-setup.exe",
+                "https://github.com/emoeem/musid/releases/download/musid-v1.2.3/Musid-1.2.3-setup.exe",
                 digest
             )
         );
@@ -774,7 +780,7 @@ mod tests {
             "assets": [
                 {
                     "name": installer_asset_name("1.2.3"),
-                    "browser_download_url": "https://github.com/rufin-app/rufin/releases/download/v1.2.3/Rufin-1.2.3-setup.exe",
+                    "browser_download_url": "https://github.com/emoeem/musid/releases/download/musid-v1.2.3/Musid-1.2.3-setup.exe",
                     "digest": "sha256:not-a-digest"
                 }
             ]
@@ -791,7 +797,7 @@ mod tests {
         ] {
             let mut asset = serde_json::json!({
                 "name": installer_asset_name("1.2.3"),
-                "browser_download_url": "https://github.com/rufin-app/rufin/releases/download/v1.2.3/Rufin-1.2.3-setup.exe",
+                "browser_download_url": "https://github.com/emoeem/musid/releases/download/musid-v1.2.3/Musid-1.2.3-setup.exe",
             });
             if let Some(digest) = digest {
                 asset["digest"] = digest;

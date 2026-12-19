@@ -374,6 +374,7 @@ pub fn builtins() -> Vec<Theme> {
         "dark",
         "high-contrast-light",
         "high-contrast-dark",
+        "musid-studio",
         "catppuccin-latte",
         "catppuccin-frappe",
         "catppuccin-macchiato",

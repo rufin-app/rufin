@@ -7,8 +7,8 @@
 
 
 :root {
-  --radius: 8px;
-  --dim-opacity: 70%;
+  --radius: 12px;
+  --dim-opacity: 72%;
   /* The shell's surfaces, which a theme may set: the frame (bars and gaps), the panes, and each
      pane on its own. By default the panes are lighter than the frame: white on a grey frame in
      light themes, the sidebar's lighter tone on the view's in dark ones.
@@ -39,6 +39,113 @@
 window {
   background: var(--window-bg-color);
   color: var(--window-fg-color);
+}
+
+/* Crisp window control buttons (minimize / maximize / close) and modern pill switches,
+   immune to legacy GTK3 theme asset leakage. */
+windowcontrols {
+  border-spacing: 6px;
+  margin-left: 4px;
+  margin-right: 4px;
+}
+
+windowcontrols > button {
+  min-width: 28px;
+  min-height: 28px;
+  padding: 2px;
+  margin: 0;
+  color: var(--window-fg-color);
+  background: none;
+  border: none;
+  box-shadow: none;
+}
+
+windowcontrols > button > image {
+  min-width: 24px;
+  min-height: 24px;
+  padding: 4px;
+  border-radius: 999px;
+  color: var(--window-fg-color);
+  opacity: 0.88;
+  -gtk-icon-size: 14px;
+  background-color: color-mix(in srgb, var(--window-fg-color) 9%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--window-fg-color) 10%, transparent);
+  transition:
+    background-color 140ms ease-out,
+    color 140ms ease-out,
+    opacity 140ms ease-out;
+}
+
+windowcontrols > button:hover > image {
+  opacity: 1;
+  background-color: color-mix(in srgb, var(--window-fg-color) 18%, transparent);
+}
+
+windowcontrols > button.close:hover > image {
+  color: #ffffff;
+  background-color: var(--error-bg-color, #e62d42);
+  box-shadow: none;
+}
+
+windowcontrols > button.close:active > image {
+  color: #ffffff;
+  background-color: color-mix(in srgb, var(--error-bg-color, #e62d42) 82%, black);
+}
+
+switch {
+  min-width: 44px;
+  min-height: 24px;
+  padding: 2px;
+  border-radius: 999px;
+  background-image: none;
+  background-color: color-mix(in srgb, var(--window-fg-color) 18%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--window-fg-color) 14%, transparent);
+  transition:
+    background-color 150ms ease-out,
+    box-shadow 150ms ease-out;
+}
+
+switch:hover:not(:checked) {
+  background-color: color-mix(in srgb, var(--window-fg-color) 24%, transparent);
+}
+
+switch > image {
+  opacity: 0;
+  min-width: 0;
+  min-height: 0;
+}
+
+switch > slider {
+  min-width: 20px;
+  min-height: 20px;
+  margin: 0;
+  border-radius: 999px;
+  background-image: none;
+  background-color: #ffffff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.34);
+  transition: transform 150ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+switch:checked {
+  background-image: none;
+  background-color: var(--accent-bg-color);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent-color) 35%, transparent);
+}
+
+switch:checked:hover {
+  background-image: none;
+  background-color: color-mix(in srgb, var(--accent-bg-color) 88%, white);
+}
+
+switch:checked > slider {
+  background-image: none;
+  background-color: #ffffff;
+}
+
+row.combo popover > contents listview > row,
+row.combo button.flat {
+  border: none;
+  background-image: none;
 }
 
 tooltip.background {
@@ -378,7 +485,7 @@ button.preference-selection-button,
 .compact-rail-slot {
   border-right: none;
   border-radius: var(--radius);
-  box-shadow: none;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--window-fg-color) 7%, transparent);
 }
 
 overlay-split-view > .sidebar-pane {
@@ -412,7 +519,35 @@ overlay-split-view > .sidebar-pane {
 }
 
 .wide-sidebar sidebar list.navigation-sidebar {
-  padding-top: 8px;
+  padding: 8px 6px;
+}
+
+.wide-sidebar sidebar list.navigation-sidebar > row {
+  min-height: 38px;
+  padding: 0 12px;
+  border-radius: 10px;
+  margin: 2px 0;
+  transition:
+    background-color 140ms ease-out,
+    box-shadow 140ms ease-out;
+}
+
+.wide-sidebar sidebar list.navigation-sidebar > row:hover:not(:selected) {
+  background-color: color-mix(in srgb, var(--window-fg-color) 6%, transparent);
+}
+
+.wide-sidebar sidebar list.navigation-sidebar > row:selected {
+  background-color: color-mix(in srgb, var(--accent-bg-color) 18%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent-color) 26%, transparent);
+}
+
+.wide-sidebar sidebar list.navigation-sidebar > row:selected label {
+  font-weight: 600;
+}
+
+.wide-sidebar sidebar list.navigation-sidebar > row:selected image {
+  color: var(--accent-color);
+  opacity: 1;
 }
 
 .compact-rail {
@@ -427,6 +562,7 @@ overlay-split-view > .sidebar-pane {
 
 .main-area {
   border-radius: var(--radius);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--window-fg-color) 7%, transparent);
 }
 
 scrolledwindow.route-scroll-owner scrollbar.vertical,
@@ -741,20 +877,21 @@ headerbar.shared-topbar .topbar-search button.search-field {
    it while it is open from here. */
 .topbar-search button.search-field {
   min-height: 32px;
-  padding: 0 36px 0 10px;
+  padding: 0 36px 0 12px;
   border-radius: 999px;
-  background: color-mix(in srgb, currentColor 3%, transparent);
-  box-shadow: none;
+  background: color-mix(in srgb, currentColor 5%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 11%, transparent);
   font-weight: 400;
+  transition: background-color 140ms ease-out, box-shadow 140ms ease-out;
 }
 
 .topbar-search:not(.has-query) button.search-field label {
-  opacity: 0.55;
+  opacity: 0.58;
 }
 
 .topbar-search button.search-field:hover {
   background: color-mix(in srgb, currentColor 10%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 28%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent-color) 42%, currentColor);
 }
 
 .topbar-search button.search-field:focus-visible {
@@ -1332,6 +1469,7 @@ page-placeholder {
 
 .sidebar-queue {
   padding-top: 8px;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--window-fg-color) 7%, transparent);
 }
 
 .sidebar-header {
@@ -1839,14 +1977,26 @@ headerbar.preferences-header:backdrop,
 }
 
 .preferences-categories {
-  padding: 4px 8px 8px;
+  padding: 8px 8px 12px;
 }
 
 .preferences-categories > row {
   min-height: 38px;
-  padding: 0;
-  margin: 0;
-  border-radius: 9px;
+  padding: 0 4px;
+  margin: 2px 0;
+  border-radius: 10px;
+  transition:
+    background-color 140ms ease-out,
+    box-shadow 140ms ease-out;
+}
+
+.preferences-categories > row:hover:not(:selected) {
+  background-color: color-mix(in srgb, var(--window-fg-color) 6%, transparent);
+}
+
+.preferences-categories > row:selected {
+  background-color: color-mix(in srgb, var(--accent-bg-color) 18%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent-color) 26%, transparent);
 }
 
 .metadata-tracks > row {
@@ -1854,7 +2004,7 @@ headerbar.preferences-header:backdrop,
 }
 
 .preferences-category-content {
-  padding: 6px 8px;
+  padding: 6px 10px;
 }
 
 .preferences-category-label {
@@ -1862,11 +2012,16 @@ headerbar.preferences-header:backdrop,
   font-weight: 475;
 }
 
+.preferences-categories > row:selected .preferences-category-label {
+  font-weight: 600;
+}
+
 .preferences-category-content image {
   opacity: 0.85;
 }
 
 .preferences-categories > row:selected image {
+  color: var(--accent-color);
   opacity: 1;
 }
 
@@ -2139,11 +2294,12 @@ button.cover-play-button {
   -gtk-icon-size: 20px;
   color: var(--accent-fg-color);
   background: var(--accent-bg-color);
-  box-shadow: none;
+  box-shadow: 0 6px 18px color-mix(in srgb, var(--accent-bg-color) 40%, rgba(0, 0, 0, 0.34));
   transform: scale(1);
   transition:
-    transform 120ms ease-out,
-    background 120ms ease-out;
+    transform 130ms cubic-bezier(0.2, 0, 0, 1),
+    background 130ms ease-out,
+    box-shadow 130ms ease-out;
 }
 
 button.cover-play-button:hover {
@@ -3582,6 +3738,7 @@ offset-ruler:focus-visible {
 
 .lyrics-cue-sung {
   color: var(--lyrics-highlight-color, var(--accent-color));
+  text-shadow: 0 0 14px color-mix(in srgb, var(--lyrics-highlight-color, var(--accent-color)) 34%, transparent);
 }
 
 .lyrics-cue-base {
@@ -3615,10 +3772,16 @@ entry.lyrics-offset-value.flat:focus-within {
 }
 
 .bottom-player {
-  padding: 2px 8px;
-  background: var(--shell-frame-bg-color);
+  padding: 7px 14px;
+  background-color: var(--shell-frame-bg-color);
+  background-image: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--window-fg-color) 3.5%, transparent),
+    transparent
+  );
   color: var(--window-fg-color);
   border-top: none;
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--window-fg-color) 8%, transparent);
 }
 
 .app-content-stack {
@@ -3634,6 +3797,8 @@ entry.lyrics-offset-value.flat:focus-within {
 headerbar.shared-topbar.fullscreen-artwork-bars,
 .fullscreen-artwork-bars .bottom-player {
   background: transparent;
+  background-image: none;
+  box-shadow: none;
 }
 
 /* The track's text fades in when the track changes. */
@@ -4420,6 +4585,106 @@ button.menu-preview-entry:not(.menu-preview-shown) label {
   min-height: 7px;
   border-radius: 50%;
   background-color: var(--error-color);
+}
+
+/* Musid Charts (排行榜) & Playlist Square (歌单广场) views. */
+.musid-discover-surface {
+  background: color-mix(in srgb, var(--window-fg-color) 4%, transparent);
+  border-radius: 12px;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--window-fg-color) 7%, transparent);
+}
+
+.musid-board-list {
+  background: transparent;
+  padding: 6px;
+}
+
+.musid-board-list > row {
+  border-radius: 9px;
+  padding: 8px 10px;
+  margin: 2px 0;
+}
+
+.musid-board-list > row:selected {
+  background-color: color-mix(in srgb, var(--accent-bg-color) 18%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent-color) 26%, transparent);
+}
+
+.musid-track-list {
+  background: transparent;
+}
+
+.musid-track-list > row {
+  border-radius: 9px;
+  padding: 6px 10px;
+  margin: 1px 0;
+}
+
+.musid-track-list > row:hover {
+  background-color: color-mix(in srgb, var(--window-fg-color) 6%, transparent);
+}
+
+.musid-rank-top {
+  color: var(--accent-color);
+  font-weight: 800;
+  font-feature-settings: "tnum";
+}
+
+.musid-rank-normal {
+  opacity: 0.62;
+  font-weight: 600;
+  font-feature-settings: "tnum";
+}
+
+.musid-format-chip {
+  font-size: 8.5pt;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background-color: color-mix(in srgb, var(--window-fg-color) 8%, transparent);
+  color: color-mix(in srgb, var(--window-fg-color) 78%, transparent);
+}
+
+.musid-lx-status-pill {
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 9pt;
+  font-weight: 600;
+  background-color: color-mix(in srgb, var(--accent-bg-color) 14%, transparent);
+  color: var(--accent-color);
+}
+
+.musid-lx-status-pill:hover {
+  background-color: color-mix(in srgb, var(--accent-bg-color) 24%, transparent);
+}
+
+.musid-playlist-card {
+  padding: 8px;
+  border-radius: 12px;
+  transition: background-color 140ms ease-out;
+}
+
+.musid-playlist-card:hover {
+  background-color: color-mix(in srgb, var(--window-fg-color) 6%, transparent);
+}
+
+flowbox.musid-playlist-grid > flowboxchild {
+  padding: 2px;
+  border-radius: 12px;
+  background: transparent;
+}
+
+button.musid-chip-button {
+  padding: 4px 12px;
+  min-height: 28px;
+  border-radius: 999px;
+  font-size: 9.25pt;
+}
+
+button.musid-chip-button:checked {
+  background-color: var(--accent-bg-color);
+  color: var(--accent-fg-color);
+  font-weight: 600;
 }
 
 /* The channel that plays, beside the station's name. */

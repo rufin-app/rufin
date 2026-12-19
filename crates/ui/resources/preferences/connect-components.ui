@@ -29,7 +29,7 @@
     </child>
   </object>
   <object class="AdwAlertDialog" id="disable_confirmation">
-    <property name="heading" translatable="yes">Rufin Connect</property>
+    <property name="heading" translatable="yes">Musid Connect</property>
     <property name="body" translatable="yes">This will remove all configured state. Do you want to continue?</property>
     <property name="default-response">cancel</property>
     <property name="close-response">cancel</property>

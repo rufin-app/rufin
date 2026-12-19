@@ -1,0 +1,79 @@
+# Maintainer: emoeem
+# shellcheck shell=bash disable=SC2034,SC2154
+#
+# Musid built from the release source. The release workflow fills in the version and the
+# source checksum, then runs makepkg on this file and publishes the package it builds.
+
+pkgname=musid
+pkgver=@PKGVER@
+pkgrel=1
+pkgdesc='Multi-source streaming and local music player built on Rufin: aggregated search, charts, playlist square and LX Music custom sources'
+arch=('x86_64')
+url='https://github.com/emoeem/musid'
+license=('GPL-3.0-or-later')
+depends=(
+  'alsa-lib'
+  'glib2'
+  'glibc'
+  'gst-libav'
+  'gst-plugins-bad'
+  'gst-plugins-base'
+  'gst-plugins-base-libs'
+  'gst-plugins-good'
+  'gst-plugins-ugly'
+  'gstreamer'
+  'gtk4'
+  'hicolor-icon-theme'
+  'libadwaita'
+)
+makedepends=(
+  'cargo'
+  'cmake'
+  'gettext'
+  'ninja'
+  'pkgconf'
+)
+provides=("rufin=${pkgver}")
+conflicts=('rufin')
+options=('!lto' '!debug')
+source=("musid-$pkgver.tar.gz::https://github.com/emoeem/musid/archive/refs/tags/musid-v$pkgver.tar.gz")
+sha256sums=('@SOURCE_SHA256@')
+
+# A Musid release tag is `musid-vX.Y.Z`, and GitHub unpacks its archive into `rufin-musid-vX.Y.Z`.
+_srcdir="rufin-musid-v$pkgver"
+
+prepare() {
+  cd "$_srcdir" || return
+
+  export CARGO_TARGET_DIR="$srcdir/target"
+  # The packages build the player alone, from the pruned workspace the other packages use.
+  cp packaging/linux/Cargo.toml Cargo.toml
+  cp packaging/linux/Cargo.lock Cargo.lock
+  cargo fetch --locked --target "$(rustc -vV | sed -n 's/^host: //p')"
+}
+
+build() {
+  cd "$_srcdir" || return
+
+  export CARGO_TARGET_DIR="$srcdir/target"
+  # Panic messages name source files by their path; this keeps the packager's build
+  # directory out of the executable, which makepkg would otherwise flag.
+  export RUSTFLAGS="${RUSTFLAGS:+$RUSTFLAGS }--remap-path-prefix=$srcdir/$_srcdir="
+  cmake \
+    -S . \
+    -B build-cmake \
+    -G Ninja \
+    -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_INSTALL_PREFIX=/usr \
+    -DRUFIN_BUILD_IDENTITY=stable \
+    -DRUFIN_CARGO_FROZEN=ON
+  cmake --build build-cmake --target rufin
+}
+
+package() {
+  cd "$_srcdir" || return
+
+  DESTDIR="$pkgdir" cmake --install build-cmake
+  # The executable keeps the name it always had; Musid is reachable under its own name too.
+  ln -s rufin "$pkgdir/usr/bin/musid"
+}

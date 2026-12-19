@@ -47,16 +47,16 @@ endif()
 set(RUFIN_COMMAND_NAME rufin)
 if(RUFIN_BUILD_IDENTITY STREQUAL "development")
   set(RUFIN_APP_ID app.rufin.rufin.Devel)
-  set(RUFIN_DISPLAY_NAME "Rufin (Development)")
+  set(RUFIN_DISPLAY_NAME "Musid (Development)")
   set(RUFIN_PROJECT_NAME Rufin.Devel)
 elseif(RUFIN_BUILD_IDENTITY STREQUAL "nightly")
   set(RUFIN_APP_ID app.rufin.rufin.Nightly)
-  set(RUFIN_DISPLAY_NAME "Rufin (Nightly)")
+  set(RUFIN_DISPLAY_NAME "Musid (Nightly)")
   set(RUFIN_PROJECT_NAME Rufin.Nightly)
   set(RUFIN_COMMAND_NAME rufin-nightly)
 elseif(RUFIN_BUILD_IDENTITY STREQUAL "stable")
   set(RUFIN_APP_ID app.rufin.rufin)
-  set(RUFIN_DISPLAY_NAME Rufin)
+  set(RUFIN_DISPLAY_NAME Musid)
   set(RUFIN_PROJECT_NAME Rufin)
 else()
   message(FATAL_ERROR "RUFIN_BUILD_IDENTITY must be stable, development or nightly")
@@ -287,7 +287,15 @@ foreach(RUFIN_EXECUTABLE_NAME rufin rufin-controller)
 endforeach()
 
 if(APPLE)
-  set(RUFIN_BUNDLE_NAME "${RUFIN_PROJECT_NAME}")
+  # The bundle is the app the Finder shows: Musid's released app is Musid.app, while the Nightly and
+  # development apps install beside it under names of their own.
+  if(RUFIN_BUILD_IDENTITY STREQUAL "development")
+    set(RUFIN_BUNDLE_NAME Rufin.Devel)
+  elseif(RUFIN_BUILD_IDENTITY STREQUAL "nightly")
+    set(RUFIN_BUNDLE_NAME Musid.Nightly)
+  else()
+    set(RUFIN_BUNDLE_NAME Musid)
+  endif()
   set(RUFIN_INSTALL_BINDIR "${RUFIN_BUNDLE_NAME}.app/Contents/MacOS")
   set(RUFIN_INSTALL_DATADIR "${RUFIN_BUNDLE_NAME}.app/Contents/Resources/share")
   set(RUFIN_INSTALL_LOCALEDIR "${RUFIN_INSTALL_DATADIR}/locale")
@@ -352,7 +360,7 @@ if(UNIX AND NOT APPLE)
   set(RUFIN_DESKTOP_FILE resources/app.rufin.rufin.desktop)
   set(RUFIN_METAINFO resources/app.rufin.rufin.metainfo.xml)
   if(NOT RUFIN_BUILD_IDENTITY STREQUAL "stable")
-    # An app installed next to a released Rufin has its own ID and name on its launcher,
+    # An app installed next to a released Musid has its own ID and name on its launcher,
     # metadata and icons.
     set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
       "${RUFIN_DESKTOP_FILE}" "${RUFIN_METAINFO}")
@@ -360,7 +368,7 @@ if(UNIX AND NOT APPLE)
       set(RUFIN_DESKTOP_FILE resources/app.rufin.rufin.Devel.desktop)
     else()
       file(READ "${RUFIN_DESKTOP_FILE}" RUFIN_DESKTOP_TEXT)
-      string(REPLACE "Name=Rufin\n" "Name=${RUFIN_DISPLAY_NAME}\n"
+      string(REPLACE "Name=Musid\n" "Name=${RUFIN_DISPLAY_NAME}\n"
         RUFIN_DESKTOP_TEXT "${RUFIN_DESKTOP_TEXT}")
       string(REPLACE "Icon=app.rufin.rufin\n" "Icon=${RUFIN_APP_ID}\n"
         RUFIN_DESKTOP_TEXT "${RUFIN_DESKTOP_TEXT}")
@@ -372,7 +380,7 @@ if(UNIX AND NOT APPLE)
       RUFIN_METAINFO_TEXT "${RUFIN_METAINFO_TEXT}")
     string(REPLACE ">app.rufin.rufin.desktop<" ">${RUFIN_APP_ID}.desktop<"
       RUFIN_METAINFO_TEXT "${RUFIN_METAINFO_TEXT}")
-    string(REPLACE "<name>Rufin</name>" "<name>${RUFIN_DISPLAY_NAME}</name>"
+    string(REPLACE "<name>Musid</name>" "<name>${RUFIN_DISPLAY_NAME}</name>"
       RUFIN_METAINFO_TEXT "${RUFIN_METAINFO_TEXT}")
     if(NOT RUFIN_NIGHTLY_VERSION STREQUAL "")
       # A Nightly release comes first, with what changed since the previous Nightly.

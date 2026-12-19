@@ -1,7 +1,7 @@
 pub use library::LibraryField;
 use serde::{Deserialize, Serialize};
 
-pub const LIBRARY_LIST_LAYOUT_VERSION: u8 = 20;
+pub const LIBRARY_LIST_LAYOUT_VERSION: u8 = 21;
 pub const DEFAULT_WINDOW_WIDTH: i32 = 1_500;
 pub const DEFAULT_WINDOW_HEIGHT: i32 = 900;
 /// A window as small as the mini player reopens at its size.
@@ -757,6 +757,14 @@ impl LibraryListSettings {
                 self.display = default_display(key);
             }
         }
+        // A queue row says what the stream is and where it came from: a list still on the
+        // title-and-year default takes the new one, and a list the user arranged stays.
+        if self.layout_version < 21
+            && key == LibraryListKey::Queue
+            && self.row_fields == [LibraryField::TitleMerged, LibraryField::Year]
+        {
+            self.row_fields = default_row_fields(key);
+        }
         // An album's tracks keep their numbers: a list that step 18 took them from has them back.
         if cfg!(target_os = "android")
             && self.layout_version < 19
@@ -1111,7 +1119,16 @@ fn default_row_fields(key: LibraryListKey) -> Vec<LibraryField> {
 
 fn combined_row_fields(key: LibraryListKey) -> Vec<LibraryField> {
     match key {
-        LibraryListKey::Queue => vec![LibraryField::TitleMerged, LibraryField::Year],
+        // A queue row says what the stream is and where it came from: a title alone makes
+        // two services' versions of one song look like the same row. `TitleMerged` already
+        // carries the artist as its subtitle, which is why this stays within five columns.
+        LibraryListKey::Queue => vec![
+            LibraryField::TitleMerged,
+            LibraryField::Album,
+            LibraryField::Duration,
+            LibraryField::Format,
+            LibraryField::Source,
+        ],
         LibraryListKey::FullscreenTracks => vec![
             LibraryField::TitleMerged,
             LibraryField::Duration,
@@ -1344,6 +1361,44 @@ mod disc_tests {
                 LibraryField::Favorite,
                 LibraryField::Tools,
             ]
+        );
+    }
+
+    /// A queue still on the title-and-year default gains the columns that say what the
+    /// stream is; a queue the user arranged is left as they left it.
+    #[test]
+    fn a_queue_on_the_old_default_takes_the_streaming_columns() {
+        let mut settings = LibraryListSettings::for_key(LibraryListKey::Queue);
+        settings.row_fields = vec![LibraryField::TitleMerged, LibraryField::Year];
+        settings.layout_version = 20;
+        settings.sanitize(LibraryListKey::Queue);
+        assert_eq!(
+            settings.row_fields,
+            [
+                LibraryField::TitleMerged,
+                LibraryField::Album,
+                LibraryField::Duration,
+                LibraryField::Format,
+                LibraryField::Source,
+            ]
+        );
+
+        let mut arranged = LibraryListSettings::for_key(LibraryListKey::Queue);
+        arranged.row_fields = vec![
+            LibraryField::TitleMerged,
+            LibraryField::Year,
+            LibraryField::TrackNumber,
+        ];
+        arranged.layout_version = 20;
+        arranged.sanitize(LibraryListKey::Queue);
+        assert_eq!(
+            arranged.row_fields,
+            [
+                LibraryField::TitleMerged,
+                LibraryField::Year,
+                LibraryField::TrackNumber,
+            ],
+            "a queue the user arranged was overwritten"
         );
     }
 

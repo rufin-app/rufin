@@ -590,7 +590,7 @@
   </object>
   <object class="AdwAlertDialog" id="clear_cache_confirmation">
     <property name="heading" translatable="yes">Clear all cache?</property>
-    <property name="body" translatable="yes">Remove all Rufin data and settings except saved connections and credentials? Rufin will restart after clearing the data.</property>
+    <property name="body" translatable="yes">Remove all Musid data and settings except saved connections and credentials? Musid will restart after clearing the data.</property>
     <property name="default-response">cancel</property>
     <property name="close-response">cancel</property>
     <responses>
@@ -600,7 +600,7 @@
   </object>
   <object class="AdwAlertDialog" id="clear_data_confirmation">
     <property name="heading" translatable="yes">Clear all data?</property>
-    <property name="body" translatable="yes">Remove all Rufin data, settings and saved logins? Rufin will restart after clearing the data.</property>
+    <property name="body" translatable="yes">Remove all Musid data, settings and saved logins? Musid will restart after clearing the data.</property>
     <property name="default-response">cancel</property>
     <property name="close-response">cancel</property>
     <responses>

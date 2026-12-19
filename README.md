@@ -1,167 +1,213 @@
 <h1>
-  <img alt="" src="resources/icons/hicolor/512x512/apps/app.rufin.rufin.png" width="40" height="40" align="absmiddle">&nbsp;Rufin
+  <img alt="" src="resources/icons/hicolor/512x512/apps/app.rufin.rufin.png" width="40" height="40" align="absmiddle">&nbsp;Musid
 </h1>
 <p>
-  <a href="https://matrix.to/#/#rufin:rufin.app"><img alt="Matrix" src="https://img.shields.io/badge/matrix-%23rufin-red?logo=matrix"></a>
-  <a href="https://hosted.weblate.org/projects/rufin/"><img alt="Translate Rufin on Weblate" src="https://img.shields.io/badge/translate-Weblate-2ECCAA?logo=weblate&amp;logoColor=white"></a>
-  <a href="LICENSE"><img alt="License: GPL-3.0+" src="https://img.shields.io/badge/license-GPL--3.0%2B-blue.svg"></a>
+  <a href="https://github.com/emoeem/musid/releases"><img alt="Release" src="https://img.shields.io/github/v/release/emoeem/musid?label=release"></a>
+  <a href="https://github.com/emoeem/musid/actions/workflows/musid-ci.yml"><img alt="Musid checks" src="https://github.com/emoeem/musid/actions/workflows/musid-ci.yml/badge.svg"></a>
+  <a href="LICENSE"><img alt="License: GPL-3.0-or-later" src="https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg"></a>
 </p>
 
-Rufin is a fast, native music player for local folders, network shares and music servers, on Linux, Windows, macOS and Android. It offers deep customization for its appearance and behavior, rich library browsing and management experience with in-app lyrics/metadata/artwork searching & editing, and a careful playback engine powered by GStreamer with verifiable bit-perfect playback.
+**Musid** 是基于 [Rufin](https://github.com/rufin-app/rufin) 的跨平台原生音乐播放器，用 Rust、GTK 4、libadwaita 和 GStreamer
+编写。它保留 Rufin 的全部功能（本地库、Jellyfin、Navidrome、Plex、Emby、WebDAV、SMB、无缝播放、歌词、设备同步、
+Web 控制器、Android），并在其上加入聚合在线音源、排行榜、歌单广场和 LX Music 自定义音源。
 
-Rufin Connect syncs your devices and moves playback between them, and Rooms let you listen together and chat with friends; all of them peer-to-peer, private, secure, and without a server. Rufin can also be run headless, be controlled from CLI on desktop, automater apps on Android, or from a Web UI for all of them.
+Musid 由 [emoeem](https://github.com/emoeem) 开发和维护，与上游 Rufin 以及各音乐平台均无关联。
 
 <p align="center">
-  <a href="https://flathub.org/apps/app.rufin.rufin"><img height="40" align="middle" alt="Get it on Flathub" src="https://flathub.org/api/badge?svg&locale=en"></a>&nbsp;&nbsp;
-  <a href="https://f-droid.org/packages/app.rufin.rufin/"><img height="60" align="middle" alt="Get it on F-Droid" src="https://f-droid.org/badge/get-it-on.png"></a>
-  <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22app.rufin.rufin%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Frufin-app%2Frufin%22%2C%22author%22%3A%22screwy%22%2C%22name%22%3A%22Rufin%22%7D"><img height="60" align="middle" alt="Get it on Obtainium" src="https://raw.githubusercontent.com/ImranR98/Obtainium/main/assets/graphics/badge_obtainium.png"></a>
-  <br>
-  <a href="https://rufin.app/about">Features</a> · <a href="https://rufin.app/docs">Documentation</a> · <a href="https://rufin.app/download">All downloads</a> · <a href="https://rufin.app/about#screenshots">Screenshots</a>
+  <a href="#在线音源">在线音源</a> · <a href="#lx-music-自定义音源">LX 音源</a> · <a href="#安装">安装</a> · <a href="#从源码构建">构建</a> · <a href="https://rufin.app/docs">Rufin 文档</a>
 </p>
 
-![Rufin](resources/screenshots/Rufin_full.png)
+## 在线音源
 
-## Features
+添加一个 **Musid** 音源（设置 → 音源 → 添加 → Musid），以下平台就在同一个库里搜索和播放。每个平台可以单独开关。
 
-| Area | Description |
-|---|---|
-| [**Sources**](https://rufin.app/docs/sources) | Local folders, WebDAV / Nextcloud and SMB shares with no mount needed, Jellyfin, Emby, Plex, Navidrome and OpenSubsonic servers, and internet radio. Rufin stores most values servers don't support itself. |
-| [**Playback**](https://rufin.app/docs/playback/sound) | True gapless playback, adaptive crossfade based on audio analysis, ReplayGain and EBU R128 normalization, graphic and parametric equalizer with AutoEQ/APO import, crossfeed, playback speed and pitch. Auto DJ keeps the queue filled with ListenBrainz recommendations. Past queues, including queues from other devices and clients are shown. Broad codec support, and CUE sheets as separate playable tracks. |
-| [**Bit-perfect**](https://rufin.app/docs/playback/bit-perfect) | Hands each song to your DAC exactly as the file decodes and does its best to verify it. Rufin takes the output for itself: a sound card on Linux, exclusive mode on Windows, a Core Audio device on macOS, and USB DACs on Android with its own USB audio code. Next to the switch, it says what reaches the output for the song that's playing. |
-| [**Output**](https://rufin.app/docs/playback/output) | Audio device selection, multichannel output and Dolby/DTS bitstream passthrough, casting to UPnP, Chromecast, Plex apps, your Rufin Connect devices and browsers with the web UI open. |
-| [**Videos**](https://rufin.app/docs/library/videos) | Rufin has an in-app video player, and you can switch to a video from a track. Lyrics can be shown as a subtitle, including karaoke. In Android, it also supports Picture-in-Picture mode.|
-| [**Library**](https://rufin.app/docs/library) | A customizable Home, Folders, Genres, Moods, History and pins; search within a route or globally, also by lyrics; playlists that mix tracks from different sources; smart playlists and recommended mixes; downloads, manual or through automatic rules. |
-| [**Metadata and lyrics**](https://rufin.app/docs/library/metadata) | Tag and artwork editor with batch editing, MusicBrainz and AcoustID lookup with fingerprint calculations. Synced and word-by-word lyrics with karaoke mode, translations, romanization and a timing editor; saved to your source as embedded tags or `.lrc` files. |
-| [**Rufin Connect**](https://rufin.app/docs/devices/connect) | Pairs your own devices into one profile, with no account or server. Syncs sources, playlists, favorites, ratings and listening history; continue playback where another device left off, or control what another device is playing. Connections between devices are end-to-end encrypted (also post-quantum). |
-| [**Rooms**](https://rufin.app/docs/devices/rooms) | Listen together: create a room and invite people with a link. A room plays from each listener's own library, with no account or server, and carries only its queue and timing, and tries to resolve the same track per user. This is, like Connect too, fully end-to-end encrypted.|
-| [**Controller**](https://rufin.app/docs/devices/web-ui) | Control playback, browse the library, manage sources and playlists from a browser or the HTTP API, and play sound and video in the browser itself. Rufin also runs headless or in a container, and `rufin` commands go to the Rufin already running. Scrobbling to Last.fm, Libre.fm, ListenBrainz and self-hosted servers; also has controls for media widgets and [Android Auto](#android). |
-| [**Interface**](https://rufin.app/docs/customization/interface) | Desktop: adaptive GTK layout with extra mini player, fullscreen player with visualizer and lyrics, themes including custom ones, and a command center that lets you drive the app with keyboard on top of an customizable shortcuts including global shortcuts. Android: native Material app for phones, foldables, tablets and TVs. |
+| 平台 | 搜索与播放 | 每日排行榜 |
+|---|---|---|
+| 网易云音乐 | 支持 | 支持 |
+| QQ 音乐 | 支持 | 支持 |
+| 酷狗音乐 | 支持 | 支持 |
+| 酷我音乐 | 支持 | 支持 |
+| 咪咕音乐 | 支持 | 支持 |
+| 哔哩哔哩 | 支持 | 支持 |
+| YouTube Music | 支持 | |
+| Apple Music、Jamendo、5sing、千千音乐、JOOX | 支持 | |
 
-For more details and screenshots, check out [rufin.app/about](https://rufin.app/about).
+- **聚合搜索**：输入一次，所有已启用的平台同时搜索，结果去重后合并成一个列表；翻页继续往后取。
+- **排行榜（Charts）**：各平台的每日榜单，可以整榜播放、全部加入队列，或保存成歌单。
+- **歌单广场（Playlist Square）**：按分类浏览各平台的歌单，也可以按关键词搜索，看到喜欢的直接播放或收藏。
+- **登录**：在“服务账号”里用手机 App 扫码（二维码过期会自动刷新）、微信扫码或粘贴浏览器 Cookie 登录，登录状态随时可见，也能一键退出。Cookie 保存在本机的 Musid 数据目录里。
+- **分享链接**：在搜索框里粘贴歌曲、专辑或歌单的分享链接，直接解析出来。
+- **跨平台补全**：某个平台的曲目解析不了时，Musid 会到其他已启用的平台找同一首歌。
+- **音质**：标准、高品、无损和 Hi-Res，按你选的音质向平台请求。
 
-## Install
+各平台的接口由 [musid-dli](https://github.com/emoeem/musid-dli) 提供，平台改动接口后需要跟着更新它。能播什么取决于你的账号在
+各平台的权限。YouTube Music 需要能访问 YouTube；连不上时 Musid 会自动跳过它，只用其余平台。
 
-**Flatpak:** [Flathub](https://flathub.org/apps/app.rufin.rufin)
+## LX Music 自定义音源
 
-**Fedora** (44 and 45)
+在 **设置 → 集成 → LX Music 音源**（LX Music Custom Sources）里导入 [LX Music](https://github.com/lyswhut/lx-music-desktop)
+格式的自定义音源脚本（`.js`）：粘贴脚本 URL、选择本地文件，或者一键导入
+[VoiceFox](https://github.com/emoeem/voicefox) 已配置的脚本。
 
-```bash
-sudo dnf copr enable screwyy/rufin
-sudo dnf install rufin
-```
+- 每个脚本可以开关、调整顺序、重新加载或移除；“优先使用 LX 音源”决定是否在内置平台之前询问脚本。
+- 解析播放地址和歌词时，按顺序询问已启用的脚本，哪个先给出可播放的结果就用哪个。
+- 脚本运行在独立的 [Node.js](https://nodejs.org)（20 或更新版本，需自行安装并在 `PATH` 中）进程里，由 Node 的权限模型约束：
+  只开放网络访问和脚本所在目录的读权限，环境变量只带 `PATH`、`HOME` 等必要的几项，也不能启动子进程。
+- 单个脚本的输出有上限，刷屏或者起不来的脚本会被停用，直到你重新加载或开关它；更新脚本时如果新版本起不来，原来能用的版本会保留。
 
-**AUR**
+## 播放器本体
 
-```bash
-yay -S rufin-bin
-```
+以下功能来自 Rufin，Musid 原样保留：
 
-**Nix**
+| 音源 | 收藏、评分与歌单 | 元数据编辑 | 其它 |
+|---|---|---|---|
+| 本地文件夹 | 由 Musid 保存，评分也可写入文件 | 写入文件 | 监视文件夹变化 |
+| WebDAV / Nextcloud | 由 Musid 保存，评分也可写入文件 | 写入文件 | 无需挂载 |
+| SMB / Samba | 由 Musid 保存，评分也可写入文件 | 写入文件 | 无需挂载，共享发现 |
+| Jellyfin | 在服务器上 | 通过服务器 API | Instant Mix、库实时更新 |
+| Emby | 在服务器上，评分由 Musid 保存 | 通过服务器 API | Instant Mix、库实时更新 |
+| Navidrome / OpenSubsonic | 在服务器上 | 通过匹配的本地文件 | 电台、公开分享链接 |
+| Plex | 在服务器上，收藏由 Musid 保存 | 通过服务器 API | 推荐、Plex Companion、Home 用户 |
 
-```bash
-nix run nixpkgs#rufin
-nix profile install nixpkgs#rufin
-```
+- **播放**：比特完美（bit-perfect）输出、真正的无缝播放、等功率或自适应交叉淡入淡出、ReplayGain 与 EBU R128 响度
+  归一化、图示与参量均衡器（支持 AutoEQ / APO 导入）、变速变调、视频播放。
+- **歌词**：逐行和逐字歌词、卡拉 OK 模式、注音与罗马音、翻译、在线搜索、歌词编辑与校时，可保存为标签或 `.lrc`。
+- **资料库**：首页、文件夹、流派、心情、历史、可保存的筛选、跨音源的歌单与歌单文件夹、智能歌单、下载与自动下载
+  规则、标签与封面编辑、MusicBrainz 查询。
+- **Rufin Connect**：在设备之间同步音源、账号、歌单、收藏、偏好和播放记录，接续播放，或把本地音乐串流到另一台设备。
+- **一起听（Rooms）**：创建房间，用链接邀请朋友一起听和聊天，连接端到端加密。
+- **控制器**：浏览器里的 Web 界面和 HTTP API，带令牌认证；命令行直接控制正在运行的 Musid。
+- **Android**：Jetpack Compose 界面，支持平板、折叠屏、横屏和 Android Auto。
+- **集成**：Last.fm、Libre.fm、ListenBrainz 听歌记录，Discord Rich Presence，系统媒体控制（MPRIS），托盘图标。
 
-**Gentoo:** Rufin is available in the [karioverlay](https://git.fumo.pet/kariga/karioverlay) repository; the steps are on [rufin.app/download](https://rufin.app/download).
+Rufin 自身的功能说明见 [Rufin 文档](https://rufin.app/docs)。
 
-**Windows:** Download the .exe from [GitHub Releases](https://github.com/rufin-app/rufin/releases/latest): `-setup.exe` for x64 PCs, `-arm64-setup.exe` for Windows on Arm. Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org); see the [code signing policy](SECURITY.md#code-signing-policy).
+## 安装
 
-**macOS:** You need to clear the quarantine flag once after installing.
+发布包放在 [Releases](https://github.com/emoeem/musid/releases)，每个版本附带 `SHA256SUMS`，版本标签形如
+`musid-vX.Y.Z`。仓库目前还没有发布版本，需要先按下面的[从源码构建](#从源码构建)自行编译。
 
-```bash
-brew install --cask screwys/tap/rufin
-xattr -dr com.apple.quarantine /Applications/Rufin.app
-```
+运行 Musid 需要 GTK 4.20、libadwaita 1.9 和 GStreamer 1.26 或更新版本。
 
-<a name="android"></a>**Android:** [F-Droid](https://f-droid.org/packages/app.rufin.rufin/), or [Obtainium](https://obtainium.imranr.dev/) with `https://github.com/rufin-app/rufin`. Android 7.0 or newer is required.
+### Linux
 
-Android Auto lists apps from outside the Play Store once it allows them: in the Android Auto settings, tap **Version**
-ten times to turn on developer mode, then open **Developer settings** from the menu and check **Unknown sources**.
+| 发行版 | 安装包 | 安装命令 |
+|---|---|---|
+| Debian 13、Ubuntu 26.04 及更新 | `musid_<version>-1_amd64.deb` | `sudo apt install ./musid_<version>-1_amd64.deb` |
+| Fedora 44 及更新 | `musid-<version>-1.fc44.x86_64.rpm` | `sudo dnf install ./musid-<version>-1.fc44.x86_64.rpm` |
+| Arch Linux | `musid-<version>-1-x86_64.pkg.tar.zst` | `sudo pacman -U ./musid-<version>-1-x86_64.pkg.tar.zst` |
+| glibc 2.43 及更新的任意发行版 | `Musid-<version>-x86_64.AppImage` | `chmod +x Musid-<version>-x86_64.AppImage && ./Musid-<version>-x86_64.AppImage` |
 
-**Container:** headless Rufin with the web UI, for amd64 and arm64. Open port 1717 in a browser: the first one signs in
-without the access token. The [container docs](https://rufin.app/docs/devices/web-ui#container) cover the options and a
-Quadlet file.
+每个包都同时安装 `rufin` 和 `musid` 两个命令。AppImage 自带所需的库和 GStreamer 插件。
 
-```bash
-podman run -d --name rufin --network host -v rufin:/data -v /path/to/music:/music:ro,z ghcr.io/rufin-app/rufin
-```
+### Windows
 
-## Nightly builds
+`Musid-<version>-setup.exe`（x64）或 `Musid-<version>-arm64-setup.exe`（Windows on Arm）把 Musid 安装到
+`%LOCALAPPDATA%\Programs\Rufin`，并把 `rufin` 命令加入用户的 `Path`。
 
-If you want to get the latest changes first, and help the development by testing them, you can try our Nightly package. It is automatically built from `master` every day and uses a different application ID, so it is a separate app from the stable package you have.
+### macOS
 
-**Android**
-
-<p>
-  <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22app.rufin.rufin.Nightly%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Frufin-app%2Frufin-nightly%22%2C%22author%22%3A%22screwy%22%2C%22name%22%3A%22Rufin%20%28Nightly%29%22%7D"><img width="240" alt="Get it on Obtainium" src="https://raw.githubusercontent.com/ImranR98/Obtainium/main/assets/graphics/badge_obtainium.png"></a>
-</p>
-
-or add `https://github.com/rufin-app/rufin-nightly` in Obtainium.
-
-**Flatpak:** It updates automatically like your other flatpaks.
-
-```bash
-flatpak install --user https://nightly.rufin.app/app.rufin.rufin.Nightly.flatpakref
-```
-
-**AUR**
-
-```bash
-yay -S rufin-nightly-bin
-```
-
-**Nix**
-
-```bash
-nix run github:rufin-app/rufin-nightly
-nix profile install github:rufin-app/rufin-nightly
-```
-
-**Windows:** Download the installer from [Nightly releases](https://github.com/rufin-app/rufin-nightly/releases/latest). It updates the same way the release does.
-
-**macOS (Apple Silicon)**
+`Musid-macos-arm64.dmg` 用于 Apple 芯片，`Musid-macos-x86_64.dmg` 用于 Intel，需要 macOS 15 或更新版本。打开镜像，
+把 **Musid** 拖进“应用程序”。Musid 没有经过公证，第一次启动前清除隔离属性一次：
 
 ```bash
-brew install --cask screwys/tap/rufin@nightly
-xattr -dr com.apple.quarantine "/Applications/Rufin.Nightly.app"
+xattr -rd com.apple.quarantine /Applications/Musid.app
 ```
 
-**Container:** the `unstable` tag of the image.
+### Android
+
+Android 版不在发布包里，按[从源码构建](#从源码构建)自行编译（`just build apk`），需要 Android 7.0 或更新版本。
+
+## 从源码构建
 
 ```bash
-podman run -d --name rufin --network host -v rufin:/data -v /path/to/music:/music:ro,z ghcr.io/rufin-app/rufin:unstable
+git clone --branch musid-dli https://github.com/emoeem/musid.git
+cd musid
 ```
 
-## Help and development
+构建需要 Rust 1.96 或更新版本、CMake 3.25 或更新版本、Ninja、pkg-config、GTK 4.20、libadwaita 1.9 和 GStreamer 1.26；
+打包和翻译检查还需要 gettext 的 `msgfmt`。
 
-- [Documentation](https://rufin.app/docs) and [troubleshooting](https://rufin.app/docs/getting-started/troubleshooting)
-- [Matrix room](https://matrix.to/#/#rufin:rufin.app) and [discussions](https://github.com/rufin-app/rufin/discussions)
-- [BUILDING.md](BUILDING.md) for building from source, and [CONTRIBUTING.md](CONTRIBUTING.md)
-- [Translate Rufin on Weblate](https://hosted.weblate.org/projects/rufin/app/)
+**Arch Linux：**
 
-## Credits
+```bash
+sudo pacman -S --needed \
+  base-devel rust cargo cmake ninja just pkgconf gettext gtk4 libadwaita \
+  gstreamer gst-plugins-base gst-plugins-good gst-plugins-bad \
+  gst-plugins-ugly gst-libav nodejs
+```
 
- Built with [Rust](https://rust-lang.org/), [GStreamer](https://gstreamer.freedesktop.org/), [GTK 4](https://www.gtk.org/), [libadwaita](https://gitlab.gnome.org/GNOME/libadwaita/), and [Jetpack Compose](https://developer.android.com/compose).
- 
-  Rufin is greatly influenced by [Feishin](https://github.com/jeffvli/feishin), and a lot of design decisions are directly borrowed. 
+**Debian：**（需要 Forky 或更新版本，Trixie 的 GTK 只有 4.18）
 
-Player backend design and Smart Playlists are inspired from [Strawberry](https://github.com/strawberrymusicplayer/strawberry) (fork of [Clementine](https://github.com/clementine-player/Clementine)). 
+```bash
+sudo apt install --no-install-recommends \
+    rustc cargo cmake ninja-build pkgconf just gettext nodejs \
+    libglib2.0-dev libgtk-4-dev libadwaita-1-dev gstreamer1.0-tools \
+    gstreamer1.0-plugins-bad libgstreamer1.0-dev \
+    libgstreamer-plugins-base1.0-dev libgstreamer-plugins-bad1.0-dev
+```
 
-Most of the defaults for local library organization are borrowed from [Navidrome](https://github.com/navidrome/navidrome). 
+**Fedora：**
 
-Autocue values for adaptive crossfade mode are taken from [Liquidsoap](https://github.com/savonet/liquidsoap) and its contributors.  
+```bash
+sudo dnf install \
+  rust cargo cmake ninja-build just pkgconf-pkg-config gettext nodejs gtk4-devel \
+  libadwaita-devel gstreamer1-devel gstreamer1-plugins-base-devel \
+  gstreamer1-plugins-base gstreamer1-plugins-good \
+  gstreamer1-plugins-bad-free gstreamer1-plugins-bad-free-extras \
+  gstreamer1-plugins-ugly-free gstreamer1-plugin-libav
+```
 
-Icon is designed by [Commenter25](https://commenter.cc) and it is licensed under CC-BY-SA-3.0.
+装好依赖后构建并运行：
 
-<img alt="Translators of Rufin by language" src="https://raw.githubusercontent.com/rufin-app/rufin/credits/translators.svg">
+```bash
+just run
+```
 
-If you would like to contribute financially, you can do so on [Github](https://github.com/sponsors/screwys) or [buymeacoffee](https://buymeacoffee.com/screwy). Rufin also wants to contribute back to anything that makes open music standards possible; currently the organization contributes to MetaBrainz $10 every month via GitHub. I would like to thank everyone who has made a donation:
+本地构建显示为 `Musid (Development)`，使用独立的 `Rufin.Devel` 应用身份，和正式版互不影响。如果想把依赖隔离在系统之外，
+有 Docker 或 Podman 时可以用开发容器：`just container setup` 之后 `just build`，原生构建用 `just container disable` 切回。
 
-<img alt="Sponsors of Rufin on GitHub and Buy Me a Coffee" src="https://raw.githubusercontent.com/rufin-app/rufin/credits/sponsors.svg">
+测试、Nix 和容器的更多说明见 [CONTRIBUTING.md](CONTRIBUTING.md#development-environment) 和
+[BUILDING.md](BUILDING.md)；与上游的同步方式见 [UPSTREAM.md](UPSTREAM.md)。
 
-## License
+## 命令行
 
-[GPL-3.0-or-later](LICENSE)
+`rufin` 命令会交给正在运行的 Musid 执行：
 
-Plex and the Plex Play logo are trademarks of Plex and used under a license. Other service names and logos are trademarks of their respective owners. Rufin is not affiliated with or endorsed by any of them.
+```bash
+rufin toggle
+rufin volume +5
+rufin play --album kind of blue
+rufin queue --json
+```
+
+也可以不带界面运行，只提供 Web 界面和 HTTP API：
+
+```bash
+export RUFIN_API_TOKEN="your_token"
+rufin --headless --listen
+```
+
+`rufin --help` 列出全部命令。
+
+## 日志与排错
+
+从主菜单打开“疑难解答”，开启调试日志，复现问题后保存。也可以在终端里启动：
+
+```bash
+RUST_LOG=debug rufin
+```
+
+## 相关项目
+
+- [Rufin](https://github.com/rufin-app/rufin)：Musid 所基于的播放器
+- [musid-dli](https://github.com/emoeem/musid-dli)：各音乐平台接口的实现
+- [VoiceFox](https://github.com/emoeem/voicefox)：LX 音源运行方式的参考实现
+- [LX Music](https://github.com/lyswhut/lx-music-desktop)：自定义音源脚本格式的来源
+
+## 许可证
+
+Musid 以 [GPL-3.0-or-later](LICENSE) 发布。它是 [Rufin](https://github.com/rufin-app/rufin)（GPL-3.0-or-later，
+© Jakub Cabal 及其贡献者）的分支，保留了上游的全部代码和许可声明。
+
+Musid 不托管任何音频。在线播放依赖各音乐平台的接口和你的账号，请遵守各平台的服务条款。各平台的名称和商标归其所有者。

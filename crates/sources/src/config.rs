@@ -36,6 +36,13 @@ pub struct PlexSettingsInput {
     pub trust_invalid_cert: bool,
 }
 
+#[derive(Clone, Debug, Default, Eq, PartialEq, serde::Deserialize, serde::Serialize)]
+#[cfg_attr(feature = "bindings", derive(uniffi::Record))]
+pub struct MusidSettingsInput {
+    #[serde(default)]
+    pub disabled_providers: Vec<String>,
+}
+
 #[derive(Clone, Debug, Eq, PartialEq, serde::Deserialize)]
 #[cfg_attr(feature = "bindings", derive(uniffi::Record))]
 pub struct CredentialInput {
@@ -84,6 +91,14 @@ pub enum SourceSetup {
     },
     Local {
         roots: Vec<PathBuf>,
+    },
+    /// A musid source: one aggregated search across the enabled services this
+    /// build compiled in.
+    Musid {
+        /// The name the user gave the source; `None` takes musid's own.
+        name: Option<String>,
+        #[serde(default)]
+        settings: MusidSettingsInput,
     },
 }
 
@@ -147,6 +162,13 @@ pub enum SourceSettingsChange {
     },
     /// Another device's Local source takes only a name, kept on this device.
     Peer { source_id: SourceId, name: String },
+    /// A musid source edits its name and which services it searches.
+    Musid {
+        source_id: SourceId,
+        name: String,
+        #[serde(default)]
+        settings: MusidSettingsInput,
+    },
 }
 
 impl SourceSettingsChange {
@@ -160,7 +182,8 @@ impl SourceSettingsChange {
             | Self::Files { source_id, .. }
             | Self::JellyfinEmby { source_id, .. }
             | Self::OpenSubsonic { source_id, .. }
-            | Self::Peer { source_id, .. } => source_id,
+            | Self::Peer { source_id, .. }
+            | Self::Musid { source_id, .. } => source_id,
         }
     }
 }
@@ -192,6 +215,11 @@ pub enum EditableSource {
     },
     /// Another device's Local source: only its name is edited here.
     Peer { source_id: SourceId },
+    /// A musid source: its name and enabled-provider settings.
+    Musid {
+        source_id: SourceId,
+        settings: MusidSettingsInput,
+    },
 }
 
 impl SourceConfiguration {
@@ -432,6 +460,10 @@ impl SourceConfiguration {
             }
             "peer" => Ok(EditableSource::Peer {
                 source_id: self.source_id.clone(),
+            }),
+            "musid" => Ok(EditableSource::Musid {
+                source_id: self.source_id.clone(),
+                settings: crate::musid::settings_from_configuration(self)?,
             }),
             kind => Err(SourceError::InvalidConfig(format!(
                 "unknown source kind {kind}"

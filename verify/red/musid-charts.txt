@@ -1,0 +1,32 @@
+# made by 100x verify mutate
+# command: cargo test -p sources --lib musid::charts
+# defect: crates/sources/src/musid.rs:510 edit: track metadata carries no credits, so artist rows list with no credit behind them (postcondition)
+# exit: 101
+# digest: 1b5857f22e23b53d
+FAIL  musid-charts. a planted defect made the check fail at crates/sources/src/musid.rs:510: edit: track metadata carries no credits, so artist rows list with no credit behind them (postcondition) (exit 101)
+Compiling sources v0.21.0 (<project>/crates/sources)
+    Finished `test` profile [optimized + debuginfo] target(s) in 1m 14s
+     Running unittests src/lib.rs (target/debug/deps/sources-4f680ceca07b0880)
+
+running 3 tests
+test musid::charts::a_service_that_fails_does_not_retire_its_shelf ... ok
+test musid::charts::a_chart_becomes_a_listed_shelf_with_its_rank ... FAILED
+test musid::charts::a_chart_the_service_stops_listing_is_retired ... ok
+
+failures:
+
+---- musid::charts::a_chart_becomes_a_listed_shelf_with_its_rank stdout ----
+
+thread 'musid::charts::a_chart_becomes_a_listed_shelf_with_its_rank' (67536) panicked at crates/sources/src/musid.rs:1241:9:
+assertion `left == right` failed: the Artists view lost the chart's credit: the charts wrote tracks without their artist
+  left: []
+ right: ["Fake band"]
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    musid::charts::a_chart_becomes_a_listed_shelf_with_its_rank
+
+test result: FAILED. 2 passed; 1 failed; 0 ignored; 0 measured; 212 filtered out; finished in 0.03s
+
+error: test failed, to rerun pass `-p sources --lib`

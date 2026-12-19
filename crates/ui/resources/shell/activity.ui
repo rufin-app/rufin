@@ -57,7 +57,7 @@
         </child>
         <child>
           <object class="AdwSwitchRow" id="show_rufin_in_headline">
-            <property name="title" translatable="yes">Show Rufin in headline</property>
+            <property name="title" translatable="yes">Show Musid in headline</property>
           </object>
         </child>
         <child>

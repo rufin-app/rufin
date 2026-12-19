@@ -235,6 +235,7 @@ pub struct EditableSource {
     pub integration: bool,
     pub plex_settings: Option<sources::PlexSettingsInput>,
     pub file_settings: Option<sources::FileSourceSettings>,
+    pub musid_settings: Option<sources::MusidSettingsInput>,
     pub source: SourceSummary,
     pub credentials: CredentialPreset,
     pub emby_connect: bool,
@@ -466,6 +467,38 @@ mod tests {
             .blocks_library()
         );
     }
+
+    #[test]
+    fn musid_subtitle_omits_server_folder_and_local_mapping_noise() {
+        let summary = SourceSummary {
+            id: SourceId::new("musid:1"),
+            kind: "musid".to_owned(),
+            name: "musid".to_owned(),
+            half_stars_enabled: false,
+            owns_playlists: false,
+            smart_playlists: false,
+            supports_playlist_public: false,
+            file_library: false,
+            stores_lyrics_locally: false,
+            unreachable: false,
+        };
+        let subtitle = source_row_subtitle(
+            summary,
+            Some(SourceLocalAccessSummary {
+                source_id: SourceId::new("musid:1"),
+                access: None,
+                selected_music_folder_name: None,
+                album_count: 12,
+                track_count: 60,
+            }),
+            None,
+            None,
+            0,
+        );
+        assert!(subtitle.contains("musid"));
+        assert!(!subtitle.contains("No local file mapping"));
+        assert!(!subtitle.contains("Music Folder"));
+    }
 }
 
 /// The lines under a source's name in the source list: its provider and address, account and
@@ -501,6 +534,9 @@ pub fn source_row_subtitle(
             String::new(),
             cache,
         ]
+    } else if matches!(source.kind.as_str(), "musid" | "peer") {
+        let provider = source_kind_title(&source.kind).map_or_else(|| source.kind.clone(), tr);
+        [provider, String::new(), cache]
     } else {
         let mapping = match (
             access.as_ref().and_then(|access| access.access.as_ref()),
@@ -555,6 +591,7 @@ pub fn source_kind_title(kind: &str) -> Option<&'static str> {
         SourceKind::Webdav => localization::msgid("WebDAV"),
         SourceKind::Smb => localization::msgid("SMB / Samba"),
         SourceKind::Peer => localization::msgid("Rufin Connect"),
+        SourceKind::Musid => localization::msgid("musid"),
     })
 }
 
@@ -570,5 +607,6 @@ pub fn source_kind_icon_name(kind: &str) -> Option<&'static str> {
         SourceKind::Webdav => "app.rufin.rufin.source.webdav",
         SourceKind::Smb => "app.rufin.rufin.source.smb",
         SourceKind::Peer => "rufin-phonelink-symbolic",
+        SourceKind::Musid => "app.rufin.rufin.source.musid",
     })
 }

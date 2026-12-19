@@ -343,6 +343,8 @@ impl CatalogUi {
             Route::Home => self.home_route(std::sync::Arc::clone(&read.view)),
             Route::Search => return self.search_route(),
             Route::Radio => return self.radio_route(),
+            Route::Charts => return self.musid_charts_route(),
+            Route::DiscoverPlaylists => return self.musid_discover_playlists_route(),
         };
         mounted.with_view(view)
     }

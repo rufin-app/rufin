@@ -180,6 +180,7 @@ pub(super) fn page(
         (&scrobbling_list, "add_server", tr("Add server")),
         (&lookups_list, "metadata", tr("Metadata")),
         (&lookups_list, "lyrics", tr("Lyrics")),
+        (&lookups_list, "lx_sources", tr("LX Music Sources")),
         (&presence_list, "discord", "Discord".into()),
         (&presence_list, "links", tr("Page links")),
         (&folders_list, "webdav", tr("WebDAV / Nextcloud")),
@@ -236,6 +237,7 @@ pub(super) fn page(
     bind_add_server(&state, &builder);
     bind_metadata(shell, &builder);
     bind_lyrics(&state, &builder);
+    bind_lx_sources(&state, shell);
     bind_presence(shell, &builder);
     bind_folders(&state);
 
@@ -507,6 +509,18 @@ impl Integrations {
             } else {
                 tr("Off")
             });
+        // LX sources are read off the main thread: the first read probes `node` and each rereads
+        // the VoiceFox folder.
+        let weak = Rc::downgrade(self);
+        let source = self.shell.products.source.clone();
+        gtk::glib::spawn_future_local(async move {
+            let lx = source.musid_lx_state_async().await;
+            if let Some(state) = weak.upgrade() {
+                state
+                    .item("lx_sources")
+                    .show(&super::source::login::lx_status_summary(&lx));
+            }
+        });
         let presence = settings.rich_presence.enabled;
         self.item("discord").show(&if presence {
             tr("Rich Presence on")
@@ -1618,6 +1632,30 @@ fn bind_lyrics(state: &Rc<Integrations>, builder: &gtk::Builder) {
             providers.populate();
         }
     });
+}
+
+fn bind_lx_sources(state: &Rc<Integrations>, shell: &Rc<Shell>) {
+    let page = adw::PreferencesPage::new();
+    let weak_state = Rc::downgrade(state);
+    let source = shell.products.source.clone();
+    // The state is read off the main thread, as the page's own rows are.
+    let on_changed: Rc<dyn Fn()> = Rc::new(move || {
+        let weak_state = weak_state.clone();
+        let source = source.clone();
+        gtk::glib::spawn_future_local(async move {
+            let lx = source.musid_lx_state_async().await;
+            if let Some(state) = weak_state.upgrade() {
+                state
+                    .item("lx_sources")
+                    .show(&super::source::login::lx_status_summary(&lx));
+            }
+        });
+    });
+    let group = super::source::login::build_lx_sources_group(shell, Some(on_changed));
+    page.add(&group);
+    state
+        .details
+        .add_titled(&page, Some("lx_sources"), &tr("LX Music Sources"));
 }
 
 fn bind_presence(shell: &Rc<Shell>, builder: &gtk::Builder) {

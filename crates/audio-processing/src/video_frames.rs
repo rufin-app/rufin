@@ -6,7 +6,7 @@ use gst::prelude::*;
 use gstreamer as gst;
 use gstreamer_app::AppSink;
 
-use crate::{ResolvedStream, configure_sources, ensure_gstreamer_initialized};
+use crate::{ResolvedStream, configure_stream_sources, ensure_gstreamer_initialized};
 
 const FRAME_TIMEOUT: gst::ClockTime = gst::ClockTime::from_seconds(10);
 
@@ -34,8 +34,7 @@ impl Frames {
         .map_err(|error| error.to_string())?;
         let bin = pipeline.downcast_ref::<gst::Bin>().expect("frame pipeline");
         let decoder = bin.by_name("decoder").expect("frame decoder");
-        let trust = stream.trust_invalid_certificate();
-        configure_sources(&decoder, move || trust);
+        configure_stream_sources(&decoder, stream);
         decoder.set_property("uri", stream.uri());
         // Only the first video stream plays; an answer for every stream leaves the others out.
         decoder.connect("select-stream", false, |values| {

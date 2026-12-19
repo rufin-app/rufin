@@ -55,9 +55,15 @@ msgid ""
 "skipped listens."
 msgstr ""
 
+msgid "Choose which platforms participate in aggregated search, charts, and link resolution"
+msgstr ""
+
 msgid ""
 "Connecting an existing profile will remove all data in this device, do you "
 "really want to continue?"
+msgstr ""
+
+msgid "Copied and saved logs start with Musid’s version, the system, playback settings and library size"
 msgstr ""
 
 msgid ""
@@ -115,7 +121,10 @@ msgstr ""
 
 msgid ""
 "If Discord is not installed as a flatpak, you need to give socket access to "
-"Rufin. If it is installed as a flatpak, this is not needed."
+"Musid. If it is installed as a flatpak, this is not needed."
+msgstr ""
+
+msgid "Import LX Music (.js) custom audio source scripts to unlock high-bitrate and VIP streams across NetEase, QQ Music, KuGou, KuWo, and Migu"
 msgstr ""
 
 msgid ""
@@ -126,6 +135,11 @@ msgstr ""
 msgid ""
 "List shared folders on this server using the entered credentials or guest "
 "access"
+msgstr ""
+
+msgid ""
+"Listens from Musid, ListenBrainz or Last.fm, or play counts from other "
+"players"
 msgstr ""
 
 msgid ""
@@ -154,6 +168,11 @@ msgid ""
 msgstr ""
 
 msgid ""
+"Musid asks these services about the music you play. All of this can be "
+"changed later in Preferences."
+msgstr ""
+
+msgid ""
 "Names ending in .local only resolve on the renderer’s own network, so paired "
 "devices elsewhere may not reach it."
 msgstr ""
@@ -167,7 +186,7 @@ msgid "No results ¯\\_(°╭╮°)_/¯"
 msgstr "Žádné výsledky ¯\\_(°╭╮°)_/¯"
 
 msgid ""
-"No secret service found. Rufin will use a file to store its credentials. "
+"No secret service found. Musid will use a file to store its credentials. "
 "Cancelling will not save credentials at all."
 msgstr ""
 
@@ -175,8 +194,11 @@ msgstr ""
 msgid ""
 "No secret service found. You might have a secret service but the portal can "
 "be broken, you can check {link_start}this issue{link_end} to fix it, "
-"otherwise Rufin will use a file to store its credentials. Cancelling will "
+"otherwise Musid will use a file to store its credentials. Cancelling will "
 "not save credentials at all."
+msgstr ""
+
+msgid "Node.js (>= 20) was not detected in PATH — install Node.js to execute LX Music custom source scripts"
 msgstr ""
 
 msgid ""
@@ -188,6 +210,11 @@ msgstr ""
 
 msgid ""
 "Only imports the tracks as a playlist, does not watch the folder for changes."
+msgstr ""
+
+msgid ""
+"Open Musid Connect on another device, connect via Join button or by copying "
+"invitation code"
 msgstr ""
 
 msgid ""
@@ -209,6 +236,12 @@ msgid ""
 "headphone. The one you choose becomes this output's equalizer."
 msgstr ""
 
+msgid "QR code expired {count} times in a row — click Refresh QR Code to try again"
+msgstr ""
+
+msgid "Query enabled LX scripts before built-in providers when resolving playback streams"
+msgstr ""
+
 msgid ""
 "Ratings you change and the loudness and tempo Rufin measures are written to "
 "their files. Only values a source supports are written"
@@ -220,17 +253,17 @@ msgid ""
 msgstr ""
 
 msgid ""
-"Remove all Rufin data and settings except saved connections and credentials? "
-"Rufin will restart after clearing the data."
+"Remove all Musid data and settings except saved connections and credentials? "
+"Musid will restart after clearing the data."
 msgstr ""
 
 msgid ""
-"Remove all Rufin data, settings and saved logins? Rufin will restart after "
+"Remove all Musid data, settings and saved logins? Musid will restart after "
 "clearing the data."
 msgstr ""
 
 msgid ""
-"Remove everything Rufin keeps about Local, including its favorites, ratings "
+"Remove everything Musid keeps about Local, including its favorites, ratings "
 "and lyrics? Your music files will not be deleted."
 msgstr ""
 
@@ -276,13 +309,16 @@ msgid ""
 "Run by the Iroh project. They see who connects to whom, never what is sent."
 msgstr ""
 
+msgid "Sign in via QR code or browser cookies to unlock full-track and high-bitrate streams"
+msgstr ""
+
 msgid ""
 "Some changes were saved. Close this editor and reopen it to review the "
 "result."
 msgstr ""
 
 msgid ""
-"Temporary library storage is in use. Changes may be lost when Rufin closes."
+"Temporary library storage is in use. Changes may be lost when Musid closes."
 msgstr ""
 
 msgid ""
@@ -298,7 +334,7 @@ msgid ""
 msgstr ""
 
 msgid ""
-"This is a fallback artwork Rufin uses, do you want to set this as the item "
+"This is a fallback artwork Musid uses, do you want to set this as the item "
 "artwork?"
 msgstr ""
 
@@ -587,6 +623,9 @@ msgstr ""
 msgid "Add current"
 msgstr "Přidat aktuální"
 
+msgid "Add every custom source script a VoiceFox installation lists"
+msgstr ""
+
 msgid "Add folder"
 msgstr "Přidat složku"
 
@@ -640,6 +679,9 @@ msgstr "Přidat složku"
 msgid "Add to Playlist"
 msgstr "Přidat do playlistu"
 
+msgid "Add to Queue"
+msgstr ""
+
 #, fuzzy
 #| msgid "Add to Favorites"
 msgid "Add to Saved"
@@ -677,6 +719,9 @@ msgstr "Přidat"
 msgid "Added by {name}"
 msgstr ""
 
+msgid "Added to queue"
+msgstr ""
+
 msgid "Added to"
 msgstr "Přidáno do"
 
@@ -694,6 +739,9 @@ msgstr "Místní složky"
 #| msgid "Dance"
 msgid "Advanced"
 msgstr "Taneční hudba"
+
+msgid "Aggregated streaming search, daily charts, lyrics, and share-link import"
+msgstr ""
 
 msgid "Album Artists"
 msgstr "Interpreti alba"
@@ -1473,7 +1521,7 @@ msgstr[2] "Změny se vztahují na {count} skladeb"
 msgid "Changes apply to {count} tracks"
 msgstr "Změny se vztahují na {count} skladbu"
 
-msgid "Changes take effect after restarting Rufin"
+msgid "Changes take effect after restarting Musid"
 msgstr ""
 
 #, fuzzy
@@ -1487,6 +1535,9 @@ msgid "Chapter {number}"
 msgstr "Číslo skladby"
 
 msgid "Chapters"
+msgstr ""
+
+msgid "Charts"
 msgstr ""
 
 #, fuzzy
@@ -1509,6 +1560,9 @@ msgstr ""
 msgid "Check"
 msgstr "Kontrola..."
 
+msgid "Checking session..."
+msgstr ""
+
 #, fuzzy
 #| msgid "Connecting to music server..."
 msgid "Checking the user token..."
@@ -1524,10 +1578,16 @@ msgstr "Připojování k hudebnímu serveru..."
 msgid "Checking..."
 msgstr "Spojení"
 
+msgid "Choose File..."
+msgstr ""
+
 #, fuzzy
 #| msgid "Locate Folder"
 msgid "Choose Folder"
 msgstr "Vyhledat složku"
+
+msgid "Choose LX Music Script"
+msgstr ""
 
 #, fuzzy
 #| msgid "Locate Folder"
@@ -1546,6 +1606,9 @@ msgstr ""
 #| msgid "Choose at least one local music folder"
 msgid "Choose a folder inside a music folder"
 msgstr "Zvolte alespoň jednu lokální hudební složku"
+
+msgid "Choose a local .js custom source file from disk"
+msgstr ""
 
 msgid "Choose a local music folder"
 msgstr "Vyberte místní hudební složku"
@@ -1846,6 +1909,9 @@ msgstr "Spojení"
 msgid "Configure another"
 msgstr ""
 
+msgid "Configure"
+msgstr ""
+
 msgid "Configured items: {count}"
 msgstr ""
 
@@ -1872,7 +1938,7 @@ msgstr "Spojení"
 
 #, fuzzy
 #| msgid "Connection"
-msgid "Connect to Rufin"
+msgid "Connect to Musid"
 msgstr "Spojení"
 
 msgid "Connect"
@@ -1988,6 +2054,12 @@ msgstr ""
 msgid "Controls"
 msgstr "Správa oznámení"
 
+msgid "Cookies saved"
+msgstr ""
+
+msgid "Cookies"
+msgstr ""
+
 msgid "Copied"
 msgstr ""
 
@@ -2024,6 +2096,9 @@ msgstr "Kopírovat"
 #| msgid "Context Menus"
 msgid "Core stream only"
 msgstr "Kontextové menu"
+
+msgid "Could not load charts"
+msgstr ""
 
 #, fuzzy
 #| msgid "Couldn't load this folder"
@@ -2723,8 +2798,16 @@ msgstr "Zapnout equalizer"
 
 #, fuzzy
 #| msgid "Connect"
+msgid "Enable Musid Connect"
+msgstr "Připojit"
+
+#, fuzzy
+#| msgid "Connect"
 msgid "Enable Rufin Connect"
 msgstr "Připojit"
+
+msgid "Enable at least one music service"
+msgstr ""
 
 msgid "Enable automatic backups"
 msgstr ""
@@ -2796,6 +2879,9 @@ msgid "Enter a name and URL."
 msgstr ""
 
 msgid "Enter a name and the server's URL."
+msgstr ""
+
+msgid "Enter a script URL"
 msgstr ""
 
 msgid "Enter a server address and API key"
@@ -2915,6 +3001,9 @@ msgstr "Chytré playlisty"
 #| msgid "Smart playlists"
 msgid "Export preset"
 msgstr "Chytré playlisty"
+
+msgid "Export your listening history in Musid"
+msgstr ""
 
 msgid "Export your listening history in Rufin"
 msgstr ""
@@ -3046,6 +3135,9 @@ msgstr "Spojení"
 #| msgid "Folder"
 msgid "File format"
 msgstr "Složka"
+
+msgid "File is larger than 10 MiB: {name}"
+msgstr ""
 
 #, fuzzy
 #| msgid "Folder"
@@ -3265,6 +3357,9 @@ msgstr ""
 msgid "General"
 msgstr "Obecné"
 
+msgid "Generating QR code..."
+msgstr ""
+
 msgid "Genius"
 msgstr "Genius"
 
@@ -3479,10 +3574,16 @@ msgstr "Chytrý Playlist"
 msgid "Import Backup"
 msgstr ""
 
+msgid "Import Local Script"
+msgstr ""
+
 #, fuzzy
 #| msgid "Smart Playlist"
 msgid "Import Playlist"
 msgstr "Chytrý Playlist"
+
+msgid "Import from VoiceFox"
+msgstr ""
 
 #, fuzzy
 #| msgid "Support"
@@ -3498,6 +3599,9 @@ msgstr "Uživatelská podpora"
 #| msgid "Support"
 msgid "Import"
 msgstr "Uživatelská podpora"
+
+msgid "Imported LX source"
+msgstr ""
 
 #, fuzzy
 #| msgid "Delete Playlist"
@@ -3525,6 +3629,11 @@ msgstr ""
 
 #, fuzzy
 #| msgid "Include detailed Rufin diagnostics in this session"
+msgid "Include detailed Musid diagnostics"
+msgstr "Do této relace zahrňte podrobnou diagnostiku aplikace Musid"
+
+#, fuzzy
+#| msgid "Include detailed Rufin diagnostics in this session"
 msgid "Include detailed Rufin diagnostics"
 msgstr "Do této relace zahrňte podrobnou diagnostiku aplikace Rufin"
 
@@ -3536,14 +3645,17 @@ msgstr "Normalizace hlasitosti"
 msgid "Increase"
 msgstr "Zvýšit"
 
+msgid "Initialization failed"
+msgstr ""
+
 msgid "Initials"
 msgstr ""
 
 msgid "Insert"
 msgstr ""
 
-msgid "Install available updates when Rufin starts"
-msgstr "Při spuštění aplikace Rufin nainstalovat dostupné aktualizace"
+msgid "Install available updates when Musid starts"
+msgstr "Při spuštění aplikace Musid nainstalovat dostupné aktualizace"
 
 msgid "Installed"
 msgstr "Nainstalováno"
@@ -3639,6 +3751,9 @@ msgstr "Režim Karaoke"
 msgid "Keep Editing"
 msgstr ""
 
+msgid "Keep Musid running after closing the window"
+msgstr "Po zavření okna ponechat Musid spuštěný"
+
 msgid "Keep Rufin running after closing the window"
 msgstr "Po zavření okna ponechat Rufin spuštěný"
 
@@ -3677,6 +3792,12 @@ msgstr "Klávesové zkratky"
 msgid "Koito, Maloja and other ListenBrainz servers."
 msgstr "Najděte svůj uživatelský token ListenBrainz"
 
+msgid "KuGou Music"
+msgstr ""
+
+msgid "KuWo Music"
+msgstr ""
+
 msgid "LED spectrum"
 msgstr ""
 
@@ -3685,6 +3806,12 @@ msgstr ""
 
 msgid "LRCLIB"
 msgstr "LRCLIB"
+
+msgid "LX Music Custom Sources"
+msgstr ""
+
+msgid "LX Music Sources"
+msgstr ""
 
 msgid "Labels"
 msgstr ""
@@ -3889,6 +4016,9 @@ msgstr "ListenBrainz"
 msgid "Live"
 msgstr ""
 
+msgid "Load More"
+msgstr ""
+
 #, fuzzy
 #| msgid "Local File Access"
 msgid "Load file contents"
@@ -3898,6 +4028,15 @@ msgstr "Přístup k místním souborům"
 #| msgid "Loading folders..."
 msgid "Loading cached lookups..."
 msgstr "Načítání složek..."
+
+msgid "Loading charts..."
+msgstr ""
+
+msgid "Loading playlists..."
+msgstr ""
+
+msgid "Loading tracks..."
+msgstr ""
 
 #, fuzzy
 #| msgid "Saving..."
@@ -4186,6 +4325,9 @@ msgstr "Metadata"
 msgid "Middle-click an item"
 msgstr ""
 
+msgid "Migu Music"
+msgstr ""
+
 msgid "Minimize overview"
 msgstr ""
 
@@ -4287,6 +4429,12 @@ msgstr "Nejčastěji přeskakované"
 msgid "Motion"
 msgstr "Pozice"
 
+msgid "Move Down"
+msgstr ""
+
+msgid "Move Up"
+msgstr ""
+
 msgid "Move down"
 msgstr "Posunout dolů"
 
@@ -4331,8 +4479,14 @@ msgstr ""
 msgid "Multi-selection"
 msgstr "Výběr"
 
+msgid "Multi-source streaming and local music player powered by musid-dli."
+msgstr ""
+
 msgid "Music Folder"
 msgstr "Hudební složka"
+
+msgid "Music Services"
+msgstr ""
 
 msgid "Music access permission was denied"
 msgstr ""
@@ -4463,6 +4617,20 @@ msgstr "MusicBrainz"
 msgid "Musical key"
 msgstr "Hudební složka"
 
+#, fuzzy
+#| msgid "Connect"
+msgid "Musid Connect"
+msgstr "Připojit"
+
+msgid "Musid JSON"
+msgstr ""
+
+msgid "Musid data folder"
+msgstr "Složka s daty aplikace Musid"
+
+msgid "Musid stores lyrics in its data folder. This will duplicate the lyrics."
+msgstr ""
+
 msgid "Mute"
 msgstr "Ztlumit"
 
@@ -4519,6 +4687,9 @@ msgstr "Vyžaduje pozornost"
 msgid "Needs review"
 msgstr "Přehled"
 
+msgid "NetEase Cloud Music"
+msgstr ""
+
 msgid "NetEase"
 msgstr "NetEase"
 
@@ -4532,6 +4703,9 @@ msgstr "Nikdy nepřehráno"
 #| msgid "Never Played"
 msgid "Never played"
 msgstr "Nikdy nepřehráno"
+
+msgid "New Musid releases from GitHub"
+msgstr ""
 
 msgid "New Playlist"
 msgstr "Nový playlist"
@@ -4971,6 +5145,11 @@ msgstr "Složka"
 
 #, fuzzy
 #| msgid "Connect"
+msgid "Open Musid Connect"
+msgstr "Připojit"
+
+#, fuzzy
+#| msgid "Connect"
 msgid "Open Rufin Connect"
 msgstr "Připojit"
 
@@ -5023,8 +5202,14 @@ msgstr "Složka"
 msgid "Open on server"
 msgstr "Otevřít v Navidrome"
 
+msgid "Open on service"
+msgstr ""
+
 msgid "Open release notes"
 msgstr "Otevřít poznámky k verzi"
+
+msgid "Open room when Musid starts"
+msgstr ""
 
 msgid "Open room when Rufin starts"
 msgstr ""
@@ -5154,6 +5339,9 @@ msgstr "Heslo"
 msgid "Password"
 msgstr "Heslo"
 
+msgid "Paste a browser Cookie header (key=value; ...)"
+msgstr ""
+
 msgid "Paste"
 msgstr "Vložit"
 
@@ -5224,6 +5412,9 @@ msgstr "Jednoduché texty"
 #| msgid "Play filter"
 msgid "Play (shuffled)"
 msgstr "Filtr přehrání"
+
+msgid "Play All"
+msgstr ""
 
 #, fuzzy
 #| msgid "Play Later"
@@ -5352,6 +5543,9 @@ msgstr "Nový playlist"
 msgid "Playlist File"
 msgstr "Název playlistu"
 
+msgid "Playlist Square"
+msgstr ""
+
 #, fuzzy
 #| msgid "Playlist name"
 msgid "Playlist file changed"
@@ -5409,6 +5603,9 @@ msgid "Port"
 msgstr ""
 
 msgid "Preamp"
+msgstr ""
+
+msgid "Prefer LX custom sources"
 msgstr ""
 
 msgid "Prefer distinct track covers"
@@ -5520,6 +5717,9 @@ msgstr ""
 msgid "Providers"
 msgstr "Složky"
 
+msgid "Proxy casting through Musid"
+msgstr "Proxy casting přes Musid"
+
 msgid "Proxy casting through Rufin"
 msgstr "Proxy casting přes Rufin"
 
@@ -5533,6 +5733,21 @@ msgid "Purple"
 msgstr "Fialová"
 
 msgid "Q"
+msgstr ""
+
+msgid "QQ Music"
+msgstr ""
+
+msgid "QR Login"
+msgstr ""
+
+msgid "QR code expired — click Refresh"
+msgstr ""
+
+msgid "QR code expired — generating a new one..."
+msgstr ""
+
+msgid "QR login failed"
 msgstr ""
 
 msgid "Quality"
@@ -5646,6 +5861,9 @@ msgstr "Nedávno vydané"
 msgid "Recommended when your server provides one"
 msgstr "Doporučeno, pokud to váš server poskytuje"
 
+msgid "Recommended"
+msgstr ""
+
 msgid "Reconnect"
 msgstr "Znovu se připojit"
 
@@ -5677,6 +5895,9 @@ msgstr "Opakovat"
 #| msgid "Rule actions"
 msgid "Reduce motion"
 msgstr "Akce založené na pravidlech"
+
+msgid "Refresh QR Code"
+msgstr ""
 
 #, fuzzy
 #| msgid "Searching will start automatically"
@@ -5744,6 +5965,9 @@ msgstr "Vydání"
 msgid "Released {year}"
 msgstr "Datum vydání"
 
+msgid "Reload Script"
+msgstr ""
+
 #, fuzzy
 #| msgid "Removed from favorites"
 msgid "Reload from file"
@@ -5761,6 +5985,9 @@ msgid "Reload to apply changes"
 msgstr ""
 
 msgid "Reload"
+msgstr ""
+
+msgid "Reloaded"
 msgstr ""
 
 msgid "Remix"
@@ -6247,6 +6474,9 @@ msgstr ""
 msgid "Save the queue to {server}"
 msgstr ""
 
+msgid "Save to Playlists"
+msgstr ""
+
 msgid "Save"
 msgstr "Uložit"
 
@@ -6270,6 +6500,9 @@ msgstr[2] ""
 #| msgid "Saved to"
 msgid "Saved preset"
 msgstr "Uložit do"
+
+msgid "Saved to Playlists"
+msgstr ""
 
 msgid "Saved to"
 msgstr "Uložit do"
@@ -6304,6 +6537,12 @@ msgstr "Uloženo"
 msgid "Saving..."
 msgstr "Ukládání..."
 
+msgid "Scan with the mobile app to sign in"
+msgstr ""
+
+msgid "Scanned — confirm on your phone"
+msgstr ""
+
 #, fuzzy
 #| msgid "No matching tracks"
 msgid "Scanning tracks"
@@ -6319,6 +6558,9 @@ msgid "Scheduled Backup Password"
 msgstr ""
 
 msgid "Scheduled backup password saved"
+msgstr ""
+
+msgid "Script URL"
 msgstr ""
 
 msgid "Script"
@@ -6348,6 +6590,9 @@ msgstr "MusicBrainz"
 #| msgid "Search Again"
 msgid "Search and commands"
 msgstr "Hledat znovu"
+
+msgid "Search and playback"
+msgstr ""
 
 #, fuzzy
 #| msgid "Search Lyrics"
@@ -6387,6 +6632,9 @@ msgstr "Hledat texty"
 msgid "Search playlists"
 msgstr "Chytré playlisty"
 
+msgid "Search playlists..."
+msgstr ""
+
 msgid "Search preferences"
 msgstr "Možnosti vyhledávání"
 
@@ -6410,6 +6658,9 @@ msgstr "Toto není dostupné"
 
 msgid "Search"
 msgstr "Hledat"
+
+msgid "Search, playback, and daily charts"
+msgstr ""
 
 #, fuzzy
 #| msgid "Searching..."
@@ -6606,6 +6857,9 @@ msgstr "Server"
 msgid "Servers"
 msgstr "Server"
 
+msgid "Service Accounts"
+msgstr ""
+
 #, fuzzy
 #| msgid "Show external service icons on album and artist pages"
 msgid "Service icons on album and artist pages"
@@ -6615,6 +6869,9 @@ msgstr "Zobrazit ikony externích služeb na stránkách alb a interpretů"
 #| msgid "Servers"
 msgid "Services"
 msgstr "Servery"
+
+msgid "Session expired"
+msgstr ""
 
 msgid "Set Up"
 msgstr ""
@@ -6652,6 +6909,9 @@ msgstr ""
 msgid "Share invite"
 msgstr "Sdílený tajný klíč"
 
+msgid "Share of the picks that come from the server; Musid picks the rest"
+msgstr ""
+
 msgid "Share of the picks that come from the server; Rufin picks the rest"
 msgstr ""
 
@@ -6682,8 +6942,8 @@ msgstr ""
 
 #, fuzzy
 #| msgid "Show Rufin"
-msgid "Show Rufin in headline"
-msgstr "Zobrazit Rufin"
+msgid "Show Musid in headline"
+msgstr "Zobrazit Musid"
 
 msgid "Show Rufin"
 msgstr "Zobrazit Rufin"
@@ -6831,6 +7091,9 @@ msgstr ""
 msgid "Sign In with Password"
 msgstr ""
 
+msgid "Sign Out"
+msgstr ""
+
 msgid "Sign in again"
 msgstr ""
 
@@ -6844,6 +7107,12 @@ msgid "Sign in with a code"
 msgstr ""
 
 msgid "Sign in"
+msgstr ""
+
+msgid "Signed in"
+msgstr ""
+
+msgid "Signed out"
 msgstr ""
 
 #, fuzzy
@@ -7034,6 +7303,9 @@ msgstr "{count} skladba"
 #| msgid "Mood tracks"
 msgid "Soundtracks"
 msgstr "Skladby podle nálady"
+
+msgid "Source Settings"
+msgstr ""
 
 #, fuzzy
 #| msgid "Metadata editing is no longer available"
@@ -7801,6 +8073,9 @@ msgstr ""
 msgid "Use API key"
 msgstr "Použít API klíč"
 
+msgid "Use Musid data folder"
+msgstr "Použít datovou složku aplikace Musid"
+
 msgid "Use Rufin data folder"
 msgstr "Použít datovou složku aplikace Rufin"
 
@@ -8006,6 +8281,9 @@ msgstr "Indikátor průběhu ve formě vlnové křivky"
 msgid "Waveform"
 msgstr "Indikátor průběhu ve formě vlnové křivky"
 
+msgid "WeChat QR"
+msgstr ""
+
 msgid "WebDAV / Nextcloud"
 msgstr ""
 
@@ -8026,6 +8304,11 @@ msgstr ""
 
 msgid "Weighting"
 msgstr ""
+
+#, fuzzy
+#| msgid "Connection"
+msgid "Welcome to Musid"
+msgstr "Spojení"
 
 #, fuzzy
 #| msgid "Connection"
@@ -8275,6 +8558,9 @@ msgstr "je"
 #| msgid "Last played"
 msgid "months"
 msgstr "Naposledy hrálo"
+
+msgid "musid"
+msgstr ""
 
 msgid "not in the last"
 msgstr ""
@@ -8699,742 +8985,3 @@ msgstr ""
 msgctxt "Windows installer"
 msgid "Welcome to Rufin Setup"
 msgstr ""
-
-#, fuzzy
-#~| msgid "Couldn't load this folder"
-#~ msgid "Could not load related tracks"
-#~ msgstr "Nelze načíst tuto složku"
-
-#, fuzzy
-#~| msgid "Loading folders..."
-#~ msgid "Loading related tracks..."
-#~ msgstr "Načítání složek..."
-
-#, fuzzy
-#~| msgid "This isn't available"
-#~ msgid "Lyrics and visualizer"
-#~ msgstr "Toto není dostupné"
-
-#, fuzzy
-#~| msgid "No matching tracks"
-#~ msgid "No related tracks found"
-#~ msgstr "Žádné odpovídající skladby"
-
-#, fuzzy
-#~| msgid "Slate"
-#~ msgid "Related"
-#~ msgstr "Šedá"
-
-#, fuzzy
-#~| msgid "Show sidebar"
-#~ msgid "Sidebar"
-#~ msgstr "Zobrazit postranní panel"
-
-#~ msgid "Close app window"
-#~ msgstr "Zavřít okno aplikace"
-
-#, fuzzy
-#~| msgid "Play random (play later)"
-#~ msgid "Mix (play later)"
-#~ msgstr "Přehrát náhodně (později)"
-
-#, fuzzy
-#~| msgid "Play random (play next)"
-#~ msgid "Mix (play next)"
-#~ msgstr "Přehrát náhodně (příště)"
-
-#, fuzzy
-#~| msgid "No source"
-#~ msgid "Next source"
-#~ msgstr "Žádný zdroj"
-
-#~ msgid "Previous audio device"
-#~ msgstr "Předchozí zvukové zařízení"
-
-#~ msgid "Quit Rufin"
-#~ msgstr "Ukončit Rufin"
-
-#, fuzzy
-#~| msgid "Search Again"
-#~ msgid "Search in page"
-#~ msgstr "Hledat znovu"
-
-#~ msgid "Show lyrics in the right panel"
-#~ msgstr "Zobrazit text skladby v pravém panelu"
-
-#~ msgid "Show visualizer and lyrics in the right panel"
-#~ msgstr "Zobrazit vizualizér a texty písní v pravém panelu"
-
-#~ msgid "Show visualizer in the right panel"
-#~ msgstr "Zobrazit vizualizátor v pravém panelu"
-
-#~ msgid "Sidebar route by position"
-#~ msgstr "Rozložení postranního panelu podle pozice"
-
-#, fuzzy
-#~| msgid "Sidebar route by position"
-#~ msgid "Source by position"
-#~ msgstr "Rozložení postranního panelu podle pozice"
-
-#~ msgid "Position"
-#~ msgstr "Pozice"
-
-#, fuzzy
-#~| msgid "Search Lyrics"
-#~ msgid "Clear waveform cache"
-#~ msgstr "Hledat Texty"
-
-#~ msgid "Crossfade mode"
-#~ msgstr "Režim prolínání"
-
-#~ msgid "Gapless mode"
-#~ msgstr "Režim přehrávání bez mezer"
-
-#~ msgid "Gapless"
-#~ msgstr "Přehrávání bez mezer"
-
-#, fuzzy
-#~| msgid "Waveform seekbar"
-#~ msgid "Store waveforms"
-#~ msgstr "Indikátor průběhu ve formě vlnové křivky"
-
-#~ msgid "Transition mode"
-#~ msgstr "Režim přechodu"
-
-#, fuzzy
-#~| msgid "Waveform seekbar"
-#~ msgid "Waveforms"
-#~ msgstr "Indikátor průběhu ve formě vlnové křivky"
-
-#, fuzzy
-#~| msgid "Local File Access"
-#~ msgid "Local imports and access"
-#~ msgstr "Přístup k místním souborům"
-
-#, fuzzy
-#~| msgid "No network devices found"
-#~ msgid "New release is available"
-#~ msgstr "Nebyly nalezeny žádné sítové zařízení"
-
-#, fuzzy
-#~| msgid "Download started"
-#~ msgid "Downloading artwork"
-#~ msgstr "Stahování začalo"
-
-#, fuzzy
-#~| msgid "Downloads"
-#~ msgid "Downloading lyrics"
-#~ msgstr "Stahování"
-
-#, fuzzy
-#~| msgid "Lyrics settings"
-#~ msgid "Backup Settings"
-#~ msgstr "Nastavení textu skladeb"
-
-#, fuzzy
-#~| msgid "Lyrics loaded"
-#~ msgid "Local storage"
-#~ msgstr "Texty skladeb načteny"
-
-#~ msgid "Romaji"
-#~ msgstr "Rómadži (romanizace japonštiny)"
-
-#, fuzzy
-#~| msgid "Auto DJ"
-#~ msgid "Auto"
-#~ msgstr "Auto DJ"
-
-#, fuzzy
-#~| msgid "Saved"
-#~ msgid "Unsaved"
-#~ msgstr "Uloženo"
-
-#~ msgid "Prefer translations"
-#~ msgstr "Upřednostnit překlady"
-
-#~ msgid "Pronunciation"
-#~ msgstr "Výslovnost"
-
-#, fuzzy
-#~| msgid "Smart Playlist"
-#~ msgid "Edit Playlist"
-#~ msgstr "Chytrý Playlist"
-
-#~ msgid "Queue a track to begin"
-#~ msgstr "Zařadit skladbu na začátek fronty"
-
-#, fuzzy
-#~| msgid "All Music"
-#~ msgid "Music"
-#~ msgstr "Všechna hudba"
-
-#~ msgid "Troubleshooting"
-#~ msgstr "Řešení problémů"
-
-#~ msgid "Favorite tracks, plus tracks from favorite albums and artists"
-#~ msgstr "Oblíbené skladby, plus skladby z oblíbených alb a interpretů"
-
-#~ msgid "Play genre"
-#~ msgstr "Přehrát žánr"
-
-#~ msgid "Play mood"
-#~ msgstr "Poslouchejte podle nálady"
-
-#~ msgid "Play playlist"
-#~ msgstr "Přehrát playlist"
-
-#, fuzzy
-#~| msgid "Drag to reorder"
-#~ msgid "Drag to reorder."
-#~ msgstr "Přetažením změňte pořadí"
-
-#, fuzzy
-#~| msgid "Home Blocks"
-#~ msgid "Home blocks"
-#~ msgstr "Bloky domovské stránky"
-
-#~ msgid "128 kbps"
-#~ msgstr "128 kbps"
-
-#~ msgid "192 kbps"
-#~ msgstr "192 kbps"
-
-#~ msgid "256 kbps"
-#~ msgstr "256 kbps"
-
-#~ msgid "320 kbps"
-#~ msgstr "320 kbps"
-
-#~ msgid "kbps"
-#~ msgstr "kbps"
-
-#~ msgid "All tracks"
-#~ msgstr "Všechny skladby"
-
-#~ msgid "Any genre"
-#~ msgstr "Všechny žánry"
-
-#~ msgid "Only played tracks"
-#~ msgstr "Pouze přehrané skladby"
-
-#~ msgid "Only unplayed tracks"
-#~ msgstr "Pouze nepřehrané skladby"
-
-#~ msgid "Play random"
-#~ msgstr "Přehrát náhodně"
-
-#, fuzzy
-#~| msgid "Maximum year"
-#~ msgid "Use maximum year"
-#~ msgstr "Maximální rok"
-
-#, fuzzy
-#~| msgid "Minimum year"
-#~ msgid "Use minimum year"
-#~ msgstr "Minimální rok"
-
-#~ msgid ". You only need to fill email and an application name parts"
-#~ msgstr ". Stačí vyplnit pouze e-mail a název části aplikace"
-
-#~ msgid "Default left sidebar"
-#~ msgstr "Výchozí levý postranní panel"
-
-#~ msgid "Default right sidebar"
-#~ msgstr "Výchozí pravý postranní panel"
-
-#~ msgid "Enter API credentials first"
-#~ msgstr "Nejprve zadejte přihlašovací údaje k API"
-
-#, fuzzy
-#~| msgid "Connection"
-#~ msgid "File connections"
-#~ msgstr "Spojení"
-
-#~ msgid "Get token"
-#~ msgstr "Získat token"
-
-#~ msgid "If you do not have API keys, create them"
-#~ msgstr "Pokud nemáte klíče API, vytvořte si je"
-
-#~ msgid "Libre.fm scrobbling"
-#~ msgstr "Scrobblování na Libre.fm"
-
-#~ msgid "Libre.fm"
-#~ msgstr "Libre.fm"
-
-#~ msgid "Metadata source"
-#~ msgstr "Zdroj metadat"
-
-#~ msgid "Move provider down"
-#~ msgstr "Posunout poskytovatele dolů"
-
-#~ msgid "Move provider up"
-#~ msgstr "Posunout poskytovatele nahoru"
-
-#~ msgid "Narrow left sidebar"
-#~ msgstr "Úzký levý postranní panel"
-
-#~ msgid "Pins"
-#~ msgstr "Připnuto"
-
-#~ msgid "Source to use for cover images and song/artist links"
-#~ msgstr "Zdroj pro získání obálky a odkazů na skladbu/interpreta"
-
-#, fuzzy
-#~| msgid "Slate"
-#~ msgid "Apply Template"
-#~ msgstr "Šedá"
-
-#, fuzzy
-#~| msgid "DirectSound"
-#~ msgid "Direction"
-#~ msgstr "DirectSound"
-
-#, fuzzy
-#~| msgid "Most Played"
-#~ msgid "Most Played (Monthly)"
-#~ msgstr "Nejčastěji přehrávané"
-
-#, fuzzy
-#~| msgid "Most Played"
-#~ msgid "Most Played (Weekly)"
-#~ msgstr "Nejčastěji přehrávané"
-
-#, fuzzy
-#~| msgid "Most Played"
-#~ msgid "Most Played (Yearly)"
-#~ msgstr "Nejčastěji přehrávané"
-
-#~ msgid "Sort"
-#~ msgstr "Seřadit"
-
-#, fuzzy
-#~| msgid "Slate"
-#~ msgid "Template"
-#~ msgstr "Šedá"
-
-#~ msgid "Privacy and Security"
-#~ msgstr "Soukromí a bezpečnost"
-
-#, fuzzy
-#~| msgid "Remove"
-#~ msgid "Remote"
-#~ msgstr "Odebrat"
-
-#~ msgid "Server lyrics are off in private mode"
-#~ msgstr "V soukromém režimu nejsou texty skladeb ze serveru k dispozici"
-
-#, fuzzy
-#~| msgid "No folder selected"
-#~ msgid "Artwork cache cleared"
-#~ msgstr "Nebyla vybrána žádná složka"
-
-#, fuzzy
-#~| msgid "Connecting to music server..."
-#~ msgid "Connect your music servers or local folders."
-#~ msgstr "Připojování k hudebnímu serveru..."
-
-#~ msgid "Download quality"
-#~ msgstr "Kvalita stažení"
-
-#, fuzzy
-#~| msgid "Refresh section"
-#~ msgid "Refresh source"
-#~ msgstr "Obnovit sekci"
-
-#, fuzzy
-#~| msgid "Server Library"
-#~ msgid "Search library"
-#~ msgstr "Knihovna na serveru"
-
-#, fuzzy
-#~| msgid "Search Lyrics"
-#~ msgid "Search tracks"
-#~ msgstr "Hledat Texty"
-
-#~ msgid "Add to Pins"
-#~ msgstr "Připnout"
-
-#~ msgid "Refresh section"
-#~ msgstr "Obnovit sekci"
-
-#~ msgid "Remove from Pins"
-#~ msgstr "Odepnout"
-
-#~ msgid ""
-#~ "This removes the server, cached library metadata, queue snapshot, and "
-#~ "saved token for"
-#~ msgstr ""
-#~ "Tímto se odstraní server, metadata knihovny uložená v mezipaměti, snímek "
-#~ "fronty a uložený token pro"
-
-#, fuzzy
-#~| msgid "Saved Sources"
-#~ msgid "Applying profile"
-#~ msgstr "Uložené zdroje"
-
-#, fuzzy
-#~| msgid "Saved Sources"
-#~ msgid "Checking profile"
-#~ msgstr "Uložené zdroje"
-
-#, fuzzy
-#~| msgid "Connection failed"
-#~ msgid "Connect file"
-#~ msgstr "Spojení selhalo"
-
-#, fuzzy
-#~| msgid "Connection"
-#~ msgid "Export to connection"
-#~ msgstr "Spojení"
-
-#, fuzzy
-#~| msgid "Waiting for connection"
-#~ msgid "Import from connection"
-#~ msgstr "Čekání na připojení"
-
-#, fuzzy
-#~| msgid "Saved Sources"
-#~ msgid "Importing profile"
-#~ msgstr "Uložené zdroje"
-
-#, fuzzy
-#~| msgid "Local Folders"
-#~ msgid "Local folder"
-#~ msgstr "Místní složky"
-
-#, fuzzy
-#~| msgid "Local music folder"
-#~ msgid "Local music folders"
-#~ msgstr "Místní hudební složka"
-
-#, fuzzy
-#~| msgid "Connection"
-#~ msgid "No file connections"
-#~ msgstr "Spojení"
-
-#, fuzzy
-#~| msgid "Selection"
-#~ msgid "Preparing collection"
-#~ msgstr "Výběr"
-
-#, fuzzy
-#~| msgid "Selection"
-#~ msgid "Receiving collection"
-#~ msgstr "Výběr"
-
-#, fuzzy
-#~| msgid "Release date"
-#~ msgid "Reset database"
-#~ msgstr "Datum vydání"
-
-#, fuzzy
-#~| msgid "Release date"
-#~ msgid "Reset database?"
-#~ msgstr "Datum vydání"
-
-#, fuzzy
-#~| msgid "Search Again"
-#~ msgid "Saving changes"
-#~ msgstr "Hledat znovu"
-
-#, fuzzy
-#~| msgid "Add folder"
-#~ msgid "Use folder"
-#~ msgstr "Přidat složku"
-
-#, fuzzy
-#~| msgid "Waiting for connection"
-#~ msgid "Waiting for a peer"
-#~ msgstr "Čekání na připojení"
-
-#, fuzzy
-#~| msgid "Download started"
-#~ msgid "Download artwork"
-#~ msgstr "Stahování začalo"
-
-#, fuzzy
-#~| msgid "Downloads"
-#~ msgid "Download lyrics"
-#~ msgstr "Stahování"
-
-#, fuzzy
-#~| msgid "Preset"
-#~ msgid "Paste preset"
-#~ msgstr "Předvolba"
-
-#, fuzzy
-#~| msgid "Preset"
-#~ msgid "Preset 1"
-#~ msgstr "Předvolba"
-
-#, fuzzy
-#~| msgid "Preset"
-#~ msgid "Preset 2"
-#~ msgstr "Předvolba"
-
-#, fuzzy
-#~| msgid "Preset"
-#~ msgid "Preset 3"
-#~ msgstr "Předvolba"
-
-#, fuzzy
-#~| msgid "Preset"
-#~ msgid "Preset 4"
-#~ msgstr "Předvolba"
-
-#, fuzzy
-#~| msgid "Preset"
-#~ msgid "Preset 5"
-#~ msgstr "Předvolba"
-
-#, fuzzy
-#~| msgid "Preset"
-#~ msgid "Preset saved"
-#~ msgstr "Předvolba"
-
-#, fuzzy
-#~| msgid "Saved"
-#~ msgid "Save..."
-#~ msgstr "Uloženo"
-
-#, fuzzy
-#~| msgid "Lyrics settings"
-#~ msgid "Use output settings"
-#~ msgstr "Nastavení textu skladeb"
-
-#~ msgid "Identify"
-#~ msgstr "Identifikovat"
-
-#~ msgid "Identifying..."
-#~ msgstr "Identifikace..."
-
-#~ msgid "Multiple values"
-#~ msgstr "Více hodnot"
-
-#~ msgid "Undo identified value"
-#~ msgstr "Vrátit zpět určenou hodnotu"
-
-#~ msgid "Generate and cache waveforms for the current track"
-#~ msgstr "Vygenerovat a uložit do mezipaměti průběhy pro aktuální skladbu"
-
-#~ msgid "Keep album transitions gapless when possible"
-#~ msgstr ""
-#~ "Pokud je to možné, zachovejte plynulé přechody mezi skladbami v albu"
-
-#, fuzzy
-#~| msgid "Sources"
-#~ msgid "Adding source"
-#~ msgstr "Zdroje"
-
-#, fuzzy
-#~| msgid "Saving..."
-#~ msgid "Applying..."
-#~ msgstr "Ukládání..."
-
-#, fuzzy
-#~| msgid "Saved Sources"
-#~ msgid "Changing source"
-#~ msgstr "Uložené zdroje"
-
-#, fuzzy
-#~| msgid "Connection failed"
-#~ msgid "Connect folder"
-#~ msgstr "Spojení selhalo"
-
-#, fuzzy
-#~| msgid "Connection"
-#~ msgid "Connecting"
-#~ msgstr "Spojení"
-
-#, fuzzy
-#~| msgid "This isn't available"
-#~ msgid "Media available"
-#~ msgstr "Toto není dostupné"
-
-#, fuzzy
-#~| msgid "Preparing library..."
-#~ msgid "Preparing smaller media"
-#~ msgstr "Příprava knihovny..."
-
-#, fuzzy
-#~| msgid "Secure storage"
-#~ msgid "Profile storage"
-#~ msgstr "Bezpečné úložiště"
-
-#, fuzzy
-#~| msgid "Refresh"
-#~ msgid "Refreshing"
-#~ msgstr "Obnovit"
-
-#, fuzzy
-#~| msgid "This device"
-#~ msgid "Set up this device"
-#~ msgstr "Toto zařízení"
-
-#~ msgid "Local file mapping is no longer available"
-#~ msgstr "Mapování místních souborů již není k dispozici"
-
-#~ msgid "Added to favorites"
-#~ msgstr "Přidat do oblíbených"
-
-#~ msgid "Auto DJ off"
-#~ msgstr "Auto DJ vypnuto"
-
-#~ msgid "Auto DJ on"
-#~ msgstr "Auto DJ zapnuto"
-
-#~ msgid "Removed from favorites"
-#~ msgstr "Odebrat z oblíbených"
-
-#~ msgid "Secure storage"
-#~ msgstr "Bezpečné úložiště"
-
-#~ msgid "Shuffle off"
-#~ msgstr "Promíchání vypnuto"
-
-#~ msgid "Shuffle on"
-#~ msgstr "Promíchání zapnuto"
-
-#, fuzzy
-#~| msgid "Waiting for connection"
-#~ msgid "Waiting for media provider"
-#~ msgstr "Čekání na připojení"
-
-#~ msgid "Increases memory usage"
-#~ msgstr "Zvyšuje využití paměti"
-
-#~ msgid ""
-#~ "These folders are combined into the Local source and shown through folder "
-#~ "browsing"
-#~ msgstr ""
-#~ "Tyto složky jsou sloučeny do lokálního zdroje a zobrazeny při procházení "
-#~ "složek"
-
-#~ msgid "Remove Local Folder"
-#~ msgstr "Odebrat místní složku"
-
-#~ msgid "Prefer server playlist covers"
-#~ msgstr "Upřednostnit obaly playlistů ze serveru"
-
-#~ msgid "Artist / Album"
-#~ msgstr "Interpret / Album"
-
-#~ msgid "Rename Playlist"
-#~ msgstr "Přejmenovat Playlist"
-
-#~ msgid "Choose an existing local folder"
-#~ msgstr "Vyberte existující lokální složku"
-
-#~ msgid "Save Mapping"
-#~ msgstr "Uložit mapování"
-
-#~ msgid "Save to rescan"
-#~ msgstr "Uložit pro opětovné naskenování"
-
-#~ msgid "Lyrics settings"
-#~ msgstr "Nastavení textu skladeb"
-
-#~ msgid "Enable equalizer"
-#~ msgstr "Zapnout equalizer"
-
-#~ msgid ""
-#~ "This uses Jellyfin API for play radio, necessary if you want "
-#~ "recommendation plugins to work"
-#~ msgstr ""
-#~ "Toto používá Jellyfin API pro přehrávání rádia, což je nezbytné, pokud "
-#~ "chcete, aby pluginy pro doporučení fungovaly"
-
-#~ msgid "Saved, sync to preview matches"
-#~ msgstr "Uloženo, synchronizuje se s náhledem pro nalezení shod"
-
-#~ msgid "Jellyfin, Navidrome, or OpenSubsonic"
-#~ msgstr "Jellyfin, Navidrome, nebo OpenSubsonic"
-
-#~ msgid "No remote sources configured"
-#~ msgstr "Nebyly nakonfigurovány žádné vzdálené zdroje"
-
-#~ msgid ""
-#~ "Saved mapping. {direct} direct, {prefix} prefix, {metadata} metadata, "
-#~ "{unmatched} unmatched of {total} track"
-#~ msgid_plural ""
-#~ "Saved mapping. {direct} direct, {prefix} prefix, {metadata} metadata, "
-#~ "{unmatched} unmatched of {total} tracks"
-#~ msgstr[0] ""
-#~ "Uložené mapování. {direct} direct, {prefix} prefix, {metadata} metadata, "
-#~ "{unmatched} neshodné z {total} skladby"
-#~ msgstr[1] ""
-#~ "Uložené mapování. {direct} direct, {prefix} prefix, {metadata} metadata, "
-#~ "{unmatched} neshodné z {total} sladeb"
-#~ msgstr[2] ""
-#~ "Uložené mapování. {direct} direct, {prefix} prefix, {metadata} metadata, "
-#~ "{unmatched} neshodné z {total} sladeb"
-
-#~ msgid ""
-#~ "Unsaved changes. {direct} direct, {prefix} prefix, {metadata} metadata, "
-#~ "{unmatched} unmatched of {total} track"
-#~ msgid_plural ""
-#~ "Unsaved changes. {direct} direct, {prefix} prefix, {metadata} metadata, "
-#~ "{unmatched} unmatched of {total} tracks"
-#~ msgstr[0] ""
-#~ "Neuložené změny. {direct} direct, {prefix} prefix, {metadata} metadata, "
-#~ "{unmatched} neshoda z {total} skladby"
-#~ msgstr[1] ""
-#~ "Neuložené změny. {direct} direct, {prefix} prefix, {metadata} metadata, "
-#~ "{unmatched} neshoda z {total} skladeb"
-#~ msgstr[2] ""
-#~ "Neuložené změny. {direct} direct, {prefix} prefix, {metadata} metadata, "
-#~ "{unmatched} neshoda z {total} skladeb"
-
-#~ msgid "File path replacement"
-#~ msgstr "Nahrazení cesty k souboru"
-
-#~ msgid "Local file mapping"
-#~ msgstr "Mapování lokálních souborů"
-
-#~ msgid "Remove prefix"
-#~ msgstr "Odebrat prefix"
-
-#~ msgid ""
-#~ "Tap to the entry to load the lyrics and save in the app cache, click save "
-#~ "only if you also want to save it in your music folder"
-#~ msgstr ""
-#~ "Klepnutím na položku načtete text skladby a uložíte jej do mezipaměti "
-#~ "aplikace, klikněte na Uložit pouze v případě, že jej chcete uložit také "
-#~ "do složky s hudbou"
-
-#~ msgid "Reset equalizer"
-#~ msgstr "Resetovat equalizer"
-
-#~ msgid "Requires OpenSubsonic songLyrics v2"
-#~ msgstr "Vyžaduje OpenSubsonic songLyrics v2"
-
-#~ msgid "Other"
-#~ msgstr "Ostatní"
-
-#~ msgid "Play smart playlist"
-#~ msgstr "Přehrát chytrý playlist"
-
-#~ msgid "ALSA"
-#~ msgstr "ALSA"
-
-#~ msgid "Exit to tray"
-#~ msgstr "Ukončit do systémové lišty"
-
-#~ msgid "JACK"
-#~ msgstr "JACK"
-
-#~ msgid "PipeWire"
-#~ msgstr "PipeWire"
-
-#~ msgid "PulseAudio"
-#~ msgstr "PulseAudio"
-
-#~ msgid "WASAPI"
-#~ msgstr "WASAPI"
-
-#~ msgid "macOS"
-#~ msgstr "macOS"
-
-#~ msgid "Seconds"
-#~ msgstr "Sekundy"

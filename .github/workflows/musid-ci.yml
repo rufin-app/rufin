@@ -1,0 +1,97 @@
+name: Musid checks
+
+# Every push to the Musid branch, and every pull request into it: the formatting, the
+# translation template, the lints and the whole test suite, in the development container that
+# has the libraries Musid builds against.
+on:
+  push:
+    branches:
+      - musid-dli
+  pull_request:
+    branches:
+      - musid-dli
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: musid-checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Format, translations, lints, tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    env:
+      # The container's Cargo home, so step to step the registry is the one it filled.
+      CARGO_HOME: ${{ github.workspace }}/.local/container/home/.cargo
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+
+      - name: Set up development container
+        run: >-
+          RUFIN_CONTAINER_IMAGE=ghcr.io/rufin-app/rufin-dev:latest
+          RUFIN_CONTAINER_RUNTIME=docker scripts/container setup
+
+      - name: Check Rust formatting
+        run: scripts/container run none cargo fmt --all -- --check
+
+      - name: Check translation template
+        run: scripts/container run none cargo run --locked -p xtask -- generate i18n-template --check
+
+      - name: Check RefCell borrows
+        run: scripts/container run none just _ast-grep
+
+      - name: Check Rust lints
+        run: >-
+          scripts/container run none
+          cargo clippy --workspace --all-targets --locked
+          --features app-identity/development
+
+      - name: Run Rust tests
+        run: >-
+          scripts/container run none
+          cargo test --workspace --all-targets --locked
+          --features app-identity/development -- --test-threads 4
+
+  packages:
+    name: Linux package scripts
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Check the packaging scripts
+        run: |
+          set -euo pipefail
+          find packaging/linux packaging/aur/musid -name '*.sh' -print0 | xargs -0 -n1 bash -n
+          bash -n packaging/aur/musid/PKGBUILD.template
+          command -v shellcheck >/dev/null && shellcheck packaging/linux/*.sh packaging/linux/*/*.sh || true
+
+      # A fresh container has no registry index, and --frozen may not download one, so the
+      # check reads --locked: the index is fetched, and a lockfile that would have to change
+      # still fails.
+      - name: Check the pruned Linux workspace still resolves without changing its lockfile
+        run: |
+          set -euo pipefail
+          docker run --rm -v "$PWD:/src" registry.fedoraproject.org/fedora-minimal:45 bash -c '
+            set -euo pipefail
+            dnf -y -q --setopt=install_weak_deps=False install cargo >/dev/null
+            cd /src
+            cp packaging/linux/Cargo.toml Cargo.toml
+            cp packaging/linux/Cargo.lock Cargo.lock
+            before=$(sha256sum Cargo.lock)
+            cargo metadata --format-version 1 --locked >/dev/null
+            [ "$before" = "$(sha256sum Cargo.lock)" ]'
+          git checkout -- Cargo.toml Cargo.lock

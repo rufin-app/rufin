@@ -26,6 +26,8 @@ internal class SourceSetupConnection(private val model: RufinConnection, val sou
         private set
     var providers by mutableStateOf<List<Pair<String, String>>>(emptyList())
         private set
+    var musidServices by mutableStateOf<List<MusidProviderInfo>>(emptyList())
+        private set
     var ready by mutableStateOf(false)
         private set
     var working by mutableStateOf(false)
@@ -64,7 +66,8 @@ internal class SourceSetupConnection(private val model: RufinConnection, val sou
                 val runtime = service.runtime.value?.getOrThrow() ?: return@launch
                 val setup = runtime.source()
                 bridge = setup
-                providers = listOf("local" to "Local", "jellyfin" to "Jellyfin", "emby" to "Emby", "plex" to "Plex", "navidrome" to "Navidrome", "subsonic" to "OpenSubsonic", "webdav" to "WebDAV", "smb" to "SMB / Samba").map { (kind, title) -> kind to translate(title) }
+                musidServices = setup.musidProviders()
+                providers = listOf("local" to "Local", "jellyfin" to "Jellyfin", "emby" to "Emby", "plex" to "Plex", "navidrome" to "Navidrome", "subsonic" to "OpenSubsonic", "webdav" to "WebDAV", "smb" to "SMB / Samba", "musid" to "musid").map { (kind, title) -> kind to translate(title) }
                 sourceId?.let { form.load(withContext(Dispatchers.IO) { setup.editable(it) } ?: error(translate("Source is no longer available"))) }
                 ready = true
                 // Where the network needs no prompt, the list opens with what is on it.
@@ -103,6 +106,7 @@ internal class SourceSetupConnection(private val model: RufinConnection, val sou
         cancelAuthorization()
         form = SourceForm().also {
             it.kind = kind
+            if (kind == "musid") it.name = translate("musid")
             if (server != null && kind != "plex") { it.name = server.name; it.url = server.address; it.manualEmby = true }
         }
         discovery = null

@@ -1,4 +1,4 @@
-use crate::{ResolvedStream, configure_sources, ensure_gstreamer_initialized};
+use crate::{ResolvedStream, configure_stream_sources, ensure_gstreamer_initialized};
 use gst::glib;
 use gst::prelude::*;
 use gstreamer as gst;
@@ -104,8 +104,7 @@ impl DecodePipeline {
             .downcast_ref::<gst::Bin>()
             .expect("analysis pipeline");
         let decoder = bin.by_name("decoder").expect("analysis decoder");
-        let trust = stream.trust_invalid_certificate();
-        configure_sources(&decoder, move || trust);
+        configure_stream_sources(&decoder, stream);
         decoder.set_property("uri", stream.uri());
         let sink = bin.by_name("sink").expect("analysis sink");
         let bus = pipeline.bus().expect("analysis bus");

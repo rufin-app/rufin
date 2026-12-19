@@ -8,6 +8,9 @@ use crate::{SourceConfiguration, SourceError, SourceResult};
 
 impl SourceConfiguration {
     pub fn detail_web_url(&self, kind: &str, object_id: &str) -> SourceResult<String> {
+        if self.kind == crate::musid::KIND {
+            return crate::musid::detail_web_url(kind, object_id).ok_or(SourceError::NotFound);
+        }
         let id = entity_id(&self.kind, kind, object_id)?;
         let url = match self.kind.as_str() {
             "jellyfin" | "emby" => {

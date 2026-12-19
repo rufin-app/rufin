@@ -1,78 +1,69 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<svg width="128" height="128" viewBox="0 0 128 128" xmlns="http://www.w3.org/2000/svg" transform="translate(4,4)" stroke-linecap="round" stroke-linejoin="round">
-	<defs>
-		<linearGradient id="sheen-gradient" x1="32" x2="56" y1="32" y2="56" gradientUnits="userSpaceOnUse">
-			<stop stop-color="#252525" stop-opacity="0" offset="0"/>
-			<stop stop-color="#7b7b7b" stop-opacity=".7" offset=".5"/>
-			<stop stop-color="#252525" stop-opacity="0" offset="1"/>
-		</linearGradient>
-		<linearGradient id="front-gradient">
-			<stop stop-color="#ce3b2f" offset="0"/>
-			<stop stop-color="#f76a37" offset=".038"/>
-			<stop stop-color="#e94a2f" offset=".077"/>
-			<stop stop-color="#e94a2f" offset=".923"/>
-			<stop stop-color="#f76a37" offset=".962"/>
-			<stop stop-color="#ce3b2f" offset="1"/>
-		</linearGradient>
-		<clipPath id="speaker-clip">
-			<use href="#speaker-inside"/>
-		</clipPath>
-		<clipPath id="disc-clip">
-			<use href="#platter"/>
-		</clipPath>
-		<filter id="sheen-blur">
-			<feGaussianBlur stdDeviation="0.85 0.85"/>
-		</filter>
-	</defs>
-	<rect id="front" x="8" y="12" width="104" height="100" rx="8" ry="8" fill="url(#front-gradient)"/>
-	<rect id="speaker-inside" x="20" y="96" width="80" height="12" rx="4" ry="4" fill="#251221"/>
-	<g id="speaker-grill" fill="none" stroke="#6d2545" stroke-linecap="butt" stroke-linejoin="miter" stroke-width="2">
-		<g clip-path="url(#speaker-clip)">
-			<line x1="20" x2="100" y1="100" y2="100"/>
-			<line x1="20" x2="100" y1="104" y2="104"/>
-		</g>
-		<line x1="28" x2="28" y1="96" y2="108"/>
-		<line x1="36" x2="36" y1="96" y2="108"/>
-		<line x1="44" x2="44" y1="96" y2="108"/>
-		<line x1="52" x2="52" y1="96" y2="108"/>
-		<line x1="60" x2="60" y1="96" y2="108"/>
-		<line x1="68" x2="68" y1="96" y2="108"/>
-		<line x1="76" x2="76" y1="96" y2="108"/>
-		<line x1="84" x2="84" y1="96" y2="108"/>
-		<line x1="92" x2="92" y1="96" y2="108"/>
-	</g>
-	<rect id="surface" x="8" y="8" width="104" height="84" rx="8" ry="8" fill="#fc9342"/>
-	<circle id="platter-shadow" cx="44" cy="46" r="44" fill="#111"/>
-	<circle id="platter" cx="44" cy="44" r="44" fill="#252525"/>
-	<g id="grooves" fill="none" stroke="#525252" stroke-width="4">
-		<path d="m80 44a36 36 0 0 1-36 36"/>
-		<path d="m68 44a24 24 0 0 1-24 24"/>
-		<path d="m20 44a24 24 0 0 1 24-24"/>
-		<path d="m8 44a36 36 0 0 1 36-36"/>
-	</g>
-	<path d="m63 4-19 40 40-19-1e-6 -21zm-19 40-40 19-1e-7 21 21 1e-6z" clip-path="url(#disc-clip)" fill="url(#sheen-gradient)" filter="url(#sheen-blur)"/>
-	<circle id="disc-label" cx="44" cy="44" r="16" fill="#b3553c"/>
-	<circle id="disc-label2" cx="44" cy="44" r="4" fill="#fb7137"/>
-	<line id="spindle" x1="44" x2="44" y1="36" y2="44" stroke="#fff" stroke-width="2"/>
-	<line id="cartridge" x1="64" x2="64" y1="70" y2="74" stroke="#c0bfbc" stroke-width="2"/>
-	<g id="arm-shadow" fill="#deddda">
-		<line x1="100" x2="64" y1="52" y2="69" stroke="#deddda" stroke-width="6"/>
-		<rect x="102" y="50" width="1" height="2"/>
-		<rect x="61" y="67" width="1" height="2"/>
-		<circle cx="100" cy="28" r="8"/>
-	</g>
-	<path id="tonearm" d="m100 26v24l-36 17" fill="none" stroke="#fff" stroke-width="6"/>
-	<circle id="counterweight" cx="100" cy="26" r="8" fill="#fff"/>
-	<g id="controls-shadow" fill="#deddda">
-		<circle cx="104" cy="82" r="4"/>
-		<rect x="100" y="80" width="1" height="2"/>
-		<rect x="107" y="80" width="1" height="2"/>
-		<circle cx="104" cy="70" r="4"/>
-		<rect x="107" y="68" width="1" height="2"/>
-		<rect x="100" y="68" width="1" height="2"/>
-	</g>
-	<g id="controls" fill="#fff">
-		<circle cx="104" cy="80" r="4"/>
-		<circle cx="104" cy="68" r="4"/>
-	</g>
+<svg width="128" height="128" viewBox="0 0 128 128" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="base-edge" x1="12" y1="64" x2="116" y2="64" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#080c18"/>
+      <stop offset="0.12" stop-color="#1e294b"/>
+      <stop offset="0.5" stop-color="#10172b"/>
+      <stop offset="0.88" stop-color="#1e294b"/>
+      <stop offset="1" stop-color="#080c18"/>
+    </linearGradient>
+    <linearGradient id="chassis-surface" x1="20" y1="10" x2="108" y2="114" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#1b2544"/>
+      <stop offset="0.5" stop-color="#11172c"/>
+      <stop offset="1" stop-color="#0a0e1c"/>
+    </linearGradient>
+    <radialGradient id="ambient-core" cx="64" cy="60" r="46" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#38bdf8" stop-opacity="0.22"/>
+      <stop offset="0.55" stop-color="#6366f1" stop-opacity="0.12"/>
+      <stop offset="1" stop-color="#0a0e1c" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="ring-accent" x1="22" y1="22" x2="106" y2="106" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#22d3ee" stop-opacity="0.62"/>
+      <stop offset="0.5" stop-color="#818cf8" stop-opacity="0.30"/>
+      <stop offset="1" stop-color="#c084fc" stop-opacity="0.62"/>
+    </linearGradient>
+    <linearGradient id="wave-prism" x1="28" y1="36" x2="100" y2="90" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#22d3ee"/>
+      <stop offset="0.45" stop-color="#38bdf8"/>
+      <stop offset="0.75" stop-color="#818cf8"/>
+      <stop offset="1" stop-color="#c084fc"/>
+    </linearGradient>
+    <linearGradient id="top-rim" x1="64" y1="10" x2="64" y2="114" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.24"/>
+      <stop offset="0.35" stop-color="#ffffff" stop-opacity="0.05"/>
+      <stop offset="1" stop-color="#38bdf8" stop-opacity="0.12"/>
+    </linearGradient>
+    <filter id="glyph-glow" filterUnits="userSpaceOnUse" x="8" y="8" width="112" height="112">
+      <feGaussianBlur in="SourceGraphic" stdDeviation="3.6" result="blur"/>
+      <feColorMatrix in="blur" type="matrix"
+        values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 0.55 0" result="soft"/>
+      <feMerge>
+        <feMergeNode in="soft"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+
+  <!-- 3D bottom bevel -->
+  <rect x="12" y="16" width="104" height="104" rx="24" fill="url(#base-edge)"/>
+
+  <!-- Main studio squircle surface -->
+  <rect x="12" y="10" width="104" height="104" rx="24" fill="url(#chassis-surface)"/>
+  <rect x="12" y="10" width="104" height="104" rx="24" fill="url(#ambient-core)"/>
+  <rect x="12.75" y="10.75" width="102.5" height="102.5" rx="23.25" fill="none" stroke="url(#top-rim)" stroke-width="1.5"/>
+
+  <!-- Precision acoustic disc halo -->
+  <circle cx="64" cy="62" r="41" fill="none" stroke="url(#ring-accent)" stroke-width="1.75"/>
+  <circle cx="64" cy="62" r="34" fill="none" stroke="#ffffff" stroke-opacity="0.07" stroke-width="1.15"/>
+
+  <!-- Sculpted M-Waveform Monogram + Harmonic Spectrum Bars -->
+  <g filter="url(#glyph-glow)" stroke-linecap="round" stroke-linejoin="round">
+    <line x1="30" y1="55" x2="30" y2="69" stroke="#22d3ee" stroke-width="5.2" stroke-opacity="0.9"/>
+    <line x1="98" y1="55" x2="98" y2="69" stroke="#c084fc" stroke-width="5.2" stroke-opacity="0.9"/>
+    <path d="M 42 80 L 42 44 L 64 67 L 86 44 L 86 80"
+          fill="none"
+          stroke="url(#wave-prism)"
+          stroke-width="8.6"/>
+  </g>
 </svg>

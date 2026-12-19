@@ -144,13 +144,14 @@ fn manage_server_content(
         tr("Use local files for playback, lyrics, and supported metadata editing")
     };
     mapping_expander.set_subtitle(&subtitle);
-    content.append(&mapping_group);
-
-    content.append(&status);
-
-    remove.set_visible(access.is_some());
-    content.append(&actions);
-    connect_mapping_expander_visibility(&mapping_expander, &status, &actions);
+    let supports_local_mapping = !matches!(server.kind.as_str(), "musid" | "peer");
+    if supports_local_mapping {
+        content.append(&mapping_group);
+        content.append(&status);
+        remove.set_visible(access.is_some());
+        content.append(&actions);
+        connect_mapping_expander_visibility(&mapping_expander, &status, &actions);
+    }
 
     content.append(&server_actions_group(
         shell,

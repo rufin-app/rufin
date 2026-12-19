@@ -672,7 +672,7 @@ Function .onInstSuccess
     Exec '"$INSTDIR\bin\rufin.exe"'
     IfErrors 0 update_launch_done
     SetErrorLevel 6
-    StrCpy $UpdateResult '{"status":"failed","version":"${RUFIN_VERSION}","message":"Rufin was installed, but could not restart."}'
+    StrCpy $UpdateResult '{"status":"failed","version":"${RUFIN_VERSION}","message":"${RUFIN_DISPLAY_NAME} was installed, but could not restart."}'
     Call WriteUpdateResult
 
 update_launch_done:

@@ -1085,6 +1085,9 @@ async fn remote_response(
     } else {
         client.get(resource.stream.uri())
     };
+    for (name, value) in resource.stream.headers() {
+        upstream = upstream.header(name.as_str(), value.as_str());
+    }
     if let Some(range) = range {
         upstream = upstream.header(reqwest::header::RANGE, range);
     }

@@ -1,9 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <svg width="16px" height="16px" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg">
-	<style id="current-color-scheme" type="text/css"></style>
-	<rect class="ColorScheme-Text" fill="currentColor" opacity="0.5" width="11" height="3" x="2.5" y="12.5" />
-	<path class="ColorScheme-Text" fill="currentColor" d="m 2.5 0 a 2.5 2.5 0 0 0 -2.5 2.5 v 11 a 2.5 2.5 0 0 0 2.5 2.5 h 11 a 2.5 2.5 0 0 0 2.5 -2.5 v -11 a 2.5 2.5 0 0 0 -2.5 -2.5 z m 10.5 2 a 1 1 0 0 1 1 1 v 8 a 1 1 0 0 1 -1 1 h -10 a 1 1 0 0 1 -1 -1 v -8 a 1 1 0 0 1 1 -1 z m -1 11 a 1 1 0 0 1 0 2 h -8 a 1 1 0 0 1 0 -2 z"/>
-	<circle class="ColorScheme-Text" fill="currentColor" cx="7.002" cy="7.016" r="1.0005" />
-	<path class="ColorScheme-Text" fill="currentColor" d="m 11.004 6.78255 a 4.002 4.002 0 1 0 -1.750875 3.5351 a 4.002 4.002 0 0 0 0 0 a 1.334 1.334 0 0 1 -1.57412 -1.42738 a 2.001 2.001 0 1 1 1.21394 -1.24062 z" />
-	<path class="ColorScheme-Text" fill="currentColor" d="m 13.005 5.682 a 0.667 0.667 0 0 0 -1.334 0 v 1.52076 l -2.88144 1.18059 a 0.667 0.667 0 0 0 0.43355 1.2673 l 3.335 -1.334 a 0.667 0.667 0 0 0 0.44689 -0.63365 z" />
+  <style id="current-color-scheme" type="text/css"></style>
+  <path class="ColorScheme-Text" fill="currentColor"
+        d="M 3.5 1 A 2.5 2.5 0 0 0 1 3.5 L 1 12.5 A 2.5 2.5 0 0 0 3.5 15 L 12.5 15 A 2.5 2.5 0 0 0 15 12.5 L 15 3.5 A 2.5 2.5 0 0 0 12.5 1 Z M 3.5 2.5 L 12.5 2.5 A 1 1 0 0 1 13.5 3.5 L 13.5 12.5 A 1 1 0 0 1 12.5 13.5 L 3.5 13.5 A 1 1 0 0 1 2.5 12.5 L 2.5 3.5 A 1 1 0 0 1 3.5 2.5 Z"/>
+  <path class="ColorScheme-Text" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"
+        d="M 4.6 10.8 L 4.6 5.3 L 8 8.9 L 11.4 5.3 L 11.4 10.8"/>
 </svg>

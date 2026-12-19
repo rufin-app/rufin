@@ -35,7 +35,8 @@ const SETTINGS_FILE: &str = "rufin.toml";
 const ARTWORK_DIRECTORY: &str = "covers";
 const PLAYBACK_DIRECTORY: &str = "playback";
 const DOWNLOADS_DIRECTORY: &str = "downloads";
-const RELEASE_HISTORY_FILE: &str = "releases.json";
+// Not upstream's file: notes cached from Rufin's releases must not show as Musid's.
+const RELEASE_HISTORY_FILE: &str = "musid-releases.json";
 
 #[derive(Clone)]
 pub struct Paths {

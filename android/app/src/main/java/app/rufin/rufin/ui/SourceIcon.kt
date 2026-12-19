@@ -23,7 +23,7 @@ internal fun SourceIcon(kind: String, modifier: Modifier = Modifier.size(24.dp))
     }
     if (resource != null) Image(painterResource(resource), null, modifier)
     else RufinIcon(when (kind) {
-        "local" -> "rufin-cover-fallback-symbolic"
+        "local", "musid" -> "rufin-cover-fallback-symbolic"
         "peer" -> "rufin-phonelink-symbolic"
         else -> "rufin-network-server-symbolic"
     }, null, modifier)

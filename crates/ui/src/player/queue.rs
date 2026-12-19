@@ -1132,7 +1132,12 @@ pub(super) fn configure_queue_columns(
                 LibraryField::Year => queue_year_column(shell),
                 _ => queue_text_column(shell, *field),
             };
-            let width = if key == LibraryListKey::FullscreenTracks {
+            let width = if *field == LibraryField::TitleMerged {
+                crate::widgets::library_fields::column_fit_width(
+                    *field,
+                    crate::widgets::library_fields::column_width(*field),
+                )
+            } else if key == LibraryListKey::FullscreenTracks {
                 let width = crate::widgets::library_fields::column_fit_width(
                     *field,
                     crate::widgets::library_fields::column_width(*field),

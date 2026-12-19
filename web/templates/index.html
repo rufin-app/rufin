@@ -6,7 +6,7 @@
     <meta name="rufin-csrf" content="{{ page.csrf }}" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="dark light" />
-    <title>Rufin</title>
+    <title>Musid</title>
     <link rel="stylesheet" href="/app.css" />
     <link rel="icon" href="/icons/favicon.svg" type="image/svg+xml" />
     <link rel="manifest" href="/manifest.webmanifest" />
@@ -32,7 +32,7 @@
     <dialog id="login-dialog" aria-labelledby="login-title" {% if !page.connected %}open{% endif %}>
       <div class="login-heading">
         <img class="rufin-icon" src="/icons/rufin.svg" alt="" />
-        <h1 id="login-title">{{ localization::tr("Connect to Rufin") }}</h1>
+        <h1 id="login-title">{{ localization::tr("Connect to Musid") }}</h1>
       </div>
       {% if page.first_visit %}
       <form class="first-visit" method="post" action="/session/first-visit">
@@ -245,7 +245,7 @@
       <dialog id="about-dialog" aria-labelledby="about-title">
         <form method="dialog" class="about">
           <img class="rufin-icon" src="/icons/rufin.svg" alt="" />
-          <h2 id="about-title">Rufin</h2>
+          <h2 id="about-title">Musid</h2>
           <p class="version">{{ version }}</p>
           <section class="about-credits" aria-labelledby="about-icon">
             <h3 id="about-icon">{{ localization::tr("Rufin icon") }}</h3>
@@ -928,10 +928,12 @@
           <option value="open_subsonic">OpenSubsonic</option>
           <option value="web_dav">{{ localization::tr("WebDAV") }}</option>
           <option value="smb">{{ localization::tr("SMB / Samba") }}</option>
+          <option value="musid">{{ localization::tr("musid") }}</option>
         </select>
         <label for="source-label">{{ localization::tr("Name") }}</label
         ><input id="source-label" placeholder="{{ localization::tr("My music") }}" />
         <label id="source-playlist-save-row" hidden><input id="source-playlist-save" type="checkbox" />{{ localization::tr("Save playlist changes automatically") }}</label>
+        <div id="musid-fields" hidden></div>
         <div id="local-fields">
           <ul id="source-device-folders" hidden></ul>
           <label for="source-paths">{{ localization::tr("Music folders on the Rufin machine") }}</label
@@ -1001,7 +1003,7 @@
       <div id="welcome-choices">
         <header class="welcome-header">
           <img class="welcome-icon" src="/icons/rufin.svg" alt="" />
-          <h2 id="welcome-title">{{ localization::tr("Welcome to Rufin") }}</h2>
+          <h2 id="welcome-title">{{ localization::tr("Welcome to Musid") }}</h2>
           <p>{{ localization::tr("Choose where your music is. Add more places later in Preferences.") }}</p>
         </header>
         <div class="pref-group-header"><h4>{{ localization::tr("Found") }}</h4><span id="welcome-found-status" role="status"></span></div>

@@ -1,15 +1,15 @@
-# Building Rufin
+# Building Musid
 
 <p>
   <a href="Cargo.toml"><img alt="Rust 1.96+" src="https://img.shields.io/badge/rust-1.96%2B-f74c00?logo=rust"></a>
   <a href="https://gstreamer.freedesktop.org/"><img alt="GStreamer 1.26+" src="https://img.shields.io/badge/GStreamer-1.26%2B-3584E4?logo=gstreamer&amp;logoColor=white&amp;labelColor=2E3436"></a>
 </p>
 
-Start by cloning the repository. You can build Rufin natively or use our Linux development container if you want to keep dependencies outside of your system and have Docker or Podman available.
+Start by cloning the repository. You can build Musid natively or use its Linux development container if you want to keep dependencies outside of your system and have Docker or Podman available.
 
 ```bash
-git clone https://github.com/rufin-app/rufin.git
-cd Rufin
+git clone https://github.com/emoeem/musid.git
+cd musid
 ```
 
 ## Development container
@@ -23,7 +23,7 @@ This makes just commands go through the container development. If you want to bu
 
 ## Native build
 
-Building Rufin requires Rust 1.96 or newer, CMake 3.25 or newer, Ninja,
+Building Musid requires Rust 1.96 or newer, CMake 3.25 or newer, Ninja,
 pkg-config, GTK 4.20 or newer, libadwaita 1.9 or newer, and GStreamer 1.26 or
 newer. Packaging and translation checks additionally require `msgfmt` from gettext.
 
@@ -88,7 +88,7 @@ brew install \
 just run
 ```
 
-Local builds are shown as `Rufin (Development)` and use the isolated `Rufin.Devel` application
+Local builds are shown as `Musid (Development)` and use the isolated `Rufin.Devel` application
 identity. The first macOS `just run` or
 `just build` automatically creates the persistent local `Rufin Development` signing identity on macOS. The first signing operation may ask for access to the certificate's private
 key; **Always Allow** should keep this one-time.

@@ -1609,6 +1609,7 @@ async fn source_icon(
         "smb" => png!("smb"),
         "plex" => png!("plex"),
         "emby" => png!("emby"),
+        "musid" => png!("musid"),
         _ => return Err(error(StatusCode::NOT_FOUND, "Source icon not found")),
     })
 }
@@ -1680,9 +1681,7 @@ async fn icon(
     }
     if name == "rufin.svg" || name == "favicon.svg" {
         let svg =
-            include_str!("../../../resources/icons/hicolor/scalable/apps/app.rufin.rufin.svg")
-                .replacen("viewBox=\"0 0 128 128\"", "viewBox=\"0 0 112 112\"", 1)
-                .replacen(" transform=\"translate(4,4)\"", "", 1);
+            include_str!("../../../resources/icons/hicolor/scalable/apps/app.rufin.rufin.svg");
         return Ok(asset("image/svg+xml", svg));
     }
     let file = name

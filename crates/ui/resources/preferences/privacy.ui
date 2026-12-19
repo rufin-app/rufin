@@ -13,7 +13,7 @@
         </child>
         <child>
           <object class="AdwSwitchRow" id="cast_proxy_row">
-            <property name="title" translatable="yes">Proxy casting through Rufin</property>
+            <property name="title" translatable="yes">Proxy casting through Musid</property>
             <property name="subtitle" translatable="yes">Route server media through this device instead of sharing provider URLs with the renderer</property>
           </object>
         </child>

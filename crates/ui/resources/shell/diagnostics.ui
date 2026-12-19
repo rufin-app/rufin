@@ -29,13 +29,13 @@
                 <child>
                   <object class="AdwSwitchRow" id="debug">
                     <property name="title" translatable="yes">Debug logging</property>
-                    <property name="subtitle" translatable="yes">Include detailed Rufin diagnostics</property>
+                    <property name="subtitle" translatable="yes">Include detailed Musid diagnostics</property>
                   </object>
                 </child>
                 <child>
                   <object class="AdwActionRow">
                     <property name="title" translatable="yes">Include system information</property>
-                    <property name="subtitle" translatable="yes">Copied and saved logs start with Rufin’s version, the system, playback settings and library size</property>
+                    <property name="subtitle" translatable="yes">Copied and saved logs start with Musid’s version, the system, playback settings and library size</property>
                     <property name="activatable-widget">system</property>
                     <child type="suffix">
                       <object class="GtkMenuButton" id="system_details">

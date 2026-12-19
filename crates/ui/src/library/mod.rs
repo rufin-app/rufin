@@ -21,6 +21,7 @@ pub mod folders;
 pub(crate) mod grid_cells;
 mod grouped_detail;
 mod home;
+mod musid_discover;
 mod named_collections;
 mod named_detail;
 mod playlist_detail;

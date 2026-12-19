@@ -1,10 +1,47 @@
-# Rufin
+# Musid
+
+Musid is [Rufin](https://github.com/rufin-app/rufin) with a streaming source of its own. Everything
+below the next section describes the code both share and names it as its upstream does, Rufin;
+the app shows itself as Musid.
 
 Rufin plays local files, WebDAV and SMB shares, Jellyfin, Emby, Plex and Subsonic servers, and
 internet radio. Its clients are GTK (`crates/ui`) and Android (`crates/rufin-android`,
 `android/`). Headless (`crates/rufin-controller`) is a build that runs the same runtime without
 a UI, and the browser controller (`crates/web`, `web/`) controls a running Rufin on any of them.
 Rufin Connect syncs paired devices and runs listen-together rooms.
+
+## What Musid adds
+
+- `crates/sources/src/musid.rs` is the aggregated streaming source over the
+  [`musid-dli`](https://crates.io/crates/musid-dli) crate: NetEase Cloud Music, QQ Music, KuGou,
+  KuWo, Migu, Bilibili, Jamendo, YouTube Music and more behind one source, with search, daily
+  charts, the playlist square, QR and cookie sign-in and share-link import.
+  `crates/sources/src/musid_lx.rs` runs LX Music custom sources: the user's JavaScript scripts,
+  each in its own `node --permission` process (Node 20 spells the flag
+  `--experimental-permission`; the runtime probes both), resolving streams and lyrics a service
+  locks. A script is asked for by URL only over http(s); from the web controller the host must
+  also be off this machine and its local network.
+- Its pages are `crates/ui/src/library/musid_discover.rs` (charts and the playlist square) and
+  `crates/ui/src/preferences/preferences/source/login/musid.rs`; its routes are the `musid`
+  routes of `crates/web/src/source.rs` with `web/sources.js`.
+- `SourceKind::Musid` is a variant upstream has no knowledge of: every `match` on `SourceKind`
+  or `Implementation` that arrives from upstream needs its arm before it compiles.
+- A stream carries the request headers its endpoint wants (`ResolvedStream::headers()`), and a
+  CDNs refuses the request without them. Every path that opens a stream URI sends them: the
+  playback pipeline's `source-setup`, `audio-processing` (decode, transcode, video frames),
+  downloads and the cast relay.
+- KuGou, QQ Music, Migu and Jamendo read what a stream needs from `Track.extra`, which the
+  catalog does not keep. The `TrackStore` sidecar (`<cache>/musid/tracks.json`) does, fed on
+  every search, chart and playlist admission, and a track that never went through it resolves
+  through another service or not at all.
+- The app is Musid wherever a user reads its name: `app-identity`'s display names, the
+  translatable strings of the `.ui` files and their msgids, the catalogs. What has to stay for
+  compatibility with what is installed does stay: the app id `app.rufin.rufin`, the `rufin`
+  binary, the `Rufin.Devel` bundle, the gettext domain.
+- Updates follow the `musid-vX.Y.Z` releases of `emoeem/musid` and are announced, never installed
+  in place.
+
+[UPSTREAM.md](UPSTREAM.md) says how upstream `master` is merged in and where it conflicts.
 
 ## Internals
 

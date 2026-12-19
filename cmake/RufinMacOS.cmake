@@ -68,7 +68,10 @@ if(RUFIN_BUILD_IDENTITY STREQUAL "development")
     set(RUFIN_MACOS_SIGN_IDENTITY "Rufin Development")
   endif()
 elseif(RUFIN_MACOS_SIGN_IDENTITY STREQUAL "" OR RUFIN_MACOS_SIGN_IDENTITY STREQUAL "-")
-  message(FATAL_ERROR "Released macOS packages require RUFIN_MACOS_SIGN_IDENTITY")
+  # Musid has no Developer ID. Without one the package is signed ad-hoc, and macOS asks
+  # for the app's quarantine attribute to be cleared before it starts the first time.
+  set(RUFIN_MACOS_SIGN_IDENTITY "-")
+  message(STATUS "Released macOS packages are signed ad-hoc: set RUFIN_MACOS_SIGN_IDENTITY to sign them")
 endif()
 set(RUFIN_MACOS_SIGN_KEYCHAIN "$ENV{RUFIN_MACOS_SIGN_KEYCHAIN}")
 

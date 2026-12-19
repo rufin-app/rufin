@@ -159,7 +159,14 @@ impl TransferClients {
             })
             .await?;
         let resume = read_checkpoint(paths, Some(representation)).await?;
-        let response = send_request(client, stream.uri(), resume.as_ref(), cancellation).await?;
+        let response = send_request(
+            client,
+            stream.uri(),
+            stream.headers(),
+            resume.as_ref(),
+            cancellation,
+        )
+        .await?;
         let status = response.status();
         if status == reqwest::StatusCode::OK {
             return download_full(response, paths, representation, cancellation).await;
@@ -179,7 +186,8 @@ impl TransferClients {
         }
         if status == reqwest::StatusCode::RANGE_NOT_SATISFIABLE && resume.is_some() {
             discard_staging(paths).await?;
-            let response = send_request(client, stream.uri(), None, cancellation).await?;
+            let response =
+                send_request(client, stream.uri(), stream.headers(), None, cancellation).await?;
             if response.status() == reqwest::StatusCode::OK {
                 return download_full(response, paths, representation, cancellation).await;
             }
@@ -222,10 +230,14 @@ fn representation_key(
 async fn send_request(
     client: &reqwest::Client,
     uri: &str,
+    headers: &[(String, String)],
     resume: Option<&(TransferCheckpoint, u64)>,
     cancellation: &mut oneshot::Receiver<()>,
 ) -> SourceResult<reqwest::Response> {
     let mut request = client.get(uri).header(ACCEPT_ENCODING, "identity");
+    for (name, value) in headers {
+        request = request.header(name.as_str(), value.as_str());
+    }
     if let Some((checkpoint, offset)) = resume {
         request = request
             .header(RANGE, format!("bytes={offset}-"))

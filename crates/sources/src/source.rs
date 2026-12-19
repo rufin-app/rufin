@@ -826,6 +826,19 @@ impl ConnectedSource {
         }
     }
 
+    /// A musid source, which has no credential to carry.
+    pub(crate) fn musid_with(
+        configuration: SourceConfiguration,
+        source: crate::musid::MusidSource,
+    ) -> Self {
+        let source_id = configuration.source_id.clone();
+        Self {
+            source: Source::new(source_id, Implementation::Musid(source)),
+            configuration,
+            credential: None,
+        }
+    }
+
     pub(crate) fn subsonic(
         configuration: SourceConfiguration,
         source: crate::subsonic::SubsonicSource,
@@ -855,6 +868,9 @@ pub(crate) enum Implementation {
     JellyfinEmby(crate::jellyfin_emby::JellyfinEmbySource),
     OpenSubsonic(crate::subsonic::SubsonicSource),
     Peer(crate::peer::PeerSource),
+    /// Many music services searched at once. It holds no catalog and answers no server
+    /// feature: it finds tracks and resolves the streams it finds.
+    Musid(crate::musid::MusidSource),
 }
 
 pub struct Source {
@@ -1160,6 +1176,9 @@ impl Source {
                 authentication,
                 credentials,
             } => crate::subsonic::connect(source_id, kind, authentication, credentials).await,
+            SourceSetup::Musid { name, settings } => {
+                crate::musid::connect(source_id, name, settings)
+            }
         }
     }
 
@@ -1249,6 +1268,9 @@ impl Source {
                 crate::subsonic::edit(current, current_credential, authentication, credentials)
                     .await
             }
+            SourceSettingsChange::Musid { name, settings, .. } => {
+                crate::musid::edit(current, name, settings)
+            }
             SourceSettingsChange::Peer { name, .. } => {
                 let name = name.trim();
                 if name.is_empty() {
@@ -1292,6 +1314,9 @@ impl Source {
                 Implementation::OpenSubsonic(crate::subsonic::open(&configuration, credential)?)
             }
             "peer" => Implementation::Peer(crate::peer::PeerSource::open(&configuration, peer)?),
+            // musid asks the services it holds directly, so `credential` is unused:
+            // none of them signs in through this source.
+            crate::musid::KIND => Implementation::Musid(crate::musid::open(&configuration)?),
             kind => {
                 return Err(SourceError::InvalidConfig(format!(
                     "unknown source kind {kind}"
@@ -1308,7 +1333,11 @@ impl Source {
             Implementation::JellyfinEmby(source) => source.select_address().await,
             Implementation::OpenSubsonic(source) => source.select_address().await,
             Implementation::Plex(source) => source.select_address().await,
-            Implementation::Local(_) | Implementation::Files(_) | Implementation::Peer(_) => false,
+            Implementation::Local(_)
+            | Implementation::Files(_)
+            | Implementation::Peer(_)
+            // musid reaches the services behind it directly and keeps no address to choose.
+            | Implementation::Musid(_) => false,
         };
         if moved {
             self.set_unreachable(None);
@@ -1362,7 +1391,12 @@ impl Source {
     pub fn needs_periodic_refresh(&self) -> bool {
         matches!(
             self.implementation,
-            Implementation::OpenSubsonic(_) | Implementation::Files(_) | Implementation::Local(_)
+            Implementation::OpenSubsonic(_)
+                | Implementation::Files(_)
+                | Implementation::Local(_)
+                // musid's charts are republished daily, so it is worth asking after them; the
+                // check only lists once a day, and a check that lists nothing ends well.
+                | Implementation::Musid(_)
         )
     }
 
@@ -1435,6 +1469,9 @@ impl Source {
                     (Implementation::Files(files), marker) => {
                         files.rescan_due() || marker.is_some() && !accepted
                     }
+                    // musid's charts are republished daily and it holds no scan marker to
+                    // compare, so a day is the whole of its change detection.
+                    (Implementation::Musid(_), _) => daily,
                     (_, marker) => marker.is_some() && !accepted,
                 };
                 if !full {
@@ -1515,6 +1552,37 @@ impl Source {
                         .await?;
                     true
                 }
+                // musid has no collection to walk, but it does have charts, and those are
+                // real shelves: collecting them is what fills Albums, Tracks, Artists and
+                // Home. The charts are the whole of what musid publishes, so collecting
+                // them is a completed listing and earns the sync time that follows.
+                Implementation::Musid(source) => {
+                    let mut charts = source.charts(source_id, &report, &cancelled_fn).await?;
+                    let existing_playlists = catalog
+                        .source_playlist_object_ids(
+                            changes.source,
+                            &library::ReadCancellation::new(),
+                        )
+                        .await
+                        .unwrap_or_default();
+                    source
+                        .refresh_imported_playlists(source_id, &existing_playlists, &mut charts)
+                        .await;
+                    let partial = self.unheld_collections(catalog, &charts.batch);
+                    changes.apply_catalog(&charts.batch, true).await?;
+                    self.partial.lock().extend(partial);
+                    for shelf in &charts.shelves {
+                        changes
+                            .write_source_playlist_page(&shelf.object_id, 0, &shelf.entries, true)
+                            .await?;
+                    }
+                    if charts.listed {
+                        changes
+                            .complete_source_observation(&["playlist"], None, None)
+                            .await?;
+                    }
+                    true
+                }
             };
             if cancelled_fn() || self.is_retired() {
                 return Err(SourceError::Cancelled);
@@ -1542,6 +1610,8 @@ impl Source {
             Implementation::Files(source) => source.freshness().await,
             Implementation::OpenSubsonic(source) => source.freshness().await,
             Implementation::Peer(source) => source.freshness().await,
+            // musid has no collection to number: nothing to compare file times against.
+            Implementation::Musid(_) => Ok(None),
         }
     }
 
@@ -1553,7 +1623,7 @@ impl Source {
             Implementation::JellyfinEmby(source) => source.on_local_address(),
             Implementation::OpenSubsonic(source) => source.on_local_address(),
             Implementation::Files(source) => source.on_local_network().await,
-            Implementation::Local(_) | Implementation::Peer(_) => false,
+            Implementation::Local(_) | Implementation::Peer(_) | Implementation::Musid(_) => false,
         }
     }
 
@@ -1600,6 +1670,19 @@ impl Source {
                         .await
                 }
                 Implementation::Peer(source) => source.audio_stream(playable, encoding).await,
+                Implementation::Musid(source) => {
+                    let quality = request
+                        .quality
+                        .encoding()
+                        .map_or(AudioQuality::Original, AudioQuality::Transcoded);
+                    source
+                        .resolve_stream(
+                            &self.track_object_id(&playable.media_uri)?,
+                            Some(playable),
+                            quality,
+                        )
+                        .await
+                }
             }
         })
         .await
@@ -1660,6 +1743,15 @@ impl Source {
             Implementation::OpenSubsonic(source) => {
                 source.resolve_download(&self.track_object_id(&playable.media_uri)?, quality)
             }
+            // musid serves a URL and no bytes of its own: a download is the same resolve, and
+            // the engine fetches what it names.
+            Implementation::Musid(_) => self
+                .stream(
+                    playable,
+                    StreamRequest::original(playable.media_uri.clone()),
+                )
+                .await
+                .map(|stream| ResolvedDownload::encode(stream, quality)),
         }
     }
 
@@ -1692,6 +1784,9 @@ impl Source {
                     }
                     SourceImageRequest::Local(_) => Err(SourceError::NotFound),
                 },
+                // musid names artwork by URL on the hit itself, which the Catalog holds as
+                // the track's artwork, so there is no image request to make of a source.
+                Implementation::Musid(_) => Err(SourceError::NotFound),
             }
         })
         .await
@@ -1722,21 +1817,28 @@ impl Source {
                 changes.start_observation().await?;
                 let source_id = self.source_id.as_str();
                 let folder_id = music_folder.map(|(_, id)| id);
-                let (batch, more) = match &self.implementation {
+                let (batch, shelves, more) = match &self.implementation {
                     Implementation::Plex(source) => {
-                        source
+                        let (batch, more) = source
                             .live_search(source_id, query, offsets, folder_id)
-                            .await?
+                            .await?;
+                        (batch, Vec::new(), more)
                     }
                     Implementation::JellyfinEmby(source) => {
-                        source
+                        let (batch, more) = source
                             .live_search(source_id, query, offsets, folder_id)
-                            .await?
+                            .await?;
+                        (batch, Vec::new(), more)
                     }
                     Implementation::OpenSubsonic(source) => {
-                        source
+                        let (batch, more) = source
                             .live_search(source_id, query, offsets, folder_id)
-                            .await?
+                            .await?;
+                        (batch, Vec::new(), more)
+                    }
+                    Implementation::Musid(source) => {
+                        let found = source.live_search(source_id, query, offsets).await?;
+                        (found.batch, found.shelves, found.more)
                     }
                     Implementation::Local(_)
                     | Implementation::Files(_)
@@ -1762,6 +1864,11 @@ impl Source {
                 }
                 let partial = self.unheld_collections(catalog, &batch);
                 changes.apply_catalog(&(batch), true).await?;
+                for shelf in &shelves {
+                    changes
+                        .write_source_playlist_page(&shelf.object_id, 0, &shelf.entries, true)
+                        .await?;
+                }
                 self.partial.lock().extend(partial);
                 let keys = catalog
                     .search_keys_by_objects(
@@ -1780,6 +1887,88 @@ impl Source {
         Some(searched.await)
     }
 
+    /// Loads all tracks of one musid leaderboard / chart and admits them into `catalog`
+    /// (optionally persisting the chart as a library playlist shelf).
+    pub async fn musid_chart_tracks(
+        &self,
+        catalog: &Catalog,
+        provider_id: &str,
+        chart_id: &str,
+        save_title: Option<&str>,
+    ) -> SourceResult<Vec<crate::MusidBrowseTrack>> {
+        let Implementation::Musid(source) = &self.implementation else {
+            return Err(SourceError::InvalidRequest("Source is not musid"));
+        };
+        self.reach(async {
+            self.catalog_operation(catalog, async |changes| {
+                changes.start_observation().await?;
+                let (batch, shelf, rows) = source
+                    .fetch_chart_tracks_batch(
+                        self.source_id.as_str(),
+                        provider_id,
+                        chart_id,
+                        save_title,
+                    )
+                    .await?;
+                if self.is_retired() {
+                    return Err(SourceError::Cancelled);
+                }
+                let partial = self.unheld_collections(catalog, &batch);
+                changes.apply_catalog(&batch, true).await?;
+                if let Some(ref shelf) = shelf {
+                    changes
+                        .write_source_playlist_page(&shelf.object_id, 0, &shelf.entries, true)
+                        .await?;
+                }
+                self.partial.lock().extend(partial);
+                Ok(rows)
+            })
+            .await
+        })
+        .await
+    }
+
+    /// Loads all tracks of one musid public playlist and admits them into `catalog`
+    /// (optionally persisting the playlist into the user's Library Playlists).
+    pub async fn musid_playlist_tracks(
+        &self,
+        catalog: &Catalog,
+        provider_id: &str,
+        playlist_id: &str,
+        save_meta: Option<(&str, Option<&str>)>,
+    ) -> SourceResult<Vec<crate::MusidBrowseTrack>> {
+        let Implementation::Musid(source) = &self.implementation else {
+            return Err(SourceError::InvalidRequest("Source is not musid"));
+        };
+        self.reach(async {
+            self.catalog_operation(catalog, async |changes| {
+                changes.start_observation().await?;
+                let (batch, shelf, rows) = source
+                    .fetch_playlist_tracks_batch(
+                        self.source_id.as_str(),
+                        provider_id,
+                        playlist_id,
+                        save_meta,
+                    )
+                    .await?;
+                if self.is_retired() {
+                    return Err(SourceError::Cancelled);
+                }
+                let partial = self.unheld_collections(catalog, &batch);
+                changes.apply_catalog(&batch, true).await?;
+                if let Some(ref shelf) = shelf {
+                    changes
+                        .write_source_playlist_page(&shelf.object_id, 0, &shelf.entries, true)
+                        .await?;
+                }
+                self.partial.lock().extend(partial);
+                Ok(rows)
+            })
+            .await
+        })
+        .await
+    }
+
     pub async fn set_favorite(
         &self,
         kind: SourceEntityKind,
@@ -1788,7 +1977,12 @@ impl Source {
     ) -> SourceResult<()> {
         match &self.implementation {
             Implementation::Plex(_) => Ok(()),
-            Implementation::Local(_) | Implementation::Files(_) | Implementation::Peer(_) => Ok(()),
+            // musid keeps no favorites of its own: the services behind it do, and this is
+            // rufin's store of them, which a live-search source has no row to point at.
+            Implementation::Local(_)
+            | Implementation::Files(_)
+            | Implementation::Peer(_)
+            | Implementation::Musid(_) => Ok(()),
             Implementation::JellyfinEmby(source) => source.set_favorite(object_id, favorite).await,
             Implementation::OpenSubsonic(source) => {
                 source.set_favorite(kind, object_id, favorite).await
@@ -1802,7 +1996,10 @@ impl Source {
         }
         match &self.implementation {
             Implementation::Plex(source) => source.set_rating(object_id, rating).await,
-            Implementation::Local(_) | Implementation::Files(_) | Implementation::Peer(_) => Ok(()),
+            Implementation::Local(_)
+            | Implementation::Files(_)
+            | Implementation::Peer(_)
+            | Implementation::Musid(_) => Ok(()),
             Implementation::JellyfinEmby(source) => source.set_rating(object_id, rating).await,
             Implementation::OpenSubsonic(source) => source.set_rating(object_id, rating).await,
         }
@@ -1887,7 +2084,10 @@ impl Source {
         match &self.implementation {
             Implementation::JellyfinEmby(_) | Implementation::Plex(_) => true,
             Implementation::OpenSubsonic(provider) => provider.has_navidrome_api(),
-            Implementation::Local(_) | Implementation::Files(_) | Implementation::Peer(_) => false,
+            Implementation::Local(_)
+            | Implementation::Files(_)
+            | Implementation::Peer(_)
+            | Implementation::Musid(_) => false,
         }
     }
 
@@ -2007,6 +2207,11 @@ impl Source {
             Implementation::OpenSubsonic(source) => {
                 source.lyrics(&self.track_object_id(media_uri)?).await
             }
+            Implementation::Musid(source) => {
+                source
+                    .lyrics(catalog, media_uri, &self.track_object_id(media_uri)?)
+                    .await
+            }
             // The owner's source lyrics arrive with its observations.
             Implementation::Peer(_) => Err(SourceError::NotFound),
         }
@@ -2093,7 +2298,9 @@ impl Source {
                         .await
                 }
                 // A paired device's tracks carry no folders; its cached scope lists them.
-                Implementation::Peer(_) => Err(SourceError::NotFound),
+                // musid names no folders either: a search hit is a track, and there is no
+                // shelf above it to open.
+                Implementation::Peer(_) | Implementation::Musid(_) => Err(SourceError::NotFound),
             }
         })
         .await
@@ -2106,9 +2313,12 @@ impl Source {
     ) -> SourceResult<Vec<String>> {
         match &self.implementation {
             Implementation::Plex(source) => source.generated_track_object_ids(seed, limit).await,
-            Implementation::Local(_) | Implementation::Files(_) | Implementation::Peer(_) => {
-                Ok(Vec::new())
-            }
+            // Radio needs a collection to draw from; a live-search source has none, so the
+            // seed names nothing and the caller falls back to what it already knows.
+            Implementation::Local(_)
+            | Implementation::Files(_)
+            | Implementation::Peer(_)
+            | Implementation::Musid(_) => Ok(Vec::new()),
             Implementation::JellyfinEmby(source) => {
                 source.generated_track_object_ids(seed, limit).await
             }
@@ -2374,9 +2584,12 @@ impl Source {
                 first.len(),
                 false,
             ),
-            Implementation::Local(_) | Implementation::Files(_) | Implementation::Peer(_) => {
-                return Err(NO_SERVER_PLAYLISTS);
-            }
+            // musid holds no playlists on any service: what it returns is found, not kept,
+            // and a playlist of it lives in rufin alone.
+            Implementation::Local(_)
+            | Implementation::Files(_)
+            | Implementation::Peer(_)
+            | Implementation::Musid(_) => return Err(NO_SERVER_PLAYLISTS),
         };
         let appended = self.append_playlist_tracks(&object, &tracks[sent..]).await;
         if !written {
@@ -2412,9 +2625,10 @@ impl Source {
             Implementation::OpenSubsonic(provider) => {
                 provider.update_playlist(playlist, name, public).await
             }
-            Implementation::Local(_) | Implementation::Files(_) | Implementation::Peer(_) => {
-                Err(NO_SERVER_PLAYLISTS)
-            }
+            Implementation::Local(_)
+            | Implementation::Files(_)
+            | Implementation::Peer(_)
+            | Implementation::Musid(_) => Err(NO_SERVER_PLAYLISTS),
         }
     }
 
@@ -2488,9 +2702,10 @@ impl Source {
             Implementation::OpenSubsonic(provider) => {
                 provider.change_playlist_artwork(playlist, change).await
             }
-            Implementation::Local(_) | Implementation::Files(_) | Implementation::Peer(_) => {
-                Err(NO_SERVER_PLAYLISTS)
-            }
+            Implementation::Local(_)
+            | Implementation::Files(_)
+            | Implementation::Peer(_)
+            | Implementation::Musid(_) => Err(NO_SERVER_PLAYLISTS),
         }
     }
 
@@ -2524,9 +2739,10 @@ impl Source {
             Implementation::Plex(provider) => provider.delete_playlist(playlist).await,
             Implementation::JellyfinEmby(provider) => provider.delete_item(playlist).await,
             Implementation::OpenSubsonic(provider) => provider.delete_playlist(playlist).await,
-            Implementation::Local(_) | Implementation::Files(_) | Implementation::Peer(_) => {
-                Err(NO_SERVER_PLAYLISTS)
-            }
+            Implementation::Local(_)
+            | Implementation::Files(_)
+            | Implementation::Peer(_)
+            | Implementation::Musid(_) => Err(NO_SERVER_PLAYLISTS),
         }
     }
 
@@ -2575,9 +2791,10 @@ impl Source {
                 Implementation::OpenSubsonic(provider) => {
                     provider.edit_playlist_entries(playlist, &[], chunk).await
                 }
-                Implementation::Local(_) | Implementation::Files(_) | Implementation::Peer(_) => {
-                    Err(NO_SERVER_PLAYLISTS)
-                }
+                Implementation::Local(_)
+                | Implementation::Files(_)
+                | Implementation::Peer(_)
+                | Implementation::Musid(_) => Err(NO_SERVER_PLAYLISTS),
             }
             .map_err(|error| (index * 256, error))?;
         }
@@ -2617,9 +2834,10 @@ impl Source {
             Implementation::JellyfinEmby(provider) => {
                 provider.remove_playlist_entries(object, &ids()).await
             }
-            Implementation::Local(_) | Implementation::Files(_) | Implementation::Peer(_) => {
-                Err(NO_SERVER_PLAYLISTS)
-            }
+            Implementation::Local(_)
+            | Implementation::Files(_)
+            | Implementation::Peer(_)
+            | Implementation::Musid(_) => Err(NO_SERVER_PLAYLISTS),
         }
     }
 
@@ -2663,9 +2881,10 @@ impl Source {
                     .edit_playlist_entries(object, &remove, &plan.tail_tracks)
                     .await
             }
-            Implementation::Local(_) | Implementation::Files(_) | Implementation::Peer(_) => {
-                Err(NO_SERVER_PLAYLISTS)
-            }
+            Implementation::Local(_)
+            | Implementation::Files(_)
+            | Implementation::Peer(_)
+            | Implementation::Musid(_) => Err(NO_SERVER_PLAYLISTS),
         }
     }
 
@@ -3138,6 +3357,11 @@ impl Source {
                             .acquire_collection(changes, &collection, false, &|| self.is_retired())
                             .await?
                     }
+                    Implementation::Musid(source) => {
+                        source
+                            .acquire_collection(changes, &collection, &|| self.is_retired())
+                            .await?
+                    }
                     Implementation::Local(_)
                     | Implementation::Files(_)
                     | Implementation::Peer(_) => {}
@@ -3181,7 +3405,9 @@ impl Source {
             Implementation::Plex(_)
             | Implementation::Local(_)
             | Implementation::Files(_)
-            | Implementation::Peer(_) => Ok(Vec::new()),
+            | Implementation::Peer(_)
+            // musid has no Home: it answers questions, it does not propose shelves.
+            | Implementation::Musid(_) => Ok(Vec::new()),
             Implementation::JellyfinEmby(source) => source.home_section(section).await,
             Implementation::OpenSubsonic(source) => source.home_section(section).await,
         }
@@ -3330,7 +3556,9 @@ impl Source {
                     feed.submit(SelectedFeedChange::Remote(RemoteItemChange::BoundaryLost));
                 }
             }
-            Implementation::Local(_) => {}
+            // musid pushes nothing: a search is asked for, and nothing behind it announces
+            // that the answer changed.
+            Implementation::Local(_) | Implementation::Musid(_) => {}
         }
         feed
     }
@@ -3340,9 +3568,12 @@ impl Source {
             let object_id = self.track_object_id(&report.media_uri)?;
             match &self.implementation {
                 Implementation::Plex(source) => source.report_playback(&object_id, report).await,
-                Implementation::Local(_) | Implementation::Files(_) | Implementation::Peer(_) => {
-                    Ok(())
-                }
+                // Nothing behind musid keeps a play report: a hit is a search result, and
+                // the services it came from are not told what was played.
+                Implementation::Local(_)
+                | Implementation::Files(_)
+                | Implementation::Peer(_)
+                | Implementation::Musid(_) => Ok(()),
                 Implementation::JellyfinEmby(source) => {
                     source.report_playback(&object_id, report).await
                 }
@@ -3366,9 +3597,10 @@ impl Source {
                 Implementation::OpenSubsonic(source) => {
                     source.record_play(&object_id, started_at).await
                 }
-                Implementation::Local(_) | Implementation::Files(_) | Implementation::Peer(_) => {
-                    Ok(())
-                }
+                Implementation::Local(_)
+                | Implementation::Files(_)
+                | Implementation::Peer(_)
+                | Implementation::Musid(_) => Ok(()),
             }
         })
         .await

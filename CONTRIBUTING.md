@@ -1,6 +1,6 @@
 # Contributing
 
-Thank you for your interest in contributing to Rufin! 
+Thank you for your interest in contributing to Musid! 
 
 Contributions are welcome for:
 
@@ -18,7 +18,7 @@ Please make sure your issue falls within an existing category, or if it does not
 
 ### Design
 
-Rufin runs on several platforms and has its own design, so looking different from GNOME or other apps is not a bug. Ideas to change the design are welcome as feature requests. Ignoring a system setting, like button layout or dark mode, is a bug.
+Musid runs on several platforms and has its own design, so looking different from GNOME or other apps is not a bug. Ideas to change the design are welcome as feature requests. Ignoring a system setting, like button layout or dark mode, is a bug.
 
 ## LLM Policy
 
@@ -56,8 +56,8 @@ package requirements, see
 If you have nix available, it is easier to:
 
 ```bash
-git clone https://github.com/rufin-app/rufin.git
-cd Rufin
+git clone https://github.com/emoeem/musid.git
+cd musid
 nix develop
 ```
 
@@ -67,10 +67,10 @@ The cache for `master` and release tags is available through Cachix:
 nix-shell -p cachix --run "cachix use rufin"
 ```
 
-If you do not want to install Linux dependencies on your host, Rufin also provides
+If you do not want to install Linux dependencies on your host, Musid also provides
 a Fedora development container, the same environment CI uses. It can run checks
 and build the Linux app, Arch package, Flatpak, RPMs and, with your Android SDK, the
-Android app, but it cannot start Rufin or build the native macOS and Windows packages.
+Android app, but it cannot start Musid or build the native macOS and Windows packages.
 
 ```bash
 just container setup
@@ -84,8 +84,8 @@ command. Finished artifacts go to `.local/artifacts`. `just container shell` ope
 
 A binary built in the container runs only on a host at least as new as its
 Fedora base, with GTK, libadwaita and the GStreamer plugins installed. To run
-Rufin without installing them, `just install flatpak` builds the development app
-as a Flatpak and installs it for your user, next to a released Rufin.
+Musid without installing them, `just install flatpak` builds the development app
+as a Flatpak and installs it for your user, next to a released Musid.
 
 ### Android
 
@@ -101,7 +101,7 @@ Otherwise get the SDK from the
 [command-line tools](https://developer.android.com/studio#command-line-tools-only) or
 [Android Studio](https://developer.android.com/studio). Set `ANDROID_HOME` to the SDK directory if
 it is not `~/Android/Sdk`. With the command-line tools, unpack them into
-`cmdline-tools/latest` there, then install the packages Rufin builds against, in the
+`cmdline-tools/latest` there, then install the packages Musid builds against, in the
 development container when it is set up:
 
 ```bash
@@ -121,7 +121,7 @@ The first build downloads the GStreamer Android SDK into `android/.toolchains`.
 Run `just test android` for JVM unit tests, Android lint and Clippy, without an emulator.
 Run `just build apk` to build the development APK.
 
-`scripts/emu.py` runs an emulator without a window and drives Rufin on it; `scripts/emu.py --help`
+`scripts/emu.py` runs an emulator without a window and drives Musid on it; `scripts/emu.py --help`
 lists its commands. It needs the Android SDK with its command-line tools: the first start creates
 the emulator `RufinAOSP35`, downloading its Android 35 image unless the SDK has it, as the android
 shell's does. Set `RUFIN_AVD` to use another AVD.
@@ -142,12 +142,12 @@ just build release # builds the macOS disk image or Windows installer with the s
 just build headless # builds the headless development executable
 just build apk [arm64-v8a] # builds the development Android APKs, one per ABI or only the one named; apk-release builds the release ones
 just install android # builds the development APK for the connected device and installs it, retaining app data
-just install android-sdk # installs the Android SDK packages Rufin builds against
+just install android-sdk # installs the Android SDK packages Musid builds against
 just install flatpak # builds the development Flatpak and installs it for your user
 just build arch # builds the Arch package
 just build flatpak # builds the development Flatpak; flatpak-release builds the release one
 just build rpm [arm] # builds Fedora RPMs for x86_64, or AArch64
-just clean # clears Rufin build state while keeping finished artifacts
+just clean # clears Musid build state while keeping finished artifacts
 just generate # formats Rust code and regenerates the translation template and Flatpak Cargo sources
 just lint # checks the commits since origin/master, not uncommitted changes: whitespace, dependency policy, formatting, the translation template and Clippy
 just run # runs the development app on the host

@@ -12,6 +12,8 @@ fn default_true() -> bool {
 pub enum SidebarRouteItem {
     Home,
     Search,
+    Charts,
+    DiscoverPlaylists,
     Favorites,
     Albums,
     Tracks,
@@ -30,10 +32,12 @@ impl SidebarRouteItem {
         serde_json::from_value(serde_json::Value::String(stable_id.to_owned())).ok()
     }
 
-    pub fn all() -> [Self; 14] {
+    pub fn all() -> [Self; 16] {
         [
             Self::Home,
             Self::Search,
+            Self::Charts,
+            Self::DiscoverPlaylists,
             Self::Favorites,
             Self::Albums,
             Self::Tracks,
@@ -50,7 +54,9 @@ impl SidebarRouteItem {
     }
 
     fn default_visible(self) -> bool {
-        !matches!(self, Self::Search | Self::Moods)
+        // Search is the way into a streaming source: a fresh profile that cannot see it
+        // has a library browser and no door to the services behind it.
+        !matches!(self, Self::Moods)
     }
 }
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
@@ -73,6 +79,14 @@ pub struct SidebarSettings {
     pub playlist_pin_imported_sources: Vec<SourceId>,
     #[serde(default = "default_true")]
     pub server_visible: bool,
+    /// Whether this profile has been given the sidebar where Search shows.
+    ///
+    /// Search used to start hidden, so a profile saved before that changed carries
+    /// `Search: visible = false` and would never see it again — the default only reaches
+    /// a profile created from now on. Adopting it once, and remembering that, shows it to
+    /// those profiles while leaving a later choice to hide it alone.
+    #[serde(default)]
+    pub search_adopted: bool,
 }
 impl Default for SidebarSettings {
     fn default() -> Self {
@@ -82,6 +96,7 @@ impl Default for SidebarSettings {
             pins: Vec::new(),
             playlist_pin_imported_sources: Vec::new(),
             server_visible: true,
+            search_adopted: true,
         }
     }
 }
@@ -178,6 +193,16 @@ impl SidebarSettings {
     }
 
     pub fn sanitize(&mut self) {
+        if !self.search_adopted {
+            if let Some(search) = self
+                .route_items
+                .iter_mut()
+                .find(|entry| entry.item == SidebarRouteItem::Search)
+            {
+                search.visible = true;
+            }
+            self.search_adopted = true;
+        }
         let mut sanitized = Vec::with_capacity(SidebarRouteItem::all().len());
         for entry in &self.route_items {
             if !SidebarRouteItem::all().contains(&entry.item)
@@ -413,7 +438,7 @@ mod tests {
                 .filter(|entry| !entry.visible)
                 .map(|entry| entry.item)
                 .collect::<Vec<_>>(),
-            [SidebarRouteItem::Search, SidebarRouteItem::Moods]
+            [SidebarRouteItem::Moods]
         );
 
         let mut saved = defaults.clone();
@@ -422,6 +447,42 @@ mod tests {
         let expected = saved.route_items.clone();
         saved.sanitize();
         assert_eq!(saved.route_items, expected);
+    }
+
+    /// A profile saved while Search started hidden gets it once, and a choice made after
+    /// that is the user's: sanitizing an adopted profile leaves Search hidden if asked.
+    #[test]
+    fn a_profile_saved_before_search_showed_adopts_it_once() {
+        let mut saved = SidebarSettings::default();
+        saved.search_adopted = false;
+        for entry in &mut saved.route_items {
+            if entry.item == SidebarRouteItem::Search {
+                entry.visible = false;
+            }
+        }
+        saved.sanitize();
+        assert!(
+            saved
+                .route_items
+                .iter()
+                .any(|entry| entry.item == SidebarRouteItem::Search && entry.visible),
+            "a profile saved before Search showed still cannot see it"
+        );
+        assert!(saved.search_adopted, "the adoption was not remembered");
+
+        for entry in &mut saved.route_items {
+            if entry.item == SidebarRouteItem::Search {
+                entry.visible = false;
+            }
+        }
+        saved.sanitize();
+        assert!(
+            saved
+                .route_items
+                .iter()
+                .any(|entry| entry.item == SidebarRouteItem::Search && !entry.visible),
+            "a choice to hide Search after the adoption was overruled"
+        );
     }
 
     fn pin(id: &str) -> SidebarPin {

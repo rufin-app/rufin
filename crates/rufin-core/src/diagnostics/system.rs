@@ -342,7 +342,8 @@ fn library(products: &ProductHandles) -> Vec<InformationRow> {
             Some(SourceKind::Plex) => "Plex",
             Some(SourceKind::Navidrome) => "Navidrome",
             Some(SourceKind::Subsonic) => "Subsonic",
-            Some(SourceKind::Peer) => "Rufin Connect",
+            Some(SourceKind::Musid) => "Musid",
+            Some(SourceKind::Peer) => "Musid Connect",
             None => "other",
         };
         kinds.insert(kind.to_string());

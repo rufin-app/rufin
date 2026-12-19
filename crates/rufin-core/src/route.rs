@@ -79,6 +79,10 @@ pub enum Route {
     },
     /// Radio stations.
     Radio,
+    /// Multi-platform music leaderboards (`排行榜`).
+    Charts,
+    /// Multi-platform recommended & category playlist square (`歌单广场`).
+    DiscoverPlaylists,
 }
 
 impl Route {
@@ -238,6 +242,8 @@ impl SidebarRouteDescriptor {
         match item {
             SidebarRouteItem::Home => SidebarRouteDescriptor::new("Home", msgid("Home"), "rufin-home-symbolic", None, Route::Home),
             SidebarRouteItem::Search => SidebarRouteDescriptor::new("Search", msgid("Search"), "rufin-search-symbolic", None, Route::Search),
+            SidebarRouteItem::Charts => SidebarRouteDescriptor::new("Charts", msgid("Charts"), "rufin-fire-symbolic", None, Route::Charts),
+            SidebarRouteItem::DiscoverPlaylists => SidebarRouteDescriptor::new("DiscoverPlaylists", msgid("Playlist Square"), "rufin-compass-symbolic", None, Route::DiscoverPlaylists),
             SidebarRouteItem::Favorites => SidebarRouteDescriptor::new("Favorites", msgid("Favorites"), "rufin-heart-outline-symbolic", Some("rufin-heart-filled-symbolic"), Route::Favorites),
             SidebarRouteItem::Albums => SidebarRouteDescriptor::new("Albums", msgid("Albums"), "rufin-albums-symbolic", None, Route::Albums),
             SidebarRouteItem::Tracks => SidebarRouteDescriptor::new("Tracks", msgid("Tracks"), "rufin-tracks-symbolic", None, Route::Tracks),

@@ -72,6 +72,7 @@ internal fun SourceSetupScreen(model: RufinConnection, onClose: () -> Unit, sour
         "emby" -> form.manualEmby && form.url.isNotBlank() && form.username.isNotBlank()
             || setup.authorized && setup.choices.isNotEmpty() || sourceId != null
         "peer" -> form.name.isNotBlank()
+        "musid" -> setup.musidServices.isEmpty() || form.disabledMusidProviders.size < setup.musidServices.size
         // A server needs its address and a username, or an API key in the username's place.
         "jellyfin", "navidrome", "subsonic" -> setup.authorized || form.url.isNotBlank() &&
             if (form.kind == "subsonic" && form.subsonicAuth == "api_key") form.secret.text.isNotBlank() else form.username.isNotBlank()
@@ -147,6 +148,16 @@ internal fun SourceSetupScreen(model: RufinConnection, onClose: () -> Unit, sour
                     } }
                     "plex" -> item { PlexSourceForm(setup, sourceId != null, browser) }
                     "webdav", "smb" -> item { FileSourceForm(setup, sourceId != null, browser) }
+                    "musid" -> if (setup.musidServices.isNotEmpty()) item {
+                        SettingsGroup {
+                            setup.musidServices.forEach { service ->
+                                val enabled = service.id !in form.disabledMusidProviders
+                                SourceSwitch(service.name, enabled, { active ->
+                                    form.disabledMusidProviders = if (active) form.disabledMusidProviders - service.id else form.disabledMusidProviders + service.id
+                                }, !setup.working)
+                            }
+                        }
+                    }
                 }
                 item { Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     setup.code?.let { code -> Text(code, style = MaterialTheme.typography.headlineLarge) }

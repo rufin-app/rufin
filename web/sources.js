@@ -59,6 +59,7 @@ function sourceIcon(kind) {
       "subsonic",
       "webdav",
       "smb",
+      "musid",
     ].includes(kind)
   )
     return icon("rufin-network-server-symbolic");
@@ -134,7 +135,7 @@ let integrationSaved = null;
 // first-run dialog.
 const sourceKinds = [
   ["local", "Local"], ["jellyfin", "Jellyfin"], ["emby", "Emby"], ["navidrome", "Navidrome"],
-  ["open_subsonic", "OpenSubsonic"], ["web_dav", "WebDAV"], ["smb", "SMB / Samba"],
+  ["open_subsonic", "OpenSubsonic"], ["web_dav", "WebDAV"], ["smb", "SMB / Samba"], ["musid", "musid"],
 ];
 const kindIcon = (kind) => sourceIcon({ web_dav: "webdav", open_subsonic: "subsonic" }[kind] || kind);
 
@@ -249,6 +250,9 @@ async function openSource(item = null, integration = null, first = null) {
   }
   $("source-form").reset();
   $("source-error").textContent = "";
+  // A musid form draws the source it opens with; the one before it shows through otherwise.
+  stopMusidQrPoll();
+  $("musid-fields")?.replaceChildren();
   $("source-title").textContent = integration ? tr("File connection") : item ? tr("Edit Source") : tr("Add Source");
   $("source-submit").textContent = item ? tr("Save") : integration ? tr("Connect") : tr("Add Source");
   $("source-label").placeholder = integration ? tr("Connection name") : tr("My music");
@@ -278,7 +282,7 @@ async function openSource(item = null, integration = null, first = null) {
   $("excluded-folders").value = (editingSource?.excluded_titles || editingSource?.excluded_folders || editingSource?.preset?.file_settings?.excluded_folders || []).join("\n");
   if (editingSource?.preset) {
     const preset = editingSource.preset;
-    $("source-label").value = preset.credentials.source_name;
+    $("source-label").value = preset.credentials.source_name || preset.source?.name || "";
     $("server-url").value =
       preset.plex_settings?.address_override || preset.credentials.server_url;
     $("local-url").value = preset.credentials.local_server_url || "";
@@ -288,6 +292,10 @@ async function openSource(item = null, integration = null, first = null) {
       preset.file_settings?.authentication ||
       preset.credentials.open_subsonic_authentication ||
       "password";
+  }
+  if ($("source-kind").value === "musid") {
+    if (!editingSource && !$("source-label").value) $("source-label").value = tr("musid");
+    await musidFields;
   }
   $("source-dialog").showModal();
 }
@@ -304,6 +312,251 @@ export async function chooseFileIntegration(kind, saved) {
     if (dialog.returnValue === "new") run(() => openSource(null, {kind, saved}));
   }, {once: true});
   dialog.showModal();
+}
+
+let musidQrTimer = null;
+// Counts QR sessions, so the answer to a poll of a session that was stopped or replaced lands
+// on nothing.
+let musidQrRound = 0;
+// Counts draws of the musid fields; a draw on its way ends once a newer one starts.
+let musidDraw = 0;
+// The musid fields' draw on its way, for the form that opened it to wait for.
+let musidFields = null;
+// The largest script file the import reads.
+const LX_SCRIPT_MAX_BYTES = 10 * 1024 * 1024;
+
+function stopMusidQrPoll() {
+  musidQrRound += 1;
+  if (musidQrTimer) {
+    clearInterval(musidQrTimer);
+    musidQrTimer = null;
+  }
+}
+
+// The digest that tells same-named script files apart in their origin. SHA-256 comes with Web
+// Crypto, which only a page served securely has; over plain HTTP two 32-bit passes stand in,
+// marked so the two are never taken for one.
+async function codeDigest(code) {
+  const bytes = new TextEncoder().encode(code);
+  if (globalThis.crypto?.subtle) {
+    const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+    return [...digest].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+  }
+  let high = 0x811c9dc5;
+  let low = 0x9e3779b9;
+  for (const byte of bytes) {
+    high = Math.imul(high ^ byte, 0x01000193);
+    low = Math.imul(low ^ byte, 0x85ebca6b);
+  }
+  const hex = (word) => (word >>> 0).toString(16).padStart(8, "0");
+  return `fnv2-${hex(high)}${hex(low)}`;
+}
+
+async function renderMusidFields(disabledIds = []) {
+  stopMusidQrPoll();
+  const draw = ++musidDraw;
+  const host = $("musid-fields");
+  if (!host) return;
+  const disabledSet = new Set(disabledIds);
+  const { providers = [] } = await api("/sources/musid/providers");
+  if (draw !== musidDraw) return;
+  host.replaceChildren();
+  const heading = el("h4", "", tr("Music Services"));
+  host.append(heading);
+  const qrBox = el("div", "musid-qr-box");
+  qrBox.hidden = true;
+  for (const entry of providers) {
+    const { info, login } = entry;
+    const row = el("div", "pref-row");
+    const check = el("input");
+    check.type = "checkbox";
+    check.dataset.musidProvider = info.id;
+    check.checked = !disabledSet.has(info.id);
+    const label = el("label", "checkbox");
+    let statusText = "";
+    if (info.supports_qr_login || info.supports_cookie_login) {
+      if (login === "LoggedOut") statusText = ` (${tr("Signed out")})`;
+      else if (login === "Expired") statusText = ` (${tr("Session expired")})`;
+      else if (login?.LoggedIn) {
+        const who = login.LoggedIn.display_name || login.LoggedIn.user_id || "";
+        statusText = who ? ` (${tr("Signed in")}: ${who})` : ` (${tr("Signed in")})`;
+      }
+    }
+    label.append(check, document.createTextNode(`${tr(info.name)}${statusText}`));
+    row.append(label);
+    const startWebQr = (wechat) => () => run(async () => {
+      stopMusidQrPoll();
+      const round = musidQrRound;
+      const session = await api("/sources/musid/qr/start", "POST", { provider_id: info.id, wechat });
+      if (round !== musidQrRound) return;
+      const img = el("img");
+      img.src = session.png_data_url;
+      img.alt = info.name;
+      img.width = 180;
+      img.height = 180;
+      const msg = el("p", "", tr("Scan with the mobile app to sign in"));
+      const again = button(tr("Refresh QR Code"), startWebQr(wechat), null, "text-button");
+      qrBox.replaceChildren(img, msg, again);
+      qrBox.hidden = false;
+      musidQrTimer = setInterval(() => {
+        if (!$("source-dialog").open) { stopMusidQrPoll(); return; }
+        api("/sources/musid/qr/poll", "POST", { provider_id: info.id, key: session.key })
+          .then((poll) => {
+            if (round !== musidQrRound) return;
+            if (poll.state === "Scanned")
+              msg.textContent = poll.message || tr("Scanned — confirm on your phone");
+            else if (poll.state === "Success") {
+              stopMusidQrPoll();
+              qrBox.hidden = true;
+              notice(tr("Signed in"));
+              run(() => renderMusidFields(selectedDisabledMusidProviders()));
+            } else if (poll.state === "Expired") {
+              stopMusidQrPoll();
+              msg.textContent = tr("QR code expired — click Refresh");
+            } else if (poll.state === "Failed") {
+              stopMusidQrPoll();
+              msg.textContent = poll.message || tr("QR login failed");
+            } else {
+              // Waiting: what the provider says of it, when it says anything (risk control, the
+              // network, a busy server).
+              msg.textContent = poll.message || tr("Scan with the mobile app to sign in");
+            }
+          })
+          .catch((error) => {
+            if (round !== musidQrRound) return;
+            stopMusidQrPoll();
+            msg.textContent = error.message;
+          });
+      }, 2000);
+    });
+    if (info.supports_qr_login)
+      row.append(button(tr("QR Login"), startWebQr(false), null, "text-button"));
+    if (info.supports_wechat_qr_login)
+      row.append(button(tr("WeChat QR"), startWebQr(true), null, "text-button"));
+    if (info.supports_cookie_login) {
+      row.append(button(tr("Cookies"), () => {
+        const raw = window.prompt(tr("Paste a browser Cookie header (key=value; ...)"), "");
+        if (!raw) return;
+        run(async () => {
+          await api("/sources/musid/cookies", "POST", { provider_id: info.id, cookies: raw });
+          notice(tr("Cookies saved"));
+          await renderMusidFields(selectedDisabledMusidProviders());
+        });
+      }, null, "text-button"));
+    }
+    if (login && login !== "LoggedOut") {
+      row.append(button(tr("Sign Out"), () => run(async () => {
+        await api("/sources/musid/logout", "POST", { provider_id: info.id });
+        await renderMusidFields(selectedDisabledMusidProviders());
+      }), null, "text-button"));
+    }
+    host.append(row);
+  }
+  host.append(qrBox);
+
+  const lxState = await api("/sources/musid/lx").catch(() => null);
+  if (draw !== musidDraw) return;
+  if (lxState) {
+    const lxHeading = el("h4", "", tr("LX Music Custom Sources"));
+    host.append(lxHeading);
+
+    const preferRow = el("div", "pref-row");
+    const preferCheck = el("input");
+    preferCheck.type = "checkbox";
+    preferCheck.checked = Boolean(lxState.prefer_lx);
+    preferCheck.addEventListener("change", () => run(async () => {
+      await api("/sources/musid/lx/prefer", "POST", { prefer_lx: preferCheck.checked });
+    }));
+    const preferLabel = el("label", "checkbox");
+    preferLabel.append(preferCheck, document.createTextNode(tr("Prefer LX custom sources")));
+    preferRow.append(preferLabel);
+    host.append(preferRow);
+
+    const importRow = el("div", "pref-row");
+    const urlInput = el("input");
+    urlInput.type = "text";
+    urlInput.placeholder = tr("Script URL");
+    const importBtn = button(tr("Import"), () => {
+      const url = urlInput.value.trim();
+      if (!url) return;
+      run(async () => {
+        await api("/sources/musid/lx/import", "POST", { url });
+        notice(tr("Imported LX source"));
+        await renderMusidFields(selectedDisabledMusidProviders());
+      });
+    }, null, "text-button");
+
+    const fileInput = el("input");
+    fileInput.type = "file";
+    fileInput.accept = ".js,application/javascript,text/javascript";
+    fileInput.hidden = true;
+    fileInput.addEventListener("change", () => {
+      const file = fileInput.files?.[0];
+      if (!file) return;
+      run(async () => {
+        if (file.size > LX_SCRIPT_MAX_BYTES) {
+          notice(tr("File is larger than 10 MiB: {name}", { name: file.name }));
+          return;
+        }
+        // The Rufin machine keeps a script by its origin: a digest of what the file holds keeps
+        // same-named files from different folders from replacing each other.
+        const code = await file.text();
+        await api("/sources/musid/lx/import", "POST", {
+          origin: `upload:${file.name}:${await codeDigest(code)}`,
+          code,
+        });
+        notice(tr("Imported LX source"));
+        await renderMusidFields(selectedDisabledMusidProviders());
+      });
+    });
+    const pickBtn = button(tr("Choose File..."), () => fileInput.click(), null, "text-button");
+    importRow.append(urlInput, importBtn, pickBtn, fileInput);
+
+    if (lxState.voicefox_importable > 0) {
+      importRow.append(button(tr("Import from VoiceFox"), () => run(async () => {
+        await api("/sources/musid/lx/import", "POST", { voicefox: true });
+        notice(tr("Imported LX source"));
+        await renderMusidFields(selectedDisabledMusidProviders());
+      }), null, "text-button"));
+    }
+    host.append(importRow);
+
+    for (const script of lxState.scripts || []) {
+      const sRow = el("div", "pref-row");
+      const sCheck = el("input");
+      sCheck.type = "checkbox";
+      sCheck.checked = Boolean(script.enabled);
+      sCheck.addEventListener("change", () => run(async () => {
+        await api("/sources/musid/lx/toggle", "POST", { id: script.id, enabled: sCheck.checked });
+      }));
+      const sLabel = el("label", "checkbox");
+      const ver = script.version ? ` · ${script.version}` : "";
+      const detail = script.last_error
+        ? ` (${tr("Initialization failed")}: ${script.last_error})`
+        : script.platforms?.length
+          ? ` (${script.platforms.join("/")} · ${(script.qualities || []).join("/")})`
+          : "";
+      sLabel.append(sCheck, document.createTextNode(`${script.name}${ver}${detail}`));
+      sRow.append(sLabel);
+
+      const reloadBtn = button(tr("Reload Script"), () => run(async () => {
+        await api("/sources/musid/lx/reload", "POST", { id: script.id });
+        await renderMusidFields(selectedDisabledMusidProviders());
+      }), null, "text-button");
+      const delBtn = button(tr("Remove"), () => run(async () => {
+        await api("/sources/musid/lx", "DELETE", { id: script.id });
+        await renderMusidFields(selectedDisabledMusidProviders());
+      }), null, "text-button");
+      sRow.append(reloadBtn, delBtn);
+      host.append(sRow);
+    }
+  }
+}
+
+function selectedDisabledMusidProviders() {
+  return [...document.querySelectorAll("#musid-fields input[data-musid-provider]")]
+    .filter((input) => !input.checked)
+    .map((input) => input.dataset.musidProvider);
 }
 
 // The folders chosen on the device itself: each with where it is, and Remove. Adding one
@@ -344,13 +597,28 @@ function sourceFields() {
   const kind = $("source-kind").value;
   const local = kind === "local";
   const peer = kind === "peer";
+  const musid = kind === "musid";
   $("local-fields").hidden = !local;
-  $("remote-fields").hidden = local || peer;
+  if ($("musid-fields")) $("musid-fields").hidden = !musid;
+  if (musid && $("musid-fields")) {
+    // Draw the fields again from this form's own services; a new source keeps what was
+    // unticked so far, and nothing shows through from the form opened before it.
+    const disabled = editingSource
+      ? editingSource.preset?.musid_settings?.disabled_providers || []
+      : selectedDisabledMusidProviders();
+    stopMusidQrPoll();
+    $("musid-fields").replaceChildren();
+    musidFields = renderMusidFields(disabled);
+    run(() => musidFields);
+  } else if (!musid) {
+    stopMusidQrPoll();
+  }
+  $("remote-fields").hidden = local || peer || musid;
   $("source-paths").required = local && !editingSource?.device_folders?.length;
-  $("server-url").required = !local && !peer && kind !== "plex";
+  $("server-url").required = !local && !peer && !musid && kind !== "plex";
   for (const id of ["username", "password"]) {
-    $(id).hidden = kind === "plex";
-    document.querySelector(`label[for="${id}"]`).hidden = kind === "plex";
+    $(id).hidden = kind === "plex" || musid;
+    document.querySelector(`label[for="${id}"]`).hidden = kind === "plex" || musid;
   }
   const server = ["jellyfin", "emby", "navidrome", "open_subsonic"].includes(kind);
   $("username").required = server;
@@ -375,7 +643,7 @@ function sourceFields() {
   $("authentication").replaceChildren(
     ...choices.map(([value, label]) => new Option(label, value)),
   );
-  const hidden = ["jellyfin", "emby", "local", "plex"].includes(kind);
+  const hidden = ["jellyfin", "emby", "local", "plex", "musid"].includes(kind);
   $("authentication").hidden = hidden;
   document.querySelector('label[for="authentication"]').hidden = hidden;
 }
@@ -610,6 +878,16 @@ function sourceInput() {
           .filter(Boolean),
       },
     };
+  else if (kind === "musid")
+    input = {
+      type: "musid",
+      data: {
+        name: name || null,
+        settings: {
+          disabled_providers: selectedDisabledMusidProviders(),
+        },
+      },
+    };
   else if (["web_dav", "smb"].includes(kind))
     input = {
       type: kind,
@@ -652,6 +930,16 @@ function sourceInput() {
   if (editingSource) {
     const preset = editingSource.preset;
     if (kind === "peer") input = { type: "peer", data: { name } };
+    else if (kind === "musid")
+      input = {
+        type: "musid",
+        data: {
+          name: name || preset?.source?.name || "musid",
+          settings: {
+            disabled_providers: selectedDisabledMusidProviders(),
+          },
+        },
+      };
     else if (kind === "plex")
       input = {
         type: "plex",

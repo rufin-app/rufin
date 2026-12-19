@@ -306,12 +306,22 @@ fn fit_preferred_column_widths(state: &ColumnViewWidthState) {
     }
 }
 
+/// Cover-bearing merged title columns (`TitleMerged`, preferred width >= 280) carry a 48px
+/// artwork tile plus inner spacing before the two-line title/artist stack, so collapsing them to
+/// `TABLE_TARGET_WIDTH` (44px) starves the title text down to `"..."` in narrow queue sidebars.
+const MERGED_COVER_COLUMN_PREFERRED_THRESHOLD: i32 = 280;
+const MERGED_COVER_COLUMN_MIN_WIDTH: i32 = 156;
+
 pub fn column_header_minimum_width(title: Option<&str>, preferred: i32) -> i32 {
     // Headerless action columns need room for their buttons even in narrow tables.
     if title.is_none() {
         return preferred;
     }
-    let fallback = preferred.clamp(MIN_TABLE_COLUMN_WIDTH, TABLE_TARGET_WIDTH);
+    let fallback = if preferred >= MERGED_COVER_COLUMN_PREFERRED_THRESHOLD {
+        MERGED_COVER_COLUMN_MIN_WIDTH
+    } else {
+        preferred.clamp(MIN_TABLE_COLUMN_WIDTH, TABLE_TARGET_WIDTH)
+    };
     let header = title
         .map(|title| compact_header_text_width(&title, MIN_TABLE_COLUMN_WIDTH))
         .unwrap_or(MIN_TABLE_COLUMN_WIDTH)
@@ -327,9 +337,28 @@ pub fn compact_header_text_width(header: &str, min_width: i32) -> i32 {
 #[cfg(test)]
 mod tests {
     use super::{
-        fitted_column_widths_with_minimums, fitted_table_available_width,
-        scroller_vertical_scrollbar_width_for_fit,
+        column_header_minimum_width, fitted_column_widths_with_minimums,
+        fitted_table_available_width, scroller_vertical_scrollbar_width_for_fit,
     };
+
+    #[test]
+    fn merged_cover_column_keeps_readable_title_space_in_narrow_queue() {
+        let minimums = [
+            column_header_minimum_width(Some("标题"), 292),
+            column_header_minimum_width(Some("专辑"), 220),
+            column_header_minimum_width(Some("◷"), 76),
+            column_header_minimum_width(Some("格式"), 100),
+            column_header_minimum_width(Some("数据源"), 160),
+        ];
+        let widths = fitted_column_widths_with_minimums(&[292, 220, 76, 100, 160], &minimums, 300);
+
+        assert_eq!(widths.iter().sum::<i32>(), 300);
+        assert!(
+            widths[0] >= 135,
+            "merged cover+title column got only {}px",
+            widths[0]
+        );
+    }
 
     #[test]
     fn flexible_content_yields_before_a_header_is_clipped() {

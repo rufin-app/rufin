@@ -14,10 +14,12 @@ pub enum SourceKind {
     Navidrome,
     Subsonic,
     Peer,
+    /// musid-dli: many music services searched at once, with no catalog of its own.
+    Musid,
 }
 
 impl SourceKind {
-    const NAMES: [(Self, &'static str); 9] = [
+    const NAMES: [(Self, &'static str); 10] = [
         (Self::Local, "local"),
         (Self::Webdav, "webdav"),
         (Self::Smb, "smb"),
@@ -27,6 +29,7 @@ impl SourceKind {
         (Self::Navidrome, "navidrome"),
         (Self::Subsonic, "subsonic"),
         (Self::Peer, "peer"),
+        (Self::Musid, "musid"),
     ];
 
     pub fn parse(name: &str) -> Option<Self> {

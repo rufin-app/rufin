@@ -14,9 +14,10 @@ build = "build.rs"
 [lints]
 workspace = true
 
-[target.'cfg(not(target_os = "android"))'.dependencies]
-gettext-rs.workspace = true
-
 [dependencies]
+app-identity.workspace = true
 parking_lot.workspace = true
 spiritless_po.workspace = true
+
+[target.'cfg(not(target_os = "android"))'.dependencies]
+gettext-rs.workspace = true

@@ -532,7 +532,7 @@ fn accent_factory(accents: &[Accent], show_name: bool) -> gtk::SignalListItemFac
         #[allow(deprecated)]
         swatch
             .style_context()
-            .add_provider(&provider, gtk::STYLE_PROVIDER_PRIORITY_APPLICATION);
+            .add_provider(&provider, crate::preferences::appearance::PRIORITY_APP_BASE);
         let accents = accents.clone();
         list_item.connect_item_notify(move |list_item| {
             let Some(value) = list_item.item().and_downcast::<gtk::StringObject>() else {

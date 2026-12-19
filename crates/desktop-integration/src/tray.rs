@@ -248,7 +248,7 @@ mod freedesktop {
 
     #[cfg(test)]
     mod tests {
-        use super::{RufinTray, TRAY_ICON_SIZES, tray_icon_pixmaps};
+        use super::{DISPLAY_NAME, RufinTray, TRAY_ICON_SIZES, tray_icon_pixmaps};
         use crate::tray::TrayIntent;
         use ksni::Tray;
         use ksni::menu::MenuItem;
@@ -263,11 +263,13 @@ mod freedesktop {
                 .iter()
                 .map(|item| item.label.as_str())
                 .collect::<Vec<_>>();
+            // The menu names the app as its display name does.
+            let show = format!("Show {DISPLAY_NAME}");
 
             assert_eq!(
                 labels,
                 vec![
-                    "Show Rufin",
+                    show.as_str(),
                     "Play/Pause",
                     "Previous Track",
                     "Next Track",

@@ -6,12 +6,12 @@ use std::sync::OnceLock;
 use directories::ProjectDirs;
 
 pub const STABLE_APP_ID: &str = "app.rufin.rufin";
-pub const STABLE_DISPLAY_NAME: &str = "Rufin";
+pub const STABLE_DISPLAY_NAME: &str = "Musid";
 pub const STABLE_PROJECT_NAME: &str = "Rufin";
 pub const DEVELOPMENT_APP_ID: &str = "app.rufin.rufin.Devel";
-pub const DEVELOPMENT_DISPLAY_NAME: &str = "Rufin (Development)";
+pub const DEVELOPMENT_DISPLAY_NAME: &str = "Musid (Development)";
 pub const NIGHTLY_APP_ID: &str = "app.rufin.rufin.Nightly";
-pub const NIGHTLY_DISPLAY_NAME: &str = "Rufin (Nightly)";
+pub const NIGHTLY_DISPLAY_NAME: &str = "Musid (Nightly)";
 
 #[cfg(all(feature = "development", feature = "nightly"))]
 compile_error!("a build is the development app or the Nightly one, not both");
@@ -50,24 +50,15 @@ pub const PROJECT_NAME: &str = identity::PROJECT_NAME;
 /// Which releases the build follows.
 pub const CHANNEL: &str = identity::CHANNEL;
 
-/// The GitHub repository whose releases the build updates from. Nightly builds are released
-/// from a repository of their own; the development app follows the stable releases.
-#[cfg(feature = "nightly")]
-pub const RELEASES_REPOSITORY: &str = "rufin-app/rufin-nightly";
-#[cfg(not(feature = "nightly"))]
-pub const RELEASES_REPOSITORY: &str = "rufin-app/rufin";
+/// The GitHub repository whose releases the build updates from. Musid has no channel of its
+/// own, so every build follows the one repository.
+pub const RELEASES_REPOSITORY: &str = "emoeem/musid";
 
 /// The project name of the app those releases install; its Windows installer is named after it.
-#[cfg(feature = "nightly")]
-pub const RELEASED_PROJECT_NAME: &str = "Rufin.Nightly";
-#[cfg(not(feature = "nightly"))]
-pub const RELEASED_PROJECT_NAME: &str = STABLE_PROJECT_NAME;
+pub const RELEASED_PROJECT_NAME: &str = STABLE_DISPLAY_NAME;
 
-/// The Homebrew cask that installs the build.
-#[cfg(feature = "nightly")]
-pub const HOMEBREW_CASK: &str = "rufin@nightly";
-#[cfg(not(feature = "nightly"))]
-pub const HOMEBREW_CASK: &str = "rufin";
+/// The Homebrew cask that installs the build. Musid publishes none.
+pub const HOMEBREW_CASK: &str = "musid";
 
 /// Rufin's configuration, data and cache folders.
 pub struct Folders {

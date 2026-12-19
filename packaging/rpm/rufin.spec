@@ -1,12 +1,12 @@
 %global debug_package %{nil}
 %global rustflags_debuginfo 0
-Name:           rufin
-Version:        0.22.0
+Name:           musid
+Version:        0.1.0
 Release:        1%{?dist}
-Summary:        Native GTK4/libadwaita music player written in Rust
+Summary:        Multi-source streaming and local music player built on Rufin
 
 License:        GPL-3.0-or-later AND Apache-2.0 AND BSD-3-Clause AND CC0-1.0 AND CDLA-Permissive-2.0 AND ISC AND MIT AND MPL-2.0 AND NAIST-2003 AND Unicode-3.0 AND Unlicense AND Zlib
-URL:            https://rufin.app
+URL:            https://github.com/emoeem/musid
 Source0:        Rufin-%{version}.tar.xz
 Source1:        Rufin-%{version}-vendor.tar.xz
 
@@ -45,9 +45,11 @@ Requires:       gstreamer1-plugins-ugly-free
 Requires:       hicolor-icon-theme
 
 %description
-Native music player for Jellyfin, Navidrome/OpenSubsonic, Plex, and Emby
-servers; local folders,  WebDAV including a direct Nextcloud browser
-login path, Samba and NAS shares.
+Musid plays NetEase Cloud Music, QQ Music, KuGou, KuWo, Migu, Bilibili, Jamendo
+and YouTube Music next to your own music, on your computer or on a Jellyfin,
+Navidrome/OpenSubsonic, Plex or Emby server; local folders, WebDAV including a
+direct Nextcloud browser login path, Samba and NAS shares. It brings daily
+charts, a playlist square and LX Music custom sources. Musid is built on Rufin.
 
 %prep
 %autosetup -n Rufin-%{version} -a1
@@ -78,6 +80,8 @@ CARGO_HOME=.cargo RUSTC_BOOTSTRAP=1 cargo tree \
 
 %install
 DESTDIR=%{buildroot} %cmake_install
+# The executable keeps the name it always had; Musid is reachable under its own name too.
+ln -s rufin "%{buildroot}%{_bindir}/musid"
 
 %find_lang rufin
 find "%{buildroot}%{_datadir}/icons/hicolor" -type f -print \
@@ -94,9 +98,13 @@ appstreamcli validate --no-net resources/app.rufin.rufin.metainfo.xml
 %license cargo-vendor.txt
 %doc README.md
 %{_bindir}/rufin
+%{_bindir}/musid
 %{_datadir}/applications/app.rufin.rufin.desktop
 %{_metainfodir}/app.rufin.rufin.metainfo.xml
 
 %changelog
+* Fri Dec 19 2026 emoeem <emoeem@users.noreply.github.com> - 0.1.0-1
+- First Musid package
+
 * Fri Jul 17 2026 screwy <me@screwy.dev> - 0.9.0-1
 - Initial RPM package

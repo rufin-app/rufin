@@ -54,7 +54,7 @@
                                     <child type="suffix">
                                       <object class="GtkButton" id="create">
                                         <property name="icon-name">rufin-network-hotspot-symbolic</property>
-                                        <property name="tooltip-text" translatable="yes">Enable Rufin Connect</property>
+                                        <property name="tooltip-text" translatable="yes">Enable Musid Connect</property>
                                         <style>
                                           <class name="suggested-action" />
                                         </style>
@@ -94,7 +94,7 @@
                                   <object class="AdwActionRow" id="invite_section">
                                     <property name="title" translatable="yes">Connect a device</property>
                                     <property name="use-markup">false</property>
-                                    <property name="subtitle" translatable="yes">Open Rufin Connect on another device, connect via Join button or by copying invitation code</property>
+                                    <property name="subtitle" translatable="yes">Open Musid Connect on another device, connect via Join button or by copying invitation code</property>
                                     <child type="suffix">
                                       <object class="GtkButton" id="copy_invitation">
                                         <property name="icon-name">rufin-edit-copy-symbolic</property>

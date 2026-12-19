@@ -4,19 +4,19 @@ exclude = ["crates/rufin-android", "xtask"]
 resolver = "3"
 
 [workspace.package]
-version = "0.22.0"
+version = "0.1.0"
 authors = ["screwy <me@screwy.dev>"]
 edition = "2024"
 license = "GPL-3.0-or-later"
 rust-version = "1.96"
-description = "Native music player for Jellyfin, Navidrome/OpenSubsonic, Plex, and Emby servers;  local folders,  WebDAV including a direct Nextcloud browser login path, Samba and NAS shares."
-repository = "https://github.com/rufin-app/rufin"
+description = "Musid: multi-source streaming and local music player built on Rufin, with aggregated search, charts and playlists"
+repository = "https://github.com/emoeem/musid"
 readme = "README.md"
 publish = false
 
 # `release prepare` writes it; Gradle and F-Droid read it.
 [workspace.metadata.android]
-version-code = 22000
+version-code = 1000
 
 [workspace.dependencies]
 uniffi = "0.32"
@@ -29,6 +29,19 @@ cli = { path = "crates/cli" }
 desktop-integration = { path = "crates/desktop-integration" }
 library = { path = "crates/library" }
 localization = { path = "crates/localization" }
+# Registry, not a path: musid-dli 0.2.2 is published, and the path form only
+# worked on a machine that happened to have ../musid-dli checked out next to
+# this one. `=0.2.2` is exact on purpose — musid's provider models are the
+# wire shape this crate maps into `Track`, so a minor bump is a compile break
+# to review, not a silent upgrade.
+# Only what the source reads: its local library, cover, watch and download faces
+# are the app's own, and off they bring no second copy of notify or lofty.
+musid-dli = { version = "=0.2.2", default-features = false, features = [
+    "lyrics", "lyrics-cache", "session-file",
+    "source-netease", "source-qqmusic", "source-kugou", "source-kuwo",
+    "source-migu", "source-bilibili", "source-youtube-music",
+    "source-jamendo", "source-apple", "source-fivesing", "source-qianqian", "source-joox",
+] }
 lyrics = { path = "crates/lyrics" }
 metadata-lookup = { path = "crates/metadata-lookup" }
 names = { path = "crates/names" }
@@ -56,6 +69,7 @@ alsa = "0.12.1"
 alsa-sys = "0.6.1"
 apple-native-keyring-store = { version = "1.0.1", features = ["keychain"] }
 async-channel = "2.5.0"
+async-trait = "0.1.92"
 ashpd = { version = "0.14.0", default-features = false, features = [
     "background",
     "global_shortcuts",
@@ -146,6 +160,7 @@ objc2-media-player = { version = "0.3.2", default-features = false, features = [
 oo7 = "0.6.0"
 percent-encoding = "2.3.2"
 parking_lot = "0.13.0"
+qrcode = { version = "0.15", default-features = false }
 quick-xml = { version = "0.42", features = ["async-tokio"] }
 pulldown-cmark = { version = "0.13.0", default-features = false }
 smb = { version = "0.13.0", default-features = false, features = ["multi_threaded", "sign", "encrypt"] }
@@ -218,7 +233,18 @@ codegen-units = 1
 panic = "abort"
 
 [profile.dev]
-debug = "line-tables-only"
+# 体积与热重载基线：3649 文件 / 23 crates / 986 依赖
+# 实测（clean 后全量 cargo build -p rufin，16 核）：
+#   line-tables-only + incremental=true  : 6m10s / 8.5G / 762MB
+#   debug=0 + incremental=false          : 5m23s / 3.8G / 330MB
+#   debug=0 + deps opt-level=0           : 3m21s / 4.3G / 444MB（更慢更大，禁止）
+debug = 0
+incremental = false
+# 自己的 23 个 crate 轻优化：GTK 布局/图像解码都在自身代码里，
+# opt-level=0 下拖动列表与滚动专辑墙会掉帧。
+opt-level = 1
+# 去掉残留符号表，产物再减一档
+strip = "debuginfo"
 
 [profile.dev.package."*"]
 opt-level = 2

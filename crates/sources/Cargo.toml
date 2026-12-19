@@ -15,6 +15,8 @@ publish.workspace = true
 bindings = ["dep:uniffi", "library/bindings"]
 
 [dependencies]
+app-identity.workspace = true
+musid-dli.workspace = true
 audio-processing.workspace = true
 uniffi = { workspace = true, optional = true }
 lyrics.workspace = true
@@ -40,6 +42,7 @@ md5_digest.workspace = true
 notify.workspace = true
 playback.workspace = true
 percent-encoding.workspace = true
+qrcode.workspace = true
 quick-xml.workspace = true
 reqwest = { workspace = true, features = ["json", "stream", "form", "query", "multipart"] }
 sha2.workspace = true
@@ -59,6 +62,7 @@ url = { workspace = true, features = ["serde"] }
 parking_lot.workspace = true
 
 [dev-dependencies]
+async-trait.workspace = true
 sqlx.workspace = true
 tokio-rustls.workspace = true
 wiremock.workspace = true

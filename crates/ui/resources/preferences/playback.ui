@@ -201,7 +201,7 @@
   </object>
   <object class="AdwActionRow" id="server_recommendations_row">
     <property name="title" translatable="yes">Server recommendations</property>
-    <property name="subtitle" translatable="yes">Share of the picks that come from the server; Rufin picks the rest</property>
+    <property name="subtitle" translatable="yes">Share of the picks that come from the server; Musid picks the rest</property>
     <child type="suffix">
       <object class="GtkScale" id="server_share">
         <property name="orientation">horizontal</property>

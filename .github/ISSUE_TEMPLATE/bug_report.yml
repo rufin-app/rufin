@@ -1,5 +1,5 @@
 name: Bug report
-description: Something in Rufin doesn't work as it should
+description: Something in Musid doesn't work as it should
 title: "[BUG]: "
 body:
   - type: checkboxes
@@ -9,16 +9,16 @@ body:
       options:
         - label: I searched open and closed issues
           required: true
-        - label: I have read the [contributing guidelines](https://github.com/rufin-app/rufin/blob/master/CONTRIBUTING.md)
+        - label: I have read the [contributing guidelines](https://github.com/emoeem/rufin/blob/musid-dli/CONTRIBUTING.md)
           required: true
 
   - type: dropdown
     id: rufin-version
     attributes:
-      label: Rufin version
-      description: Shown in About Rufin, in the main menu
+      label: Musid version
+      description: Shown in About Musid, in the main menu
       options:
-        - 0.22.0 (latest release)
+        - 0.1.0 (latest Musid release)
         - Nightly
         - master (development)
         - 0.21.0
@@ -34,13 +34,13 @@ body:
     id: build-version
     attributes:
       label: Build version
-      description: Nightly and development builds only, as About Rufin shows it
+      description: Nightly and development builds only, as About Musid shows it
       placeholder: 0.21.0.209 (43aac22)
 
   - type: dropdown
     id: install-method
     attributes:
-      label: How did you install Rufin?
+      label: How did you install Musid?
       options:
         - Flatpak
         - AUR
@@ -86,7 +86,7 @@ body:
         - WebDAV
         - SMB
         - Internet radio
-        - Rufin Connect/Rooms
+        - Musid Connect/Rooms
         - Not related
     validations:
       required: true

@@ -1,6 +1,8 @@
 mod files;
 pub use files::{choose_integration, present_integration};
 mod jellyfin_emby;
+mod musid;
+pub(in crate::preferences::preferences) use musid::{build_lx_sources_group, lx_status_summary};
 mod plex;
 
 use rufin_core::source::authorization::{
@@ -87,8 +89,21 @@ static PLEX: SourcePresentation = SourcePresentation {
     setup_flow: plex::setup_flow,
     settings_group: Some(plex::settings_group),
 };
-static SOURCE_PRESENTATIONS: [&SourcePresentation; 8] = [
-    &LOCAL, &JELLYFIN, &EMBY, &PLEX, &NAVIDROME, &SUBSONIC, &WEBDAV, &SMB,
+/// Connect's own source has no presentation of its own — it appears as the
+/// peer entries the phone link brings in, never in the "add a server" list —
+/// so this one only carries the kind its settings row needs.
+static PEER_PRESENTATION: SourcePresentation = SourcePresentation {
+    kind: "peer",
+    setup_flow: local_setup_flow,
+    settings_group: None,
+};
+static MUSID: SourcePresentation = SourcePresentation {
+    kind: "musid",
+    setup_flow: musid::setup_flow,
+    settings_group: Some(musid::settings_group),
+};
+static SOURCE_PRESENTATIONS: [&SourcePresentation; 9] = [
+    &LOCAL, &JELLYFIN, &EMBY, &PLEX, &NAVIDROME, &SUBSONIC, &WEBDAV, &SMB, &MUSID,
 ];
 
 fn source_presentations() -> &'static [&'static SourcePresentation] {
@@ -743,6 +758,32 @@ fn subsonic_settings_group(
 
 /// Another device's Local source has only its name, kept on this device.
 fn peer_settings_group(shell: &Rc<Shell>, saved: &EditableSource) -> gtk::Widget {
+    named_source_settings_group(
+        shell,
+        saved,
+        &PEER_PRESENTATION,
+        |source, id, name| async move {
+            source
+                .save_peer(id, name)
+                .await
+                .map_err(|error| error.to_string())
+        },
+    )
+}
+
+/// The settings a source that is nothing but a name has: one row, and Save.
+/// A peer source and a musid source are both that shape; each saves through
+/// its own call, which is the only thing that differs.
+fn named_source_settings_group<S, Fut>(
+    shell: &Rc<Shell>,
+    saved: &EditableSource,
+    _presentation: &'static SourcePresentation,
+    save_source: S,
+) -> gtk::Widget
+where
+    S: Fn(SourceHandle, sources::SourceId, String) -> Fut + 'static,
+    Fut: std::future::Future<Output = Result<(), String>> + 'static,
+{
     let resource = "preferences/source/credential_host.ui";
     let builder = crate::ui_resource::builder(resource);
     crate::objects!(builder, resource, {
@@ -765,12 +806,8 @@ fn peer_settings_group(shell: &Rc<Shell>, saved: &EditableSource) -> gtk::Widget
         let source_id = source_id.clone();
         let name = name.text().trim().to_string();
         if let Some(shell) = weak_shell.upgrade() {
-            complete_source_save(&shell, button, async move {
-                source
-                    .save_peer(source_id, name)
-                    .await
-                    .map_err(|error| error.to_string())
-            });
+            let saved = save_source(source, source_id, name);
+            complete_source_save(&shell, button, saved);
         }
     });
     section.upcast()

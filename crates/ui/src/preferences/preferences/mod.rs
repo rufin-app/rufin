@@ -104,6 +104,13 @@ pub fn present_add_server_preferences_dialog(shell: &Rc<Shell>) {
 pub fn present_downloads_preferences_dialog(shell: &Rc<Shell>) {
     present_preferences_dialog_with_page(shell, PreferencesPageKind::Downloads, false, true);
 }
+pub fn present_lx_sources_preferences_dialog(shell: &Rc<Shell>) {
+    shell
+        .preferences
+        .integration
+        .replace(Some("lx_sources".to_owned()));
+    present_preferences_dialog_with_page(shell, PreferencesPageKind::Integrations, false, false);
+}
 
 impl Shell {
     pub fn set_external_metadata_enabled(self: &Rc<Self>, enabled: bool) {

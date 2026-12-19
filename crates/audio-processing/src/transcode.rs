@@ -10,7 +10,7 @@ use gstreamer as gst;
 use gstreamer_app as gst_app;
 use library::{AudioCodec, AudioEncoding};
 
-use super::{configure_sources, ensure_gstreamer_initialized};
+use super::{configure_stream_sources, ensure_gstreamer_initialized};
 
 const STARTUP_TIMEOUT: Duration = Duration::from_secs(15);
 const POLL: gst::ClockTime = gst::ClockTime::from_mseconds(100);
@@ -238,8 +238,7 @@ impl TranscodePipeline {
                 next_millis: 0,
             }
         });
-        let trust = stream.trust_invalid_certificate();
-        configure_sources(&decoder, move || trust);
+        configure_stream_sources(&decoder, stream);
         decoder.set_property("uri", stream.uri());
         if let Some(path) = output {
             let uri = gst::glib::filename_to_uri(path, None).map_err(|error| error.to_string())?;

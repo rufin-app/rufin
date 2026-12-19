@@ -11,7 +11,7 @@ use crate::process::{
     temp_path,
 };
 use crate::release::{
-    first_metainfo_release_version, normalize_tag, workspace_version_from_cargo_toml,
+    first_metainfo_release_version, normalize_tag, tag_version, workspace_version_from_cargo_toml,
 };
 
 pub(crate) fn run(mut args: Vec<String>) -> Result<()> {
@@ -155,7 +155,7 @@ fn verify_release_metadata_at(root: &Path, tag: &str) -> Result<()> {
 
 fn verify_release_metadata_contents(tag: &str, cargo_toml: &str, metainfo: &str) -> Result<()> {
     let tag = normalize_tag(tag.trim_start_matches("refs/tags/"))?;
-    let expected = tag.trim_start_matches('v');
+    let expected = tag_version(&tag);
     let cargo_version = workspace_version_from_cargo_toml(cargo_toml)?;
     let metainfo_version = first_metainfo_release_version(metainfo)?;
 

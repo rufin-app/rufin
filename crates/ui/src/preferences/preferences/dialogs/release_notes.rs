@@ -168,7 +168,7 @@ fn append_github_text(output: &mut String, text: &str) {
             }
             let number = chars[start + 1..index].iter().collect::<String>();
             output.push_str(&format!(
-                "<a href=\"https://github.com/rufin-app/rufin/issues/{number}\">#{number}</a>"
+                "<a href=\"https://github.com/emoeem/musid/issues/{number}\">#{number}</a>"
             ));
             continue;
         }
@@ -835,7 +835,7 @@ mod tests {
         assert!(
             blocks[1]
                 .markup
-                .contains("https://github.com/rufin-app/rufin/issues/744")
+                .contains("https://github.com/emoeem/musid/issues/744")
         );
         assert_eq!(blocks[2].kind, ReleaseBlockKind::Heading);
         assert_eq!(blocks[3].kind, ReleaseBlockKind::Bullet);

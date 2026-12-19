@@ -1,5 +1,5 @@
 :root {
-  --radius: 8px;
+  --radius: 12px;
   font-family: Inter, Cantarell, system-ui, sans-serif;
   /* The theme's colors come from core and are set on the root; System's pick the scheme's own. */
   color-scheme: light dark;
@@ -36,7 +36,7 @@ button, a {
   justify-content: center;
   gap: 8px;
   border: 0;
-  border-radius: 7px;
+  border-radius: 9px;
   /* GTK's button: a wash of its own color, which shows on any surface. */
   background: color-mix(in srgb, currentColor 10%, transparent);
   padding: 9px 12px;
@@ -68,8 +68,9 @@ button[aria-pressed="true"] {
 
 .primary {
   background: var(--blue);
-  color: white;
+  color: var(--accent-foreground, white);
   font-weight: 600;
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--blue) 30%, transparent);
 }
 
 .primary:hover {

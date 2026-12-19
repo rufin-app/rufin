@@ -27,10 +27,12 @@ pub fn install_catalogs(catalogs: &[&str]) -> Result<HashMap<String, String>, St
         .iter()
         .rev()
         .flat_map(|catalog| {
-            catalog
-                .index()
-                .keys()
-                .map(|message| (message.clone(), catalog.gettext(message).to_owned()))
+            catalog.index().keys().map(|message| {
+                (
+                    message.clone(),
+                    super::with_product_name(catalog.gettext(message).to_owned()),
+                )
+            })
         })
         .collect();
     *CATALOGS.write() = catalogs;
@@ -43,7 +45,8 @@ pub(crate) fn tr(message: &str) -> String {
         .iter()
         .find(|catalog| catalog.index().contains_key(message))
         .map_or(message, |catalog| catalog.gettext(message))
-        .to_owned()
+        .to_owned();
+    super::with_product_name(text)
 }
 
 pub(crate) fn trn(singular: &str, plural: &str, count: u64) -> String {
@@ -56,7 +59,8 @@ pub(crate) fn trn(singular: &str, plural: &str, count: u64) -> String {
             || if count == 1 { singular } else { plural },
             |catalog| catalog.ngettext(singular, plural, count),
         )
-        .to_owned()
+        .to_owned();
+    super::with_product_name(text)
 }
 
 /// Where another language's catalog comes from: the app reads its packaged `<id>.po`.

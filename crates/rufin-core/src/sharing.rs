@@ -86,13 +86,16 @@ enum Link {
 fn link(source: &SourceConfiguration) -> Option<Link> {
     match source.source_kind()? {
         SourceKind::Navidrome | SourceKind::Subsonic => Some(Link::Created),
-        SourceKind::Jellyfin | SourceKind::Emby | SourceKind::Plex => Some(Link::WebClient),
+        SourceKind::Jellyfin | SourceKind::Emby | SourceKind::Plex | SourceKind::Musid => {
+            Some(Link::WebClient)
+        }
         SourceKind::Local | SourceKind::Webdav | SourceKind::Smb | SourceKind::Peer => None,
     }
 }
 
 fn offer(owner: &SourceOwner, source_id: &SourceId, target: ShareTarget) -> Option<Share> {
-    let dialog = match link(&owner.configuration(source_id)?)? {
+    let configuration = owner.configuration(source_id)?;
+    let dialog = match link(&configuration)? {
         Link::Created => {
             let source = owner
                 .client(source_id)
@@ -102,7 +105,15 @@ fn offer(owner: &SourceOwner, source_id: &SourceId, target: ShareTarget) -> Opti
                 downloadable: source.supports_share_downloads(),
             })
         }
-        Link::WebClient => None,
+        Link::WebClient => {
+            if let ShareTarget::Media(ref uri) = target
+                && configuration.source_kind() == Some(SourceKind::Musid)
+            {
+                let (_, kind, object_id) = library::source_entity_parts(uri)?;
+                configuration.detail_web_url(&kind, &object_id).ok()?;
+            }
+            None
+        }
     };
     Some(Share { target, dialog })
 }

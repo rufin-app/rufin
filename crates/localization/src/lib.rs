@@ -230,17 +230,34 @@ pub fn language_option_index(options: &[LanguageOption], language_preference: &s
         .unwrap_or_default() as u32
 }
 
+/// What the message catalogs call the app. A build that shows another name gets that name
+/// wherever a message means the app itself, in every language.
+const SOURCE_PRODUCT_NAME: &str = "Rufin";
+
 /// `message` in the language of the work at hand: a request's, else the process's.
 pub fn tr(message: &str) -> String {
-    current_language()
-        .and_then(|language| language.gettext(message))
-        .unwrap_or_else(|| platform::tr(message))
+    with_product_name(
+        current_language()
+            .and_then(|language| language.gettext(message))
+            .unwrap_or_else(|| platform::tr(message)),
+    )
 }
 
 pub fn trn(singular: &str, plural: &str, count: u64) -> String {
-    current_language()
-        .and_then(|language| language.ngettext(singular, plural, count))
-        .unwrap_or_else(|| platform::trn(singular, plural, count))
+    with_product_name(
+        current_language()
+            .and_then(|language| language.ngettext(singular, plural, count))
+            .unwrap_or_else(|| platform::trn(singular, plural, count)),
+    )
+}
+
+/// Puts the display name where a message still names the app as its source does. A language
+/// that declines the name keeps its ending: "Rufins Auswahl" becomes "Musids Auswahl".
+pub(crate) fn with_product_name(text: String) -> String {
+    if app_identity::DISPLAY_NAME == SOURCE_PRODUCT_NAME || !text.contains(SOURCE_PRODUCT_NAME) {
+        return text;
+    }
+    text.replace(SOURCE_PRODUCT_NAME, app_identity::DISPLAY_NAME)
 }
 
 /// The process's catalogs on the desktop, and a request's.
@@ -402,9 +419,16 @@ fn locale_dir() -> PathBuf {
     {
         return path;
     }
-    locale_dir_candidates()
-        .into_iter()
-        .find(|candidate| candidate.exists())
+    let candidates = locale_dir_candidates();
+    candidates
+        .iter()
+        .find(|candidate| {
+            let mut ids = BTreeSet::new();
+            collect_mo_language_ids(candidate, &mut ids);
+            !ids.is_empty()
+        })
+        .or_else(|| candidates.iter().find(|candidate| candidate.exists()))
+        .cloned()
         .unwrap_or_else(|| PathBuf::from("locales"))
 }
 
@@ -416,15 +440,15 @@ fn locale_dir_candidates() -> Vec<PathBuf> {
     {
         candidates.push(path);
     }
-    if let Some(manifest_dir) = option_env!("CARGO_MANIFEST_DIR") {
-        candidates.push(PathBuf::from(manifest_dir).join("../../locales"));
-    }
     if let Ok(exe) = env::current_exe()
         && let Some(exe_dir) = exe.parent()
     {
         candidates.push(exe_dir.join("share/locale"));
         candidates.push(exe_dir.join("../share/locale"));
         candidates.push(exe_dir.join("../Resources/share/locale"));
+    }
+    if let Some(manifest_dir) = option_env!("CARGO_MANIFEST_DIR") {
+        candidates.push(PathBuf::from(manifest_dir).join("../../locales"));
     }
     candidates.push(PathBuf::from("locales"));
     candidates
@@ -541,6 +565,30 @@ mod tests {
         assert_eq!(language_display_name("tr"), "Türkçe");
         assert_eq!(language_display_name("ja"), "日本語");
         assert_eq!(language_display_name("zz_ZZ"), "zz_ZZ");
+    }
+
+    #[test]
+    fn messages_name_the_app_as_its_display_name_does() {
+        let name = app_identity::DISPLAY_NAME;
+        assert_eq!(
+            with_product_name("Show Rufin".to_string()),
+            format!("Show {name}")
+        );
+        // A declined name keeps its ending.
+        assert_eq!(
+            with_product_name("Rufins Auswahl".to_string()),
+            format!("{name}s Auswahl")
+        );
+        // A message about something else stays as it is.
+        assert_eq!(
+            with_product_name("Show the queue".to_string()),
+            "Show the queue"
+        );
+        let shown = with_product_name("Keep Rufin running".to_string());
+        assert!(
+            !shown.contains(SOURCE_PRODUCT_NAME) || name.contains(SOURCE_PRODUCT_NAME),
+            "{shown}"
+        );
     }
 
     #[test]

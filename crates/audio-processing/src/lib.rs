@@ -68,6 +68,20 @@ pub fn configure_sources(
     element: &gst::Element,
     trust_invalid_certificate: impl Fn() -> bool + Send + Sync + 'static,
 ) {
+    configure_sources_with_headers(element, trust_invalid_certificate, Vec::new());
+}
+
+pub fn configure_stream_sources(element: &gst::Element, stream: &ResolvedStream) {
+    let trust = stream.trust_invalid_certificate();
+    let headers = stream.headers().to_vec();
+    configure_sources_with_headers(element, move || trust, headers);
+}
+
+fn configure_sources_with_headers(
+    element: &gst::Element,
+    trust_invalid_certificate: impl Fn() -> bool + Send + Sync + 'static,
+    headers: Vec<(String, String)>,
+) {
     element.connect("source-setup", false, move |values| {
         let source = values[1].get::<gst::Element>().expect("decoder source");
         if source.find_property("ssl-strict").is_some() {
@@ -77,6 +91,13 @@ pub fn configure_sources(
             .factory()
             .is_some_and(|factory| factory.name() == "souphttpsrc")
         {
+            if !headers.is_empty() {
+                let mut structure = gst::Structure::new_empty("extra-headers");
+                for (name, value) in &headers {
+                    structure.set(name.as_str(), value.as_str());
+                }
+                source.set_property("extra-headers", structure);
+            }
             // Soup doubles fast reads. Parsers can copy the whole read to join
             // a split frame, so keep transfer blocks small independently of buffering.
             source
@@ -121,6 +142,35 @@ mod tests {
         trust_invalid_certificate.store(true, Ordering::SeqCst);
         playbin.emit_by_name::<()>("source-setup", &[&source]);
         assert!(!source.property::<bool>("ssl-strict"));
+    }
+
+    #[test]
+    fn http_source_receives_stream_extra_headers() {
+        ensure_gstreamer_initialized().expect("initialize GStreamer");
+        let playbin = gst::ElementFactory::make("playbin")
+            .build()
+            .expect("GStreamer playbin");
+        let source = gst::ElementFactory::make("souphttpsrc")
+            .build()
+            .expect("GStreamer HTTP source");
+        let stream =
+            ResolvedStream::new("https://stream.example.test/song.flac").with_headers(vec![
+                ("Referer".to_owned(), "https://music.163.com/".to_owned()),
+                ("User-Agent".to_owned(), "musid-probe/1.0".to_owned()),
+            ]);
+        configure_stream_sources(&playbin, &stream);
+        playbin.emit_by_name::<()>("source-setup", &[&source]);
+        let headers = source
+            .property::<Option<gst::Structure>>("extra-headers")
+            .expect("extra-headers populated");
+        assert_eq!(
+            headers.get::<&str>("Referer").ok(),
+            Some("https://music.163.com/")
+        );
+        assert_eq!(
+            headers.get::<&str>("User-Agent").ok(),
+            Some("musid-probe/1.0")
+        );
     }
 }
 

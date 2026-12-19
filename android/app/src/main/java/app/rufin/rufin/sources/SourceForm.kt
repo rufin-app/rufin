@@ -30,6 +30,7 @@ internal class SourceForm {
     var certificate by mutableStateOf("")
     var encryptSmb by mutableStateOf(false)
     var replaceHeaders by mutableStateOf(true)
+    var disabledMusidProviders by mutableStateOf(emptySet<String>())
 
     fun load(editable: EditableSource) {
         val saved = editable
@@ -44,6 +45,9 @@ internal class SourceForm {
         saved.plexSettings?.let { settings ->
             url = settings.addressOverride.orEmpty()
             trustInvalidCertificate = settings.trustInvalidCert
+        }
+        saved.musidSettings?.let { settings ->
+            disabledMusidProviders = settings.disabledProviders.toSet()
         }
         saved.fileSettings?.let(::loadFileSettings)
     }
@@ -89,6 +93,8 @@ internal class SourceForm {
                 fileSettings(), fileCredentialsEdit(sourceId != null))
             "plex" -> setup.savePlex(sourceId ?: error(translate("Sign in to Plex first")),
                 PlexSettingsInput(name.trim(), optional(url), trustInvalidCertificate))
+            "musid" -> setup.saveMusid(sourceId, name.trim().ifEmpty { translate("musid") },
+                MusidSettingsInput(disabledMusidProviders.sorted()))
             "peer" -> setup.savePeer(sourceId ?: error(translate("Select Source")), name.trim())
             else -> error(translate("Select Source"))
         }

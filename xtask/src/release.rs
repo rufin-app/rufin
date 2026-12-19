@@ -108,7 +108,7 @@ fn update_flathub_manifest_path(manifest: &Path, tag: &str) -> Result<()> {
     }
     ensure_tag_exists(&tag)?;
 
-    let plain_version = tag.trim_start_matches('v');
+    let plain_version = tag_version(&tag);
     let commit = command_stdout("git", ["rev-list", "-n", "1", &tag])?
         .trim()
         .to_owned();
@@ -630,18 +630,27 @@ pub(crate) fn normalize_plain_version(input: &str) -> Result<String> {
     }
 }
 
+/// What every Musid release tag starts with, so none passes for upstream Rufin's `vX.Y.Z`.
+pub(crate) const MUSID_TAG_PREFIX: &str = "musid-";
+
 pub(crate) fn normalize_tag(input: &str) -> Result<String> {
-    let tag = if input.starts_with('v') {
+    let tag = if input.starts_with('v') || input.starts_with(MUSID_TAG_PREFIX) {
         input.to_owned()
     } else {
-        format!("v{input}")
+        format!("{MUSID_TAG_PREFIX}v{input}")
     };
 
-    if is_semverish(tag.trim_start_matches('v')) {
+    if is_semverish(tag_version(&tag)) {
         Ok(tag)
     } else {
-        Err("tag must look like vX.Y.Z".into())
+        Err("tag must look like musid-vX.Y.Z".into())
     }
+}
+
+/// The version a release tag names.
+pub(crate) fn tag_version(tag: &str) -> &str {
+    tag.trim_start_matches(MUSID_TAG_PREFIX)
+        .trim_start_matches('v')
 }
 
 fn is_semverish(version: &str) -> bool {

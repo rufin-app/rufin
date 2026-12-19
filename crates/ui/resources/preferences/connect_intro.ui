@@ -3,7 +3,7 @@
   <requires lib="gtk" version="4.20"/>
   <requires lib="libadwaita" version="1.9"/>
   <object class="AdwDialog" id="dialog">
-    <property name="title" translatable="yes">Rufin Connect</property>
+    <property name="title" translatable="yes">Musid Connect</property>
     <property name="follows-content-size">true</property>
     <property name="child"><object class="AdwToolbarView">
       <child type="top"><object class="AdwHeaderBar" id="header"><property name="show-title">false</property></object></child>
@@ -28,7 +28,7 @@
                 <style><class name="accent"/></style>
               </object></child>
               <child><object class="GtkLabel">
-                <property name="label" translatable="yes">Rufin Connect</property>
+                <property name="label" translatable="yes">Musid Connect</property>
                 <property name="justify">center</property><property name="wrap">true</property>
                 <style><class name="title-1"/></style>
               </object></child>
@@ -74,7 +74,7 @@
               </object></child>
             </object></child>
             <child><object class="GtkButton" id="enable">
-              <property name="label" translatable="yes">Enable Rufin Connect</property>
+              <property name="label" translatable="yes">Enable Musid Connect</property>
               <property name="halign">center</property>
               <style><class name="pill"/><class name="suggested-action"/></style>
             </object></child>

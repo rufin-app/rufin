@@ -1,0 +1,340 @@
+name: Musid release
+run-name: Musid release ${{ inputs.tag || github.ref_name }}
+
+# A pushed `musid-vX.Y.Z` tag builds every package into the tag's draft release and publishes
+# it once all of them are there: Windows, macOS, and for Linux a Debian package, a Fedora
+# package, an AppImage and an Arch package. A failed job is re-run from the run; a fix needs
+# the tag moved, which starts over.
+on:
+  push:
+    tags:
+      - musid-v[0-9]*
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to build and publish (musid-vX.Y.Z)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: musid-release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: true
+
+env:
+  TAG: ${{ inputs.tag || github.ref_name }}
+  APPIMAGETOOL: https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage
+  APPIMAGETOOL_SHA256: ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0
+
+jobs:
+  prepare:
+    name: Prepare
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+
+    steps:
+      - name: Read the version from the tag
+        id: version
+        run: |
+          set -euo pipefail
+          [[ "$TAG" =~ ^musid-v([0-9]+\.[0-9]+\.[0-9]+)$ ]] || {
+            echo "A Musid release tag looks like musid-vX.Y.Z, not $TAG" >&2
+            exit 1
+          }
+          echo "version=${BASH_REMATCH[1]}" >> "$GITHUB_OUTPUT"
+
+      - name: Check out the release
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ env.TAG }}
+          persist-credentials: false
+
+      - name: Check that the tag, the workspace and the AppStream data name the same version
+        run: |
+          set -euo pipefail
+          docker run --rm -e TAG -v "$PWD:/src:ro" ubuntu:26.04 bash -c '
+            set -euo pipefail
+            export DEBIAN_FRONTEND=noninteractive
+            apt-get update -qq && apt-get install -y -qq --no-install-recommends \
+              build-essential ca-certificates curl >/dev/null
+            curl --proto "=https" --tlsv1.2 -sSf https://sh.rustup.rs \
+              | sh -s -- -y --profile minimal --default-toolchain stable >/dev/null
+            . "$HOME/.cargo/env"
+            mkdir -p /work && cp -a /src/. /work/ && cd /work
+            cargo run --locked -p xtask -- verify release-metadata "$TAG"'
+
+      - name: Write the release notes
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          python3 - "$VERSION" resources/app.rufin.rufin.metainfo.xml > "$RUNNER_TEMP/notes.md" <<'EOF'
+          import html
+          import re
+          import sys
+
+          version, path = sys.argv[1], sys.argv[2]
+          with open(path, encoding="utf-8") as source:
+              text = source.read()
+          block = re.search(
+              r'<release version="%s"[^>]*>(.*?)</release>' % re.escape(version), text, re.S
+          ).group(1)
+          clean = lambda part: html.unescape(re.sub(r"<[^>]+>", "", part)).strip()
+          lines = ["## " + clean(part) for part in re.findall(r"<p>(.*?)</p>", block, re.S)]
+          lines += ["- " + clean(part) for part in re.findall(r"<li>(.*?)</li>", block, re.S)]
+          print("\n".join(lines))
+          print(
+              "\nLinux: the AppImage needs glibc 2.43 or newer (Fedora 44+, Debian 14, "
+              "Ubuntu 26.04, Arch, openSUSE Tumbleweed); the .deb is built on Ubuntu 26.04; "
+              "the .rpm on Fedora 44. macOS: the app is not notarized, so clear its quarantine "
+              "attribute before the first launch with `xattr -rd com.apple.quarantine /Applications/Musid.app`."
+          )
+          EOF
+          cat "$RUNNER_TEMP/notes.md"
+
+      - name: Create the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if published="$(gh release view "$TAG" --json isDraft --jq .isDraft 2>/dev/null)"; then
+            if [[ "$published" != true ]]; then
+              echo "$TAG is already published; a published release cannot change." >&2
+              exit 1
+            fi
+            echo "Draft $TAG exists; continuing it."
+          else
+            gh release create "$TAG" --draft --verify-tag \
+              --title "Musid ${{ steps.version.outputs.version }}" \
+              --notes-file "$RUNNER_TEMP/notes.md"
+          fi
+
+  deb:
+    name: Linux deb
+    runs-on: ubuntu-latest
+    needs: prepare
+    timeout-minutes: 150
+
+    steps:
+      - name: Check out the release
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ env.TAG }}
+          persist-credentials: false
+
+      - name: Build the package on Ubuntu 26.04
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          docker run --rm -e VERSION -v "$PWD:/src:ro" -v "$PWD/dist:/out" ubuntu:26.04 bash -c '
+            set -euo pipefail
+            mkdir -p /work/src
+            tar -C /src --exclude=./.git -cf - . | tar -C /work/src -xf -
+            cd /work/src
+            packaging/linux/deb/install-deps.sh
+            packaging/linux/container-build.sh /work/src /work/staging "$(nproc)"
+            packaging/linux/deb/build-deb.sh /work/src /work/staging "$VERSION" amd64 /out'
+
+      - name: Keep the package
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: musid-deb
+          path: dist/*.deb
+          if-no-files-found: error
+          retention-days: 7
+
+  appimage:
+    name: Linux AppImage
+    runs-on: ubuntu-latest
+    needs: prepare
+    timeout-minutes: 150
+
+    steps:
+      - name: Check out the release
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ env.TAG }}
+          persist-credentials: false
+
+      - name: Fetch the AppImage tool
+        run: |
+          set -euo pipefail
+          mkdir -p dist/tools
+          curl -fsSL --retry 3 -o dist/tools/appimagetool "$APPIMAGETOOL"
+          echo "$APPIMAGETOOL_SHA256  dist/tools/appimagetool" | sha256sum --check
+          chmod +x dist/tools/appimagetool
+
+      - name: Build the AppImage on Fedora 44
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          set -euo pipefail
+          docker run --rm -e VERSION \
+            -v "$PWD:/src:ro" -v "$PWD/dist:/out" -v "$PWD/dist/tools:/tools:ro" \
+            fedora:44 bash -c '
+            set -euo pipefail
+            mkdir -p /work/src
+            tar -C /src --exclude=./.git -cf - . | tar -C /work/src -xf -
+            cd /work/src
+            packaging/linux/appimage/install-deps.sh
+            packaging/linux/container-build.sh /work/src /work/staging "$(nproc)"
+            packaging/linux/appimage/build-appimage.sh /work/staging "$VERSION" \
+              "/out/Musid-$VERSION-x86_64.AppImage" /tools/appimagetool'
+
+      - name: Keep the AppImage
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: musid-appimage
+          path: dist/*.AppImage
+          if-no-files-found: error
+          retention-days: 7
+
+  arch:
+    name: Linux Arch package
+    runs-on: ubuntu-latest
+    needs: prepare
+    timeout-minutes: 150
+
+    steps:
+      - name: Check out the release
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ env.TAG }}
+          persist-credentials: false
+
+      - name: Build the package from the release source
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          archive="https://github.com/$GITHUB_REPOSITORY/archive/refs/tags/$TAG.tar.gz"
+          sha256="$(curl -fsSL --retry 3 "$archive" | sha256sum | cut -d ' ' -f 1)"
+          docker run --rm -e VERSION -e SHA256="$sha256" \
+            -v "$PWD:/src:ro" -v "$PWD/dist:/out" archlinux:base-devel bash -c '
+            set -euo pipefail
+            mkdir -p /work/src
+            tar -C /src --exclude=./.git -cf - . | tar -C /work/src -xf -
+            packaging/linux/arch/build-arch.sh /work/src packaging/aur/musid/PKGBUILD.template \
+              "$VERSION" "$SHA256" /out'
+
+      - name: Keep the package
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: musid-arch
+          path: dist/*.pkg.tar.zst
+          if-no-files-found: error
+          retention-days: 7
+
+  rpm:
+    name: Linux rpm
+    runs-on: ubuntu-latest
+    needs: prepare
+    timeout-minutes: 180
+
+    steps:
+      - name: Check out the release with its history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ env.TAG }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Build the source package, then the package, on Fedora 44
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          docker run --rm -e TAG -v "$PWD:/src:ro" -v "$PWD/dist:/out" fedora:44 bash -c '
+            set -euo pipefail
+            dnf -y -q install bash cargo git-core rpm-build dnf5-plugins tar xz findutils hostname
+            cp -a /src /work && cd /work
+            git config --global --add safe.directory /work
+            # The source package carries the sources of the tag with every crate vendored.
+            cargo run --locked -p xtask -- generate rpm-srpm --candidate-ref "$TAG" --output /work/srpm
+            dnf -y -q builddep packaging/rpm/rufin.spec
+            # rpmbuild and the spec both expect a packager who is not root.
+            useradd -m builder
+            mkdir -p /work/rpmbuild/{BUILD,RPMS,SOURCES,SPECS,SRPMS} /work/srpm-out
+            cp /work/srpm/*.src.rpm /work/srpm-out/
+            chown -R builder /work/rpmbuild /work/srpm-out
+            su builder -c "cd /work && rpmbuild --rebuild --define \"_topdir /work/rpmbuild\" /work/srpm-out/*.src.rpm"
+            cp /work/rpmbuild/RPMS/x86_64/*.rpm /out/'
+
+      - name: Keep the package
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: musid-rpm
+          path: dist/*.rpm
+          if-no-files-found: error
+          retention-days: 7
+
+  windows:
+    name: Windows
+    uses: ./.github/workflows/windows-build.yml
+    with:
+      ref: ${{ inputs.tag || github.ref_name }}
+      release_tag: ${{ inputs.tag || github.ref_name }}
+      verify_signed_tag: false
+
+  macos:
+    name: macOS
+    uses: ./.github/workflows/macos-build.yml
+    with:
+      ref: ${{ inputs.tag || github.ref_name }}
+      release_tag: ${{ inputs.tag || github.ref_name }}
+      verify_signed_tag: false
+
+  publish:
+    name: Publish
+    needs: [prepare, deb, appimage, arch, rpm, windows, macos]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Collect the packages
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          pattern: "{musid-*,Musid-windows-x64-setup.exe,Musid-windows-arm64-setup.exe,Musid-macos-*.dmg}"
+          merge-multiple: true
+          path: dist
+
+      - name: Name and check the packages
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          set -euo pipefail
+          # An installer is named after the project, which keeps the name its data folder has.
+          mv "dist/Rufin-$VERSION-setup.exe" "dist/Musid-$VERSION-setup.exe"
+          mv "dist/Rufin-$VERSION-arm64-setup.exe" "dist/Musid-$VERSION-arm64-setup.exe"
+          expected=(
+            "Musid-$VERSION-setup.exe"
+            "Musid-$VERSION-arm64-setup.exe"
+            "Musid-macos-arm64.dmg"
+            "Musid-macos-x86_64.dmg"
+            "Musid-$VERSION-x86_64.AppImage"
+            "musid_$VERSION-1_amd64.deb"
+            "musid-$VERSION-1-x86_64.pkg.tar.zst"
+          )
+          for asset in "${expected[@]}"; do
+            test -f "dist/$asset" || { echo "missing $asset" >&2; exit 1; }
+          done
+          test "$(find dist -maxdepth 1 -name 'musid-*.rpm' | wc -l)" -eq 1
+          (cd dist && find . -maxdepth 1 -type f ! -name SHA256SUMS -printf '%f\0' | sort -z | xargs -0 sha256sum > SHA256SUMS)
+          ls -l dist
+          cat dist/SHA256SUMS
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release upload "$TAG" dist/* --clobber
+          gh release edit "$TAG" --verify-tag --draft=false --latest

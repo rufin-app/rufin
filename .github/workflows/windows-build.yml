@@ -67,7 +67,7 @@ jobs:
       RUFIN_VERSION: ${{ inputs.nightly_version }}
       PRESET: ${{ inputs.nightly_version != '' && 'nightly-package' || 'release-package' }}
       PROJECT_NAME: ${{ inputs.nightly_version != '' && 'Rufin.Nightly' || 'Rufin' }}
-      DISPLAY_NAME: ${{ inputs.nightly_version != '' && 'Rufin (Nightly)' || 'Rufin' }}
+      DISPLAY_NAME: ${{ inputs.nightly_version != '' && 'Musid (Nightly)' || 'Musid' }}
       COMMAND_NAME: ${{ inputs.nightly_version != '' && 'rufin-nightly' || 'rufin' }}
 
     steps:
@@ -166,7 +166,7 @@ jobs:
         if: inputs.sign
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: Rufin-windows-${{ matrix.arch }}-programs-unsigned
+          name: Musid-windows-${{ matrix.arch }}-programs-unsigned
           path: |
             ${{ env.STAGE_DIR }}/bin/rufin.exe
             ${{ env.STAGE_DIR }}/cli/${{ env.COMMAND_NAME }}.exe
@@ -199,7 +199,7 @@ jobs:
         if: inputs.sign
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: Rufin-windows-${{ matrix.arch }}-setup-unsigned.exe
+          name: Musid-windows-${{ matrix.arch }}-setup-unsigned.exe
           path: dist/${{ env.PROJECT_NAME }}-*-setup.exe
           if-no-files-found: error
           retention-days: 1
@@ -381,7 +381,7 @@ jobs:
       - name: Retain executable symbols
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: Rufin-windows-${{ matrix.arch }}-unstripped
+          name: Musid-windows-${{ matrix.arch }}-unstripped
           path: .local/target/release/rufin.exe
           include-hidden-files: true
           if-no-files-found: error
@@ -391,7 +391,7 @@ jobs:
       - name: Upload workflow artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: Rufin-windows-${{ matrix.arch }}-setup.exe
+          name: Musid-windows-${{ matrix.arch }}-setup.exe
           path: dist/Rufin*-setup.exe
           if-no-files-found: error
           retention-days: 7

@@ -7,6 +7,10 @@
     <property name="child">
       <object class="GtkBox">
         <property name="spacing">12</property>
+        <property name="margin-top">6</property>
+        <property name="margin-bottom">6</property>
+        <property name="margin-start">2</property>
+        <property name="margin-end">2</property>
         <child>
           <object class="GtkBox">
             <property name="orientation">vertical</property>

@@ -638,6 +638,20 @@ impl Shell {
             });
             return;
         }
+        if route == Route::Charts {
+            self.cancel_root_order_read();
+            self.replace_mounted_route(route, selected, render_started, |catalog| {
+                catalog.musid_charts_route()
+            });
+            return;
+        }
+        if route == Route::DiscoverPlaylists {
+            self.cancel_root_order_read();
+            self.replace_mounted_route(route, selected, render_started, |catalog| {
+                catalog.musid_discover_playlists_route()
+            });
+            return;
+        }
         let options = self.route_options(&route);
         self.queue_collection_route(route, selected, options, false, render_started);
     }

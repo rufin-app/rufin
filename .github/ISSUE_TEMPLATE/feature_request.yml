@@ -1,5 +1,5 @@
 name: Feature request
-description: Suggest something new, or a change to how Rufin looks or works
+description: Suggest something new, or a change to how Musid looks or works
 title: "[FEATURE]: "
 body:
   - type: checkboxes
@@ -9,7 +9,7 @@ body:
       options:
         - label: I searched open and closed issues
           required: true
-        - label: I have read the [contributing guidelines](https://github.com/rufin-app/rufin/blob/master/CONTRIBUTING.md)
+        - label: I have read the [contributing guidelines](https://github.com/emoeem/rufin/blob/musid-dli/CONTRIBUTING.md)
           required: true
 
   - type: dropdown
@@ -55,12 +55,12 @@ body:
         - WebDAV
         - SMB
         - Internet radio
-        - Rufin Connect/Rooms
+        - Musid Connect/Rooms
 
   - type: textarea
     id: feature
     attributes:
       label: What would you like?
-      description: What Rufin should do and why. If another app already does it, say which.
+      description: What Musid should do and why. If another app already does it, say which.
     validations:
       required: true

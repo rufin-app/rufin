@@ -13,7 +13,7 @@
         <property name="hexpand">true</property>
         <child><object class="AdwPreferencesGroup">
           <property name="title" translatable="yes">Online Lookups</property>
-          <property name="description" translatable="yes">Rufin asks these services about the music you play. All of this can be changed later in Preferences.</property>
+          <property name="description" translatable="yes">Musid asks these services about the music you play. All of this can be changed later in Preferences.</property>
           <child><object class="AdwSwitchRow" id="external_metadata">
             <property name="title" translatable="yes">External metadata lookup</property>
             <property name="subtitle" translatable="yes">Artist pictures, covers and tags from MusicBrainz, Last.fm and Wikidata</property>
@@ -28,7 +28,7 @@
           </object></child>
           <child><object class="AdwComboRow" id="release_check_interval">
             <property name="title" translatable="yes">Update check interval</property>
-            <property name="subtitle" translatable="yes">New Rufin releases from GitHub</property>
+            <property name="subtitle" translatable="yes">New Musid releases from GitHub</property>
             <property name="model"><object class="GtkStringList"><items>
               <item translatable="yes">Off</item>
               <item translatable="yes">1 hour</item>
@@ -78,7 +78,7 @@
           </object></child>
         </object></child>
         <child><object class="AdwPreferencesGroup" id="connect">
-          <property name="title" translatable="yes">Rufin Connect</property>
+          <property name="title" translatable="yes">Musid Connect</property>
         </object></child>
       </object></child>
     </object></child>

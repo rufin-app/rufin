@@ -1,10 +1,10 @@
 [Desktop Entry]
-Name=Rufin (Development)
-Comment=Rufin development build
+Name=Musid (Development)
+Comment=Musid development build
 Exec=false
 Icon=app.rufin.rufin.Devel
 Terminal=false
 Type=Application
 Categories=AudioVideo;Audio;Music;Player;
-Keywords=Jellyfin;Navidrome;Music;Emby;Plex;Subsonic;WebDAV;Samba;GTK;Audio;Player;
+Keywords=Musid;Jellyfin;Navidrome;Music;Emby;Plex;Subsonic;WebDAV;Samba;GTK;Audio;Player;
 StartupNotify=true

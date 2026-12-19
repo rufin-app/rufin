@@ -2134,6 +2134,19 @@ impl SourceOwner {
         receiver
     }
 
+    /// Adds a musid source with optional display name and provider selection.
+    pub async fn add_musid(
+        &self,
+        name: Option<String>,
+        settings: sources::MusidSettingsInput,
+    ) -> Result<(), String> {
+        self.configure_source(SourceSetup::Musid { name, settings })
+            .recv()
+            .await
+            .map_err(|error| error.to_string())?
+            .map(|_library| ())
+    }
+
     pub fn update_source(&self, input: SourceSettingsChange) -> Receiver<Result<(), String>> {
         let (sender, receiver) = async_channel::bounded(1);
         let owner = self.clone();
@@ -3802,6 +3815,7 @@ fn editable_source(
         },
         plex_settings: None,
         file_settings: None,
+        musid_settings: None,
         emby_connect: false,
     };
     match configuration.editable().map_err(string_error)? {
@@ -3823,6 +3837,9 @@ fn editable_source(
             editable.credentials.username = settings.username.clone();
             editable.credentials.trust_invalid_cert = settings.trust_invalid_certificate;
             editable.file_settings = Some(settings);
+        }
+        sources::EditableSource::Musid { settings, .. } => {
+            editable.musid_settings = Some(settings);
         }
         sources::EditableSource::Local { .. } | sources::EditableSource::Peer { .. } => {}
     }
@@ -4929,12 +4946,457 @@ impl SourceOwner {
         .map_err(SourceError::Other)
     }
     /// Renames another device's Local source on this device.
+    /// Adds or updates a musid source's name and enabled provider settings.
+    pub async fn save_musid(
+        &self,
+        source_id: Option<SourceId>,
+        name: String,
+        settings: sources::MusidSettingsInput,
+    ) -> sources::SourceResult<()> {
+        if let Some(source_id) = source_id {
+            self.update_source(SourceSettingsChange::Musid {
+                source_id,
+                name,
+                settings,
+            })
+            .recv()
+            .await
+            .map_err(|error| SourceError::Other(error.to_string()))?
+            .map_err(SourceError::Other)
+        } else {
+            let trimmed = name.trim();
+            self.configure_source(SourceSetup::Musid {
+                name: (!trimmed.is_empty()).then(|| trimmed.to_owned()),
+                settings,
+            })
+            .recv()
+            .await
+            .map_err(|error| SourceError::Other(error.to_string()))?
+            .map(|_| ())
+            .map_err(SourceError::Other)
+        }
+    }
+
+    pub fn musid_providers(&self) -> Vec<sources::MusidProviderInfo> {
+        sources::musid_providers()
+    }
+
+    pub async fn musid_provider_statuses(&self) -> Vec<sources::MusidProviderStatus> {
+        let (sender, receiver) = async_channel::bounded(1);
+        self.shared.runtime.spawn(async move {
+            let _ = sender.try_send(sources::musid_provider_statuses().await);
+        });
+        receiver.recv().await.unwrap_or_default()
+    }
+
+    pub async fn musid_start_qr_login(
+        &self,
+        provider_id: String,
+    ) -> sources::SourceResult<sources::MusidQrSession> {
+        let (sender, receiver) = async_channel::bounded(1);
+        self.shared.runtime.spawn(async move {
+            let _ = sender.try_send(sources::musid_start_qr_login(&provider_id).await);
+        });
+        receiver
+            .recv()
+            .await
+            .map_err(|error| SourceError::Other(error.to_string()))?
+    }
+
+    pub async fn musid_start_wechat_qr_login(
+        &self,
+        provider_id: String,
+    ) -> sources::SourceResult<sources::MusidQrSession> {
+        let (sender, receiver) = async_channel::bounded(1);
+        self.shared.runtime.spawn(async move {
+            let _ = sender.try_send(sources::musid_start_wechat_qr_login(&provider_id).await);
+        });
+        receiver
+            .recv()
+            .await
+            .map_err(|error| SourceError::Other(error.to_string()))?
+    }
+
+    pub async fn musid_poll_qr_login(
+        &self,
+        provider_id: String,
+        key: String,
+    ) -> sources::SourceResult<sources::MusidQrPoll> {
+        let (sender, receiver) = async_channel::bounded(1);
+        self.shared.runtime.spawn(async move {
+            let _ = sender.try_send(sources::musid_poll_qr_login(&provider_id, &key).await);
+        });
+        receiver
+            .recv()
+            .await
+            .map_err(|error| SourceError::Other(error.to_string()))?
+    }
+
+    pub fn musid_set_cookies(
+        &self,
+        provider_id: String,
+        raw_cookies: String,
+    ) -> sources::SourceResult<()> {
+        sources::musid_set_cookies(&provider_id, &raw_cookies)
+    }
+
+    /// `musid_set_cookies` for a main thread: saving fsyncs the session file, off that thread.
+    pub async fn musid_set_cookies_async(
+        &self,
+        provider_id: String,
+        raw_cookies: String,
+    ) -> sources::SourceResult<()> {
+        let owner = self.clone();
+        let (sender, receiver) = async_channel::bounded(1);
+        self.shared.runtime.spawn_blocking(move || {
+            let _ = sender.try_send(owner.musid_set_cookies(provider_id, raw_cookies));
+        });
+        receiver
+            .recv()
+            .await
+            .map_err(|error| SourceError::Other(error.to_string()))?
+    }
+
+    pub async fn musid_logout(&self, provider_id: String) -> sources::SourceResult<()> {
+        let (sender, receiver) = async_channel::bounded(1);
+        self.shared.runtime.spawn(async move {
+            let _ = sender.try_send(sources::musid_logout(&provider_id).await);
+        });
+        receiver
+            .recv()
+            .await
+            .map_err(|error| SourceError::Other(error.to_string()))?
+    }
+
+    pub fn musid_lx_state(&self) -> sources::MusidLxState {
+        sources::musid_lx_state()
+    }
+
+    /// `musid_lx_state` for a main thread: the first call probes `node` and every call rereads
+    /// the VoiceFox folder, off that thread.
+    pub async fn musid_lx_state_async(&self) -> sources::MusidLxState {
+        let owner = self.clone();
+        let (sender, receiver) = async_channel::bounded(1);
+        self.shared.runtime.spawn_blocking(move || {
+            let _ = sender.try_send(owner.musid_lx_state());
+        });
+        receiver.recv().await.unwrap_or_default()
+    }
+
+    pub fn musid_lx_set_prefer(&self, prefer_lx: bool) -> sources::MusidLxState {
+        sources::musid_lx_set_prefer(prefer_lx)
+    }
+
+    /// `musid_lx_set_prefer` for a main thread, off that thread.
+    pub async fn musid_lx_set_prefer_async(&self, prefer_lx: bool) -> sources::MusidLxState {
+        let owner = self.clone();
+        let (sender, receiver) = async_channel::bounded(1);
+        self.shared.runtime.spawn_blocking(move || {
+            let _ = sender.try_send(owner.musid_lx_set_prefer(prefer_lx));
+        });
+        receiver.recv().await.unwrap_or_default()
+    }
+
+    pub async fn musid_lx_import_file(
+        &self,
+        path: PathBuf,
+    ) -> sources::SourceResult<sources::MusidLxScriptInfo> {
+        let (sender, receiver) = async_channel::bounded(1);
+        self.shared.runtime.spawn(async move {
+            let _ = sender.try_send(sources::musid_lx_import_file(&path).await);
+        });
+        receiver
+            .recv()
+            .await
+            .map_err(|error| SourceError::Other(error.to_string()))?
+    }
+
+    pub async fn musid_lx_import_url(
+        &self,
+        url: String,
+    ) -> sources::SourceResult<sources::MusidLxScriptInfo> {
+        let (sender, receiver) = async_channel::bounded(1);
+        self.shared.runtime.spawn(async move {
+            let _ = sender.try_send(sources::musid_lx_import_url(&url).await);
+        });
+        receiver
+            .recv()
+            .await
+            .map_err(|error| SourceError::Other(error.to_string()))?
+    }
+
+    /// `musid_lx_import_url` for a client of the web controller: only a host off this machine
+    /// and its local network is fetched.
+    pub async fn musid_lx_import_url_public(
+        &self,
+        url: String,
+    ) -> sources::SourceResult<sources::MusidLxScriptInfo> {
+        let (sender, receiver) = async_channel::bounded(1);
+        self.shared.runtime.spawn(async move {
+            let _ = sender.try_send(sources::musid_lx_import_url_public(&url).await);
+        });
+        receiver
+            .recv()
+            .await
+            .map_err(|error| SourceError::Other(error.to_string()))?
+    }
+
+    pub async fn musid_lx_import_script(
+        &self,
+        origin: String,
+        code: String,
+    ) -> sources::SourceResult<sources::MusidLxScriptInfo> {
+        let (sender, receiver) = async_channel::bounded(1);
+        self.shared.runtime.spawn(async move {
+            let _ = sender.try_send(sources::musid_lx_import_script(&origin, &code).await);
+        });
+        receiver
+            .recv()
+            .await
+            .map_err(|error| SourceError::Other(error.to_string()))?
+    }
+
+    pub async fn musid_lx_import_voicefox(
+        &self,
+    ) -> sources::SourceResult<Vec<sources::MusidLxScriptInfo>> {
+        let (sender, receiver) = async_channel::bounded(1);
+        self.shared.runtime.spawn(async move {
+            let _ = sender.try_send(sources::musid_lx_import_voicefox().await);
+        });
+        receiver
+            .recv()
+            .await
+            .map_err(|error| SourceError::Other(error.to_string()))?
+    }
+
+    pub fn musid_lx_set_enabled(
+        &self,
+        script_id: String,
+        enabled: bool,
+    ) -> sources::SourceResult<sources::MusidLxState> {
+        sources::musid_lx_set_enabled(&script_id, enabled)
+    }
+
+    /// `musid_lx_set_enabled` for a main thread: switching a script off stops and waits for its
+    /// `node` process, off that thread.
+    pub async fn musid_lx_set_enabled_async(
+        &self,
+        script_id: String,
+        enabled: bool,
+    ) -> sources::SourceResult<sources::MusidLxState> {
+        let owner = self.clone();
+        let (sender, receiver) = async_channel::bounded(1);
+        self.shared.runtime.spawn_blocking(move || {
+            let _ = sender.try_send(owner.musid_lx_set_enabled(script_id, enabled));
+        });
+        receiver
+            .recv()
+            .await
+            .map_err(|error| SourceError::Other(error.to_string()))?
+    }
+
+    pub fn musid_lx_move(
+        &self,
+        script_id: String,
+        delta: i32,
+    ) -> sources::SourceResult<sources::MusidLxState> {
+        sources::musid_lx_move(&script_id, delta)
+    }
+
+    /// `musid_lx_move` for a main thread, off that thread.
+    pub async fn musid_lx_move_async(
+        &self,
+        script_id: String,
+        delta: i32,
+    ) -> sources::SourceResult<sources::MusidLxState> {
+        let owner = self.clone();
+        let (sender, receiver) = async_channel::bounded(1);
+        self.shared.runtime.spawn_blocking(move || {
+            let _ = sender.try_send(owner.musid_lx_move(script_id, delta));
+        });
+        receiver
+            .recv()
+            .await
+            .map_err(|error| SourceError::Other(error.to_string()))?
+    }
+
+    pub async fn musid_lx_reload(
+        &self,
+        script_id: String,
+    ) -> sources::SourceResult<sources::MusidLxScriptInfo> {
+        let (sender, receiver) = async_channel::bounded(1);
+        self.shared.runtime.spawn(async move {
+            let _ = sender.try_send(sources::musid_lx_reload(&script_id).await);
+        });
+        receiver
+            .recv()
+            .await
+            .map_err(|error| SourceError::Other(error.to_string()))?
+    }
+
+    pub fn musid_lx_remove(
+        &self,
+        script_id: String,
+    ) -> sources::SourceResult<sources::MusidLxState> {
+        sources::musid_lx_remove(&script_id)
+    }
+
+    /// `musid_lx_remove` for a main thread: removing a script stops and waits for its `node`
+    /// process, off that thread.
+    pub async fn musid_lx_remove_async(
+        &self,
+        script_id: String,
+    ) -> sources::SourceResult<sources::MusidLxState> {
+        let owner = self.clone();
+        let (sender, receiver) = async_channel::bounded(1);
+        self.shared.runtime.spawn_blocking(move || {
+            let _ = sender.try_send(owner.musid_lx_remove(script_id));
+        });
+        receiver
+            .recv()
+            .await
+            .map_err(|error| SourceError::Other(error.to_string()))?
+    }
+
+    pub async fn musid_list_charts(
+        &self,
+        provider_id: String,
+    ) -> sources::SourceResult<Vec<sources::MusidChartSummary>> {
+        let (sender, receiver) = async_channel::bounded(1);
+        self.shared.runtime.spawn(async move {
+            let _ = sender.try_send(sources::musid_list_charts(&provider_id).await);
+        });
+        receiver
+            .recv()
+            .await
+            .map_err(|error| SourceError::Other(error.to_string()))?
+    }
+
+    pub async fn musid_playlist_categories(
+        &self,
+        provider_id: String,
+    ) -> sources::SourceResult<Vec<sources::MusidPlaylistCategoryInfo>> {
+        let (sender, receiver) = async_channel::bounded(1);
+        self.shared.runtime.spawn(async move {
+            let _ = sender.try_send(sources::musid_playlist_categories(&provider_id).await);
+        });
+        receiver
+            .recv()
+            .await
+            .map_err(|error| SourceError::Other(error.to_string()))?
+    }
+
+    pub async fn musid_browse_playlists(
+        &self,
+        provider_id: String,
+        category: String,
+        keyword: String,
+        page: u32,
+        page_size: u32,
+    ) -> sources::SourceResult<Vec<sources::MusidPlaylistSummary>> {
+        let (sender, receiver) = async_channel::bounded(1);
+        self.shared.runtime.spawn(async move {
+            let _ = sender.try_send(
+                sources::musid_browse_playlists(&provider_id, &category, &keyword, page, page_size)
+                    .await,
+            );
+        });
+        receiver
+            .recv()
+            .await
+            .map_err(|error| SourceError::Other(error.to_string()))?
+    }
+
+    pub async fn musid_chart_tracks(
+        &self,
+        provider_id: String,
+        chart_id: String,
+        save_title: Option<String>,
+    ) -> sources::SourceResult<Vec<sources::MusidBrowseTrack>> {
+        let client = self.active_or_provisioned_musid_client().await?;
+        let catalog = Arc::clone(&self.shared.catalog);
+        let (sender, receiver) = async_channel::bounded(1);
+        self.shared.runtime.spawn(async move {
+            let result = client
+                .musid_chart_tracks(&catalog, &provider_id, &chart_id, save_title.as_deref())
+                .await;
+            let _ = sender.try_send(result);
+        });
+        let rows = receiver
+            .recv()
+            .await
+            .map_err(|error| SourceError::Other(error.to_string()))??;
+        Ok(rows)
+    }
+
+    pub async fn musid_playlist_tracks(
+        &self,
+        provider_id: String,
+        playlist_id: String,
+        save_title: Option<String>,
+        save_artwork_url: Option<String>,
+    ) -> sources::SourceResult<Vec<sources::MusidBrowseTrack>> {
+        let client = self.active_or_provisioned_musid_client().await?;
+        let catalog = Arc::clone(&self.shared.catalog);
+        let (sender, receiver) = async_channel::bounded(1);
+        self.shared.runtime.spawn(async move {
+            let save_meta = save_title
+                .as_deref()
+                .map(|title| (title, save_artwork_url.as_deref()));
+            let result = client
+                .musid_playlist_tracks(&catalog, &provider_id, &playlist_id, save_meta)
+                .await;
+            let _ = sender.try_send(result);
+        });
+        let rows = receiver
+            .recv()
+            .await
+            .map_err(|error| SourceError::Other(error.to_string()))??;
+        Ok(rows)
+    }
+
     pub async fn save_peer(&self, source_id: SourceId, name: String) -> sources::SourceResult<()> {
         self.update_source(SourceSettingsChange::Peer { source_id, name })
             .recv()
             .await
             .map_err(|error| SourceError::Other(error.to_string()))?
             .map_err(SourceError::Other)
+    }
+}
+
+impl SourceOwner {
+    // Outside the block exported to Android: UniFFI exports every function of such a block,
+    // and the client it returns is not a type that crosses the FFI.
+    async fn active_or_provisioned_musid_client(
+        &self,
+    ) -> sources::SourceResult<Arc<sources::Source>> {
+        let find_musid_id = || {
+            let configured = self.list_sources();
+            configured
+                .selected_source_id
+                .as_ref()
+                .and_then(|sel| {
+                    configured
+                        .sources
+                        .iter()
+                        .find(|s| &s.id == sel && s.kind == "musid")
+                })
+                .or_else(|| configured.sources.iter().find(|s| s.kind == "musid"))
+                .map(|s| s.id.clone())
+        };
+        let source_id = match find_musid_id() {
+            Some(id) => id,
+            None => {
+                self.save_musid(None, String::new(), sources::MusidSettingsInput::default())
+                    .await?;
+                find_musid_id().ok_or_else(|| {
+                    SourceError::InvalidConfig("Could not initialize musid source".into())
+                })?
+            }
+        };
+        self.cached_client(&source_id).ok_or_else(|| {
+            SourceError::InvalidConfig("musid source client is not ready yet".into())
+        })
     }
 }
 

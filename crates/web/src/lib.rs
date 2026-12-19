@@ -870,34 +870,7 @@ struct QueuePosition {
 
 async fn body<T: serde::de::DeserializeOwned>(mut request: Request<Body>) -> Result<T, Error> {
     if let Some(SubmittedForm(fields)) = request.extensions_mut().remove::<SubmittedForm>() {
-        let mut value = match fields.get("payload") {
-            Some(payload) => {
-                match serde_json::from_str::<serde_json::Map<String, Value>>(payload) {
-                    Ok(value) => Value::Object(value),
-                    Err(error) => return Err(bad_request(error)),
-                }
-            }
-            None => json!({}),
-        };
-        for (name, text) in &fields {
-            if matches!(name.as_str(), "csrf" | "return" | "payload") {
-                continue;
-            }
-            value[name] = if matches!(
-                name.as_str(),
-                "volume" | "position_ms" | "position" | "before" | "after"
-            ) {
-                match serde_json::from_str(text) {
-                    Ok(value) => value,
-                    Err(error) => return Err(bad_request(error)),
-                }
-            } else if name == "library" && text.is_empty() {
-                Value::Null
-            } else {
-                Value::String(text.clone())
-            };
-        }
-        return serde_json::from_value(value).map_err(bad_request);
+        return form_input(fields);
     }
     let bytes = request
         .into_body()
@@ -906,6 +879,51 @@ async fn body<T: serde::de::DeserializeOwned>(mut request: Request<Body>) -> Res
         .map_err(bad_request)?
         .to_bytes();
     serde_json::from_slice(&bytes).map_err(bad_request)
+}
+
+/// `body` for a route that takes a large payload on purpose (the musid LX script import and
+/// cookies): the request body is read up to `limit` bytes and no further, whatever the client sends.
+async fn body_up_to<T: serde::de::DeserializeOwned>(
+    mut request: Request<Body>,
+    limit: usize,
+) -> Result<T, Error> {
+    if let Some(SubmittedForm(fields)) = request.extensions_mut().remove::<SubmittedForm>() {
+        return form_input(fields);
+    }
+    let bytes = axum::body::to_bytes(request.into_body(), limit)
+        .await
+        .map_err(bad_request)?;
+    serde_json::from_slice(&bytes).map_err(bad_request)
+}
+
+/// The input of a form post: its `payload` field as JSON, overlaid with the other posted fields.
+fn form_input<T: serde::de::DeserializeOwned>(fields: HashMap<String, String>) -> Result<T, Error> {
+    let mut value = match fields.get("payload") {
+        Some(payload) => match serde_json::from_str::<serde_json::Map<String, Value>>(payload) {
+            Ok(value) => Value::Object(value),
+            Err(error) => return Err(bad_request(error)),
+        },
+        None => json!({}),
+    };
+    for (name, text) in &fields {
+        if matches!(name.as_str(), "csrf" | "return" | "payload") {
+            continue;
+        }
+        value[name] = if matches!(
+            name.as_str(),
+            "volume" | "position_ms" | "position" | "before" | "after"
+        ) {
+            match serde_json::from_str(text) {
+                Ok(value) => value,
+                Err(error) => return Err(bad_request(error)),
+            }
+        } else if name == "library" && text.is_empty() {
+            Value::Null
+        } else {
+            Value::String(text.clone())
+        };
+    }
+    serde_json::from_value(value).map_err(bad_request)
 }
 
 fn required<'a>(parameters: &'a HashMap<String, String>, key: &str) -> Result<&'a str, Error> {
@@ -1734,4 +1752,53 @@ fn verdict_json(line: rufin_core::settings::presentation::VerdictLine) -> serde_
         VerdictTone::Plain => "plain",
     };
     json!({"label": line.label, "tone": tone, "detail": line.detail})
+}
+
+#[cfg(test)]
+mod body_tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn a_body_over_its_limit_is_refused_before_it_is_read() {
+        let limit = 11 * 1024 * 1024;
+        let request = Request::builder()
+            .method("POST")
+            .body(Body::from(vec![b'x'; limit + 1]))
+            .expect("request");
+        let error = body_up_to::<Value>(request, limit)
+            .await
+            .expect_err("over the limit");
+        assert_eq!(error.0, StatusCode::BAD_REQUEST);
+    }
+
+    #[tokio::test]
+    async fn a_body_within_its_limit_is_read_whole() {
+        let limit = 11 * 1024 * 1024;
+        let request = Request::builder()
+            .method("POST")
+            .body(Body::from(vec![b'x'; limit]))
+            .expect("request");
+        // Eleven mebibytes of JSON do not parse; the point is that all of them were read.
+        let error = body_up_to::<Value>(request, limit)
+            .await
+            .expect_err("not JSON");
+        assert_eq!(error.0, StatusCode::BAD_REQUEST);
+    }
+
+    #[tokio::test]
+    async fn a_form_post_is_taken_from_its_fields_whatever_the_limit() {
+        let mut request = Request::builder()
+            .method("POST")
+            .body(Body::empty())
+            .expect("request");
+        let mut fields = HashMap::new();
+        fields.insert(
+            "payload".to_owned(),
+            r#"{"code":"const source = 1;"}"#.to_owned(),
+        );
+        fields.insert("csrf".to_owned(), "token".to_owned());
+        request.extensions_mut().insert(SubmittedForm(fields));
+        let input: Value = body_up_to(request, 1).await.expect("form input");
+        assert_eq!(input, json!({"code": "const source = 1;"}));
+    }
 }

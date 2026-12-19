@@ -64,11 +64,11 @@ fn windows_resource_script() -> BuildResult<String> {
         _ => env::var("CARGO_PKG_VERSION")?,
     };
     let display_name = if env::var_os("CARGO_FEATURE_DEVELOPMENT").is_some() {
-        "Rufin (Development)"
+        "Musid (Development)"
     } else if env::var_os("CARGO_FEATURE_NIGHTLY").is_some() {
-        "Rufin (Nightly)"
+        "Musid (Nightly)"
     } else {
-        "Rufin"
+        "Musid"
     };
     let [major, minor, patch, build] = windows_version_numbers(&package_version);
     // Signing requires every signed program to name the product and its version.
