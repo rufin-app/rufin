@@ -59,8 +59,9 @@ pub use playlist_folders::{
 mod local_access;
 mod pins;
 pub use local_access::{
-    DocumentLookup, LocalAccess, MappedFile, install_document_lookup, project_local_access_path,
-    reported_path_is_absolute,
+    DocumentLookup, FolderPair, FoundDocument, LocalAccess, MappedFile, best_pair,
+    guess_server_folder, install_document_lookup, legacy_pair, reported_path_is_absolute,
+    server_folders,
 };
 mod playable;
 pub use playable::{Gains, Playable, PlayableDownload, PlayableFile, PlayableNames};

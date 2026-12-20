@@ -4,7 +4,8 @@
 //! The manual switch is the stored `offline`. Automatic decides only at a few moments, with
 //! one probe of the selected server each time: when a source is selected (the app's start
 //! too), when the device joins a network or stays off one for a while, and when the person
-//! comes back to the app. Between them nothing polls, and pages change only then.
+//! comes back to the app. Mapped folders are looked at then too, since a share often goes
+//! with its server. Between them nothing polls, and pages change only then.
 
 use std::collections::HashSet;
 use std::time::{Duration, Instant};
@@ -64,14 +65,14 @@ impl SourceOwner {
     }
 
     /// Whether every track of `source_id` plays on this device: a Local source, or a server
-    /// whose files a folder mapping finds here.
+    /// whose mapped folders the last check found here.
     fn plays_here(&self, source_id: &SourceId) -> bool {
-        super::configured_source(&self.shared.settings.load().sources, source_id).is_ok_and(
-            |configured| {
-                configured.local_access.is_some()
-                    || configured.configuration.source_kind() == Some(library::SourceKind::Local)
-            },
-        )
+        self.shared.catalog.mapping_reachable(source_id.as_str())
+            || super::configured_source(&self.shared.settings.load().sources, source_id).is_ok_and(
+                |configured| {
+                    configured.configuration.source_kind() == Some(library::SourceKind::Local)
+                },
+            )
     }
 
     /// What the offline row shows for the selected source.
@@ -262,8 +263,8 @@ impl SourceOwner {
         Ok(())
     }
 
-    /// The person came back to the app: automatic asks the selected server again, once a
-    /// minute at most.
+    /// The person came back to the app: the mapped folders are looked at and automatic asks the
+    /// selected server again, once a minute at most.
     pub fn app_resumed(&self) {
         {
             let mut memo = self.shared.offline.lock();
@@ -275,7 +276,11 @@ impl SourceOwner {
             }
             memo.resumed = Some(Instant::now());
         }
-        self.ask_selected();
+        let owner = self.clone();
+        self.shared.runtime.spawn(async move {
+            owner.check_mapped_folders().await;
+            owner.ask_selected();
+        });
     }
 }
 

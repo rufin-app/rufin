@@ -3,6 +3,18 @@ use super::SourceOwner;
 use crate::runtime::source::LocalFolder;
 use crate::string_error;
 use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
+use std::time::Instant;
+
+/// What the last looks at the mapped folders found.
+#[derive(Default)]
+pub(crate) struct MappedFolders {
+    /// The local folders the last check did not find; their tracks stream.
+    pub(crate) unreachable: HashSet<String>,
+    /// The looks still waiting on a folder, since when: one that waits past its time is a
+    /// share that hangs, and no other look joins it.
+    looking: HashMap<String, Instant>,
+}
 
 impl SourceOwner {
     /// The Local folder a track's file is in, when that folder cannot be read.
@@ -94,6 +106,76 @@ impl SourceOwner {
             *folders = found;
         }
         self.shared.configured();
+    }
+
+    /// Looks at each mapped folder, at the moments offline decides: a share that is gone takes
+    /// its source's tracks off this device, and the selected server is asked whether it
+    /// answers when that changes what plays here.
+    pub(crate) async fn check_mapped_folders(&self) {
+        let pairs = {
+            let stored = self.shared.settings.load();
+            let mut pairs = (stored.sources.configured.iter())
+                .flat_map(|configured| &configured.local_access)
+                .map(crate::runtime::source::LocalFolderPair::library)
+                .collect::<Vec<_>>();
+            pairs.sort();
+            pairs.dedup();
+            pairs
+        };
+        let present = self.folders_present(pairs.clone()).await;
+        let unreachable = (pairs.into_iter().zip(present))
+            .filter(|(_, present)| !present)
+            .map(|(pair, _)| pair.local_folder)
+            .collect::<HashSet<_>>();
+        {
+            let mut folders = self.shared.mapped_folders.lock();
+            if folders.unreachable == unreachable {
+                return;
+            }
+            folders.unreachable = unreachable;
+        }
+        self.publish_local_access();
+        self.offline_changed();
+        self.ask_selected();
+    }
+
+    /// Whether each pair's folder is there and holds something; one that does not answer in a
+    /// few seconds is not, and while that look waits, no other joins it.
+    pub(crate) async fn folders_present(&self, pairs: Vec<library::FolderPair>) -> Vec<bool> {
+        let looks = pairs.into_iter().map(|pair| {
+            let shared = Arc::downgrade(&self.shared);
+            async move {
+                let key = pair.local_folder.clone();
+                {
+                    let Some(shared) = shared.upgrade() else {
+                        return false;
+                    };
+                    let mut folders = shared.mapped_folders.lock();
+                    if folders
+                        .looking
+                        .get(&key)
+                        .is_some_and(|since| since.elapsed() >= super::FOLDER_LOOK)
+                    {
+                        return false;
+                    }
+                    folders.looking.insert(key.clone(), Instant::now());
+                }
+                let look = tokio::task::spawn_blocking({
+                    let shared = shared.clone();
+                    move || {
+                        let present = pair.folder_present();
+                        if let Some(shared) = shared.upgrade() {
+                            shared.mapped_folders.lock().looking.remove(&key);
+                        }
+                        present
+                    }
+                });
+                tokio::time::timeout(super::FOLDER_LOOK, look)
+                    .await
+                    .is_ok_and(|present| present.unwrap_or(false))
+            }
+        });
+        futures_util::future::join_all(looks).await
     }
 
     pub(crate) async fn missing_media(&self, uris: &[String]) -> Result<HashSet<String>, String> {

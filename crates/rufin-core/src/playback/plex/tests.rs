@@ -127,7 +127,7 @@ async fn external_server_change_uses_the_configured_profile_and_preserves_unavai
                 configuration: first.clone(),
                 credential: Some(credential.clone()),
                 music_folder_id: None,
-                local_access: None,
+                local_access: Vec::new(),
             }];
             Ok(())
         })

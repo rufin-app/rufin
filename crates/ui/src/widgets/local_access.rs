@@ -1,551 +1,541 @@
+//! The Local File Access editor: a server's folder pairs, each a local folder and the server
+//! folder whose files it holds, edited as a draft and saved with Reload.
+
 use adw::prelude::*;
 use gtk::glib;
-use localization::{tr, trn_with};
-use rufin_core::runtime::source::{LocalAccessStatus, SourceHandle, SourceLocalAccess};
+use localization::tr;
+use rufin_core::runtime::source::{LocalAccessStatus, LocalFolderPair, SourceHandle};
 use sources::SourceId;
 use std::{
-    cell::RefCell,
+    cell::{Cell, RefCell},
     path::{Path, PathBuf},
     rc::Rc,
+    time::Duration,
 };
+
+/// How long typing in a server folder settles before its counts are asked again.
+const TYPING_SETTLES: Duration = Duration::from_millis(300);
+
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
-pub enum LocalAccessOperation {
+enum Operation {
     #[default]
     Editing,
     Pending,
     Failed(String),
 }
 
-#[derive(Debug, Eq, PartialEq)]
-struct LocalAccessRecoveryView {
-    controls_sensitive: bool,
-    continue_sensitive: bool,
-    message: String,
+struct PairWidgets {
+    row: glib::WeakRef<adw::ExpanderRow>,
+    sample: glib::WeakRef<adw::ActionRow>,
+    preview: glib::WeakRef<adw::ActionRow>,
+    remove: glib::WeakRef<gtk::Button>,
+    choose: glib::WeakRef<gtk::Button>,
+    server: glib::WeakRef<adw::EntryRow>,
 }
 
 pub struct LocalAccessEditor {
     source: SourceHandle,
     source_id: SourceId,
-    folder: RefCell<Option<PathBuf>>,
-    server_prefix: glib::WeakRef<adw::EntryRow>,
-    local_prefix: Option<glib::WeakRef<adw::EntryRow>>,
-    sample_source_path: RefCell<Option<String>>,
-    operation: RefCell<LocalAccessOperation>,
-    on_success: Rc<dyn Fn()>,
+    window: glib::WeakRef<gtk::Window>,
+    /// The track that asked for its file, which the saved pairs must find.
+    required: Option<String>,
+    saved: Vec<LocalFolderPair>,
+    draft: RefCell<Vec<LocalFolderPair>>,
+    status: RefCell<Option<LocalAccessStatus>>,
+    operation: RefCell<Operation>,
+    /// Counts status requests: an answer for an older draft is dropped.
+    request: Cell<u64>,
+    settling: RefCell<Option<glib::SourceId>>,
+    rows: RefCell<Vec<PairWidgets>>,
+    group: glib::WeakRef<adw::PreferencesGroup>,
+    add: glib::WeakRef<adw::ButtonRow>,
+    status_label: glib::WeakRef<gtk::Label>,
+    actions: glib::WeakRef<gtk::Box>,
+    save: glib::WeakRef<gtk::Button>,
+    on_saved: Rc<dyn Fn()>,
 }
 
 impl LocalAccessEditor {
-    pub fn new(
+    /// Appends the editor to `content`, starting from `saved`. `required` is a track that asked
+    /// for its file; `on_saved` runs once the pairs are saved.
+    pub fn mount(
         source: &SourceHandle,
+        window: &impl IsA<gtk::Window>,
         source_id: SourceId,
-        folder: Option<PathBuf>,
-        server_prefix: &adw::EntryRow,
-        local_prefix: Option<&adw::EntryRow>,
-        sample_source_path: Option<String>,
-        on_success: Rc<dyn Fn()>,
-    ) -> Rc<Self> {
-        Rc::new(Self {
+        saved: Vec<LocalFolderPair>,
+        required: Option<String>,
+        content: &gtk::Box,
+        on_saved: Rc<dyn Fn()>,
+    ) {
+        let resource = "preferences/source/local_access.ui";
+        let builder = crate::ui_resource::builder(resource);
+        crate::objects!(builder, resource, {
+            group: adw::PreferencesGroup,
+            sample_row: adw::ActionRow,
+            add: adw::ButtonRow,
+            status: gtk::Label,
+            actions: gtk::Box,
+            save: gtk::Button,
+        });
+        if let Some(path) = &required {
+            sample_row.set_subtitle(path);
+            sample_row.set_visible(true);
+        }
+        content.append(&group);
+        content.append(&status);
+        content.append(&actions);
+        let editor = Rc::new(Self {
             source: source.clone(),
             source_id,
-            folder: RefCell::new(folder),
-            server_prefix: server_prefix.downgrade(),
-            local_prefix: local_prefix.map(|row| row.downgrade()),
-            sample_source_path: RefCell::new(sample_source_path),
-            operation: RefCell::new(LocalAccessOperation::Editing),
-            on_success,
-        })
-    }
-
-    pub fn draft(&self) -> LocalAccessDraft {
-        LocalAccessDraft {
-            folder: self.folder.borrow().clone(),
-            server_prefix: self
-                .server_prefix
-                .upgrade()
-                .map(|row| row.text().trim().to_string())
-                .unwrap_or_default(),
-            local_prefix: self
-                .local_prefix
-                .as_ref()
-                .and_then(glib::WeakRef::upgrade)
-                .map(|row| row.text().trim().to_string())
-                .unwrap_or_default(),
-        }
-    }
-
-    pub fn operation(&self) -> LocalAccessOperation {
-        self.operation.borrow().clone()
-    }
-
-    pub fn sample_source_path(&self) -> Option<String> {
-        self.sample_source_path.borrow().clone()
-    }
-
-    pub fn set_sample_source_path(&self, path: Option<String>) {
-        self.sample_source_path.replace(path);
-    }
-
-    pub fn begin_editing(&self) {
-        self.operation.replace(LocalAccessOperation::Editing);
-    }
-
-    pub fn connect_folder_row(
-        self: &Rc<Self>,
-        window: &gtk::ApplicationWindow,
-        button: &gtk::Button,
-        row: &adw::EntryRow,
-        edit: &gtk::ToggleButton,
-        update: Rc<dyn Fn()>,
-    ) {
-        if let Some(path) = self.folder.borrow().as_deref() {
-            row.set_text(&path.to_string_lossy());
-        }
-        edit.connect_toggled({
-            let row = row.downgrade();
-            move |edit| {
-                if let Some(row) = row.upgrade() {
-                    row.set_editable(edit.is_active());
-                    if edit.is_active() {
-                        row.grab_focus();
+            window: window.upcast_ref::<gtk::Window>().downgrade(),
+            required,
+            draft: RefCell::new(saved.clone()),
+            saved,
+            status: RefCell::default(),
+            operation: RefCell::default(),
+            request: Cell::new(0),
+            settling: RefCell::default(),
+            rows: RefCell::default(),
+            group: group.downgrade(),
+            add: add.downgrade(),
+            status_label: status.downgrade(),
+            actions: actions.downgrade(),
+            save: save.downgrade(),
+            on_saved,
+        });
+        add.connect_activated({
+            let editor = Rc::clone(&editor);
+            move |_| editor.add_folder()
+        });
+        save.connect_clicked({
+            let editor = Rc::clone(&editor);
+            move |_| editor.save()
+        });
+        // Nothing is asked of the source once the editor is gone.
+        group.connect_destroy({
+            let editor = Rc::downgrade(&editor);
+            move |_| {
+                if let Some(editor) = editor.upgrade() {
+                    editor.request.set(editor.request.get() + 1);
+                    if let Some(settling) = editor.settling.take() {
+                        settling.remove();
                     }
                 }
             }
         });
-        row.connect_text_notify({
-            let editor = Rc::clone(self);
-            let update = Rc::clone(&update);
-            move |row| {
-                let text = row.text();
-                *editor.folder.borrow_mut() =
-                    (!text.is_empty()).then(|| PathBuf::from(text.as_str()));
-                editor.begin_editing();
-                update();
+        let expanded = vec![editor.required.is_some(); editor.saved.len()];
+        editor.rebuild(&expanded);
+        editor.refresh();
+    }
+
+    /// Builds one row per draft pair, before Add Folder; `expanded` says which rows open.
+    fn rebuild(self: &Rc<Self>, expanded: &[bool]) {
+        let (Some(group), Some(add)) = (self.group.upgrade(), self.add.upgrade()) else {
+            return;
+        };
+        for widgets in self.rows.take() {
+            if let Some(row) = widgets.row.upgrade() {
+                group.remove(&row);
+            }
+        }
+        group.remove(&add);
+        let draft = self.draft.borrow().clone();
+        let mut rows = Vec::with_capacity(draft.len());
+        for (index, pair) in draft.iter().enumerate() {
+            let resource = "preferences/source/local_access_pair.ui";
+            let builder = crate::ui_resource::builder(resource);
+            crate::objects!(builder, resource, {
+                row: adw::ExpanderRow,
+                remove: gtk::Button,
+                folder: adw::ActionRow,
+                choose: gtk::Button,
+                server: adw::EntryRow,
+                sample: adw::ActionRow,
+                preview: adw::ActionRow,
+            });
+            let folder_text = folder_display(pair);
+            row.set_title(&folder_text);
+            row.set_expanded(expanded.get(index).copied().unwrap_or(false));
+            folder.set_subtitle(&folder_text);
+            server.set_text(&pair.server_folder);
+            server.connect_changed({
+                let editor = Rc::downgrade(self);
+                move |server| {
+                    let Some(editor) = editor.upgrade() else {
+                        return;
+                    };
+                    let text = server.text().trim().to_owned();
+                    if let Some(pair) = editor.draft.borrow_mut().get_mut(index) {
+                        pair.server_folder = text;
+                    }
+                    editor.edited();
+                    editor.settle();
+                }
+            });
+            super::forms::attach_suggestions(
+                &server,
+                {
+                    let editor = Rc::downgrade(self);
+                    move |text, show| {
+                        let Some(editor) = editor.upgrade() else {
+                            return;
+                        };
+                        show(editor.suggestions(text));
+                    }
+                },
+                || {},
+            );
+            choose.connect_clicked({
+                let editor = Rc::downgrade(self);
+                move |_| {
+                    if let Some(editor) = editor.upgrade() {
+                        editor.choose_folder(index);
+                    }
+                }
+            });
+            remove.connect_clicked({
+                let editor = Rc::downgrade(self);
+                move |_| {
+                    let Some(editor) = editor.upgrade() else {
+                        return;
+                    };
+                    let mut expanded = editor.expanded();
+                    if index < expanded.len() {
+                        expanded.remove(index);
+                    }
+                    editor.draft.borrow_mut().remove(index);
+                    editor.edited();
+                    editor.rebuild(&expanded);
+                    editor.refresh();
+                }
+            });
+            group.add(&row);
+            rows.push(PairWidgets {
+                row: row.downgrade(),
+                sample: sample.downgrade(),
+                preview: preview.downgrade(),
+                remove: remove.downgrade(),
+                choose: choose.downgrade(),
+                server: server.downgrade(),
+            });
+        }
+        group.add(&add);
+        self.rows.replace(rows);
+        self.show_status();
+    }
+
+    fn expanded(&self) -> Vec<bool> {
+        self.rows
+            .borrow()
+            .iter()
+            .map(|widgets| widgets.row.upgrade().is_some_and(|row| row.is_expanded()))
+            .collect()
+    }
+
+    /// The server folders to offer under an entry holding `text`, those it starts.
+    fn suggestions(&self, text: &str) -> Vec<super::forms::Suggestion> {
+        let text = text.trim();
+        self.status
+            .borrow()
+            .iter()
+            .flat_map(|status| &status.server_folders)
+            .filter(|folder| !folder.path.is_empty() && folder.path != text)
+            .filter(|folder| folder.path.starts_with(text))
+            .map(|folder| super::forms::Suggestion {
+                text: folder.path.clone(),
+                detail: Some(localization::track_count_text(folder.track_count as u64)),
+            })
+            .collect()
+    }
+
+    fn edited(&self) {
+        if !matches!(*self.operation.borrow(), Operation::Pending) {
+            self.operation.replace(Operation::Editing);
+        }
+        self.show_status();
+    }
+
+    /// Asks the counts again once typing settles.
+    fn settle(self: &Rc<Self>) {
+        if let Some(settling) = self.settling.take() {
+            settling.remove();
+        }
+        let editor = Rc::downgrade(self);
+        let settling = glib::timeout_add_local_once(TYPING_SETTLES, move || {
+            if let Some(editor) = editor.upgrade() {
+                editor.settling.take();
+                editor.refresh();
             }
         });
-        let window = window.downgrade();
-        let row = row.downgrade();
-        let edit = edit.downgrade();
-        let editor = Rc::clone(self);
-        button.connect_clicked(move |_| {
-            let Some(window) = window.upgrade() else {
+        self.settling.replace(Some(settling));
+    }
+
+    /// Asks what the draft holds, and shows it unless the draft changed meanwhile.
+    fn refresh(self: &Rc<Self>) {
+        if let Some(settling) = self.settling.take() {
+            settling.remove();
+        }
+        let current = self.request.get() + 1;
+        self.request.set(current);
+        let draft = self.draft.borrow().clone();
+        let (source, source_id) = (self.source.clone(), self.source_id.clone());
+        let editor = Rc::downgrade(self);
+        glib::spawn_future_local(async move {
+            let status = source.local_access_status(source_id, Some(draft)).await;
+            let Some(editor) = editor.upgrade() else {
                 return;
             };
-            let selected_folder = editor
-                .folder
-                .borrow()
-                .as_ref()
-                .map(gtk::gio::File::for_path);
-            let row = row.clone();
-            let edit = edit.clone();
-            let editor = Rc::downgrade(&editor);
-            let update = Rc::downgrade(&update);
-            glib::spawn_future_local(async move {
-                let dialog = gtk::FileDialog::builder()
-                    .title(tr("Select Music Folder"))
-                    .build();
-                if let Some(folder) = selected_folder.as_ref() {
-                    dialog.set_initial_folder(Some(folder));
+            if editor.request.get() != current {
+                return;
+            }
+            match status {
+                Ok(status) => {
+                    editor.status.replace(Some(status));
+                    editor.show_pairs();
                 }
-                let Ok(folder) = dialog.select_folder_future(Some(&window)).await else {
-                    return;
-                };
-                let Some(path) = folder.path() else { return };
-                let (Some(row), Some(edit), Some(editor), Some(update)) = (
-                    row.upgrade(),
-                    edit.upgrade(),
-                    editor.upgrade(),
-                    update.upgrade(),
-                ) else {
-                    return;
-                };
-                row.set_text(&path.to_string_lossy());
-                *editor.folder.borrow_mut() = Some(path);
-                edit.set_active(false);
-                editor.begin_editing();
-                update();
-            });
+                Err(error) => tracing::warn!(%error, "could not read local mapping status"),
+            }
         });
     }
 
-    pub fn connect_changes(self: &Rc<Self>, update: Rc<dyn Fn()>) {
-        if let Some(server_prefix) = self.server_prefix.upgrade() {
-            let editor = Rc::clone(self);
-            let update = Rc::clone(&update);
-            server_prefix.connect_text_notify(move |_| {
-                editor.begin_editing();
-                update();
+    /// Each row's folder state, track count and sample from the last status.
+    fn show_pairs(&self) {
+        let status = self.status.borrow();
+        let draft = self.draft.borrow();
+        for (index, widgets) in self.rows.borrow().iter().enumerate() {
+            let (Some(row), Some(sample), Some(preview), Some(pair)) = (
+                widgets.row.upgrade(),
+                widgets.sample.upgrade(),
+                widgets.preview.upgrade(),
+                draft.get(index),
+            ) else {
+                continue;
+            };
+            let pair_status = status.as_ref().and_then(|status| status.pairs.get(index));
+            let server = if pair.server_folder.is_empty() {
+                tr("Paths as the server reports them")
+            } else {
+                pair.server_folder.clone()
+            };
+            row.set_subtitle(&match pair_status {
+                Some(pair_status) if !pair_status.reachable => tr("Folder not found"),
+                Some(pair_status) => format!(
+                    "{server}\n{}",
+                    localization::track_count_text(pair_status.track_count as u64)
+                ),
+                None => server,
             });
+            let no_sample = tr("No server path is under this folder");
+            sample.set_subtitle(
+                pair_status
+                    .and_then(|pair_status| pair_status.sample_source_path.as_deref())
+                    .unwrap_or(&no_sample),
+            );
+            preview.set_subtitle(
+                &pair_status
+                    .and_then(|pair_status| pair_status.sample_local_path.as_deref())
+                    .map_or_else(|| no_sample.clone(), local_path_display),
+            );
         }
-        if let Some(local_prefix) = self.local_prefix.as_ref().and_then(glib::WeakRef::upgrade) {
-            let editor = Rc::clone(self);
-            local_prefix.connect_text_notify(move |_| {
-                editor.begin_editing();
-                update();
-            });
-        }
+        drop((status, draft));
+        self.show_status();
     }
 
-    pub fn save(self: &Rc<Self>, update: Rc<dyn Fn()>) {
-        let Some(input) = source_local_access(
-            self.source_id.clone(),
-            &self.draft(),
-            self.sample_source_path(),
+    /// The status line, Reload, and which controls take input.
+    fn show_status(&self) {
+        let (Some(status_label), Some(actions), Some(save), Some(add)) = (
+            self.status_label.upgrade(),
+            self.actions.upgrade(),
+            self.save.upgrade(),
+            self.add.upgrade(),
         ) else {
             return;
         };
-        let source = self.source.clone();
-        self.operation.replace(LocalAccessOperation::Pending);
-        update();
+        let operation = self.operation.borrow().clone();
+        let pending = operation == Operation::Pending;
+        let changed = *self.draft.borrow() != self.saved;
+        let text = match &operation {
+            Operation::Failed(error) => error.clone(),
+            _ => status_text(
+                self.draft.borrow().is_empty(),
+                self.saved.is_empty(),
+                changed,
+                self.status.borrow().as_ref(),
+            ),
+        };
+        status_label.set_text(&text);
+        status_label.set_visible(!text.is_empty());
+        actions.set_visible(changed || operation != Operation::Editing);
+        save.set_sensitive(!pending);
+        add.set_sensitive(!pending);
+        for widgets in self.rows.borrow().iter() {
+            for control in [
+                widgets
+                    .remove
+                    .upgrade()
+                    .map(|widget| widget.upcast::<gtk::Widget>()),
+                widgets.choose.upgrade().map(|widget| widget.upcast()),
+                widgets.server.upgrade().map(|widget| widget.upcast()),
+            ]
+            .into_iter()
+            .flatten()
+            {
+                control.set_sensitive(!pending);
+            }
+        }
+    }
+
+    /// Picks a folder, guesses the server folder it holds, and adds the pair opened.
+    fn add_folder(self: &Rc<Self>) {
         let editor = Rc::downgrade(self);
-        let update = Rc::downgrade(&update);
         glib::spawn_future_local(async move {
-            let response = source.save_local_access(input).await;
-            let (Some(editor), Some(update)) = (editor.upgrade(), update.upgrade()) else {
+            let Some(editor) = editor.upgrade() else {
                 return;
             };
-            match response {
-                Ok(()) => (editor.on_success)(),
+            let Some(folder) = editor.pick_folder(None).await else {
+                return;
+            };
+            let local_folder = folder.to_string_lossy().into_owned();
+            editor.operation.replace(Operation::Pending);
+            editor.show_status();
+            let draft = editor.draft.borrow().clone();
+            let guess = editor
+                .source
+                .guess_server_folder(
+                    editor.source_id.clone(),
+                    local_folder.clone(),
+                    draft,
+                    editor.required.clone(),
+                )
+                .await;
+            editor.operation.replace(Operation::Editing);
+            let server_folder = match guess {
+                Ok(guess) => guess.unwrap_or_default(),
+                Err(error) => {
+                    tracing::warn!(%error, "could not guess the server folder");
+                    String::new()
+                }
+            };
+            let mut expanded = editor.expanded();
+            expanded.push(true);
+            editor.draft.borrow_mut().push(LocalFolderPair {
+                server_folder,
+                local_folder,
+                subfolder: String::new(),
+            });
+            editor.rebuild(&expanded);
+            editor.refresh();
+        });
+    }
+
+    /// Picks another local folder for the pair at `index`.
+    fn choose_folder(self: &Rc<Self>, index: usize) {
+        let initial = self
+            .draft
+            .borrow()
+            .get(index)
+            .map(|pair| PathBuf::from(&pair.local_folder));
+        let editor = Rc::downgrade(self);
+        glib::spawn_future_local(async move {
+            let Some(editor) = editor.upgrade() else {
+                return;
+            };
+            let Some(folder) = editor.pick_folder(initial).await else {
+                return;
+            };
+            let expanded = editor.expanded();
+            if let Some(pair) = editor.draft.borrow_mut().get_mut(index) {
+                pair.local_folder = folder.to_string_lossy().into_owned();
+                pair.subfolder.clear();
+            }
+            editor.edited();
+            editor.rebuild(&expanded);
+            editor.refresh();
+        });
+    }
+
+    async fn pick_folder(&self, initial: Option<PathBuf>) -> Option<PathBuf> {
+        let window = self.window.upgrade()?;
+        let dialog = gtk::FileDialog::builder()
+            .title(tr("Select Music Folder"))
+            .build();
+        if let Some(folder) = initial.filter(|folder| folder.is_absolute()) {
+            dialog.set_initial_folder(Some(&gtk::gio::File::for_path(folder)));
+        }
+        dialog
+            .select_folder_future(Some(&window))
+            .await
+            .ok()?
+            .path()
+    }
+
+    fn save(self: &Rc<Self>) {
+        self.operation.replace(Operation::Pending);
+        self.show_status();
+        let pairs = self.draft.borrow().clone();
+        let (source, source_id, required) = (
+            self.source.clone(),
+            self.source_id.clone(),
+            self.required.clone(),
+        );
+        let editor = Rc::downgrade(self);
+        glib::spawn_future_local(async move {
+            let saved = source.save_local_access(source_id, pairs, required).await;
+            let Some(editor) = editor.upgrade() else {
+                return;
+            };
+            match saved {
+                Ok(()) => {
+                    editor.operation.replace(Operation::Editing);
+                    (editor.on_saved)();
+                }
                 Err(error) => {
                     editor
                         .operation
-                        .replace(LocalAccessOperation::Failed(error.to_string()));
-                    update();
+                        .replace(Operation::Failed(error.to_string()));
+                    editor.show_status();
                 }
             }
         });
     }
 }
 
-pub fn mount_metadata_local_access_mapping(
-    source: &SourceHandle,
-    window: &gtk::ApplicationWindow,
-    source_id: &SourceId,
-    access: Option<&rufin_core::runtime::source::SourceLocalAccess>,
-    source_path: &str,
-    content: &gtk::Box,
-    on_success: Rc<dyn Fn()>,
-) {
-    let folder = access.as_ref().map(|access| access.root_path.clone());
-    let local_prefix_text = access
-        .as_ref()
-        .and_then(|access| access.local_prefix.clone())
-        .unwrap_or_default();
-    let server_prefix_text = access
-        .as_ref()
-        .and_then(|access| access.server_prefix.clone())
-        .filter(|value| !value.trim().is_empty())
-        .unwrap_or_default();
-    let resource = "preferences/source/manage_server.ui";
-    let builder = crate::ui_resource::builder(resource);
-    crate::objects!(builder, resource, {
-        mapping_group: adw::PreferencesGroup,
-        mapping_expander: adw::ExpanderRow,
-        folder_row: adw::EntryRow,
-        folder_edit: gtk::ToggleButton,
-        folder_button: gtk::Button,
-        server_prefix: adw::EntryRow,
-        local_prefix: adw::EntryRow,
-        sample_row: adw::ActionRow,
-        preview_row: adw::ActionRow,
-        status: gtk::Label,
-        actions: gtk::Box,
-        remove: gtk::Button,
-        save: gtk::Button,
-    });
-    content.append(&mapping_group);
-    content.append(&status);
-    content.append(&actions);
-    mapping_expander.set_expanded(true);
-    connect_mapping_expander_visibility(&mapping_expander, &status, &actions);
-    remove.set_visible(false);
-    server_prefix.set_text(&server_prefix_text);
-    local_prefix.set_text(&local_prefix_text);
-    sample_row.set_subtitle(source_path);
-    sample_row.set_tooltip_text(Some(source_path));
-    preview_row.set_subtitle(&preview_local_path_text(
-        Some(source_path),
-        &server_prefix_text,
-        &local_prefix_text,
-        folder.as_deref(),
-    ));
-
-    let editor = LocalAccessEditor::new(
-        source,
-        source_id.clone(),
-        folder,
-        &server_prefix,
-        Some(&local_prefix),
-        Some(source_path.to_string()),
-        on_success,
-    );
-    let update: Rc<dyn Fn()> = Rc::new({
-        let editor = Rc::clone(&editor);
-        let server_prefix = server_prefix.downgrade();
-        let local_prefix = local_prefix.downgrade();
-        let folder_row = folder_row.downgrade();
-        let sample_row = sample_row.downgrade();
-        let preview_row = preview_row.downgrade();
-        let status = status.downgrade();
-        let save = save.downgrade();
-        move || {
-            let (
-                Some(server_prefix),
-                Some(local_prefix),
-                Some(folder_row),
-                Some(sample_row),
-                Some(preview_row),
-                Some(status),
-                Some(save),
-            ) = (
-                server_prefix.upgrade(),
-                local_prefix.upgrade(),
-                folder_row.upgrade(),
-                sample_row.upgrade(),
-                preview_row.upgrade(),
-                status.upgrade(),
-                save.upgrade(),
-            )
-            else {
-                return;
-            };
-            let draft = editor.draft();
-            let sample_source_path = editor.sample_source_path();
-            let view = local_access_recovery_view(draft.folder.is_some(), &editor.operation());
-            server_prefix.set_sensitive(view.controls_sensitive);
-            local_prefix.set_sensitive(view.controls_sensitive);
-            folder_row.set_sensitive(view.controls_sensitive);
-            save.set_sensitive(view.continue_sensitive);
-            status.set_text(&view.message);
-            status.set_visible(!view.message.is_empty());
-            sample_row.set_subtitle(
-                &sample_source_path.unwrap_or_else(|| tr("No cached server path yet")),
-            );
-            preview_row.set_subtitle(&preview_local_path_text(
-                editor.sample_source_path().as_deref(),
-                draft.server_prefix.as_str(),
-                draft.local_prefix.as_str(),
-                draft.folder.as_deref(),
-            ));
-        }
-    });
-    editor.connect_folder_row(
-        window,
-        &folder_button,
-        &folder_row,
-        &folder_edit,
-        Rc::clone(&update),
-    );
-    editor.connect_changes(Rc::clone(&update));
-    save.connect_clicked({
-        let editor = Rc::clone(&editor);
-        let update = Rc::clone(&update);
-        move |_| editor.save(Rc::clone(&update))
-    });
-
-    update();
-}
-pub fn connect_mapping_expander_visibility(
-    expander: &adw::ExpanderRow,
-    status: &gtk::Label,
-    actions: &gtk::Box,
-) {
-    status.set_visible(expander.is_expanded());
-    actions.set_visible(expander.is_expanded());
-    let status = status.clone();
-    let actions = actions.clone();
-    expander.connect_expanded_notify(move |expander| {
-        let expanded = expander.is_expanded();
-        status.set_visible(expanded);
-        actions.set_visible(expanded);
-    });
-}
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct LocalAccessDraft {
-    pub folder: Option<PathBuf>,
-    pub server_prefix: String,
-    pub local_prefix: String,
+/// The local folder as a row names it: a path, or under a document tree the folder inside it.
+fn folder_display(pair: &LocalFolderPair) -> String {
+    if pair.local_folder.starts_with("content:") {
+        return [pair.local_folder.as_str(), pair.subfolder.as_str()]
+            .into_iter()
+            .filter(|part| !part.is_empty())
+            .collect::<Vec<_>>()
+            .join("/");
+    }
+    desktop_integration::display_path(Path::new(&pair.local_folder))
 }
 
-pub fn source_local_access(
-    source_id: SourceId,
-    draft: &LocalAccessDraft,
-    sample_source_path: Option<String>,
-) -> Option<SourceLocalAccess> {
-    Some(SourceLocalAccess {
-        source_id,
-        root_path: draft.folder.clone()?,
-        server_prefix: normalized_prefix(&draft.server_prefix),
-        local_prefix: normalized_prefix(&draft.local_prefix),
-        sample_source_path,
-    })
-}
-
-fn normalized_prefix(value: &str) -> Option<String> {
-    let value = value.trim();
-    (!value.is_empty()).then(|| value.to_string())
-}
-
-fn local_access_recovery_view(
-    has_location: bool,
-    operation: &LocalAccessOperation,
-) -> LocalAccessRecoveryView {
-    let pending = matches!(operation, LocalAccessOperation::Pending);
-    let message = match operation {
-        LocalAccessOperation::Failed(error) => error.clone(),
-        _ if !has_location => tr("Choose a local music folder"),
-        _ => String::new(),
-    };
-    LocalAccessRecoveryView {
-        controls_sensitive: !pending,
-        continue_sensitive: has_location && !pending,
-        message,
+fn local_path_display(path: &str) -> String {
+    if Path::new(path).is_absolute() {
+        desktop_integration::display_path(Path::new(path))
+    } else {
+        path.to_owned()
     }
 }
 
-pub fn preview_local_path_text(
-    sample_source_path: Option<&str>,
-    server_prefix: &str,
-    local_prefix: &str,
-    folder: Option<&Path>,
-) -> String {
-    let Some(sample) = sample_source_path
-        .map(str::trim)
-        .filter(|path| !path.is_empty())
-    else {
-        return tr("No cached server path yet");
-    };
-    let server_prefix = server_prefix.trim();
-    let local_prefix = local_prefix.trim();
-    let Some(folder) = folder else {
-        return tr("Choose a local music folder");
-    };
-    let projected = library::project_local_access_path(
-        folder,
-        (!server_prefix.is_empty()).then_some(server_prefix),
-        (!local_prefix.is_empty()).then_some(local_prefix),
-        sample,
-    );
-
-    if !server_prefix.is_empty() {
-        return projected
-            .as_deref()
-            .map(desktop_integration::display_path)
-            .unwrap_or_else(|| tr("Server prefix doesn't match"));
-    }
-
-    let sample_path = Path::new(sample);
-    if !library::reported_path_is_absolute(sample) {
-        let path = projected.unwrap_or_else(|| folder.join(sample_path));
-        return desktop_integration::display_path(&path);
-    }
-    if sample_path.starts_with(folder) {
-        return desktop_integration::display_path(sample_path);
-    }
-    tr("Add a matching server prefix")
-}
-
-pub fn local_access_status_text(
-    draft: &LocalAccessDraft,
+/// The line under the pairs: unsaved changes, what the saved pairs match, or nothing when
+/// there are none.
+fn status_text(
+    draft_empty: bool,
+    saved_empty: bool,
     changed: bool,
-    status: &LocalAccessStatus,
+    status: Option<&LocalAccessStatus>,
 ) -> String {
-    if draft.folder.is_none() {
-        return tr("Choose a local music folder");
+    if draft_empty && saved_empty {
+        return String::new();
     }
     if changed {
         return tr("Reload to apply changes");
     }
-    if status.total_track_count == 0 {
-        return tr("Saved");
-    }
-
-    let total = status.total_track_count.to_string();
-    let matched = status.matched_track_count.to_string();
-    let args = [("matched", matched.as_str()), ("total", total.as_str())];
-    trn_with(
-        "Saved mapping. {matched} of {total} server path matches",
-        "Saved mapping. {matched} of {total} server paths match",
-        status.total_track_count as u64,
-        &args,
+    status.cloned().map_or_else(
+        || tr("Saved"),
+        rufin_core::settings::presentation::local_access_saved_text,
     )
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn preview_does_not_require_an_available_folder_or_file() {
-        let directory = tempfile::tempdir().expect("temporary mapping path");
-        let root = directory.path().join("unmounted-share");
-        let projected = root.join("Artist/Track.flac");
-        assert_eq!(
-            preview_local_path_text(
-                Some("/server/Artist/Track.flac"),
-                "/server",
-                "",
-                Some(&root)
-            ),
-            desktop_integration::display_path(&projected),
-        );
-        assert_eq!(
-            preview_local_path_text(Some("Artist/Track.flac"), "", "", Some(&root)),
-            desktop_integration::display_path(&projected),
-        );
-        assert!(!root.exists());
-    }
-
-    #[test]
-    fn rooted_server_paths_need_a_prefix_for_an_unrelated_folder() {
-        let directory = tempfile::tempdir().expect("temporary mapping path");
-        assert_eq!(
-            preview_local_path_text(
-                Some(r"D:\Music\Artist\Track.flac"),
-                "",
-                "",
-                Some(directory.path())
-            ),
-            "Add a matching server prefix",
-        );
-    }
-
-    #[test]
-    fn chosen_music_folder_is_not_duplicated_as_a_local_prefix() {
-        let root = PathBuf::from("/local/music");
-        let input = source_local_access(
-            SourceId::new("navidrome:server:test"),
-            &LocalAccessDraft {
-                folder: Some(root.clone()),
-                server_prefix: " /music ".to_string(),
-                local_prefix: String::new(),
-            },
-            None,
-        )
-        .expect("complete local access mapping");
-
-        assert_eq!(input.root_path, root);
-        assert_eq!(input.server_prefix.as_deref(), Some("/music"));
-        assert_eq!(input.local_prefix, None);
-    }
-
-    #[test]
-    fn completion_error_stays_visible_for_a_valid_mapping() {
-        let view = local_access_recovery_view(
-            true,
-            &LocalAccessOperation::Failed("Check failed".to_string()),
-        );
-
-        assert!(view.controls_sensitive);
-        assert!(view.continue_sensitive);
-        assert_eq!(view.message, "Check failed");
-    }
-
-    #[test]
-    fn pending_state_disables_every_mapping_control() {
-        let view = local_access_recovery_view(true, &LocalAccessOperation::Pending);
-
-        assert!(!view.controls_sensitive);
-        assert!(!view.continue_sensitive);
-        assert!(view.message.is_empty());
-    }
 }

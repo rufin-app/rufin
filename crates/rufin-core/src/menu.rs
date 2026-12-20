@@ -500,7 +500,7 @@ fn deletable(source: Option<&ConfiguredSource>, row: &Row) -> bool {
     }
     source.is_some_and(|source| match source.configuration.source_kind() {
         Some(library::SourceKind::Navidrome | library::SourceKind::Subsonic) => {
-            source.local_access.is_some()
+            !source.local_access.is_empty()
         }
         Some(library::SourceKind::Peer) | None => false,
         Some(_) => true,

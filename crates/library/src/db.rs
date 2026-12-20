@@ -461,12 +461,13 @@ impl Catalog {
 
 impl Catalog {
     /// The saved folder mappings by source id; reads resolve tracks through them. A source
-    /// gaining or losing one changes what plays on this device, so the pages that show only
-    /// that read its collections again.
+    /// whose folders are all found plays on this device, so the pages that show only that
+    /// read its collections again when that changes.
     pub fn set_local_access(&self, rules: HashMap<String, crate::LocalAccess>) {
         let mapped = rules
-            .keys()
-            .cloned()
+            .iter()
+            .filter(|(_, access)| access.reachable())
+            .map(|(id, _)| id.clone())
             .collect::<std::collections::BTreeSet<_>>();
         *self.inner.local_access.write() = rules;
         let mut snapshot = self.snapshot_mut();
@@ -489,6 +490,16 @@ impl Catalog {
                 scopes: changed,
             }));
         }
+    }
+
+    /// Whether a source's tracks play here through its folder mapping: it has one, and the
+    /// last check found every folder.
+    pub fn mapping_reachable(&self, source_id: &str) -> bool {
+        self.inner
+            .local_access
+            .read()
+            .get(source_id)
+            .is_some_and(crate::LocalAccess::reachable)
     }
 
     /// Where a source's track would be under the source's mapping.

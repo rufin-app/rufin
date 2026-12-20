@@ -74,10 +74,26 @@ fn metadata_error(error: SourceMetadataError) -> Error {
         SourceMetadataError::Unavailable => {
             bad_request(localization::tr("Metadata editing is no longer available"))
         }
-        SourceMetadataError::LocalAccessRequired { source_path, .. } => bad_request(
-            localization::tr("Rufin needs local access to {path}").replace("{path}", &source_path),
+        SourceMetadataError::LocalAccessRequired { .. } => (
+            StatusCode::BAD_REQUEST,
+            axum::Json(json!({
+                "error": metadata_error_text(&error),
+                "local_access": local_access_required(&error),
+            })),
         ),
         error => bad_request(error.to_string()),
+    }
+}
+
+/// The source and track a failure asks Local File Access for, which the editor's recovery
+/// opens that source's folder pairs with; null for any other failure.
+fn local_access_required(error: &SourceMetadataError) -> Value {
+    match error {
+        SourceMetadataError::LocalAccessRequired {
+            source_id,
+            source_path,
+        } => json!({"source_id": source_id, "source_path": source_path}),
+        _ => Value::Null,
     }
 }
 
@@ -306,6 +322,7 @@ async fn save(
         Err(error) => {
             let mut value = snapshot(id, &session);
             value["error"] = json!(metadata_error_text(&error));
+            value["local_access"] = local_access_required(&error);
             Ok(json_response(StatusCode::OK, value))
         }
     }
@@ -314,6 +331,9 @@ async fn save(
 fn metadata_error_text(error: &SourceMetadataError) -> String {
     match error {
         SourceMetadataError::InvalidInput(message) => message.clone(),
+        SourceMetadataError::LocalAccessRequired { source_path, .. } => {
+            localization::tr("Rufin needs local access to {path}").replace("{path}", source_path)
+        }
         error => error.to_string(),
     }
 }

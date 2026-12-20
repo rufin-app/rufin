@@ -976,6 +976,7 @@
             ><input id="trust-certificate" type="checkbox" />{{ localization::tr("Trust self-signed certificate") }}</label
           >
         </div>
+        <section id="source-local-access" hidden></section>
         <p id="source-error" class="error" role="alert"></p>
         <div class="dialog-actions">
           <button type="button" id="source-remove" class="destructive" hidden>{{ localization::tr("Remove") }}</button
@@ -983,6 +984,11 @@
           ><button id="source-submit" type="submit" class="primary">{{ localization::tr("Add Source") }}</button>
         </div>
       </form>
+    </dialog>
+    <dialog id="local-access-dialog" aria-labelledby="local-access-title">
+      <button type="button" class="icon-button dialog-close" data-close="local-access-dialog" aria-label="{{ localization::tr("Close") }}">{% call m::icon("rufin-window-close-symbolic") %}{% endcall %}</button>
+      <h2 id="local-access-title">{{ localization::tr("Edit metadata") }}</h2>
+      <section id="local-access-content"></section>
     </dialog>
     <dialog id="folder-dialog" aria-labelledby="folder-dialog-title">
       <form method="dialog">

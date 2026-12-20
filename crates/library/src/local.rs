@@ -616,30 +616,21 @@ impl Catalog {
             .collect())
     }
 
-    pub async fn mapping_formula_match_count(
+    /// Every path the server reports for a source's tracks, for its folder mapping's counts and
+    /// server folders.
+    pub async fn mapping_source_paths(
         &self,
         source: SourceKey,
-        root: &str,
-        server_prefix: Option<&str>,
         cancellation: &ReadCancellation,
-    ) -> LibraryResult<usize> {
+    ) -> LibraryResult<Vec<String>> {
         let mut connection = self.acquire_cancellable(cancellation).await?;
-        let count = sqlx::query_scalar::<_, i64>(
-            "SELECT count(*) FROM tracks JOIN track_details USING(track_key)
-             WHERE source_key=?1 AND indexed=1 AND source_path IS NOT NULL AND (
-               (?2 IS NOT NULL AND substr(source_path,1,length(?2))=?2)
-               OR (?2 IS NULL AND (
-                 (substr(source_path,1,1)<>'/' AND substr(source_path,2,1)<>':' AND substr(source_path,1,2)<>char(92)||char(92))
-                 OR substr(source_path,1,length(?3))=?3
-               ))
-             )",
+        Ok(sqlx::query_scalar(
+            "SELECT source_path FROM tracks JOIN track_details USING(track_key)
+             WHERE source_key=?1 AND indexed=1 AND source_path IS NOT NULL ORDER BY track_key",
         )
         .bind(source)
-        .bind(server_prefix)
-        .bind(root)
-        .fetch_one(&mut *connection)
-        .await?;
-        Ok(usize::try_from(count).unwrap_or_default())
+        .fetch_all(&mut *connection)
+        .await?)
     }
 
     pub async fn mapping_track_page(

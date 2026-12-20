@@ -30,6 +30,15 @@ pub(super) fn routes() -> Router<ProductHandles> {
         .route("/api/sources/half-stars", post(half_stars))
         .route("/api/sources/offline", post(offline))
         .route("/api/sources/edit", get(editable))
+        .route(
+            "/api/sources/local-access",
+            get(local_access).put(save_local_access),
+        )
+        .route(
+            "/api/sources/local-access/status",
+            post(local_access_status),
+        )
+        .route("/api/sources/local-access/guess", post(guess_server_folder))
         .route("/api/sources/refresh", post(select))
         .route("/api/sources/finish-setup", post(finish_setup))
         .route(
@@ -442,6 +451,120 @@ async fn editable(
         StatusCode::OK,
         json!({"id":id,"kind":preset.source.kind,"preset":preset}),
     ))
+}
+
+/// What a source's folder pairs hold, with the counts worded as the app words them: each
+/// pair's and each offered server folder's tracks, and the line a saved mapping shows.
+fn local_access_view(status: rufin_core::runtime::source::LocalAccessStatus) -> Value {
+    let tracks = |count: usize| localization::track_count_text(count as u64);
+    let saved = rufin_core::settings::presentation::local_access_saved_text(status.clone());
+    json!({
+        "total_track_count": status.total_track_count,
+        "matched_track_count": status.matched_track_count,
+        "saved_text": saved,
+        "pairs": status.pairs.iter().map(|pair| {
+            let mut value = json!(pair);
+            value["track_text"] = json!(tracks(pair.track_count));
+            value
+        }).collect::<Vec<_>>(),
+        "server_folders": status.server_folders.iter().map(|folder| {
+            json!({"path": folder.path, "track_count": folder.track_count, "track_text": tracks(folder.track_count)})
+        }).collect::<Vec<_>>(),
+    })
+}
+
+/// A Local File Access failure as the app shows it: the core words it for the person.
+fn local_access_error(error: sources::SourceError) -> Error {
+    match error {
+        sources::SourceError::Other(message) => bad_request(message),
+        error => bad_request(error),
+    }
+}
+
+/// A server source's saved folder pairs and what they hold.
+async fn local_access(
+    State(products): State<ProductHandles>,
+    Query(parameters): Query<HashMap<String, String>>,
+) -> Result<Response<Body>, Error> {
+    let id = sources::SourceId::new(required(&parameters, "id")?);
+    let pairs = (products.source.list_sources().local_access.into_iter())
+        .find(|summary| summary.source_id == id)
+        .map(|summary| summary.pairs)
+        .unwrap_or_default();
+    let status = products
+        .source
+        .local_access_status(id, None)
+        .await
+        .map_err(local_access_error)?;
+    Ok(json_response(
+        StatusCode::OK,
+        json!({"pairs": pairs, "status": local_access_view(status)}),
+    ))
+}
+
+#[derive(Deserialize)]
+struct LocalAccessDraft {
+    id: sources::SourceId,
+    #[serde(default)]
+    pairs: Vec<rufin_core::runtime::source::LocalFolderPair>,
+    /// The track that asked for local access, which the pairs must find.
+    sample_source_path: Option<String>,
+}
+
+/// What a draft of folder pairs would hold.
+async fn local_access_status(
+    State(products): State<ProductHandles>,
+    request: Request<Body>,
+) -> Result<Response<Body>, Error> {
+    let input: LocalAccessDraft = body(request).await?;
+    let status = products
+        .source
+        .local_access_status(input.id, Some(input.pairs))
+        .await
+        .map_err(local_access_error)?;
+    Ok(json_response(StatusCode::OK, local_access_view(status)))
+}
+
+/// The server folder a folder picked on this machine holds, guessed from a few tracks.
+async fn guess_server_folder(
+    State(products): State<ProductHandles>,
+    request: Request<Body>,
+) -> Result<Response<Body>, Error> {
+    #[derive(Deserialize)]
+    struct Input {
+        #[serde(flatten)]
+        draft: LocalAccessDraft,
+        local_folder: String,
+    }
+    let input: Input = body(request).await?;
+    let folder = products
+        .source
+        .guess_server_folder(
+            input.draft.id,
+            input.local_folder,
+            input.draft.pairs,
+            input.draft.sample_source_path,
+        )
+        .await
+        .map_err(local_access_error)?;
+    Ok(json_response(
+        StatusCode::OK,
+        json!({"server_folder": folder}),
+    ))
+}
+
+/// Saves a source's folder pairs; none clears its mapping.
+async fn save_local_access(
+    State(products): State<ProductHandles>,
+    request: Request<Body>,
+) -> Result<Response<Body>, Error> {
+    let input: LocalAccessDraft = body(request).await?;
+    products
+        .source
+        .save_local_access(input.id, input.pairs, input.sample_source_path)
+        .await
+        .map_err(bad_request)?;
+    Ok(accepted())
 }
 
 async fn progress(State(products): State<ProductHandles>) -> Result<Response<Body>, Error> {

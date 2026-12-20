@@ -275,8 +275,8 @@ async fn matched(
 fn offline(owner: &super::SourceOwner, source: Option<SourceKey>) -> Vec<SourceKey> {
     let settings = owner.shared.settings.load();
     (settings.sources.configured.iter())
-        .filter(|configured| configured.local_access.is_none())
         .map(|configured| &configured.configuration.source_id)
+        .filter(|id| !owner.shared.catalog.mapping_reachable(id.as_str()))
         .filter(|id| {
             owner
                 .cached_client(id)

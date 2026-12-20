@@ -3531,174 +3531,25 @@ impl Source {
         })
         .await
     }
-
-    /// Checks a mapping against a representative track: its root, and the server prefix that
-    /// maps the track to a file. Tracks resolve through the saved mapping when they are read.
-    pub async fn check_local_mapping(
-        &self,
-        catalog: &Catalog,
-        source: library::SourceKey,
-        root: &std::path::Path,
-        server_prefix: Option<&str>,
-        local_prefix: Option<&str>,
-        sample_source_path: Option<&str>,
-    ) -> SourceResult<(PathBuf, Option<String>)> {
-        let sample = catalog
-            .mapping_track_page(
-                source,
-                None,
-                sample_source_path,
-                1,
-                &library::ReadCancellation::new(),
-            )
-            .await?
-            .pop()
-            .ok_or(SourceError::InvalidRequest(
-                "No representative Track matches this mapping",
-            ))?;
-        let root = root.to_path_buf();
-        let server_prefix = server_prefix.map(str::to_owned);
-        let local_prefix = local_prefix.map(str::to_owned);
-        tokio::task::spawn_blocking(move || {
-            let root = mapping_root(&root)?;
-            let server_prefix = match_local_access_sample(
-                &root,
-                server_prefix.as_deref(),
-                local_prefix.as_deref(),
-                &sample.source_path,
-            )
-            .ok_or(SourceError::InvalidRequest(
-                "The representative Track does not map to a local file",
-            ))?;
-            Ok((root, server_prefix))
-        })
-        .await
-        .map_err(|error| SourceError::Other(error.to_string()))?
-    }
 }
 
-fn mapping_root(root: &std::path::Path) -> SourceResult<PathBuf> {
-    if root.to_string_lossy().starts_with("content:") {
-        let entry = crate::file::documents::stat_document(&root.to_string_lossy())?;
+/// A folder chosen for a mapping, as it is saved: a canonical folder, or a document tree that
+/// is a folder. This blocks on the file system.
+pub fn mapping_folder(folder: &str) -> SourceResult<String> {
+    if folder.starts_with("content:") {
+        let entry = crate::file::documents::stat_document(folder)?;
         return if entry.directory {
-            Ok(PathBuf::from(entry.uri))
+            Ok(entry.uri)
         } else {
             Err(SourceError::NotFound)
         };
     }
-    std::fs::canonicalize(root).map_err(|error| SourceError::Other(error.to_string()))
-}
-
-fn mapped_document_path(
-    server_prefix: Option<&str>,
-    local_prefix: Option<&str>,
-    path: &str,
-) -> Option<String> {
-    let relative = library::project_local_access_path(
-        std::path::Path::new(""),
-        server_prefix,
-        local_prefix,
-        path,
-    )?;
-    if relative.components().any(|part| {
-        !matches!(
-            part,
-            std::path::Component::Normal(_) | std::path::Component::CurDir
-        )
-    }) {
-        return None;
+    let path =
+        std::fs::canonicalize(folder).map_err(|error| SourceError::Other(error.to_string()))?;
+    if !path.is_dir() {
+        return Err(SourceError::NotFound);
     }
-    Some(relative.to_string_lossy().into_owned())
-}
-
-fn mapping_path_exists(
-    root: &std::path::Path,
-    server: Option<&str>,
-    local: Option<&str>,
-    path: &str,
-) -> bool {
-    if root.to_string_lossy().starts_with("content:") {
-        return mapped_document_path(server, local, path)
-            .and_then(|path| {
-                crate::file::documents::find_document(
-                    &root.to_string_lossy(),
-                    &path.split('/').map(str::to_owned).collect::<Vec<_>>(),
-                )
-                .ok()
-                .flatten()
-            })
-            .is_some_and(|entry| !entry.directory);
-    }
-    mapped_local_path(root, server, local, path).is_some()
-}
-
-fn mapped_local_path(
-    root: &std::path::Path,
-    server_prefix: Option<&str>,
-    local_prefix: Option<&str>,
-    source_path: &str,
-) -> Option<PathBuf> {
-    let candidate =
-        library::project_local_access_path(root, server_prefix, local_prefix, source_path)?;
-    mapped_file(root, candidate)
-}
-
-fn match_local_access_sample(
-    root: &std::path::Path,
-    server_prefix: Option<&str>,
-    local_prefix: Option<&str>,
-    source_path: &str,
-) -> Option<Option<String>> {
-    let root = mapping_root(root).ok()?;
-    let server_prefix = server_prefix
-        .map(str::trim)
-        .filter(|prefix| !prefix.is_empty());
-    if mapping_path_exists(&root, server_prefix, local_prefix, source_path) {
-        return Some(server_prefix.map(str::to_string));
-    }
-    if server_prefix.is_some() {
-        return None;
-    }
-    let inferred = infer_server_prefix(&root, local_prefix, source_path)?;
-    mapping_path_exists(&root, Some(&inferred), local_prefix, source_path).then_some(Some(inferred))
-}
-
-fn infer_server_prefix(
-    root: &std::path::Path,
-    local_prefix: Option<&str>,
-    source_path: &str,
-) -> Option<String> {
-    let starts = std::iter::once(0).chain(
-        source_path
-            .char_indices()
-            .filter(|(_, character)| *character == '/' || *character == '\\')
-            .map(|(index, character)| index + character.len_utf8()),
-    );
-    for start in starts {
-        let suffix = source_path.get(start..)?.trim_start_matches(['/', '\\']);
-        if suffix.is_empty() {
-            continue;
-        }
-        let prefix = source_path.get(..start)?.trim_end_matches(['/', '\\']);
-        let prefix = if prefix.is_empty() {
-            source_path
-                .chars()
-                .next()
-                .filter(|character| *character == '/' || *character == '\\')
-                .map_or_else(String::new, |character| character.to_string())
-        } else {
-            prefix.to_string()
-        };
-        if mapping_path_exists(root, Some(&prefix), local_prefix, source_path) {
-            return Some(prefix);
-        }
-    }
-    None
-}
-
-fn mapped_file(root: &std::path::Path, candidate: PathBuf) -> Option<PathBuf> {
-    let path = std::fs::canonicalize(candidate).ok()?;
-    (path.starts_with(root) && path.is_file()).then_some(path)
+    Ok(path.to_string_lossy().into_owned())
 }
 
 #[cfg(test)]
@@ -3770,7 +3621,7 @@ mod refresh_laws {
     use super::*;
 
     #[tokio::test]
-    async fn reload_infers_one_mapping_and_preserves_access_when_a_location_is_unavailable() {
+    async fn each_folder_pair_resolves_under_its_own_local_folder() {
         let directory = tempfile::tempdir().unwrap();
         let root = directory.path().join("mounted-share");
         std::fs::create_dir_all(root.join("Artist")).unwrap();
@@ -3781,12 +3632,6 @@ mod refresh_laws {
             .await
             .unwrap();
         let mut updates = catalog.changes();
-        let source = Source::new(
-            SourceId::new("mapping-test"),
-            Implementation::Local(
-                crate::file::local::LocalSource::from_roots(vec![root.clone()]).unwrap(),
-            ),
-        );
         catalog
             .reconcile_source(&library::SourceId::new("mapping-test"), "server", "Music")
             .await
@@ -3831,81 +3676,75 @@ mod refresh_laws {
         }
         let publication = crate::published(&mut updates).expect("catalog update");
         assert!(publication.1.intersects(sources::Shown::CATALOG));
-        let sample = Some("/server/music/Artist/one.flac");
-        let (mapped_root, prefix) = source
-            .check_local_mapping(&catalog, publication.0, &root, None, None, sample)
-            .await
-            .unwrap();
-        assert_eq!(prefix.as_deref(), Some("/server/music"));
-        catalog.set_local_access(
-            [(
-                "mapping-test".to_owned(),
-                library::LocalAccess {
-                    root: mapped_root.to_string_lossy().into_owned(),
-                    server_prefix: prefix.clone(),
-                    local_prefix: None,
-                },
-            )]
-            .into(),
-        );
-        let tracks = catalog
-            .mapping_track_page(
-                publication.0,
-                None,
-                None,
-                3,
-                &library::ReadCancellation::new(),
-            )
-            .await
-            .unwrap();
-        for track in &tracks {
-            assert_eq!(
-                crate::playable(&catalog, &track.media_uri)
-                    .await
-                    .mapped
-                    .and_then(|mapped| mapped.locate())
-                    .is_some(),
-                track.media_uri
-                    != library::source_entity_uri(&SourceId::new("mapping-test"), "track", "other")
+        let root_text = root.canonicalize().unwrap().to_string_lossy().into_owned();
+        let prefix = library::guess_server_folder(&root_text, &["/server/music/Artist/one.flac"])
+            .expect("guessed server folder");
+        assert_eq!(prefix, "/server/music");
+        let other_root = directory.path().join("other-share");
+        std::fs::create_dir_all(other_root.join("Artist")).unwrap();
+        std::fs::write(other_root.join("Artist").join("other.flac"), b"media").unwrap();
+        let other_text = other_root
+            .canonicalize()
+            .unwrap()
+            .to_string_lossy()
+            .into_owned();
+        let pairs = vec![
+            library::FolderPair {
+                server_folder: prefix.clone(),
+                local_folder: root_text.clone(),
+                subfolder: String::new(),
+            },
+            library::FolderPair {
+                server_folder: "/different/root".into(),
+                local_folder: other_text.clone(),
+                subfolder: String::new(),
+            },
+        ];
+        let located = |unreachable: &[&str]| {
+            catalog.set_local_access(
+                [(
+                    "mapping-test".to_owned(),
+                    library::LocalAccess {
+                        pairs: pairs.clone(),
+                        unreachable: unreachable
+                            .iter()
+                            .map(|folder| (*folder).to_owned())
+                            .collect(),
+                    },
+                )]
+                .into(),
             );
-        }
-        assert!(
-            source
-                .check_local_mapping(
-                    &catalog,
-                    publication.0,
-                    &directory.path().join("unavailable-share"),
-                    prefix.as_deref(),
-                    None,
-                    sample,
-                )
-                .await
-                .is_err()
-        );
-        assert!(
-            source
-                .check_local_mapping(
-                    &catalog,
-                    publication.0,
-                    &root,
-                    Some("/wrong/prefix"),
-                    None,
-                    sample,
-                )
-                .await
-                .is_err()
-        );
-        for track in &tracks {
-            assert_eq!(
-                crate::playable(&catalog, &track.media_uri)
+            let catalog = catalog.clone();
+            async move {
+                let tracks = catalog
+                    .mapping_track_page(
+                        publication.0,
+                        None,
+                        None,
+                        3,
+                        &library::ReadCancellation::new(),
+                    )
                     .await
-                    .mapped
-                    .and_then(|mapped| mapped.locate())
-                    .is_some(),
-                track.media_uri
-                    != library::source_entity_uri(&SourceId::new("mapping-test"), "track", "other")
-            );
-        }
+                    .unwrap();
+                let mut located = Vec::new();
+                for track in &tracks {
+                    located.push(
+                        crate::playable(&catalog, &track.media_uri)
+                            .await
+                            .mapped
+                            .and_then(|mapped| mapped.locate())
+                            .is_some(),
+                    );
+                }
+                located
+            }
+        };
+        // Each server folder resolves under its own local folder.
+        assert_eq!(located(&[]).await, [true, true, true]);
+        assert!(catalog.mapping_reachable("mapping-test"));
+        // A folder the last check did not find is not looked in; the other still resolves.
+        assert_eq!(located(&[other_text.as_str()]).await, [true, true, false]);
+        assert!(!catalog.mapping_reachable("mapping-test"));
     }
 
     #[tokio::test]
@@ -4012,75 +3851,5 @@ mod refresh_laws {
         ));
         assert!(receiver.try_recv().is_ok());
         assert!(receiver.try_recv().is_err());
-    }
-
-    #[test]
-    fn one_prefix_formula_projects_jellyfin_navidrome_and_subsonic_paths() {
-        let root = tempfile::tempdir().expect("local music root");
-        let track = root.path().join("Artist").join("Album").join("Track.flac");
-        std::fs::create_dir_all(track.parent().expect("Track parent")).expect("create Album");
-        std::fs::write(&track, b"media").expect("write Track");
-        let canonical_root = root.path().canonicalize().expect("canonical music root");
-        let canonical_track = track.canonicalize().expect("canonical Track");
-
-        assert_eq!(
-            mapped_local_path(
-                &canonical_root,
-                Some("/srv/navidrome/music"),
-                None,
-                "/srv/navidrome/music/Artist/Album/Track.flac",
-            ),
-            Some(canonical_track.clone())
-        );
-        assert_eq!(
-            match_local_access_sample(
-                &canonical_root,
-                None,
-                None,
-                "/srv/navidrome/music/Artist/Album/Track.flac",
-            ),
-            Some(Some("/srv/navidrome/music".to_string()))
-        );
-        assert_eq!(
-            library::project_local_access_path(
-                &canonical_root,
-                Some("/media/music"),
-                None,
-                "/media/music/Artist/Album/Track.flac",
-            ),
-            Some(canonical_track.clone())
-        );
-        assert_eq!(
-            library::project_local_access_path(
-                &canonical_root,
-                None,
-                None,
-                "Artist/Album/Track.flac",
-            ),
-            Some(canonical_track)
-        );
-        assert_eq!(
-            match_local_access_sample(&canonical_root, None, None, "Artist/Album/Track.flac",),
-            Some(None)
-        );
-    }
-
-    #[test]
-    fn mapping_without_a_prefix_does_not_search_for_a_different_formula_per_track() {
-        let root = tempfile::tempdir().expect("local music root");
-        let track = root.path().join("Artist").join("Album").join("Track.flac");
-        std::fs::create_dir_all(track.parent().expect("Track parent")).expect("create Album");
-        std::fs::write(&track, b"media").expect("write Track");
-        let canonical_root = root.path().canonicalize().expect("canonical music root");
-
-        assert_eq!(
-            mapped_local_path(
-                &canonical_root,
-                None,
-                None,
-                "/different/server/root/Artist/Album/Track.flac",
-            ),
-            None
-        );
     }
 }

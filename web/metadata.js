@@ -2,6 +2,7 @@ import { api } from "./connection.js";
 import { bindRatingChip, showRating, starValue } from "./library.js";
 import { $, button, el, icon, notice, openPopup, run, tr } from "./ui.js";
 import { bindSuggestions } from "./suggestions.js";
+import { openLocalAccessRecovery } from "./sources.js";
 
 // The editor core keeps open for this dialog, as GTK's metadata dialog holds it.
 let editor = null;
@@ -17,7 +18,15 @@ const suggested = (key) => async (q, signal) =>
 // Opens "Edit metadata" for {kind, uri}, a page's selected rows {page, ranges} or {uris}.
 function openMetadata(item) {
   return run(async () => {
-    const opened = await api("/metadata", "POST", item);
+    let opened;
+    try {
+      opened = await api("/metadata", "POST", item);
+    } catch (error) {
+      // A track the Rufin machine has no file for: its source's Local File Access, then the
+      // edit again once a Reload saves it.
+      if (!error.localAccess) throw error;
+      return openLocalAccessRecovery(error.localAccess, () => openMetadata(item));
+    }
     close();
     editor = opened;
     lyrics = null;
@@ -308,6 +317,10 @@ async function save(confirmed = false) {
       return;
     }
     show(result);
+    if (result.local_access) {
+      openLocalAccessRecovery(result.local_access, () => save(confirmed));
+      return;
+    }
     if (result.error) {
       notice(result.error);
       // Saved in part: what is saved stays saved, so the dialog only closes now.

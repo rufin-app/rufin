@@ -15,12 +15,40 @@ use std::sync::Arc;
 
 use sources::{CredentialPreset, SourceId, SourceProgress, SourceProgressStage};
 
+/// What a source's folder pairs hold, as the paths the server reports say.
 #[derive(Clone, Debug, Default, Eq, PartialEq, serde::Serialize)]
 #[cfg_attr(feature = "bindings", derive(uniffi::Record))]
 pub struct LocalAccessStatus {
+    /// The tracks whose path the server reports.
     pub total_track_count: usize,
+    /// The tracks some pair holds.
     pub matched_track_count: usize,
+    /// Each pair asked about, in its order.
+    pub pairs: Vec<LocalFolderPairStatus>,
+    /// The server folders to offer: the folder the paths share, then the folders it branches
+    /// into when there are few.
+    pub server_folders: Vec<ServerFolder>,
+}
+
+#[derive(Clone, Debug, Default, Eq, PartialEq, serde::Serialize)]
+#[cfg_attr(feature = "bindings", derive(uniffi::Record))]
+pub struct LocalFolderPairStatus {
+    /// The tracks this pair holds: those under its server folder and no longer one.
+    pub track_count: usize,
+    /// The first of them, as the server reports it.
     pub sample_source_path: Option<String>,
+    /// Where that track would be: a path, or under a document tree the path inside it.
+    pub sample_local_path: Option<String>,
+    /// Whether the local folder is there and holds something.
+    pub reachable: bool,
+}
+
+#[derive(Clone, Debug, Default, Eq, PartialEq, serde::Serialize)]
+#[cfg_attr(feature = "bindings", derive(uniffi::Record))]
+pub struct ServerFolder {
+    /// The folder as the server reports paths; empty takes each path as it is reported.
+    pub path: String,
+    pub track_count: usize,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq, serde::Serialize)]
@@ -148,21 +176,37 @@ pub fn excluded_folder_title(folders: Vec<LocalFolder>, excluded: String) -> Str
         .unwrap_or(excluded)
 }
 
-#[derive(Clone, Debug, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
+/// One pair of a source's folder mapping: the server's files under `server_folder` are under
+/// `local_folder` on this device.
+#[derive(Clone, Debug, Default, Eq, Hash, PartialEq, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(feature = "bindings", derive(uniffi::Record))]
-pub struct SourceLocalAccess {
-    pub source_id: SourceId,
-    pub root_path: PathBuf,
-    pub server_prefix: Option<String>,
-    pub local_prefix: Option<String>,
-    pub sample_source_path: Option<String>,
+pub struct LocalFolderPair {
+    /// A folder as the server reports paths. Empty takes each path as the server reports it.
+    #[serde(default)]
+    pub server_folder: String,
+    /// A folder, or a document tree URI.
+    pub local_folder: String,
+    /// Under a document tree, the folder inside it, which a mapping saved with a local prefix
+    /// keeps; a folder chosen anew has none.
+    #[serde(default)]
+    pub subfolder: String,
+}
+
+impl LocalFolderPair {
+    pub(crate) fn library(&self) -> library::FolderPair {
+        library::FolderPair {
+            server_folder: self.server_folder.clone(),
+            local_folder: self.local_folder.clone(),
+            subfolder: self.subfolder.clone(),
+        }
+    }
 }
 
 #[derive(Clone, Debug, Eq, PartialEq, serde::Serialize)]
 #[cfg_attr(feature = "bindings", derive(uniffi::Record))]
 pub struct SourceLocalAccessSummary {
     pub source_id: SourceId,
-    pub access: Option<SourceLocalAccess>,
+    pub pairs: Vec<LocalFolderPair>,
     pub selected_music_folder_name: Option<String>,
     pub album_count: usize,
     pub track_count: usize,
@@ -539,7 +583,7 @@ pub fn source_row_subtitle(
         ]
     } else {
         let mapping = match (
-            access.as_ref().and_then(|access| access.access.as_ref()),
+            access.as_ref().filter(|access| !access.pairs.is_empty()),
             status,
         ) {
             (None, _) => tr("No local file mapping"),

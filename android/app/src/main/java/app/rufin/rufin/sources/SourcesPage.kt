@@ -53,7 +53,7 @@ internal fun SourcesPage(model: RufinConnection, preferences: PreferencesConnect
             val access = configured.localAccess.find { it.sourceId == source.id }
             val credentials = try { withContext(Dispatchers.IO) { setup.editable(source.id)?.credentials } }
                 catch (cancelled: CancellationException) { throw cancelled } catch (_: Exception) { null }
-            val status = if (access?.access == null) null else try { setup.localAccessStatus(source.id) }
+            val status = if (access?.pairs.isNullOrEmpty()) null else try { setup.localAccessStatus(source.id, null) }
                 catch (cancelled: CancellationException) { throw cancelled } catch (_: Exception) { null }
             source.id to sourceRowSubtitle(source, access, credentials, status, configured.localFolders.size.toULong())
         }

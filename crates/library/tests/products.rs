@@ -2918,15 +2918,23 @@ async fn reads_of_what_plays_here_keep_downloads_and_local_tracks() {
     assert_eq!(playlist_titles().await, ["Beta", "Local"]);
     assert_eq!(albums().await, [library::Item::Album(fixture.albums[0])]);
 
-    // A source with a folder mapping plays here whole.
-    catalog.set_local_access(std::collections::HashMap::from([(
-        "source".to_owned(),
-        library::LocalAccess {
-            root: "/music".into(),
-            server_prefix: None,
-            local_prefix: None,
-        },
-    )]));
+    // A source with a folder mapping plays here whole, while its folders are found.
+    let mapping = |unreachable: &[&str]| {
+        catalog.set_local_access(std::collections::HashMap::from([(
+            "source".to_owned(),
+            library::LocalAccess {
+                pairs: vec![library::FolderPair {
+                    local_folder: "/music".into(),
+                    ..Default::default()
+                }],
+                unreachable: unreachable
+                    .iter()
+                    .map(|folder| (*folder).to_owned())
+                    .collect(),
+            },
+        )]));
+    };
+    mapping(&[]);
     assert_eq!(
         playlist_titles().await,
         ["Alpha", "Beta", "Gamma", "Delta", "Local"]
@@ -2939,6 +2947,9 @@ async fn reads_of_what_plays_here_keep_downloads_and_local_tracks() {
             .map(|key| library::Item::Album(*key))
             .collect::<Vec<_>>()
     );
+    mapping(&["/music"]);
+    assert_eq!(playlist_titles().await, ["Beta", "Local"]);
+    assert_eq!(albums().await, [library::Item::Album(fixture.albums[0])]);
 }
 
 #[tokio::test]

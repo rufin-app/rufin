@@ -270,7 +270,7 @@ impl SourceOwner {
                     configuration,
                     credential,
                     music_folder_id: None,
-                    local_access: None,
+                    local_access: Vec::new(),
                 };
                 if let Some(saved) = stored
                     .sources

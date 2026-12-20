@@ -6,6 +6,7 @@ import { api, state } from "./connection.js";
 import { navigate, reopen } from "./library.js";
 
 import { $, button, clearSticky, el, icon, notice, openPopup, run, setSticky } from "./ui.js";
+import { bindSuggestions } from "./suggestions.js";
 
 let sources = [];
 // The app-wide rating switches the sources follow, as core words them.
@@ -308,6 +309,10 @@ async function openSource(item = null, integration = null, first = null) {
   if (editingSource?.kind === "local")
     $("source-paths").value = editingSource.roots.join("\n");
   deviceFolders(item);
+  const mapped = !!item && !integration && localAccessKinds.includes($("source-kind").value);
+  $("source-local-access").hidden = !mapped;
+  $("source-local-access").replaceChildren();
+  if (mapped) run(() => localAccessEditor($("source-local-access"), item.id));
   $("excluded-folders").value = (editingSource?.excluded_titles || editingSource?.excluded_folders || editingSource?.preset?.file_settings?.excluded_folders || []).join("\n");
   if (editingSource?.preset) {
     const preset = editingSource.preset;
@@ -323,6 +328,226 @@ async function openSource(item = null, integration = null, first = null) {
       "password";
   }
   $("source-dialog").showModal();
+}
+
+// The server kinds whose files Local File Access finds on the Rufin machine.
+const localAccessKinds = ["jellyfin", "emby", "plex", "navidrome", "open_subsonic"];
+
+// A server source's Local File Access, as GTK's manage-server page edits it: folder pairs,
+// each saying the server's files under its server folder are under its local folder on the
+// Rufin machine. The list is a draft until Reload saves it, apart from the dialog's Save.
+// `sample` is the track that asked for local access, which a pair must find; `saved` follows
+// a save.
+function localAccessEditor(host, id, sample = null, saved = null) {
+  const same = (a, b) => JSON.stringify(a.map(pairKey)) === JSON.stringify(b.map(pairKey));
+  const pairKey = (pair) => [pair.server_folder, pair.local_folder, pair.subfolder || ""];
+  let savedPairs = [];
+  let draft = [];
+  let status = null;
+  let failure = "";
+  let saving = false;
+  let guessing = false;
+  let waiting = false;
+  let asked = 0;
+  let timer = null;
+  // Each pair's row: {node, title, subtitle, folder, server, sample, local}.
+  let rows = [];
+
+  const heading = el("h4", "", tr("Local File Access"));
+  const note = el("p", "pref-note", tr("Use local files for playback, lyrics, and supported metadata editing"));
+  const group = el("div", "pref-group local-access");
+  const sampleRow = el("div", "pref-row");
+  if (sample) {
+    const label = el("span", "pref-label");
+    label.append(el("span", "", tr("Server Sample")), el("small", "local-access-path", sample));
+    sampleRow.append(label);
+  }
+  const list = el("div", "local-access-pairs");
+  const add = el("button", "pref-row pref-action");
+  add.type = "button";
+  add.append(icon("rufin-list-add-symbolic"), document.createTextNode(tr("Add Folder")));
+  add.addEventListener("click", () => chooseFolder(draft.at(-1)?.local_folder, (path) => run(() => addFolder(path))));
+  group.append(...(sample ? [sampleRow] : []), list, add);
+  const line = el("p", "pref-note local-access-status");
+  line.setAttribute("role", "status");
+  const reload = el("button", "local-access-reload");
+  reload.type = "button";
+  reload.append(icon("rufin-view-refresh-symbolic"), document.createTextNode(tr("Reload")));
+  reload.addEventListener("click", () => run(save));
+  const footer = el("div", "local-access-footer");
+  footer.append(line, reload);
+  host.replaceChildren(heading, note, group, footer);
+
+  // A pair's line under its folder: where its files are on the server and how many it holds.
+  function subtitle(pair, held) {
+    if (held && !held.reachable) return tr("Folder not found");
+    const folder = pair.server_folder || tr("Paths as the server reports them");
+    return held ? `${folder}, ${held.track_text}` : folder;
+  }
+
+  function show() {
+    rows.forEach((row, index) => {
+      const pair = draft[index];
+      const held = status?.pairs?.length === draft.length ? status.pairs[index] : null;
+      row.title.textContent = pair.local_folder;
+      row.subtitle.textContent = subtitle(pair, held);
+      row.folder.textContent = pair.local_folder;
+      row.sample.textContent = held?.sample_source_path || tr("No server path is under this folder");
+      row.local.textContent = held?.sample_source_path ? held.sample_local_path || "" : tr("No server path is under this folder");
+    });
+    const changed = !same(draft, savedPairs);
+    line.classList.toggle("error", !!failure);
+    line.textContent = failure
+      || (changed ? tr("Reload to apply changes") : savedPairs.length && status ? status.saved_text : "");
+    line.hidden = !line.textContent;
+    reload.hidden = !(changed || saving || failure);
+    reload.disabled = saving || guessing || waiting;
+  }
+
+  // One row a pair, opened under its folder as GTK's expander row.
+  function render(open = -1) {
+    const opened = rows.map((row) => row.node.open);
+    rows = draft.map((pair, index) => {
+      const node = el("details", "local-access-pair");
+      node.open = index === open || !!opened[index];
+      const summary = el("summary", "pref-row");
+      const label = el("span", "pref-label");
+      const title = el("span", "local-access-path");
+      const sub = el("small");
+      label.append(title, sub);
+      const remove = button(tr("Remove Folder"), () => {
+        draft.splice(index, 1);
+        render();
+        changed();
+      }, "rufin-user-trash-symbolic");
+      // Removing does not open or close the row.
+      remove.addEventListener("click", (event) => event.preventDefault());
+      summary.append(label, remove, icon("rufin-pan-down-symbolic"));
+      const field = (name, control) => {
+        const row = el("div", "pref-row");
+        const label = el("span", "pref-label");
+        const value = el("small", "local-access-path");
+        label.append(el("span", "", name), value);
+        row.append(label, ...(control ? [control] : []));
+        node.append(row);
+        return value;
+      };
+      const choose = button(tr("Choose"), () => chooseFolder(pair.local_folder, (path) => {
+        pair.local_folder = path;
+        pair.subfolder = "";
+        changed();
+      }), null, "");
+      const folder = field(tr("Local Folder"), choose);
+      const entry = el("div", "pref-row");
+      const server = el("input");
+      server.setAttribute("aria-label", tr("Server Folder"));
+      server.value = pair.server_folder;
+      server.placeholder = tr("Paths as the server reports them");
+      entry.append(el("span", "pref-label", tr("Server Folder")), server);
+      node.append(entry);
+      const typed = () => {
+        pair.server_folder = server.value;
+        changed(300);
+      };
+      server.addEventListener("input", typed);
+      // Enter keeps the folder; it does not save the dialog.
+      server.addEventListener("keydown", (event) => {
+        if (event.key === "Enter") event.preventDefault();
+      });
+      bindSuggestions(server, async (text) => (status?.server_folders || [])
+        .filter((choice) => choice.path.toLowerCase().includes(text.trim().toLowerCase()))
+        .map((choice) => ({ value: choice.path, name: choice.path || tr("Paths as the server reports them"), tracks: choice.track_text })),
+      (choice) => {
+        server.value = choice.value;
+        pair.server_folder = choice.value;
+        changed();
+      });
+      const sample = field(tr("Server Sample"));
+      const local = field(tr("Mapped Local Path"));
+      node.prepend(summary);
+      return { node, title, subtitle: sub, folder, sample, local };
+    });
+    list.replaceChildren(...rows.map((row) => row.node));
+    show();
+  }
+
+  // Asks what the draft holds, after `delay` while typing; an answer to an older draft is
+  // dropped.
+  function changed(delay = 0) {
+    failure = "";
+    waiting = true;
+    const ask = ++asked;
+    show();
+    clearTimeout(timer);
+    timer = setTimeout(() => run(async () => {
+      try {
+        const answer = await api("/sources/local-access/status", "POST", { id, pairs: draft });
+        if (ask === asked) status = answer;
+      } finally {
+        if (ask === asked) {
+          waiting = false;
+          show();
+        }
+      }
+    }), delay);
+  }
+
+  async function addFolder(path) {
+    guessing = true;
+    show();
+    try {
+      const guess = await api("/sources/local-access/guess", "POST", { id, local_folder: path, pairs: draft, sample_source_path: sample });
+      draft.push({ server_folder: guess.server_folder ?? "", local_folder: path, subfolder: "" });
+    } finally {
+      guessing = false;
+    }
+    render(draft.length - 1);
+    changed();
+  }
+
+  async function load() {
+    const ask = ++asked;
+    const access = await api(`/sources/local-access?${new URLSearchParams({ id })}`);
+    if (ask !== asked) return;
+    clearTimeout(timer);
+    waiting = false;
+    savedPairs = access.pairs;
+    draft = structuredClone(access.pairs);
+    status = access.status;
+    render();
+  }
+
+  async function save() {
+    saving = true;
+    failure = "";
+    show();
+    try {
+      await api("/sources/local-access", "PUT", { id, pairs: draft, sample_source_path: sample });
+      await load();
+      saved?.();
+    } catch (error) {
+      failure = error.message;
+    } finally {
+      saving = false;
+      show();
+    }
+  }
+
+  render();
+  return load();
+}
+
+// The metadata editor's recovery when a track's file is not found on the Rufin machine: the
+// source's Local File Access with that track as the sample; `retry` opens the edit again once
+// a Reload saves the folders.
+function openLocalAccessRecovery(required, retry) {
+  const dialog = $("local-access-dialog");
+  const saved = () => {
+    dialog.close();
+    run(retry);
+  };
+  dialog.showModal();
+  return localAccessEditor($("local-access-content"), required.source_id, required.source_path, saved);
 }
 
 // A connection's kind as the sync folder's storage names it: a drive's is `plugin:<its plugin>`.
@@ -801,6 +1026,7 @@ function sourceInput() {
 export {
   chooseFile,
   chooseFolder,
+  openLocalAccessRecovery,
   openSource,
   selectNextSource,
   selectSourceAt,

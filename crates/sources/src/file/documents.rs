@@ -90,8 +90,11 @@ pub fn install_document_host(host: Arc<dyn DocumentHost>) {
         find_document(root, components)
             .ok()
             .flatten()
-            .filter(|entry| !entry.directory)
-            .map(|entry| (entry.uri, entry.size))
+            .map(|entry| library::FoundDocument {
+                uri: entry.uri,
+                size: entry.size,
+                directory: entry.directory,
+            })
     });
 }
 

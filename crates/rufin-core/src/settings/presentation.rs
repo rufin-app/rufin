@@ -1311,3 +1311,19 @@ pub fn offline_texts(
 pub fn offline_empty(server: &str) -> String {
     localization::tr_with("Nothing from {server} is downloaded", &[("server", server)])
 }
+
+/// The line under a server's saved folder pairs: how many of the paths it reports they match.
+#[cfg_attr(feature = "bindings", uniffi::export)]
+pub fn local_access_saved_text(status: crate::runtime::source::LocalAccessStatus) -> String {
+    if status.total_track_count == 0 {
+        return localization::tr("Saved");
+    }
+    let total = status.total_track_count.to_string();
+    let matched = status.matched_track_count.to_string();
+    localization::trn_with(
+        "Saved mapping. {matched} of {total} server path matches",
+        "Saved mapping. {matched} of {total} server paths match",
+        status.total_track_count as u64,
+        &[("matched", matched.as_str()), ("total", total.as_str())],
+    )
+}

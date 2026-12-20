@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<interface domain="rufin">
+  <requires lib="gtk" version="4.20"/>
+  <requires lib="libadwaita" version="1.9"/>
+
+  <!-- One folder pair: the local folder, the server folder it holds, and a track's two paths. -->
+  <object class="AdwExpanderRow" id="row">
+    <property name="use-markup">false</property>
+    <property name="subtitle-lines">2</property>
+    <child type="suffix">
+      <object class="GtkButton" id="remove">
+        <property name="icon-name">rufin-user-trash-symbolic</property>
+        <property name="tooltip-text" translatable="yes">Remove Folder</property>
+        <property name="valign">center</property>
+        <style><class name="flat"/></style>
+      </object>
+    </child>
+    <child>
+      <object class="AdwActionRow" id="folder">
+        <property name="title" translatable="yes">Local Folder</property>
+        <property name="use-markup">false</property>
+        <property name="subtitle-selectable">true</property>
+        <child type="suffix">
+          <object class="GtkButton" id="choose">
+            <property name="label" translatable="yes">Choose</property>
+            <property name="valign">center</property>
+          </object>
+        </child>
+      </object>
+    </child>
+    <child>
+      <object class="AdwEntryRow" id="server">
+        <property name="title" translatable="yes">Server Folder</property>
+      </object>
+    </child>
+    <child>
+      <object class="AdwActionRow" id="sample">
+        <property name="title" translatable="yes">Server Sample</property>
+        <property name="use-markup">false</property>
+        <property name="subtitle-selectable">true</property>
+      </object>
+    </child>
+    <child>
+      <object class="AdwActionRow" id="preview">
+        <property name="title" translatable="yes">Mapped Local Path</property>
+        <property name="use-markup">false</property>
+        <property name="subtitle-selectable">true</property>
+      </object>
+    </child>
+  </object>
+</interface>

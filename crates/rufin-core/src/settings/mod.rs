@@ -122,17 +122,50 @@ pub(crate) struct ConfiguredSource {
     pub(crate) credential: Option<Credential>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) music_folder_id: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub(crate) local_access: Option<SavedLocalAccess>,
+    /// Where the source's files are on this device, as folder pairs.
+    #[serde(
+        default,
+        skip_serializing_if = "Vec::is_empty",
+        deserialize_with = "saved_folder_pairs"
+    )]
+    pub(crate) local_access: Vec<crate::runtime::source::LocalFolderPair>,
 }
 
-#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
-pub(crate) struct SavedLocalAccess {
-    pub(crate) root_path: PathBuf,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub(crate) server_prefix: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub(crate) local_prefix: Option<String>,
+/// The folder pairs of a source's mapping. A mapping saved before pairs, one folder with a
+/// server and a local prefix, is the one pair it stands for.
+fn saved_folder_pairs<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Vec<crate::runtime::source::LocalFolderPair>, D::Error> {
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Saved {
+        Pairs(Vec<crate::runtime::source::LocalFolderPair>),
+        Rule {
+            root_path: PathBuf,
+            server_prefix: Option<String>,
+            local_prefix: Option<String>,
+        },
+    }
+    Ok(match Option::<Saved>::deserialize(deserializer)? {
+        None => Vec::new(),
+        Some(Saved::Pairs(pairs)) => pairs,
+        Some(Saved::Rule {
+            root_path,
+            server_prefix,
+            local_prefix,
+        }) => {
+            let pair = library::legacy_pair(
+                &root_path.to_string_lossy(),
+                server_prefix.as_deref(),
+                local_prefix.as_deref(),
+            );
+            vec![crate::runtime::source::LocalFolderPair {
+                server_folder: pair.server_folder,
+                local_folder: pair.local_folder,
+                subfolder: pair.subfolder,
+            }]
+        }
+    })
 }
 
 #[derive(Clone, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
@@ -2080,6 +2113,44 @@ mod tests {
             assert!(!choices.contains("override_server_recommendations"));
             assert!(choices.contains(&format!("server_share = {share}")));
         }
+    }
+
+    #[test]
+    fn a_mapping_saved_as_one_folder_reads_as_its_pair_and_saves_as_pairs() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("rufin.toml");
+        fs::write(&path, "").unwrap();
+        fs::write(
+            directory.path().join("state.json"),
+            r#"{"sources":{"configured":[
+                {"source_id":"jellyfin","kind":"jellyfin","name":"","provider_payload":"{}",
+                 "local_access":{"root_path":"/mnt/drive","server_prefix":"/media/music","local_prefix":"Music"}}
+            ]}}"#,
+        )
+        .unwrap();
+        let file = SettingsFile::open(path.clone()).unwrap();
+        let pair = crate::runtime::source::LocalFolderPair {
+            server_folder: "/media/music".into(),
+            local_folder: "/mnt/drive/Music".into(),
+            subfolder: String::new(),
+        };
+        assert_eq!(
+            file.load().sources.configured[0].local_access,
+            std::slice::from_ref(&pair)
+        );
+        file.update(|stored| {
+            stored.sources.configured[0]
+                .local_access
+                .push(Default::default());
+            Ok(())
+        })
+        .unwrap();
+        drop(file);
+        let reopened = SettingsFile::open(path).unwrap().load();
+        assert_eq!(
+            reopened.sources.configured[0].local_access,
+            [pair, Default::default()]
+        );
     }
 
     #[test]

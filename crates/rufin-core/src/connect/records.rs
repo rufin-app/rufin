@@ -2488,7 +2488,7 @@ fn received_source(
             },
             credential: None,
             music_folder_id: None,
-            local_access: None,
+            local_access: Vec::new(),
         });
         source.configuration.provider_payload = payload;
         source.music_folder_id = value.music_folder_id;
@@ -2520,7 +2520,9 @@ fn received_source(
         },
         credential,
         music_folder_id: value.music_folder_id,
-        local_access: existing.and_then(|source| source.local_access),
+        local_access: existing
+            .map(|source| source.local_access)
+            .unwrap_or_default(),
     }))
 }
 

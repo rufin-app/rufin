@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<interface domain="rufin">
+  <requires lib="gtk" version="4.20"/>
+  <requires lib="libadwaita" version="1.9"/>
+
+  <!-- A server's folder pairs: where its files are on this device. -->
+  <object class="AdwPreferencesGroup" id="group">
+    <property name="title" translatable="yes">Local File Access</property>
+    <property name="description" translatable="yes">Use local files for playback, lyrics, and supported metadata editing</property>
+    <child>
+      <object class="AdwActionRow" id="sample_row">
+        <property name="title" translatable="yes">Server Sample</property>
+        <property name="use-markup">false</property>
+        <property name="subtitle-selectable">true</property>
+        <property name="visible">false</property>
+      </object>
+    </child>
+    <child>
+      <object class="AdwButtonRow" id="add">
+        <property name="title" translatable="yes">Add Folder</property>
+        <property name="start-icon-name">rufin-list-add-symbolic</property>
+      </object>
+    </child>
+  </object>
+
+  <object class="GtkLabel" id="status">
+    <property name="wrap">true</property>
+    <property name="xalign">0</property>
+    <style><class name="muted"/><class name="manage-server-status"/></style>
+  </object>
+  <object class="GtkBox" id="actions">
+    <property name="spacing">8</property>
+    <property name="halign">end</property>
+    <child>
+      <object class="GtkButton" id="save">
+        <property name="tooltip-text" translatable="yes">Reload</property>
+        <style><class name="pill-button"/><class name="pill"/><class name="suggested-action"/></style>
+        <child>
+          <object class="GtkBox"><property name="spacing">6</property>
+            <child><object class="GtkImage"><property name="icon-name">rufin-view-refresh-symbolic</property></object></child>
+            <child><object class="GtkLabel"><property name="label" translatable="yes">Reload</property></object></child>
+          </object>
+        </child>
+      </object>
+    </child>
+  </object>
+</interface>

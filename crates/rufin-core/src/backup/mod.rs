@@ -1106,7 +1106,7 @@ mod tests {
             },
             credential: Some(Credential::new(reference)),
             music_folder_id: None,
-            local_access: None,
+            local_access: Vec::new(),
         }
     }
 

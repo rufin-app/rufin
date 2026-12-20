@@ -902,20 +902,21 @@ fn present_local_access_recovery(
             dialog.close();
         }
     });
-    let access = shell
+    let pairs = shell
         .source
         .configured
         .borrow()
         .local_access
         .iter()
         .find(|summary| summary.source_id == selected.source_id)
-        .and_then(|summary| summary.access.clone());
-    crate::widgets::local_access::mount_metadata_local_access_mapping(
+        .map(|summary| summary.pairs.clone())
+        .unwrap_or_default();
+    crate::widgets::local_access::LocalAccessEditor::mount(
         &shell.products.source,
         &shell.chrome.window,
-        &selected.source_id,
-        access.as_ref(),
-        source_path,
+        selected.source_id.clone(),
+        pairs,
+        Some(source_path.to_owned()),
         &recovery_content,
         retry,
     );

@@ -845,28 +845,35 @@ a.pref-row:hover {
   height: 28px;
   padding: 6px;
 }
-/* Bit-perfect playback: an output's row opens as GTK's expander row, its rows shaded under it. */
-.bit-perfect-output + .bit-perfect-output {
+/* Bit-perfect playback's outputs and Local File Access's folders: a row opens as GTK's expander
+   row, its rows shaded under it. */
+.bit-perfect-output + .bit-perfect-output,
+.local-access-pair + .local-access-pair {
   box-shadow: inset 0 1px var(--border-color, var(--line));
 }
-.bit-perfect-output > summary {
+.bit-perfect-output > summary,
+.local-access-pair > summary {
   list-style: none;
   cursor: pointer;
   font-weight: normal;
 }
-.bit-perfect-output > summary::-webkit-details-marker {
+.bit-perfect-output > summary::-webkit-details-marker,
+.local-access-pair > summary::-webkit-details-marker {
   display: none;
 }
-.bit-perfect-output > summary .icon {
+.bit-perfect-output > summary .icon,
+.local-access-pair > summary > .icon {
   flex: none;
   width: 16px;
   height: 16px;
   transition: transform 150ms;
 }
-.bit-perfect-output[open] > summary .icon {
+.bit-perfect-output[open] > summary .icon,
+.local-access-pair[open] > summary > .icon {
   transform: rotate(180deg);
 }
-.bit-perfect-output > .pref-row:not(summary) {
+.bit-perfect-output > .pref-row:not(summary),
+.local-access-pair > .pref-row:not(summary) {
   background: color-mix(in srgb, currentColor 3%, transparent);
 }
 /* Its rates: one the output plays is tinted like an applied filter, one left out is struck through. */

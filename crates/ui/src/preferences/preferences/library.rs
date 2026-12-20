@@ -106,13 +106,13 @@ fn library_sources_page(
                 ))
                 .subtitle_lines(4)
                 .build();
-            if summary.is_some_and(|summary| summary.access.is_some()) {
+            if summary.is_some_and(|summary| !summary.pairs.is_empty()) {
                 let source = shell.products.source.clone();
                 let server = server.clone();
                 let summary = summary.cloned();
                 let row = row.downgrade();
                 gtk::glib::spawn_future_local(async move {
-                    if let Ok(status) = source.local_access_status(server.id.clone()).await
+                    if let Ok(status) = source.local_access_status(server.id.clone(), None).await
                         && let Some(row) = row.upgrade()
                     {
                         row.set_subtitle(&source_row_subtitle(

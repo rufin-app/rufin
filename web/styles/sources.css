@@ -328,3 +328,38 @@
   text-align: center;
   color: var(--muted);
 }
+
+/* Local File Access: a server's folder pairs, then the line that says what they hold beside
+   Reload, which saves them apart from the dialog's Save. */
+#local-access-dialog {
+  width: min(650px, calc(100% - 32px));
+}
+#source-dialog:has(#source-local-access:not([hidden])) {
+  width: min(560px, calc(100% - 32px));
+}
+.local-access-path {
+  overflow-wrap: anywhere;
+}
+.local-access-pair > summary > .icon-button {
+  width: 34px;
+  height: 34px;
+}
+.local-access-pair input {
+  flex: 1;
+  min-width: 0;
+}
+.local-access-pairs:not(:empty) + .pref-action,
+.local-access > .pref-row + .local-access-pairs > :first-child,
+.local-access > .pref-row + .local-access-pairs:empty + .pref-action {
+  box-shadow: inset 0 1px var(--border-color, var(--line));
+}
+.local-access-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+}
+.local-access-footer > p {
+  flex: 1;
+  margin: 0;
+}

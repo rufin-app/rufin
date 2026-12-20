@@ -184,7 +184,7 @@ enum Run {
     /// Not started: nothing has asked it yet, or it was switched off.
     Idle,
     Started(Arc<Instance>),
-    /// It cannot run, and why: its script does not load, or it kept hitting a limit.
+    /// It cannot run, and why: its script does not start, as when its first run hits a limit.
     Stopped(String),
 }
 
@@ -979,7 +979,7 @@ impl PluginOwner {
     async fn read_folder(&self, source: &str) {
         let stored = self.settings.load();
         let on = (stored.plugins.sources().into_iter()).any(|(added, on)| on && added == source);
-        if !on || !stored.plugins.allowed || stored.ui.private() {
+        if !on || !stored.plugins.allowed || stored.ui.no_third_parties() {
             return;
         }
         let _changing = self.changing.lock().await;
@@ -1627,8 +1627,8 @@ impl PluginOwner {
             return Err(tr("Enter the address of a plugin source"));
         }
         self.require_allowed()?;
-        if self.settings.load().ui.private() {
-            return Err(tr("Private mode is on"));
+        if let Some(reason) = self.settings.load().ui.blocked_online() {
+            return Err(reason);
         }
         let offers = store::offers(&store::client()?, address).await?;
         self.settings.edit(|stored| {
@@ -1671,8 +1671,8 @@ impl PluginOwner {
     /// Returns once all of it is done; a source that does not read says so in its row.
     pub async fn refresh(&self) -> Result<(), String> {
         let stored = self.settings.load();
-        if stored.ui.private() {
-            return Err(tr("Private mode is on"));
+        if let Some(reason) = stored.ui.blocked_online() {
+            return Err(reason);
         }
         let _changing = self.changing.lock().await;
         let client = store::client()?;
