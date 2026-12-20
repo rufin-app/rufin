@@ -8939,6 +8939,12 @@ msgstr "{statuss} · {posms} {pabeigts}{kopā}"
 msgid "{room} can't be reached right now"
 msgstr ""
 
+msgid "{server} kept only the {count} song around the current one"
+msgid_plural "{server} kept only the {count} songs around the current one"
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+
 #, fuzzy
 #| msgid "Enable background image"
 msgid "{song} · at {time}"

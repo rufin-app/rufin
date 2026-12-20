@@ -7504,6 +7504,10 @@ msgstr "{position} / {total}"
 msgid "{room} can't be reached right now"
 msgstr ""
 
+msgid "{server} kept only the {count} song around the current one"
+msgid_plural "{server} kept only the {count} songs around the current one"
+msgstr[0] ""
+
 #, fuzzy
 #| msgid "Ends around {time}"
 msgid "{song} · at {time}"
