@@ -255,6 +255,10 @@ msgstr ""
 "genom att kopiera inbjudningskoden"
 
 msgid ""
+"Optional, if you entered a public address and want faster connection on LAN."
+msgstr ""
+
+msgid ""
 "Plugins are programs written by other people. Rufin shows what each one may "
 "reach before you install it, but it cannot vouch for what they do."
 msgstr ""

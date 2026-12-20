@@ -203,6 +203,10 @@ msgid ""
 msgstr "在另一台裝置開啟 Rufin Connect，點選「加入」或複製邀請碼進行連線"
 
 msgid ""
+"Optional, if you entered a public address and want faster connection on LAN."
+msgstr ""
+
+msgid ""
 "Plugins are programs written by other people. Rufin shows what each one may "
 "reach before you install it, but it cannot vouch for what they do."
 msgstr ""
