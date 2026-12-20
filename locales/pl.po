@@ -2300,9 +2300,6 @@ msgstr ""
 msgid "Downloaded"
 msgstr ""
 
-msgid "Downloading Japanese dictionary..."
-msgstr ""
-
 msgid "Downloading artwork... {count} checked"
 msgstr ""
 

@@ -2496,9 +2496,6 @@ msgstr "Unduh"
 msgid "Downloaded"
 msgstr "Terunduh"
 
-msgid "Downloading Japanese dictionary..."
-msgstr "Mengunduh kamus bahasa Jepang..."
-
 msgid "Downloading artwork... {count} checked"
 msgstr "Mengunduh sampul... {count} diperiksa"
 
@@ -8403,6 +8400,9 @@ msgstr ""
 msgctxt "Windows installer"
 msgid "Welcome to Rufin Setup"
 msgstr ""
+
+#~ msgid "Downloading Japanese dictionary..."
+#~ msgstr "Mengunduh kamus bahasa Jepang..."
 
 #, fuzzy
 #~ msgid "Genius"

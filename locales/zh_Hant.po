@@ -2152,9 +2152,6 @@ msgstr "下載"
 msgid "Downloaded"
 msgstr "已下載"
 
-msgid "Downloading Japanese dictionary..."
-msgstr "正在下載日語辭典…"
-
 msgid "Downloading artwork... {count} checked"
 msgstr "正在下載封面…已處理 {count} 個"
 
@@ -7400,6 +7397,9 @@ msgstr "{app_name} 自動更新選項無效。"
 msgctxt "Windows installer"
 msgid "Welcome to Rufin Setup"
 msgstr "歡迎使用 Rufin 安裝程式"
+
+#~ msgid "Downloading Japanese dictionary..."
+#~ msgstr "正在下載日語辭典…"
 
 #~ msgid "Genius"
 #~ msgstr "Genius"

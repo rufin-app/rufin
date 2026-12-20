@@ -2655,9 +2655,6 @@ msgstr "Lejupielādēt"
 msgid "Downloaded"
 msgstr "Lejupielādēts"
 
-msgid "Downloading Japanese dictionary..."
-msgstr "Lejupielādē japāņu vārdnīcu..."
-
 msgid "Downloading artwork... {count} checked"
 msgstr ""
 
@@ -9071,6 +9068,9 @@ msgstr "Lietotnes {app_name} automātiskās atjaunināšanas opcija ir nederīga
 msgctxt "Windows installer"
 msgid "Welcome to Rufin Setup"
 msgstr "Laipni lūdzam Rufin instalācijas programmā"
+
+#~ msgid "Downloading Japanese dictionary..."
+#~ msgstr "Lejupielādē japāņu vārdnīcu..."
 
 #~ msgid "Genius"
 #~ msgstr "Genius"

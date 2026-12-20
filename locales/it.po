@@ -2558,9 +2558,6 @@ msgstr "Download"
 msgid "Downloaded"
 msgstr "Scaricato"
 
-msgid "Downloading Japanese dictionary..."
-msgstr "Scaricando il dizionario giapponese..."
-
 msgid "Downloading artwork... {count} checked"
 msgstr ""
 
@@ -8225,6 +8222,9 @@ msgstr ""
 msgctxt "Windows installer"
 msgid "Welcome to Rufin Setup"
 msgstr ""
+
+#~ msgid "Downloading Japanese dictionary..."
+#~ msgstr "Scaricando il dizionario giapponese..."
 
 #~ msgid "Could not load related tracks"
 #~ msgstr "Non è stato possibile caricare le relative tracce"

@@ -2373,9 +2373,6 @@ msgstr "Ladda ned"
 msgid "Downloaded"
 msgstr "Nedladdad"
 
-msgid "Downloading Japanese dictionary..."
-msgstr "Hämtar japansk ordbok …"
-
 msgid "Downloading artwork... {count} checked"
 msgstr "Hämtar bildmaterial … {count} kontrollerade"
 
@@ -7909,6 +7906,9 @@ msgstr "Det automatiska uppdateringsalternativet för {app_name} är ogiltigt."
 msgctxt "Windows installer"
 msgid "Welcome to Rufin Setup"
 msgstr "Välkommen till Rufin-installationen"
+
+#~ msgid "Downloading Japanese dictionary..."
+#~ msgstr "Hämtar japansk ordbok …"
 
 #~ msgid "Genius"
 #~ msgstr "Geni"

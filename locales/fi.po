@@ -2403,9 +2403,6 @@ msgstr "Lataa"
 msgid "Downloaded"
 msgstr "Ladattu"
 
-msgid "Downloading Japanese dictionary..."
-msgstr "Ladataan japaninkielistä sanastoa..."
-
 msgid "Downloading artwork... {count} checked"
 msgstr ""
 
@@ -8509,6 +8506,9 @@ msgstr ""
 msgctxt "Windows installer"
 msgid "Welcome to Rufin Setup"
 msgstr "Tervetuloa Rufinin asennukseen"
+
+#~ msgid "Downloading Japanese dictionary..."
+#~ msgstr "Ladataan japaninkielistä sanastoa..."
 
 #~ msgid "LRCLIB"
 #~ msgstr "LRCLIB"

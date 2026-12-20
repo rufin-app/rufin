@@ -2320,9 +2320,6 @@ msgstr "Загрузить"
 msgid "Downloaded"
 msgstr "Загружено"
 
-msgid "Downloading Japanese dictionary..."
-msgstr "Загрузка японского словаря..."
-
 msgid "Downloading artwork... {count} checked"
 msgstr "Загрузка обложки... {count} проверено"
 
@@ -7707,6 +7704,9 @@ msgstr "Параметр автоматического обновления {ap
 msgctxt "Windows installer"
 msgid "Welcome to Rufin Setup"
 msgstr "Добро пожаловать в программу установки Rufin"
+
+#~ msgid "Downloading Japanese dictionary..."
+#~ msgstr "Загрузка японского словаря..."
 
 #~ msgid "Genius"
 #~ msgstr "Genius"

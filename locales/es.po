@@ -2361,9 +2361,6 @@ msgstr "Descargar"
 msgid "Downloaded"
 msgstr "Descargado"
 
-msgid "Downloading Japanese dictionary..."
-msgstr "Descargado el diccionario Japonés..."
-
 msgid "Downloading artwork... {count} checked"
 msgstr "Descargando portadas... {count} completados"
 
@@ -7931,6 +7928,9 @@ msgstr "La opción de actualización automática de {app_name} no es válida."
 msgctxt "Windows installer"
 msgid "Welcome to Rufin Setup"
 msgstr "Bienvenido al instalador de Rufin"
+
+#~ msgid "Downloading Japanese dictionary..."
+#~ msgstr "Descargado el diccionario Japonés..."
 
 #~ msgid "Genius"
 #~ msgstr "Genius"
