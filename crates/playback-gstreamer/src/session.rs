@@ -1899,11 +1899,18 @@ impl Feed {
             (state.joins, state.decoded.clone())
         };
         let session = self.session.format_caps();
+        // A lossy track only joins the session's format if that format is ordinary decoded
+        // audio. After a Dolby, DTS or DSD track the session is still in that bitstream
+        // format, and a decoded track can't be converted into it.
+        let plays_decoded = session
+            .as_ref()
+            .and_then(|caps| StreamFormat::of(caps))
+            .is_some_and(|format| !format.undecoded());
         let caps = if joins || self.session.others_play(self) {
             session
         } else {
             match (self.session.held_offer(), decoded) {
-                (Some(_), Some((_, true))) if session.is_some() => session,
+                (Some(_), Some((_, true))) if plays_decoded => session,
                 // The mixer takes the tuple's layout in its own samples.
                 (Some(offered), Some((caps, _))) => {
                     Self::held_tuple_for(&offered, &caps).map(|tuple| {
