@@ -9739,14 +9739,14 @@
     {
         "type": "archive",
         "archive-type": "tar-gzip",
-        "url": "https://static.crates.io/crates/socket2/socket2-0.6.5.crate",
-        "sha256": "c3d1e2c7f27f8d4cb10542a02c49005dbd6e93095799d6f3be745fae9f8fedd4",
-        "dest": "cargo/vendor/socket2-0.6.5"
+        "url": "https://static.crates.io/crates/socket2/socket2-0.6.7.crate",
+        "sha256": "6c82ecb6d3ec0fdcb95f7888314ae961077031c05fb6977ed0f27dab5433f17b",
+        "dest": "cargo/vendor/socket2-0.6.7"
     },
     {
         "type": "inline",
-        "contents": "{\"package\": \"c3d1e2c7f27f8d4cb10542a02c49005dbd6e93095799d6f3be745fae9f8fedd4\", \"files\": {}}",
-        "dest": "cargo/vendor/socket2-0.6.5",
+        "contents": "{\"package\": \"6c82ecb6d3ec0fdcb95f7888314ae961077031c05fb6977ed0f27dab5433f17b\", \"files\": {}}",
+        "dest": "cargo/vendor/socket2-0.6.7",
         "dest-filename": ".cargo-checksum.json"
     },
     {
