@@ -648,6 +648,8 @@ impl Shell {
         } else if matches!(
             route,
             Route::Albums
+                | Route::NewlyAdded
+                | Route::RecentlyReleased
                 | Route::ArtistDetail(_)
                 | Route::AlbumArtistDetail(_)
                 | Route::ArtistDiscography(_)
