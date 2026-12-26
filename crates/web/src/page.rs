@@ -813,7 +813,12 @@ pub(super) fn parent(token: &PageToken) -> Option<PageToken> {
         | Route::AlbumArtistTracks(uri)
         | Route::AlbumArtistFavoriteTracks(uri)
         | Route::AlbumArtistOtherTracks(uri) => Route::AlbumArtistDetail(uri.clone()),
-        Route::GenreDetail(_) | Route::QuickMix(_) => Route::Home,
+        Route::NewlyAdded
+        | Route::RecentlyReleased
+        | Route::RecentlyPlayed
+        | Route::MostPlayed
+        | Route::GenreDetail(_)
+        | Route::QuickMix(_) => Route::Home,
         Route::PlaylistDetail(_) | Route::PlaylistFolder { smart: false, .. } => Route::Playlists,
         Route::SmartPlaylistDetail(_) | Route::PlaylistFolder { smart: true, .. } => {
             Route::SmartPlaylists
@@ -825,7 +830,13 @@ pub(super) fn parent(token: &PageToken) -> Option<PageToken> {
 /// The navigation entry a page belongs to.
 pub(super) fn section(route: &Route) -> &'static str {
     match route {
-        Route::Home | Route::GenreDetail(_) | Route::QuickMix(_) => "Home",
+        Route::Home
+        | Route::NewlyAdded
+        | Route::RecentlyReleased
+        | Route::RecentlyPlayed
+        | Route::MostPlayed
+        | Route::GenreDetail(_)
+        | Route::QuickMix(_) => "Home",
         Route::Favorites => "Favorites",
         Route::Albums | Route::AlbumDetail(_) => "Albums",
         Route::Artists

@@ -829,7 +829,7 @@ impl SourceOwner {
                 Some(HeaderKey::Mood(*key)),
                 Plan::Rows(Read::Members(member(Collection::Mood(*key)))),
             ),
-            Route::Tracks => (
+            Route::Tracks | Route::RecentlyPlayed | Route::MostPlayed => (
                 None,
                 Plan::Rows(Read::Members(member(Collection::Source(require_source()?)))),
             ),
@@ -839,7 +839,7 @@ impl SourceOwner {
                     source: options.history_source.clone(),
                 }))),
             ),
-            Route::Albums => {
+            Route::Albums | Route::NewlyAdded | Route::RecentlyReleased => {
                 require_source()?;
                 let read = list(ListKind::Albums);
                 let detail = options
@@ -2413,6 +2413,7 @@ pub fn home_sections(
                 tracks: &[HomeTrackRow],
                 albums: &[HomeAlbumRow],
                 artists: &[library::ArtistRow]| HomeSectionRows {
+        from_provider: false,
         tracks: tracks
             .iter()
             .take(items)
@@ -2438,8 +2439,9 @@ pub fn home_sections(
             .cloned()
             .collect(),
     };
-    let section_rows = |items: usize, section: &HomeSectionRows| {
-        rows(items, &section.tracks, &section.albums, &section.artists)
+    let section_rows = |items: usize, section: &HomeSectionRows| HomeSectionRows {
+        from_provider: section.from_provider,
+        ..rows(items, &section.tracks, &section.albums, &section.artists)
     };
     let block = |block: HomeBlockKind| {
         let items = usize::from(settings.block(Some(block)).items);
@@ -2832,7 +2834,7 @@ pub fn letter_order(route: &Route, sort: LibraryField) -> bool {
 
 pub fn library_list_key(route: &Route, category: CollectionCategory) -> LibraryListKey {
     match route {
-        Route::Albums => LibraryListKey::Albums,
+        Route::Albums | Route::NewlyAdded | Route::RecentlyReleased => LibraryListKey::Albums,
         Route::Artists => LibraryListKey::Artists,
         Route::AlbumArtists => LibraryListKey::AlbumArtists,
         Route::Genres => LibraryListKey::Genres,
@@ -2903,8 +2905,16 @@ fn read_order(
     settings: &Settings,
 ) -> (LibraryField, bool, bool) {
     let display = settings.library_list(library_list_key(route, options.category));
-    let sort = options.sort.unwrap_or(display.sort_key);
-    let descending = options.descending.unwrap_or(display.descending);
+    let (sort, descending) = match route {
+        Route::NewlyAdded => (LibraryField::DateAdded, true),
+        Route::RecentlyReleased => (LibraryField::ReleaseDate, true),
+        Route::MostPlayed => (LibraryField::PlayCount, true),
+        Route::RecentlyPlayed => (LibraryField::LastPlayed, true),
+        _ => (
+            options.sort.unwrap_or(display.sort_key),
+            options.descending.unwrap_or(display.descending),
+        ),
+    };
     (
         sort,
         descending,
