@@ -7825,7 +7825,7 @@ dependencies = [
  "blake3",
  "build-info",
  "bytes",
- "cbc 0.1.2",
+ "cbc 0.2.1",
  "directories",
  "flate2",
  "futures-util",
