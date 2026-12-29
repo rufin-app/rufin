@@ -917,7 +917,14 @@ where
         field_columns: Rc::new(RefCell::new(field_columns)),
         width_fit,
         key,
-        sort_by: Some(sort_by),
+        sort_by: shell
+            .navigation
+            .routes
+            .borrow()
+            .current()
+            .home_block()
+            .is_none()
+            .then_some(sort_by),
         sorting: Rc::new(Cell::new(true)),
     };
     projection.update_header();

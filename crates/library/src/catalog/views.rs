@@ -1424,7 +1424,28 @@ impl Context<'_> {
             .enumerate()
             .map(|(position, member)| self.sorted(sort, position, member))
             .collect::<Vec<_>>();
+        use crate::HomeBlockKind as Block;
+        match read.filters.home {
+            Some(Block::RecentlyPlayed) => rows.retain(|row| row.played.last.is_some()),
+            Some(Block::MostPlayed) => rows.retain(|row| row.played.plays > 0),
+            _ => {}
+        }
         rows.sort_by(|a, b| {
+            let key = || a.record.key.cmp(&b.record.key);
+            match read.filters.home {
+                Some(Block::RecentlyPlayed) => {
+                    return b.played.last.cmp(&a.played.last).then_with(key);
+                }
+                Some(Block::MostPlayed) => {
+                    return b
+                        .played
+                        .plays
+                        .cmp(&a.played.plays)
+                        .then_with(|| a.sort.cmp(&b.sort))
+                        .then_with(key);
+                }
+                _ => {}
+            }
             compare_tracks(sort, read.descending, a, b).then(a.position.cmp(&b.position))
         });
         rows.into_iter().map(|row| row.member).collect()
@@ -2110,7 +2131,20 @@ impl Context<'_> {
                         rows.push(self.album_row(shown.album(slot), slot, record));
                     }
                 }
-                rows.sort_by(|a, b| compare_albums(read.sort, read.descending, a, b));
+                if read.filters.home == Some(crate::HomeBlockKind::RecentlyReleased) {
+                    rows.retain(|row| {
+                        row.release.is_some() || row.year.is_some_and(|year| year != 0)
+                    });
+                    rows.sort_by(|a, b| {
+                        b.release
+                            .cmp(&a.release)
+                            .then(b.year.cmp(&a.year))
+                            .then_with(|| a.sort.cmp(&b.sort))
+                            .then(a.key.cmp(&b.key))
+                    });
+                } else {
+                    rows.sort_by(|a, b| compare_albums(read.sort, read.descending, a, b));
+                }
             }
             ListKind::ArtistAlbums { artist, .. } => {
                 let Some(artist) = snapshot.artists.slot(artist.raw()) else {
@@ -2708,12 +2742,15 @@ impl MemberRead {
 
     /// The read without its filters, whose order a filtered one is taken from.
     fn unfiltered(&self) -> Option<Self> {
-        let filtered = !filter_text(&self.filter).is_empty()
-            || !self.filters.is_empty()
-            || self.within.is_some();
+        let base = Filters {
+            home: self.filters.home,
+            ..Default::default()
+        };
+        let filtered =
+            !filter_text(&self.filter).is_empty() || *self.filters != base || self.within.is_some();
         (filtered && !matches!(self.collection, Collection::History { .. })).then(|| Self {
             filter: String::new(),
-            filters: Arc::default(),
+            filters: Arc::new(base),
             within: None,
             ..self.clone()
         })
@@ -2753,7 +2790,10 @@ impl ListRead {
         }
         let mut base = Self {
             filter: String::new(),
-            filters: Arc::default(),
+            filters: Arc::new(Filters {
+                home: self.filters.home,
+                ..Default::default()
+            }),
             ..self.clone()
         };
         if let ListKind::ArtistAlbums {

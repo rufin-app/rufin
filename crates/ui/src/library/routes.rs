@@ -287,13 +287,15 @@ impl CatalogUi {
                 read,
                 true,
             ),
-            Route::Tracks => self.root_track_route(
+            Route::Tracks | Route::RecentlyPlayed | Route::MostPlayed => self.root_track_route(
                 LibraryListKey::Tracks,
                 msgid("Nothing here yet"),
                 read,
                 false,
             ),
-            Route::Albums => self.library_albums_route(read, false),
+            Route::Albums | Route::NewlyAdded | Route::RecentlyReleased => {
+                self.library_albums_route(read, false)
+            }
             Route::Favorites if category == CollectionCategory::Albums => {
                 self.library_albums_route(read, true)
             }

@@ -239,6 +239,15 @@ impl CatalogUi {
     ) -> LibraryPageShell {
         let wrapper = LibraryPageView::new();
         let toolbar = self.library_toolbar_projection(options.key, options.search.clone());
+        if let Some(block) = self.navigation.routes.borrow().current().home_block() {
+            let title = tr(rufin_core::settings::presentation::home_block_title(block));
+            let label = gtk::Label::new(Some(&title));
+            label.add_css_class("title-2");
+            label.set_halign(gtk::Align::Start);
+            label.set_margin_start(14);
+            wrapper.prepend(&label);
+            toolbar.sort.button().set_visible(false);
+        }
         wrapper.imp().toolbar_host.append(&toolbar.widget());
         wrapper.imp().empty_label.set_label(
             &self

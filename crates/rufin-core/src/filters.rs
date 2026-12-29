@@ -77,6 +77,7 @@ impl ListFilters {
             .duration_since(std::time::UNIX_EPOCH)
             .map_or(0, |elapsed| elapsed.as_secs() / 86_400 * 86_400);
         library::Filters {
+            home: route.home_block(),
             favorites: offered.favorites
                 || matches!(
                     route,
@@ -141,6 +142,8 @@ pub fn filter_support(route: &Route, category: CollectionCategory) -> FilterSupp
     };
     match route {
         Route::Tracks
+        | Route::RecentlyPlayed
+        | Route::MostPlayed
         | Route::ArtistTracks(_)
         | Route::AlbumArtistTracks(_)
         | Route::ArtistOtherTracks(_)
@@ -163,7 +166,7 @@ pub fn filter_support(route: &Route, category: CollectionCategory) -> FilterSupp
             downloaded: true,
             ..FilterSupport::default()
         },
-        Route::Albums => albums,
+        Route::Albums | Route::NewlyAdded | Route::RecentlyReleased => albums,
         Route::Artists | Route::AlbumArtists => artists,
         _ => FilterSupport::default(),
     }

@@ -144,6 +144,7 @@ pub struct HomeAlbumRow {
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct HomeSectionRows {
+    pub from_provider: bool,
     pub tracks: Vec<HomeTrackRow>,
     pub albums: Vec<HomeAlbumRow>,
     pub artists: Vec<ArtistRow>,
@@ -260,7 +261,7 @@ impl Catalog {
         } else {
             Vec::new()
         };
-        let (chosen, rows, reads_plays, sections, genres) = {
+        let (chosen, rows, reads_plays, sections, genres, provided_blocks) = {
             let snapshot = self.snapshot();
             let context = Context::new(&snapshot);
             let Some(owner) = snapshot.source_slot(source) else {
@@ -352,6 +353,7 @@ impl Catalog {
             // A provider section replaces Rufin's own block when it has rows. It holds the
             // server's top rows of the whole library, so a selected folder keeps Rufin's own,
             // which is chosen only where it shows.
+            let mut provided_blocks = Vec::new();
             let mut provided = |kind: HomeBlockKind| -> Option<BlockRows> {
                 kind.section_kind()
                     .filter(|_| folder.is_none())
@@ -360,7 +362,10 @@ impl Catalog {
                     .filter(|(_, tracks, albums, _)| {
                         blocks.contains(&kind) && (!tracks.is_empty() || !albums.is_empty())
                     })
-                    .map(|(_, tracks, albums, _)| (tracks, albums))
+                    .map(|(_, tracks, albums, _)| {
+                        provided_blocks.push(kind);
+                        (tracks, albums)
+                    })
             };
             // The selected source's tracks in the music folder that hold plays or source
             // counts, each with its plays.
@@ -466,6 +471,7 @@ impl Catalog {
                 reads_plays,
                 sections,
                 blocks.contains(&HomeBlockKind::Genres),
+                provided_blocks,
             )
         };
         let [most_played, newly_added, recently_played, recently_released] = rows;
@@ -585,8 +591,10 @@ impl Catalog {
                 .collect::<Vec<_>>()
         };
         let section_rows =
-            |(tracks, albums): (Vec<(TrackKey, String)>, Vec<(AlbumKey, String)>)| {
+            |block: Option<HomeBlockKind>,
+             (tracks, albums): (Vec<(TrackKey, String)>, Vec<(AlbumKey, String)>)| {
                 HomeSectionRows {
+                    from_provider: block.is_none_or(|kind| provided_blocks.contains(&kind)),
                     tracks: home_tracks(tracks),
                     albums: home_albums(albums),
                     artists: Vec::new(),
@@ -597,10 +605,13 @@ impl Catalog {
             showcase,
             quick_mix,
             explore: home_albums(chosen.explore),
-            most_played: section_rows(most_played),
-            newly_added: section_rows(newly_added),
-            recently_played: section_rows(recently_played),
-            recently_released: section_rows(recently_released),
+            most_played: section_rows(Some(HomeBlockKind::MostPlayed), most_played),
+            newly_added: section_rows(Some(HomeBlockKind::NewlyAdded), newly_added),
+            recently_played: section_rows(Some(HomeBlockKind::RecentlyPlayed), recently_played),
+            recently_released: section_rows(
+                Some(HomeBlockKind::RecentlyReleased),
+                recently_released,
+            ),
             genres: genres
                 .into_iter()
                 .filter_map(|item| match item {
@@ -622,7 +633,7 @@ impl Catalog {
                                     _ => None,
                                 })
                                 .collect(),
-                            ..section_rows((tracks, albums))
+                            ..section_rows(None, (tracks, albums))
                         },
                     },
                 )

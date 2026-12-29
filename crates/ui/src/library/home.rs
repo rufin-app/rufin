@@ -298,7 +298,7 @@ enum HomeSectionId {
     Showcase,
     QuickMix,
     Genres,
-    Rows(HomeBlockKind),
+    Rows(HomeBlockKind, bool),
     Provider(String),
 }
 
@@ -307,7 +307,7 @@ fn home_section_id(section: &HomeSection) -> HomeSectionId {
         HomeSection::Showcase(_) => HomeSectionId::Showcase,
         HomeSection::QuickMix(_) => HomeSectionId::QuickMix,
         HomeSection::Genres(_) => HomeSectionId::Genres,
-        HomeSection::Rows { block, .. } => HomeSectionId::Rows(*block),
+        HomeSection::Rows { block, rows } => HomeSectionId::Rows(*block, rows.from_provider),
         HomeSection::Provider(provider) => HomeSectionId::Provider(provider.section_id.clone()),
     }
 }
@@ -900,7 +900,18 @@ impl HomeRouteProjection {
             }
             section => section,
         };
-        let view = shell.home_section_view(&title, home_rows(&section), columns, metrics);
+        let route = match home_section_id(&section) {
+            HomeSectionId::Rows(HomeBlockKind::NewlyAdded, false) => Some(Route::NewlyAdded),
+            HomeSectionId::Rows(HomeBlockKind::RecentlyReleased, false) => {
+                Some(Route::RecentlyReleased)
+            }
+            HomeSectionId::Rows(HomeBlockKind::MostPlayed, false) => Some(Route::MostPlayed),
+            HomeSectionId::Rows(HomeBlockKind::RecentlyPlayed, false) => {
+                Some(Route::RecentlyPlayed)
+            }
+            _ => None,
+        };
+        let view = shell.home_section_view(&title, home_rows(&section), columns, metrics, route);
         ShownHomeSection::Rows(view)
     }
 
@@ -995,6 +1006,7 @@ impl CatalogUi {
         items: Vec<library::Row>,
         columns: HomeColumns,
         metrics: HomeMetrics,
+        route: Option<Route>,
     ) -> HomeSectionView {
         // The heading, and under it the shelf lying on the page: where it holds more, the next
         // entries fade at that edge, and under the pointer a round arrow there moves it a page.
@@ -1002,8 +1014,26 @@ impl CatalogUi {
         section.set_hexpand(true);
         section.add_css_class("home-section");
         let header = home_section_header(title);
-        header.set_margin_start(HOME_HEADING_INSET);
-        section.append(&header);
+        if let Some(route) = route {
+            let button = gtk::Button::new();
+            button.add_css_class("flat");
+            button.add_css_class("home-browse");
+            button.set_halign(gtk::Align::Start);
+            header.append(&gtk::Image::from_icon_name("rufin-go-next-symbolic"));
+            header.set_spacing(6);
+            button.set_child(Some(&header));
+            button.update_property(&[gtk::accessible::Property::Label(title)]);
+            let weak = Rc::downgrade(self);
+            button.connect_clicked(move |_| {
+                if let Some(shell) = weak.upgrade() {
+                    shell.open_route(route.clone());
+                }
+            });
+            section.append(&button);
+        } else {
+            header.set_margin_start(HOME_HEADING_INSET);
+            section.append(&header);
+        }
 
         let (target, gap) = metrics.column(columns);
         let row = gtk::Box::new(gtk::Orientation::Horizontal, gap);

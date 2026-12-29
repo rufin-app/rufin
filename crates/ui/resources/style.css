@@ -1918,6 +1918,15 @@ dialog.alert.playlist-delete-dialog .message-area {
   background: var(--row-surface);
 }
 
+.home-section button.home-browse {
+  min-height: 28px;
+  padding: 0 5px 0 2px;
+}
+
+.home-section button.home-browse image {
+  opacity: 0.65;
+}
+
 .home-section .section-heading {
   font-size: 14.25pt;
 }

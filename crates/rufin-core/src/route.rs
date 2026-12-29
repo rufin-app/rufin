@@ -41,6 +41,10 @@ impl CollectionCategory {
 #[cfg_attr(feature = "bindings", derive(uniffi::Enum))]
 pub enum Route {
     Home,
+    NewlyAdded,
+    RecentlyReleased,
+    RecentlyPlayed,
+    MostPlayed,
     Search,
     Favorites,
     History,
@@ -82,6 +86,17 @@ pub enum Route {
 }
 
 impl Route {
+    pub fn home_block(&self) -> Option<library::HomeBlockKind> {
+        use library::HomeBlockKind as Block;
+        Some(match self {
+            Self::NewlyAdded => Block::NewlyAdded,
+            Self::RecentlyReleased => Block::RecentlyReleased,
+            Self::RecentlyPlayed => Block::RecentlyPlayed,
+            Self::MostPlayed => Block::MostPlayed,
+            _ => return None,
+        })
+    }
+
     /// The page a collection row opens; None for tracks and child folders.
     pub fn of_row(row: &library::Row) -> Option<Self> {
         use library::Row;
@@ -182,6 +197,10 @@ impl Route {
             _ => matches!(
                 self,
                 Self::Home
+                    | Self::NewlyAdded
+                    | Self::RecentlyReleased
+                    | Self::RecentlyPlayed
+                    | Self::MostPlayed
                     | Self::Favorites
                     | Self::Albums
                     | Self::Tracks

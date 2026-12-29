@@ -45,6 +45,8 @@ pub enum Fidelity {
 #[derive(Clone, Debug, Default, Eq, Hash, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(default)]
 pub struct Filters {
+    /// The Home shelf whose membership and tie order this page keeps.
+    pub home: Option<crate::HomeBlockKind>,
     pub favorites: bool,
     pub downloaded: bool,
     /// Only what plays on this device: downloaded tracks, Local sources' and those of no

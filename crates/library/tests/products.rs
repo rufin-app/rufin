@@ -1313,6 +1313,41 @@ async fn artist_and_home_activity_follow_membership_even_without_listen_source_i
             .iter()
             .map(|row| (row.track.track_key, row.track.state.last_played))
             .collect::<Vec<_>>();
+        for (block, sort, expected) in [
+            (
+                library::HomeBlockKind::MostPlayed,
+                LibraryField::PlayCount,
+                &home.most_played,
+            ),
+            (
+                library::HomeBlockKind::RecentlyPlayed,
+                LibraryField::LastPlayed,
+                &home.recently_played,
+            ),
+        ] {
+            let read = library::MemberRead {
+                folder: Some(fixture.folder),
+                sort: Some(sort),
+                descending: true,
+                activity: true,
+                filters: library::Filters {
+                    home: Some(block),
+                    ..Default::default()
+                }
+                .into(),
+                ..library::MemberRead::new(library::Collection::Source(fixture.source))
+            };
+            let page = tracks(&fixture.catalog, read).await;
+            assert_eq!(
+                page.iter().map(|row| row.track_key).collect::<Vec<_>>(),
+                expected
+                    .tracks
+                    .iter()
+                    .map(|row| row.track.track_key)
+                    .collect::<Vec<_>>(),
+                "{kind} {block:?}"
+            );
+        }
         if kind == "subsonic" {
             assert_eq!(most, [(fixture.tracks[1], 9)]);
             assert_eq!(recent, [(fixture.tracks[1], Some(700))]);
@@ -1326,6 +1361,85 @@ async fn artist_and_home_activity_follow_membership_even_without_listen_source_i
                 ]
             );
         }
+    }
+}
+
+#[tokio::test]
+async fn home_album_pages_keep_the_preview_order_beyond_the_home_limit() {
+    use library::{HomeBlockKind, Item, ListKind, ListRead};
+    let mut fixture = fixture().await;
+    let mut raw = connection(&fixture.path).await;
+    // One undated release and 25 releases in reverse order of addition.
+    sqlx::query(
+        "WITH RECURSIVE n(i) AS (VALUES(0) UNION ALL SELECT i+1 FROM n WHERE i<25)
+         INSERT INTO albums(source_key,object_id,media_uri,indexed,title,year,added_at)
+         SELECT ?1,'extra-'||i,'file:///extra-'||i,1,'Extra '||i,
+                CASE WHEN i>0 THEN 2000+i END,100-i FROM n",
+    )
+    .bind(fixture.source)
+    .execute(&mut raw)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO tracks(source_key,object_id,media_uri,album_key,indexed,title)
+         SELECT source_key,object_id,media_uri||'/track',album_key,1,title
+         FROM albums WHERE object_id LIKE 'extra-%'",
+    )
+    .execute(&mut raw)
+    .await
+    .unwrap();
+    fixture.catalog = super::support::reopen(fixture.catalog, &fixture.path).await;
+    let home = fixture
+        .catalog
+        .home_page(
+            fixture.source,
+            None,
+            false,
+            0,
+            0,
+            &[HomeBlockKind::NewlyAdded, HomeBlockKind::RecentlyReleased],
+            &[],
+            &ReadCancellation::new(),
+        )
+        .await
+        .unwrap();
+    for (block, sort, preview, count) in [
+        (
+            HomeBlockKind::NewlyAdded,
+            LibraryField::DateAdded,
+            home.newly_added,
+            28,
+        ),
+        (
+            HomeBlockKind::RecentlyReleased,
+            LibraryField::ReleaseDate,
+            home.recently_released,
+            27,
+        ),
+    ] {
+        let mut read = ListRead {
+            descending: true,
+            filters: library::Filters {
+                home: Some(block),
+                ..Default::default()
+            }
+            .into(),
+            ..ListRead::new(ListKind::Albums, Some(fixture.source), sort)
+        };
+        let page = items(&fixture.catalog, read.clone()).await;
+        assert_eq!(preview.albums.len(), 24);
+        assert_eq!(page.len(), count);
+        assert!(
+            page.starts_with(
+                &preview
+                    .albums
+                    .iter()
+                    .map(|row| Item::Album(row.album.album_key))
+                    .collect::<Vec<_>>()
+            )
+        );
+        read.filter = "Extra".into();
+        assert_eq!(items(&fixture.catalog, read).await, page[2..]);
     }
 }
 
