@@ -6001,11 +6001,13 @@ mod tests {
         let directory = tempfile::tempdir().unwrap();
         let first =
             std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/surround-a.eac3");
-        // Both are decoded on their way out (only the playing codec passes undecoded), so before
-        // they start they ask the Dolby output whether it takes decoded audio.
+        // All are decoded on their way out (only the playing codec passes undecoded), so before
+        // they start they ask the Dolby output whether it takes decoded audio. FLAC is lossless,
+        // AC-3 and Opus lossy, which the held output resolves differently.
         for (name, encoder) in [
             ("next.flac", "flacenc"),
             ("next.ac3", "avenc_ac3 bitrate=192000 ! ac3parse"),
+            ("next.opus", "opusenc ! oggmux"),
         ] {
             let next = directory.path().join(name);
             let encode = gst::parse::launch(&format!(
@@ -6100,6 +6102,8 @@ mod tests {
                 );
                 std::thread::sleep(Duration::from_millis(1));
             }
+            // The app then starts the decoded track on the same held output.
+            hear_decoded_start(&mut engine, &events, stream(&next), name);
             *super::audio::TEST_DIRECT_DEVICE.lock() = None;
             engine.shutdown();
 
@@ -6119,6 +6123,194 @@ mod tests {
                 "{name}"
             );
         }
+    }
+
+    /// Starts `next` as run 2, as the app does after run 1 ended without going on into it, and
+    /// waits until its decoded samples reach the output: blocks with sound in them and no IEC
+    /// 61937 burst. Fails on an engine error, or after 10 s.
+    fn hear_decoded_start(
+        engine: &mut GstEngine,
+        events: &Arc<Mutex<EventMailbox>>,
+        next: ResolvedStream,
+        name: &str,
+    ) {
+        use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+        // Counts the bytes of decoded sound in what `sink` hands over.
+        fn take(sink: &gstreamer_app::AppSink, wait: gst::ClockTime, heard: &AtomicUsize) {
+            while let Some(sample) = sink.try_pull_sample(wait) {
+                let block = sample.buffer().unwrap().map_readable().unwrap();
+                let burst = block
+                    .windows(4)
+                    .any(|word| word == [0x72, 0xF8, 0x1F, 0x4E]);
+                if !burst && block.iter().any(|byte| *byte != 0) {
+                    heard.fetch_add(block.len(), Ordering::Relaxed);
+                }
+            }
+        }
+        let output = |engine: &GstEngine| {
+            engine
+                .active_pipeline()
+                .audio_output()
+                .and_then(|output| output.downcast::<gstreamer_app::AppSink>().ok())
+        };
+        // A device plays on by itself: what the first track left in the output drains on its own
+        // thread while the engine starts the next one, which may wait for it to play out.
+        let heard = Arc::new(AtomicUsize::new(0));
+        let done = Arc::new(AtomicBool::new(false));
+        let left = output(engine);
+        let drain = left.clone().map(|sink| {
+            let (heard, done) = (Arc::clone(&heard), Arc::clone(&done));
+            std::thread::spawn(move || {
+                while !done.load(Ordering::Relaxed) {
+                    take(&sink, gst::ClockTime::from_mseconds(10), &heard);
+                }
+            })
+        });
+        engine.handle_command(BackendCommand::Start {
+            run: RunId::new(2),
+            current: next.into(),
+            next: None,
+            start_position_millis: 0,
+            playback_rate: 1.0,
+            skip_fade_millis: 0,
+            fade_in_millis: 0,
+        });
+        let deadline = Instant::now() + Duration::from_secs(10);
+        while heard.load(Ordering::Relaxed) < 32_768 {
+            engine.poll_bus();
+            engine.tick();
+            if let Some(error) = events
+                .lock()
+                .drain()
+                .into_iter()
+                .find(|event| matches!(event, BackendEvent::Error { .. }))
+            {
+                panic!("the decoded track failed ({name}): {error:?}");
+            }
+            // The decoded track's own output, where it isn't the one the drain thread takes.
+            if let Some(sink) = output(engine).filter(|sink| Some(sink) != left.as_ref()) {
+                take(&sink, gst::ClockTime::ZERO, &heard);
+            }
+            assert!(
+                Instant::now() < deadline,
+                "the decoded track reached the output with {} bytes ({name})",
+                heard.load(Ordering::Relaxed)
+            );
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        done.store(true, Ordering::Relaxed);
+        if let Some(drain) = drain {
+            drain.join().unwrap();
+        }
+    }
+
+    #[test]
+    fn held_dsd_output_plays_a_decoded_track_started_after_it() {
+        let _device = super::audio::TEST_DIRECT_DEVICE_USE.lock();
+        use super::direct::TestDevice;
+        ensure_gstreamer_initialized().unwrap();
+        let directory = tempfile::tempdir().unwrap();
+        let first = directory.path().join("first.dff");
+        let frames = (0..2 * 86 * 4096_u32)
+            .map(|i| (i * 31 % 251) as u8)
+            .collect::<Vec<_>>();
+        write_dff(&first, &frames);
+        // Lossy, so the held output resolves its format, not the DSD session's.
+        let next = directory.path().join("next.opus");
+        let encode = gst::parse::launch(
+            "audiotestsrc num-buffers=200 ! audio/x-raw,rate=48000,channels=2 \
+             ! opusenc ! oggmux ! filesink name=output",
+        )
+        .unwrap();
+        encode
+            .downcast_ref::<gst::Bin>()
+            .unwrap()
+            .by_name("output")
+            .unwrap()
+            .set_property("location", &next);
+        encode.set_state(gst::State::Playing).unwrap();
+        encode
+            .bus()
+            .unwrap()
+            .timed_pop_filtered(gst::ClockTime::from_seconds(10), &[gst::MessageType::Eos]);
+        encode.set_state(gst::State::Null).unwrap();
+        *super::audio::TEST_DIRECT_DEVICE.lock() = Some(Arc::new(TestDevice {
+            tuples: vec![
+                OutputTuple {
+                    format: SampleFormat::S32,
+                    valid_bits: 32,
+                    rate: 352_800,
+                    channels: 2,
+                    channel_mask: None,
+                },
+                OutputTuple {
+                    format: SampleFormat::S32,
+                    valid_bits: 32,
+                    rate: 48_000,
+                    channels: 2,
+                    channel_mask: None,
+                },
+            ],
+            dsd: vec![DsdTuple {
+                rate: 2_822_400,
+                channels: 2,
+            }],
+            paced: true,
+        }));
+        let stream = |path: &std::path::Path| {
+            ResolvedStream::new(gst::glib::filename_to_uri(path, None).unwrap().as_str())
+        };
+        let events = Arc::new(Mutex::new(EventMailbox::default()));
+        let mut engine = GstEngine::new(Arc::clone(&events), None);
+        engine.handle_command(BackendCommand::ConfigureAudio(BackendAudioSettings {
+            bit_perfect: true,
+            fade_on_status_change: false,
+            ..BackendAudioSettings::default()
+        }));
+        engine.handle_command(BackendCommand::Start {
+            run: RunId::new(1),
+            current: stream(&first).into(),
+            next: Some(PreparedNext::new(
+                RunId::new(2),
+                stream(&next),
+                NextTransition::GAPLESS,
+            )),
+            start_position_millis: 0,
+            playback_rate: 1.0,
+            skip_fade_millis: 0,
+            fade_in_millis: 0,
+        });
+        // The DSD track plays out and ends its session where the decoded one starts.
+        let deadline = Instant::now() + Duration::from_secs(10);
+        loop {
+            engine.poll_bus();
+            engine.tick();
+            let fresh = events.lock().drain();
+            if let Some(error) = fresh
+                .iter()
+                .find(|event| matches!(event, BackendEvent::Error { .. }))
+            {
+                panic!("the DSD track failed: {error:?}");
+            }
+            if fresh
+                .iter()
+                .any(|event| matches!(event, BackendEvent::Ended { run } if *run == RunId::new(1)))
+            {
+                break;
+            }
+            if let Some(sink) = engine
+                .active_pipeline()
+                .audio_output()
+                .and_then(|output| output.downcast::<gstreamer_app::AppSink>().ok())
+            {
+                while sink.try_pull_sample(gst::ClockTime::ZERO).is_some() {}
+            }
+            assert!(Instant::now() < deadline, "the DSD track never ended");
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        hear_decoded_start(&mut engine, &events, stream(&next), "after DSD");
+        *super::audio::TEST_DIRECT_DEVICE.lock() = None;
+        engine.shutdown();
     }
 
     /// Dolby that follows a decoded track on a held output, after its end or in its place, plays
